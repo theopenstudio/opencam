@@ -18,6 +18,10 @@ Record, pause, stop, mute, throw away.
 - Center Stage is the Mac's setting, shared with Control Center: a change there shows when Picture opens. It does not change the size the picture is recorded at.
 - Pressing Record with the camera off turns it on, and starts when picture and sound arrive.
 - Mirror flips a camera's picture for new takes. It only says so in the take's edit.
+- Full screen is the same picture made bigger, never a second one. It shows all of what is recorded, black around it where the shapes differ, and going in or out never touches a recording.
+- In full screen the buttons are the ones from the window, over the picture. They go 3 seconds after the mouse stops, but not from under the mouse, with a menu or Picture open, or with VoiceOver. While recording, a small mark and the time always show. A warning that something is wrong always shows too. None of it is recorded.
+- In full screen a script beside the picture has its own column: it never covers what is recorded.
+- Esc leaves full screen last, after everything else it closes. If macOS full screen was on before, it stays on.
 - A pause leaves no gap: one take is one video.
 - When a take ends early, it is saved up to that moment and shows in the list, and a message says why it stopped. In Record, Continue Recording carries on with the saved take after the camera and mic are ready. Go to Cut opens it for editing. New Recording starts a new take.
 - If the app or the Mac stops, the next start finishes the take: its length, mirror, sound, second camera and name are as if Stop had been pressed, and it is copied or sent like any other. The message says how long it is and where. A part that was going into an older take becomes a take of its own.
@@ -59,11 +63,13 @@ Record, pause, stop, mute, throw away.
 11. If the camera was unplugged or another problem stopped the take, reconnect the camera and click Continue Recording to append from the end. If the camera or mic is still unavailable, check the picture and sound, then click Continue Recording again. Or click Go to Cut to edit it. After a restart, the take is in the Cutting room, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
 
 12. Click the x at the right of a warning to dismiss it. The 4K reminder stays hidden while the same camera and picture size are selected, including when you visit another room.
+13. To see the picture as big as your display, press `F`, or click the arrows at the right of the picture's bar. Move the mouse for the buttons. Press `F` or `Esc` to go back.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-23 | The picture was never bigger than the window left it. Ariel: "being able to record and see everything in full screen". | `F` fills the display with the same picture and lays the same buttons over it. The script beside it got its own column, because over the picture it hid a part of what is recorded. |
 | 2026-12-23 | Going from Home to Record left the picture blank, camera and shared screen both. They share one view, and Home took it back as it closed. | The view goes only to the screen that is showing, and that screen takes it back if it is missing. |
 | 2026-12-17 | The controls above Record took vertical space and Home used a different preview. | The shared preview has one hover control bar and a draggable Picture panel. The camera starts on entering Home or Record and still rests when idle. The title and project go in a separate recording information bar. |
 | 2026-12-18 | Opening a room turned the preview on without a camera choice. | Wait for a selection, and offer device selection and mute or camera-off actions in the status row. |
@@ -96,4 +102,4 @@ Record, pause, stop, mute, throw away.
 
 ## Code
 
-`Capture` records. `AppModel` decides what the keys do. The buttons are `ControlBar` in `ContentView.swift`.
+`Capture` records. `AppModel` decides what the keys do. The buttons are `ControlBar` in `ContentView.swift`. Full screen is `FullPicture.swift`: when it is on, and when its buttons show. `StageLayout` places it as `.full`. It knows nothing about recording or rooms.

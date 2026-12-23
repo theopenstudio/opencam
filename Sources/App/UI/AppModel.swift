@@ -360,7 +360,10 @@ final class AppModel: ObservableObject {
     /// The one camera picture. Only its parent view changes, so the camera is never disturbed.
     lazy var preview = PreviewNSView(model: self)
 
-    weak var window: NSWindow?
+    weak var window: NSWindow? { didSet { full.use(window) } }
+    /// The live picture filling the display.
+    let full = FullPicture()
+    private var leavesFull: AnyCancellable?
 
     /// The take being recorded, from Record until its files are closed.
     private struct Active {
@@ -455,6 +458,11 @@ final class AppModel: ObservableObject {
         // Starts the first check of what AI is connected, so the first run after launch knows.
         _ = AIConnections.shared
         engine.delegate = self
+        full.holds = { [weak self] in self?.keepsButtons ?? false }
+        // Published values are sent just before they change, so look once they have.
+        leavesFull = Publishers.CombineLatest3($room, $over, $edit).receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { if let self, !self.recording { self.full.leave() } }
+        }
         engine.audioBufferTap = { [voice, live] in voice.append($0); live.append($0) }
         engine.pictureTap = { [weak self] image, t in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.addPicture(image, t) } }
@@ -1540,6 +1548,20 @@ final class AppModel: ObservableObject {
 
     /// The recorder is on screen, also when it records into the take that is open.
     var recording: Bool { over != nil || edit == nil && room == .record }
+    func toggleFull() {
+        if full.on { return full.leave() }
+        guard recording else { return }
+        tour.cancel()
+        full.enter()
+    }
+
+    /// The buttons over a full picture stay: the Picture panel is open, the name is being typed, or the keyboard moves between controls.
+    private var keepsButtons: Bool {
+        if showCamera { return true }
+        guard let first = window?.firstResponder, first !== window, first !== window?.contentView, prompter.draft == nil, typingNote == nil else { return false }
+        return first is NSText && !(first is WordsView) || NSApp.isFullKeyboardAccessEnabled
+    }
+
     /// Which screen has the camera's picture: Home while it is showing, the recorder otherwise.
     var previewAtHome: Bool { room == .home && !recording }
     /// New recordings and continuations use the full recording bar and paused playback.
@@ -2660,6 +2682,7 @@ final class AppModel: ObservableObject {
         guard canTour else { return show(state == .idle ? "Finish what you are doing first" : "The tour is not shown while you record") }
         if kind != .recording, edit == nil { return show("Open a take first, then the tour has something to show") }
         if kind == .recording, edit != nil { return show("Close the take first, to see the recording tour") }
+        full.leave()
         showHelp = false
         showWhatsNew = false
         if kind == .recording { go(.record) }
@@ -2763,6 +2786,8 @@ final class AppModel: ObservableObject {
         if (event.keyCode == 51 || event.keyCode == 117) && pausedHere { return true }
         switch event.keyCode {
         case 53 where clock.bar.picked != nil: clock.bar.picked = nil; return true
+        // Last: everything else Esc does comes first.
+        case 53 where full.on: full.leave(); return true
         case 125: prompter.next(); return true
         case 126: prompter.previous(); return true
         default: break
@@ -2789,6 +2814,7 @@ final class AppModel: ObservableObject {
         case "k": action = keeper
         case "t": action = nextLayout
         case "v": action = voice.toggle
+        case "f": action = toggleFull
         default: return false
         }
         if !event.isARepeat { action() }

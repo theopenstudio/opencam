@@ -45,22 +45,47 @@ struct FlashWords: View {
 struct MainView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    @ObservedObject var full: FullPicture
     @Environment(\.fit) private var fit
     /// The whole window, for the wallpaper and the glass.
     @State private var size = CGSize.zero
+    /// How high the buttons over a full picture reach.
+    @State private var barHeight = 0.0
+
+    init(model: AppModel, prompter: PrompterModel) {
+        self.model = model
+        self.prompter = prompter
+        full = model.full
+    }
+
+    /// Nothing but the picture. Only while the recorder is on screen.
+    private var filled: Bool { full.on && model.recording }
+    private var scriptBeside: Bool { prompter.layout == .side && (filled ? prompter.script != nil || prompter.draft != nil : model.fullRecorder || prompter.script != nil) }
 
     /// The sidebar has no room for names.
     private var tight: Bool { fit < 0.84 }
 
     var body: some View {
         HStack(spacing: Kit.gap) {
-            Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, tight: tight)
-                .zIndex(1)
-            VStack(spacing: 0) {
-                WindowStatus(model: model, library: model.footageRoom, recordings: model.library, jobs: model.jobs)
+            if !filled {
+                Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, tight: tight)
                     .zIndex(1)
+            }
+            VStack(spacing: 0) {
+                if !filled {
+                    WindowStatus(model: model, library: model.footageRoom, recordings: model.library, jobs: model.jobs)
+                        .zIndex(1)
+                }
+                // Over a full picture they take no room from it, and only what went wrong stays when the buttons go.
                 Notices(model: model)
-                ArrivalLine(model: model, library: model.footageRoom)
+                    .onHover { full.pointer("notices", over: $0) }
+                    .environment(\.onlyProblems, filled && !full.shown)
+                    .frame(maxWidth: filled ? 760 : nil)
+                    .padding(.top, filled ? 52 : 0).padding(.horizontal, filled ? Kit.edge : 0)
+                    .padding(.trailing, filled && scriptBeside ? StageLayout.Kind.script(size.width) : 0)
+                    .frame(height: filled ? 0 : nil, alignment: .top)
+                    .zIndex(filled ? 2 : 0)
+                if !filled { ArrivalLine(model: model, library: model.footageRoom) }
                 ZStack {
                     recorder.opacity(model.recording ? 1 : 0)
                     if let edit = model.edit {
@@ -80,9 +105,9 @@ struct MainView: View {
                 }
             }
         }
-        .padding(Kit.edge)
+        .padding(filled ? 0 : Kit.edge)
         .foregroundStyle(.white)
-        .background { WallpaperView(quiet: model.showTakes || model.room == .jobs || model.room.place != nil) }
+        .background { if filled { Color.black } else { WallpaperView(quiet: model.showTakes || model.room == .jobs || model.room.place != nil) } }
         .environment(\.windowSize, size)
         .coordinateSpace(name: WindowSpace.name)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
@@ -119,15 +144,17 @@ struct MainView: View {
     private var recorder: some View {
         let edit = model.over == nil ? nil : model.edit
         let fullRecorder = model.fullRecorder
-        let kind = fullRecorder ? StageLayout.Kind.record : edit.map { EditorView.kind($0) } ?? .record
+        let kind = filled ? StageLayout.Kind.full : fullRecorder ? .record : edit.map { EditorView.kind($0) } ?? .record
         return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: fullRecorder ? max(230, 400 * fit) : EditorView.column(kind, fit),
                            picked: fullRecorder ? nil : EditorColumns.picked(EditorColumns.key(kind))) {
-            if let edit, !fullRecorder { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model).stage(.top) }
-            PreviewArea(model: model, prompter: prompter)
+            if let edit, !fullRecorder, !filled { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model).overPicture(full, "name").stage(.top) }
+            PreviewArea(model: model, prompter: prompter, lift: filled && full.shown ? barHeight : 0)
                 .tourStop(.picture)
-                .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
+                .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count).padding(.top, filled ? 44 : 0) } }
                 .stage(.picture)
-            if let edit {
+            if filled {
+                // The recording bar and the levels would hide the picture.
+            } else if let edit {
                 if fullRecorder, model.state == .idle, !model.placing {
                     VStack(spacing: 0) {
                         EditTimeline(edit: edit, recorder: model).allowsHitTesting(false)
@@ -140,7 +167,7 @@ struct MainView: View {
                     EditTimeline(edit: edit, recorder: model).allowsHitTesting(false).glass().stage(.lane)
                 }
             } else { panels.stage(.lane) }
-            if prompter.layout == .side, fullRecorder || prompter.script != nil {
+            if scriptBeside {
                 VStack(spacing: 0) {
                     PrompterHeader(model: model)
                     PrompterView(model: prompter, overlay: false)
@@ -148,11 +175,14 @@ struct MainView: View {
                 .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
                 .glass()
                 .stage(.side)
-            } else if let edit, !fullRecorder {
+            } else if let edit, !fullRecorder, !filled {
                 ItemsPanel(model: model, edit: edit).disabled(true).stage(.side)
             }
-            ControlBar(model: model, prompter: prompter).tourStop(.controls).stage(.tools)
+            ControlBar(model: model, prompter: prompter).tourStop(.controls)
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { barHeight = $0 + StageLayout.Kind.over.below + 52 }
+                .overPicture(full, "buttons").stage(.tools)
         }
+        .onContinuousHover { if case .active = $0 { full.moved(to: NSEvent.mouseLocation) } }
         .allowsHitTesting(model.recording)
         .accessibilityHidden(!model.recording)
     }

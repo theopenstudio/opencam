@@ -23,6 +23,16 @@ enum NoticeKind {
     }
 }
 
+private struct OnlyProblemsKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Over a full picture with its buttons gone: only what went wrong shows.
+    var onlyProblems: Bool {
+        get { self[OnlyProblemsKey.self] }
+        set { self[OnlyProblemsKey.self] = newValue }
+    }
+}
+
 /// A notice has its own dismissal and optional actions. A different event can
 /// reuse the row (even with the same words) by supplying a different identity.
 struct NoticeRow<Extra: View>: View {
@@ -48,9 +58,10 @@ private struct DismissibleNotice<Extra: View>: View {
     let onDismiss: () -> Void
     let extra: Extra
     @State private var dismissed = false
+    @Environment(\.onlyProblems) private var onlyProblems
 
     var body: some View {
-        if visible, !dismissed {
+        if visible, !dismissed, kind == .bad || !onlyProblems {
             Group {
                 if compact {
                     ViewThatFits(in: .horizontal) {

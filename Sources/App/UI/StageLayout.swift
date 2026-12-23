@@ -10,6 +10,12 @@ struct StageLayout: Layout {
         case wide
         /// A tall picture the full height on the right. The words, the timeline and the tools on the left.
         case tall
+        /// The picture is all there is. The buttons lie over it, and only a script takes room beside it.
+        case full
+
+        static let over = (widest: 1120.0, below: 24.0, edge: 12.0)
+        /// What a script takes of a full picture's width, so it never covers what is recorded.
+        static func script(_ width: Double) -> Double { min(420, width / 3) }
     }
 
     var kind: Kind, gap = Kit.gap
@@ -53,6 +59,14 @@ struct StageLayout: Layout {
             out[.tools] = CGRect(x: 0, y: h - tools, width: left, height: tools)
             out[.lane] = CGRect(x: 0, y: bottom - lane, width: left, height: lane)
             out[.side] = CGRect(x: 0, y: y, width: left, height: max(0, bottom - y - (lane > 0 ? lane + gap : 0)))
+        case .full:
+            let (widest, below, edge) = Kind.over, script = has(.side) ? Kind.script(w) : 0, rest = w - script
+            let bar = min(widest, max(0, rest - 2 * edge)), x = (rest - bar) / 2
+            let tools = has(.tools) ? height(.tools, bar) : 0, name = has(.top) ? height(.top, bar) : 0
+            out[.picture] = CGRect(x: 0, y: 0, width: rest, height: h)
+            out[.side] = CGRect(x: rest + edge, y: edge, width: max(0, script - 2 * edge), height: max(0, h - 2 * edge))
+            out[.tools] = CGRect(x: x, y: h - below - tools, width: bar, height: tools)
+            out[.top] = CGRect(x: x, y: h - below - tools - gap - name, width: bar, height: name)
         }
         return views.map { ($0, out[$0[StageSlot.self]] ?? .zero) }
     }
