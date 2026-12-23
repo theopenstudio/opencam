@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## Unreleased
+
+- Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
+
 ## 1.99.16 (2026-12-23)
 
 - Only one OpenCam can be open. Opening another copy brings the open one to the front.

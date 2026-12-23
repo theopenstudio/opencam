@@ -4,7 +4,7 @@
 
 ![OpenCam](docs/images/film-title.jpg)
 
-**Cut the bad parts while you record, not after.**
+**Cut mistakes while you record.**
 
 You sit down to film a two minute video. You flub a line, say it again, lose your place, say it again. Now you have twelve minutes, and the two good ones are somewhere inside.
 
@@ -183,7 +183,7 @@ Marks are notes for your edit. Marks and edits never change your recording.
 
 OpenCam used to be called Free the Cam.
 
-1. Download the zip from the [latest release](https://github.com/theopencam/opencam/releases/latest) and open it.
+1. Download the zip from the [latest release](https://github.com/theopenstudio/opencam/releases/latest) and open it.
 2. Drag the app into your Applications folder.
 3. Open it. macOS says it can't check the app, because it isn't signed with a paid Apple account. Click Done.
 4. Open System Settings, then Privacy & Security. Scroll down and click Open Anyway. You only do this once for each version.
@@ -195,7 +195,7 @@ Say yes when macOS asks for the camera and mic.
 This gets you the newest version. The download is often older, so some of what's on this page may not be in it yet. You need Xcode.
 
 ```bash
-git clone https://github.com/theopencam/opencam.git
+git clone https://github.com/theopenstudio/opencam.git
 cd opencam
 scripts/bundle.sh
 open ~/Applications/"OpenCam.app"
@@ -214,7 +214,7 @@ scripts/setup-ai.sh
 Only downloaded the app? Run this instead:
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/theopencam/opencam/main/scripts/setup-ai.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/theopenstudio/opencam/main/scripts/setup-ai.sh)
 ```
 
 Then sign in to Claude with `claude auth login`. [What each one is for](docs/AI.md).
