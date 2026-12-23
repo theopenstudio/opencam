@@ -1,0 +1,252 @@
+import AppKit
+import Call
+import SwiftUI
+
+/// Beside the picture in the Studio: who is here and how each of you is recorded, or the script. It can be hidden for a bigger picture.
+struct StudioPanel: View {
+    enum Tab: String { case people, script }
+
+    static let hiddenKey = "studioPanelHidden", tabKey = "studioTab"
+
+    @ObservedObject var model: AppModel
+    @ObservedObject var prompter: PrompterModel
+    @AppStorage(StudioPanel.tabKey) private var tab = Tab.people
+    @AppStorage(StudioPanel.hiddenKey) private var hidden = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                KitTabs(tabs: [(Tab.people, "People"), (Tab.script, "Script")], picked: Binding(get: { tab }, set: pick)).howTo("People panel")
+                Spacer(minLength: 0)
+                Button { hidden = true } label: { Image(systemName: "sidebar.right") }
+                    .buttonStyle(.round).focusable(false).howTo("People panel", "Hides this panel, for a bigger picture. People, above the picture, brings it back.").accessibilityLabel("Hide this panel")
+            }
+            .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
+            if tab == .script {
+                PrompterHeader(model: model)
+                PrompterView(model: prompter, overlay: false)
+            } else {
+                PeopleView(model: model, call: model.call, scene: model.scene)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
+        .glass()
+    }
+
+    private func pick(_ new: Tab) {
+        // Words being typed are saved first.
+        guard new != tab, model.endScriptEdit(keep: true) else { return }
+        tab = new
+        if new == .script, prompter.layout != .side { prompter.layout = .side }
+    }
+
+    /// The script was opened, or T was pressed: the panel shows what the person asked for.
+    static func follow(_ layout: PrompterLayout, opened: Bool = false) {
+        let d = UserDefaults.standard
+        if layout == .side {
+            d.set(Tab.script.rawValue, forKey: tabKey)
+            d.set(false, forKey: hiddenKey)
+        } else if !opened, d.string(forKey: tabKey) == Tab.script.rawValue {
+            d.set(Tab.people.rawValue, forKey: tabKey)
+        }
+    }
+}
+
+/// Shows and hides the panel. While it's hidden, it says how the call is.
+struct PeoplePill: View {
+    @ObservedObject var call: CallModel
+    @AppStorage(StudioPanel.hiddenKey) private var hidden = false
+
+    var body: some View {
+        Button { hidden.toggle() } label: { Label(hidden && call.isOn ? call.short : "People", systemImage: call.isOn ? "person.2.wave.2" : "person.2") }
+            .buttonStyle(.pill(on: !hidden)).focusable(false)
+            .howTo("People panel", hidden ? "Shows who is in the studio, and your script." : "Hides the panel, for a bigger picture.")
+    }
+}
+
+extension CallModel {
+    /// How the call is.
+    var status: String {
+        if phase == .ending {
+            let left = left.values.reduce(0, +)
+            return left > 0 ? "Getting the rest, \(Self.megabytes(left))" : "Ending the call"
+        }
+        switch state.room {
+        case .idle, .connecting: return "Joining the call"
+        case .reconnecting: return "Joining again"
+        case .disconnected: return "Not in the call"
+        case .connected: return state.guests.isEmpty ? "Waiting for your guest" : "In the call"
+        }
+    }
+
+    /// The same, with who it is once they are here.
+    var short: String {
+        guard phase == .on, state.room == .connected, let first = state.guests.first else { return status }
+        return state.guests.count == 1 ? name(of: first.id) : "\(state.guests.count) guests"
+    }
+
+    static func megabytes(_ bytes: Int) -> String { "\(max(1, bytes / 1_000_000)) MB" }
+
+    /// Where a guest is recorded. `taking`: recording now.
+    static func place(_ guest: CallGuest, taking: Bool) -> String {
+        guest.canRecord ? taking ? "Recording on their own computer" : "Records on their own computer" : "Only the call's copy, their browser can't record"
+    }
+
+    /// How much of theirs is on this Mac, and how much is still to come. nil: nothing yet.
+    static func came(here: Int, left: Int) -> String? {
+        if left > 0 { return (here > 0 ? "\(megabytes(here)) here, " : "") + "\(megabytes(left)) on the way" }
+        return here > 0 ? "\(megabytes(here)) here, nothing on the way" : nil
+    }
+}
+
+/// Who is in the studio, how to bring somebody in, and the call's own buttons.
+private struct PeopleView: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var call: CallModel
+    @ObservedObject var scene: SceneModel
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
+                        KitLabel("In the studio")
+                        CountPill(1 + call.state.guests.count + (scene.recordsSound ? 1 : 0))
+                        Spacer(minLength: 0)
+                        if call.isOn { Text(call.status).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1) }
+                    }
+                    HStack(spacing: 10) {
+                        tile("Invite with a link", "Copies a link to send", "link", help: "Invite with a link") { call.start() }.disabled(call.phase == .ending)
+                        tile(scene.screenSize == nil ? "Share a call's window" : "Change the screen", "Or any window or screen", "macwindow.on.rectangle", help: "Record a call") { scene.chooseScreen() }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    you
+                    ForEach(call.state.guests) { guest($0) }
+                    if scene.recordsSound { callWindow }
+                    note
+                }
+                .padding(.horizontal, 14).padding(.vertical, 6)
+            }
+            .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+            footer
+        }
+    }
+
+    // MARK: Bringing somebody in
+
+    private func tile(_ title: String, _ under: String, _ icon: String, help: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: icon).font(.system(size: 17, weight: .medium)).frame(height: 22)
+                Text(title).font(.kit(.row)).fixedSize(horizontal: false, vertical: true)
+                Text(under).font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .plate(Kit.Corner.card)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle()).focusable(false).howTo(help)
+    }
+
+    // MARK: Who is here
+
+    private func card<Content: View>(_ name: String, _ icon: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 13, weight: .medium)).frame(width: 18)
+                Text(name).font(.kit(.title)).lineLimit(1)
+            }
+            content()
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .plate(Kit.Corner.card)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func line(_ icon: String, _ text: String, _ color: Color = Kit.quiet) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: icon).font(.system(size: 11, weight: .medium)).frame(width: 18)
+            Text(text).font(.kit(.small)).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(color)
+    }
+
+    private var taking: Bool { model.state == .recording }
+
+    private var you: some View {
+        card("You", "person.fill") {
+            if model.ownCard { line("sdcard", "Your camera records to its own card") } else {
+                line(model.cameraID == nil ? "video.slash" : "video", (model.cameraName ?? "No camera") + (model.format.map { ", \($0.width)x\($0.height), \($0.rate) fps" } ?? ""), model.cameraID == nil ? Kit.amber : Kit.quiet)
+            }
+            line(model.muted ? "mic.slash" : "mic", model.muted ? "\(model.micName ?? "Mic"), muted" : model.micName ?? "No mic", model.muted || model.micID == nil ? Kit.amber : Kit.quiet)
+            StudioMeter(meter: model.meter).apart().frame(height: 6).padding(.leading, 26)
+            line("internaldrive", taking ? "Recording on this Mac" : "Records on this Mac")
+        }
+        .howTo("People panel", "You, as you are recorded: your camera's own size, and your mic.")
+    }
+
+    private func guest(_ g: CallGuest) -> some View {
+        card(call.name(of: g.id), "person.fill") {
+            line(g.camera ? "video" : "video.slash", g.camera ? "Camera on" : "Camera off")
+            line(g.mic ? "mic" : "mic.slash", g.mic ? "Mic on" : "Mic off")
+            line(g.canRecord ? "desktopcomputer" : "exclamationmark.triangle", CallModel.place(g, taking: taking), g.canRecord ? Kit.quiet : Kit.amber)
+            if let came = CallModel.came(here: call.here[g.id] ?? 0, left: call.left[g.id] ?? 0) { line("arrow.down.circle", came).monospacedDigit() }
+            if g.quality == "poor" || g.quality == "lost" { line("wifi.exclamationmark", "Weak connection. Their own recording isn't affected.", Kit.amber) }
+        }
+        .howTo("People panel", "Your guest. What they recorded comes to this Mac while you talk.")
+    }
+
+    private var callWindow: some View {
+        card("The call's window", "macwindow") { line("waveform", taking ? "Recording its sound as your guest's voice" : "Its sound is recorded as your guest's voice") }.howTo("Record a call")
+    }
+
+    private var note: some View {
+        Text((scene.recordsSound && !call.isOn ? "Your guest's voice is recorded from the call, in a file of its own, never mixed with yours." : "Each of you records on your own computer, in separate files, never mixed.") + (scene.onSpeakers && (call.isOn || scene.recordsSound) ? " Use headphones so their voice stays off your mic." : ""))
+            .font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            .task(id: call.isOn || scene.recordsSound) {
+                while !Task.isCancelled, call.isOn || scene.recordsSound {
+                    scene.speakersChanged()
+                    try? await Task.sleep(for: .seconds(2))
+                }
+            }
+    }
+
+    // MARK: The call
+
+    private var footer: some View {
+        HStack(spacing: 8) {
+            if call.isOn {
+                Button("Copy guest link") { call.copyLink() }.disabled(call.phase != .on).howTo("Invite with a link", "The link for your next guest. Each one is for one person.")
+                Button("End call") { call.end() }.disabled(call.phase != .on || model.state != .idle)
+                    .howTo("Invite with a link", model.state == .idle ? "Ends it for everyone, once the rest of their recording is here." : "Stop recording to end the call.")
+            }
+            Spacer(minLength: 0)
+            PillMenu(arrow: false) {
+                if call.isOn {
+                    Button("Leave Now") { call.leave() }
+                    Divider()
+                }
+                Button("Calls Settings...") {
+                    SettingsTab.calls.pick()
+                    NSApp.activate(ignoringOtherApps: true)
+                    openSettings()
+                }
+                Button("How to Invite a Guest...") { model.openHowTo("Invite with a link") }
+            } face: { Image(systemName: "ellipsis") }
+                .fixedSize().howTo("Invite with a link", "Leave now, the settings for calls, and how to invite a guest.").accessibilityLabel("More for calls")
+        }
+        .buttonStyle(.pill).focusable(false)
+        .padding(.horizontal, 14).padding(.vertical, 12)
+    }
+}
+
+/// How loud you are. On its own, as it changes many times a second.
+private struct StudioMeter: View {
+    @ObservedObject var meter: MeterModel
+
+    var body: some View { LevelBar(peak: meter.peak, rms: meter.rms).accessibilityHidden(true) }
+}

@@ -119,7 +119,7 @@ final class AppModel: ObservableObject {
     let jobs = JobCenter()
     let markSettings = MarkSettings()
     let scene = SceneModel()
-    /// A call with guests who came by link, in the Podcast room.
+    /// A call with guests who came by link, in the Studio.
     let call = CallModel()
 
     @Published private(set) var state: EngineState = .idle {
@@ -253,7 +253,7 @@ final class AppModel: ObservableObject {
     }
     /// The room with the camera that was used last: Record or Podcast.
     private(set) var studio = AppRoom.record { didSet { scene.podcast = inPodcast } }
-    /// What is recorded now is for two people: the Podcast room, or a part that goes into a podcast.
+    /// What is recorded now is for two people: the Studio, or a part that goes into a podcast.
     var inPodcast: Bool { over.map { $0.take.podcast } ?? (studio == .podcast) }
     /// The Cutting room's takes are on screen.
     var showTakes: Bool {
@@ -663,6 +663,8 @@ final class AppModel: ObservableObject {
     // MARK: Devices
 
     var isTaking: Bool { state == .recording || state == .paused }
+    /// Why the camera, its size, the mic and the frame can't be changed now. nil: they can.
+    var held: String? { state == .idle ? nil : "Stop recording to change." }
     var cameraName: String? { cameras.first { $0.id == cameraID }?.name }
     var micName: String? { mics.first { $0.id == micID }?.name }
 
@@ -1191,6 +1193,11 @@ final class AppModel: ObservableObject {
             return (camera, micID == nil ? nil : FromApp.Mic(label: micName), CallSettingsView.hostName)
         }
         call.onProblem = { [weak self] in self?.problem = $0 }
+        // Opened in the middle of a take: whoever comes is recorded from here, or from Resume when it's paused.
+        call.onStarted = { [weak self] in
+            guard let self, let active, over == nil, inPodcast else { return }
+            call.join(active.files.baseName, movie: active.files.movie, recordingAt: engine.state == .recording ? engine.currentTime : nil)
+        }
         call.onShow = { [weak self] in self?.show($0) }
         call.onShots = { [weak self] movie, id, name, shots in self?.addLinkGuest(movie, id, name, shots) ?? false }
         call.onShown = { [weak self] in self?.scene.linkedChanged($0) }
@@ -1971,7 +1978,7 @@ final class AppModel: ObservableObject {
             return s.markOut(at: end > (s.cutIn ?? 0) ? end : t) ? "Cut marked" : nil
         }
     }
-    /// In the Podcast room: a moment to come back to when it's edited.
+    /// In the Studio: a moment to come back to when it's edited.
     func marker() {
         guard scene.podcast else { return }
         mark { s, t in s.marker(at: t) ? "Marker" : nil }
@@ -2652,6 +2659,9 @@ final class AppModel: ObservableObject {
         case "1": action = { self.scene.set(.camera) }
         case "2": action = { self.scene.set(.overlay) }
         case "3": action = { self.scene.set(.background) }
+        case "4", "5", "6", "7", "8":
+            guard scene.podcast, let n = Int(key) else { return false }
+            action = { if !self.scene.quick(n) { self.show(n > 6 ? "Share a screen first" : self.scene.sources.count > 1 ? "Needs a second person" : "Only you are in the room") } }
         case "x": action = scrap
         case "i": action = markIn
         case "o": action = markOut

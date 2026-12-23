@@ -37,6 +37,8 @@ enum LayoutCheck {
             ("side-by-side", { SceneLayout().arranged(.side, has: has, main: .camera2, $0) }), ("side-by-side-screen", { SceneLayout().arranged(.side, has: has, $0) }),
             ("stacked", { SceneLayout().arranged(.stack, has: has, main: .camera2, $0) }), ("speaker", { SceneLayout().arranged(.speaker, has: has, $0) }),
             ("speaker-screen", { SceneLayout().arranged(.speaker, has: has, main: .screen(0), $0) }), ("stage", { SceneLayout().arranged(.stage, has: has, $0) }),
+            ("beside", { SceneLayout().arranged(.beside, has: has, $0) }), ("beside-right", { var s = SceneLayout().arranged(.beside, has: has, $0); s.screenSide = .last; return s }),
+            ("stage-screen-on-top", { var s = SceneLayout().arranged(.stage, has: has, $0); s.screenSide = .first; return s }),
         ]
         let length = Double(layouts.count)
         try await write(movie, .me, seconds: length)

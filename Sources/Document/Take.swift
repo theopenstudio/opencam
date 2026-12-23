@@ -123,7 +123,7 @@ package struct Take: Codable, Equatable {
     package var removed: [Mark] = []
     /// Splits taken away while recording. New in 1.47.
     package var removedSplits: [Double] = []
-    /// Recorded in the Podcast room. New in 1.98.
+    /// Recorded in the Studio. New in 1.98.
     package var podcast = false
     /// Moments marked while recording a podcast, in seconds, sorted. New in 1.98.
     package var markers: [Double] = []

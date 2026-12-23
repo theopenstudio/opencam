@@ -5,7 +5,7 @@ import Capture
 import Document
 import Foundation
 
-/// A call with guests who came in by a link, in the Podcast room. The host page runs the call (`CallPage`). This keeps what each
+/// A call with guests who came in by a link, in the Studio. The host page runs the call (`CallPage`). This keeps what each
 /// guest's own recorder sends, piece by piece, lines it up with the take by the Mac's clock, and puts it in the take.
 /// See Web/README.md for the call itself, and `GuestStore` for what is kept on disk.
 @MainActor
@@ -21,6 +21,10 @@ final class CallModel: ObservableObject {
     @Published private(set) var state = CallState(room: .idle)
     /// What each guest still has to send, in bytes.
     @Published private(set) var left: [String: Int] = [:]
+    /// What each guest sent in this call that is on this Mac, in bytes.
+    @Published private(set) var here: [String: Int] = [:]
+    /// The pieces counted in `here`: one that is sent again counts once.
+    private var counted: Set<String> = []
     /// The guest whose card shows the call: the first one who came.
     @Published private(set) var shown: String?
     private(set) var page: CallPage?
@@ -58,6 +62,8 @@ final class CallModel: ObservableObject {
     var onShow: (String) -> Void = { _ in }
     /// A guest's own recording, ready for its take: the movie, the guest, their name, the stretches. true: it is in.
     var onShots: (URL, String, String, [Timeline.Picture]) -> Bool = { _, _, _, _ in false }
+    /// A call was opened. A take that is already recording joins it.
+    var onStarted: () -> Void = {}
     /// The card that shows the call came or went.
     var onShown: (String?) -> Void = { _ in }
     /// The picture has to be laid out again.
@@ -99,13 +105,21 @@ final class CallModel: ObservableObject {
         guard phase == .off else { return copyLink() }
         if let missing = Self.missing { return onProblem(missing) }
         guard let page = CallPage() else { return onProblem("This copy of OpenCam has no call page. Build it with Web/build.mjs --app.") }
+        open(page)
+        copyLink()
+    }
+
+    /// The call is on, in this page.
+    func open(_ page: CallPage) {
         page.onMessage = { [weak self] in self?.got($0) }
         self.page = page
         room = CallNames.newRoom()
+        here = [:]
+        counted = []
         phase = .on
         state = CallState(room: .connecting)
         onLayout()
-        copyLink()
+        onStarted()
     }
 
     /// The link for the next guest, on the clipboard.
@@ -169,11 +183,22 @@ final class CallModel: ObservableObject {
 
     // MARK: The take
 
-    /// A new take started, with the call on.
+    /// A new take started with the call on, or the call was opened in the middle of one. A second call in the same take
+    /// goes on with its parts, so what the first one recorded keeps its place.
     func takeStarted(_ take: String, movie: URL) {
-        guard phase == .on, CallNames.isTake(take) else { return }
+        guard phase == .on, CallNames.isTake(take), takes[take] == nil else { return }
         takes[take] = Recorded(movie: movie)
     }
+
+    /// The call was opened while this take was being made. `time`: where the take is, when it is recording now. nil: it is paused,
+    /// and guests start with Resume.
+    func join(_ take: String, movie: URL, recordingAt time: Double?) {
+        takeStarted(take, movie: movie)
+        if let time { partStarted(take, at: time) }
+    }
+
+    /// The take's parts, as guests were told to record them.
+    func parts(of take: String) -> [PartClock] { takes[take]?.parts ?? [] }
 
     /// Record or Resume: guests record a new part.
     func partStarted(_ take: String, at time: Double) {
@@ -330,6 +355,7 @@ final class CallModel: ObservableObject {
             do {
                 try await store.save(p)
                 guard let self else { return }
+                if p.kind == .full, self.counted.insert(p.guest + "/" + p.key).inserted { self.here[p.guest, default: 0] += p.data.count }
                 if p.kind == .full { self.page?.send(.ack(guest: p.guest, key: p.key)) }
                 if let started { self.noteStart(id, hostPage: started, of: movie) }
                 if p.final { self.ended(id) }

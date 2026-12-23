@@ -46,6 +46,7 @@ struct MainView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
     @Environment(\.fit) private var fit
+    @AppStorage(StudioPanel.hiddenKey) private var panelHidden = false
     /// The whole window, for the wallpaper and the glass.
     @State private var size = CGSize.zero
 
@@ -126,7 +127,9 @@ struct MainView: View {
                 .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
                 .stage(.picture)
             if let edit { EditTimeline(edit: edit, recorder: model).allowsHitTesting(false).glass().stage(.lane) } else { panels.stage(.lane) }
-            if prompter.layout == .side, edit == nil || prompter.script != nil {
+            if edit == nil, model.inPodcast {
+                if !panelHidden { StudioPanel(model: model, prompter: prompter).stage(.side) }
+            } else if prompter.layout == .side, edit == nil || prompter.script != nil {
                 VStack(spacing: 0) {
                     PrompterHeader(model: model)
                     PrompterView(model: prompter, overlay: false)
@@ -141,6 +144,10 @@ struct MainView: View {
         }
         .allowsHitTesting(model.recording)
         .accessibilityHidden(!model.recording)
+        // In the Studio the script has a tab of the panel.
+        .onChange(of: prompter.layout) { _, now in if model.inPodcast { StudioPanel.follow(now) } }
+        .onChange(of: prompter.script?.title) { _, now in if model.inPodcast, now != nil { StudioPanel.follow(prompter.layout, opened: true) } }
+        .onChange(of: prompter.draft != nil) { _, on in if model.inPodcast, on { StudioPanel.follow(prompter.layout, opened: true) } }
     }
 
     /// What is recorded so far, and the picture and sound arriving.
@@ -232,7 +239,7 @@ private struct RecordBar: View {
                 Text(Self.short(model.ownCard ? "On its own card" : model.cameraName ?? "No camera"))
             }
             .fixedSize()
-            .howTo(model.ownCard ? "Camera records to its own card" : "Camera, mic and format", "The camera to record with, or your camera's own card.")
+            .howTo(model.ownCard ? "Camera records to its own card" : "Camera, mic and format", model.held ?? "The camera to record with, or your camera's own card.")
             .accessibilityLabel("Camera")
             .disabled(model.state != .idle)
             PillMenu {
@@ -246,7 +253,7 @@ private struct RecordBar: View {
                 Text(Self.short(model.micName ?? "No mic"))
             }
             .fixedSize()
-            .howTo("Camera, mic and format", "The mic to record with.")
+            .howTo("Camera, mic and format", model.held ?? "The mic to record with.")
             .accessibilityLabel("Mic")
             .disabled(model.state != .idle)
             // Open during a take: Zoom is live there. The rest of Picture waits.
@@ -469,20 +476,47 @@ struct ControlBar: View {
         VStack(alignment: .leading, spacing: 8) {
             if model.over != nil {
                 small("Cancel", "Esc", "xmark", help: "Record over") { model.cancelOver() }.disabled(model.placing)
-            } else if model.isTaking {
+            } else if model.isTaking, !model.inPodcast {
                 HStack(spacing: 8) {
                     small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
                     small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
                 }
             }
-            HStack(spacing: 20 * fit * fit) {
-                HStack(spacing: 8 * fit * fit) { transport }
-                HStack(spacing: 8 * fit * fit) { marks }.disabled(!model.isTaking)
-                HStack(spacing: 8 * fit * fit) { script }
+            if model.inPodcast { studio } else {
+                HStack(spacing: 20 * fit * fit) {
+                    HStack(spacing: 8 * fit * fit) { transport }
+                    HStack(spacing: 8 * fit * fit) { marks }.disabled(!model.isTaking)
+                    HStack(spacing: 8 * fit * fit) { script }
+                }
             }
         }
         .padding(12)
         .glass()
+    }
+
+    /// The Studio's: only what is pressed in the middle of a talk, centered. The rest has its keys, and is in More.
+    private var studio: some View {
+        HStack(spacing: 8 * fit) {
+            Group {
+                transport
+                Group {
+                    ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() }
+                    ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { model.keeper() }
+                    scrap
+                    ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo") { model.undo() }
+                }
+                .disabled(!model.isTaking)
+                StudioMore(model: model, prompter: prompter)
+            }
+            .frame(maxWidth: 128 * max(fit, 0.8))
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var scrap: some View {
+        ControlButton("Scrap", "X", "scissors", help: "Scrap") { model.scrap() }
+            .settings(.scrap, model.markSettings)
+            .onHover { model.clock.aiming = $0 }
     }
 
     private func small(_ title: String, _ key: String, _ icon: String, help: String, action: @escaping () -> Void) -> some View {
@@ -520,16 +554,13 @@ struct ControlBar: View {
     }
 
     @ViewBuilder private var marks: some View {
-        ControlButton("Scrap", "X", "scissors", help: "Scrap") { model.scrap() }
-            .settings(.scrap, model.markSettings)
-            .onHover { model.clock.aiming = $0 }
+        scrap
         ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in", tint: .orange, filled: model.cutting) { model.markIn() }
             .settings(.cutIn, model.markSettings)
         ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut out") { model.markOut() }
             .disabled(!model.cutting)
             .settings(.cutOut, model.markSettings)
         ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { model.keeper() }
-        if model.scene.podcast { ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() } }
         ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo") { model.undo() }
     }
 

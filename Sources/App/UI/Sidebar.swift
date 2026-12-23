@@ -19,7 +19,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
     private var own: (label: String, icon: String) {
         switch self {
         case .record: return ("Record", "record.circle")
-        case .podcast: return ("Podcast", "person.2")
+        case .podcast: return ("Studio", "person.2")
         case .cutting: return ("Cutting room", "scissors")
         case .jobs: return ("Jobs", "list.bullet.indent")
         default: return (rawValue, "film")
@@ -32,7 +32,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
         case .skills: return ("Skills folder", "What Claude knows how to do with your videos.")
         case .styles: return ("Styles folder", "Looks for a finished video.")
         case .record: return ("1. Record", "Your camera, your script and the record button.")
-        case .podcast: return ("Podcast room", "Record two people: you, and a guest on a call.")
+        case .podcast: return ("Studio", "Record two people: you, and a guest on a call.")
         case .cutting: return ("Open a take", "Everything you recorded. Click a take to cut it.")
         case .jobs: return ("Jobs", "What Claude is making for you, and what it made.")
         case .all: return ("The Library", "Everything you filmed. Click a clip to play it.")

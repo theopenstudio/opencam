@@ -68,7 +68,7 @@ package final class TakeSession {
     /// Cuts and keepers taken away: kept, switched off, never thrown away.
     package private(set) var removed: [Mark] = []
     package private(set) var removedSplits: [Double] = []
-    /// Recorded in the Podcast room, and the moments marked there, sorted.
+    /// Recorded in the Studio, and the moments marked there, sorted.
     package var podcast = false
     package private(set) var markers: [Double] = []
     private(set) var lineTimes: [Take.LineTime] = []

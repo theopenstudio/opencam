@@ -2,7 +2,7 @@ import AppKit
 import Call
 import SwiftUI
 
-/// Settings, Calls: where a call with guests happens, for Invite With a Link in the Podcast room.
+/// Settings, Calls: where a call with guests happens, for Invite with a link in the Studio.
 struct CallSettingsView: View {
     let model: AppModel
     @AppStorage("call.name") private var name = ""

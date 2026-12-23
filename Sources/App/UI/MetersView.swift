@@ -95,7 +95,7 @@ struct AudioPanel: View {
 }
 
 /// -60 to 0 dBFS. Solid to the RMS, faint on to the peak, with a line at the peak.
-private struct LevelBar: View {
+struct LevelBar: View {
     let peak: Float, rms: Float
 
     private static let zones: [(low: Float, high: Float, color: Color)] = [

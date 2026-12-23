@@ -45,11 +45,12 @@ final class CardTests: XCTestCase {
             for arrangement in Arrangement.allCases {
                 for has in [three, [.me, .screen(0)], [.me, .camera2], three + [.guest("a")]] as [[CardSource]] {
                     for main in has {
-                        for fill in [nil, true] as [Bool?] {
+                        for (fill, side) in [(nil, nil), (true, nil), (nil, .first), (nil, .last), (true, .last)] as [(Bool?, ScreenSide?)] {
                             var scene = SceneLayout().arranged(arrangement, has: has, main: main, shape)
                             scene.fill = fill
                             guard scene.arrangement != nil else { XCTAssertEqual(scene, SceneLayout(box: scene.box, fill: fill)); continue }
-                            let places = scene.places(in: frame) { self.sizes[$0] }, what = "\(shape) \(arrangement) \(has) \(main) \(fill ?? false)"
+                            scene.screenSide = side
+                            let places = scene.places(in: frame) { self.sizes[$0] }, what = "\(shape) \(arrangement) \(has) \(main) \(fill ?? false) \(side?.rawValue ?? "")"
                             XCTAssertEqual(Set(places.map(\.source)), Set(scene.shownCards), what)
                             let all = CGRect(origin: .zero, size: frame).insetBy(dx: -0.01, dy: -0.01)
                             for p in places {
@@ -71,6 +72,63 @@ final class CardTests: XCTestCase {
                     }
                 }
             }
+        }
+    }
+
+    /// Screen Beside: the screen big at one side, everybody else in a column next to it. In a vertical frame, in a row under it.
+    func testScreenBeside() throws {
+        let has = three + [.guest("a")]
+        func boxes(_ side: ScreenSide?, _ shape: FrameShape, _ frame: CGSize) throws -> (screen: CGRect, people: [CGRect]) {
+            var scene = SceneLayout().arranged(.beside, has: has, shape)
+            scene.screenSide = side
+            let places = scene.places(in: frame) { self.sizes[$0] }
+            return (try XCTUnwrap(places.first { $0.source.isScreen }).box, [.me, .guest("a"), .camera2].compactMap { s in places.first { $0.source == s }?.box })
+        }
+        let wide = CGSize(width: 1920, height: 1080), tall = CGSize(width: 1080, height: 1920)
+        let left = try boxes(nil, .wide, wide)
+        XCTAssertEqual(left.people.count, 3)
+        for p in left.people {
+            XCTAssertGreaterThan(p.minX, left.screen.maxX)
+            XCTAssertEqual(p.minX, left.people[0].minX, accuracy: 0.001, "One column")
+            XCTAssertGreaterThan(left.screen.width, p.width * 2)
+        }
+        XCTAssertEqual(left.people.map(\.minY), left.people.map(\.minY).sorted(), "You on top")
+        let right = try boxes(.last, .wide, wide)
+        for p in right.people { XCTAssertLessThan(p.maxX, right.screen.minX) }
+        XCTAssertEqual(right.screen.size.width, left.screen.size.width, accuracy: 0.001)
+        let top = try boxes(nil, .tall, tall), bottom = try boxes(.last, .tall, tall)
+        for p in top.people { XCTAssertGreaterThan(p.minY, top.screen.maxY) }
+        for p in bottom.people { XCTAssertLessThan(p.maxY, bottom.screen.minY) }
+        // One person: no tall sliver.
+        let one = SceneLayout().arranged(.beside, has: [.me, .screen(0)], .wide).places(in: wide) { self.sizes[$0] }
+        XCTAssertLessThan(try XCTUnwrap(one.first { $0.source == .me }).box.height, 1080 * 0.7)
+    }
+
+    func testScreenSideIsSavedAndKept() throws {
+        var scene = SceneLayout().arranged(.beside, has: three, .wide)
+        let plain = String(decoding: try JSONEncoder().encode(scene), as: UTF8.self)
+        XCTAssertTrue(plain.contains("\"beside\"") && !plain.contains("screenSide"), plain)
+        XCTAssertEqual(scene.mode, .background, "What a version without cards shows")
+        scene.screenSide = .last
+        XCTAssertEqual(try JSONDecoder().decode(SceneLayout.self, from: JSONEncoder().encode(scene)), scene)
+        XCTAssertEqual(scene.arranged(.stage, has: three, .wide).screenSide, .last, "Kept from one layout to the next")
+        XCTAssertNil(scene.inMode(.overlay, .wide).screenSide)
+        XCTAssertEqual(LayoutChoices.sides(scene, tall: false).map(\.title), ["Screen on the Left", "Screen on the Right"])
+        XCTAssertEqual(LayoutChoices.sides(scene, tall: false).map(\.on), [false, true])
+        XCTAssertEqual(LayoutChoices.sides(scene, tall: true).map(\.title), ["Screen on Top", "Screen at the Bottom"])
+        XCTAssertTrue(LayoutChoices.sides(SceneLayout().arranged(.speaker, has: three, .wide), tall: false).isEmpty)
+        XCTAssertTrue(LayoutChoices.sides(SceneLayout().arranged(.side, has: three, main: .camera2, .wide), tall: false).isEmpty, "No screen in it")
+    }
+
+    /// One click, one key, and only what fits who is there.
+    func testQuickLayouts() {
+        func quick(_ has: [CardSource], _ now: SceneLayout = SceneLayout()) -> [String] { LayoutChoices.quick(now, has: has, .wide).map { "\($0.key) \($0.choice.title)" } }
+        XCTAssertEqual(quick([.me]), [])
+        XCTAssertEqual(quick([.me, .guest("a")]), ["1 Just Me", "4 Side by Side", "5 Stacked", "6 Speaker, Guest Big"])
+        XCTAssertEqual(quick([.me, .screen(0)]), ["1 Just Me", "2 Screen Over Me", "3 Me Over Screen", "4 Side by Side", "5 Stacked", "7 Screen Beside", "8 Screen Stage"])
+        XCTAssertEqual(quick([.me, .guest("a"), .screen(0)]).count, 8)
+        for (_, choice) in LayoutChoices.quick(SceneLayout(), has: three + [.guest("a")], .wide) {
+            XCTAssertEqual(LayoutChoices.quick(choice.scene, has: three + [.guest("a")], .wide).filter(\.choice.on).map(\.choice.title), [choice.title])
         }
     }
 
@@ -131,7 +189,7 @@ final class CardTests: XCTestCase {
         func titles(_ has: [CardSource], _ about: CardSource? = nil, _ now: SceneLayout = SceneLayout()) -> [[String]] { LayoutChoices.all(now, has: has, about: about, .wide).map { $0.map(\.title) } }
         XCTAssertEqual(titles([.me]), [])
         XCTAssertEqual(titles([.me, .camera2]), [["Just Me"], ["Side by Side", "Stacked", "Speaker, Me Big", "Speaker, Camera 2 Big", "Only Camera 2"], ["Show Camera 2"]])
-        XCTAssertEqual(titles(three, .screen(0), SceneLayout(mode: .overlay)), [["Just Me", "Screen Over Me", "Me Over Screen"], ["Full Screen", "Side by Side", "Stacked", "Speaker", "Screen Stage"], ["Show Camera 2", "Hide Screen"]])
+        XCTAssertEqual(titles(three, .screen(0), SceneLayout(mode: .overlay)), [["Just Me", "Screen Over Me", "Me Over Screen"], ["Full Screen", "Side by Side", "Stacked", "Speaker", "Screen Beside", "Screen Stage"], ["Show Camera 2", "Hide Screen"]])
         let on = LayoutChoices.all(SceneLayout().arranged(.stage, has: three, .wide), has: three, .wide).flatMap { $0 }.filter(\.on).map(\.title)
         XCTAssertEqual(on, ["Screen Stage"])
     }
@@ -144,7 +202,7 @@ final class CardTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let wrong = try await LayoutCheck.check(dir)
         XCTAssertEqual(wrong, [])
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 33)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 42)
     }
 
     // MARK: In the editor and the live picture
@@ -280,6 +338,58 @@ final class CardTests: XCTestCase {
         scene.use(scene.scene.arranged(.stack, has: scene.sources, .wide))
         scene.secondRemoved()
         XCTAssertTrue(scene.scene.isJustMe)
+    }
+
+    /// The Studio's live controls: a layout on each number, the screen's side and Fill. Each is one step, and undone whole.
+    @MainActor func testLiveScreenControls() {
+        let scene = SceneModel(), was = UserDefaults.standard.object(forKey: "screenFill")
+        defer { UserDefaults.standard.set(was, forKey: "screenFill"); scene.screen.onChange?(nil, nil) }
+        scene.podcast = true
+        scene.fill = false
+        var at: Double? = 0, steps: [SceneModel.Saved] = []
+        scene.time = { at }
+        scene.begin()
+        XCTAssertFalse(scene.quick(7), "No screen to put beside anybody")
+        scene.linkedChanged("a")
+        XCTAssertEqual(scene.arrangement, .side)
+        at = 2
+        scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
+        XCTAssertEqual(scene.arrangement, .beside, "Two people and a screen: the screen is big")
+        XCTAssertEqual(Set(scene.scene.shownCards), [.me, .guest("a"), .screen(0)])
+        scene.willChange = { _ in steps.append(scene.saved) }
+        at = 4
+        scene.put(.last)
+        scene.put(.last)
+        XCTAssertEqual(steps.count, 1)
+        XCTAssertEqual(scene.file.scene(at: 5).screenSide, .last)
+        XCTAssertNil(scene.file.scene(at: 3).screenSide)
+        at = 6
+        scene.fill = true
+        XCTAssertEqual(scene.file.scene(at: 7).fill, true)
+        XCTAssertEqual(steps.count, 2)
+        scene.restore(steps[1])
+        XCTAssertFalse(scene.fill, "Undo takes Fill back, live too")
+        XCTAssertEqual(scene.screenSide, .last)
+        XCTAssertEqual(steps.count, 2, "Undoing isn't a step")
+        at = 8
+        XCTAssertTrue(scene.quick(8))
+        XCTAssertEqual(scene.file.scene(at: 9).arrangement, .stage)
+        XCTAssertTrue(scene.quick(1))
+        XCTAssertTrue(scene.scene.isJustMe)
+        scene.put(.first)
+        XCTAssertEqual(steps.count, 4, "Only you: the screen has no side")
+    }
+
+    /// A guest who comes while a screen shows joins it. The screen stays.
+    @MainActor func testAGuestJoinsAScreen() {
+        let scene = SceneModel()
+        defer { scene.screen.onChange?(nil, nil) }
+        scene.podcast = true
+        scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
+        scene.set(.overlay)
+        scene.linkedChanged("a")
+        XCTAssertEqual(scene.arrangement, .beside)
+        XCTAssertEqual(Set(scene.scene.shownCards), [.me, .guest("a"), .screen(0)])
     }
 
     @MainActor func testLivePicture() {

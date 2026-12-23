@@ -30,6 +30,7 @@ struct CameraPanel: View {
             Text(model.ownCard ? "Camera records to its own card" : model.cameraName ?? "No camera").font(.system(size: 17, weight: .semibold))
             // Zoom is only a change to the finished picture, so it works during a take, and is noted at that moment.
             if !model.ownCard, model.cameraID != nil { zoom }
+            if model.state != .idle { Text("Stop recording to change the rest.").font(.system(size: 13)).foregroundStyle(.quiet) }
             Group {
                 if model.ownCard { reference } else { arriving }
                 if !model.ownCard, model.cameraID != nil {

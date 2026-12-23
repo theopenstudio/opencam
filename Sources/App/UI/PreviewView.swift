@@ -248,7 +248,7 @@ final class PreviewNSView: NSView {
         return menu
     }
 
-    /// The Podcast room's, for the card there.
+    /// The Studio's, for the card there.
     private func cardMenu(_ p: CGPoint) -> NSMenu? {
         let scene = model.scene
         guard scene.sources.count > 1, let card = cards.last(where: { $0.box.contains(p) })?.source else { return nil }
@@ -283,6 +283,7 @@ final class PreviewNSView: NSView {
         let fills = LayoutChoices.canFill(scene.scene)
         if fills || front != nil { menu.addItem(.separator()) }
         if fills { add("Fill", on: scene.fill) { scene.fill.toggle() } }
+        for one in LayoutChoices.sides(scene.scene, tall: scene.isTall) { add(one.title, on: one.on) { scene.put(one.side) } }
         if front != nil { add("Reset Size") { scene.resetSize() } }
         return menu
     }

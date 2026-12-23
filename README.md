@@ -39,7 +39,7 @@ Every version is in the [changelog](CHANGELOG.md).
 - **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
 - **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record.
-- **Podcast.** A room for recording two people. Invite your guest with a link: each of you is recorded on your own computer, at full quality and apart, and theirs comes to your Mac during the call. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. Both share the picture, side by side, stacked, or one big with the other small. D marks a moment to come back to.
+- **Studio.** A room for recording two people. Invite your guest with a link: each of you is recorded on your own computer, at full quality and apart, and theirs comes to your Mac during the call. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. Both share the picture, side by side, stacked, one big with the other small, or next to the screen you share. Change it with one key while you record. A guest can join in the middle. D marks a moment to come back to.
 - **Two cameras.** Record both at once and choose later which one shows.
 - **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit.
 

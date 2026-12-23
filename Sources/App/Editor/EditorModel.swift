@@ -324,7 +324,7 @@ final class EditorModel: ObservableObject {
         var range: Timeline.Range { .init(start: shown.range.start + offset, end: shown.range.end + offset) }
     }
 
-    /// For two people: recorded in the Podcast room, or with a guest added. Only then the Layout row takes the place of the Screen row.
+    /// For two people: recorded in the Studio, or with a guest added. Only then the Layout row takes the place of the Screen row.
     var podcast: Bool { take.podcast }
 
     /// The files in this take with something to lay out, and where they start.
@@ -433,6 +433,17 @@ final class EditorModel: ObservableObject {
     func toggleFill(at t: Double) {
         guard let on = fills(at: t), let part = layoutPart(at: t) else { return }
         change("Fill") { relayout(&$0, part.file) { $0.change(part.shown) { var new = $0; new.fill = on ? nil : true; return new } } }
+    }
+
+    /// Where the shared screen can go in the layout there, and where it is.
+    func screenSides(at t: Double) -> [(title: String, side: ScreenSide, on: Bool)] {
+        guard let s = laid(at: t), layoutPart(at: t) != nil else { return [] }
+        return LayoutChoices.sides(s.media.layouts(timeline).scene(at: t - s.offset), tall: frameSize.height > frameSize.width)
+    }
+
+    func putScreen(_ side: ScreenSide, at t: Double) {
+        guard screenSides(at: t).contains(where: { $0.side == side && !$0.on }), let part = layoutPart(at: t) else { return }
+        change("Move Screen") { relayout(&$0, part.file) { $0.change(part.shown) { var new = $0; new.screenSide = side; return new } } }
     }
 
     /// Without camera 2, its card goes from every layout.
@@ -1706,7 +1717,7 @@ final class EditorModel: ObservableObject {
 
     /// What is saved, with the words to get right put in. The saved transcript is not changed, so a change to the list shows at once.
     private func hearSaved() {
-        let script = Document.Take.load(for: take.movie)?.script?.lines
+        let script = Take.load(for: take.movie)?.script?.lines
         func saved(_ wav: URL) -> [Word]? { Transcript.saved(for: wav).map { WordsToGetRight.apply($0, script: script) } }
         heardMain = voices.flatMap { voice -> [Word] in
             (voice.wav.flatMap(saved) ?? []).filter { $0.start < voice.length }.map {

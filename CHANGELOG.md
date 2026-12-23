@@ -4,11 +4,16 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.98 (not released)
 
-- A new room, Podcast, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).
-- In it, two cameras, or you and your screen, can share the picture: Side by Side, Stacked, Speaker (one big, the rest small in the corner) and Screen Stage (people on top, the screen below). Click Layout, or right-click a picture. It can change at any time, also while recording.
+- A new room, Studio, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).
+- In it, two cameras, or you and your screen, can share the picture: Side by Side, Stacked, Speaker (one big, the rest small in the corner), Screen Beside (the screen big, people in a column next to it) and Screen Stage (people on top, the screen below). Click Layout, or right-click a picture. It can change at any time, also while recording.
 - Invite a guest with a link (ARI-503). They join in their browser, with nothing to install. Each of you is recorded on your own computer at full quality, so your camera, your mic, theirs and theirs are four separate files. Theirs comes to this Mac while you talk, and after Stop it goes into the take by itself, lined up with yours. Set up once in Settings, Calls (LiveKit Cloud, and the guest page's site).
-- Add your guest, above the picture in the Podcast room, is one menu: Invite With a Link, or Share a Call's Window. While a call is on, it says how the call is.
-- Record a Zoom, Meet or FaceTime call: share its window in the Podcast room, and its sound is recorded as your guest's own voice, apart from yours. The two of you are laid out side by side. Record Its Sound on the picture's menu turns it on or off for any app (ARI-711).
+- A People panel beside the picture: invite with a link or share a call's window, you and each guest, how each is recorded, and how much of theirs is here. Script is its other tab. It can be hidden, and then People above the picture says how the call is.
+- A guest can be invited while you record. They are recorded from the moment they join, and pausing and resuming keeps everybody lined up.
+- The layouts that fit who is in the Studio are above the picture, one click each, on keys 1 to 8.
+- Screen menu, while one is shared: change it, Fit or Fill, which side it is on, and Stop Sharing. The side can be changed later in the editor too. Undo takes a Fill change back while recording as well.
+- With a guest and a shared screen, the layout starts as Screen Beside, and the screen stays when a guest joins.
+- The Studio's bottom row has what is pressed in the middle of a talk: Stop, Pause, Mute, Marker, Star, Scrap and Undo. The rest keep their keys and are in More. What is held until you stop says so.
+- Record a Zoom, Meet or FaceTime call: share its window in the Studio, and its sound is recorded as your guest's own voice, apart from yours. The two of you are laid out side by side. Record Its Sound on the picture's menu turns it on or off for any app (ARI-711).
 - Your camera can be used by the call at the same time. Its settings are held from Record to Stop, in every room, so the call can't make your picture smaller.
 - Add Guest puts in a video your guest recorded themselves, lined up by sound, by hand or by a clap (ARI-502).
 - Guest, under the editor's picture: name, volume, voice off, silence in one part, Remove Noise and Sound, for them only. Remove Guest puts the take back.

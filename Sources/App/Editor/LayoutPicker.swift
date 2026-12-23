@@ -25,6 +25,7 @@ struct LayoutChoicesMenu: View {
             Divider()
             Toggle("Fill", isOn: Binding(get: { on }, set: { _ in edit.toggleFill(at: time) }))
         }
+        ForEach(edit.screenSides(at: time), id: \.side) { one in Toggle(one.title, isOn: Binding(get: { one.on }, set: { _ in edit.putScreen(one.side, at: time) })) }
     }
 }
 
@@ -55,6 +56,7 @@ struct LayoutPicker: View {
             HStack(spacing: 8) {
                 ForEach(groups.dropFirst(2).flatMap { $0 }) { choice in Button(choice.title) { edit.lay(choice, at: time) }.buttonStyle(.pill) }
                 if let on = edit.fills(at: time) { Button("Fill") { edit.toggleFill(at: time) }.buttonStyle(.pill(on: on)).howTo("Fill") }
+                ForEach(edit.screenSides(at: time), id: \.side) { one in Button(one.title) { edit.putScreen(one.side, at: time) }.buttonStyle(.pill(on: one.on)).howTo("Screen menu") }
             }
         }
         .focusable(false)
@@ -104,7 +106,7 @@ struct LayoutSketch: View {
     }
 }
 
-/// The ways to lay out what is live, in the Podcast room.
+/// The ways to lay out what is live, in the Studio.
 struct LiveLayoutItems: View {
     @ObservedObject var scene: SceneModel
 

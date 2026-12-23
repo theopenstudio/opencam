@@ -72,6 +72,8 @@ package enum Arrangement: String, Codable, CaseIterable, Hashable {
     case speaker
     /// The screen in the middle, the people in a row above it.
     case stage
+    /// The screen big on one side, the people in a column beside it. In a vertical frame, the people are in a row under it.
+    case beside
 
     package var label: String {
         switch self {
@@ -80,8 +82,17 @@ package enum Arrangement: String, Codable, CaseIterable, Hashable {
         case .stack: "Stacked"
         case .speaker: "Speaker"
         case .stage: "Screen stage"
+        case .beside: "Screen beside"
         }
     }
+}
+
+/// Which end of the layout the shared screen is at.
+package enum ScreenSide: String, Codable, CaseIterable, Hashable {
+    /// Left, or on top.
+    case first
+    /// Right, or at the bottom.
+    case last
 }
 
 extension SceneLayout {
@@ -152,6 +163,7 @@ extension SceneLayout {
         var new = self
         new.arrangement = nil
         new.cards = nil
+        new.screenSide = nil
         new.mode = mode
         new.box = Self.box(for: mode, shape)
         if mode != .background { new.fill = nil }
@@ -168,7 +180,7 @@ extension SceneLayout {
         case .solo: on = [main ?? .me]
         case .side, .stack: on = [.me, main.flatMap { $0 == .me ? nil : $0 } ?? Self.partner(order)]
         case .speaker: on = [main ?? .me]; on += order.filter { $0 != on[0] }
-        case .stage: on = order
+        case .stage, .beside: on = order
         }
         if on == [.me] { return inMode(.camera, shape) }
         return with(arrangement, on, off: order.filter { !on.contains($0) }, shape)
@@ -187,8 +199,22 @@ extension SceneLayout {
     package func showing(_ source: CardSource, has: [CardSource], _ shape: FrameShape) -> SceneLayout {
         let on = shownCards.filter { has.contains($0) }
         guard has.contains(source), !on.contains(source) else { return self }
-        let all = on + [source], next = arrangement == nil || arrangement == .solo ? (shape == .tall ? .stack : .side) : arrangement!
+        let all = on + [source]
+        var next = arrangement == nil || arrangement == .solo ? (shape == .tall ? .stack : .side) : arrangement!
+        // Two people and a screen in equal shares would leave the screen too small to read.
+        if next == .side || next == .stack, all.contains(where: \.isScreen), all.filter({ !$0.isScreen }).count > 1 { next = .beside }
         return with(next, next == .speaker ? all : Self.ordered(all), off: Self.ordered(has).filter { !all.contains($0) }, shape)
+    }
+
+    /// Where the shared screen is, in a layout where it can be at either end. nil: it can't. `tall`: the frame is.
+    package func screenPlace(tall: Bool) -> (side: ScreenSide, upright: Bool)? {
+        guard let arrangement, shownCards.count > 1, shownCards.contains(where: \.isScreen) else { return nil }
+        switch arrangement {
+        case .solo, .speaker: return nil
+        case .side: return (screenSide ?? .last, false)
+        case .stack, .stage: return (screenSide ?? .last, true)
+        case .beside: return (screenSide ?? .first, tall)
+        }
     }
 
     /// Where the face is in a card's picture.
@@ -249,8 +275,9 @@ extension SceneLayout {
         }
 
         func row(_ across: Bool) -> [Place] {
-            let n = CGFloat(there.count)
-            return there.enumerated().map { i, card in
+            let n = CGFloat(there.count), screens = there.filter(\.source.isScreen), people = there.filter { !$0.source.isScreen }
+            let order = screenSide == nil ? there : screenSide == .first ? screens + people : people + screens
+            return order.enumerated().map { i, card in
                 let i = CGFloat(i)
                 return put(card, across ? CGRect(x: W / n * i, y: 0, width: W / n, height: H) : CGRect(x: 0, y: H / n * i, width: W, height: H / n))
             }
@@ -285,12 +312,44 @@ extension SceneLayout {
             let room = CGSize(width: W - gap * 2, height: H - h - gap * 3)
             let k = min(room.width / screen.size.width, room.height / screen.size.height)
             let s = fill == true ? room : CGSize(width: screen.size.width * k, height: screen.size.height * k)
-            let top = (H - h - gap - s.height) / 2, widths = people.map { h * $0.size.width / $0.size.height }
+            let under = screenSide == .first, top = (H - h - gap - s.height) / 2, row = under ? top + s.height + gap : top, widths = people.map { h * $0.size.width / $0.size.height }
             var x = (W - widths.reduce(0, +) - gap * CGFloat(people.count - 1)) / 2
-            var out = [put(screen, CGRect(x: (W - s.width) / 2, y: top + h + gap, width: s.width, height: s.height), radius: least * 0.015, padded: false)]
+            var out = [put(screen, CGRect(x: (W - s.width) / 2, y: under ? top : top + h + gap, width: s.width, height: s.height), radius: least * 0.015, padded: false)]
             for (card, w) in zip(people, widths) {
-                out.append(put(card, CGRect(x: x, y: top, width: w, height: h), radius: min(w, h) * 0.06))
+                out.append(put(card, CGRect(x: x, y: row, width: w, height: h), radius: min(w, h) * 0.06))
                 x += w + gap
+            }
+            return out
+        case .beside:
+            let people = there.filter { !$0.source.isScreen }
+            guard let screen = there.first(where: \.source.isScreen), !people.isEmpty else { return row(!tall) }
+            let n = CGFloat(people.count), after = screenSide == .last
+            /// The screen as big as it gets in its room.
+            func fit(_ room: CGSize) -> CGSize {
+                let k = min(room.width / screen.size.width, room.height / screen.size.height)
+                return fill == true ? room : CGSize(width: screen.size.width * k, height: screen.size.height * k)
+            }
+            let s: CGSize, each: CGSize
+            if tall {
+                s = fit(CGSize(width: W - gap * 2, height: H * 0.5))
+                let w = (W - gap * (n + 1)) / n
+                each = CGSize(width: w, height: min(H - s.height - gap * 3, w * 1.4))
+            } else {
+                let w = W * 0.26
+                s = fit(CGSize(width: W - w - gap * 3, height: H - gap * 2))
+                each = CGSize(width: w, height: min((H - gap * (n + 1)) / n, w * 1.2))
+            }
+            // The two together in the middle of the frame, each in the middle of the other.
+            let long = tall ? s.height + gap + each.height : s.width + gap + each.width, from = ((tall ? H : W) - long) / 2
+            let screenAt = after ? from + (tall ? each.height : each.width) + gap : from, peopleAt = after ? from : from + (tall ? s.height : s.width) + gap
+            let r = tall ? CGRect(x: (W - s.width) / 2, y: screenAt, width: s.width, height: s.height) : CGRect(x: screenAt, y: (H - s.height) / 2, width: s.width, height: s.height)
+            var out = [put(screen, r, radius: least * 0.015, padded: false)]
+            let step = (tall ? each.width : each.height) + gap
+            var at = ((tall ? W : H) - step * n + gap) / 2
+            for card in people {
+                let cell = tall ? CGRect(x: at, y: peopleAt, width: each.width, height: each.height) : CGRect(x: peopleAt, y: at, width: each.width, height: each.height)
+                out.append(put(card, cell, radius: min(each.width, each.height) * 0.06))
+                at += step
             }
             return out
         }

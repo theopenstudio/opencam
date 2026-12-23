@@ -38,7 +38,7 @@ struct TakeItem: Identifiable, Equatable {
     /// Split while recording, and the marks taken away then (kept, switched off).
     var splits: [Double] = []
     var removed: [Mark] = []
-    /// Recorded in the Podcast room, or with a guest added, and the moments marked while recording.
+    /// Recorded in the Studio, or with a guest added, and the moments marked while recording.
     var podcast = false
     var markers: [Double] = []
 

@@ -62,13 +62,16 @@ package struct SceneLayout: Codable, Equatable {
     package var arrangement: Arrangement?
     /// What is in the arrangement, in order. New in 1.80.
     package var cards: [Card]?
+    /// Which end the shared screen is at, where a layout has it at one. nil: the layout's own way. New in 1.98.
+    package var screenSide: ScreenSide?
 
     /// The camera's picture is zoomed in.
     package var isZoomed: Bool { (zoom ?? 1) > 1.0001 }
     package static let mostZoom = 4.0
 
     package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil, source: Int? = nil,
-                 zoom: Double? = nil, panX: Double? = nil, panY: Double? = nil, arrangement: Arrangement? = nil, cards: [Card]? = nil) {
+                 zoom: Double? = nil, panX: Double? = nil, panY: Double? = nil, arrangement: Arrangement? = nil, cards: [Card]? = nil, screenSide: ScreenSide? = nil) {
+        self.screenSide = screenSide
         self.arrangement = arrangement
         self.cards = cards
         self.zoom = zoom

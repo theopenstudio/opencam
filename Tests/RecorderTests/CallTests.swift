@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import XCTest
+@testable import Recorder
 @testable import Call
 @testable import Document
 
@@ -339,6 +340,76 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(places[1].end, 20)
         // The same moment: take time 15 is Mac time 1030, which is 5.1 s into the guest's file.
         XCTAssertEqual(15 + places[1].offset, 1030 - 1024.9, accuracy: 1e-9)
+    }
+
+    /// Two parts of one take with a pause between them, as Pause and Resume make them: each goes in its own place, and nothing in the pause.
+    func testAPauseLeavesNoGapAndNoShift() {
+        // Recorded 0 to 10, paused for 25 seconds, then 10 to 22. The Mac's clock ran on through the pause.
+        let parts = [PartClock(part: 0, start: 0, end: 10, clock: 2000), PartClock(part: 1, start: 10, end: 22, clock: 2025)]
+        let places = GuestLineUp.places(parts, [(0, 0, 2000.4, 9.8), (1, 0, 2035.2, 12.5)])
+        XCTAssertEqual(places.map(\.part), [0, 1])
+        XCTAssertEqual(places[0].start, 0.4, accuracy: 1e-9)
+        XCTAssertEqual(places[0].end, 10)
+        XCTAssertEqual(places[1].start, 10.2, accuracy: 1e-9, "Right after the resume, not after the pause")
+        XCTAssertEqual(places[1].end, 22)
+        for (place, began, clock) in [(places[0], 2000.4, 2000.0), (places[1], 2035.2, 2025.0)] {
+            let t = place.start + 3
+            XCTAssertEqual(t + place.offset, clock + t - began, accuracy: 1e-9, "The same moment in both files")
+        }
+    }
+
+    /// A call's page that never loads anything: no server, no camera, no mic and no window.
+    @MainActor private func quietPage() throws -> CallPage {
+        let folder = try temp()
+        try Data("<!doctype html>".utf8).write(to: folder.appendingPathComponent("index.html"))
+        return try XCTUnwrap(CallPage(files: folder))
+    }
+
+    /// The call is opened after Record: its guests are recorded from that moment, lined up like any part.
+    @MainActor func testACallOpenedInTheMiddleOfATakeJoinsIt() throws {
+        let call = CallModel(), movie = try temp().appendingPathComponent("REC_20261223_120000.mov"), take = "REC_20261223_120000"
+        // With no call there is nobody to tell.
+        call.takeStarted(take, movie: movie)
+        call.partStarted(take, at: 0)
+        XCTAssertEqual(call.parts(of: take), [])
+
+        call.onStarted = { call.join(take, movie: movie, recordingAt: 42) }
+        call.open(try quietPage())
+        XCTAssertEqual(call.parts(of: take), [PartClock(part: 0, start: 42)])
+        call.tick((host: 1043, file: 43))
+        call.partEnded(at: 60)
+        XCTAssertEqual(call.parts(of: take), [PartClock(part: 0, start: 42, end: 60, clock: 1000)])
+        // Paused for 30 seconds, then on.
+        call.partStarted(take, at: 60)
+        call.tick((host: 1095, file: 65))
+        call.takeFinished(take, length: 90, thrown: false)
+        let parts = call.parts(of: take)
+        XCTAssertEqual(parts, [PartClock(part: 0, start: 42, end: 60, clock: 1000), PartClock(part: 1, start: 60, end: 90, clock: 1030)])
+        // The guest clicked the link 8 seconds later. Their picture starts there, and is back right after the pause.
+        let places = GuestLineUp.places(parts, [(0, 0, 1050, 10.5), (1, 0, 1090.1, 30)])
+        XCTAssertEqual(places[0].start, 50, accuracy: 1e-9)
+        XCTAssertEqual(places[1].start, 60.1, accuracy: 1e-9)
+        XCTAssertEqual(places.map(\.end), [60, 90])
+        call.leave()
+    }
+
+    /// Opened while the take is paused: guests start with Resume.
+    @MainActor func testACallOpenedWhilePausedWaitsForResume() throws {
+        let call = CallModel(), movie = try temp().appendingPathComponent("REC_20261223_130000.mov"), take = "REC_20261223_130000"
+        call.onStarted = { call.join(take, movie: movie, recordingAt: nil) }
+        call.open(try quietPage())
+        XCTAssertEqual(call.parts(of: take), [])
+        call.partStarted(take, at: 20)
+        call.partEnded(at: 30)
+        XCTAssertEqual(call.parts(of: take), [PartClock(part: 0, start: 20, end: 30)])
+        // Left, and another call opened in the same take: its parts go on, so the first guest keeps their place.
+        call.leave()
+        call.onStarted = { call.join(take, movie: movie, recordingAt: 33) }
+        call.open(try quietPage())
+        XCTAssertEqual(call.parts(of: take).map(\.part), [0, 1])
+        XCTAssertEqual(call.parts(of: take).last?.start, 33)
+        call.partEnded(at: 40)
+        call.leave()
     }
 
     func testASecondSegmentTakesOverFromTheFirst() {

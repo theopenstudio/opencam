@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+@testable import Call
 @testable import Capture
 @testable import Document
 @testable import Recorder
@@ -114,6 +115,51 @@ enum DrawnTakes {
 
 /// Pictures of every room when RECORDER_SHOTS names a folder, and that each fits its window.
 final class RoomShotsTests: XCTestCase {
+    /// The Studio: alone, with a guest and a screen, waiting, the script, and the panel hidden. Each fits its window. The call is made up.
+    @MainActor
+    func testStudioShots() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        let model = AppModel.shared, d = UserDefaults.standard, folder = FileManager.default.temporaryDirectory.appendingPathComponent("page-\(UUID().uuidString)")
+        let was = [StudioPanel.tabKey, StudioPanel.hiddenKey].map { ($0, d.object(forKey: $0)) }, layout = model.prompter.layout
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("<!doctype html><body style='background:#345'>".utf8).write(to: folder.appendingPathComponent("index.html"))
+        defer {
+            model.call.leave()
+            model.scene.screen.onChange?(nil, nil)
+            model.prompter.layout = layout
+            for (key, value) in was { d.set(value, forKey: key) }
+            model.room = .record
+            try? FileManager.default.removeItem(at: folder)
+        }
+        model.room = .podcast
+        let guests = [CallGuest(id: "a", name: "Dana Levi", quality: "poor"), CallGuest(id: "b", name: "Sam", camera: false, mic: false, canRecord: false)]
+        for name in ["alone", "waiting", "guest", "script", "hidden"] {
+            if name == "waiting" { model.call.open(try XCTUnwrap(CallPage(files: folder))) }
+            if name == "waiting" || name == "guest" { model.call.page?.onMessage?(.state(CallState(room: .connected, guests: name == "guest" ? guests : []))) }
+            if name == "guest" { model.scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil) }
+            d.set(name == "script" ? "script" : "people", forKey: StudioPanel.tabKey)
+            d.set(name == "hidden", forKey: StudioPanel.hiddenKey)
+            for size in [Fit.smallest, CGSize(width: 1440, height: 900)] {
+                let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
+                let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
+                XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, "\(size) \(name)")
+                XCTAssertLessThanOrEqual(needs.height, size.height + 0.5, "\(size) \(name)")
+                let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).ignoresSafeArea().preferredColorScheme(.dark))
+                let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                host.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .seconds(0.7))
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("studio-\(name)-\(Int(size.width)).png"))
+                window.close()
+            }
+        }
+    }
+
     @MainActor
     func testShots() async throws {
         guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }

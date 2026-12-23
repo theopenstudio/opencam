@@ -1,9 +1,9 @@
 # OpenCam call
 
-The web half of the Podcast studio's guest link. Two pages, built from the same code:
+The web half of the Studio's guest link. Two pages, built from the same code:
 
 - **The guest page.** What a guest opens from the link Ariel sends. It runs in their browser (Chrome, Edge or Safari; Firefox can join but not record) and installs nothing. It is a static page, with one small function beside it for short links: on Vercel, a link looks like `https://<site>.vercel.app/j/<code>`. The same page also reads long links, which carry everything after `#` and need no function at all.
-- **The host page.** The same call, run by OpenCam inside the Podcast room's guest card (a `WKWebView`). It is bundled with the app, in `Resources/Call/`, and never loaded from the web.
+- **The host page.** The same call, run by OpenCam inside the Studio's guest card (a `WKWebView`). It is bundled with the app, in `Resources/Call/`, and never loaded from the web.
 
 The call itself goes through [LiveKit](https://livekit.io) (LiveKit Cloud's free plan, or any LiveKit server). There is no server of our own for the call: OpenCam makes its own token from the API key and secret kept in its Settings. A short link's one function makes the guest's token from the same key and secret, set on the site, and keeps nothing.
 
@@ -28,7 +28,7 @@ While both talk, each guest's browser records the guest at full quality, on thei
 
 ## How a call goes
 
-1. Ariel opens the Podcast room and makes a guest link. OpenCam picks a room name for the call and a new guest name for each link, and makes its own token. A short link carries a signed code that the site turns into the guest's token; a long link carries the guest's token itself.
+1. Ariel opens the Studio and makes a guest link. OpenCam picks a room name for the call and a new guest name for each link, and makes its own token. A short link carries a signed code that the site turns into the guest's token; a long link carries the guest's token itself.
 2. The guest opens the link. The page checks the link, shows their camera and mic, asks their name, and they press Join.
 3. OpenCam's host page joins the same room. Both see and hear each other.
 4. The host page asks each guest the time every second for ten seconds, then every ten seconds, to know how their clock relates to its own.
