@@ -10,11 +10,36 @@ package extension Timeline {
         return cuts.contains { $0.on && !$0.isPause && $0.start <= word.middle && word.middle < $0.end }
     }
 
+    /// For a whole pass over the transcript. Words in an added part use its own clock.
+    /// For a single click, isCut(_:) can check directly without building the index.
+    func wordCuts() -> (Word) -> Bool {
+        let main = WordRanges(cuts)
+        let fills = Dictionary(cuts.compactMap { cut in cut.fill.map { (cut.id, $0.parts) } }, uniquingKeysWith: { first, _ in first })
+        return { word in
+            guard let id = word.cut else { return main.contains(word.middle) }
+            return fills[id]?.contains { $0.contains(word.middle) } != true
+        }
+    }
+
+    /// Overlaps have to be merged before searching by start time.
+    private struct WordRanges {
+        let spans: [Range]
+
+        init(_ cuts: [Cut]) {
+            let ranges = cuts.filter { $0.on && !$0.isPause }.map { Range(start: $0.start, end: $0.end) }
+            spans = Timeline.merged(ranges, in: .infinity, from: -.infinity)
+        }
+
+        func contains(_ time: Double) -> Bool {
+            let n = spans.prefixCount { $0.start <= time }
+            return n > 0 && time < spans[n - 1].end
+        }
+    }
+
     /// Everything said, in the order it plays. What was recorded over comes just before what replaced it.
     func transcript(_ main: [Word], parts: [String: [Word]]) -> [Word] {
-        var all: [(at: Double, rank: Int, word: Word)] = main.filter { w in
-            !cuts.contains { $0.on && !$0.isPause && ($0.gone == true || $0.settled == true) && $0.start <= w.middle && w.middle < $0.end }
-        }.map { ($0.middle, 1, $0) }
+        let hidden = WordRanges(cuts.filter { $0.gone == true || $0.settled == true })
+        var all: [(at: Double, rank: Int, word: Word)] = main.filter { !hidden.contains($0.middle) }.map { ($0.middle, 1, $0) }
         for cut in cuts where cut.on {
             for var word in cut.fill.map({ $0.isHere ? main : parts[$0.file] ?? [] }) ?? [] where cut.fill?.whole?.contains(word.middle) != false {
                 word.cut = cut.id

@@ -44,6 +44,16 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(t.quiet, [])
     }
 
+    func testAppendKeepsPausedEdits() {
+        var timeline = Timeline(marks: [.keeper(at: 2)], splits: [3])
+        timeline.append([.cut(start: 1, end: 2, reason: .manual, lines: nil), .keeper(at: 4)],
+                        splits: [2.5], removed: [.cut(start: 3, end: 3.5, reason: .scrap, lines: nil)], at: 10)
+        XCTAssertEqual(timeline.splits, [3, 12.5])
+        XCTAssertEqual(timeline.stars, [2, 14])
+        XCTAssertEqual(timeline.cuts.map(\.start), [11, 13])
+        XCTAssertEqual(timeline.cuts.map(\.on), [true, false])
+    }
+
     func testRecordOver() {
         var t = Timeline()
         t.recordOver(r(2, 4), with: .init(file: "new.mov", parts: [r(1, 2), r(3, 6)]), in: 10)

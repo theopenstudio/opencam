@@ -67,16 +67,28 @@ final class RoomMaker: ObservableObject {
     /// The room keeps the real `frame`, since it stays on the Mac. `words` is the room wished for; the picture of the standard room goes with it (`KIE.sheet`), and the one of his microphone on its stand (`KIE.mic`).
     /// `prompt`, when not empty, is sent in place of the built words.
     /// `tall`: a vertical expansion, 9:16. `frame` and `sent` are then the camera cut in from its sides (`RoomCanvas.tallFrame`), and the picture spans the canvas's width.
-    func make(frame: CGImage, sent: CGImage? = nil, size: RoomSize, words: String, prompt: String = "", tall: Bool = false) async {
+    func make(frame: CGImage, sent: CGImage? = nil, size: RoomSize, words: String, prompt: String = "", tall: Bool = false, take: URL? = nil) async {
         if case .working = state { return }
         choices = []
-        guard let key = key()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
+        let model = model()
+        let job = AIActivity("Frame expansion", take: take, tool: "KIE", location: "Third party · kie.ai", model: model.name)
+        let credential = key()?.trimmingCharacters(in: .whitespacesAndNewlines)
+        defer {
+            switch state {
+            case .failed(let why):
+                let message = credential.flatMap { $0.isEmpty ? nil : why.replacingOccurrences(of: $0, with: "[removed]") }
+                job.finish(message ?? why, failed: true)
+            case .picking: job.finish("Made \(choices.count) of 2 room options.")
+            default: job.finish("Stopped", stopped: true)
+            }
+        }
+        guard let key = credential, !key.isEmpty else {
             state = .failed(Self.noKey)
             return
         }
         state = .working("Sending the frame")
         let own = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        let send = send, sleep = sleep, prompt = own.isEmpty ? KIE.words(words, tall: tall) : own, sent = sent ?? frame, model = model()
+        let send = send, sleep = sleep, prompt = own.isEmpty ? KIE.words(words, tall: tall) : own, sent = sent ?? frame
         madeWith = model
         do {
             // The pictures are made before anything is sent, so a room that can't be read sends nothing.

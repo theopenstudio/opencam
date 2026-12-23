@@ -172,6 +172,7 @@ struct AIConnectionsPage: View {
     @ObservedObject var connections: AIConnections
     @AppStorage(AIRoute.defaultKey) private var defaultPick = ""
     @AppStorage("cleanUpWith") private var oldPick = ""
+    @AppStorage(AIPage.key) private var page = AIPage.connections
     @Environment(\.stubbed) private var stubbed
 
     var body: some View {
@@ -191,6 +192,7 @@ struct AIConnectionsPage: View {
         LabeledContent("Apple's AI") { Text(OnThisMac.problem == nil ? "On this Mac" : "Not on this Mac").foregroundStyle(.quiet) }
         note("Not a choice. It is used only when nothing else is connected, for what it can do. Nothing leaves this Mac.")
         Button("Check again") { connections.refresh() }.controlSize(.small).help("Asks each program again whether it is signed in.")
+        Button("Claude app and Claude Code access") { page = .overlays }.help("Manage which Claude clients can access OpenCam.")
         Divider().padding(.vertical, 6)
         defaultPicker
     }
@@ -382,8 +384,8 @@ struct FramePage: View {
         }
         .howTo("Frame expansion", "The image model KIE uses. Both paint only around your frame, so your video lines up with the room.")
         Text((KIE.ImageModel(rawValue: model) ?? .gptImage26) == .gptImage26
-             ? "GPT Image 2.6 keeps your standard room best. About 25 cents an expansion, up to 50 if a picture has to be made again."
-             : "Nano Banana 3 may change your standard room more, and adds things at the frame's edge more often. KIE charges it to your account like the other.")
+             ? "GPT Image 2.6 is the default. About 25 cents an expansion, up to 50 if a picture has to be made again."
+             : "Nano Banana 3 may add things at the edge of your frame. KIE charges your account for each expansion.")
             .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         Text("Higgsfield isn't offered yet: its models for apps redraw your frame.")
             .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
@@ -404,10 +406,10 @@ struct FramePage: View {
                 .font(.system(size: 11)).frame(height: 240).scrollContentBackground(.hidden).padding(4)
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
                 .accessibilityLabel("What KIE is told")
-                .howTo("Frame expansion", "Everything KIE is told to make a new expansion. The second picture it gets is your standard room: the desk with your laptop and mug, the poster, the plant and the bookcase.")
+                .howTo("Frame expansion", "Your camera sets the perspective and scale. KIE uses the room picture for style and the mic picture for detail.")
             HStack(alignment: .firstTextBaseline) {
                 Text(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                     ? "This is what KIE is told for your standard room. A description you type under Options in the Expansion tab takes the place of the room part. Change this to send your own words."
+                     ? "Your frame sets the scale. The room picture guides the style. A description under Options replaces the room section. Edit this prompt to send your own instructions."
                      : "Your own words are sent, and a description typed under Options is not used.")
                     .foregroundStyle(prompt.isEmpty ? Kit.quiet : Kit.amber).fixedSize(horizontal: false, vertical: true)
                 Spacer()
@@ -421,12 +423,12 @@ struct FramePage: View {
                     .font(.system(size: 11)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(4)
                     .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
                 Text(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                     ? "A vertical take is told this: the same set and rules, written for a picture that spans the width. Your own words above, if you write them, are sent for a vertical take too."
+                     ? "A vertical take fills the width, so KIE extends the picture above and below. Your own prompt applies to both shapes."
                      : "Your own words above are sent for a vertical take too, instead of this.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             .font(.callout).padding(.top, 4)
-            .howTo("Frame expansion", "A take framed vertical gets an expansion above and below it, made from these words: the same set and the same rules, written for a picture that spans the width.")
+            .howTo("Frame expansion", "See the instructions for extending a vertical take above and below your frame.")
         }
     }
 }

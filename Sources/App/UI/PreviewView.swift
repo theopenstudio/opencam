@@ -5,24 +5,52 @@ import Document
 import Editing
 import SwiftUI
 
-/// The camera picture. One layer for the life of the window: rebuilding it would disturb the session.
+/// The camera picture. One view for the life of the window: rebuilding it would disturb the session.
+/// Home and the recorder each have a host for it. It is in the host whose screen is showing, never in the other.
 struct PreviewView: NSViewRepresentable {
     let model: AppModel
+    var home = false
 
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        take(view)
-        return view
+    func makeNSView(context: Context) -> PreviewHost { PreviewHost(model: model, home: home) }
+
+    func updateNSView(_ view: PreviewHost, context: Context) { view.claim() }
+
+    static func dismantleNSView(_ view: PreviewHost, coordinator: ()) { view.retire() }
+}
+
+/// SwiftUI updates the screen being left once more before it goes, and doesn't update the other one again.
+/// So a host takes the picture only when its screen should have it, and looks again whenever that can have changed.
+final class PreviewHost: NSView {
+    let home: Bool
+    private let model: AppModel
+    private var changes: AnyCancellable?
+
+    init(model: AppModel, home: Bool) {
+        self.model = model
+        self.home = home
+        super.init(frame: .zero)
+        // Published values are sent just before they change, so look once they have.
+        changes = model.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in self?.claim() }
+        claim()
     }
 
-    func updateNSView(_ view: NSView, context: Context) { take(view) }
+    required init?(coder: NSCoder) { fatalError("not used") }
 
-    private func take(_ view: NSView) {
+    func claim() {
+        guard changes != nil, home == model.previewAtHome else { return }
         let preview = model.preview
-        guard preview.superview !== view else { return }
-        preview.frame = view.bounds
+        guard preview.superview !== self else { return }
+        preview.frame = bounds
         preview.autoresizingMask = [.width, .height]
-        view.addSubview(preview)
+        addSubview(preview)
+    }
+
+    /// Its screen is gone. It never takes the picture again.
+    func retire() { changes = nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { claim() }
     }
 }
 
@@ -40,18 +68,25 @@ final class PreviewNSView: NSView {
         back.addSublayer(frameLayer)
         preview.videoGravity = .resizeAspectFill
         preview.session = model.engine.session
+        preview.masksToBounds = true
+        played.masksToBounds = true
+        cameraClip.addSublayer(preview)
+        cameraClip.addSublayer(played)
         screen.videoGravity = .resize
         clip.addSublayer(screen)
         second.videoGravity = .resize
         secondBox.addSublayer(second)
-        cameraBox.addSublayer(preview)
-        cameraBox.addSublayer(played)
         played.player = model.playback.player
         played.isHidden = true
-        for layer in [cameraBox, secondBox, clip] {
+        for layer in [cameraClip, clip, secondBox] {
             layer.masksToBounds = true
             frameLayer.addSublayer(layer)
         }
+        reframeBorder.borderColor = NSColor.controlAccentColor.cgColor
+        reframeBorder.borderWidth = 2
+        reframeBorder.isHidden = true
+        reframeBorder.zPosition = 3
+        frameLayer.addSublayer(reframeBorder)
         model.scene.onLayout = { [weak self] in self?.needsLayout = true }
         // The camera's size can change at any time, and a paused take's playback comes and goes.
         sizes = model.objectWillChange
@@ -64,14 +99,16 @@ final class PreviewNSView: NSView {
     nonisolated static func showsPlayback(paused: Bool, loaded: Bool, playhead: Bool) -> Bool { paused && loaded && playhead }
 
     private let frameLayer = CALayer()
+    private let cameraClip = CALayer()
+    private let reframeBorder = CALayer()
     private let preview = AVCaptureVideoPreviewLayer()
     /// A paused take playing back, placed, mirrored and zoomed exactly as the camera is, so nothing jumps.
     private let played = AVPlayerLayer()
     private var screen: AVSampleBufferDisplayLayer { model.scene.screen.display }
     /// Shows only the part of the screen with something in it.
     private let clip = CALayer()
-    /// Show only the part of each camera that is in its place.
-    private let cameraBox = CALayer(), secondBox = CALayer()
+    /// Camera 2, the part of it that is in its place.
+    private let secondBox = CALayer()
     private lazy var second: AVSampleBufferDisplayLayer = (model.engine as? CaptureEngine)?.secondDisplay ?? AVSampleBufferDisplayLayer()
     private var sizes: AnyCancellable?
     /// The floating one, from the top left of the view.
@@ -81,6 +118,15 @@ final class PreviewNSView: NSView {
     /// Where each card is, back to front, from the top left of the view.
     private var cards: [(source: CardSource, box: CGRect)] = []
     private var grab: (start: CGPoint, box: SceneLayout.Box, resize: Bool)?
+    private var stackedPlace: SceneLayout.Placement?
+    /// True for the screen, false for the camera. A click outside ends reframing.
+    private var reframing: Bool?
+    private enum StackGrab {
+        case resize(start: CGFloat, height: Double, screenTop: Bool)
+        case swap(start: CGPoint, other: CGRect, original: SceneLayout.Mode)
+        case pan(screen: Bool, start: CGPoint, initial: CGPoint, overflow: CGSize)
+    }
+    private var stackGrab: StackGrab?
 
     override func layout() {
         super.layout()
@@ -92,8 +138,8 @@ final class PreviewNSView: NSView {
         let size = CGSize(width: shape.width * k, height: shape.height * k)
         shown = CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
         let screenSize = model.scene.screenSize, secondSize = model.scene.secondSize, mirrored = model.isMirrored(model.cameraID)
-        let old = scene.place(in: size, camera: camera, screen: screenSize), arranged = scene.arrangement != nil
-        // Back to front.
+        let place = scene.place(in: size, camera: camera, screen: screenSize), arranged = scene.arrangement != nil
+        // Back to front, from the same sums as the finished video's.
         var places: [SceneLayout.Place] = []
         if arranged {
             places = scene.places(in: size, mirrored: mirrored ? [.me, .camera2] : []) { source in
@@ -105,8 +151,8 @@ final class PreviewNSView: NSView {
                 }
             }
         } else {
-            places = [.init(source: .me, box: old.camera, picture: old.camera, radius: scene.mode == .background ? old.radius : 0)]
-            if let r = old.screen { places.insert(.init(source: .screen(0), box: r, picture: r, radius: scene.mode == .overlay ? old.radius : 0), at: scene.mode == .overlay ? 1 : 0) }
+            places = [.init(source: .me, box: place.cameraClip ?? place.camera, picture: place.camera, radius: scene.mode == .background ? place.radius : 0)]
+            if let r = place.screen { places.insert(.init(source: .screen(0), box: place.screenClip ?? r, picture: r, radius: scene.mode == .overlay ? place.radius : 0), at: scene.mode == .overlay ? 1 : 0) }
         }
         // Layers count from the bottom left.
         func flipped(_ r: CGRect, in h: CGFloat) -> CGRect { CGRect(x: r.minX, y: h - r.maxY, width: r.width, height: r.height) }
@@ -121,7 +167,7 @@ final class PreviewNSView: NSView {
         // All of the camera, even if its size is not known yet.
         preview.videoGravity = model.scene.frame == .native && scene.isJustMe ? .resizeAspect : .resizeAspectFill
         played.videoGravity = preview.videoGravity
-        for (source, box) in [(CardSource.me, cameraBox), (.camera2, secondBox), (.screen(0), clip)] {
+        for (source, box) in [(CardSource.me, cameraClip), (.camera2, secondBox), (.screen(0), clip)] {
             guard let i = places.firstIndex(where: { $0.source == source }) else { box.isHidden = true; continue }
             let p = places[i]
             box.isHidden = false
@@ -141,9 +187,14 @@ final class PreviewNSView: NSView {
                 }
             }
         }
+        stackedPlace = arranged || place.screenClip == nil ? nil : place
+        if stackedPlace == nil { reframing = nil; stackGrab = nil }
+        let selected = reframing.flatMap { $0 ? place.screenClip : place.cameraClip }
+        reframeBorder.isHidden = selected == nil
+        if let selected { reframeBorder.frame = flipped(selected, in: size.height).insetBy(dx: 1, dy: 1) }
         CATransaction.commit()
         (model.engine as? CaptureEngine)?.showsSecond = model.scene.showsSecond
-        front = arranged ? nil : old.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
+        front = arranged ? nil : place.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
         cards = places.map { ($0.source, $0.box.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown)) }
         placeCall(places)
         screenArea = cards.last { $0.source.isScreen }?.box
@@ -151,6 +202,7 @@ final class PreviewNSView: NSView {
         let picture = shown
         if picture != model.scene.picture { DispatchQueue.main.async { [model] in if model.scene.picture != picture { model.scene.picture = picture } } }
         if corner != model.scene.corner { DispatchQueue.main.async { [model] in if model.scene.corner != corner { model.scene.corner = corner } } }
+        window?.invalidateCursorRects(for: self)
     }
 
     /// The call's page, in its guest's card: a view of its own over the picture, with the cards in front of it cut out of it, so
@@ -196,6 +248,13 @@ final class PreviewNSView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         let p = point(event)
+        if stackedPlace != nil {
+            if event.clickCount == 2, event.modifierFlags.contains(.option), let at = TakeNoteDraft.place(p, in: shown, floating: nil) {
+                return model.addTakeNote(x: at.x, y: at.y)
+            }
+            stackMouseDown(p, doubleClick: event.clickCount == 2)
+            return
+        }
         let edge = front?.insetBy(dx: -8, dy: -8)
         if event.clickCount == 2, let place = TakeNoteDraft.place(p, in: shown, floating: edge) { return model.addTakeNote(x: place.x, y: place.y) }
         guard let front, edge?.contains(p) == true else { return }
@@ -207,6 +266,7 @@ final class PreviewNSView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if let stackGrab { dragStack(stackGrab, to: point(event)); return }
         guard let grab, shown.width > 0 else { return }
         let p = point(event)
         var box = grab.box
@@ -221,14 +281,75 @@ final class PreviewNSView: NSView {
         model.scene.move(box)
     }
 
+    private func stackMouseDown(_ p: CGPoint, doubleClick: Bool) {
+        guard let place = stackedPlace, let scr = place.screenClip, let cam = place.cameraClip else { return }
+        let screen = scr.offsetBy(dx: shown.minX, dy: shown.minY)
+        let camera = cam.offsetBy(dx: shown.minX, dy: shown.minY)
+        let onScreen = screen.contains(p)
+        let onCamera = camera.contains(p)
+        let mode = model.scene.mode
+        let screenTop = mode == .overlay
+        let boundary = screenTop ? screen.maxY : screen.minY
+        if let selected = reframing, !(selected ? onScreen : onCamera) {
+            reframing = nil
+            needsLayout = true
+            if !doubleClick { return }
+        }
+        guard onScreen || onCamera else { return }
+        if doubleClick {
+            reframing = onScreen
+            needsLayout = true
+        }
+        if let selected = reframing, let stack = model.scene.scene.stack {
+            let image = selected ? place.screen ?? scr : place.camera
+            let panel = selected ? scr : cam
+            stackGrab = .pan(screen: selected, start: p, initial: selected ? stack.screenPan : stack.cameraPan,
+                             overflow: CGSize(width: image.width - panel.width, height: image.height - panel.height))
+        } else if abs(p.y - boundary) <= 10 {
+            stackGrab = .resize(start: p.y, height: Double(scr.height / shown.height), screenTop: screenTop)
+        } else {
+            stackGrab = .swap(start: p, other: onScreen ? camera : screen, original: mode)
+        }
+    }
+
+    private func dragStack(_ grab: StackGrab, to p: CGPoint) {
+        guard shown.height > 0 else { return }
+        switch grab {
+        case let .resize(start, height, screenTop):
+            model.scene.resizeStack(height + Double((p.y - start) / shown.height) * (screenTop ? 1 : -1))
+        case let .swap(start, other, original):
+            guard abs(p.y - start.y) > 8 else { return }
+            let swapped = other.contains(p)
+            let next: SceneLayout.Mode = swapped ? (original == .overlay ? .background : .overlay) : original
+            model.scene.set(next)
+        case let .pan(screen, start, initial, overflow):
+            func shifted(_ initial: CGFloat, _ delta: CGFloat, _ overflow: CGFloat) -> CGFloat {
+                guard overflow > 0.5 else { return initial }
+                return min(max(initial - delta * 2 / overflow, -1), 1)
+            }
+            model.scene.reframeStack(screen: screen, pan: CGPoint(x: shifted(initial.x, p.x - start.x, overflow.width),
+                                                                 y: shifted(initial.y, p.y - start.y, overflow.height)))
+        }
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        guard let screen = stackedPlace?.screenClip else { return }
+        addCursorRect(shown, cursor: .openHand)
+        if reframing == nil {
+            let y = model.scene.mode == .overlay ? screen.maxY : screen.minY
+            addCursorRect(CGRect(x: shown.minX, y: shown.maxY - y - 10, width: shown.width, height: 20), cursor: .resizeUpDown)
+        }
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? { menu(at: point(event)) }
 
-    /// nil: nothing to lay out there.
-    func menu(at p: CGPoint) -> NSMenu? { model.scene.podcast ? cardMenu(p) : screenMenu(p) }
+    /// nil: nothing to lay out there. With someone else in the room, each card has its own.
+    func menu(at p: CGPoint) -> NSMenu? { model.scene.others.isEmpty ? screenMenu(p) : cardMenu(p) }
 
-    /// The Record room's: only the shared screen has one.
+    /// You and the shared screen. Where the two share the picture, all of it has the menu.
     private func screenMenu(_ p: CGPoint) -> NSMenu? {
-        guard let screenArea, screenArea.contains(p) else { return nil }
+        guard let screenArea, screenArea.contains(p) || ((stackedPlace != nil || model.scene.arrangement != nil) && shown.contains(p)) else { return nil }
         let scene = model.scene, menu = NSMenu()
         menu.autoenablesItems = false
         func add(_ title: String, on: Bool = false, _ action: @escaping () -> Void) {
@@ -238,17 +359,24 @@ final class PreviewNSView: NSView {
         }
         add("Change Screen...") { scene.chooseScreen() }
         add("Remove Screen") { scene.screen.stop() }
+        if scene.podcast { add("Record Its Sound", on: scene.wantsSound) { scene.toggleSound() } }
         menu.addItem(.separator())
-        add("Just Me") { scene.set(.camera) }
-        add("Screen Over Me", on: scene.mode == .overlay) { scene.set(.overlay) }
-        add("Me Over Screen", on: scene.mode == .background) { scene.set(.background) }
+        for choice in scene.choices { add(choice.menuTitle, on: choice.on) { scene.use(choice.scene) } }
         menu.addItem(.separator())
-        if scene.mode == .background { add("Fill", on: scene.fill) { scene.fill.toggle() } }
-        add("Reset Size") { scene.resetSize() }
+        if scene.canSwap { add("Swap Sides") { scene.swapSides() } }
+        if scene.stacked {
+            add("Reframe Screen", on: reframing == true) { [weak self] in self?.reframing = true; self?.needsLayout = true }
+            add("Reframe Camera", on: reframing == false) { [weak self] in self?.reframing = false; self?.needsLayout = true }
+            if reframing != nil { add("Done Reframing") { [weak self] in self?.reframing = nil; self?.needsLayout = true } }
+            if model.isTaking, let at = TakeNoteDraft.place(p, in: shown, floating: nil) {
+                add("Add Note Here") { [weak self] in self?.model.addTakeNote(x: at.x, y: at.y) }
+            }
+        } else if LayoutChoices.canFill(scene.scene) { add("Fill", on: scene.fill) { scene.fill.toggle() } }
+        if scene.arrangement == nil { add("Reset Size") { scene.resetSize() } }
         return menu
     }
 
-    /// The Studio's, for the card there.
+    /// For the card there: what is about it alone comes first.
     private func cardMenu(_ p: CGPoint) -> NSMenu? {
         let scene = model.scene
         guard scene.sources.count > 1, let card = cards.last(where: { $0.box.contains(p) })?.source else { return nil }
@@ -281,9 +409,9 @@ final class PreviewNSView: NSView {
             for choice in group { add(choice.title, on: choice.on) { scene.use(choice.scene) } }
         }
         let fills = LayoutChoices.canFill(scene.scene)
-        if fills || front != nil { menu.addItem(.separator()) }
+        if fills || scene.canSwap || front != nil { menu.addItem(.separator()) }
         if fills { add("Fill", on: scene.fill) { scene.fill.toggle() } }
-        for one in LayoutChoices.sides(scene.scene, tall: scene.isTall) { add(one.title, on: one.on) { scene.put(one.side) } }
+        if scene.canSwap { add("Swap Sides") { scene.swapSides() } }
         if front != nil { add("Reset Size") { scene.resetSize() } }
         return menu
     }
@@ -299,7 +427,7 @@ final class PreviewNSView: NSView {
         @objc private func go() { run() }
     }
 
-    override func mouseUp(with event: NSEvent) { grab = nil }
+    override func mouseUp(with event: NSEvent) { grab = nil; stackGrab = nil }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
@@ -307,84 +435,96 @@ final class PreviewNSView: NSView {
         super.viewDidMoveToWindow()
         if let window { model.window = window }
     }
+
+    /// Home and the recorder each have a place for the picture. The call's page goes along with it.
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        needsLayout = true
+    }
 }
 
 struct PreviewArea: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    var home = false
     /// Camera 2 is in the picture itself.
     @State private var second = false
 
     var body: some View {
-        ZStack {
-            PreviewView(model: model).onReceive(model.scene.objectWillChange.receive(on: RunLoop.main)) { _ in second = model.scene.showsSecond }
-            RemoveScreenButton(scene: model.scene)
-            emptyMessage
-            GeometryReader { geo in
-                if prompter.layout == .overlay, prompter.script != nil {
-                    ScriptBox(model: model, prompter: prompter, area: geo.size)
+        CameraSurface(model: model, home: home, active: home || model.recording) {
+            ZStack {
+                // Home and Record attach the same persistent native preview, never two hosts at once.
+                if home || !model.previewAtHome { PreviewView(model: model, home: home).onReceive(model.scene.objectWillChange.receive(on: RunLoop.main)) { _ in second = model.scene.showsSecond } }
+                RemoveScreenButton(scene: model.scene)
+                emptyMessage
+                if home, model.cameraOn, let image = model.secondPicture {
+                    VStack { Spacer(); HStack { Spacer(); secondPreview(image) } }
+                        .padding(.horizontal, 12).padding(.bottom, 62).allowsHitTesting(false)
                 }
-            }
-            VStack(spacing: 12) {
-                Spacer()
-                if let flash = model.flash {
-                    Text(flash)
-                        .font(.system(size: 26, weight: .bold))
-                        .padding(.horizontal, 24).padding(.vertical, 12)
-                        .background(.black.opacity(0.75), in: Capsule())
-                }
-                HStack(spacing: 12) {
-                    RecBadge(state: model.state, clock: model.clock, base: model.before)
-                    if model.cutting { Badge("Cutting...", color: .orange) }
-                    Spacer()
-                    if model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
-                    // Only to look at. It is not recorded here.
-                    if model.isTaking, !second, let image = model.secondPicture {
-                        Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 90)
-                            .clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
-                            .accessibilityLabel("Camera 2, live")
+                if !home {
+                    GeometryReader { geo in
+                        if prompter.layout == .overlay, prompter.script != nil {
+                            ScriptBox(model: model, prompter: prompter, area: geo.size)
+                        }
                     }
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, model.muted ? 0 : 16)
-                if model.muted {
-                    Text("MUTED")
-                        .font(.system(size: 34, weight: .black))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(Color.red.opacity(0.9))
+                    VStack(spacing: 12) {
+                        Spacer()
+                        if let flash = model.flash {
+                            Text(flash)
+                                .font(.system(size: 26, weight: .bold))
+                                .padding(.horizontal, 24).padding(.vertical, 12)
+                                .background(.black.opacity(0.75), in: Capsule())
+                        }
+                        HStack(spacing: 12) {
+                            RecBadge(state: model.state, clock: model.clock, base: model.before)
+                            if model.cutting { Badge("Cutting...", color: .orange) }
+                            Spacer()
+                            if model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
+                            // Only to look at. It is not recorded here.
+                            if model.cameraOn, !second, let image = model.secondPicture {
+                                secondPreview(image)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, model.muted ? 0 : 16)
+                        if model.muted {
+                            Text("MUTED")
+                                .font(.system(size: 34, weight: .black))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(Color.red.opacity(0.9))
+                        }
+                    }
+                    .allowsHitTesting(false)
+                    TakeNoteLayer(model: model, scene: model.scene)
                 }
             }
-            .allowsHitTesting(false)
-            TakeNoteLayer(model: model, scene: model.scene)
         }
-        .background(Color.black)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func secondPreview(_ image: CGImage) -> some View {
+        Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 90)
+            .clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
+            .accessibilityLabel("Camera 2, live")
     }
 
     @ViewBuilder private var emptyMessage: some View {
-        if model.prepared, model.cameraAllowed, !model.cameraOn, model.ownCard || !model.cameras.isEmpty {
-            Button { model.turnOn() } label: {
-                VStack(spacing: 10) {
-                    Image(systemName: "video.slash").font(.system(size: 44)).foregroundStyle(.white.opacity(0.5))
-                    message("The camera and mic are off")
-                    Text("Click to turn them on. Or press R to record.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.black)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).focusable(false).howTo("Camera on and off")
+        if model.prepared, model.cameraAllowed, !model.cameraOn, !model.cameras.isEmpty, model.state == .idle {
+            previewChoices(model.previewDeclined ? "Camera off" : "Choose a camera")
+        } else if model.prepared, model.ownCard, !model.cameraOn {
+            Button("Wake camera and mic") { model.turnOn() }.buttonStyle(.pill).howTo("Camera on and off")
         } else if model.ownCard, model.prepared, model.cameraID == nil {
             VStack(spacing: 10) {
                 Image(systemName: "sdcard").font(.system(size: 44)).foregroundStyle(.white.opacity(0.5))
                 message(model.isTaking ? "Your camera is recording to its card" : "Your camera records to its own card")
                 if model.noReference { Text("The Mac's camera isn't sending a picture. Is the lid closed? You can record without it.").font(.system(size: 15)).foregroundStyle(.white.opacity(0.5)).multilineTextAlignment(.center) }
             }
+        } else if model.cameraOn, model.noPicture, model.scene.screenSize == nil {
+            if model.state == .idle { previewChoices("Camera unavailable", retrying: !model.cameras.isEmpty) }
+            else { message("Camera unavailable") }
         } else if !model.prepared {
-            message("Starting the camera...")
+            message("Checking available cameras...")
         } else if !model.cameraAllowed {
             VStack(spacing: 16) {
                 message("OpenCam is not allowed to use the camera")
@@ -392,14 +532,61 @@ struct PreviewArea: View {
             }
         } else if model.cameras.isEmpty {
             VStack(spacing: 10) {
-                message("No camera found")
-                Text("Plug one in and turn it on. If it has a webcam mode, choose that.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
+                message("No registered camera available")
+                Text("Register an available camera to choose it here.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
+                OpenCameraSettings()
             }
         }
     }
 
+    private func previewChoices(_ status: String, retrying: Bool = false) -> some View {
+        PreviewCameraChoices(cameras: model.cameras, selected: model.cameraID, status: status, retrying: retrying, declined: model.previewDeclined,
+                             choose: { model.choosePreviewCamera($0, second: $1) }, rest: model.declinePreview)
+    }
+
     private func message(_ text: String) -> some View {
         Text(text).font(.system(size: 26, weight: .light)).foregroundStyle(.white.opacity(0.9))
+    }
+}
+
+/// Direct choices when the preview is off or a detected camera is unavailable.
+struct PreviewCameraChoices: View {
+    let cameras: [DeviceInfo]
+    let selected: String?
+    let status: String
+    var retrying = false
+    var declined = false
+    let choose: (String, String?) -> Void
+    let rest: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(status).font(.system(size: 26, weight: .light)).foregroundStyle(.white.opacity(0.9))
+            if retrying { Text("Checking the connection automatically").font(.kit(.small)).foregroundStyle(.quiet) }
+            Flow(spacing: 8, line: 8) {
+                ForEach(cameras) { camera in
+                    Button(camera.name) { choose(camera.id, nil) }.buttonStyle(.mainPill)
+                }
+            }
+            .frame(maxWidth: 480)
+            HStack(spacing: 8) {
+                if let first = cameras.first(where: { $0.id == selected }) ?? cameras.first {
+                    let others = cameras.filter { $0.id != first.id }
+                    if others.count == 1, let second = others.first {
+                        Button("Both") { choose(first.id, second.id) }.buttonStyle(.pill)
+                    } else if others.count > 1 {
+                        PillMenu {
+                            ForEach(others) { second in Button("\(first.name) + \(second.name)") { choose(first.id, second.id) } }
+                        } face: { Text("Two cameras") }
+                    }
+                }
+                Button("Don't use camera", action: rest).buttonStyle(.pill(on: declined))
+                OpenCameraSettings()
+            }
+            .controlSize(.small)
+        }
+        .padding(16)
+        .howTo("Camera, mic and format")
     }
 }
 

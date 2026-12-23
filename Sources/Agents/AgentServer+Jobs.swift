@@ -54,7 +54,7 @@ extension AgentServer {
                   "files": list("Full paths of other files you work from."), "skill": about("string", "The skill's name, if you use one."), "group": about("string", "The same word for jobs that belong together, like five shorts from one take.")], ["sentence"]),
             tool("log_step", "Writes down a step, so the person can see what you did. After each thing that matters, not for every file you read.",
                  ["job": job, "title": about("string", "What you did, in one plain sentence for someone who doesn't write code."), "kind": ["type": "string", "enum": ["skill", "file", "search", "command", "tool", "render", "note"], "description": "tool is an outside tool, like one that makes pictures."] as [String: Any],
-                  "tool": about("string", "The outside tool's name, the same as in may_spend."), "in": about("string", "What you asked it."), "out": about("string", "What came out."), "seconds": about("number", "How long it took."),
+                  "tool": about("string", "The outside tool's name, the same as in may_spend."), "skill": about("string", "Name of a skill used."), "location": about("string", "Skill folder, tool path or provider domain. Never credentials."), "in": about("string", "What you asked it."), "out": about("string", "What came out."), "seconds": about("number", "How long it took."),
                   "dollars": about("number", "What it cost, if it costs money."), "files": list("Files it made, from the job's folder, like assets/icon.png."), "from": about("string", "Where those came from: a web address, a tool, a recording."),
                   "progress": about("number", "How far the whole job is, 0 to 1.")], ["job", "title"]),
             tool("may_spend", "Asks whether you may use a tool that costs money. Always before you use it. Over the job's limit the person is asked, and you wait.",
@@ -91,7 +91,7 @@ extension AgentServer {
             case "log_step":
                 guard let title = s("title") else { throw Wrong(text: "Give a title: what you did.") }
                 let kind = s("kind").flatMap(JobStep.Kind.init) ?? (n("dollars") != nil || s("tool") != nil ? .tool : .note)
-                return try desk.log(s("job"), .init(kind, title, asked: s("in"), got: s("out"), seconds: n("seconds"), dollars: n("dollars"), files: list("files").isEmpty ? nil : list("files"), from: s("from")), tool: s("tool"), progress: n("progress"))
+                return try desk.log(s("job"), .init(kind, title, asked: s("in"), got: s("out"), seconds: n("seconds"), dollars: n("dollars"), files: list("files").isEmpty ? nil : list("files"), from: s("from"), location: s("location"), skill: s("skill")), tool: s("tool"), progress: n("progress"))
             case "may_spend":
                 guard let d = n("dollars"), let tool = s("tool") else { throw Wrong(text: "Say which tool, and how many dollars at most.") }
                 return try desk.maySpend(s("job"), d, on: tool, why: s("why"))

@@ -1,13 +1,22 @@
 # Jobs
 
-The person asks for something in a sentence, and Claude makes it in the background. A job shows everything it did, every file and what it cost, and it can be stopped at any moment.
+Every AI feature run is a job. Jobs brings the work of OpenCam, Footage, background Claude and connected sessions together. The feature that starts a run keeps control of it.
 
-## Rules
+## Feature runs
+
+- Frame expansion is one run for the room options from each request. Each script angle, continuation and style request has a record. Clean up, custom cuts, repeats, fillers, transcripts, caption face checks, live words, Follow Voice and Home answers appear as they run. A live speech session gets one record. No speech, images or Home conversations go into these records.
+- Footage writes a job per transcription batch, description and section sorting batch. The app reads them even if it was closed during import.
+- The page and studio log list distinct tools and skills with a path, service or location when known. Reported entries come from the agent. An approved budget alone never counts as use. An external session can only show what it reports. A missing cost is marked unavailable.
+- Each rating goes to Training, independent of approving a version or sending a change. Moving an example to Current or Past records how you organize training. It does not train a model.
+
+The rules below cover background work.
+
+## Background rules
 
 - Off until the person turns on **Let Claude work in the background**, in Settings, AI, Overlays. Off, nothing can start one: not the app, and not an AI program over MCP. Turning it off stops what is working, and it can be continued later.
 - A job can't start without Claude Code on this Mac. There is no error: the place to start one says what to turn on or connect.
 - Two work at once, and the rest wait for their turn. Settings has 1 to 4. Only one renders at a time, and none renders while a take is being recorded.
-- Jobs are in their own room, across all projects. What needs the person is on top, then what works, then the rest by day. Search looks in what was asked, the changes, the skill and the takes' names. Filters: state, skill, take.
+- Jobs are in their own room, across all projects. What needs the person is on top, then what works, then the rest by day. Search looks in what was asked, the changes, the skill and the takes' names. Filters also cover work from outside the queue.
 - Several jobs from one sentence are one row. It shows the one that needs the person first, and a click shows the rest. Stop on that row stops the ones that aren't done.
 - A question is answered right in the row, with a file, a short answer or typed words. Other jobs go on meanwhile.
 - A job's page shows the video and every version, the steps as plain sentences, the summary and what it couldn't do, the files, and the cost. A step opens to show what went in and what came out. The steps grow while it works.
@@ -47,11 +56,13 @@ What stays possible:
 
 ## How to
 
-1. Open Settings, then AI, then Overlays, and turn on Let Claude work in the background.
-2. Open Jobs, on the left, to see what Claude is doing.
+1. Open Jobs on the left. Pick a process and a state. Open Filters to choose type, tool, skill, take, latest rating or training stage. Choose Tools and skills summary in Filters for counts by location across matching jobs. Search matches locations and notes. The X clears everything.
+2. Open a job and choose Good or Bad under Leave feedback. Add an optional explanation and click Save. Use the stage menu beside any rating to change its folder or show the file in Finder. The gear opens Learning. For background Claude work, turn on Let Claude work in the background in Settings, AI, Overlays.
 3. If one needs you, answer it in its row.
 4. Click a job to play what it made and see every step. Say what to change at the bottom.
 5. Click Looks good when you're happy with it.
+
+If Claude is unavailable, click Open Settings on the banner to fix it, or click the x to dismiss the banner.
 
 ## Making a clip
 
@@ -66,6 +77,7 @@ A job can ask the app for a short video clip: what it shows, how many seconds an
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | The jobs connection notice could not be dismissed. | Uses the shared notification banner. |
 | 2026-12-15 | Claude worked in a Terminal window, and nobody could see what it did, what it fetched or what it cost. | Jobs, each a folder with its whole story. |
 | 2026-12-15 | A prompt that says "don't touch the recordings" is a wish. | The sandbox, for every program a job starts. No sandbox, no job. |
 | 2026-12-15 | Claude Code's own sandbox covers what it runs, not Claude Code itself. | macOS's, around all of it. |
@@ -82,6 +94,7 @@ A job can ask the app for a short video clip: what it shows, how many seconds an
 | 2026-12-17 | A job with overlays was a film icon and the whole prompt, in Jobs and on Home. | A frame with the overlays on it, and a short title. Older jobs too: what they laid is read from the take. |
 | 2026-12-17 | Every job failed with "isn't signed in" some hours after Claude Code was last used. It can read its sign-in inside the walls, but renewing goes through a shell, and no shell may go near the keychain there. | The walls stay. OpenCam starts Claude Code once outside, with no tools and nothing to do, so it renews. Then the job goes on by itself, once. Only for a sign-in that ran out (ARI-722). |
 | 2026-12-17 | Jobs could reach seven sites, and each new kind of thing needed a door of its own. Ariel: "Your Claude should know how to do all this with the internet." | Open downloads, block sending (ARI-734). A wider list couldn't do that: a secure connection hides whether a program gets or sends. So the app does the asking. What is left open: an address itself can carry some words out (2000 characters at most), as a web search always could. The job is told never to do that, and every address is kept. WebFetch stays off, since it goes around the app. |
+| 2026-12-17 | AI work outside the Claude queue was missing. | Feature runs, process and usage filters and independent staged feedback on every job. |
 
 ## Code
 

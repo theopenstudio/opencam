@@ -30,15 +30,21 @@ enum LayoutCheck {
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: work) }
-        let movie = work.appendingPathComponent("REC_1.mov"), has: [CardSource] = [.me, .camera2, .screen(0)]
+        let movie = work.appendingPathComponent("REC_1.mov"), has: [CardSource] = [.me, .screen(0)], all: [CardSource] = [.me, .camera2, .screen(0)]
+        func one(_ arrangement: Arrangement, side: ScreenSide? = nil, fill: Bool? = nil) -> (FrameShape) -> SceneLayout {
+            { var s = SceneLayout().arranged(arrangement, has: has, $0); (s.screenSide, s.fill) = (side, fill); return s }
+        }
         let layouts: [(name: String, make: (FrameShape) -> SceneLayout)] = [
-            ("just-me", { SceneLayout().inMode(.camera, $0) }), ("screen-over-me", { SceneLayout().inMode(.overlay, $0) }), ("me-over-screen", { SceneLayout().inMode(.background, $0) }),
-            ("only-camera-2", { SceneLayout().arranged(.solo, has: has, main: .camera2, $0) }), ("only-screen", { SceneLayout().arranged(.solo, has: has, main: .screen(0), $0) }),
-            ("side-by-side", { SceneLayout().arranged(.side, has: has, main: .camera2, $0) }), ("side-by-side-screen", { SceneLayout().arranged(.side, has: has, $0) }),
-            ("stacked", { SceneLayout().arranged(.stack, has: has, main: .camera2, $0) }), ("speaker", { SceneLayout().arranged(.speaker, has: has, $0) }),
-            ("speaker-screen", { SceneLayout().arranged(.speaker, has: has, main: .screen(0), $0) }), ("stage", { SceneLayout().arranged(.stage, has: has, $0) }),
-            ("beside", { SceneLayout().arranged(.beside, has: has, $0) }), ("beside-right", { var s = SceneLayout().arranged(.beside, has: has, $0); s.screenSide = .last; return s }),
-            ("stage-screen-on-top", { var s = SceneLayout().arranged(.stage, has: has, $0); s.screenSide = .first; return s }),
+            ("1-just-me", { SceneLayout().inMode(.camera, $0) }), ("2-screen-over-me", { SceneLayout().inMode(.overlay, $0) }), ("3-me-over-screen", { SceneLayout().inMode(.background, $0) }),
+            ("4-beside", one(.beside)), ("4-beside-swapped", one(.beside, side: .last)), ("5-side", one(.side)), ("5-side-swapped", one(.side, side: .first)), ("5-side-fill", one(.side, fill: true)),
+            ("6-wider", one(.wider)), ("6-wider-swapped", one(.wider, side: .last)), ("7-round", one(.round)), ("7-round-swapped", one(.round, side: .last)), ("7-round-fill", one(.round, fill: true)),
+            ("8-edge", one(.edge)), ("8-edge-swapped", one(.edge, side: .last)), ("9-only-screen", { SceneLayout().arranged(.solo, has: has, main: .screen(0), $0) }), ("stack", one(.stack)), ("stage", one(.stage)), ("speaker", one(.speaker)),
+            // With a second person.
+            ("two-only-camera-2", { SceneLayout().arranged(.solo, has: all, main: .camera2, $0) }), ("two-side", { SceneLayout().arranged(.side, has: all, main: .camera2, $0) }),
+            ("two-stacked", { SceneLayout().arranged(.stack, has: all, main: .camera2, $0) }), ("two-speaker", { SceneLayout().arranged(.speaker, has: all, $0) }),
+            ("two-speaker-screen", { SceneLayout().arranged(.speaker, has: all, main: .screen(0), $0) }), ("two-stage", { SceneLayout().arranged(.stage, has: all, $0) }),
+            ("two-stage-swapped", { var s = SceneLayout().arranged(.stage, has: all, $0); s.screenSide = .first; return s }),
+            ("two-beside", { SceneLayout().arranged(.beside, has: all, $0) }), ("two-beside-swapped", { var s = SceneLayout().arranged(.beside, has: all, $0); s.screenSide = .last; return s }),
         ]
         let length = Double(layouts.count)
         try await write(movie, .me, seconds: length)
@@ -64,17 +70,23 @@ enum LayoutCheck {
                 let picture = NSBitmapImageRep(cgImage: image), name = "\(shape.rawValue)-\(layout.name)"
                 try picture.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png"))
                 let scene = layout.make(shape)
-                var boxes: [(CardSource, CGRect)]
-                if scene.arrangement != nil { boxes = scene.places(in: size) { sizes[$0] }.map { ($0.source, $0.box) } } else {
+                var boxes: [(CardSource, CGRect)], round: [CGRect] = []
+                if scene.arrangement != nil {
+                    let places = scene.places(in: size) { sizes[$0] }
+                    boxes = places.map { ($0.source, $0.box) }
+                    round = places.filter { $0.radius > $0.box.width * 0.49 }.map(\.box)
+                } else {
                     let p = scene.place(in: size, camera: sizes[.me]!, screen: sizes[.screen(0)])
-                    boxes = [(.me, p.camera)]
-                    if let r = p.screen { boxes.insert((.screen(0), r), at: scene.mode == .overlay ? 1 : 0) }
+                    boxes = [(.me, p.cameraClip ?? p.camera)]
+                    if let r = p.screenClip ?? p.screen { boxes.insert((.screen(0), r), at: scene.mode == .overlay ? 1 : 0) }
                 }
                 // Where only one card is, its color; where none is, the dark backdrop.
                 for x in stride(from: 0.05, through: 0.95, by: 0.1) {
                     for y in stride(from: 0.05, through: 0.95, by: 0.1) {
                         let p = CGPoint(x: size.width * x, y: size.height * y)
                         let near = boxes.filter { $0.1.insetBy(dx: -8, dy: -8).contains(p) }, inside = boxes.last { $0.1.insetBy(dx: 8, dy: 8).contains(p) }
+                        // The corners around a circle show what is under it.
+                        if round.contains(where: { $0.contains(p) && hypot(p.x - $0.midX, p.y - $0.midY) > $0.width / 2 - 8 }) { continue }
                         guard near.isEmpty || (inside != nil && near.last?.0 == inside?.0) else { continue }
                         let want = inside.flatMap { colors[$0.0] } ?? (scene.arrangement == nil ? (0, 0, 0) : (SceneLayout.backdrop.0, SceneLayout.backdrop.1, SceneLayout.backdrop.2))
                         guard let got = picture.colorAt(x: Int(p.x), y: Int(p.y)) else { continue }

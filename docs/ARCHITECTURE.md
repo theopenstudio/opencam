@@ -17,7 +17,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Interop` | Files for other editing programs, what happens after a take, and everything asked of Footage | `Document`, `Editing`, `Render` |
 | `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, writes the person's Clean up decisions in the Training folder, and builds each prompt from the app's instructions, the person's own, and what they decided before. It also writes a script from the person's content library, their ratings and a style, and keeps the generation log of every script it wrote and their ratings, in the Training folder, and reads the scripts the person trained on back into the next prompt, on this Mac. Also the KIE client that makes rooms, and the words it is told. `AIRoute` decides which AI each feature uses | `Document`, `Editing` |
 | `Ideas` | The person's ideas, skills and styles, which are Markdown files in folders they picked, and the studio folder around them. The only code that reads or writes an idea | Nothing |
-| `Jobs` | Work Claude does in the background: the job's folder and log, the sandbox around it, its two ways out, the queue, the runs, and whose turn it is to render | `Document`, and `JobsC`, three calls to macOS that Swift can't make |
+| `Jobs` | AI history, usage summaries and job feedback. Work Claude does in the background: the job's folder and log, the sandbox around it, its two ways out, the queue, the runs, and whose turn it is to render | `Document`, and `JobsC`, three calls to macOS that Swift can't make |
 | `Agents` | What an AI program on this Mac may read, the notes it leaves, the ideas it adds, and the tools for jobs | `Document`, `Editing`, `Ideas`, `Jobs`, `Render`, `Transcription` |
 | `MCP` | `opencam-mcp`, the program an AI program starts. It is inside the app | `Agents`, `Document`, `Ideas`, `Interop`, `Jobs` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
@@ -34,7 +34,7 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 4. `TakeSession` collects the pauses, mutes, marks and script lines. It has no clock: it is told the time, so tests can run it without a camera.
 5. When it's done, `AppModel` saves the take's document, and what comes after a take (a copy, or a command) runs in the background. Nobody waits for it to record again.
 
-`AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record, Cutting room, or one of the Library's). The recorder stays in the window behind the other rooms, so its camera layer is never made again, and the camera rests while another room is open. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
+`AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record, Cutting room, or one of the Library's). The recorder stays in the window behind the other rooms. Home and Record attach the same native preview and wait for explicit camera selection when it is off. The camera rests in other rooms and after inactivity. WindowStatusModel monitors networking and AI clients; StorageRegistry observes external mounts and matches configured destinations or explicit registrations. The persistent window status row combines these with individual camera, microphone and Jobs controls. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
 
 ## From an edit to a video
 
@@ -48,6 +48,7 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 
 ## Checks outside the tests
 
+- `TIMELINE_SPEED=1 swift test -c release --filter TimelineSpeedTests` measures transcript rebuilding, crossed-out words and waveform positions on a synthetic 30-minute take with 4,800 words and 600 cuts. Compare medians on the same Mac. These timings exclude drawing and decoding.
 - `swift run Recorder --selftest synthetic /tmp/x` records and edits a made-up take with no camera, and checks what comes out. Run it after `swift test`.
 - `swift run Recorder --room-check <movie> <seconds> <out-folder> [--again <saved room folder>] [--answer <png>] [words]` makes a real room with KIE from camera 1 at that time (with `--again`, makes that saved room again for this take, from a copy, at its size and with its words), saves it in `<out-folder>/Rooms`, writes what was sent (`canvas.jpg`, its mask `mask.png` and the words, `prompt.txt`), each answer as KIE gave it (`answer-1.png` and so on), both choices with where the camera shows (`choice-1.png`, `choice-1-matte.png`), and a 10 second `room-check.mp4` with the room on. With `--answer`, nothing is sent and nothing is paid: that picture stands in for KIE's answer, so the steps after it (lining up, the light, the join) can be changed and tried again on a saved answer. It must be an answer made from the same take at the same time. It uses the KIE key from `KIE_KEY` or Settings, so it costs money: it is never run by `swift test`, and it refuses an out folder that already has files from an earlier run. The code is `Sources/App/RoomCheck.swift`. How Frame expansion works, step by step, and where the prompt is: [FRAME-EXPANSION.md](FRAME-EXPANSION.md).
 
@@ -125,7 +126,7 @@ Restart, Cancel and Trash move files to the macOS Trash. The app never erases a 
 Clean up, Fillers and repeats, and Scripts each ask `AIRoute.resolve` which AI to use, with what `AIConnections` (in the app) last found connected. Nothing else reads the old picks or the engines' global models: the route hands each engine the model its feature uses. The rules are in [docs/features/editing/items.md](features/editing/items.md). Why: there were three places to connect Claude, scripts ignored the pick, and a model change for one feature changed all of them. One place makes the consent rule (a run nobody clicked only sends with an AI the person chose) hold for every feature at once.
 
 ### 13. One kit draws the look
-`Sources/App/Look/` is the only place that knows what the app looks like. `Kit` has the sizes, corners and colors, `Font.kit` the type, and the rest are pieces: `.glass()` for a panel, `.floatingGlass()` for a card over the window, `.plate()` for a card or a field on a panel, `.buttonStyle(.pill)` and `.round`, `PillMenu`, `CornerPill` for the corner of a picture, `RoomTitle`, `KitLabel`. A screen never draws its own glass, and quieter words are `.quiet`, never `.secondary`, which is too faint on glass.
+`Sources/App/Look/` is the only place that knows what the app looks like. `Kit` has the sizes, corners and colors, `Font.kit` the type, and the rest are pieces: `.glass()` for a panel, `.floatingGlass()` for a card over the window, `.plate()` for a card or a field on a panel, `.buttonStyle(.pill)` and `.round`, `PillMenu`, `CornerPill` for the corner of a picture, `RoomTitle`, `KitLabel`. `NoticeRow` is the shared notification banner: severity, optional actions, a built-in dismiss button, and an event identity that controls when the dismissed banner can return. A screen never draws its own glass, and quieter words are `.quiet`, never `.secondary`, which is too faint on glass.
 
 Glass is not a live blur. `WallpaperMaker` makes each wallpaper's blurred copy once, held under a brightness that white words can always be read on, and each panel shows its own part of it. So it costs nothing while the camera records, and a white photo behind the window is as readable as a night sky. For a panel to find its part, the window sets `\.windowSize` and the `WindowSpace.name` coordinate space. Without them, as in a sheet, or with Reduce Transparency on, glass is a solid color.
 
@@ -138,6 +139,10 @@ Footage is in this repository too, in `Footage/`: a Python tool that works witho
 `FootageRoom` in `Interop` sends every question and change through `footage` and its JSON, behind `FootageAsking`. Each answer is read field by field, so an older or newer Footage leaves gaps, not an empty room. Moving and deleting take a `PersonConfirmed`, which only the question card makes when its button is clicked. A test reads the code to keep it so. The command writes to a file, not a pipe, because an import it starts goes on after it and would hold a pipe open. Footage opens the app with `freethecam://library?plugged=<card>`, and nothing else can be asked through that link.
 
 *Instead of:* reading Footage's database, which broke when Footage changed, or its page's server, which needs its token.
+
+### AI history
+
+Features call `Document.AIActivity` at the operation boundary. Footage emits the same metadata from its workers. `JobHistory` combines those runs with project jobs for the window and studio pages. Only project jobs reach `JobEngine`. This keeps a local transcript or a room expansion independent of the background Claude switch. `JobFeedback` keeps ratings exclusively under Training. The job page and filters read them back by job ID.
 
 ### 15. A job is held by macOS, not by its prompt
 
@@ -160,3 +165,7 @@ Ideas were there before the app, as Markdown files that people and other program
 The stage is the folder, because that is how the person already sorts them, and one fact in two places would differ one day. What an idea has to say about the app's things is in fields that start with `ftc_`, so it can't mean something else to another program.
 
 The app and the MCP program write at the same time. They take turns with a lock on the folders, and a change says what to add or take away rather than giving a whole new file, so both changes are there after. `testTwoProgramsAtOnce` checks it with real programs.
+
+### Shared camera preview
+
+`PreviewArea` uses `CameraSurface` on Home and Record. The native `PreviewNSView` and its capture session stay alive; only the active host attaches the view. `PreviewHost` takes it only when `AppModel.previewAtHome` says its screen is showing, and looks again on every change of the model, because SwiftUI updates the screen being left after the new one has the view. `CameraControls` and the draggable inline `CameraPanel` belong to the frame. Record metadata and script controls live in their respective components. CaptureEngine maintains registered camera IDs and detects currently connected, non-suspended cameras, excluding the notebook camera when its lid is closed. In the idle visible preview AppModel retries a silent camera after allowing the engine its format fallback. PreviewCameraChoices offers the available registered devices directly and reuses the existing second-camera capture.

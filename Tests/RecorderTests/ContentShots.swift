@@ -80,14 +80,14 @@ import XCTest
         let big = CGSize(width: 1440, height: 900), small = CGSize(width: 800, height: 600)
         Look.shared.pick(.dusk)
         try await Task.sleep(for: .seconds(0.5))
-        try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), big, "home-today")
+        try await shot(HomeView(content: content, library: library, actions: a, model: AppModel.shared, name: "Sam"), big, "home-today")
         content.jobs = feeds; content.starter = feeds; content.library = feeds
         feeds.block = .off
         content.start(.init(sentence: "x"))
-        for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] { try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), size, "home-blocked" + n, side: side) }
+        for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] { try await shot(HomeView(content: content, library: library, actions: a, model: AppModel.shared, name: "Sam"), size, "home-blocked" + n, side: side) }
         feeds.block = nil
         for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] {
-            try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), size, "home" + n, side: side)
+            try await shot(HomeView(content: content, library: library, actions: a, model: AppModel.shared, name: "Sam"), size, "home" + n, side: side)
             content.open = first.id
             try await shot(IdeasView(content: content, library: library, actions: a), size, "ideas" + n, side: side)
             try await shot(SkillsView(content: content, actions: a), size, "skills" + n, side: side)
@@ -95,16 +95,16 @@ import XCTest
         }
         content.answerer = feeds
         let attached: [Attachment] = [.init(kind: .take(root.appendingPathComponent("REC_1.mov")), title: "The wrong first camera"), .init(kind: .clip("0"), title: "Pouring water"), .init(kind: .file(root), title: "brief.pdf")]
-        for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] { try await shot(HomeView(content: content, library: library, actions: a, name: "Sam", attached: attached), size, "home-attached" + n, side: side) }
+        for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] { try await shot(HomeView(content: content, library: library, actions: a, model: AppModel.shared, name: "Sam", attached: attached), size, "home-attached" + n, side: side) }
         XCTAssertTrue(content.send(.init(sentence: "Find every clip where I talk about coffee")))
         feeds.heard?(.step("Searched your footage for \u{201C}coffee\u{201D}"))
-        try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), big, "home-looking")
+        try await shot(HomeView(content: content, library: library, actions: a, model: AppModel.shared, name: "Sam"), big, "home-looking")
         feeds.heard?(.step("Looked at your takes"))
         feeds.heard?(.step("Read the transcript of REC_20261201_090000"))
         feeds.heard?(.shown([.init(id: "0", start: 3, note: "You pour and say the water matters most"), .init(id: "1", start: 11, note: "Beans up close while you name the roast"), .init(id: "4", start: 2, note: "Grinding by hand"), .init(id: "5", note: "Steam over the cup")]))
         feeds.heard?(.words("You talk about coffee in **four clips**. The best one is Pouring water, where you say the water matters more than the beans."))
         feeds.heard?(.end(wrong: nil))
-        for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] { try await shot(HomeView(content: content, library: library, actions: a, name: "Sam"), size, "home-answer" + n, side: side) }
+        for (size, n, side) in [(big, "", 226.0), (small, "-small", 76)] { try await shot(HomeView(content: content, library: library, actions: a, model: AppModel.shared, name: "Sam"), size, "home-answer" + n, side: side) }
         content.closeAnswer()
         // Words that can't be saved, because the folder went away.
         let folder = root.appendingPathComponent("new"), away = root.appendingPathComponent("away")
@@ -119,7 +119,8 @@ import XCTest
         content.draft = nil
         await content.read()
         try await rooms(defaults, root, big, out)
-        let s = CGSize(width: 688, height: 420)
+        // The studio folder and its five folder rows need the content form's full height.
+        let s = CGSize(width: 688, height: 500)
         try await picture(ContentSettings(defaults: defaults).background(Color(white: 0.16)).environment(\.colorScheme, .dark), s, "settings-content", out)
         for f in try store.list().ideas { XCTAssertEqual(f.changed.timeIntervalSince(now) < 5, true) }
     }
@@ -141,12 +142,34 @@ import XCTest
             model.go(room)
             XCTAssertEqual(model.room, room)
             try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).environment(\.colorScheme, .dark).ignoresSafeArea(), size, "window-" + room.rawValue, out)
+            if room == .home {
+                let small = Fit.smallest
+                try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(small)).environment(\.colorScheme, .dark).ignoresSafeArea(), small, "window-home-small", out)
+                for (s, suffix) in [(size, ""), (small, "-small")] {
+                    let screen = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(s)).environment(\.colorScheme, .dark)
+                        .overlay {
+                            StatusTipLayout(icon: CGRect(x: s.width - 42, y: 15, width: 24, height: 26)) {
+                                StatusTipPill(text: "Films: connected · Archive: not connected")
+                            }.padding(.trailing, Kit.edge)
+                        }
+                    try await picture(screen.ignoresSafeArea(), s, "window-home-status-tip" + suffix, out)
+                }
+            }
         }
+        let settingsSize = CGSize(width: 688, height: 480)
+        try await picture(StorageSettings(recordings: model.library, library: model.footageRoom).background(Color(white: 0.16)).environment(\.colorScheme, .dark), settingsSize, "settings-storage", out)
+        try await picture(CameraRegistrationSettings(model: model).background(Color(white: 0.16)).environment(\.colorScheme, .dark), settingsSize, "settings-cameras", out)
         // What Record it does: its script beside the camera, with nothing recording.
         XCTAssertTrue(model.read(try XCTUnwrap(model.content.ideas.first { $0.hasScript })))
         model.go(.record)
         XCTAssertEqual(model.state, .idle)
         try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).environment(\.colorScheme, .dark).ignoresSafeArea(), size, "window-record-it", out)
+        let small = Fit.smallest
+        try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(small)).environment(\.colorScheme, .dark).ignoresSafeArea(), small, "window-record-small", out)
+        model.showCamera = true
+        defer { model.showCamera = false }
+        try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)).environment(\.colorScheme, .dark).ignoresSafeArea(), size, "window-record-picture", out)
+        try await picture(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(small)).environment(\.colorScheme, .dark).ignoresSafeArea(), small, "window-record-picture-small", out)
         model.closeScript()
     }
 

@@ -7,9 +7,6 @@ struct LaidLayers {
     var draws: [LayerDraw] = []
     var sounds: [AVMutableAudioMixInputParameters] = []
 
-    private static let order: [Layer.Kind] = [.zoom, .broll, .picture, .graphic, .caption, .transition]
-    static func rank(_ l: Layer) -> Int { l.kind.flatMap { order.firstIndex(of: $0) } ?? order.count }
-
     /// `whole` divided wherever a layer starts or stops, so a layer's file is only read while it shows. A part passed through as it is stays whole.
     func split(_ whole: SceneInstruction, make: (CMTimeRange, [LayerDraw]) -> SceneInstruction) -> [SceneInstruction] {
         guard whole.passthroughTrackID == kCMPersistentTrackID_Invalid else { return [whole] }
@@ -111,7 +108,8 @@ extension EditMedia {
             }
         }
         laid.sounds = heard.map(\.input)
-        laid.draws = laid.draws.enumerated().sorted { (LaidLayers.rank($0.element.layer), $0.offset) < (LaidLayers.rank($1.element.layer), $1.offset) }.map(\.element)
+        // Under to over: zooms, then B-roll, pictures, graphics and captions by their place in the stack (`Layer.depth`), then a transition. The preview and the export both draw in this order.
+        laid.draws = laid.draws.enumerated().sorted { ($0.element.layer.depth, $0.offset) < ($1.element.layer.depth, $1.offset) }.map(\.element)
         return laid
     }
 }

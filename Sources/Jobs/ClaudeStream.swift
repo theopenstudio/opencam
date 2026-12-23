@@ -109,10 +109,14 @@ package struct ClaudeStream {
     private func describe(_ tool: String, _ input: [String: Any], _ id: String, _ now: Date) -> JobStep {
         func s(_ key: String) -> String { input[key] as? String ?? "" }
         func n(_ key: String) -> Int { (input[key] as? [Any])?.count ?? 0 }
-        func step(_ kind: JobStep.Kind, _ title: String, _ asked: String? = nil, files: [String]? = nil) -> JobStep { .init(kind, title, step: id, asked: asked, open: true, files: files, at: now) }
+        func step(_ kind: JobStep.Kind, _ title: String, _ asked: String? = nil, files: [String]? = nil) -> JobStep { .init(kind, title, step: id, asked: asked, open: true, files: files, tool: tool, at: now) }
         func parts(_ k: Int) -> String { k == 1 ? "1 part" : "\(k) parts" }
         let path = s("file_path"), mine = inside(path).map { [$0] }
         switch tool {
+        case "Skill":
+            var use = step(.skill, "Used the skill " + s("skill"))
+            use.skill = s("skill")
+            return use
         case "Read":
             if path.hasSuffix("/SKILL.md") { return step(.skill, "Read the skill \(((path as NSString).deletingLastPathComponent as NSString).lastPathComponent)", path) }
             if let f = skill?.folder, path.hasPrefix(f + "/") { return step(.skill, "Read \(short(path)) of the skill", path) }

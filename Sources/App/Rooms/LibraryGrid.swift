@@ -12,14 +12,12 @@ struct ClipsRoom: View {
         // Once: both the count and the grid need it.
         let rows = library.rows(place)
         VStack(alignment: .leading, spacing: Kit.Space.m) {
-            LibraryHeader(library: library, place: place, caption: caption(rows.count)) {
+            LibraryHeader(library: library, place: place, caption: caption(rows.count), onImport: { model.askImport() }, onExport: { library.askExport() }) {
                 LibrarySearchField(library: library)
-                SortMenu(library: library)
-                if library.hasFootage { FilterMenu(library: library, place: place) }
-                PillMenu { ImportMenu(model: model) } face: { Text("Import") }.howTo("Import a video").fixedSize()
             }
+            if place == .all { WorkflowTabs(scope: $library.workflow) }
+            ClipFilters(library: library, place: place)
             ArchiveBar(library: library)
-            SectionPills(library: library, place: place)
             LibraryNotes(library: library)
             if !library.picked.isEmpty { PickedBar(library: library) }
             if rows.isEmpty {
@@ -50,6 +48,8 @@ struct ClipsRoom: View {
 struct LibraryHeader<Controls: View>: View {
     @ObservedObject var library: LibraryModel
     let place: LibraryPlace, caption: String
+    var onImport: (() -> Void)? = nil
+    var onExport: (() -> Void)? = nil
     @ViewBuilder let controls: Controls
 
     var body: some View {
@@ -65,10 +65,33 @@ struct LibraryHeader<Controls: View>: View {
                 KitLabel(caption)
                 if library.busy != nil || library.state == .loading { ProgressView().controlSize(.mini) }
             }
-            RoomTitle(place.label)
+            HStack(spacing: 12) {
+                RoomTitle(place.label).howTo(place.help)
+                if let onImport {
+                    HStack(spacing: 6) {
+                        titleButton("Import", icon: "square.and.arrow.down", action: onImport)
+                            .howTo("Import a video")
+                        if let onExport {
+                            titleButton("Export", icon: "square.and.arrow.up", action: onExport)
+                                .disabled(library.pickedClips.isEmpty || library.busy != nil)
+                                .howTo("Export selected footage")
+                        }
+                    }
+                }
+            }
         }
         .fixedSize()
-        .howTo(place.help)
+    }
+
+    private func titleButton(_ name: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(name, systemImage: icon)
+                .font(.kit(.small)).fixedSize()
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 5))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Kit.quiet)
     }
 }
 
@@ -97,44 +120,71 @@ private struct SortMenu: View {
 
     var body: some View {
         PillMenu {
-            Picker("Sort", selection: $library.sort) { ForEach(LibraryFilter.Sort.allCases, id: \.self) { Text($0.label) } }.pickerStyle(.inline).labelsHidden()
-        } face: { Text(library.sort.label) }
+            Picker("Sort", selection: $library.sort) {
+                ForEach(LibraryFilter.Sort.allCases, id: \.self) { Text($0.label) }
+            }.pickerStyle(.inline).labelsHidden()
+        } face: {
+            Label("Sort", systemImage: "arrow.up.arrow.down")
+        }
         .fixedSize()
+        .accessibilityLabel("Sort")
+        .accessibilityValue(library.sort.label)
+        .help(library.sort.label)
     }
 }
 
-/// The filters that are used less, in one menu.
-private struct FilterMenu: View {
+/// One row of independent filters for the library grid.
+private struct ClipFilters: View {
     @ObservedObject var library: LibraryModel
     let place: LibraryPlace
 
-    private static let places = [("library", "Library drive"), ("archive", "Archive drive"), ("inbox", "On this Mac, waiting to be filed"), ("recorder", "Takes"), ("card", "On a card"), ("mac", "Left on this Mac"), (LibraryClip.made, "Made by AI")]
+    private static let locations = [("library", "Library drive"), ("archive", "Archive drive"), ("inbox", "On this Mac, waiting to be filed"), ("recorder", "Takes"), ("card", "On a card"), ("mac", "Left on this Mac"), (LibraryClip.made, "Made by AI")]
 
     var body: some View {
         let clips = place == .broll ? library.listed.filter { $0.sections.contains(LibraryModel.broll) } : library.listed
-        PillMenu {
-            some("Where", \.place, Self.places.filter { p in clips.contains { $0.place == p.0 } })
-            some("Camera", \.camera, same(clips.map(\.camera)))
-            some("Status", \.status, LibraryModel.statuses + [(LibraryFilter.unsorted, "Not sorted")])
-            some("Idea", \.idea, Set(clips.compactMap(\.idea)).sorted().map { id in (id, library.ideas.first { $0.slug == id }?.title ?? id) })
-            some("Tag", \.tag, same(clips.flatMap(\.tags)))
-            Toggle("Has Talking", isOn: $library.filter.talking)
-            Divider()
-            Button("Show Everything") { library.filter = LibraryFilter() }.disabled(library.filter == LibraryFilter())
-        } face: { Text(library.filter.count == 0 ? "Filter" : "Filter: \(library.filter.count)") }
-        .fixedSize().howTo("Filter your footage")
+        let labels = choices(clips.flatMap(\.sections).filter { place != .broll || $0 != LibraryModel.broll })
+        let count = library.hits.count { hit in
+            place == .broll ? hit.clip.sections.contains(LibraryModel.broll) : library.workflow.keeps(library.take(hit.clip)?.stage)
+        }
+        let all = library.filter == LibraryFilter()
+        Flow(spacing: 6, line: 6) {
+            Button { library.filter = LibraryFilter() } label: {
+                HStack(spacing: 6) { Text("All"); CountPill(count) }
+            }
+            .buttonStyle(.pill(on: all))
+            .accessibilityAddTraits(all ? .isSelected : [])
+            menu("Label", \.section, labels + (clips.contains { $0.sections.isEmpty } ? [("", "Unlabelled")] : []))
+            menu("Location", \.place, Self.locations.filter { p in clips.contains { $0.place == p.0 } })
+            menu("Camera", \.camera, choices(clips.map(\.camera)))
+            menu("Status", \.status, LibraryModel.statuses + [(LibraryFilter.unsorted, "Not sorted")])
+            if place == .broll {
+                Button("Not used yet") { library.filter.unused.toggle() }
+                    .buttonStyle(.pill(on: library.filter.unused)).howTo("Not used yet")
+            }
+            SortMenu(library: library)
+        }
     }
 
-    private func same(_ all: [String]) -> [(String, String)] { Set(all.filter { !$0.isEmpty }).sorted().map { ($0, $0) } }
+    private func choices(_ all: [String]) -> [(String, String)] {
+        Set(all.filter { !$0.isEmpty }).sorted().map { ($0, $0) }
+    }
 
-    @ViewBuilder private func some(_ name: String, _ path: WritableKeyPath<LibraryFilter, String?>, _ values: [(String, String)]) -> some View {
-        if !values.isEmpty {
-            Picker(name, selection: Binding(get: { library.filter[keyPath: path] }, set: { library.filter[keyPath: path] = $0 })) {
+    private func menu(_ name: String, _ path: WritableKeyPath<LibraryFilter, String?>, _ values: [(String, String)]) -> some View {
+        let value = library.filter[keyPath: path]
+        let selection = Binding(get: { library.filter[keyPath: path] }, set: { library.filter[keyPath: path] = $0 })
+        let selected = value.map { picked in values.first { $0.0 == picked }?.1 ?? picked }
+        return PillMenu {
+            Picker(name, selection: selection) {
                 Text("All").tag(String?.none)
                 ForEach(values, id: \.0) { Text($0.1).tag(String?.some($0.0)) }
-            }
-            .pickerStyle(.menu)
+            }.pickerStyle(.inline).labelsHidden()
+        } face: {
+            Text(selected.map { "\(name) · \($0)" } ?? name).frame(maxWidth: 180)
         }
+        .fixedSize()
+        .accessibilityLabel(name)
+        .accessibilityValue(selected ?? "All")
+        .howTo("Filter your footage")
     }
 }
 
@@ -170,22 +220,24 @@ struct LibraryNotes: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let problem = library.problem { line(problem, "exclamationmark.triangle.fill", Kit.amber) { Button("Close") { library.problem = nil }.buttonStyle(.pill) } }
-            if let trouble = library.trouble { line(trouble, "exclamationmark.triangle.fill", Kit.amber) { Button("Try Again") { library.reload() }.buttonStyle(.pill) } }
-            if library.isOld { line("Update Footage to see titles and sections here, and to edit and move clips.", "info.circle", .white) {} }
-            if !library.writing.isEmpty { line("Claude is describing \(library.writing.count == 1 ? "1 clip" : "\(library.writing.count) clips") again. You can go on.", "sparkles", .white) { ProgressView().controlSize(.small) } }
-            if let told = library.told { line(told, "checkmark.circle.fill", Kit.green) {} }
+            if let problem = library.problem {
+                NoticeRow(message: problem, kind: .careful, compact: true, onDismiss: { library.problem = nil }, extra: EmptyView())
+            }
+            if let trouble = library.trouble {
+                NoticeRow(message: trouble, kind: .careful, compact: true,
+                          extra: Button("Try Again") { library.reload() })
+            }
+            if library.isOld {
+                NoticeRow(message: "Update Footage to see titles and sections here, and to edit and move clips.", kind: .plain, compact: true, extra: EmptyView())
+            }
+            if !library.writing.isEmpty {
+                NoticeRow(message: "Claude is describing \(library.writing.count == 1 ? "1 clip" : "\(library.writing.count) clips") again. You can go on.",
+                          kind: .activity, identity: "describing", compact: true, extra: ProgressView().controlSize(.small))
+            }
+            if let told = library.told {
+                NoticeRow(message: told, kind: .success, compact: true, extra: EmptyView())
+            }
         }
-    }
-
-    private func line(_ text: String, _ icon: String, _ color: Color, @ViewBuilder _ button: () -> some View) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon).foregroundStyle(color)
-            Text(text).font(.kit(.body)).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            button()
-        }
-        .padding(.horizontal, 12).padding(.vertical, 7).plate()
     }
 }
 
@@ -209,6 +261,10 @@ struct LibraryEmpty: View {
     private var text: String {
         if !library.query.isEmpty, place == .all || place == .broll { return "Nothing matches \u{201C}\(library.query)\u{201D}. Try a word you said in the clip." }
         if library.filter != LibraryFilter() { return "No clips like that." }
+        if place == .all, library.workflow == .done { return "Mark a take as posted to see it here." }
+        if place == .all, library.workflow != .all, !library.listed.isEmpty { return "No clips in \(library.workflow.rawValue)." }
+        if place == .finished, library.finishedWorkflow == .done { return "Mark a take as posted to see its videos here." }
+        if place == .finished, !library.finished.isEmpty { return "No current videos." }
         let apart = library.apart(place)
         if !apart.isEmpty { return apart.contains { $0.count != nil } ? "Nothing here outside the archive." : "Nothing here now. Plug in a drive to see what is on it." }
         switch place {
@@ -262,8 +318,9 @@ struct ClipCard: View {
     /// The words that matched, with when they were said, or what the clip is about.
     private var under: String {
         if let m = hit.moment { return "\(clockText(m.start))  \u{201C}\(m.text.trimmingCharacters(in: .whitespaces))\u{201D}" }
-        if !clip.topics.isEmpty { return clip.topics.prefix(4).joined(separator: ", ") }
-        return clip.filmed.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? clip.camera
+        let details = !clip.topics.isEmpty ? clip.topics.prefix(4).joined(separator: ", ") : clip.filmed.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? clip.camera
+        if library.shown == .all, let stage = library.take(clip)?.stage { return "\(stage.rawValue) · \(details)" }
+        return details
     }
 
     private func press() {
@@ -292,6 +349,11 @@ struct ClipMenu: View {
     let clips: [LibraryClip]
 
     var body: some View {
+        let takes = library.workflowTakes(clips)
+        if !takes.isEmpty, let set = library.setPosted {
+            TakeProgressMenu(takes: takes) { set($0, takes) }
+            Divider()
+        }
         let ids = clips.map(\.id), can = library.hasFootage && !library.isOld && library.trouble == nil && !clips.contains(where: \.isMade)
         if can {
             if clips.count == 1 { Button("Edit Title and Description") { library.openToEdit(clips[0].id) } }
@@ -335,7 +397,7 @@ struct ClipMenu: View {
             MoveMenu(library: library, clips: clips)
         }
         if clips.count == 1, let file = clips[0].plays { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) } }
-        if can {
+        if can || clips.allSatisfy(\.isTake) {
             Divider()
             Button("Delete...", role: .destructive) { library.askDelete(clips) }
         }
@@ -377,7 +439,11 @@ private struct PickedBar: View {
                         tag = ""
                         Task { await library.edit(ids, e) }
                     }
+            }
+            if library.hasFootage && !library.isOld || !library.workflowTakes(clips).isEmpty {
                 PillMenu { ClipMenu(library: library, clips: clips) } face: { Text("Change") }.fixedSize()
+            }
+            if library.hasFootage && !library.isOld || clips.allSatisfy(\.isTake) {
                 Button("Delete...") { library.askDelete(clips) }.buttonStyle(.pill(tint: Kit.stop))
             }
             Button("Done") { library.pickNone() }.buttonStyle(.pill)

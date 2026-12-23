@@ -11,11 +11,12 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 - A job that ended has a page in `logs`, without passwords. The app never writes over a page that isn't its own.
 - The app opens at Home if Home had something the last time, else at Record, as it always did. It never jumps to Home by itself. When the room you are in loses its folder, you are back at Record, unless something you wrote in an idea isn't saved yet: then you stay.
 - Nothing is made up. Every number on Home is counted from something that is there. A part with nothing in it isn't shown, and a button that needs something that isn't there isn't either.
-- Working now has every job that isn't over, with the ones that have a question first, and stops or opens one. To review has the last version of each finished job, with its length and the first sentence of what Claude wrote. New in the library has the last six clips filmed in the past 30 days, and the day the oldest of them was filmed. Footage doesn't say when a clip came in, so one that was filmed earlier and copied today isn't there.
+- Home has a camera and microphone check that expands to fill the center, the prompt below and the latest library footage, jobs and ideas in a full-height scrolling panel on the right. In narrow windows the panel stacks below. The camera preview uses the same frame, composition, capture session and embedded controls as Record. Choosing a camera, or Both, opens Record with the picture in it, also from the Camera menu at the top. Don't use camera stays on Home, and so does switching cameras in the bar over a live picture. The preview starts only when the person chooses a camera or presses Record, and retries a missing picture while the preview is idle. When off or unavailable, the preview shows only available registered camera choices, Both when available, and Don't use camera. Register cameras in Settings, Cameras.
+- Working now has every job that isn't over, with the ones that have a question first, and opens one. Stop is available for background jobs. To review has the last version of each finished job, with its length and the first sentence of what Claude wrote. New in the library has the last six clips filmed in the past 30 days, and the day the oldest of them was filmed. Footage doesn't say when a clip came in, so one that was filmed earlier and copied today isn't there.
 - Takes are never in New in the library. They are in the Cutting room.
 - The box, Use it, Use this style and Start an edit start a job at once. A job gets what was picked: the skill's folder, the style's file, or the idea with its scripts, its takes and its clips. What isn't there any more is left out. A double click starts one job.
 - Attach takes the latest take, the others from lately, new clips or a file, and all of them can be dragged onto the box. They show as small chips in the box until it's sent. A job with a take is in that take's project, may edit that take and no other, and its video goes in the take's exports. If something attached is gone, or on a drive that isn't plugged in, the room says which, and nothing starts.
-- A question is answered right there, and isn't a job. It's a question when it starts with words like what, which, where, how many or do I, or starts with find, list or show or ends with a question mark and asks for nothing to be made. With something attached or a skill picked it's always a job.
+- A question is answered right there. Jobs records the run and tool names. It's a question when it starts with words like what, which, where, how many or do I, or starts with find, list or show or ends with a question mark and asks for nothing to be made. With something attached or a skill picked it's always a job.
 - For an answer Claude can only look: in the takes, the footage and the ideas. It has no programs, no files and no web, and it runs inside the same walls as a job. Anything that changes something is refused, not only hidden.
 - The answer shows as it's written, under one quiet line of what Claude looked at. It stays until it's closed or something else is asked. Closing it stops Claude. It is never saved. After three minutes it stops and says to make it a job.
 - Clips and takes it found are pictures with the moment and why. A click opens the clip in the Library, or the take in the Cutting room, at that moment. A picture can be dragged into the box.
@@ -33,23 +34,40 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 - An idea keeps a take's own name, not its project, so the link stays when the take moves.
 - Links open only if they are web pages.
 - Skills and Styles only read. Edit and Open open the file in the person's own editor. A skill shows lessons only if its file has a lessons part, else when it was last changed. Last jobs lists only jobs that really ran.
-- The app never deletes an idea.
+- The person can delete an idea, from the three dots or a right-click on Home and in Ideas, or on its page. It goes to the macOS Trash whole, its file or its folder with everything in it, with Put it back. Unsaved words are saved first, and if they can't be, nothing is deleted. The takes, clips and videos it points at stay. Claude and other programs can never delete one.
+- A new title changes the words in the file. The file or folder keeps its name: Footage's clips say which idea they belong to by it.
 
 ## How to
+
+Open a Home answer in Jobs to review its tools or leave feedback. The question and answer stay out of the log.
 
 1. Pick a place for your studio when the app asks, or in Settings, Content, Set up. Ideas is in the sidebar right away.
 2. Click New idea and give it a title. Write the thought.
 3. Click Write a script, or write it yourself.
 4. Click Record it.
 
-To ask something, type a question in the box on Home, like What have I not used yet? Click a clip in the answer to open it, or Make it a job.
+To edit, move or delete an idea, click the three dots on it, or right-click it, on Home or in Ideas. Put it back undoes a delete.
+
+Home shows available camera choices while the preview is off. Click one, and Record opens with your picture. While the camera is on, Home shows it too. Hover over it to choose Camera, Mic, Picture, screen or frame and speak to check the live level. Click the power icon to rest the camera and mic, or Record to open the recorder.
+
+To ask something, type a question in the box at the bottom of Home, like What have I not used yet? Click a clip in the answer to open it, or Make it a job.
 
 To have Claude work on a take, click Attach under the box, pick the take, say what to make, and press Return.
+
+Click the x on a notification about unavailable folders or jobs to hide it. Open Settings takes you to the related AI setting when offered.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-23 | Clicking a camera on Home turned it on and stayed there, so recording took another click. | Choosing a camera or Both opens Record. |
+| 2026-12-23 | Ideas could only be edited by finding out that a click opens them, and could not be deleted in the app at all. | Three dots on every idea, with Edit, Move to, Show in Finder and Delete. No question first: it goes to the Trash and can be put back. |
+| 2026-12-17 | Home and Record had different camera controls. | Both use the same preview frame with the single hover controls and automatic preview wake. |
+| 2026-12-18 | Home turned on the camera on arrival. | It shows camera choices and waits for a selection, with Both and Don't use camera. |
+| 2026-12-18 | The blank Home preview could only offer a manual reconnect. | It retries the camera automatically and offers the detected camera choices directly. |
+| 2026-12-18 | The preview stopped growing and the library panel ended after its last row. | The preview uses the available central height and the activity panel fills the right side. |
+| 2026-12-17 | The Home prompt and library competed with the space for testing devices. | The prompt moved to the bottom, the camera and mic check to the center, and new library clips and activity to a right panel. |
+| 2026-12-17 | Content notices had inconsistent close controls. | They use the shared notification banner with its close button and optional settings action. |
 | 2026-12-15 | Ideas, scripts and skills were in other places, and the app only knew takes (ARI-636). | The four rooms, read from the person's own folders. |
 | 2026-12-15 | A list of ideas inside the app would be a second truth beside the files people and Claude already write. | No database. The files are read again when they change. |
 | 2026-12-15 | Claude and the person can write in the same idea at the same moment. | The programs take turns, and words are only replaced by someone who has seen them. |
@@ -68,6 +86,7 @@ To have Claude work on a take, click Attach under the box, pick the take, say wh
 | 2026-12-16 | Should answers need Let Claude work in the background? | No. The person asked and is waiting, and it can only look. It needs Claude Code, and says so when it isn't there. |
 | 2026-12-16 | "Find the best clips and make a short" starts like a question. | If it asks for something to be made, it's a job. A wrong guess is one click away from right: Make it a job. |
 | 2026-12-16 | Found clips were titles in a list, and the person had to look for them. | Pictures that open at the moment. |
+| 2026-12-17 | Quick answers left no activity record. | Keep run metadata and tool names. |
 
 ## Code
 

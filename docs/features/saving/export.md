@@ -27,10 +27,13 @@ Get the video out.
 5. To see what was exported, including a reel Claude made, right-click the take, or click its three dots, and open Exports. Click one to play it. Copy Caption is right under it.
 6. To save the finished video somewhere, open Save To in the same menu and pick a folder, or Other Folder... to add one.
 
+Click the x on the Save to progress or result notification to hide it. Saving continues when its notice is dismissed.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | Save to progress could not be dismissed. | Progress and results use the shared notification banner. |
 | 2026-12-06 | An editor needs the whole recording, not the cut one. | Raw package. |
 | 2026-12-07 | A raw package left out nearly a whole talk. A 5 second Record over had replaced 68 seconds, and nothing said so. | Record over replaces only what is recorded, and the export asks before leaving out most of a take. |
 | 2026-12-07 | Telling an agent where the files are took several copied paths. | Copy Handoff Prompt for an Agent. |

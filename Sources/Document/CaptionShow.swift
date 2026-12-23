@@ -36,13 +36,18 @@ package enum CaptionSize: String, CaseIterable, Sendable {
 /// What the person picked for captions. Remembered for the next ones.
 package struct CaptionLook: Equatable, Sendable {
     package var show = CaptionShow.word, size = CaptionSize.medium, style = "Editorial"
-    package init(show: CaptionShow = .word, size: CaptionSize = .medium, style: String = "Editorial") { (self.show, self.size, self.style) = (show, size, style) }
+    /// nil: the style's own.
+    package var textColor: String?, accentColor: String?
+    package init(show: CaptionShow = .word, size: CaptionSize = .medium, style: String = "Editorial", textColor: String? = nil, accentColor: String? = nil) {
+        (self.show, self.size, self.style, self.textColor, self.accentColor) = (show, size, style, textColor, accentColor)
+    }
 
     package func put(on l: inout Layer, aspect: Double, keepPlace: Bool = true) {
         let b = l.box, was = l.showsWords, sized = l.textSize
         l.show = show
         l.textSize = size
         l.style = style
+        (l.textColor, l.accentColor) = (textColor, accentColor)
         guard keepPlace else { return l.box = show.box(size, aspect: aspect) }
         if was == show, sized == size { return }
         // One beside the person stays narrow, or it would move to the middle and cover them.

@@ -74,7 +74,8 @@ package final class LiveWords: @unchecked Sendable {
         let analyzer = SpeechAnalyzer(modules: [module])
         await WordsToGetRight.give(analyzer)
         let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
-        do { try await analyzer.start(inputSequence: stream) } catch { return }
+        let job = AIActivity("Live words", tool: "Apple Speech")
+        do { try await analyzer.start(inputSequence: stream) } catch { job.finish(error.localizedDescription, failed: true); return }
 
         var converter: AVAudioConverter?
         let current = lock.withLock { () -> Bool in
@@ -84,6 +85,7 @@ package final class LiveWords: @unchecked Sendable {
                 if let converter, let out = Self.convert(buffer, converter) { input.yield(AnalyzerInput(buffer: out)) }
             }
             end = {
+                job.finish()
                 input.finish()
                 Task { await analyzer.cancelAndFinishNow() }
             }
@@ -105,7 +107,8 @@ package final class LiveWords: @unchecked Sendable {
                 let tidy = Transcript.tidy(all)
                 DispatchQueue.main.async { if self.lock.withLock({ self.number == mine }) { show(tidy) } }
             }
-        } catch {}
+        } catch { job.finish(error.localizedDescription, failed: true) }
+        job.finish()
     }
 
     private static func convert(_ buffer: AVAudioPCMBuffer, _ converter: AVAudioConverter) -> AVAudioPCMBuffer? {

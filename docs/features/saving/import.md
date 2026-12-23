@@ -20,10 +20,13 @@ Bring in videos filmed somewhere else, and edit them like any take.
 2. Each file becomes a take. The original stays where it is.
 3. To use a real camera's video in place of the picture you recorded here, right-click the take, choose Replace Picture with Camera File, and pick the video. See [Replace the picture](../editing/replace-picture.md).
 
+Click the x on the import progress or result notification to hide it. An import continues when its notice is dismissed.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | Import progress and results had different dismissal controls. | They use the shared notification banner. |
 | 2026-12-07 | Videos recorded on the camera's own card could not be opened here. | Import, from a card, Footage or anywhere else. |
 | 2026-12-15 | The app read Footage's database and settings file directly, so a change inside Footage could empty the list without a word. | It asks Footage for its list. An older Footage with no list is read the old way (ARI-633). |
 | 2026-12-16 | A picture or a clip that was meant for the open take became a take of its own, or nothing. | With a take open, files dropped in the window go to that project's assets (ARI-705). |

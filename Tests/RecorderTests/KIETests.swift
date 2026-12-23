@@ -224,35 +224,49 @@ final class KIETests: XCTestCase {
 
     func testWordsForTheDefaultRoomAndAWish() {
         let plain = KIE.words("  ")
-        XCTAssertTrue(plain.hasPrefix("Widen this photograph into the person's studio. You are given three images."), "it names the pictures and the set before the rules")
-        XCTAssertTrue(plain.contains("The set never changes: a walnut desk; on it an open black MacBook Pro with a Cut The Edge sticker, a notebook with a pen, a matte black Cut The Edge mug, and the microphone on its slim stand"))
-        XCTAssertTrue(plain.contains("show that same set from this photo's exact camera position, in this photo's light"))
+        XCTAssertTrue(plain.hasPrefix("Extend the real photograph in image 1"))
         XCTAssertTrue(plain.contains("Leave every pixel of the photo as it is."))
-        XCTAssertTrue(plain.contains("The desk's far edge is the top of the brown shape"), "the canvas shows where the desk goes")
-        XCTAssertTrue(plain.contains("an ordinary home desk"), "a normal desk, not a slab from wall to wall")
+        XCTAssertTrue(plain.contains("The desk's far edge is the top of the brown shape"))
+        XCTAssertTrue(plain.contains("an ordinary home desk"))
         XCTAssertTrue(plain.contains("no fisheye, no warped walls"))
-        XCTAssertTrue(plain.contains("No boom arm, no springs, no clamp, no gooseneck, no shock mount, no pop filter."), "never an arm across the desk")
-        XCTAssertTrue(plain.contains("The third image is the microphone sheet."))
-        XCTAssertTrue(plain.contains("It never grows into a long tube or a barrel."))
-        XCTAssertTrue(plain.contains("the rod stays a thin rod: about a fifth as wide as the microphone's body is here"), "never a thick stand")
-        XCTAssertTrue(plain.contains("It is a thin wire: about a tenth as wide as the microphone's body is here"), "never a thick cable")
-        XCTAssertTrue(plain.contains("A photo with no microphone at its bottom edge gets no microphone, no stand and no cable."))
-        XCTAssertTrue(plain.contains("Only the viewpoint and the light follow the photo"), "the things are fixed, how the camera sees them is the take's")
-        XCTAssertTrue(plain.contains("The second image is the reference room"))
-        XCTAssertTrue(plain.contains("the same open black MacBook Pro seen from behind, with the Apple logo and the same Cut The Edge sticker"))
-        XCTAssertTrue(plain.contains("the same matte black Cut The Edge mug"))
-        XCTAssertTrue(plain.contains("no other things, no second cup, no other cables"))
         XCTAssertTrue(plain.hasSuffix(KIE.defaultRoom))
-        XCTAssertTrue(plain.contains("the same framed poster"))
-        XCTAssertTrue(plain.contains("the same walnut bookcase"))
-        XCTAssertTrue(plain.contains("Where the reference is gray, the room is the photo's own room"), "the frame's own walls carry on: with the reference's walls there, the frame looked pasted in")
+        XCTAssertTrue(plain.contains("a framed poster"))
         XCTAssertFalse(plain.contains(KIE.ownRoom))
-        XCTAssertEqual(KIE.words(KIE.defaultRoom), plain, "a saved room keeps the default room's words: still the default room")
         let asked = KIE.words("a loft with brick walls")
         XCTAssertTrue(asked.hasSuffix("The room\na loft with brick walls\n" + KIE.ownRoom))
-        XCTAssertTrue(asked.contains("the same open black MacBook Pro"), "the desk, the laptop and the mug are in every room")
-        XCTAssertFalse(asked.contains("the same framed poster"))
+        XCTAssertFalse(asked.contains("a framed poster"))
         XCTAssertFalse(plain.contains("\u{2014}") || asked.contains("\u{2014}"))
+    }
+
+    func testTheFrameSetsScaleEvenWithLittleSpaceBelowIt() {
+        for tall in [false, true] {
+            for wish in ["", "a loft"] {
+                let prompt = KIE.words(wish, tall: tall)
+                XCTAssertTrue(prompt.contains("even if off-center"))
+                XCTAssertTrue(prompt.contains("head width, shoulders and seated position"))
+                XCTAssertTrue(prompt.contains("Image 2 suggests the room's style only"))
+                XCTAssertTrue(prompt.contains("close the laptop, let the outer edge of the canvas crop it, or leave it out"))
+                XCTAssertTrue(prompt.contains("Never shrink it to fit"))
+                XCTAssertTrue(prompt.contains("exact crossing point, width, angle and silhouette"))
+                XCTAssertTrue(prompt.contains("If only the tip is visible"))
+                XCTAssertTrue(prompt.contains("mount, stand, base and cable entirely out of shot"))
+                XCTAssertTrue(prompt.contains("no microphone, no stand and no cable"))
+                XCTAssertTrue(prompt.contains("No boom arm"))
+                XCTAssertFalse(prompt.contains("The set never changes"))
+                XCTAssertFalse(prompt.contains("The whole laptop is below"))
+                XCTAssertFalse(prompt.contains("the microphone's stand in the middle"))
+            }
+        }
+    }
+
+    func testSavedDefaultsFollowTheCurrentFrameButEditsSurvive() {
+        for old in [KIE.legacyRoom, KIE.legacyRoomTall, KIE.defaultRoom, KIE.defaultRoomTall] {
+            for tall in [false, true] {
+                XCTAssertEqual(KIE.words(old, tall: tall), KIE.words("", tall: tall))
+            }
+            let edited = old + "\nUse a white desk."
+            XCTAssertEqual(KIE.roomDescription(edited), edited)
+        }
     }
 
     func testProblemWords() {

@@ -13,24 +13,28 @@ final class SceneModel: ObservableObject {
         didSet {
             UserDefaults.standard.set(frame.rawValue, forKey: "frame")
             boxes = [:]
+            stack = .init()
+            // A layout that doesn't look right in a vertical frame isn't offered there: the screen goes above you.
+            if arrangement != nil, !choices.contains(where: \.on), sources == [.me, .screen(0)] { lay(SceneLayout(mode: .overlay)) }
             changed()
         }
     }
     @Published private(set) var mode = SceneLayout.Mode.camera
-    /// How the cards share the picture. nil: what `mode` says.
+    /// How the two share the picture. nil: what `mode` says.
     @Published private(set) var arrangement: Arrangement?
     @Published private(set) var cards: [Card]?
-    /// The Studio: more than one person can share the picture. In the Record room there is only what `mode` says.
+    /// The Studio: a guest or camera 2 can be in the picture too, and what is shared can be heard. The layouts are the same ones in every room: they only follow `sources`.
     @Published var podcast = false {
         didSet {
             guard podcast != oldValue else { return }
-            if podcast { if let kept, time?() == nil { lay(kept) } } else if arrangement != nil {
+            follow()
+            if podcast { if let kept, time?() == nil { lay(kept) } } else if arrangement != nil, cards?.contains(where: { $0.source != .me && !$0.source.isScreen }) == true || !choices.contains(where: \.on) {
+                // One that Record has too stays. With the others in it, or not in Record's row, it waits for the Studio.
                 kept = scene
                 lay(SceneLayout(mode: screenSize == nil || mode == .camera ? .camera : mode))
             } else { kept = nil }
             if podcast { callCame() }
             soundChanged()
-            keysChanged()
             onLayout?()
         }
     }
@@ -71,6 +75,7 @@ final class SceneModel: ObservableObject {
     @Published private(set) var screenSide: ScreenSide?
     private var restoring = false
     private var boxes: [SceneLayout.Mode: SceneLayout.Box] = [:]
+    private var stack = SceneLayout.Stack()
     /// The screen file being written.
     private var source: Int?
     /// Every time the screen's file or shape changed in this take. Undo must not lose them.
@@ -82,8 +87,8 @@ final class SceneModel: ObservableObject {
     /// Before something changes. true: something is being dragged.
     var willChange: ((Bool) -> Void)?
 
-    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], arrangement: Arrangement?, cards: [Card]?, fill: Bool, screenSide: ScreenSide?, file: SceneFile }
-    var saved: Saved { .init(mode: mode, boxes: boxes, arrangement: arrangement, cards: cards, fill: fill, screenSide: screenSide, file: file) }
+    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, screenSide: ScreenSide?, file: SceneFile }
+    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, screenSide: screenSide, file: file) }
 
     /// Back to how it was, as if it never changed.
     func restore(_ old: Saved) {
@@ -96,6 +101,7 @@ final class SceneModel: ObservableObject {
         if fill != old.fill { fill = old.fill }
         restoring = false
         boxes = old.boxes
+        stack = old.stack
         file = old.file
         let last = old.file.changes.last?.at ?? 0
         for s in switches where s.at > last {
@@ -112,9 +118,9 @@ final class SceneModel: ObservableObject {
     var onLayout: (() -> Void)?
     /// Where the take is, nil when there is none.
     var time: (() -> Double?)?
-    private var wanted: SceneLayout.Mode?
+    /// The layout for a screen that is being picked.
+    private var wanted: SceneLayout?
     private var keys: GlobalKeys?
-    private var keyCount = 0
     var onPauseKey: (() -> Void)?
 
     init() {
@@ -127,21 +133,33 @@ final class SceneModel: ObservableObject {
     var scene: SceneLayout {
         SceneLayout(mode: mode, box: box, crop: crop, fill: (arrangement != nil || mode == .background) && fill ? true : nil, source: source,
                     zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil,
-                    arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide)
+                    stack: stacked ? stack : nil, arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide)
     }
-    /// What there is to lay out.
-    var sources: [CardSource] {
-        var all: [CardSource] = [.me]
-        if podcast, secondSize != nil { all.append(.camera2) }
-        if podcast, let linked { all.append(.guest(linked)) }
-        if screenSize != nil { all.append(.screen(0)) }
-        return all
+    var stacked: Bool { frame == .tall && arrangement == nil && mode != .camera }
+    func isMode(_ one: SceneLayout.Mode) -> Bool { arrangement == nil && mode == one }
+    /// Who else the room has: camera 2 and guests. The room says so, and the layouts follow.
+    @Published private(set) var others: [CardSource] = []
+    /// What there is to lay out: you, the others in the room, and the screen.
+    var sources: [CardSource] { [.me] + others + (screenSize == nil ? [] : [.screen(0)]) }
+    private func follow() {
+        let now: [CardSource] = podcast ? (secondSize == nil ? [] : [.camera2]) + (linked.map { [.guest($0)] } ?? []) : []
+        if now != others { others = now }
     }
     /// Camera 2 shows in the picture.
     var showsSecond: Bool { secondSize != nil && arrangement != nil && scene.shows(.camera2) }
-    func isMode(_ one: SceneLayout.Mode) -> Bool { arrangement == nil && mode == one }
 
-    /// A layout from a menu.
+    // MARK: Layouts
+
+    /// What the row of pictures shows, in its order, which is also the number keys'. Empty with only you.
+    var choices: [LayoutChoice] { LayoutChoices.row(rowScene, has: sources, frame) }
+    /// The layout now, and the side the screen would go to in the next one.
+    var rowScene: SceneLayout {
+        var now = scene
+        now.screenSide = screenSide
+        return now
+    }
+
+    /// A layout from the row or a menu.
     func use(_ new: SceneLayout) {
         guard new.look != scene.look else { return }
         willChange?(false)
@@ -150,20 +168,22 @@ final class SceneModel: ObservableObject {
         if arrangement != nil { onArranged?() }
     }
 
-    /// The layout on this key, if it fits who is in the room.
+    /// The layout on this number. False: there is none.
     @discardableResult func quick(_ key: Int) -> Bool {
-        guard let one = LayoutChoices.quick(scene, has: sources, frame).first(where: { $0.key == key }) else { return false }
-        use(one.choice.scene)
+        let all = choices
+        guard all.indices.contains(key - 1) else { return false }
+        use(all[key - 1].scene)
         return true
     }
 
     /// The finished picture is taller than it is wide.
     var isTall: Bool { picture.map { $0.height > $0.width } ?? (frame == .tall) }
-    /// Moves the shared screen to the other end of the layout.
-    func put(_ side: ScreenSide) {
-        guard let now = scene.screenPlace(tall: isTall), now.side != side else { return }
+    var canSwap: Bool { scene.screenPlace(tall: isTall) != nil }
+    /// The screen goes to the other end of the layout, and you to where it was.
+    func swapSides() {
+        guard let new = scene.swapped(tall: isTall) else { return }
         willChange?(false)
-        screenSide = side
+        screenSide = new.screenSide
         changed()
     }
 
@@ -179,6 +199,8 @@ final class SceneModel: ObservableObject {
         let new = scene.knowing(face, in: source)
         guard arrangement != nil, new != scene else { return }
         cards = new.cards
+        // Found right after the switch: it counts from the switch, so the finished picture doesn't jump.
+        if let t = time?(), let last = file.changes.last, last.scene.look == new.look, t - last.at < 1 { file.changes[file.changes.count - 1].scene = scene }
         changed()
     }
 
@@ -186,6 +208,7 @@ final class SceneModel: ObservableObject {
     func secondChanged(_ size: CGSize?) {
         guard size != secondSize else { return }
         secondSize = size
+        follow()
         onLayout?()
     }
 
@@ -194,6 +217,7 @@ final class SceneModel: ObservableObject {
     func linkedChanged(_ id: String?) {
         guard id != linked else { return }
         linked = id
+        follow()
         guard let id else {
             laidLink = false
             return
@@ -212,6 +236,7 @@ final class SceneModel: ObservableObject {
     /// No second camera is picked any more.
     func secondRemoved() {
         if secondSize != nil { secondSize = nil }
+        follow()
         guard arrangement != nil, cards?.contains(where: { $0.source == .camera2 }) == true else { return }
         lay(scene.hiding(.camera2, has: sources + [.camera2], frame))
         changed()
@@ -228,6 +253,8 @@ final class SceneModel: ObservableObject {
         zoom = min(max(z, 1), SceneLayout.mostZoom)
         panX = min(max(x ?? panX, -1), 1)
         panY = min(max(y ?? panY, -1), 1)
+        if x != nil { stack.cameraPan.x = panX }
+        if y != nil { stack.cameraPan.y = panY }
         changed()
     }
 
@@ -235,6 +262,23 @@ final class SceneModel: ObservableObject {
         guard arrangement == nil, mode != .camera else { return }
         willChange?(false)
         boxes[mode] = nil
+        stack = .init()
+        changed()
+    }
+
+    func resizeStack(_ height: Double) {
+        guard stacked else { return }
+        let height = min(max(height, SceneLayout.Stack.heightRange.lowerBound), SceneLayout.Stack.heightRange.upperBound)
+        guard stack.height != height else { return }
+        willChange?(true)
+        stack.height = height
+        changed()
+    }
+
+    func reframeStack(screen: Bool, pan: CGPoint) {
+        guard stacked, (screen ? stack.screenPan : stack.cameraPan) != pan else { return }
+        willChange?(true)
+        if screen { stack.screenPan = pan } else { stack.cameraPan = pan }
         changed()
     }
 
@@ -249,7 +293,7 @@ final class SceneModel: ObservableObject {
 
     func set(_ new: SceneLayout.Mode) {
         if new != .camera, screenSize == nil {
-            wanted = new
+            wanted = SceneLayout(mode: new)
             screen.choose()
             return
         }
@@ -260,7 +304,8 @@ final class SceneModel: ObservableObject {
     }
 
     func chooseScreen() {
-        wanted = arrangement != nil ? nil : mode == .camera ? .overlay : mode
+        // With someone else in the picture, a new screen joins what is there.
+        wanted = arrangement != nil ? others.isEmpty ? scene : nil : SceneLayout(mode: mode == .camera ? .overlay : mode)
         screen.choose()
     }
 
@@ -297,41 +342,32 @@ final class SceneModel: ObservableObject {
 
     private func screenChanged(_ size: CGSize?, _ new: CGRect?) {
         if size != screenSize { resized = time?() }
-        if size == nil, arrangement != nil { lay(scene.hiding(.screen(0), has: sources, frame)) }
+        // The others stay as they are. With only you left, it is just you.
+        if size == nil { lay(arrangement != nil && !others.isEmpty ? scene.hiding(.screen(0), has: sources, frame) : SceneLayout()) }
         crop = new
         let first = screenSize == nil
         screenSize = size
         if let t = time?() { switches.append((t, source, new)) }
         if size == nil {
-            if arrangement == nil { mode = .camera }
-            keysChanged()
+            keys = nil
             pick = ScreenPick()
             laidCall = false
             wantsSound = false
             soundChanged()
         } else {
-            if let wanted { lay(SceneLayout(mode: wanted)) } else if first, arrangement != nil { lay(scene.showing(.screen(0), has: sources, frame)) }
+            if let wanted { lay(wanted) } else if first, arrangement != nil { lay(scene.showing(.screen(0), has: sources, frame)) }
             wanted = nil
             callCame()
-            keysChanged()
+            // So they work while you are in the app you are showing.
+            if keys == nil {
+                let numbers = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
+                keys = GlobalKeys(numbers + [kVK_Space]) { [weak self] i in
+                    guard let self else { return }
+                    if i < numbers.count { self.quick(i + 1) } else { self.onPauseKey?() }
+                }
+            }
         }
         changed()
-    }
-
-    /// So they work while you are in the app you are showing. The Studio has more layouts, each on its own number.
-    private func keysChanged() {
-        guard screenSize != nil else { return keys = nil }
-        var codes = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3]
-        if podcast { codes += [kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8] }
-        let layouts = codes.count
-        guard keyCount != layouts || keys == nil else { return }
-        keyCount = layouts
-        // The old ones are let go first: a key can be taken only once.
-        keys = nil
-        keys = GlobalKeys(codes + [kVK_Space]) { [weak self] i in
-            guard let self else { return }
-            if i == layouts { self.onPauseKey?() } else if i < 3 { self.set(SceneLayout.Mode.allCases[i]) } else { self.quick(i + 1) }
-        }
     }
 
     private func sourceChanged(_ n: Int, _ t: Double, _ new: CGRect?) {
@@ -358,6 +394,31 @@ final class SceneModel: ObservableObject {
         resized = nil
         file = SceneFile(frame: frame)
         file.add(scene, at: 0)
+    }
+}
+
+/// Everything about the shared screen, live: its layouts, its side and how it fits. The same in every room.
+struct ScreenMenu: View {
+    @ObservedObject var scene: SceneModel
+    var compact = false
+
+    var body: some View {
+        let fills = LayoutChoices.canFill(scene.scene)
+        PillMenu {
+            Button("Change screen...") { scene.chooseScreen() }
+            Button("Remove screen") { scene.screen.stop() }
+            if scene.podcast { Toggle("Record its sound", isOn: Binding(get: { scene.wantsSound }, set: { _ in scene.toggleSound() })) }
+            Divider()
+            ForEach(scene.choices) { choice in Toggle(choice.title, isOn: Binding(get: { choice.on }, set: { _ in scene.use(choice.scene) })) }
+            if scene.canSwap || fills { Divider() }
+            if scene.canSwap { Button("Swap sides") { scene.swapSides() } }
+            if fills { Toggle("Fill", isOn: Binding(get: { scene.fill }, set: { scene.fill = $0 })) }
+            if let size = scene.recorded { Text("Screen \(Int(size.width))x\(Int(size.height))") }
+        } face: {
+            Image(systemName: "display")
+            if !compact { Text("Screen") }
+        }
+        .accessibilityLabel("Screen layout").howTo("Add screen")
     }
 }
 
@@ -409,66 +470,34 @@ final class GlobalKeys {
     }
 }
 
-/// Frame, screen and layout, above the picture.
+/// Screen composition and frame choices, at the right of the camera's single line of controls.
 struct SceneBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var scene: SceneModel
+    var compact = false
 
     var body: some View {
-        Flow(spacing: 8) {
+        HStack(spacing: compact ? 4 : 7) {
+            if scene.screenSize == nil {
+                Button { scene.chooseScreen() } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "display")
+                        if !compact { Text("Add screen...") }
+                    }
+                }
+                .buttonStyle(.pill).accessibilityLabel("Add screen").howTo("Add screen")
+            } else {
+                ScreenMenu(scene: scene, compact: compact)
+            }
             PillMenu {
                 Picker("Frame", selection: $scene.frame) { ForEach(FrameShape.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.inline).labelsHidden()
             } face: {
                 Image(systemName: "aspectratio")
-                Text(scene.frame.label)
+                if !compact { Text(scene.frame.label) }
             }
-            .fixedSize()
-            .disabled(model.state != .idle)
-            .howTo("Frame", model.held)
-            if scene.podcast { studio } else { screen }
+            .fixedSize().disabled(model.state != .idle).accessibilityLabel("Frame: \(scene.frame.label)").howTo("Frame", model.held)
         }
-        .focusable(false)
-        .tourStop(.screen)
-    }
-
-    /// The Studio's: the screen's menu, a layout in one click, the rest of them, and the panel beside the picture.
-    @ViewBuilder private var studio: some View {
-        if scene.screenSize != nil { ScreenMenu(scene: scene) }
-        if scene.sources.count > 1 {
-            PillMenu { LiveLayoutItems(scene: scene) } face: {
-                Image(systemName: "rectangle.split.2x1")
-                Text(scene.scene.label)
-            }
-            .fixedSize().howTo("Side by side")
-        }
-        PeoplePill(call: model.call)
-        if scene.sources.count > 1 { LayoutStrip(scene: scene) }
-    }
-
-    @ViewBuilder private var screen: some View {
-        Button { scene.chooseScreen() } label: { Label(scene.screenSize != nil ? "Change screen..." : "Add screen...", systemImage: "display") }
-            .buttonStyle(.pill).howTo("Add screen")
-        if scene.screenSize != nil {
-            Button("Remove screen") { scene.screen.stop() }.buttonStyle(.pill).howTo("Remove screen")
-            layout("Just me", "1", .camera)
-            layout("Screen over me", "2", .overlay)
-            layout("Me over screen", "3", .background)
-        }
-        if scene.screenSize != nil {
-            if LayoutChoices.canFill(scene.scene) { Button("Fill") { scene.fill.toggle() }.buttonStyle(.pill(on: scene.fill)).howTo("Fill") }
-        }
-        if let size = scene.recorded {
-            Text("Screen \(Int(size.width))x\(Int(size.height))").font(.system(size: 12, design: .monospaced)).foregroundStyle(.quiet)
-                .fixedSize().howTo("Add screen", "The size your screen is recorded at.")
-        }
-    }
-
-    private func layout(_ title: String, _ key: String, _ mode: SceneLayout.Mode) -> some View {
-        Button { scene.set(mode) } label: {
-            HStack(spacing: 6) { Text(title); KeyCap(key) }
-        }
-        .buttonStyle(.pill(on: scene.isMode(mode)))
-        .howTo(title)
+        .fixedSize().focusable(false).tourStop(.screen)
     }
 }

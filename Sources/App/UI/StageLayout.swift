@@ -25,9 +25,10 @@ struct StageLayout: Layout {
         let has = { (slot: Slot) in views.contains { $0[StageSlot.self] == slot } }
         var out: [Slot: CGRect] = [:]
         let w = Double(size.width), h = Double(size.height)
-        let top = has(.top) ? height(.top, w) : 0, y = top > 0 ? top + gap : 0
-        out[.top] = CGRect(x: 0, y: 0, width: w, height: top)
         let side = has(.side) ? kind == .wide ? min(max(picked ?? column, EditorColumns.least), w / 2) : min(column, w / 2) : 0, rest = side > 0 ? w - side - gap : w
+        let topWidth = kind == .record ? rest : w
+        let top = has(.top) ? height(.top, topWidth) : 0, y = top > 0 ? top + gap : 0
+        out[.top] = CGRect(x: 0, y: 0, width: topWidth, height: top)
         switch kind {
         case .record, .wide:
             let tools = has(.tools) ? height(.tools, w) : 0, bottom = h - (tools > 0 ? tools + gap : 0)
@@ -40,7 +41,7 @@ struct StageLayout: Layout {
             } else {
                 out[.lane] = CGRect(x: 0, y: bottom - lane, width: rest, height: lane)
                 out[.picture] = CGRect(x: 0, y: y, width: rest, height: middle)
-                out[.side] = CGRect(x: rest + gap, y: y, width: side, height: max(0, bottom - y))
+                out[.side] = CGRect(x: rest + gap, y: 0, width: side, height: max(0, bottom))
             }
         case .tall:
             // As tall as there is room for, with the play bar under it, so a big window has a big picture.

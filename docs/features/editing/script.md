@@ -14,7 +14,7 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 - Generate closes the sheet at once and the script is written in the background. If something is missing ("Say what the script is about.", a reel to copy, `yt-dlp`) or a take is going ("Stop the take first"), the sheet stays and says so.
 - While a script is written the script panel shows, centered, a spinner, "Generating script...", the step under it (Reading the link..., Getting the reel..., Writing...) and a Cancel button. It takes the place of the open script until the write ends; the open script file is not touched, and comes back if the write is cancelled or fails. If the panel was hidden, Generate shows it. Generate Again from the bar above a script does the same.
 - Reading a style (Save This Style, Add to Style) is not writing a script, and does not show that view.
-- When a write fails, the panel goes back to what it showed and a red line at its top says why, with Try Again (opens the sheet with everything you typed still in it) and Dismiss. The line clears on Dismiss, on the next Generate, or when the sheet opens. Cancelling, or a take starting, leaves no line.
+- When a write fails, the panel goes back to what it showed and an error banner at its top says why, with Try Again (opens the sheet with everything you typed still in it) and an x to dismiss it. The banner clears when dismissed, on the next Generate, or when the sheet opens. Cancelling, or a take starting, leaves no line.
 - A link anywhere in About is read: in a sentence, in brackets, two in one line. A full stop or comma right after it is not part of it.
 - The writer uses only the facts, events, names, numbers and dates in what you typed, the pages and your own files. It never invents a story, a date, a figure or a name. Where a beat needs one it isn't given, it writes in general terms or leaves a bracketed note like [your example here] for you to fill in.
 - Only what you typed, the text of pages you linked, a reel's words and your content library's text are sent to Claude. No take, transcript or file path. Claude has no tools and no web access: the app fetches the links.
@@ -39,6 +39,8 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 
 ## How to
 
+In Jobs, choose Generate script, Continue script, Script style or Reel transcript. Rate each pass separately there.
+
 1. Press `Cmd+N` for a new script, or `Cmd+O` to open a text or Markdown file.
 2. Press `Cmd+E`, or double-click a line, to change it. Click away or press `Cmd+Return` to save.
 
@@ -47,7 +49,7 @@ To have one written for you:
 1. Press `Cmd+Shift+N`, or choose Generate Script in the script menu or the File menu.
 2. In About, say what it is about, or paste a link anywhere in it.
 3. Pick a Type, a Style, an Audience and a Length. Audience only shows when your content library has files in `_Playbook/script-audiences/`; None, the first choice, is the default and writes as before. For a style from a reel, pick Style, From a link or video, and paste the link, drop the video in, or paste the reel's words. Save This Style keeps it.
-4. Click Generate. The sheet closes and the script panel says "Generating script..." with the step it is on ("Writing three versions...", or "Writing three openings..." for a long script). Cancel in the panel stops it. When the three are ready the panel shows Pick one: Story, Cost and Claim side by side, or as A, B and C tabs when the panel is narrow. Click Use This on one and it opens in the panel, ready to read. For a long script it writes the rest first ("Writing the rest..."). Discard drops all three; they stay in the log. If the window can't switch to the script, it is in Recent Scripts. If it fails, a red line at the top of the panel says why: Try Again reopens the sheet with what you typed.
+4. Click Generate. The sheet closes and the script panel says "Generating script..." with the step it is on ("Writing three versions...", or "Writing three openings..." for a long script). Cancel in the panel stops it. When the three are ready the panel shows Pick one: Story, Cost and Claim side by side, or as A, B and C tabs when the panel is narrow. Click Use This on one and it opens in the panel, ready to read. For a long script it writes the rest first ("Writing the rest..."). Discard drops all three; they stay in the log. If the window can't switch to the script, it is in Recent Scripts. If it fails, the error banner at the top of the panel says why. Try Again reopens the sheet with what you typed, and the x dismisses the banner.
 5. Click Good or Bad above it and say why. The next script takes it into account.
 6. When a script is how you want it, after you edit it, click Train on this, with a reason in the Why box if you like. Click it again later to keep a newer version. The next scripts are written like your trained ones.
 7. Your data: every run is one file in `scripts/runs/` in the Training folder (`~/Library/Application Support/Free the Cam/Training/`), with a README at its top that says what each field means. Your ratings are in `scripts/ratings.md`. Settings, AI, Learning, under Training data, Export... copies the whole folder, with the runs also as one `.jsonl` file, one run on each line, newest last. The originals are not touched.
@@ -58,6 +60,7 @@ To have one written for you:
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | Script errors had their own banner. | Uses the shared notification banner with Try Again. |
 | 2026-12-07 | A script opened in a pop-up window, and not while recording. | It is edited in the panel. |
 | 2026-12-11 | A script was written in another program and pasted in. | Generate Script writes it here from your content library, learns from Good and Bad, and can copy a reel's style. |
 | 2026-12-11 | Add to Style rewrote the style file in place with one click, and a hand-tuned style could be lost. | It asks first, and the old version goes to the Trash. |
@@ -75,6 +78,7 @@ To have one written for you:
 | 2026-12-12 | The model could give the chosen opening again at the start of the rest, and part 1 would be in the file twice. | A repeated opening is dropped from the rest. |
 | 2026-12-13 | Ariel: one folder for all AI feedback. The records were in `Generations`, and ratings in the library's `_Playbook`, or a folder named Recorder with no library, so they were never together. | Records are in `scripts/runs/` and ratings always in `scripts/ratings.md`, in the Training folder. Export Training Data... is now Export... under Training data, and covers every AI feature. Older files are moved in at launch. |
 | 2026-12-13 | Scripts always went to Claude, even for a person on ChatGPT, and there was no way to stop sending past ratings. | Scripts has its own page with Uses and Model (Claude and ChatGPT), and Learning has Learn from my scripts. The Training data folder is on Learning too. |
+| 2026-12-17 | Individual script passes were missing from Jobs. | Track each angle and later AI call. |
 
 ## Code
 

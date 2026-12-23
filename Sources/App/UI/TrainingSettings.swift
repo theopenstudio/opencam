@@ -32,7 +32,7 @@ struct TrainingSettings: View {
                     Button("Clear...") { asking = true }.howTo("Training data", "Moves everything in the Training folder to the Trash. Your videos, cuts and saved scripts are not touched.")
                 }
             }
-            Text("Every script the app writes and how you rated it, what you decided about Clean up's finds, and what you said is off with a room, kept on this Mac in one folder, a folder for each AI feature. It is never sent anywhere by the app. Scripts you trained on and your latest ratings and decisions go into later prompts.")
+            Text("Every script the app writes and how you rated it, what you decided about Clean up's finds, your room feedback and job ratings, grouped by feature on this Mac. In Jobs, use Leave feedback to file a rating for training. Script ratings and edit decisions can inform later prompts. Job ratings stay local.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             LabeledContent("How to") {
                 Button("Training data") { AppModel.shared.openHowTo("Training data") }
@@ -43,7 +43,7 @@ struct TrainingSettings: View {
             Button("Clear", role: .destructive) { clear() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Every script run, your Good and Bad ratings, what you decided about Clean up, and your room feedback go to the Trash. The README stays. Your videos and cuts, and your saved scripts in the scripts folder, are not touched, and the app keeps working with none of it.")
+            Text("Every script run, your Good and Bad ratings, what you decided about Clean up, room feedback and job ratings go to the Trash. The README stays. Your videos and cuts, and your saved scripts in the scripts folder, are not touched, and the app keeps working with none of it.")
         }
     }
 

@@ -33,7 +33,9 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 
 ## How to
 
-1. Open Settings, then AI, and click Connect beside Claude Code or the Claude app.
+With log_step, give the tool or skill name and its location, such as a provider domain or skill folder. Leave credentials out.
+
+1. Open Settings, then AI, and click Connect beside Claude Code or the Claude app. The Claude app's previous settings are kept in a separate backup each time.
 2. Start a new Claude Code session, or quit and open the Claude app again.
 3. Make a transcript of a take, then ask Claude to read it and cut the fillers.
 4. Look at what it did in Items. Undo takes it all back.
@@ -62,6 +64,8 @@ An AI program on this Mac can read transcripts, edit, import and, if the person 
 | 2026-12-16 | The app's file and its program for Claude got new names, which would break every connection already made. | The app moves them by itself. |
 | 2026-12-17 | The person can save versions of a film, and Claude couldn't see them or keep one before a big change. | `list_versions`, `save_version` and `switch_version` (ARI-717). |
 | 2026-12-17 | Claude guessed where a face was and wrote each caption's box by hand. | `place_captions`. The app finds the face and does the math, so it comes out the same each time (ARI-732). |
+| 2026-12-17 | Two settings changes could happen in the same millisecond and collide at the backup file. | Every backup gets its own unique name. |
+| 2026-12-17 | Reported tool names could be lost. | Keep tool, skill and location on the step. |
 
 ## Code
 

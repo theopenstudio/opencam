@@ -1,6 +1,7 @@
 import AppKit
 @testable import Document
 import Ideas
+import SwiftUI
 @testable import Recorder
 import XCTest
 
@@ -60,6 +61,86 @@ final class RoomsTests: XCTestCase {
         model.go(.record)
         XCTAssertNil(model.edit)
         XCTAssertTrue(model.recording)
+    }
+
+    @MainActor
+    func testInterruptedTakeRecoveryAndContinueRecorder() async throws {
+        _ = NSApplication.shared
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("continue-\(UUID().uuidString)")
+        let model = AppModel.shared
+        let movie = try await DrawnTakes.make(dir, 1, title: "Interrupted take", wide: true, seconds: 3)
+        defer {
+            model.cancelOver()
+            model.go(.cutting)
+            model.go(.record)
+            model.problem = nil
+            try? FileManager.default.removeItem(at: dir)
+        }
+        func shot(_ name: String) throws {
+            guard let out = ProcessInfo.processInfo.environment["RECORDER_RECOVERY_SHOTS"] else { return }
+            let size = CGSize(width: 1440, height: 900)
+            let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
+                .frame(width: size.width, height: size.height).preferredColorScheme(.dark)
+            let host = NSHostingView(rootView: view)
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+        }
+
+        model.problem = "The take ended early: The camera was unplugged"
+        model.showInterruptedTake(movie)
+        XCTAssertTrue(model.canRecoverTake)
+        XCTAssertEqual(model.room, .record)
+        try shot("interrupted")
+
+        model.record()
+        for _ in 0..<200 where model.over == nil { try await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertEqual(model.over?.kind, .more)
+        XCTAssertEqual(model.over?.take.movie, movie)
+        XCTAssertEqual(model.room, .record)
+        XCTAssertTrue(model.recording)
+        model.cancelOver()
+        XCTAssertEqual(model.room, .cutting)
+        let edit = try XCTUnwrap(model.edit)
+        for _ in 0..<200 where edit.media == nil { try await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertNotNil(edit.media)
+
+        model.recordMore()
+        XCTAssertEqual(model.over?.kind, .more)
+        XCTAssertEqual(model.over?.take.movie, movie)
+        XCTAssertEqual(model.room, .record)
+        XCTAssertEqual(model.state, .idle)
+        XCTAssertNil(model.count)
+        XCTAssertFalse(model.startingContinuation)
+        try shot("continue")
+        model.go(.cutting)
+        XCTAssertTrue(model.edit === edit)
+        XCTAssertNil(model.over)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: movie.path))
+
+        model.showInterruptedTake(movie)
+        model.recoverTake(continueRecording: false)
+        for _ in 0..<200 where model.edit == nil { try await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertEqual(model.room, .cutting)
+        XCTAssertEqual(model.edit?.take.movie, movie)
+        XCTAssertFalse(model.canRecoverTake)
+    }
+
+    /// A take that stops early in the Studio is carried on there.
+    @MainActor func testAnInterruptedStudioTakeStaysInTheStudio() {
+        let model = AppModel.shared
+        defer { model.room = .cutting; model.go(.record) }
+        model.go(.podcast)
+        model.showInterruptedTake(FileManager.default.temporaryDirectory.appendingPathComponent("Not there.mov"))
+        XCTAssertEqual(model.room, .podcast)
+        XCTAssertTrue(model.canRecoverTake)
+        XCTAssertTrue(model.inPodcast)
+        model.go(.cutting)
+        XCTAssertFalse(model.canRecoverTake)
     }
 
     /// The sidebar has a row for a room only while there is something in it, and a room that empties is left for Record.

@@ -17,9 +17,11 @@ enum LayerChips {
         // More than one for every eight words would be a page of chips with some words between.
         let many = shown.count * 8 > words.count && shown.count > 3
         var out: [Int: [Chip]] = [:]
+        // Layers are in start order. A word skipped for one can never match a
+        // later layer, even when the word times restart inside an added part.
+        var at = 0
         for l in shown {
-            // The word being said, or the next one.
-            let at = words.firstIndex { $0.end > l.start + 0.05 } ?? words.count
+            while at < words.count, words[at].end <= l.start + 0.05 { at += 1 }
             out[at, default: []].append(Chip(id: l.id, kind: l.kind!, text: cut(l.chip), dot: many || out[at, default: []].count >= 2))
         }
         // The selected one always says what it is.

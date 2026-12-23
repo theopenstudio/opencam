@@ -119,6 +119,10 @@ class Config:
     archive_volume_name: str | None = None
     ideas_dir: Path | None = None
     ideas_dirs: list[Path] = field(default_factory=list)
+    # AIActivity in OpenCam reads this even when the Footage index lives elsewhere.
+    jobs_dir: Path = field(
+        default_factory=lambda: Path.home() / "Library/Application Support/Free the Cam/AI Jobs"
+    )
 
     @property
     def idea_roots(self) -> list[Path]:

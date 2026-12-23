@@ -123,7 +123,7 @@ extension AppModel {
         guard Self.agentsMayRecord, state == .idle, liveMovie == nil, over == nil, !warming else { return undo("It couldn't start. Nothing was recorded.") }
         asked = nil
         askedTitle = r.title.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120)) }.flatMap { $0.isEmpty ? nil : $0 }
-        record()
+        recordNew()
         for _ in 0..<120 where warming { try? await Task.sleep(for: .milliseconds(100)) }
         guard liveMovie != nil else {
             askedTitle = nil

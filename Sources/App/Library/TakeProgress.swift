@@ -1,0 +1,69 @@
+import Document
+import SwiftUI
+
+/// Posting is a decision about the whole take, separate from editing and exporting it.
+struct TakeProgress: Codable, Equatable {
+    var postedAt: Date?
+
+    static func url(for movie: URL) -> URL {
+        let folder = Package.of(movie)?.appendingPathComponent("takes") ?? movie.deletingLastPathComponent()
+        return folder.appendingPathComponent(movie.deletingPathExtension().lastPathComponent + ".progress.json")
+    }
+
+    static func load(for movie: URL) throws -> TakeProgress {
+        guard let data = try SafeFile.read(url(for: movie), works: { (try? JSONDecoder().decode(Self.self, from: $0)) != nil }) else { return .init() }
+        return try JSONDecoder().decode(Self.self, from: data)
+    }
+
+    func save(for movie: URL) throws {
+        let url = Self.url(for: movie)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try SafeFile.write(JSONEncoder().encode(self), to: url)
+    }
+}
+
+enum TakeStage: String {
+    case editing = "Editing", edited = "Edited", done = "Done"
+}
+
+enum WorkflowScope: String, CaseIterable {
+    case current = "Current", editing = "Editing", edited = "Edited", done = "Done", all = "All stages"
+
+    /// Unassociated camera footage remains available in Current and All.
+    func keeps(_ stage: TakeStage?) -> Bool {
+        switch self {
+        case .current: return stage != .done
+        case .editing: return stage == .editing
+        case .edited: return stage == .edited
+        case .done: return stage == .done
+        case .all: return true
+        }
+    }
+}
+
+struct WorkflowTabs: View {
+    @Binding var scope: WorkflowScope
+    var finishedOnly = false
+
+    var body: some View {
+        let scopes: [WorkflowScope] = finishedOnly ? [.current, .done, .all] : WorkflowScope.allCases
+        KitTabs(tabs: scopes.map { ($0, $0.rawValue) }, picked: $scope)
+            .fixedSize(horizontal: false, vertical: true)
+            .howTo("Track posted videos")
+    }
+}
+
+/// Shared menu so marking a take in either room has the same meaning.
+struct TakeProgressMenu: View {
+    let takes: [TakeItem]
+    let set: (Bool) -> Void
+
+    var body: some View {
+        if takes.contains(where: { $0.stage != .done }) {
+            Button("Mark as Posted (Done)") { set(true) }
+        }
+        if takes.contains(where: { $0.stage == .done }) {
+            Button("Move Back to Current") { set(false) }
+        }
+    }
+}

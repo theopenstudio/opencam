@@ -41,6 +41,7 @@ package extension Timeline {
 
     /// What was said more than once, without what is cut already.
     func repeats(in words: [Word], _ rule: Repeats.Rule) -> [Suggestion] {
+        let isCut = wordCuts()
         let left = words.filter { $0.cut == nil && !isCut($0) }
         func range(_ r: Swift.Range<Int>) -> Range {
             let end = left[r.upperBound - 1].end

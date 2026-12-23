@@ -8,38 +8,38 @@ struct LayoutSpot: Identifiable, Equatable {
     var id: Double { time }
 }
 
-/// The ways to lay out a moment of the take, for a right-click and the Picture menu.
+/// The ways to lay out a moment of the take, for a right-click on the Screen or Layout row: the same ones, with the same names, as while recording.
 struct LayoutChoicesMenu: View {
     @ObservedObject var edit: EditorModel
     let time: Double
 
     var body: some View {
-        let groups = edit.layoutChoices(at: time)
-        ForEach(groups.indices, id: \.self) { i in
-            if i > 0 { Divider() }
-            ForEach(groups[i]) { choice in
-                Toggle(choice.title, isOn: Binding(get: { choice.on }, set: { _ in if !choice.on { edit.lay(choice, at: time) } }))
-            }
-        }
-        if let on = edit.fills(at: time) {
-            Divider()
-            Toggle("Fill", isOn: Binding(get: { on }, set: { _ in edit.toggleFill(at: time) }))
-        }
-        ForEach(edit.screenSides(at: time), id: \.side) { one in Toggle(one.title, isOn: Binding(get: { one.on }, set: { _ in edit.putScreen(one.side, at: time) })) }
+        ForEach(edit.layoutChoices(at: time)) { item($0) }
+        let more = edit.moreLayouts(at: time)
+        if !more.isEmpty { Divider() }
+        ForEach(more) { item($0) }
+        let on = edit.fills(at: time), swaps = edit.canSwap(at: time)
+        if swaps || on != nil { Divider() }
+        if swaps { Button("Swap Sides") { edit.swapSides(at: time) } }
+        if let on { Toggle("Fill", isOn: Binding(get: { on }, set: { _ in edit.toggleFill(at: time) })) }
+    }
+
+    private func item(_ choice: LayoutChoice) -> some View {
+        Toggle(choice.menuTitle, isOn: Binding(get: { choice.on }, set: { _ in if !choice.on { edit.lay(choice, at: time) } }))
     }
 }
 
-/// The same, as pictures, over the Layout row. Stays open, so ways can be tried.
+/// The same, as pictures, over a podcast take's Layout row. Stays open, so ways can be tried.
 struct LayoutPicker: View {
     @ObservedObject var edit: EditorModel
     let time: Double
 
     var body: some View {
-        let groups = edit.layoutChoices(at: time), shape = edit.frameSize, has = edit.cards(at: time)
+        let shape = edit.frameSize, has = edit.cards(at: time)
         VStack(alignment: .leading, spacing: 12) {
             KitLabel("Layout")
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(104), spacing: 10), count: 4), alignment: .leading, spacing: 10) {
-                ForEach(groups.prefix(2).flatMap { $0 }) { choice in
+                ForEach(edit.layoutChoices(at: time)) { choice in
                     Button { edit.lay(choice, at: time) } label: {
                         VStack(spacing: 5) {
                             LayoutSketch(scene: choice.scene, has: has, frame: shape)
@@ -53,20 +53,23 @@ struct LayoutPicker: View {
                     .buttonStyle(.plain).accessibilityAddTraits(choice.on ? .isSelected : [])
                 }
             }
-            HStack(spacing: 8) {
-                ForEach(groups.dropFirst(2).flatMap { $0 }) { choice in Button(choice.title) { edit.lay(choice, at: time) }.buttonStyle(.pill) }
+            Flow(spacing: 8) {
+                ForEach(edit.moreLayouts(at: time)) { choice in Button(choice.title) { edit.lay(choice, at: time) }.buttonStyle(.pill(on: choice.on)) }
+                if edit.canSwap(at: time) { Button("Swap sides") { edit.swapSides(at: time) }.buttonStyle(.pill).howTo("Swap sides") }
                 if let on = edit.fills(at: time) { Button("Fill") { edit.toggleFill(at: time) }.buttonStyle(.pill(on: on)).howTo("Fill") }
-                ForEach(edit.screenSides(at: time), id: \.side) { one in Button(one.title) { edit.putScreen(one.side, at: time) }.buttonStyle(.pill(on: one.on)).howTo("Screen menu") }
             }
         }
         .focusable(false)
         .padding(16)
+        .frame(width: 478)
     }
 }
 
 /// A small drawing of a layout, from the same sums as the real one.
 struct LayoutSketch: View {
+    /// `frame`: the shape of the finished picture. `camera` and `screen`: the shapes of what is in it.
     let scene: SceneLayout, has: [CardSource], frame: CGSize
+    var camera = CGSize(width: 16, height: 9), screen = CGSize(width: 16, height: 9)
 
     static func color(_ source: CardSource) -> Color {
         switch source {
@@ -79,42 +82,30 @@ struct LayoutSketch: View {
 
     var body: some View {
         Canvas { c, size in
-            let shape = frame.width > 0 ? frame : CGSize(width: 16, height: 9), k = min(size.width / shape.width, size.height / shape.height)
-            let f = CGSize(width: shape.width * k, height: shape.height * k)
+            let shape = frame.width > 0 && frame.height > 0 ? frame : CGSize(width: 16, height: 9), k = min(size.width / shape.width, size.height / shape.height)
+            let f = CGSize(width: shape.width * k, height: shape.height * k), all = CGRect(origin: .zero, size: f)
             c.translateBy(x: (size.width - f.width) / 2, y: (size.height - f.height) / 2)
-            c.clip(to: Path(roundedRect: CGRect(origin: .zero, size: f), cornerRadius: 4))
-            c.fill(Path(CGRect(origin: .zero, size: f)), with: .color(.white.opacity(0.14)))
-            let camera = CGSize(width: 16, height: 9)
-            var boxes: [(CardSource, CGRect)]
+            c.clip(to: Path(roundedRect: all, cornerRadius: 4))
+            c.fill(Path(all), with: .color(.black.opacity(0.45)))
+            var boxes: [(source: CardSource, box: CGRect, round: Bool)]
             if scene.arrangement != nil {
-                boxes = scene.places(in: f) { has.contains($0) ? camera : nil }.map { ($0.source, $0.box) }
+                boxes = scene.places(in: f) { has.contains($0) ? $0.isScreen ? screen : camera : nil }.map { ($0.source, $0.box, $0.radius > min($0.box.width, $0.box.height) * 0.49) }
             } else {
-                let p = scene.place(in: f, camera: camera, screen: camera)
-                boxes = [(.me, p.camera)]
-                if let r = p.screen { boxes.insert((.screen(0), r), at: scene.mode == .overlay ? 1 : 0) }
+                let p = scene.place(in: f, camera: camera, screen: screen)
+                boxes = [(.me, p.cameraClip ?? p.camera, false)]
+                if let r = p.screenClip ?? p.screen { boxes.insert((.screen(0), r, false), at: scene.mode == .overlay ? 1 : 0) }
             }
-            for (source, box) in boxes {
-                let r = box.insetBy(dx: 1, dy: 1)
-                c.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Self.color(source).opacity(0.9)))
-                if r.height > 12 {
-                    let icon = source.isScreen ? "display" : "person.fill"
-                    c.draw(Text(Image(systemName: icon)).font(.system(size: min(r.height * 0.45, 16))).foregroundColor(.white), at: CGPoint(x: r.intersection(CGRect(origin: .zero, size: f)).midX, y: r.midY))
+            for one in boxes {
+                let r = one.box.intersection(all).insetBy(dx: 0.75, dy: 0.75)
+                let path = Path(roundedRect: r, cornerRadius: one.round ? r.width / 2 : min(3, r.width * 0.15))
+                c.fill(path, with: .color(Self.color(one.source)))
+                // So one over the other can be told apart.
+                c.stroke(path, with: .color(.black.opacity(0.55)), lineWidth: 0.75)
+                if min(r.width, r.height) > 9 {
+                    c.draw(Text(Image(systemName: one.source.isScreen ? "display" : "person.fill")).font(.system(size: min(min(r.width, r.height) * 0.5, 16))).foregroundColor(.white), at: CGPoint(x: r.midX, y: r.midY))
                 }
             }
         }
         .accessibilityHidden(true)
-    }
-}
-
-/// The ways to lay out what is live, in the Studio.
-struct LiveLayoutItems: View {
-    @ObservedObject var scene: SceneModel
-
-    var body: some View {
-        let groups = LayoutChoices.all(scene.scene, has: scene.sources, scene.frame)
-        ForEach(groups.indices, id: \.self) { i in
-            if i > 0 { Divider() }
-            ForEach(groups[i]) { choice in Toggle(choice.title, isOn: Binding(get: { choice.on }, set: { _ in scene.use(choice.scene) })) }
-        }
     }
 }

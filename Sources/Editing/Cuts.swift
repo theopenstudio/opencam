@@ -145,8 +145,8 @@ package extension Timeline {
     }
 
     /// The marks made in a recording that starts at `offset`.
-    mutating func append(_ marks: [Mark], at offset: Double) {
-        let new = Timeline(marks: marks)
+    mutating func append(_ marks: [Mark], splits: [Double] = [], removed: [Mark] = [], at offset: Double) {
+        let new = Timeline(marks: marks, splits: splits, removed: removed)
         for var cut in new.cuts {
             cut.start += offset
             cut.end += offset
@@ -154,6 +154,8 @@ package extension Timeline {
         }
         cuts.sort { $0.start < $1.start }
         stars += new.stars.map { $0 + offset }
+        self.splits += new.splits.map { $0 + offset }
+        self.splits.sort()
     }
 
     /// Adds `fill` at a point, cutting nothing.

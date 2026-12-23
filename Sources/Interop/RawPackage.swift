@@ -19,7 +19,7 @@ package struct RawPackage {
         var videoShift: Double?, audioShift: Double?
         /// Camera 2, where it shows beside the first camera.
         var camera2: String?, camera2Shift: Double?
-        /// The other people, where they are heard or seen. New in 1.98.
+        /// The other people, where they are heard or seen. New in 1.100.
         var guests: [GuestPart]?
     }
 
@@ -547,9 +547,10 @@ package struct RawPackage {
     }
 
     static func transcript(_ words: [Word], _ t: Timeline, _ pieces: [Timeline.Piece]) -> String {
+        let wordCut = t.wordCuts()
         var out = "", cut = false, last: Word?
         for w in words {
-            let isCut = t.isCut(w)
+            let isCut = wordCut(w)
             if let l = last {
                 if cut, !isCut { out += "]" }
                 out += l.cut != w.cut || l.who != w.who || w.start - l.end > 0.8 ? "\n\n" : " "

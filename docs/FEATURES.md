@@ -10,16 +10,17 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Home](features/ideas.md) | A greeting and what needs you: jobs, videos to review, new clips, ideas waiting. Parts with nothing in them are hidden | Built, not tested on screen |
+| [Home](features/ideas.md) | A greeting, expanding shared camera preview and mic check with embedded hover controls. Choosing a camera there opens Record. A prompt below, and recent clips, jobs and ideas in a full-height right panel. Empty activity sections are hidden | Layout checked at 800 by 600 and 1440 by 900. Live camera not tested |
 | [Start a job from Home](features/ideas.md) | The box on Home, Use it, Use this style and Start an edit. Says why when jobs can't start | Built |
 | [Attach a take, clip or file](features/ideas.md) | Attach under the box, or drag onto it. A job with a take works in its project and may edit it | Built, what a job gets tested |
-| [Ask a question on Home](features/ideas.md) | The answer comes right under the box, with the clips it found as pictures. Claude can only look. Works with jobs off | Built, tested, also once with the real Claude Code |
+| [Ask a question on Home](features/ideas.md) | The answer comes right under the box, with the clips it found as pictures. Claude can only look. Works with background work off. Jobs keeps only run metadata | Built, tested, also once with the real Claude Code |
 | [Ideas](features/ideas.md) | Your ideas from your own folders, by stage. Write the thought and the script, move it on, and see what is linked | Works |
+| [Edit or delete an idea](features/ideas.md) | The three dots on an idea, on Home and in Ideas: edit, move to another stage, show in Finder, or delete to the Trash with a way back | Built, files tested |
 | [Script or recording from an idea](features/ideas.md) | Generate Script with the idea in it, or its script beside the camera. The take is linked to the idea | Works |
 | [Skills](features/ideas.md) | What each of your Claude skills does, and the lessons in it | Works |
 | [Styles](features/ideas.md) | Looks taken from videos you liked, and where each came from | Works |
 | [The studio folder](features/ideas.md) | One folder for ideas, skills, styles and logs, with a guide for Claude in each step (ICM). The app makes it, you pick where, when it first opens or in Settings, Content. A folder that is laid out like that already is used as it is | Built |
-| [Logs of every job](features/ideas.md) | A page for each job that ended, in the studio's logs: the request, each step, the files and the cost | Built |
+| [Logs of every job](features/ideas.md) | A page for each job that ended, in the studio's logs: the process, tools and skills with locations, each step, files and any known cost | Built |
 | [Content folders](features/ideas.md) | Settings, Content: the same folders one by one, for who wants them in other places | Built |
 | [Ideas through Claude](features/editing/agents.md) | Claude reads your ideas and adds one. Changing one needs Let agents edit directly | Built |
 
@@ -31,7 +32,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Pause, resume and stop](features/recording/basics.md) | Pause and continue in one video with no gap. Stop saves | Built |
 | [Mute](features/recording/basics.md) | Keeps recording, with silence, so sound and picture stay together | Built |
 | [Restart and Cancel](features/recording/basics.md) | Throw the try away and go again, or stop and keep nothing. It goes to the Trash, and Put it back undoes it | Built |
-| [Camera, mic and picture size](features/recording/basics.md) | Menus for the camera, mic, size, frames a second and type. Auto uses the best size that works. Reconnect, and Try a lower setting. A camera sending its picture the other way up, between black bars, is turned around before a take. With an Osmo, says 2.7K and 3K are only on its own card | Built |
+| [Camera, mic and picture size](features/recording/basics.md) | One camera-frame hover bar for camera, current mic, Picture, screen and frame. Picture settings are draggable inside the preview. Auto uses the best size that works. The idle preview retries automatically, and available registered cameras are direct choices when the preview is off or unavailable. The preview waits for selection, and choosing a camera on Home opens Record. Settings, Cameras registers or forgets devices. A camera sending its picture the other way up, between black bars, is turned around before a take. With an Osmo, says 2.7K and 3K are only on its own card | Built |
+| [Registered cameras](features/recording/basics.md) | Settings, Cameras registers available devices. Only available registered cameras are offered in the preview, and a closed Mac notebook camera is unavailable | Availability policy and chooser layout tested. Live devices not tested |
 | [Zoom](features/recording/basics.md) | Zoom in on any camera, 1x to 4x, and move left, right, up and down, in Picture. The recording keeps the whole picture, and only the finished video is zoomed. An iPhone with two lenses can also be set to 0.5x, its wider lens, and is told its lens again after the camera starts or pauses, so the picture matches the button | Built |
 | [Camera look](features/recording/basics.md) | Under Picture, only what the camera can do: Center Stage for a wider view with an iPhone, and the Mac's Video Effects. No focus or exposure, which macOS does not give apps | Built |
 | [Camera and mic off when idle](features/recording/basics.md) | They only run when you need them, to save battery. Press R and recording starts when they are ready | Built |
@@ -40,7 +42,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Saved whatever happens](features/recording/basics.md) | If the app or the Mac stops, the camera freezes, the Mac sleeps or the disk goes, the take is saved up to that moment, and finished at the next start | Built, checked by hand |
 | [Levels, drops and disk space](features/recording/basics.md) | Mic level with CLIP, dropped frames, file size, and a warning when the disk is nearly full | Built |
 | [Another app takes your camera](features/recording/basics.md) | The take keeps its shape, nothing is stretched, a message says so, and a note marks the spot on the timeline | Built |
-| [No picture, and camera details](features/recording/basics.md) | Says when no picture arrives, Reconnect, and Copy Camera Details in the Help menu | Built |
+| [No picture, and camera details](features/recording/basics.md) | Says when no picture arrives, automatically retries while idle, and offers available registered camera choices. Copy Camera Details in the Help menu | Built |
 | [Second camera while recording](features/editing/angles.md) | Records a second camera at its own size, without sound, as camera 2, with a small live picture in the corner | Built |
 | [Camera records to its own card](features/recording/own-card.md) | Records your voice, script and marks here while a camera that is not plugged in films. A small reference picture is saved. Takes wait for the camera file | Built |
 | [Teleprompter](features/recording/teleprompter.md) | Your script beside the picture, in a box over it that you can move and resize, or off. Text size from 12 to 96 | Built |
@@ -51,10 +53,10 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Train on this](features/editing/script.md) | Beside Good and Bad: keeps a script as you left it, what you changed from the version you picked and why, so the next scripts are written like it. Stays on this Mac | Built |
 | [Generation log](features/editing/script.md) | Every script the app writes is kept in one file in the Training folder, `scripts/runs/`, with everything about the run: what went in, what was sent, the three versions and how long each took, which failed, what was picked, each rating and each Train on this. Stays on this Mac | Built |
 | [Copy a style from a reel](features/editing/script.md) | Paste a reel's link, drop its video in, or paste its words, and the script copies how it is written, never its words. Save This Style keeps it in the Style menu. Add to Style asks first and puts the old version in the Trash | Built |
-| [Screen sharing](features/recording/screen-sharing.md) | Record a screen, window or app while you talk. Just you, screen over you, or you over the screen, switched while recording. Fill, move and resize | Built |
+| [Screen sharing](features/recording/screen-sharing.md) | Record a screen, window or app while you talk. A row of small pictures of the layouts, one click or a number key each, also while recording: just you, screen over you, you over the screen, screen beside you, side by side, screen wider, round you in the corner, you on the edge, only the screen. Swap sides, Fill, move and resize. Vertical split with a draggable divider, panel swap and reframing | Built |
 | [Studio](features/recording/podcast.md) | A room of its own for recording two people, with the same camera, mic and keys. A People panel says who is here and how each is recorded | Built, not merged |
-| [Studio layouts](features/recording/podcast.md) | Side by side, stacked, one big with the rest small, the screen big beside you, or the screen as a stage. While recording with one click or key, and later on the Layout row | Built, not merged |
-| [Screen menu](features/recording/podcast.md) | In the Studio: change the shared screen, Fit or Fill, and which side it is on, also while recording | Built, not merged |
+| [Studio layouts](features/recording/podcast.md) | The same row of layouts and number keys as Record, for you, your guest, a second camera and the screen. While recording, and later on the Layout row | Built, not merged |
+| [Screen menu](features/recording/podcast.md) | The same as in Record: change the shared screen, its layouts, Swap sides and Fill. In the Studio also Record its sound | Built, not merged |
 | [Invite a guest with a link](features/recording/podcast.md) | Your guest joins from a link. Each of you is recorded on your own computer, and theirs comes in during the call, into the take. Also in the middle of a recording | Built, not merged |
 | [Record a call](features/recording/podcast.md) | Records a Zoom, Meet or FaceTime window with its sound as your guest's own voice track | Built, not merged |
 | [Add a guest's video](features/recording/podcast.md) | Adds the video your guest recorded, lined up by sound, as their picture and voice | Built, not merged |
@@ -73,29 +75,32 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Star](features/recording/marks.md) | Mark a moment you liked | Built |
 | [Move or undo a mark](features/recording/marks.md) | Undo the last mark, or move the one you just made with the keys or by dragging | Built |
 | [Scrap goes back as far as you press](features/recording/marks.md) | Pressing Scrap again keeps extending the cut back a sentence at a time, past parts already cut, to the start, until you say something new. The bar zooms out to show it | Built |
-| [Edit while paused](features/recording/basics.md) | While a new take is paused: play it back from where you click, split, bring a cut back, then continue recording at the end | Built |
+| [Edit while paused](features/recording/basics.md) | While a new take or continued part is paused: play it back from where you click, split, bring a cut back, then continue recording at the end | Built |
 | [Show cuts while paused](features/recording/marks.md) | While paused, hide the cut parts on the recording bar to see only what stays. They are still there. Remembered | Built |
 | [Scrub back and cut an older part](features/recording/marks.md) | Scroll back on the recording bar, zoom, click a sentence or drag over any part, and cut it | Built |
-| [Pause to edit, then carry on](features/recording/basics.md) | `E` goes back to edit right now, and `E` again keeps recording, as one video | Built |
+| [Pause to edit, then carry on](features/recording/basics.md) | `E` goes back to edit right now, and `E` again opens the Recorder to continue the same video | Built |
 | [Record over](features/editing/add-to-a-take.md) | Replaces the take from the playhead, for as long as you record. The original is kept | Built |
 | [Insert](features/editing/add-to-a-take.md) | Splits the take where you are and adds a new part. Nothing is removed | Built |
-| [Continue recording](features/editing/add-to-a-take.md) | Carries on from the end, as one video, after a countdown | Built |
+| [Continue recording](features/editing/add-to-a-take.md) | Opens the full Recorder from the + or E and appends to the same take when you start | Built, navigation tested |
+| [Continue an interrupted take](features/recording/basics.md) | After the take is saved, Continue Recording resumes it and Go to Cut opens it in the editor | Built, navigation tested |
 | [Countdown and asking first](features/editing/add-to-a-take.md) | A 3, 2, 1 countdown that replays the last 2 seconds. Record over and Insert ask first, and you can turn that off in Settings | Built |
 
 ## Library
 
 | Feature | What it does | Status |
 |---|---|---|
-| [All footage](features/library.md) | Every clip that can be opened now and isn't in an archive, with its section, length and how many videos it is in. Sections, sort and filters | Built, tested |
-| [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. Plays the preview on this Mac if the file can't be read | Built, tested |
+| [All footage](features/library.md) | Every clip that can be opened now and isn't in an archive, with its section, length and how many videos it is in. Label, Location, Camera, Status and Sort on one row, with All to reset. Current, Editing, Edited, Done and All stages for take workflow. Import beside the title | Built, filter logic tested |
+| [Export selected footage](features/library.md) | Select clips, choose a folder, and copy original videos without overwriting. A continued take includes all original recorded parts | File copying tested, controls built |
+| [Play a clip](features/library.md) | With its words, title, sections, tags, status and idea. An original take shows and plays its full recorded duration, including continuations. Other clips play the preview on this Mac if their file can't be read | Built, tested |
 | [Describe a clip again](features/library.md) | Claude writes its title, description and sections again. What you typed stays | Built, tested |
 | [Search your footage](features/library.md) | Titles, tags and what was said. Opens at the moment it was said | Built, tested |
-| [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash | Built, tested |
+| [Edit, move, archive and delete clips](features/library.md) | Done by Footage. Moving and deleting ask first, and deleted clips go to the Trash. Original takes use OpenCam's Trash question | Built, tested |
 | [Archives apart](features/library.md) | An archive is one line above the footage, and opens with a click. A drive that isn't plugged in says Not connected, and nothing on it shows anywhere | Built, tested, not tried with a real drive |
 | [B-roll](features/library.md) | Only B-roll, and what isn't used yet. The clips Claude made for you are here too, marked Made by AI. Used in follows the takes a clip lies over | Written, not built yet |
-| [Finished videos](features/library.md) | Every export of your takes. Play, Copy Caption, Show in Finder | Built |
+| [Finished videos](features/library.md) | Every finished video from your takes. Current and Done, Mark Take as Posted, Play, Copy Caption, Show in Finder | Built, filter logic tested |
 | [Photos](features/library.md) | By day, large, save to Downloads, delete | Built |
-| [Drives and cards](features/library.md) | What is plugged in, how much is free, and which takes on a card to keep | Built, tested |
+| [Drives and cards](features/library.md) | What is plugged in, how much is free, and which takes on a card to keep. Storage counts configured and registered storage destinations | Built, tested |
+| [Registered storage](features/library.md) | Settings, Storage monitors configured and explicitly registered external disks. The window shows the connected/total count | Filtering and layout tested |
 | [A card opens the app](features/library.md) | Plug in a camera's card and the Library shows what is copied. Waits while you record | Built, not tried with a real card |
 
 ## Importing
@@ -111,22 +116,22 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Timeline and playing](features/editing/basics.md) | Play with the cuts skipped, show the original, move the playhead, zoom, an overview strip, and a handle to change its height | Built |
+| [Timeline and playing](features/editing/basics.md) | Play with the cuts skipped, show the original, scrub and zoom on long takes, drag the overview strip, and change the timeline height | Built |
 | [Cut, split and delete](features/editing/basics.md) | Cut from here to there, split, delete a part, or keep a cut with Don't cut | Built |
 | [Undo history](features/editing/basics.md) | Undo and redo everything, 10 steps or as many as you set, kept after you quit | Built |
 | [Save a version](features/editing/versions.md) | Save version, or `Cmd+S`, keeps the whole edit under a name: cuts, notes, layers, color, sound, frame and parts | Built |
 | [Go to another version](features/editing/versions.md) | The menu beside it opens any version, and saves what you changed first. Rename and delete there. A take says "3 versions" in All footage and the Cutting room | Built |
 | [Move and duplicate parts](features/editing/arrange.md) | Hold Cmd or Shift and drag a part, or use the right-click menu. Duplicate with `Cmd+D` | Built |
 | [Trim a part](features/editing/arrange.md) | Drag a part's edges to make it shorter or longer | Built |
-| [Show or hide cuts](features/editing/arrange.md) | Hide the red cuts so the timeline shows only what is in the video | Built |
+| [Show or hide cuts](features/editing/arrange.md) | Press H to hide the red cuts and scrub through what stays | Built |
 | [Silence](features/editing/basics.md) | Silence the voice and keep the picture | Built |
 | [Remove noise and set the voice](features/editing/basics.md) | Takes out rumble and room noise. Turn picture or voice off, and set the volume | Built |
-| [Frame expansion](features/editing/rooms.md) | Expand the Frame: one click widens a take, with a bigger scene made by AI around the frame. The image model (GPT Image 2.6 or Nano Banana 3, on KIE) is picked in Settings, AI, Frame expansion. Rooms are kept as settings for any take, made again to fit a take framed differently. Only the area around your frame is made new. Every room is the same standard room, with the same desk, laptop and mug, and your mic on its slim stand, and what the AI is told can be seen and changed. Give feedback keeps what is off with a room on this Mac, with the room's pictures, for the next round of fixes. A take framed vertical gets a vertical expansion: the video stays 9:16 (2160 by 3840) with the AI scene above and below the camera | Built |
+| [Frame expansion](features/editing/rooms.md) | Each run appears in Jobs. Expand the Frame: one click widens a take, with a bigger scene made by AI around the frame. The image model (GPT Image 2.6 or Nano Banana 3, on KIE) is picked in Settings, AI, Frame expansion. Rooms are kept as settings for any take, made again to fit a take framed differently. Only the area around your frame is made new. Your frame sets the perspective and scale. The reference guides style, the laptop can close or stay out of shot, and the mic can be partly visible. You can see and change the prompt. Give feedback keeps what is off with a room on this Mac, with the room's pictures, for the next round of fixes. A take framed vertical gets a vertical expansion: the video stays 9:16 (2160 by 3840) with the AI scene above and below the camera | Built |
 | [Masking](features/editing/blur.md) | Hide part of the picture with a box, oval or your own shape, still or moving, in the export only | Built |
 | [Flip the picture](features/editing/replace-picture.md) | Turn a take's camera picture around, left to right. Undo takes it back | Built |
 | [Fix Stretched Picture](features/editing/fix-stretched-picture.md) | For a take where another app made the camera change shape in the middle. Pick Wide or 4:3 from the moment it started | Built |
-| [Notes while you record](features/recording/notes.md) | Double-click the picture while recording or paused to write a note there, at that moment. Recording goes on. Drag it out of the way. Tags, where it goes, and End now to end it | Built |
-| [Screen row](features/recording/screen-sharing.md) | Change when and how your screen shows, after recording | Built |
+| [Notes while you record](features/recording/notes.md) | Double-click the picture while recording or paused to write a note there, at that moment. Option-double-click with a vertical screen share. Recording goes on. Drag it out of the way. Tags, where it goes, and End now to end it | Built |
+| [Screen row](features/recording/screen-sharing.md) | Change when and how your screen shows, after recording: every layout, Swap Sides and Fill | Built |
 | [Rename a take](features/saving/takes.md) | Click its name | Built |
 | [Clean up unused parts](features/editing/add-to-a-take.md) | Moves recordings nothing uses to the Trash | Built |
 
@@ -160,7 +165,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Transcript](features/editing/transcript.md) | Your take as text, made on your Mac. Delete words to cut them, click one to go there, search | Built |
+| [Transcript](features/editing/transcript.md) | Your take as text, made on your Mac. Delete words to cut them, click a crossed-out word to put it back, jump to a word or search | Built |
 | [Speech models](features/editing/transcript.md) | Bark 3 keeps your ums and repeats. Apple's is built into macOS 26. Make it again to redo a transcript | Built |
 | [Words to get right](features/editing/transcript.md) | List names the transcript gets wrong. They are fixed in every take, and your script helps too | Built |
 
@@ -196,8 +201,9 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | Feature | What it does | Status |
 |---|---|---|
 | [Final video](features/saving/export.md) | A finished MP4 for posting, a best quality MOV, or voice only, with a name that ends in the title you gave the take | Built |
-| [Overlays](features/editing/overlays.md) | The last stage: Claude adds captions, logos, graphics, b-roll and sound effects on top of your finished cut, as your notes ask. Its own tab with the notes, Make Overlays and what Claude made. It shows every note Claude will get, then works in the background and lays only those on the take as layers, and each note goes away when its overlay lands. Claude shows real posts, and can't finish before it has looked at the result | Built, tested. One real job made its overlays, before 1.85. The look at the frames and the real posts: not tried with Claude yet |
-| [Layers](features/editing/layers.md) | Zooms, captions, B-roll, pictures, graphics and sounds over your take, each its own piece. Captions come one word at a time or in rows of one word each, in four font styles and three sizes, and stay off your face or go where you put them. Move, trim, resize, change or delete one in the words, under the timeline or on the picture, and take back all of a job at once. | Built |
+| [Overlays](features/editing/overlays.md) | Its tab is always there, with optional captions and, when notes exist, Make Overlays and what Claude made. Claude adds only what notes ask for, on top of your finished cut, as layers; each note goes away when its overlay lands. Claude shows real posts, and can't finish before it has looked at the result | Built, tested. One real job made its overlays, before 1.85. The look at the frames and the real posts: not tried with Claude yet |
+| [Captions](features/editing/captions.md) | What you say, on the picture, one word at a time or in rows. Five styles, three sizes, your own colors, and places that stay off your face. Change them all or one, split one at a word, take a word out, and put pictures over or under them. Every control is explained by itself | Built |
+| [Layers](features/editing/layers.md) | Zooms, captions, B-roll, pictures, graphics and sounds over your take, each its own piece. Select a dot in the transcript to read its label. Captions come one word at a time or in rows of one word each, in five font styles and three sizes, in the colors you pick, and stay off your face or go where you put them. Move, trim, resize, change or delete one in the words, under the timeline or on the picture, split a caption at a word or take a word out, put a picture over or under a caption (Order), and take back all of a job at once. | Built |
 | [Transitions](features/editing/layers.md#transitions) | Opens the film with Bar door, Fade, Blur or Push in, over the whole frame in any shape, as long as your note. Tag a note Transition, then Use now | Built, tested |
 | [Footage beside the editor](features/editing/layers.md) | A panel with your library and this project's assets. It opens from Footage at the top, and stays open in the next take | Built |
 | [Drop a picture or a video](features/editing/layers.md) | From Finder or the panel onto the picture, the timeline or the panel. A picture shows for 10 seconds where it was dropped. Each file is kept once in the project's assets | Built |
@@ -224,8 +230,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [AI for your footage](features/editing/ai-instructions.md) | What Claude is told about every clip, which Claude, and a switch for each step, in Settings, AI, Footage | Built, tested |
 | [AI that runs by itself](features/editing/ai-instructions.md) | Every AI step that runs without a click, with its switch, in Settings, AI, By itself | Built, tested |
 | [Learn from my edits](features/editing/ai-instructions.md) | Keeps your decisions on your Mac, and after 20 for an action sends a few, with their words, to the AI you picked. Show, Clear, and a switch, on Settings, AI, Learning | Built |
-| [Training data](features/saving/training-data.md) | One folder on this Mac for everything the AI features learn from you, a folder for each: scripts and their ratings, your Clean up decisions, your frame expansion feedback. A README says what every file is. Settings, AI, Learning, under Training data: Show in Finder, Export... (a copy of the whole folder, with the script runs as one .jsonl file) and Clear... (to the Trash). Older places are moved in at launch | Built, not tested by hand |
-| [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it | Built |
+| [Training data](features/saving/training-data.md) | One folder on this Mac for everything the AI features learn from you, a folder for each: scripts and their ratings, your Clean up decisions, your frame expansion feedback and staged job ratings. A README says what every file is. Settings, AI, Learning, under Training data: Show in Finder, Export... (a copy of the whole folder, with the script runs as one .jsonl file) and Clear... (to the Trash). Older places are moved in at launch | Built, not tested by hand |
+| [Connect Claude over MCP](features/editing/agents.md) | One click in Settings. Claude can read your takes and transcripts, suggest cuts, and cut, star and rename if you allow it. Claude app settings changes keep distinct backups | Built |
 | [Versions through Claude](features/editing/versions.md) | `list_versions`, `save_version` and `switch_version`. The last two need Let agents edit directly and the app open | Built, not run from Claude itself |
 | [Agents add layers](features/editing/agents.md) | `get_layers` and `set_layers`: Claude lays what it made over your take, only from its own job's folder. `place_captions` moves the captions | Built |
 | [Agents show real posts](features/editing/overlays.md) | `capture_post`: a sharp picture of a post on X, TikTok or LinkedIn, or of a web page, for a job's overlays. No account | Built, tested on one real post of each |
@@ -243,7 +249,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Jobs](features/jobs.md) | Claude makes something from your takes in the background. One room for all of them, with search and filters. Off until you turn it on | Built, tested. Started from [Home, an idea, a skill or a style](features/ideas.md), by Make Overlays and by Make a clip with AI |
+| [Jobs](features/jobs.md) | One history for AI runs across features and projects. Filter by process, type, tool, skill, take, rating, stage or state. See tool and skill counts for matching jobs. Claude background work has its own switch | Built, tested. Started from [Home, an idea, a skill or a style](features/ideas.md), by Make Overlays and by Make a clip with AI |
+| [Leave feedback](features/jobs.md) | Keep Good or Bad, an optional explanation and the job context. Move individual ratings between Needs training, Current and Past | Built |
 | [Limits on a job](features/jobs.md#the-limits) | macOS's sandbox: it writes only in its own folder, can't change a recording, can't send or post, can't read passwords | Built, tested, also once with the real Claude Code |
 | [Clips a job found](features/jobs.md) | Pictures on the job's page, with the moment and why. A click opens one | Built, what is kept tested |
 | [Answer and change](features/jobs.md) | A question is answered in its row. Say what to change for a new version, kept as a lesson for that skill | Built, tested |
@@ -253,13 +260,17 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Takes and projects](features/saving/takes.md) | Projects are plain folders ending in `.ftc` that you can copy or back up ([what is in them](FORMAT.md)). Takes with no project are Unsorted. Move takes between them, with Move back | Built |
+| [Takes and projects](features/saving/takes.md) | Projects are plain folders ending in `.ftc` that you can copy or back up ([what is in them](FORMAT.md)). The recording information bar shows the editable next take name and Project pill, with the selected folder name when set. Takes with no project are Unsorted. Move takes between them, with Move back | Built |
 | [Project folders](features/saving/takes.md) | Across the top of the Cutting room: All Takes, Unsorted and each project, with counts. Click to see one, drag one or several takes onto a folder to move them | Built |
-| [Delete](features/saving/takes.md) | Trash a take, several, or a project. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
+| [Posting workflow](features/saving/takes.md) | Current, Editing, Edited, Done and All stages across the Cutting room and All footage. Mark a take as posted from either room or Finished videos, and move it back to Current | Built, persistence and filters tested |
+| [Delete](features/saving/takes.md) | Trash a take or several from the Cutting room or original takes from All footage, or a project from the Cutting room. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
 | [Takes in Footage](features/saving/takes.md) | Footage lists every take where it is, so it can be searched, with nothing copied. A switch in Settings, on at first. Another, off at first, also copies every take there. Only when Footage is installed | Built, tested |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
 | [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
-| [Rooms](features/window.md) | A sidebar with Record, the Cutting room and the Library, your drive, the last take, How to and Settings. Only icons in a small window | Built |
+| [One at a time](features/window.md) | Opening OpenCam when it is open brings its window to the front, also from another copy of the app | Built |
+| [Dismiss notifications](features/window.md) | Every notification banner has an x to hide it and may offer actions or settings. The 4K reminder stays hidden for the current camera and size | Built |
+| [Rooms](features/window.md) | A sidebar with Record, the Cutting room and the Library, the last take, How to and Settings. Only icons in a small window | Built |
+| [Window status](features/window.md) | Date on Home and persistent camera and mic status controls, Wi-Fi, AI, active Jobs and registered Storage count. Device menus offer selection, preview off and mic mute. Immediate labels below each control | Layout checked in room pictures |
 | [Fold the side panel](features/window.md) | Only icons, for more room, with each name shown at once beside the mouse. Remembered | Built |
 | [Wallpaper](features/window.md) | Dusk, Dune, Night or your own picture behind the window, in Settings, Look. Never in a recording | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |

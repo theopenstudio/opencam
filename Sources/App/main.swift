@@ -9,6 +9,8 @@ if CommandLine.arguments.contains("--selftest"), CommandLine.arguments.contains(
     RoomCheck.run(CommandLine.arguments)
 } else if Updater.takesNewName() {
     // It opens again under its new name.
+} else if OnlyOne.isOpen() {
+    // The one that is open came to the front.
 } else {
     RecorderApp.main()
 }

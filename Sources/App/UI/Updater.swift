@@ -112,8 +112,8 @@ struct UpdateNotice: View {
     @ObservedObject var updater: Updater
 
     var body: some View {
-        if let version = updater.ready, model.state == .idle {
-            NoticeRow(message: "OpenCam \(version) is ready.", kind: .plain, extra: Button("Restart now") { updater.restartNow() }.focusable(false).howTo("Restart now"))
+        if let version = updater.ready {
+            NoticeRow(message: "OpenCam \(version) is ready.", kind: .plain, visible: model.state == .idle, extra: Button("Restart now") { updater.restartNow() }.focusable(false).howTo("Restart now"))
         }
     }
 }

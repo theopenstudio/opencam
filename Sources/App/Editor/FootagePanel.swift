@@ -115,7 +115,7 @@ struct FootagePanel: View {
         ArchiveBar(library: library, small: true)
         SectionPills(library: library, place: .all, small: true).controlSize(.small)
         // Your own takes have no id without Footage, and this take can't cover itself.
-        let rows = library.rows(.all).filter { $0.clip.cover() != nil && $0.clip.take != edit.take.name }
+        let rows = library.rows(.all, asSources: true).filter { $0.clip.cover() != nil && $0.clip.take != edit.take.name }
         if rows.isEmpty {
             ApartDrives(library: library, place: .all, small: true)
             empty

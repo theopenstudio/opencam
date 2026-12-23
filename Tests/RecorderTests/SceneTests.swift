@@ -90,6 +90,47 @@ final class SceneTests: XCTestCase {
         XCTAssertEqual(fill.midY, 540, accuracy: 0.1)
     }
 
+    func testVerticalStack() throws {
+        let frame = CGSize(width: 360, height: 640), source = CGSize(width: 640, height: 360)
+        var scene = SceneLayout(mode: .overlay, stack: .init())
+        var placement = scene.place(in: frame, camera: source, screen: source)
+        let top = try XCTUnwrap(placement.screenClip), bottom = try XCTUnwrap(placement.cameraClip)
+        XCTAssertEqual(top, CGRect(x: 0, y: 0, width: 360, height: 202.5))
+        XCTAssertEqual(bottom, CGRect(x: 0, y: 202.5, width: 360, height: 437.5))
+        XCTAssertEqual(placement.screen, top, "The full screen fits at its native aspect")
+        XCTAssertEqual(placement.camera.width / placement.camera.height, 16.0 / 9, accuracy: 0.0001)
+
+        scene.stack = .init(height: 0.5, screenPan: CGPoint(x: 1, y: 0), cameraPan: CGPoint(x: -1, y: 0))
+        placement = scene.place(in: frame, camera: source, screen: source)
+        XCTAssertEqual(placement.screen?.maxX, 360)
+        XCTAssertEqual(placement.camera.minX, 0)
+        XCTAssertEqual(placement.screenClip?.height, 320)
+        XCTAssertEqual(placement.screen?.width ?? 0, 320 * 16.0 / 9, accuracy: 0.001)
+
+        let extent = CGRect(origin: .zero, size: source)
+        let screen = CIImage(color: .blue).cropped(to: CGRect(x: 320, y: 0, width: 320, height: 360))
+            .composited(over: CIImage(color: .white).cropped(to: extent))
+        let camera = CIImage(color: .red).cropped(to: extent)
+        func color(_ image: CIImage, x: CGFloat, y: CGFloat) -> [UInt8] {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            CIContext().render(image, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: x, y: y, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+            return pixel
+        }
+        for mode in [SceneLayout.Mode.overlay, .background] {
+            scene.mode = mode
+            let out = SceneCompositor.draw(scene, size: frame, camera: camera, screen: screen)
+            let screenY: CGFloat = mode == .overlay ? 639 : 0, cameraY: CGFloat = mode == .overlay ? 0 : 639
+            for x: CGFloat in [0, 359] {
+                XCTAssertEqual(color(out, x: x, y: cameraY), [255, 0, 0, 255])
+                XCTAssertGreaterThan(color(out, x: x, y: screenY)[2], 240)
+            }
+            XCTAssertEqual(color(out, x: 359, y: screenY), [0, 0, 255, 255], "The pan is applied to the source image")
+        }
+        XCTAssertEqual(try JSONDecoder().decode(SceneLayout.self, from: JSONEncoder().encode(scene)), scene)
+        let old = try JSONDecoder().decode(SceneLayout.self, from: Data(#"{"mode":"overlay","box":{"x":0.5,"y":0.2,"width":0.88}}"#.utf8))
+        XCTAssertNil(old.place(in: frame, camera: source, screen: source).screenClip)
+    }
+
     /// Fine lines shrunk to a third turn to even gray instead of a false pattern, the way unreadable text starts.
     func testShrinksTextCleanly() {
         let size = CGSize(width: 640, height: 360), big = CGSize(width: 1920, height: 1080)
@@ -254,13 +295,20 @@ final class SceneTests: XCTestCase {
         XCTAssertEqual(takes.map(\.name), ["REC_1"])
 
         let media = try await EditMedia.open(movie: movie, wav: nil)
-        for (shape, size) in [(FrameShape.native, CGSize(width: 1280, height: 720)), (.tall, CGSize(width: 1080, height: 1920))] {
+        for (shape, size, stack) in [(FrameShape.native, CGSize(width: 1280, height: 720), false),
+                                     (.tall, CGSize(width: 1080, height: 1920), false),
+                                     (.tall, CGSize(width: 1080, height: 1920), true)] {
             var t = Timeline()
             t.frame = shape
             t.cuts = [.init(start: 2.5, end: 3.5, why: "Scrap")]  // so the last change is at 3
             // Changed later: the screen shows half a second sooner.
             var later = media.layouts(t)
             later.move(later.shown(in: 6)[0], start: true, to: 1.5, in: 6)
+            if stack {
+                for i in later.changes.indices where later.changes[i].scene.mode != .camera {
+                    later.changes[i].scene.stack = .init(height: 0.5)
+                }
+            }
             t.scenes = ["REC_1.mov": later.changes]
             let session = try ExportKind.mp4.session(media, t)
             await session.export()
@@ -285,6 +333,15 @@ final class SceneTests: XCTestCase {
             try await look(2.2, 0.5, 0.25, "blue")
             try await look(2.2, 0.5, 0.8, "red")
             try await look(2.8, 0.5, 0.25, "blue")
+            if stack {
+                for x in [0.005, 0.995] {
+                    try await look(2.2, x, 0.25, "blue")
+                    try await look(2.2, x, 0.85, "red")
+                    try await look(3.5, x, 0.2, "red")
+                    try await look(3.5, x, 0.85, "blue")
+                }
+                continue
+            }
             try await look(3.5, 0.5, 0.2, "blue")
             try await look(3.5, 0.5, 0.85, "red")
             if shape == .native { try await look(3.5, 0.2, 0.85, "blue") }
@@ -299,5 +356,33 @@ final class SceneTests: XCTestCase {
     /// A picture of the bar.
     @MainActor func testBarFits() throws {
         XCTAssertLessThanOrEqual(NSHostingController(rootView: SceneBar(model: .shared, scene: AppModel.shared.scene)).sizeThatFits(in: NSSize(width: 940, height: 38)).width, 940)
+    }
+
+    @MainActor func testVerticalBarFits() async throws {
+        let oldFrame = UserDefaults.standard.object(forKey: "frame")
+        let scene = SceneModel()
+        defer {
+            scene.screen.onChange?(nil, nil)
+            UserDefaults.standard.set(oldFrame, forKey: "frame")
+        }
+        scene.frame = .tall
+        scene.screen.onChange?(CGSize(width: 1920, height: 1080), nil)
+        scene.set(.overlay)
+        let view = SceneBar(model: .shared, scene: scene)
+        let size = NSHostingController(rootView: view).sizeThatFits(in: NSSize(width: 940, height: 38))
+        XCTAssertLessThanOrEqual(size.width, 940)
+        if let path = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] {
+            let host = NSHostingView(rootView: view.padding(8).background(.black).preferredColorScheme(.dark))
+            let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 960, height: max(60, size.height + 16)), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = host
+            window.appearance = NSAppearance(named: .darkAqua)
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(300))
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path).appendingPathComponent("vertical-screen-bar.png"))
+        }
     }
 }

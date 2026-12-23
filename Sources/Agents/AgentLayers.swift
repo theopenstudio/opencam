@@ -49,7 +49,8 @@ enum LayerReader {
     asset {file}: a file in this job's assets folder, such as graphics/list.mov. Never a path, a link or .. . A caption, graphic or picture can be a video with a see-through background (ProRes 4444 or HEVC with alpha) or a picture. \
     transition: style (\(FilmTransition.allCases.map { "\($0.rawValue): \($0.meaning)" }.joined(separator: " "))). OpenCam draws it itself over the whole finished frame, whatever its shape, for exactly as long as the layer is. Never make one as a graphic. \
     zoom: amount (1 to 4) around x and y (0 to 1). caption: text and style, and asset {file, text, style} saying what its clip was made with; without a clip the app writes the words itself. \
-    Caption styles: Editorial (default: white sans, accents in gold italic serif), Magazine (white sans, accents in white italic serif), Soft pill (bold sans, accents dark on a yellow pill), Warm serif (white sans, accents in peach italic serif), and the older Clean, Glow serif and Big, which have no accents. \
+    Caption styles: Editorial (default: white sans, accents in gold italic serif), Magazine (white sans, accents in white italic serif), Soft pill (bold sans, accents dark on a yellow pill), Warm serif (white sans, accents in peach italic serif), Fun (white handwriting, accents in a gold marker), and the older Clean, Glow serif and Big, which have no accents. \
+    textColor and accentColor, like "#E8C27A", give a caption of any style other colors: most words, and the accents. In Soft pill, accentColor is the pill. Leave them out for the style's own, which is right unless the person asked for a color. A caption with one is written by the app, also when it has a clip. \
     In a style with accents, wrap the one or two words to stress in single stars, like "a video *editor* makes $10"; numbers are accented by themselves, and stars are never drawn. Write in sentence case. \
     How to caption, from our best edits. Use Editorial unless the person picked another style. A caption is never shown as a sentence. show is "word" (the default: one word at a time, as it is said) or "rows" (up to five rows of one word each that build up as they are said; for a hook, a number or the key claim). size is small, medium (the default) or large. The app times every word from the transcript, so give the caption the words that are said, from the first word's start. \
     Sentence case, never all caps. Accented words are also larger: star only the power word or the important idea of a phrase, in *stars*. Put at most five words in one caption, broken by meaning. \
@@ -83,6 +84,7 @@ enum LayerReader {
             }
             if kind == .caption {
                 if let v = raw["show"], (v as? String).flatMap(CaptionShow.init) == nil { throw wrong("show is \(CaptionShow.allCases.map(\.rawValue).joined(separator: " or ")).") }
+                for key in ["textColor", "accentColor"] { if let v = raw[key], HexColor.read(v as? String) == nil { throw wrong("\(key) is a color like #E8C27A. Leave it out for the style's own.") } }
                 if let v = raw["size"], (v as? String).flatMap(CaptionSize.init) == nil { throw wrong("size is \(CaptionSize.allCases.map(\.rawValue).joined(separator: ", ")).") }
             }
             if let e = raw["enter"], (e as? String).flatMap(Layer.Enter.init) == nil { throw wrong("enter is \(Layer.Enter.allCases.map(\.rawValue).joined(separator: ", ")).") }

@@ -48,9 +48,6 @@ final class RoomJob: ObservableObject {
 
     init(maker: RoomMaker? = nil) { self.maker = maker ?? RoomMaker() }
 
-    /// What KIE is told a new room is.
-    var description: String { Self.description(words) }
-
     /// Everything KIE is told for a new room, as it goes: his own words, or the ones built from the rules and the description.
     var told: String {
         get { prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? KIE.words(words) : prompt }
@@ -58,11 +55,6 @@ final class RoomJob: ObservableObject {
     }
     /// His own words are sent, not the built ones.
     var ownPrompt: Bool { !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-    nonisolated static func description(_ words: String) -> String {
-        let clean = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        return clean.isEmpty ? KIE.defaultRoom : clean
-    }
 
     /// What goes to KIE for a room with these words: his own prompt when he set one, as it is sent, else the words the app builds.
     /// `tall`: for a vertical expansion.
@@ -99,12 +91,12 @@ final class RoomJob: ObservableObject {
     func make(_ frame: CGImage, sent: CGImage? = nil, size: RoomSize, words: String? = nil, again: Rooms.Saved? = nil, at: Double? = nil, tall: Bool = false, into edit: EditorModel) async {
         guard !making, !saving else { return }
         problem = nil
-        let words = Self.description(again?.room.words ?? words ?? self.words)
+        let words = KIE.roomDescription(again?.room.words ?? words ?? self.words)
         made = (frame, size, words, again, at, tall)
         last = (again, size, words)
         self.again = again
         defer { self.again = nil }
-        await maker.make(frame: frame, sent: sent, size: size, words: words, prompt: prompt, tall: tall)
+        await maker.make(frame: frame, sent: sent, size: size, words: words, prompt: prompt, tall: tall, take: edit.take.movie)
         guard case .picking = maker.state, let first = maker.choices.first else { return }
         let second = maker.choices.dropFirst().first
         other = nil
@@ -308,9 +300,9 @@ struct RoomPanel: View {
         }
         DisclosureGroup("Options", isExpanded: $options) {
             VStack(alignment: .leading, spacing: 8) {
-                TextField("Your standard room", text: $job.words, axis: .vertical).lineLimit(2...4).textFieldStyle(.kitBox).disabled(job.busy || job.ownPrompt)
+                TextField("Describe the room", text: $job.words, axis: .vertical).lineLimit(2...4).textFieldStyle(.kitBox).disabled(job.busy || job.ownPrompt)
                     .accessibilityLabel("What the expansion looks like")
-                    .howTo("Frame expansion", "Say what a new expansion looks like. Empty, it's your standard room: the walnut desk, the poster, the plant and the bookcase. The desk with your laptop, notebook and mug is there either way.")
+                    .howTo("Frame expansion", "Leave this blank to extend your room in the style of the reference. Your position and size in the frame guide what fits.")
                 Picker("", selection: $size) { ForEach(RoomSize.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.segmented).labelsHidden().disabled(job.busy).accessibilityLabel("Size")
                     .howTo("Frame expansion", edit.roomTall ? "How big you are in a new vertical expansion. Small shows your whole camera, and leaves the most space around you. Medium and Large cut in from the sides."

@@ -43,6 +43,7 @@ struct JobRow: Identifiable, Equatable {
     }
 
     static func now(_ job: Job, _ laid: JobLaid? = nil) -> String {
+        if let activity = job.activity { return [activity.tool, activity.model, job.doing].compactMap { $0 }.joined(separator: " · ") }
         switch job.state {
         case .waiting: return "Waits for its turn"
         case .working: return job.doing ?? (job.outside ? "Works in a session of your own" : "Working")
@@ -87,13 +88,25 @@ struct JobRow: Identifiable, Equatable {
     struct Filter: Equatable {
         var text = "", show = Show.all, skill: String?, take: String?
 
+        var process: String?, tool: String?, rating: String?, stage: JobFeedback.Stage?
+        var type: String?
+        var selections: [String] { [type, tool, skill, take, rating, stage?.label].compactMap { $0 } }
+
         /// Everything but the state, for the numbers on the pills.
         func fits(_ job: Job) -> Bool {
-            if let skill, job.skill?.name != skill { return false }
+            if let type, job.type != type { return false }
+            if let process, job.process != process { return false }
+            if let tool, !job.toolsUsed.contains(tool) { return false }
+            if let skill, !job.skillsUsed.contains(skill) { return false }
+            if let stage, !job.feedback.contains(where: { $0.stage == stage }) { return false }
+            if let rating, rating != (job.feedback.first.map { $0.good ? "Good" : "Bad" } ?? "Unrated") { return false }
             if let take, !job.inputs.contains(where: { $0.kind == .take && $0.url.lastPathComponent == take }) { return false }
             let words = text.split(whereSeparator: \.isWhitespace)
             guard !words.isEmpty else { return true }
-            let all = ([job.sentence, title(job), job.skill?.name ?? ""] + job.changes.map(\.text) + job.inputs.compactMap(\.title)).joined(separator: "\n")
+            var fields = [job.sentence, title(job), job.skill?.name ?? "", job.process, job.activity?.model ?? ""]
+            fields += job.changes.map(\.text) + job.inputs.compactMap(\.title)
+            fields += job.usage.map(\.label) + job.feedback.map(\.note)
+            let all = fields.joined(separator: "\n")
             return words.allSatisfy { all.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
         }
     }
@@ -101,7 +114,7 @@ struct JobRow: Identifiable, Equatable {
     struct Section: Identifiable, Equatable {
         /// nil: what goes on now.
         let title: String?
-        let rows: [JobRow]
+        var rows: [JobRow]
         var id: String { title ?? "now" }
     }
 
@@ -123,7 +136,7 @@ struct JobRow: Identifiable, Equatable {
         var out = active.isEmpty ? [] : [Section(title: nil, rows: active)]
         for row in fits.filter({ !$0.isActive }).sorted(by: { $0.created > $1.created }) {
             let title = day(row.created, now, calendar)
-            if let last = out.last, last.title == title { out[out.count - 1] = .init(title: title, rows: last.rows + [row]) } else { out.append(.init(title: title, rows: [row])) }
+            if let last = out.last, last.title == title { out[out.count - 1].rows.append(row) } else { out.append(.init(title: title, rows: [row])) }
         }
         return out
     }

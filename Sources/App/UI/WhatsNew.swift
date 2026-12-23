@@ -35,7 +35,7 @@ enum WhatsNewGuide {
                   "Footage you drag in either goes in between two parts or lies on top.",
                   "Notes are how you plan. Write them while you record or after.",
                   "Make Overlays turns your notes into layers on the take. Then you review and say what to change.",
-                  "Captions come one word at a time, in four styles, or one you design.",
+                  "Captions come one word at a time, in five styles, in your colors, or one you design.",
               ],
               picture: .map),
         .init(title: "Projects are folders", symbol: "folder",
@@ -139,7 +139,7 @@ enum WhatsNewGuide {
               lead: "Captions never show a sentence. One word at a time, as you say it, or up to five rows of one word each.",
               steps: [
                   "In the Overlays tab, pick Show, Size and Style, then click Add Captions. It captions everything you say.",
-                  "Styles: Editorial, Magazine, Soft pill and Warm serif, each with its own fonts.",
+                  "Styles: Editorial, Magazine, Soft pill, Warm serif and Fun, each with its own fonts. Color changes the colors of any of them.",
                   "Numbers and power words come out larger by themselves. Put stars around a word, like *this*, to pick it.",
                   "Change All gives every caption another look in one click.",
                   "Place puts every caption in one spot: Smart, Bottom, Middle, Top, Left of me or Right of me. Smart finds your face and keeps the words under your chin or beside your head.",

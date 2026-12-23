@@ -6,6 +6,7 @@ struct HomeView: View {
     @ObservedObject var content: ContentModel
     @ObservedObject var library: TakeLibrary
     let actions: ContentActions
+    let model: AppModel
     var name = Home.firstName()
     /// For pictures of the screen.
     var now: Date?
@@ -15,34 +16,63 @@ struct HomeView: View {
 
     var body: some View {
         GeometryReader { geo in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Kit.gap) {
-                    TimelineView(.everyMinute) { hero(now ?? $0.date) }.padding(.leading, 20).padding(.top, 34 * fit)
-                    ContentProblem(content: content).frame(maxWidth: 720).padding(.leading, 20)
-                    Spacer(minLength: 20)
-                    if let jobs = content.jobs, !jobs.working.isEmpty { WorkingNow(jobs: jobs) }
-                    strips(geo.size.width)
+            let height = max(0, geo.size.height - 16)
+            if geo.size.width < 740 {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Kit.gap) {
+                        mainColumn(height)
+                        if hasActivity { sidePanel.readingGlass() }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 8)
                 }
-                .frame(minHeight: geo.size.height)
+                .scrollIndicators(.never)
+            } else {
+                HStack(alignment: .top, spacing: Kit.gap) {
+                    ScrollView { mainColumn(height) }
+                        .scrollIndicators(.never)
+                        .frame(maxWidth: .infinity)
+                    if hasActivity {
+                        ScrollView { sidePanel }
+                            .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+                            .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
+                            .frame(width: min(340, max(230, geo.size.width * 0.30)))
+                            .frame(maxHeight: .infinity, alignment: .top)
+                            .readingGlass()
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 8)
             }
-            .scrollIndicators(.never)
         }
         .onAppear { content.follow() }
     }
 
+    private var hasActivity: Bool {
+        !(content.library?.newest.isEmpty ?? true) || !(content.jobs?.toReview.isEmpty ?? true)
+            || !content.waiting.isEmpty || !(content.jobs?.working.isEmpty ?? true)
+    }
+
+    private func mainColumn(_ height: Double) -> some View {
+        VStack(alignment: .leading, spacing: Kit.gap) {
+            TimelineView(.everyMinute) { hero(now ?? $0.date) }
+            ContentProblem(content: content)
+            HomeCameraCheck(model: model)
+                .frame(minHeight: 220, maxHeight: .infinity)
+            if content.starter != nil {
+                HomeBox(content: content, library: library, ask: $ask, now: now ?? Date(), attached: $attached)
+                if let answer = content.answer { AnswerCard(content: content, answer: answer) } else { tries }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
+    }
+
     private func hero(_ now: Date) -> some View {
-        let size = 54 * max(fit, 0.62)
+        let size = 48 * max(fit, 0.62)
         let line = Home.line(needsYou: content.jobs?.working.filter(\.needsYou).count ?? 0, toReview: content.jobs?.toReview.count ?? 0,
                              uncutToday: Home.uncutToday(library.takes, now: now), ideas: content.waiting.count)
         return VStack(alignment: .leading, spacing: 0) {
-            KitLabel(now.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "en_US"))))
             Text(Home.greeting(now, name: name)).font(.system(size: size, weight: .light)).tracking(-0.025 * size).lineLimit(1).minimumScaleFactor(0.6)
-                .accessibilityAddTraits(.isHeader).padding(.top, 10)
+                .accessibilityAddTraits(.isHeader)
             if let line { Text(line).font(.system(size: 15.5, weight: .medium)).padding(.top, 6) }
-            if content.starter != nil {
-                HomeBox(content: content, library: library, ask: $ask, now: now, attached: $attached).padding(.top, 22)
-                if let answer = content.answer { AnswerCard(content: content, answer: answer).padding(.top, Kit.gap) } else { tries.padding(.top, 12) }
-            }
         }
     }
 
@@ -62,26 +92,22 @@ struct HomeView: View {
     /// These lie on the wallpaper itself, which can be bright.
     private var shade: Color { Color(hex: 0x0c2238, opacity: 0.34) }
 
-    // MARK: Strips
+    // MARK: Activity panel
 
-    @ViewBuilder private func strips(_ width: Double) -> some View {
-        let review = content.jobs?.toReview ?? [], new = content.library?.newest ?? [], ideas = content.waiting
-        let shares: [Double] = [review.isEmpty ? 0 : 1.15, new.isEmpty ? 0 : 1.5, ideas.isEmpty ? 0 : 1.05], count = shares.filter { $0 > 0 }.count
-        // One over the other when they would be too thin to read. Alone, one isn't the whole width.
-        let stacked = width < 260 * Double(count) + 120, room = width - Kit.gap * Double(max(0, count - 1)), total = max(shares.reduce(0, +), 2.4)
-        let layout = stacked ? AnyLayout(VStackLayout(spacing: Kit.gap)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: Kit.gap))
-        let w = shares.map { stacked ? nil : CGFloat(room * $0 / total) }
-        layout {
-            if let jobs = content.jobs, !review.isEmpty { strip(w[0]) { ReviewStrip(jobs: jobs) } }
-            if let feed = content.library, !new.isEmpty { strip(w[1]) { NewStrip(feed: feed, now: now ?? Date()) } }
-            if !ideas.isEmpty { strip(w[2]) { IdeasStrip(ideas: ideas) { content.open = $0.id; actions.go(.ideas) } all: { actions.go(.ideas) } } }
+    private var sidePanel: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let feed = content.library, !feed.newest.isEmpty {
+                NewStrip(feed: feed, now: now ?? Date())
+            }
+            if let jobs = content.jobs, !jobs.working.isEmpty { WorkingNow(jobs: jobs) }
+            if let jobs = content.jobs, !jobs.toReview.isEmpty {
+                ReviewStrip(jobs: jobs)
+            }
+            if !content.waiting.isEmpty {
+                IdeasStrip(content: content, actions: actions, ideas: content.waiting) { content.open = $0.id; actions.go(.ideas) } all: { actions.go(.ideas) }
+            }
         }
-    }
-
-    private func strip(_ width: CGFloat?, @ViewBuilder _ inside: () -> some View) -> some View {
-        inside().padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
-            .frame(width: width, height: 280, alignment: .topLeading).frame(maxWidth: width == nil ? .infinity : nil, alignment: .topLeading)
-            .clipped().readingGlass()
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -90,31 +116,29 @@ private struct WorkingNow: View {
 
     var body: some View {
         let all = jobs.working
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Working now").font(.system(size: 13.5, weight: .semibold))
-                KitLabel(all.count == 1 ? "1 job" : "\(all.count) jobs")
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            PartTitle(text: "Working now", count: "\(all.count)")
             ForEach(all.prefix(2)) { job in
-                Button { jobs.open(job.id) } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(job.doing ?? job.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
-                        if let done = job.progress {
-                            Capsule().fill(.white.opacity(0.2)).frame(height: 3).overlay(alignment: .leading) { GeometryReader { Capsule().fill(.white).frame(width: $0.size.width * min(1, max(0, done))) } }
+                HStack(spacing: 8) {
+                    Button { jobs.open(job.id) } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(job.doing ?? job.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                            if let done = job.progress {
+                                Capsule().fill(.white.opacity(0.2)).frame(height: 3).overlay(alignment: .leading) { GeometryReader { Capsule().fill(.white).frame(width: $0.size.width * min(1, max(0, done))) } }
+                            }
                         }
+                        .frame(maxWidth: 230, alignment: .leading).contentShape(Rectangle())
                     }
-                    .frame(maxWidth: 230, alignment: .leading).contentShape(Rectangle())
+                    .buttonStyle(.plain).help(job.title)
+                    if job.needsYou { CornerPill("Needs you") } else if let started = job.started {
+                        TimelineView(.periodic(from: started, by: 1)) { Text(Home.time(max(0, $0.date.timeIntervalSince(started)))).font(.kit(.label)).monospacedDigit().foregroundStyle(.quiet) }
+                    }
+                    if job.canStop { Button { jobs.stop(job.id) } label: { RoundedRectangle(cornerRadius: 2).fill(.white).frame(width: 9, height: 9).frame(width: 26, height: 26).background(Kit.stop, in: Circle()) }
+                        .buttonStyle(.plain).help("Stops this job. What it made so far is kept.").accessibilityLabel("Stop \(job.title)") }
                 }
-                .buttonStyle(.plain).help(job.title)
-                if job.needsYou { CornerPill("Needs you") } else if let started = job.started {
-                    TimelineView(.periodic(from: started, by: 1)) { Text(Home.time(max(0, $0.date.timeIntervalSince(started)))).font(.kit(.label)).monospacedDigit().foregroundStyle(.quiet) }
-                }
-                Button { jobs.stop(job.id) } label: { RoundedRectangle(cornerRadius: 2).fill(.white).frame(width: 9, height: 9).frame(width: 26, height: 26).background(Kit.stop, in: Circle()) }
-                    .buttonStyle(.plain).help("Stops this job. What it made so far is kept.").accessibilityLabel("Stop \(job.title)")
             }
             if all.count > 2 { Text("and \(all.count - 2) more").font(.kit(.small)).foregroundStyle(.quiet) }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12).readingGlass(20)
     }
 }
 
@@ -125,42 +149,22 @@ private struct ReviewStrip: View {
         let all = jobs.toReview
         VStack(alignment: .leading, spacing: 12) {
             PartTitle(text: "To review", count: "\(all.count)")
-            // A wide frame in a tall tile would lose its sides, and with them the overlays.
-            if all.prefix(2).contains(where: \.isWide) { rows(all.prefix(2)) } else { tall(all) }
-        }
-    }
-
-    private func rows(_ two: ArraySlice<HomeResult>) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(two) { r in
-                HStack(alignment: .top, spacing: 12) {
-                    Button { jobs.open(r.id) } label: { Tile(picture: r.frame, file: r.picture, width: r.isWide ? 170 : 56, height: 96, bottom: r.seconds.map(Home.time)) }
-                        .buttonStyle(.plain).help(r.title).accessibilityLabel("Show \(r.title)")
-                    VStack(alignment: .leading, spacing: 9) {
-                        Text(r.note ?? r.title).font(.kit(.small)).lineLimit(3)
-                        Button("Review") { jobs.open(r.id) }.buttonStyle(.pill(on: true)).accessibilityLabel("Review \(r.title)")
-                    }
-                    .padding(.top, 2)
-                }
-            }
-        }
-    }
-
-    private func tall(_ all: [HomeResult]) -> some View {
-        HStack(alignment: .top, spacing: 10) {
             ForEach(all.prefix(2)) { r in
-                Button { jobs.open(r.id) } label: { Tile(picture: r.frame, file: r.picture, width: 118, height: 210, top: r.version.map { "Version \($0)" }, bottom: r.seconds.map(Home.time)) }
-                    .buttonStyle(.plain).help(r.title).accessibilityLabel("Review \(r.title)")
-            }
-            if let first = all.first {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(first.note ?? first.title).font(.kit(.small)).lineLimit(7)
-                    Button("Review") { jobs.open(first.id) }.buttonStyle(.pill(on: true))
+                Button { jobs.open(r.id) } label: {
+                    HStack(alignment: .center, spacing: 10) {
+                        Tile(picture: r.frame, file: r.picture, width: r.isWide ? 100 : 56, height: r.isWide ? 56 : 100, top: r.version.map { "V\($0)" }, bottom: r.seconds.map(Home.time))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(r.note ?? r.title).font(.kit(.row)).lineLimit(3)
+                            Text("Review").font(.kit(.small)).foregroundStyle(.quiet)
+                        }
+                        Spacer(minLength: 0)
+                    }
                 }
-                .padding(.top, 4)
+                .buttonStyle(.plain).help(r.title).accessibilityLabel("Review \(r.title)")
             }
         }
     }
+
 }
 
 private struct NewStrip: View {
@@ -168,26 +172,27 @@ private struct NewStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            PartTitle(text: "New in the library", count: feed.since.map { Home.since($0, now: now) })
-            GeometryReader { geo in
-                let wide: Double = max(40, (Double(geo.size.width) - 20) / 3)
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(wide), spacing: 10), count: 3), spacing: 10) {
-                    ForEach(feed.newest.prefix(6)) { clip in
-                        Button { feed.open(clip.id) } label: {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Tile(file: clip.picture, width: wide, height: min(wide * 0.5625, 82), bottom: clip.seconds.map(Home.time))
-                                Text(clip.title).font(.system(size: 11.5)).lineLimit(1)
-                            }
-                        }
-                        .buttonStyle(.plain).help(clip.title).onDrag { HomeDrag.item(clip.id) }
-                    }
-                }
+            VStack(alignment: .leading, spacing: 3) {
+                PartTitle(text: "New in the library")
+                if let since = feed.since { Text(Home.since(since, now: now)).font(.kit(.small)).foregroundStyle(.quiet) }
             }
+            ForEach(feed.newest.prefix(6)) { clip in
+                Button { feed.open(clip.id) } label: {
+                    HStack(spacing: 10) {
+                        Tile(file: clip.picture, width: 100, height: 64, bottom: clip.seconds.map(Home.time))
+                        Text(clip.title).font(.kit(.row)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).help(clip.title).onDrag { HomeDrag.item(clip.id) }
+            }
+
         }
     }
 }
 
 private struct IdeasStrip: View {
+    let content: ContentModel, actions: ContentActions
     let ideas: [Idea]
     let open: (Idea) -> Void, all: () -> Void
 
@@ -195,18 +200,24 @@ private struct IdeasStrip: View {
         VStack(alignment: .leading, spacing: 7) {
             Button(action: all) { PartTitle(text: "Ideas waiting", count: "\(ideas.count)") }.buttonStyle(.plain).help("Opens Ideas.").padding(.bottom, 5)
             ForEach(ideas.prefix(5)) { idea in
-                Button { open(idea) } label: {
-                    HStack(spacing: 10) {
-                        Text(idea.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                        Spacer(minLength: 0)
-                        Text(idea.tag).font(.system(size: 11)).foregroundStyle(.quiet).fixedSize()
+                let edit = { content.editing = true; open(idea) }
+                HStack(spacing: 2) {
+                    Button { open(idea) } label: {
+                        HStack(spacing: 10) {
+                            Text(idea.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                            Spacer(minLength: 0)
+                            Text(idea.tag).font(.system(size: 11)).foregroundStyle(.quiet).fixedSize()
+                        }
+                        .frame(maxHeight: .infinity).contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 10).frame(height: 35)
-                    .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white.opacity(0.14)))
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain).help(idea.title)
+                    IdeaDots(content: content, idea: idea, actions: actions, edit: edit)
                 }
-                .buttonStyle(.plain).help(idea.title)
+                .padding(.leading, 10).padding(.trailing, 4).frame(height: 35)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white.opacity(0.14)).allowsHitTesting(false))
+                .contentShape(Rectangle())
+                .contextMenu { IdeaMenu(content: content, idea: idea, actions: actions, edit: edit) }
             }
         }
     }

@@ -53,6 +53,9 @@ final class JobCenter: ObservableObject, JobStarter {
     /// Makes a clip when nothing in the footage fits.
     let clips: ClipMaker
     private let footage: FootageSearching?
+    private let history = JobHistory()
+    private var training = TrainingFolder.standard
+    private var watch: AnyCancellable?
     private var reading = false, readAgain = false
     private var wasRecording = false
     private var logged: (folder: URL?, jobs: [String: Job]) = (nil, [:])
@@ -65,6 +68,8 @@ final class JobCenter: ObservableObject, JobStarter {
         self.footage = footage
         self.claude = claude
         isOn = defaults.bool(forKey: Self.isOnKey)
+        watch = NotificationCenter.default.publisher(for: AIActivity.changed).receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refresh() }
     }
 
     /// A test never asks the Footage on this Mac.
@@ -76,6 +81,7 @@ final class JobCenter: ObservableObject, JobStarter {
         let old = engine, defaults = Defaults(defaults), clips = clips, footage = footage, claude = claude
         close()
         all = []
+        self.training = training
         var setup = JobEngine.Setup(isOn: { defaults.now.bool(forKey: Self.isOnKey) }, claude: claude, tools: { desk, takes in
             let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips, posts: .web(), gifs: .web(), sounds: .web(), web: .live(), opened: { try await EditorModel.laidOut($0) })
             return { await server.answer($0) }
@@ -123,11 +129,13 @@ final class JobCenter: ObservableObject, JobStarter {
         guard let engine else { return }
         guard !reading else { readAgain = true; return }
         reading = true
-        let store = engine.store, had = look.laid
+        let store = engine.store, had = look.laid, history = history, training = training
         Task {
             let (found, laid) = await Task.detached(priority: .utility) { () -> ([JobStore.Found], [String: JobLaid]) in
-                let all = store.all()
-                return (all, Dictionary(uniqueKeysWithValues: all.filter { $0.job.results.isEmpty }.compactMap { f in store.laid(f.job, had: had[f.id]).map { (f.id, $0) } }))
+                var all = history.read(store)
+                let ratings = JobFeedback.read(training)
+                for i in all.indices { all[i].job.feedback = ratings[all[i].id] ?? [] }
+                return (all, Dictionary(uniqueKeysWithValues: all.filter { $0.job.activity == nil && $0.job.results.isEmpty }.compactMap { f in store.laid(f.job, had: had[f.id]).map { (f.id, $0) } }))
             }.value
             if self.engine === engine { look.take(laid) }
             if self.engine === engine, all != found { all = found }
@@ -147,7 +155,14 @@ final class JobCenter: ObservableObject, JobStarter {
     private func keepLogs(_ found: [JobStore.Found]) {
         guard let logs = Studio.folder(defaults)?.appendingPathComponent(Studio.logs, isDirectory: true) else { return }
         if logged.folder != logs { logged = (logs, [:]) }
-        let new = found.filter { $0.job.state.isOver && logged.jobs[$0.id] != $0.job }
+        // Feedback belongs to Training only. Never keep it in the log cache or
+        // regenerate a studio file just because a rating changed.
+        let new = found.compactMap { found -> JobStore.Found? in
+            guard found.job.state.isOver else { return nil }
+            var copy = found
+            copy.job.feedback = []
+            return logged.jobs[copy.id] != copy.job ? copy : nil
+        }
         guard !new.isEmpty else { return }
         for f in new { logged.jobs[f.id] = f.job }
         logging = Task.detached(priority: .utility) { [before = logging] in
@@ -159,7 +174,7 @@ final class JobCenter: ObservableObject, JobStarter {
 
     /// Now and then, for what a session outside the app writes.
     func tick() {
-        guard let engine, defaults.bool(forKey: Self.isOnKey) || !all.isEmpty else { return }
+        guard let engine else { return }
         refresh()
         engine.next()
     }
@@ -178,9 +193,9 @@ final class JobCenter: ObservableObject, JobStarter {
     var active: Int { all.filter { !$0.job.state.isOver }.count }
 
     /// Why this take must stay where it is for now.
-    func busy(_ movie: URL) -> String? { all.contains { $0.job.state == .working && !$0.job.outside && $0.job.uses(movie) } ? "A job is working on this take. Stop it first, in Jobs." : nil }
+    func busy(_ movie: URL) -> String? { all.contains { $0.job.state == .working && $0.job.activity == nil && !$0.job.outside && $0.job.uses(movie) } ? "A job is working on this take. Stop it first, in Jobs." : nil }
     func busy(project: URL) -> String? {
-        all.contains { $0.job.state == .working && !$0.job.outside && $0.project.standardizedFileURL.path == project.standardizedFileURL.path } ? "A job is working in this project. Stop it first, in Jobs." : nil
+        all.contains { $0.job.state == .working && $0.job.activity == nil && !$0.job.outside && $0.project.standardizedFileURL.path == project.standardizedFileURL.path } ? "A job is working in this project. Stop it first, in Jobs." : nil
     }
 
     // MARK: The page
@@ -239,9 +254,23 @@ final class JobCenter: ObservableObject, JobStarter {
         return refused == nil
     }
     func approve(_ id: String) { attempt { try $0.approve(id) } }
+    func rate(_ job: Job, version: Int?, good: Bool, note: String) throws {
+        try JobFeedback(job, version: version, good: good, note: note).save(in: training)
+        refresh()
+    }
+
+    func move(_ entry: JobFeedback, to stage: JobFeedback.Stage) {
+        do { try entry.move(to: stage, in: training) } catch { problem = error.localizedDescription }
+        refresh()
+    }
+
     /// Only from a click that says so.
     func trash(_ id: String) {
-        attempt { _ = try $0.trash(id) }
+        if let found = found(id), found.job.activity != nil {
+            guard found.job.state.isOver else { return }
+            do { try FileManager.default.trashItem(at: found.folder, resultingItemURL: nil) } catch { problem = error.localizedDescription }
+            refresh()
+        } else { attempt { _ = try $0.trash(id) } }
         if problem == nil, page?.id == id { close() }
     }
 

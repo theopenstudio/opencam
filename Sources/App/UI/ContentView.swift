@@ -58,6 +58,8 @@ struct MainView: View {
             Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, tight: tight)
                 .zIndex(1)
             VStack(spacing: 0) {
+                WindowStatus(model: model, library: model.footageRoom, recordings: model.library, jobs: model.jobs)
+                    .zIndex(1)
                 Notices(model: model)
                 ArrivalLine(model: model, library: model.footageRoom)
                 ZStack {
@@ -117,19 +119,31 @@ struct MainView: View {
     /// Stays in place behind the editor: rebuilding the preview would disturb the camera.
     private var recorder: some View {
         let edit = model.over == nil ? nil : model.edit
-        let kind = edit.map { EditorView.kind($0) } ?? .record
-        return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: edit == nil ? max(230, 400 * fit) : EditorView.column(kind, fit),
-                           picked: edit == nil ? nil : EditorColumns.picked(EditorColumns.key(kind))) {
-            // Recording into a take looks like the editor, with the camera where the video was.
-            if let edit { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model, prompter: prompter).stage(.top) }
+        let fullRecorder = model.fullRecorder
+        let kind = fullRecorder ? StageLayout.Kind.record : edit.map { EditorView.kind($0) } ?? .record
+        return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: fullRecorder ? max(230, 400 * fit) : EditorView.column(kind, fit),
+                           picked: fullRecorder ? nil : EditorColumns.picked(EditorColumns.key(kind))) {
+            if let edit, !fullRecorder { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model).stage(.top) }
             PreviewArea(model: model, prompter: prompter)
                 .tourStop(.picture)
                 .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
                 .stage(.picture)
-            if let edit { EditTimeline(edit: edit, recorder: model).allowsHitTesting(false).glass().stage(.lane) } else { panels.stage(.lane) }
+            if let edit {
+                if fullRecorder, model.state == .idle, !model.placing {
+                    VStack(spacing: 0) {
+                        EditTimeline(edit: edit, recorder: model).allowsHitTesting(false)
+                        meters
+                    }
+                    .glass().stage(.lane)
+                } else if fullRecorder {
+                    panels.stage(.lane)
+                } else {
+                    EditTimeline(edit: edit, recorder: model).allowsHitTesting(false).glass().stage(.lane)
+                }
+            } else { panels.stage(.lane) }
             if edit == nil, model.inPodcast {
                 if !panelHidden { StudioPanel(model: model, prompter: prompter).stage(.side) }
-            } else if prompter.layout == .side, edit == nil || prompter.script != nil {
+            } else if prompter.layout == .side, fullRecorder || prompter.script != nil {
                 VStack(spacing: 0) {
                     PrompterHeader(model: model)
                     PrompterView(model: prompter, overlay: false)
@@ -137,7 +151,7 @@ struct MainView: View {
                 .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
                 .glass()
                 .stage(.side)
-            } else if let edit {
+            } else if let edit, !fullRecorder {
                 ItemsPanel(model: model, edit: edit).disabled(true).stage(.side)
             }
             ControlBar(model: model, prompter: prompter).tourStop(.controls).stage(.tools)
@@ -154,112 +168,59 @@ struct MainView: View {
     private var panels: some View {
         VStack(spacing: 0) {
             TimelineStrip(model: model, clock: model.clock).tourStop(.recordingBar)
+            meters
+        }
+        .padding(.top, 8)
+        .glass()
+    }
+
+    private var meters: some View {
+        VStack(spacing: 0) {
             Rectangle().fill(.white.opacity(0.12)).frame(height: 1).padding(.horizontal, 14)
-            let small = fit < 0.8, panels = small ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-            panels {
+            let small = fit < 0.8, layout = small ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            layout {
                 VideoPanel(clock: model.clock, lowDisk: model.lowDisk).apart()
                 AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted).apart()
             }
             .frame(height: small ? 110 : 78)
         }
-        .padding(.top, 8)
-        .glass()
     }
 }
 
 // MARK: Record's bar
 
-/// Camera, mic and picture, the script, the project, then the frame and the screen.
+/// The recording's name and destination live above the camera, independent of its controls.
 private struct RecordBar: View {
     @ObservedObject var model: AppModel
-    @ObservedObject var prompter: PrompterModel
+    @ObservedObject var library: TakeLibrary
     @Environment(\.fit) private var fit
 
+    init(model: AppModel) { self.model = model; self.library = model.library }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { pickers.tourStop(.pickers); Spacer(minLength: 8); right }
-                VStack(alignment: .leading, spacing: 8) {
-                    pickers.tourStop(.pickers)
-                    HStack(spacing: 8) { right }
-                }
-            }
-            SceneBar(model: model, scene: model.scene)
-        }
-        .focusable(false)
-        .padding(.horizontal, 14).padding(.vertical, fit < 0.8 ? 8 : 11)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glass()
-    }
-
-    @ViewBuilder private var right: some View {
-        ProjectPill(model: model, library: model.library)
-        PillMenu {
-            Button("New Script") { model.newScript() }
-            Button("Generate Script...") { model.generateScript() }.disabled(model.state != .idle)
-            Button("Edit Script") { model.editScript() }
-            Group {
-                Button("Open Script...") { model.openScript() }
-                RecentScriptsMenu(model: model, scripts: model.scripts)
-                Divider()
-                Button("Close Script") { model.closeScript() }.disabled(prompter.script == nil)
-            }
-            .disabled(model.state != .idle)
-        } face: {
-            Image(systemName: "text.alignleft")
-            Text(Self.short(prompter.script?.title ?? "Script"))
-        }
-        .fixedSize()
-        .focusable(false)
-        .howTo("New Script", "Write, open or close a script to read from.")
-        .tourStop(.script)
-        Text(model.ownCard ? "On the camera" : model.format?.label ?? "No camera")
-            .font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(.quiet)
-            .fixedSize()
-            .howTo("Camera, mic and format", "The picture your camera sends.")
-        TopTime(state: model.state, clock: model.clock, base: model.before)
-    }
-
-    static func short(_ title: String) -> String {
-        title.count > 24 ? title.prefix(23) + "\u{2026}" : title
-    }
-
-    private var pickers: some View {
         HStack(spacing: 8) {
-            PillMenu {
-                Picker("Camera", selection: Binding(get: { model.ownCard ? AppModel.card : model.cameraID ?? "" }, set: { model.selectCamera($0) })) {
-                    if model.cameraID == nil, !model.ownCard { Text("No camera").tag("") }
-                    ForEach(model.cameras) { Text($0.name).tag($0.id) }
-                    Divider()
-                    Text("Camera records to its own card").tag(AppModel.card)
-                }
-                .pickerStyle(.inline).labelsHidden()
-            } face: {
-                Image(systemName: model.ownCard ? "sdcard" : "video")
-                Text(Self.short(model.ownCard ? "On its own card" : model.cameraName ?? "No camera"))
+            if let over = model.over {
+                Text(over.take.title).font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
+            } else if model.state == .idle && !model.warming {
+                TextField(model.suggestedTakeTitle, text: $model.nextTakeTitle)
+                    .textFieldStyle(.plain).font(.kit(.body)).fontWeight(.semibold)
+                    .lineLimit(1).accessibilityLabel("Recording name").howTo("Projects", "Name the next recording before pressing Record.")
+            } else {
+                Text(model.recordingTitle).font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
             }
-            .fixedSize()
-            .howTo(model.ownCard ? "Camera records to its own card" : "Camera, mic and format", model.held ?? "The camera to record with, or your camera's own card.")
-            .accessibilityLabel("Camera")
-            .disabled(model.state != .idle)
-            PillMenu {
-                Picker("Mic", selection: Binding(get: { model.micID ?? "" }, set: { model.selectMic($0) })) {
-                    if model.micID == nil { Text("No mic").tag("") }
-                    ForEach(model.mics) { Text($0.name).tag($0.id) }
-                }
-                .pickerStyle(.inline).labelsHidden()
-            } face: {
-                Image(systemName: "mic")
-                Text(Self.short(model.micName ?? "No mic"))
+            Spacer(minLength: 2)
+            if let over = model.over {
+                Label(over.take.project ?? TakeLibrary.unsorted, systemImage: "folder")
+                    .font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1)
+                    .help("This part is saved in the same project as the take.")
+            } else {
+                ProjectPill(model: model, library: library)
             }
-            .fixedSize()
-            .howTo("Camera, mic and format", model.held ?? "The mic to record with.")
-            .accessibilityLabel("Mic")
-            .disabled(model.state != .idle)
-            // Open during a take: Zoom is live there. The rest of Picture waits.
-            CameraButton(model: model)
+            if model.over == nil, model.inPodcast { PeoplePill(call: model.call) }
+            TopTime(state: model.state, clock: model.clock, base: model.before)
         }
-        .focusable(false)
+        .padding(.horizontal, 14).padding(.vertical, fit < 0.8 ? 6 : 9)
+        .frame(maxWidth: .infinity, alignment: .leading).glass()
     }
 }
 
@@ -321,26 +282,23 @@ private struct Notices: View {
         // Each has its own gap under it, so with none there is no gap.
         VStack(spacing: 0) {
             if let problem = model.problem {
-                notice(problem, .bad) {
-                    Button("Dismiss") { model.problem = nil }.focusable(false).help("Hides this message.")
-                }
+                notice(problem, .bad, onDismiss: { model.problem = nil }) {}
             }
             if let text = model.pictureNotice {
                 notice(text, .careful) { EmptyView() }
             }
             if let told = model.overlayNotice {
-                notice(told.text, .plain) {
+                notice(told.text, .plain, identity: told.id, onDismiss: { model.tell(nil) }) {
                     if let job = told.job {
                         Button("Open in Jobs") {
                             model.tell(nil)
                             model.openJob(job)
                         }.focusable(false).help("Opens the job.")
                     }
-                    Button("Dismiss") { model.tell(nil) }.focusable(false).help("Hides this message.")
                 }
             }
             if let trashed = model.trashed {
-                notice(trashed.message, .plain) {
+                notice(trashed.message, .plain, identity: trashed.id) {
                     if !trashed.copies.isEmpty {
                         Button("Show Footage's copy") { NSWorkspace.shared.activateFileViewerSelecting(trashed.copies) }
                             .focusable(false).help("Opens it in Finder. To free its space, move it to the Trash there.")
@@ -348,37 +306,35 @@ private struct Notices: View {
                     if trashed.elsewhere {
                         Button("Move back") { model.putBack() }.focusable(false).howTo("Move to a project", "Moves it back to where it was.")
                     } else {
-                        Button("Put it back") { model.putBack() }.focusable(false).howTo("Trash a take", "Takes it out of the Trash again.")
+                        Button("Put it back") { model.putBack() }.focusable(false).howTo(trashed.help, "Takes it out of the Trash again.")
                     }
                 }
             }
             if let importing = model.importing {
-                notice(ImportNotice.text(importing), importing.problems.isEmpty ? .plain : .bad) { ImportNotice(model: model, importing: importing) }
+                notice(ImportNotice.text(importing), importing.problems.isEmpty ? .plain : .bad,
+                       identity: importing.running ? "importing-\(importing.id)" : "imported-\(importing.id)",
+                       onDismiss: { if !importing.running { model.importing = nil } }) { ImportNotice(model: model, importing: importing) }
             }
-            if model.state == .idle, model.lineUp == nil { MisfitNotice(model: model, library: model.library) }
+            MisfitNotice(model: model, library: model.library, visible: model.state == .idle && model.lineUp == nil)
             if let offer = model.cameraOffer, model.state == .idle, model.lineUp == nil {
-                notice(offer.text, .plain) {
+                notice(offer.text, .plain, identity: offer.key, onDismiss: { model.notNow(offer) }) {
                     Button("Attach") { model.attach(offer) }.focusable(false).howTo("Attach the camera file", "Lines it up by sound. You check it before anything changes.")
-                    Button("Not this one") { model.notNow(offer) }.focusable(false).help("Stops asking about this clip until you open OpenCam again.")
                 }
             }
             if model.ownCard, !model.reminded, model.state == .idle, model.edit == nil || model.over != nil {
-                notice("Press record on your camera first.", .plain) {
-                    Button("Dismiss") { model.reminded = true }.focusable(false).help("Hides this until you open OpenCam again.")
-                }
+                notice("Press record on your camera first.", .plain, onDismiss: { model.reminded = true }) {}
             }
             UpdateNotice(model: model, updater: model.updater)
             if let saving = model.saving {
                 if saving.running {
-                    notice("Saving video \(min(saving.done.count + saving.problems.count + 1, saving.count)) of \(saving.count) in \(saving.folder.lastPathComponent)", .plain) {
+                    notice("Saving video \(min(saving.done.count + saving.problems.count + 1, saving.count)) of \(saving.count) in \(saving.folder.lastPathComponent)", .plain, identity: saving.id) {
                         if let job = model.export { JobBar(job: job) }
                         Button("Cancel") { model.cancelSaving() }.focusable(false).help("Stops. Videos that are done stay.")
                     }
                 } else {
                     notice((saving.done.isEmpty ? [] : ["Saved \(saving.done.count) \(saving.done.count == 1 ? "video" : "videos") in \(saving.folder.lastPathComponent)."])
-                        .joined() + saving.problems.map { " Could not save \($0)" }.joined(), saving.problems.isEmpty ? .plain : .bad) {
+                        .joined() + saving.problems.map { " Could not save \($0)" }.joined(), saving.problems.isEmpty ? .plain : .bad, identity: saving.id, onDismiss: { model.saving = nil }) {
                         if !saving.done.isEmpty { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(saving.done) }.focusable(false).help("Shows the videos in Finder.") }
-                        Button("Dismiss") { model.saving = nil }.focusable(false).help("Hides this message.")
                     }
                 }
             }
@@ -398,8 +354,8 @@ private struct Notices: View {
             if model.lowDisk {
                 notice("Less than 10 GB free. Recording stops at 2 GB.", .careful) { EmptyView() }
             }
-            if model.codec == .proRes422HQ, !model.codecAsked, model.state == .idle {
-                notice("You record in ProRes, which makes huge files: 2 GB a minute or more. HEVC takes about a tenth of that, and looks the same for talking videos.", .careful) {
+            if model.codec == .proRes422HQ, !model.codecAsked {
+                notice("You record in ProRes, which makes huge files: 2 GB a minute or more. HEVC takes about a tenth of that, and looks the same for talking videos.", .careful, visible: model.state == .idle) {
                     Button("Switch to HEVC") { model.codec = .hevc; model.codecAsked = true }.focusable(false).howTo("Video codec")
                     Button("Keep ProRes") { model.codecAsked = true }.focusable(false).help("Doesn't ask again. You can change it in Settings.")
                 }
@@ -413,9 +369,8 @@ private struct Notices: View {
                 notice("The camera stopped sending a picture. Your sound is still being saved, with the last picture held. Stop, then reconnect the camera.", .bad) {
                     Button("Stop and save") { model.stop() }.focusable(false).howTo("If something goes wrong")
                 }
-            } else if model.noPicture, let format = model.format {
-                notice("No picture is coming from the camera at \(format.label). Reconnect it here. If that doesn't help, turn the camera off, unplug it, plug it back in and turn it on. On an Osmo, then tap Webcam.", .bad) {
-                    Button("Reconnect") { model.reconnectCamera() }.focusable(false).disabled(model.state != .idle).howTo("Camera settings", "Turns the camera's picture off and on again.")
+            } else if model.noPicture, let format = model.format, model.state != .idle {
+                notice("The camera is unavailable at \(format.label).", .bad, identity: "\(model.cameraID ?? ""):\(format.id)") {
                     if let lower = model.smallerFormat {
                         Button("Try a lower setting") { model.selectFormat(lower.id) }.focusable(false).disabled(model.state != .idle).howTo("Camera settings", "Tries \(lower.label).")
                     }
@@ -423,39 +378,18 @@ private struct Notices: View {
                 }
             }
             // Only where something can be done about it: the camera has 4K, and you are at the camera.
-            if model.room == .record, model.edit == nil, let format = model.format, format.width < 3840, !model.ownCard, model.formats.contains(where: { $0.width >= 3840 }) {
-                notice("Recording at \(format.width)x\(format.height). Your camera also has 4K.", .careful) {
+            if let format = model.format, format.width < 3840, !model.ownCard, model.formats.contains(where: { $0.width >= 3840 }) {
+                notice("Recording at \(format.width)x\(format.height). Your camera also has 4K.", .careful,
+                       identity: "\(model.cameraID ?? ""):\(format.size)", visible: model.room.films && model.over == nil) {
                     Button("Camera settings") { model.showCamera = true }.focusable(false).disabled(model.state != .idle).howTo("Camera settings")
                 }
             }
         }
     }
 
-    private func notice<Extra: View>(_ message: String, _ kind: NoticeRow<Extra>.Kind, @ViewBuilder extra: () -> Extra) -> some View {
-        NoticeRow(message: message, kind: kind, extra: extra())
-    }
-}
-
-/// One thing to know, on glass at the top of the room. Its icon says how bad it is, so the words stay easy to read.
-struct NoticeRow<Extra: View>: View {
-    enum Kind { case bad, careful, plain }
-    let message: String, kind: Kind
-    let extra: Extra
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: kind == .plain ? "info.circle" : kind == .careful ? "exclamationmark.circle.fill" : "exclamationmark.triangle.fill")
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(kind == .plain ? Kit.quiet : kind == .careful ? Kit.amber : Color(hex: 0xff9aa3))
-            Text(message).font(.system(size: 13.5, weight: .medium)).lineLimit(3).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-            Spacer(minLength: 8)
-            extra.buttonStyle(.pill)
-        }
-        .padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .glass(22)
-        .overlay { if kind == .bad { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Kit.red.opacity(0.8), lineWidth: 1.5).allowsHitTesting(false) } }
-        .accessibilityElement(children: .contain)
-        .padding(.bottom, 8)
+    private func notice<Extra: View>(_ message: String, _ kind: NoticeKind, identity: AnyHashable? = nil,
+                                     visible: Bool = true, onDismiss: @escaping () -> Void = {}, @ViewBuilder extra: () -> Extra) -> some View {
+        NoticeRow(message: message, kind: kind, identity: identity, visible: visible, onDismiss: onDismiss, extra: extra())
     }
 }
 
@@ -470,16 +404,22 @@ private struct JobBar: View {
 struct ControlBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    @ObservedObject var scene: SceneModel
     @Environment(\.fit) private var fit
+
+    init(model: AppModel, prompter: PrompterModel) {
+        self.model = model
+        self.prompter = prompter
+        scene = model.scene
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.over != nil {
-                small("Cancel", "Esc", "xmark", help: "Record over") { model.cancelOver() }.disabled(model.placing)
-            } else if model.isTaking, !model.inPodcast {
-                HStack(spacing: 8) {
-                    small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
-                    small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
+            if scene.choices.isEmpty { extras } else {
+                // On one line with the small buttons, so the picture keeps its size when recording starts.
+                HStack(spacing: 12) {
+                    extras.fixedSize()
+                    LiveLayoutRow(scene: scene).frame(maxWidth: .infinity)
                 }
             }
             if model.inPodcast { studio } else {
@@ -519,12 +459,30 @@ struct ControlBar: View {
             .onHover { model.clock.aiming = $0 }
     }
 
+    @ViewBuilder private var extras: some View {
+        if model.over != nil {
+            small(model.over?.kind == .more && !model.isTaking ? "Go to Cut" : "Cancel", "Esc", model.over?.kind == .more && !model.isTaking ? "scissors" : "xmark",
+                  help: model.over?.kind == .more ? "Continue recording" : "Record over") { model.cancelOver() }.disabled(model.placing || model.state == .finishing)
+        } else if model.canRecoverTake {
+            HStack(spacing: 8) {
+                small("Go to Cut", "", "scissors", help: "If something goes wrong") { model.recoverTake(continueRecording: false) }
+                small("New Recording", "", "record.circle", help: "Record") { model.recordNew() }
+            }
+        } else if model.isTaking, !model.inPodcast {
+            // The Studio has these in More.
+            HStack(spacing: 8) {
+                small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
+                small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
+            }
+        }
+    }
+
     private func small(_ title: String, _ key: String, _ icon: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
                 Text(title)
-                KeyCap(key)
+                if !key.isEmpty { KeyCap(key) }
             }
         }
         .buttonStyle(.pill).focusable(false).howTo(help)
@@ -535,9 +493,12 @@ struct ControlBar: View {
         if model.isTaking {
             ControlButton("Stop", "Cmd .", "stop.fill", help: "Stop", tint: .red, filled: true) { model.stop() }
         } else {
-            ControlButton(model.state == .finishing || model.placing ? "Saving" : model.warming ? "Starting" : "Record", "R", "record.circle", help: "Record",
+            let continuing = model.over?.kind == .more || model.canRecoverTake
+            ControlButton(model.state == .finishing || model.placing ? "Saving" : model.warming || model.startingContinuation || model.count != nil ? "Starting" : continuing ? "Continue Recording" : "Record",
+                          "R", "record.circle", help: model.canRecoverTake ? "If something goes wrong" : continuing ? "Continue recording" : "Record",
                           tint: .red, filled: true) { model.record() }
-            .disabled(!model.prepared || model.placing)
+            .frame(minWidth: continuing ? 152 * fit : 0)
+            .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil)
         }
         if model.pausedHere {
             // Recording again and playing back are two buttons, never one.
@@ -565,17 +526,8 @@ struct ControlBar: View {
     }
 
     @ViewBuilder private var script: some View {
-        ControlButton("Back line", "B", "backward.end.fill", help: "Back line") { model.back() }
-            .disabled(prompter.script == nil)
-            .settings(.back, model.markSettings)
-        ControlButton(layoutName, "T", "text.alignleft", help: "Script: side, box, off") { model.nextLayout() }
-    }
-
-    private var layoutName: String {
-        switch prompter.layout {
-        case .side: return "Script: side"
-        case .overlay: return "Script: box"
-        case .hidden: return "Script: off"
+        if prompter.layout == .hidden || (prompter.layout == .overlay && prompter.script == nil) {
+            ControlButton("Script", "T", "text.alignleft", help: "Script: side, box, off") { model.setScriptLayout(.side) }
         }
     }
 }

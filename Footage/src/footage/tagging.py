@@ -18,6 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import ai, notes, sections
+from .activity import activity
 from .config import Config
 
 ISOLATED = [
@@ -191,7 +192,16 @@ def describe_clip(
 
 def describer(cfg: Config) -> Callable[[dict, str, Path | None], dict | None]:
     """describe_clip, as the settings are when each clip's turn comes."""
-    return lambda man, text, sheet: describe_clip(man, text, sheet, told=ai.load(cfg))
+
+    def describe(man, text, sheet):
+        told = ai.load(cfg)
+        with activity(cfg, "Footage description", man["name"], told.model) as job:
+            result = describe_clip(man, text, sheet, told=told)
+            if result:
+                job["result"] = "Description ready"
+            return result
+
+    return describe
 
 
 def sort_into_sections(
@@ -235,7 +245,16 @@ def backfill(
     sections. resort=True re-sorts every clip, for after the section list changes.
     rows come from libview.catalog."""
     describe = describe or describer(cfg)
-    sort = sort or (lambda batch: sort_into_sections(batch, model=ai.load(cfg).model))
+
+    def classify(batch):
+        model = ai.load(cfg).model
+        with activity(cfg, "Footage sections", f"{len(batch)} clips", model) as job:
+            result = sort_into_sections(batch, model=model)
+            if result:
+                job["result"] = f"{len(result)} clips sorted"
+            return result
+
+    sort = sort or classify
     fresh: set[str] = set()
     for r in rows:
         r["heard"] = r.get("has_transcript", True)

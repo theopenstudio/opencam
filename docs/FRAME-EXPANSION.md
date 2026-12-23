@@ -2,7 +2,7 @@
 
 **Frame expansion** widens the take's picture: AI paints a bigger scene around the camera's frame, so a take filmed in a corner looks like it was filmed in a full studio. Only the area around the frame is new; the real video is never redrawn, and the recording file is never changed.
 
-**Names.** The feature is Frame expansion. One picture it makes, saved on this Mac, is an *expansion*. The fixed set every expansion shows (the desk, laptop, mug, poster, plant and bookcase) is the *standard room*. In the app it is **Frame: expanded** in the Frame menu, the **Expansion** tab and the **Expand the Frame** button. The code and the files on disk still say Room, from before the feature was renamed: `Room`, `Rooms`, `RoomCanvas`, `RoomMaker`, `RoomPanel`, the folder `~/Library/Application Support/Free the Cam/Rooms/` (room feedback now lives in `Training/frame-expansion/`), and `timeline.room` in a take. Those names stay, so saved expansions and takes keep working.
+**Names.** The feature is Frame expansion. One picture it makes, saved on this Mac, is an *expansion*. The *standard room* is a style reference. The camera frame determines what fits. In the app it is **Frame: expanded** in the Frame menu, the **Expansion** tab and the **Expand the Frame** button. The code and the files on disk still say Room, from before the feature was renamed: `Room`, `Rooms`, `RoomCanvas`, `RoomMaker`, `RoomPanel`, the folder `~/Library/Application Support/Free the Cam/Rooms/` (room feedback now lives in `Training/frame-expansion/`), and `timeline.room` in a take. Those names stay, so saved expansions and takes keep working.
 
 This page is how it works and where everything is, for whoever changes it next. Two other pages go with it:
 
@@ -31,16 +31,17 @@ Everything KIE is told is in **`Sources/Assist/KIE.swift`**. It is plain Swift s
 
 | Piece | What it says |
 |---|---|
-| `KIE.guide` | The rules every expansion is made by: the three images and the fixed set, then sections The photo, Its edges, The camera, The desk, Finish. Each line is there because an expansion came back wrong without it. |
-| `KIE.reference` | How to use the second image, the standard room: what is on the desk and where (laptop left front, notebook and mug right), nothing else on the desk. |
-| `KIE.microphone` | How to use the third image, the mic sheet: how the mic is finished below the frame (short body, swing mount, thin rod a fifth of the body's width, one thin cable, no boom arm, same blur as the photo). |
-| `KIE.defaultRoom` | The scene when he gives no description: the standard room as it is (poster, plant, bookcase, floor, ceiling), with his own walls carried on in the gray middle. |
-| `KIE.ownRoom` | Added after a description he wrote: keep only the desk and what is on it from the reference. |
-| `KIE.words(_ wish:)` | Builds the full prompt: `guide` + "The reference room" + `reference` + "The microphone" + `microphone` + "The room" + (`defaultRoom`, or his words + `ownRoom`). |
+| `KIE.guide` / `guideTall` | Identify the person and infer scale and perspective from the real photo. Preserve the frame, carry its edges and light onward, and follow the brown desk guide. |
+| `KIE.microphone` | Follow the crossing point and foreground scale of a visible mic. Image 3 guides only the parts that fit. The stand can stay out of view. |
+| `KIE.reference` | Image 2 suggests style. Keep props at plausible sizes. Close, crop or omit the laptop if there is little space. |
+| `KIE.defaultRoom` / `defaultRoomTall` | Continue the actual room. Wide shots can borrow decor where it fits. Vertical shots stay narrow. |
+| `KIE.ownRoom` | A description replaces default decor suggestions while the camera and mic rules still apply. |
+| `KIE.roomDescription(_:)` | Empty means the current default. Exact old built-in descriptions saved in `room.json` count as empty on regeneration. Preserve custom descriptions. |
+| `KIE.words(_:tall:)` | Assemble guide, microphone, reference and room description for the chosen shape. |
 
 Also in that file: `KIE.ImageModel`, the models a room can be made with, picked under the `roomModel` setting (`gpt-image-2-6/sunburst-image-to-image`, the default and `KIE.model`, with `input_urls`, 16:9, 4K, high quality, PNG, and a mask that is clear where it paints; or `nano-banana-3`, with `image_input`, aspect ratio auto as a mask needs, 4K, PNG, and a mask that is white where it paints, `RoomCanvas.mask(white:)`); each room saves the model it was made with, and the names of the two reference pictures, `KIE.sheet = "room"` and `KIE.mic = "mic"`.
 
-**He can override it in the app.** Expansion tab, Options, Prompt shows the full text and can be edited. An edited prompt is sent as it is, in place of `KIE.words(...)`, and the description field is ignored. It is kept in `UserDefaults` under `roomPrompt` (`RoomJob.promptKey` in `Sources/App/Editor/RoomPanel.swift`). Reset clears it. If he has an override, changes you make in `KIE.swift` do not reach him until he presses Reset.
+**He can override it in the app.** Settings, AI, Frame expansion shows the full text and lets you edit it. An edited prompt is sent as it is, in place of `KIE.words(...)`, and the description field is ignored. It is kept in `UserDefaults` under `roomPrompt` (`RoomJob.promptKey` in `Sources/App/Editor/RoomPanel.swift`). Reset clears it. If he has an override, changes you make in `KIE.swift` do not reach him until he presses Reset.
 
 **To change the prompt:**
 
@@ -57,8 +58,8 @@ Four pictures and one prompt, for each expansion. Both KIE jobs share them, uplo
 |---|---|---|---|
 | 1 | **Canvas**, JPEG, 3840 x 2160 | `RoomCanvas.canvas` | The frame at `RoomCanvas.place`: its height is 0.5, 0.6 or 0.7 of the canvas (Small, Medium, Large, `RoomSize`), centered, its top 17% down. Flat mid gray (128) around it, and the desk's top as a flat dark brown shape (`RoomCanvas.deskShape`) under it. The brown tells KIE where the desk's far edge goes. |
 | 2 | **Mask**, PNG, same size | `RoomCanvas.mask` | Solid black exactly over the frame (kept), clear everywhere else (painted). |
-| 3 | **Standard room**, `Resources/Room/room.jpg` | A file in the repo | His favorite first room: walnut desk, Cut The Edge MacBook left, notebook and black Cut The Edge mug right, poster, plant, bookcase with a statue. Its middle is flat gray, so the walls around him are his own, carried on from the frame. |
-| 4 | **Mic sheet**, `Resources/Room/mic.jpg` | A file in the repo | His mic, whole, on its slim stand, made from the mic in his own takes as his camera sees it. Without it KIE made up long tubes, thick stands and hose-like cables. |
+| 3 | **Standard room**, `Resources/Room/room.jpg` | A file in the repo | His favorite first room: walnut desk, Cut The Edge MacBook left, notebook and black Cut The Edge mug right, poster, plant, bookcase with a statue. The gray opening is ignored. It gives no placement or scale information. |
+| 4 | **Mic sheet**, `Resources/Room/mic.jpg` | A file in the repo | His mic, whole, on its slim stand, made from the mic in his own takes as his camera sees it. It gives the design of visible hardware only. Do not force the whole assembly into the picture. |
 
 The frame in the canvas is the copy with the take's blurs drawn on it (`EditorModel.roomFrame()`, which uses `RoomCanvas.inCamera` and `RoomCanvas.withBlurs`), so anything he blurred never leaves the Mac. The saved expansion keeps the real frame.
 

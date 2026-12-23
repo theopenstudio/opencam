@@ -1,45 +1,6 @@
 import Interop
 import SwiftUI
 
-/// At the bottom of the sidebar: the library drive, and whether everything still plays. A click shows every drive and card.
-struct DriveBox: View {
-    let model: AppModel
-    @ObservedObject var library: LibraryModel
-    /// Only an icon.
-    var small = false
-
-    var body: some View {
-        if let line = library.driveLine {
-            Button {
-                if model.room.place == nil || model.edit != nil { model.go(.all) }
-                if library.shown != nil { library.showsDrives = true }
-            } label: {
-                if small { icon(line.isIn) } else { words(line) }
-            }
-            .buttonStyle(.plain).focusable(false).howTo("Drives and cards", "\(line.name): \(line.text)")
-            .accessibilityLabel("\(line.name). \(line.text)")
-        }
-    }
-
-    private func icon(_ isIn: Bool) -> some View {
-        Image(systemName: "externaldrive").font(.system(size: 15)).frame(width: 40, height: 36)
-            .overlay(alignment: .topTrailing) { Circle().fill(isIn ? Kit.green : Kit.amber).frame(width: 8, height: 8).padding(6) }
-            .contentShape(Rectangle())
-    }
-
-    private func words(_ line: LibraryModel.DriveLine) -> some View {
-        HStack(alignment: .top, spacing: 9) {
-            Circle().fill(line.isIn ? Kit.green : Kit.amber).frame(width: 8, height: 8).padding(.top, 5)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(line.name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
-                Text(line.text).font(.system(size: 11.5)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(10).plate(Kit.Corner.card).contentShape(Rectangle())
-    }
-}
-
 /// The archives and the drives that are out, each on a line of its own, apart from the clips. An archive opens with a click. One that isn't plugged in does nothing.
 struct ApartDrives: View {
     @ObservedObject var library: LibraryModel

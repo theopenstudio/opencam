@@ -123,7 +123,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             if let ratio = plan.shapeRatio(at: now), let c = camera { camera = Self.unstretched(c, to: ratio) }
             let cube = plan.cube(at: now)
             // Background, and camera 2, are drawn as without a room, at the frame's size.
-            let room = plan.room.flatMap { look in !scene.takesRoom || plan.secondCamera(at: now) ? nil : gradedRoom(look, cube) }
+            let room = plan.room.flatMap { look in !scene.takesRoom(tall: size.height > size.width) || plan.secondCamera(at: now) ? nil : gradedRoom(look, cube) }
             var others: [CardSource: CIImage] = [:]
             for card in plan.cards where scene.arrangement != nil && scene.shows(card.source) {
                 guard let frame = image(card.track) else { continue }
@@ -196,7 +196,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     static func frame(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?, cube: Data?, blurs: [Blur], at recorded: Double, room: GradedRoom?,
                       others: [CardSource: CIImage] = [:], flipped: Bool = false) -> CIImage {
         let camera = camera.map { c in cube.map { GradeTools.apply(cube: $0, to: c) } ?? c }
-        if let room, scene.takesRoom {
+        if let room, scene.takesRoom(tall: size.height > size.width) {
             let inner = camera.map { c in
                 var picture = draw(scene, size: c.extent.size, camera: c, screen: screen)
                 // A vertical expansion takes the middle of the picture, cut in from its sides; its blurs are fractions of that part.
@@ -226,8 +226,12 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         let place = scene.place(in: size, camera: camera.extent.size, screen: screen?.extent.size)
         if let screen, let r = place.screen {
             let over = scene.mode == .overlay
-            let cam = fit(camera, place.camera, size: size, round: over ? 0 : place.radius)
-            let scr = fit(cropped(screen, scene), r, size: size, round: over ? place.radius : 0, sharp: true)
+            func clipped(_ image: CIImage, to panel: CGRect?) -> CIImage {
+                guard let panel else { return image }
+                return image.cropped(to: CGRect(x: panel.minX, y: size.height - panel.maxY, width: panel.width, height: panel.height))
+            }
+            let cam = clipped(fit(camera, place.camera, size: size, round: over ? 0 : place.radius), to: place.cameraClip)
+            let scr = clipped(fit(cropped(screen, scene), r, size: size, round: over ? place.radius : 0, sharp: true), to: place.screenClip)
             out = (over ? scr : cam).composited(over: (over ? cam : scr).composited(over: out))
         } else {
             out = fit(camera, place.camera, size: size, round: 0).composited(over: out)

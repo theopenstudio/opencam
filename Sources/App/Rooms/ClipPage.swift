@@ -41,11 +41,13 @@ struct ClipPage: View {
     private var picture: some View {
         ZStack {
             Color.black
-            if player.file != nil {
+            if player.loading {
+                ProgressView().controlSize(.large)
+            } else if player.file != nil {
                 PlayerView(player: player.player)
             } else {
                 Thumb(url: clip.picture, size: 1200, fill: false).opacity(0.5)
-                Text(clip.drive.map { "Plug in \($0) to play this clip. It has no preview on this Mac yet." } ?? "This clip can't be played.")
+                Text(player.problem ?? clip.drive.map { "Plug in \($0) to play this clip. It has no preview on this Mac yet." } ?? "This clip can't be played.")
                     .font(.kit(.row)).multilineTextAlignment(.center).padding(14)
                     .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: Kit.Corner.tile)).padding(20)
             }

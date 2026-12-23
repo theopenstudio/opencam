@@ -74,6 +74,12 @@ package enum Arrangement: String, Codable, CaseIterable, Hashable {
     case stage
     /// The screen big on one side, the people in a column beside it. In a vertical frame, the people are in a row under it.
     case beside
+    /// Beside each other from edge to edge, the screen on two thirds. New in 1.99.19, like the two after it.
+    case wider
+    /// The screen fills the picture, the people are in small circles in a bottom corner.
+    case round
+    /// The screen a little smaller, the people upright over its edge.
+    case edge
 
     package var label: String {
         switch self {
@@ -83,6 +89,9 @@ package enum Arrangement: String, Codable, CaseIterable, Hashable {
         case .speaker: "Speaker"
         case .stage: "Screen stage"
         case .beside: "Screen beside"
+        case .wider: "Side by side, screen wider"
+        case .round: "Round in the corner"
+        case .edge: "On the edge"
         }
     }
 }
@@ -118,8 +127,8 @@ extension SceneLayout {
 
     /// Only the first camera, filling the picture.
     package var isJustMe: Bool { arrangement == nil && mode == .camera }
-    /// A room goes around the first camera. With a screen behind it, or with cards, there is none.
-    package var takesRoom: Bool { arrangement == nil && mode != .background }
+    /// A room goes around the first camera. With a screen behind it, with the two on top of each other in a vertical frame (`tall`), or with cards, there is none.
+    package func takesRoom(tall: Bool) -> Bool { arrangement == nil && mode != .background && !(tall && stack != nil && mode != .camera) }
 
     /// What makes two layouts the same kind: moving or cropping one doesn't change it.
     package struct Look: Hashable {
@@ -137,13 +146,22 @@ extension SceneLayout {
 
     package func shows(_ source: CardSource) -> Bool { shownCards.contains(source) }
 
-    /// In plain words, for the editor's Layout row.
-    package var label: String {
-        if let arrangement { return arrangement == .solo ? "Only \(Self.name(shownCards.first ?? .me).lowercased())" : arrangement.label }
+    /// In plain words, for the editor's row and the pictures of layouts. `tall`: the frame is, where the two can be on top of each other.
+    package func label(tall: Bool = false) -> String {
+        let shown = shownCards, justUs = shown.count == 2 && shown.contains(.me) && shown.contains(where: \.isScreen)
+        switch arrangement {
+        case .solo?: return "Only \(Self.name(shown.first ?? .me).lowercased())"
+        case .beside? where justUs: return "Screen beside me"
+        case .round? where justUs: return "Round me in the corner"
+        case .edge? where justUs: return "Me on the edge"
+        case let one?: return one.label
+        case nil: break
+        }
+        let stacked = tall && stack != nil
         switch mode {
         case .camera: return "Just me"
-        case .overlay: return "Screen over me"
-        case .background: return "Me over screen"
+        case .overlay: return stacked ? "Screen above me" : "Screen over me"
+        case .background: return stacked ? "Me above screen" : "Me over screen"
         }
     }
 
@@ -166,6 +184,7 @@ extension SceneLayout {
         new.screenSide = nil
         new.mode = mode
         new.box = Self.box(for: mode, shape)
+        if mode != .camera, shape == .tall, stack == nil { new.stack = .init() }
         if mode != .background { new.fill = nil }
         return new
     }
@@ -180,7 +199,7 @@ extension SceneLayout {
         case .solo: on = [main ?? .me]
         case .side, .stack: on = [.me, main.flatMap { $0 == .me ? nil : $0 } ?? Self.partner(order)]
         case .speaker: on = [main ?? .me]; on += order.filter { $0 != on[0] }
-        case .stage, .beside: on = order
+        case .stage, .beside, .wider, .round, .edge: on = order
         }
         if on == [.me] { return inMode(.camera, shape) }
         return with(arrangement, on, off: order.filter { !on.contains($0) }, shape)
@@ -213,8 +232,17 @@ extension SceneLayout {
         case .solo, .speaker: return nil
         case .side: return (screenSide ?? .last, false)
         case .stack, .stage: return (screenSide ?? .last, true)
-        case .beside: return (screenSide ?? .first, tall)
+        case .beside, .wider, .edge: return (screenSide ?? .first, tall)
+        case .round: return (screenSide ?? .first, false)
         }
+    }
+
+    /// The same layout with the screen at its other end. nil: it has no ends. `tall`: the frame is.
+    package func swapped(tall: Bool) -> SceneLayout? {
+        guard let at = screenPlace(tall: tall) else { return nil }
+        var new = self
+        new.screenSide = at.side == .first ? .last : .first
+        return new
     }
 
     /// Where the face is in a card's picture.
@@ -228,6 +256,7 @@ extension SceneLayout {
     private func with(_ arrangement: Arrangement, _ on: [CardSource], off: [CardSource], _ shape: FrameShape) -> SceneLayout {
         var new = self
         new.arrangement = arrangement
+        new.stack = nil
         let faces = Dictionary((cards ?? []).compactMap { c in c.face.map { (c.source, $0) } }) { $1 }
         new.cards = on.map { Card($0, face: faces[$0]) } + off.map { Card($0, hidden: true, face: faces[$0]) }
         // What a version from before cards shows.
@@ -335,9 +364,10 @@ extension SceneLayout {
                 let w = (W - gap * (n + 1)) / n
                 each = CGSize(width: w, height: min(H - s.height - gap * 3, w * 1.4))
             } else {
-                let w = W * 0.26
+                // One person has the shape of a camera's picture. More are cut closer, so each is bigger.
+                let w = W * (n == 1 ? 0.3 : 0.26)
                 s = fit(CGSize(width: W - w - gap * 3, height: H - gap * 2))
-                each = CGSize(width: w, height: min((H - gap * (n + 1)) / n, w * 1.2))
+                each = CGSize(width: w, height: min((H - gap * (n + 1)) / n, w * (n == 1 ? 9 / 16 : 1.2)))
             }
             // The two together in the middle of the frame, each in the middle of the other.
             let long = tall ? s.height + gap + each.height : s.width + gap + each.width, from = ((tall ? H : W) - long) / 2
@@ -352,10 +382,50 @@ extension SceneLayout {
                 at += step
             }
             return out
+        case .wider:
+            let people = there.filter { !$0.source.isScreen }
+            guard let screen = there.first(where: \.source.isScreen), !people.isEmpty else { return row(!tall) }
+            // A screen is wide, so in a vertical frame it needs less than half to show whole.
+            let long = tall ? H : W, part = long * (tall ? 0.4 : 2 / 3), rest = long - part, n = CGFloat(people.count), after = screenSide == .last
+            let from = after ? rest : 0, others = after ? 0 : part
+            return [put(screen, tall ? CGRect(x: 0, y: from, width: W, height: part) : CGRect(x: from, y: 0, width: part, height: H))] + people.enumerated().map { i, card in
+                let i = CGFloat(i)
+                return put(card, tall ? CGRect(x: W / n * i, y: others, width: W / n, height: rest) : CGRect(x: others, y: H / n * i, width: rest, height: H / n))
+            }
+        case .round:
+            let people = there.filter { !$0.source.isScreen }
+            guard let screen = there.first(where: \.source.isScreen), !people.isEmpty else { return row(!tall) }
+            let back = put(screen, whole, padded: false), n = CGFloat(people.count), edge = gap * 1.5
+            let d = min(least * (tall ? 0.4 : 0.3), (W - edge * (n + 1)) / n)
+            // In a vertical frame a whole screen is a band in the middle: the circle hangs on its corner, not far under it.
+            let y = tall ? min(H - edge - d, back.box.maxY - d * 0.3) : H - edge - d
+            return [back] + people.enumerated().map { i, card in
+                let from = edge + (d + edge) * CGFloat(i)
+                return put(card, CGRect(x: screenSide == .last ? from : W - from - d, y: y, width: d, height: d), radius: d / 2)
+            }
+        case .edge:
+            let people = there.filter { !$0.source.isScreen }
+            guard let screen = there.first(where: \.source.isScreen), !people.isEmpty else { return row(!tall) }
+            let n = CGFloat(people.count), after = screenSide == .last
+            // Upright, three to four. Sixty hundredths of it is past the screen's edge.
+            let h = min(tall ? H * 0.34 : H * 0.54, tall ? .infinity : (H - gap * (n + 1)) / n), w = min(h * 0.75, tall ? (W - gap * (n + 1)) / n : .infinity), past = (tall ? h : w) * 0.6
+            let room = CGSize(width: W - gap * 2 - (tall ? 0 : past), height: H - gap * 2 - (tall ? past : 0))
+            let k = min(room.width / screen.size.width, room.height / screen.size.height)
+            let s = fill == true ? room : CGSize(width: screen.size.width * k, height: screen.size.height * k)
+            let from = ((tall ? H : W) - (tall ? s.height : s.width) - past) / 2, screenAt = after ? from + past : from
+            let cardAt = after ? from : screenAt + (tall ? s.height : s.width) + past - (tall ? h : w)
+            let r = tall ? CGRect(x: (W - s.width) / 2, y: screenAt, width: s.width, height: s.height) : CGRect(x: screenAt, y: (H - s.height) / 2, width: s.width, height: s.height)
+            var out = [put(screen, r, radius: least * 0.015, padded: false)]
+            var at = ((tall ? W : H) - ((tall ? w : h) + gap) * n + gap) / 2
+            for card in people {
+                out.append(put(card, CGRect(x: tall ? at : cardAt, y: tall ? cardAt : at, width: w, height: h), radius: w * 0.08))
+                at += (tall ? w : h) + gap
+            }
+            return out
         }
     }
 
-    /// `size` grown until it covers `box`, from the middle, moved only as far as the face needs. The first camera's zoom counts too.
+    /// `size` grown until it covers `box`, from the middle, moved only as far as the face needs. In a narrow place the face is in the middle. The first camera's zoom counts too.
     private func covering(_ source: CardSource, _ size: CGSize, _ box: CGRect, mirrored: Bool) -> CGRect {
         var k = max(box.width / size.width, box.height / size.height)
         let zoomed = source == .me && isZoomed
@@ -365,9 +435,10 @@ extension SceneLayout {
         var x = -spareX * (1 + px) / 2, y = -spareY * (1 + py) / 2
         if !zoomed, var face = cards?.first(where: { $0.source == source })?.face {
             if mirrored { face.origin.x = 1 - face.maxX }
+            let narrow = arrangement == .wider || arrangement == .round || arrangement == .edge
             func shift(_ at: CGFloat, _ from: CGFloat, _ to: CGFloat, _ length: CGFloat, _ spare: CGFloat) -> CGFloat {
-                // Wider than the place: its middle.
-                let new = to - from > length ? length / 2 - (from + to) / 2 : at + from < 0 ? -from : at + to > length ? length - to : at
+                // Wider than the place, or a place so narrow that next to its edge looks cut off: its middle.
+                let new = to - from > length || narrow ? length / 2 - (from + to) / 2 : at + from < 0 ? -from : at + to > length ? length - to : at
                 return min(0, max(-spare, new))
             }
             x = shift(x, face.minX * w, face.maxX * w, box.width, spareX)

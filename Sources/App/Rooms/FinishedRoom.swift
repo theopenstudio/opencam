@@ -6,15 +6,11 @@ struct FinishedRoom: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: LibraryModel
 
-    private var rows: [FinishedVideo] {
-        let words = library.query.lowercased().split(separator: " ")
-        return words.isEmpty ? library.finished : library.finished.filter { v in words.allSatisfy { "\(v.title) \(v.take.title) \(v.export.label)".lowercased().contains($0) } }
-    }
-
     var body: some View {
-        let rows = rows
+        let rows = library.visibleFinished
         VStack(alignment: .leading, spacing: Kit.Space.m) {
             LibraryHeader(library: library, place: .finished, caption: "\(rows.count) video\(rows.count == 1 ? "" : "s")") { EmptyView() }
+            WorkflowTabs(scope: $library.finishedWorkflow, finishedOnly: true)
             LibraryNotes(library: library)
             if rows.isEmpty { LibraryEmpty(library: library, place: .finished) } else {
                 ScrollView {
@@ -46,6 +42,7 @@ private struct FinishedCard: View {
             }
             .buttonStyle(.plain).focusable(false).accessibilityLabel("Play \(video.title)")
             Text(video.title).font(.system(size: 12.5, weight: .medium)).lineLimit(2).padding(.top, 3)
+            Text(video.take.stage == .done ? "Take posted" : "Edited").font(.kit(.small)).foregroundStyle(.quiet)
             Text("\(video.export.label.components(separatedBy: " - ")[0]), \(ExportsMenu.when(video.export.date))").font(.system(size: 11.5)).foregroundStyle(.quiet).lineLimit(1)
             Flow(spacing: 6, line: 6) { buttons(short: true) }.padding(.top, 3)
         }
@@ -60,6 +57,12 @@ private struct FinishedCard: View {
         if let caption = video.export.caption {
             let copy = Button("Copy Caption") { Self.copy(caption, library) }
             if short { copy.buttonStyle(.pill) } else { copy }
+        }
+        if video.take.stage == .done {
+            if !short { Button("Move Take Back to Current") { model.setPosted(false, for: [video.take]) } }
+        } else {
+            let posted = Button("Mark Take as Posted") { model.setPosted(true, for: [video.take]) }
+            if short { posted.buttonStyle(.pill) } else { posted }
         }
         let find = Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([video.video]) }
         if short { find.buttonStyle(.pill) } else { find }

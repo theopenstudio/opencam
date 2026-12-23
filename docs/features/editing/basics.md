@@ -18,7 +18,7 @@ Play a take, cut it, undo.
 2. Press `I` where a cut starts and `O` where it ends. Press `S` to split, then click a side and press `Delete`.
 3. Drag a red edge to adjust a cut. To keep the part after all, click Don't cut.
 4. Press `M` to silence the voice and keep the picture.
-5. `Cmd+Z` undoes, `Shift+Cmd+Z` does it again. Zoom with `Cmd++` and `Cmd+-`.
+5. `Cmd+Z` undoes, `Shift+Cmd+Z` does it again. Zoom with `Cmd++` and `Cmd+-`. Drag the white frame in the overview to move along a long take. Zoom all the way out and drag there to move the playhead.
 
 ## Decisions
 
@@ -27,6 +27,7 @@ Play a take, cut it, undo.
 | 2026-12-06 | Undo forgot everything on quitting, and did not cover recordings. | A history saved with each take, 10 steps or as many as you set. |
 | 2026-12-07 | It was not clear what could be dragged. | Edges light up. |
 | 2026-12-08 | The top bar had Continue recording, which the + at the end of the timeline does, and Blur, which is a tool. Zoomed in, it was slow to get far. | Continue recording left the top bar, Blur is Masking at the bottom, and Send to Footage is at the far right. An overview strip, and `Cmd` scroll to zoom. Clean, beside the timeline, is Remove noise. |
+| 2026-12-17 | Scrolling and playback repeatedly rebuilt the same timeline and measured the whole waveform. | Reuse the timeline layout until the edit, media or cut visibility changes. Keep the waveform height with its peaks. |
 
 ## Code
 

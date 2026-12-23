@@ -53,6 +53,7 @@ struct TakesList: View {
                     .howTo("Project menu").accessibilityLabel("More for this project")
             }
             ProjectFolders(model: model, library: library, newProject: { ask(.newProject, "") }, rename: { ask(.renameProject($0), $0) })
+            WorkflowTabs(scope: Binding(get: { library.workflow }, set: { model.pickNone(); library.workflow = $0 }))
             if !model.pickedTakes.isEmpty { pickedBar }
         }
         .disabled(model.state != .idle)
@@ -77,8 +78,8 @@ struct TakesList: View {
     private var empty: some View {
         VStack(spacing: 12) {
             Image(systemName: "film.stack").font(.system(size: 34, weight: .light)).foregroundStyle(.quiet)
-            Text(library.all ? "No takes yet" : "No takes in \(library.shownName) yet").font(.system(size: 22, weight: .light))
-            Text("Record one and it shows up here, ready to cut. Or drag a video in.").font(.kit(.body)).foregroundStyle(.quiet)
+            Text(library.projectTakes.isEmpty ? (library.all ? "No takes yet" : "No takes in \(library.shownName) yet") : "No \(library.workflow.rawValue.lowercased()) takes").font(.system(size: 22, weight: .light))
+            Text(library.workflow == .done ? "Mark a take as posted to see it here." : "Record one and it shows up here, ready to cut. Or drag a video in.").font(.kit(.body)).foregroundStyle(.quiet)
             HStack(spacing: 8) {
                 Button { model.go(.record) } label: { Label("Go to Record", systemImage: "record.circle") }.buttonStyle(.pill(on: true))
                 PillMenu { ImportMenu(model: model) } face: { Text("Import a video") }.fixedSize()
@@ -153,6 +154,7 @@ struct TakesList: View {
                 .onTapGesture(count: 2) { ask(.rename(take), take.title) }
                 .onTapGesture { click(take) }
             Text(facts(take)).font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(1).help(take.movie.path)
+            if take.stage != .editing { Text(take.stage.rawValue).font(.kit(.small)).foregroundStyle(take.stage == .done ? Kit.green : Kit.quiet) }
             if let problem = model.takeProblems[take.name] {
                 Text(problem).font(.system(size: 11)).foregroundStyle(Kit.amber)
             }
@@ -264,6 +266,8 @@ struct TakesList: View {
             if !take.waiting.isEmpty { Button("Stop Waiting for a Camera File") { model.stopWaiting(take) }.help("Keeps the picture it has.") }
             Divider()
         }
+        TakeProgressMenu(takes: takes) { model.setPosted($0, for: takes) }
+        Divider()
         Button("Reveal in Finder") { model.reveal(takes) }
         Button(many ? "Copy Paths" : "Copy Path") { AppModel.copy(takes.map(\.movie.path).joined(separator: "\n")) }
         if let take = takes.first, !many { ExportsMenu(model: model, take: take); TakeJobsMenu(model: model, jobs: model.jobs, take: take) }
@@ -291,14 +295,14 @@ struct TakesList: View {
         ImportMenu(model: model)
         Divider()
         if library.all { Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([library.root]) } } else { Button("Reveal in Finder") { model.revealProject(name) } }
-        SaveToMenu(model: model, takes: library.shown, title: "Save All Videos To").disabled(library.shown.isEmpty)
+        SaveToMenu(model: model, takes: library.projectTakes, title: "Save All Videos To").disabled(library.projectTakes.isEmpty)
         Menu("Move All Takes to") {
-            Button(TakeLibrary.unsorted) { model.move(library.shown, to: nil) }.disabled(!library.all && name == nil)
-            ForEach(library.projects, id: \.self) { other in Button(other) { model.move(library.shown, to: other) }.disabled(!library.all && other == name) }
+            Button(TakeLibrary.unsorted) { model.move(library.projectTakes, to: nil) }.disabled(!library.all && name == nil)
+            ForEach(library.projects, id: \.self) { other in Button(other) { model.move(library.projectTakes, to: other) }.disabled(!library.all && other == name) }
             Divider()
-            Button("New Project...") { ask(.projectFor(library.shown), "") }
+            Button("New Project...") { ask(.projectFor(library.projectTakes), "") }
         }
-        .disabled(library.shown.isEmpty || library.all)
+        .disabled(library.projectTakes.isEmpty || library.all)
         Divider()
         Button("New Project...") { ask(.newProject, "") }
         if !library.all, let name {

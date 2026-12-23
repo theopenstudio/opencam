@@ -81,23 +81,26 @@ package final class FaceFinder: @unchecked Sendable {
             var have = known(now)
             let wanted = Set(moments.values.joined()).subtracting(have.keys).sorted()
             if !wanted.isEmpty, media.hasPicture, t.pictureOn {
-                let built = try media.build(bare, pieces: pieces, picture: true, voice: false)
-                let maker = AVAssetImageGenerator(asset: built.asset)
-                maker.videoComposition = built.video
-                maker.appliesPreferredTrackTransform = true
-                maker.maximumSize = CGSize(width: 720, height: 720)
-                let near = CMTime(value: 1, timescale: 10)
-                (maker.requestedTimeToleranceBefore, maker.requestedTimeToleranceAfter) = (near, near)
-                let last = max(0, built.asset.duration.seconds - 1 / Double(max(media.fps, 24)))
-                for (n, tick) in wanted.enumerated() {
-                    try Task.checkCancellation()
-                    // A frame that can't be read is as one without a face.
-                    let image = try? await maker.image(at: EditMedia.time(min(Double(tick) / 20, last))).image
-                    let faces = try image.map { i in try autoreleasepool { try look(i) } } ?? []
-                    have[tick] = faces
-                    keep(faces, at: tick, of: now)
-                    progress(Double(n + 1) / Double(wanted.count))
-                }
+                let job = AIActivity("Caption placement", take: media.movie, tool: "Apple Vision")
+                try await job.run {
+                    let built = try media.build(bare, pieces: pieces, picture: true, voice: false)
+                    let maker = AVAssetImageGenerator(asset: built.asset)
+                    maker.videoComposition = built.video
+                    maker.appliesPreferredTrackTransform = true
+                    maker.maximumSize = CGSize(width: 720, height: 720)
+                    let near = CMTime(value: 1, timescale: 10)
+                    (maker.requestedTimeToleranceBefore, maker.requestedTimeToleranceAfter) = (near, near)
+                    let last = max(0, built.asset.duration.seconds - 1 / Double(max(media.fps, 24)))
+                    for (n, tick) in wanted.enumerated() {
+                        try Task.checkCancellation()
+                        // A frame that can't be read is as one without a face.
+                        let image = try? await maker.image(at: EditMedia.time(min(Double(tick) / 20, last))).image
+                        let faces = try image.map { i in try autoreleasepool { try look(i) } } ?? []
+                        have[tick] = faces
+                        keep(faces, at: tick, of: now)
+                        progress(Double(n + 1) / Double(wanted.count))
+                    }
+                } summary: { "\(wanted.count) frames checked" }
             }
             var out: [String: CaptionPlace.Scene] = [:]
             for l in captions {

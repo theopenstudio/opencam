@@ -2,15 +2,19 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.98 (not released)
+## Unreleased
+
+- Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
+
+## 1.100 (not released)
 
 - A new room, Studio, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).
-- In it, two cameras, or you and your screen, can share the picture: Side by Side, Stacked, Speaker (one big, the rest small in the corner), Screen Beside (the screen big, people in a column next to it) and Screen Stage (people on top, the screen below). Click Layout, or right-click a picture. It can change at any time, also while recording.
+- In it, you, your guest, a second camera and your screen can share the picture. The layouts are the ones Record has, in the same row of small pictures above the recording buttons, for whoever is there. It can change at any time, also while recording.
 - Invite a guest with a link (ARI-503). They join in their browser, with nothing to install. Each of you is recorded on your own computer at full quality, so your camera, your mic, theirs and theirs are four separate files. Theirs comes to this Mac while you talk, and after Stop it goes into the take by itself, lined up with yours. Set up once in Settings, Calls (LiveKit Cloud, and the guest page's site).
 - A People panel beside the picture: invite with a link or share a call's window, you and each guest, how each is recorded, and how much of theirs is here. Script is its other tab. It can be hidden, and then People above the picture says how the call is.
 - A guest can be invited while you record. They are recorded from the moment they join, and pausing and resuming keeps everybody lined up.
-- The layouts that fit who is in the Studio are above the picture, one click each, on keys 1 to 8.
-- Screen menu, while one is shared: change it, Fit or Fill, which side it is on, and Stop Sharing. The side can be changed later in the editor too. Undo takes a Fill change back while recording as well.
+- The number keys follow that row, as in Record. With you, a guest and a screen: 1 Just me, 2 Screen over me, 3 Me over screen, 4 Screen beside, 5 Side by side, 6 Stacked, 7 your guest big, 8 Screen stage, 9 Only screen. D stays Marker.
+- The Screen menu is the same in both rooms: change or remove the screen, its layouts, Swap sides and Fill. In the Studio it also has Record its sound. Undo takes a Fill change back while recording as well.
 - With a guest and a shared screen, the layout starts as Screen Beside, and the screen stays when a guest joins.
 - The Studio's bottom row has what is pressed in the middle of a talk: Stop, Pause, Mute, Marker, Star, Scrap and Undo. The rest keep their keys and are in More. What is held until you stop says so.
 - Record a Zoom, Meet or FaceTime call: share its window in the Studio, and its sound is recorded as your guest's own voice, apart from yours. The two of you are laid out side by side. Record Its Sound on the picture's menu turns it on or off for any app (ARI-711).
@@ -19,12 +23,112 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Guest, under the editor's picture: name, volume, voice off, silence in one part, Remove Noise and Sound, for them only. Remove Guest puts the take back.
 - The transcript says who said what, and no pause is cut while somebody talks. A raw package has each voice as its own file, track and role.
 - Who talks when is saved with the take, for editing later. Nothing uses it yet.
-- Full Screen shows only the one you clicked, and Hide and Show take one away or bring it back.
+- A right-click on a picture also shows only that one, hides it or brings it back.
 - D, or Marker, marks a moment while you record a podcast. It shows on the bar and above the editor's timeline, and is saved in the take.
-- A podcast take has a Layout row in the editor. Click a stretch to pick another layout, drag an end to change when it starts or stops. Each is one Undo step. Other takes keep their Screen row.
+- A podcast take has a Layout row in the editor, with the same layouts. Click a stretch to pick another one, drag an end to change when it starts or stops. Each is one Undo step. Other takes keep their Screen row.
 - A camera cut to fit its place keeps the face in it.
 - A raw package has camera 2 as a track of its own where both show.
 - `swift run Recorder --selftest layouts <folder>` exports every layout in every frame and checks the pixels.
+- A test copy of the app opens beside the real OpenCam. Each app is still open only once, and a test copy no longer picks up what Claude sends to the real one.
+
+## 1.99.19 (2026-12-23)
+
+- Record can show you and your screen side by side (ARI-1001). New layouts: Screen beside me, Side by side, Side by side with the screen wider, Round me in the corner, Me on the edge, and Only screen.
+- While a screen is shared, a row of small pictures of the layouts sits above the recording buttons. One click or its number key switches, also while recording, and Control Option with the number works from other apps. The Screen menu and the right-click menu have the same list.
+- Swap sides puts you on the other side. Fill now also works where the screen is next to you.
+- The Screen row in the editor has all of them, for any take with a screen, also one where you never switched while recording.
+- A layout from a newer version no longer stops a take from opening. It shows the closest older one.
+
+## 1.99.18 (2026-12-23)
+
+- Going from Home to Record no longer leaves the camera and the shared screen blank. Since 1.99.6 Home took the picture back as it closed (ARI-999).
+- Choosing a camera, or Both, on Home opens Record. Don't use camera stays on Home.
+
+## 1.99.17 (2026-12-23)
+
+- Edit, move and delete ideas in the app: three dots on each idea on Home and in Ideas, a right-click, and Delete on its page. The files in the studio folder change with it. A deleted idea goes to the Trash whole, and Put it back returns it.
+
+## 1.99.16 (2026-12-23)
+
+- Only one OpenCam can be open. Opening another copy brings the open one to the front.
+- `scripts/bundle.sh` no longer leaves a second OpenCam in `dist`.
+- Builds with Xcode 27.3: one line in the editor named a take in a way its compiler no longer accepts. Nothing in the app changes.
+
+## 1.99.15 (2026-12-18)
+
+- Current, Editing, Edited and Done workflow views in the Cutting room and All footage, and Current and Done in Finished videos. Mark a take as posted or reopen it from any of these rooms.
+
+## 1.99.14 (2026-12-18)
+
+- The camera preview waits for an explicit camera selection, Both, or Don't use camera. Camera and microphone status controls show the connected devices and offer selection, turning the preview off and microphone mute.
+- Docs: captions have a page of their own, with every control explained by itself and a first lesson for a tour or a tutorial.
+
+## 1.99.13 (2026-12-18)
+
+- Export selected original footage directly from All footage and B-roll into a folder, keeping every recorded part of a continued take.
+
+## 1.99.12 (2026-12-18)
+
+- Clear labeled status controls consolidate AI connections and count configured or explicitly registered external storage. Storage settings lets you register drives.
+- The shared camera preview retries an unavailable idle camera automatically and presents available registered camera choices, including two cameras and no camera. Settings, Cameras manages registrations, and a closed or suspended built-in camera is excluded.
+
+## 1.99.11 (2026-12-18)
+
+- Status icons show immediate high-contrast labels beneath the pointer. Footage and Claude clients share one integration symbol.
+
+## 1.99.10 (2026-12-18)
+
+- Home and Record share the camera preview with a single hover control bar, draggable Picture settings, automatic preview wake and the existing idle sleep. The recording name and Project pill sit above the video; script controls live in its own header, which reaches the top beside the picture. (ARI-777)
+
+## 1.99.9 (2026-12-18)
+
+- All footage puts Label, Location, Camera, Status and Sort in one row beside All. Import sits beside the title and opens the video picker.
+
+## 1.99.8 (2026-12-18)
+
+- Home uses the available height for the camera check and right activity panel, groups device controls with the preview, and puts the date in the top status row.
+
+## 1.99.7 (2026-12-18)
+
+- Home has a central camera and mic check, a prompt along the bottom and recent library clips and activity on the right. Persistent status symbols in the upper right link to network, AI, jobs, integrations and drives.
+
+## 1.99.6 (2026-12-17)
+
+- Faster transcript edits, zooming and scrubbing in the Cutting room, especially on long takes with hundreds of cuts.
+
+## 1.99.4 (2026-12-17)
+
+- Continue Recording and Go to Cut after an interrupted take. The Cutting room timeline + opens the full Recorder with the existing take selected, ready to append when you press Continue Recording. Live marks, splits and paused playback work on the new part.
+
+## 1.99.3 (2026-12-17)
+
+- Vertical screen sharing uses a full-width screen and camera split. Drag the divider to resize the panels, drag either panel across it to swap them, and double-click to reframe the screen or camera inside its panel. Right-click and choose Reset Size to fit again. Option-double-click adds a note while recording in this layout.
+
+## 1.99.2 (2026-12-17)
+
+- Every notification banner has a close button, with optional actions and settings links. The 4K reminder stays dismissed for the same camera and picture size.
+
+## 1.99.1 (2026-12-17)
+
+- The Overlays tab is always there, so you can add captions whenever you want. With no notes, it tells you to add one before asking Claude to make overlays.
+- Jobs includes AI runs across OpenCam and Footage, including Frame expansion. Filter by process, type, tools, skills, take, rating and training stage. Each page lists tool and skill locations and takes Good or Bad feedback with an optional note.
+
+## 1.99 (2026-12-17)
+
+- All footage shows the full recorded length of a take you continued, and plays all its recorded parts in order.
+- Claude app settings backups have unique names, so rapid connection changes keep every backup.
+- Delete an original OpenCam take right from All footage. It asks the same question as the Cutting room, with Put it back and the choice to delete copies in Footage too.
+- Frame expansion now asks the AI to follow your position, scale and perspective. It can close, crop or skip the laptop and show only the part of the mic that fits the shot.
+- Split a caption, and take a word out. Right-click a caption, on the picture, its bar or its chip (or open Split in its panel): Split at Playhead, Split Before a word, or Delete Word. Each part is a caption of its own, and the rest stays. Undo joins them again. Your recording is never changed.
+- Pictures can go over captions. Right-click a picture, B-roll, graphic or caption (or open Order in its panel): Bring Forward, Send Backward, Bring to Front, Send to Back. B-roll, pictures, graphics and captions now share one order, saved as `z` on each layer. Zooms stay under all and a transition over all. The preview and the export use the same order.
+- Layers made before this one are drawn as they were.
+
+## 1.98 (2026-12-17)
+
+- A new caption style, Fun, from the designer page: handwriting (Caveat) in white, and the words that matter in a gold marker (Permanent Marker) (ARI-744).
+- Change the colors of any caption style: one color for most words, one for the words that matter. In the Overlays tab for new captions and Change All, and in a caption's own panel. In Soft pill the second one is the pill's.
+- Reset to Style Colors goes back. Captions that are there already look as they did.
+- For agents: `set_layers` takes `textColor` and `accentColor`.
 
 ## 1.97 (2026-12-17)
 

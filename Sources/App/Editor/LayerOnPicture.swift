@@ -13,7 +13,8 @@ struct LayerOnPicture: View {
             let v = Self.video(edit.frameSize, in: geo.size), t = edit.head.recorded
             if v.width > 1, !edit.original, !edit.playing, edit.blurTool == nil, edit.timeline.pictureOn {
                 ZStack(alignment: .topLeading) {
-                    ForEach((edit.timeline.layers ?? []).filter { $0.isUsable && t >= $0.start && t < $0.end && ($0.kind?.isPlaced == true || $0.kind == .zoom) }, id: \.id) { l in
+                    // The one drawn on top is last, so a click goes to what is seen.
+                    ForEach(edit.timeline.paintOrder(at: t), id: \.id) { l in
                         if l.kind == .zoom { zoom(l, v) } else { placed(l, v) }
                     }
                 }

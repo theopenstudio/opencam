@@ -1,4 +1,5 @@
 import Document
+import Editing
 import SwiftUI
 
 extension Layer.Kind {
@@ -50,9 +51,43 @@ struct LayerMenu: View {
         if edit.timeline.layer(id)?.kind == .caption {
             if edit.captions.count > 1 { Button("Put All Captions Here") { edit.putAllCaptions(where: id) } }
             Menu("Place") { ForEach(CaptionPlace.allCases, id: \.self) { p in Button(p.name) { edit.placeCaption(id, at: p) } } }
+            CaptionCutMenus(edit: edit, id: id)
             Divider()
         }
+        if edit.timeline.layer(id)?.kind?.isPlaced == true { LayerOrderMenu(edit: edit, id: id) }
         Button("Duplicate") { edit.duplicateLayer(id) }
         Button("Delete") { edit.deleteLayer(id) }
+    }
+}
+
+/// Which layer is over which: B-roll, pictures, graphics and captions share the picture, and a caption can be under a picture.
+struct LayerOrderMenu: View {
+    let edit: EditorModel
+    let id: String
+
+    var body: some View {
+        Menu("Order") {
+            ForEach(Restack.allCases, id: \.self) { move in
+                Button(move.title) { edit.restackLayer(id, move) }.disabled(!edit.timeline.canRestack(id, move))
+            }
+        }
+        .help("Pictures, B-roll, graphics and captions lie over each other in this order. Forward and Backward pass the next one that shows at the same time.")
+    }
+}
+
+/// Cutting a caption: in two at a word, or one word out of it. The recording is never touched.
+struct CaptionCutMenus: View {
+    let edit: EditorModel
+    let id: String
+
+    var body: some View {
+        if let l = edit.timeline.layer(id), l.kind == .caption {
+            let words = CaptionSplit.words(l.words ?? "")
+            if edit.canSplitCaptionAtPlayhead(id) { Button("Split at Playhead") { edit.splitCaptionAtPlayhead(id) } }
+            if words.count > 1 {
+                Menu("Split Before") { ForEach(Array(words.enumerated()).dropFirst(), id: \.offset) { item in Button(item.element) { edit.splitCaption(id, before: item.offset) } } }
+                Menu("Delete Word") { ForEach(Array(words.enumerated()), id: \.offset) { item in Button(item.element) { edit.removeCaptionWord(id, word: item.offset) } } }
+            }
+        }
     }
 }

@@ -1,13 +1,14 @@
 import Jobs
 import SwiftUI
 
-/// Everything you asked Claude to make, across projects. A click opens one.
+/// AI feature runs and background work across projects. A click opens one.
 struct JobsRoom: View {
     @ObservedObject var model: AppModel
     @ObservedObject var jobs: JobCenter
     @ObservedObject var library: TakeLibrary
     @ObservedObject var look: JobLook
     @State private var filter = JobRow.Filter()
+    @State private var showingUsage = false
     @State private var open: Set<String> = []
 
     init(model: AppModel) { (self.model, jobs, library, look) = (model, model.jobs, model.library, model.jobs.look) }
@@ -53,15 +54,38 @@ struct JobsRoom: View {
                 if jobs.bytes > 0 { Text("\(JobRow.size(jobs.bytes)) in all").font(.kit(.small)).foregroundStyle(.quiet).help("What the jobs' folders take on the disk. Move a job to the Trash to free its part.") }
             }
             HStack(spacing: 8) {
-                TextField("Search what you asked for", text: $filter.text).kitField("magnifyingglass").accessibilityLabel("Search jobs")
+                TextField("Search jobs, tools and feedback", text: $filter.text).kitField("magnifyingglass").accessibilityLabel("Search jobs")
                 PillMenu {
-                    Button("Any skill") { filter.skill = nil }
-                    ForEach(Set(jobs.all.compactMap(\.job.skill?.name)).sorted(), id: \.self) { s in Button(s) { filter.skill = s } }
-                } face: { Text(filter.skill ?? "Any skill") }.fixedSize()
+                    Button("Any process") { filter.process = nil }
+                    ForEach(Set(jobs.all.map(\.job.process)).sorted(), id: \.self) { s in Button(s) { filter.process = s } }
+                } face: { Text(filter.process ?? "Any process") }.fixedSize()
                 PillMenu {
-                    Button("Any take") { filter.take = nil }
-                    ForEach(takes, id: \.file) { t in Button(t.title) { filter.take = t.file } }
-                } face: { Text(JobRow.short(takes.first { $0.file == filter.take }?.title ?? "Any take", 26)) }.fixedSize()
+                    Button("Tools and skills summary") { showingUsage = true }
+                    Divider()
+                    options("Type", $filter.type, Set(jobs.all.map(\.job.type)).sorted())
+                    options("Tool", $filter.tool, Set(jobs.all.flatMap(\.job.toolsUsed)).sorted())
+                    options("Skill", $filter.skill, Set(jobs.all.flatMap(\.job.skillsUsed)).sorted())
+                    Menu(filter.take == nil ? "Take" : "Take · " + (filter.take ?? "")) {
+                        Button("Any take") { filter.take = nil }
+                        ForEach(takes, id: \.file) { t in Button(t.title) { filter.take = t.file } }
+                    }
+                    options("Latest rating", $filter.rating, ["Good", "Bad", "Unrated"])
+                    Menu(filter.stage?.label ?? "Training") {
+                        Button("Any stage") { filter.stage = nil }
+                        ForEach(JobFeedback.Stage.allCases, id: \.self) { s in Button(s.label) { filter.stage = s } }
+                    }
+                } face: { Label("Filters", systemImage: "line.3.horizontal.decrease") }.fixedSize()
+                .popover(isPresented: $showingUsage) {
+                    JobUsageSummary(jobs: jobs.all.map(\.job).filter { filter.fits($0) && filter.show.has($0.state) })
+                }
+                if filter != JobRow.Filter() {
+                    Button { filter = JobRow.Filter() } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.round).help("Clear all filters and search").accessibilityLabel("Clear all filters and search")
+                }
+            }
+            let selected = filter.selections
+            if !selected.isEmpty {
+                Text(selected.joined(separator: " · ")).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(2)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 7) {
@@ -75,13 +99,20 @@ struct JobsRoom: View {
                 }
                 .padding(1)
             }
-            if let block = jobs.block { BlockNote(block: block) }
+            if let block = jobs.block, jobs.all.isEmpty { BlockNote(block: block) }
         }
         .focusable(false)
         .padding(.horizontal, 20).padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glass()
-        .howTo("Jobs", "What Claude is making for you, and what it made.")
+        .howTo("Jobs", "All AI work, its steps, tools and feedback.")
+    }
+
+    private func options(_ title: String, _ value: Binding<String?>, _ choices: [String]) -> some View {
+        Menu(title + (value.wrappedValue.map { " · " + $0 } ?? "")) {
+            Button("Any") { value.wrappedValue = nil }
+            ForEach(choices, id: \.self) { s in Button(s) { value.wrappedValue = s } }
+        }
     }
 
     private var takes: [(file: String, title: String)] {
@@ -96,7 +127,7 @@ struct JobsRoom: View {
         VStack(spacing: 10) {
             Image(systemName: AppRoom.jobs.icon).font(.system(size: 32, weight: .light)).foregroundStyle(.quiet)
             Text(jobs.all.isEmpty ? "No jobs yet" : "No job fits").font(.system(size: 22, weight: .light))
-            Text(jobs.all.isEmpty ? "When Claude makes something from your takes, you can follow it here." : "Try other words, or pick All.").font(.kit(.body)).foregroundStyle(.quiet)
+            Text(jobs.all.isEmpty ? "AI work appears here as it runs." : "Try other words, or pick All.").font(.kit(.body)).foregroundStyle(.quiet)
         }
         .multilineTextAlignment(.center).padding(32).frame(maxWidth: .infinity).padding(.top, 50)
     }
@@ -105,13 +136,11 @@ struct JobsRoom: View {
 /// Why no job can start, and the way to fix it.
 struct BlockNote: View {
     let block: JobEngine.Block
+    var onDismiss: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "info.circle").foregroundStyle(Kit.amber)
-            Text(block.text).font(.kit(.small)).fixedSize(horizontal: false, vertical: true)
-            AISettingsButton(page: block == .off ? .overlays : .connections) { Text("Open Settings") }.buttonStyle(.pill).controlSize(.small)
-        }
+        NoticeRow(message: block.text, kind: .careful, compact: true, onDismiss: onDismiss,
+                  extra: AISettingsButton(page: block == .off ? .overlays : .connections) { Text("Open Settings") }.controlSize(.small))
     }
 }
 
@@ -133,25 +162,28 @@ private struct JobRowView: View {
             pictures
             VStack(alignment: .leading, spacing: 5) {
                 Text(JobRow.short(JobRow.title(row.jobs[0].job, look.laid[row.jobs[0].id]), 200)).font(.system(size: 15.5, weight: .medium)).lineLimit(2)
+                if !row.isGroup, let rating = job.feedback.first {
+                    Text((rating.good ? "Good" : "Bad") + " · " + rating.stage.label).font(.kit(.small)).foregroundStyle(.quiet)
+                }
                 Text(row.now(look.laid)).font(.system(size: 12.5)).foregroundStyle(.quiet).lineLimit(job.state == .needsYou ? 4 : 2)
                 if let q = job.question, job.state == .needsYou { AnswerButtons(jobs: jobs, id: job.id, question: q).padding(.top, 3) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 6) {
                 if let part = row.progress, fit > 0.8 { ProgressLine(part: part) } else { StatePill(state: job.state) }
-                if !job.outside, job.state == .stopped || job.state == .failed { Button("Continue") { jobs.carryOn(job.id) }.buttonStyle(.pill) }
+                if job.canContinue { Button("Continue") { jobs.carryOn(job.id) }.buttonStyle(.pill) }
             }
             .frame(width: fit > 0.8 ? 210 : nil, alignment: .leading)
             TimelineView(.periodic(from: .now, by: job.state == .working ? 1 : 3600)) { t in
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(JobRow.money(row.dollars)).font(.system(size: 15, weight: .medium))
+                    Text(job.costKnown ? JobRow.money(row.dollars) : "N/A").font(.system(size: 15, weight: .medium))
                     Text(JobRow.time(row.seconds(t.date))).font(.system(size: 12.5)).foregroundStyle(.quiet)
                 }
                 .monospacedDigit().lineLimit(1)
             }
             .frame(width: 84, alignment: .trailing)
-            .help("What Claude's work and the paid tools cost, and how long it worked.")
-            ZStack { if !job.state.isOver { StopButton(job: job, many: row.isGroup) { for f in row.jobs where !f.job.state.isOver { jobs.stop(f.id) } } } else if row.isGroup { Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(.quiet) } }.frame(width: 30)
+            .help("Reported cost and elapsed time. N/A means no cost was reported.")
+            ZStack { if job.canStop { StopButton(job: job, many: row.isGroup) { for f in row.jobs where !f.job.state.isOver { jobs.stop(f.id) } } } else if row.isGroup { Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(.quiet) } }.frame(width: 30)
         }
         .padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 12)
         .background(.white.opacity(over ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -187,5 +219,42 @@ private struct JobRowView: View {
         .frame(width: w, height: h).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Kit.line))
         .accessibilityHidden(true)
+    }
+}
+
+/// How often a tool or skill appeared in the filtered history.
+struct JobUsageSummary: View {
+    let jobs: [Job]
+
+    var body: some View {
+        let counts = JobUsage.counts(jobs)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Tools and skills").font(.kit(.title))
+                Spacer()
+                Text(jobs.count == 1 ? "1 job" : "\(jobs.count) jobs").font(.kit(.body)).foregroundStyle(.secondary)
+            }
+            if counts.isEmpty { Text("No tools or skills logged for these jobs.") }
+            else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 9) {
+                        ForEach([JobUsage.Kind.tool, .skill], id: \.self) { kind in
+                            let items = counts.filter { $0.entry.kind == kind }
+                            if !items.isEmpty { Text(kind == .tool ? "Tools" : "Skills").font(.kit(.label)).foregroundStyle(.secondary) }
+                            ForEach(items, id: \.entry) { row in
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(row.entry.label).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                                    Spacer()
+                                    Text("\(row.count)").monospacedDigit()
+                                }
+                            }
+                        }
+                    }
+                }.frame(height: min(320, 60 + CGFloat(counts.count) * 42))
+            }
+            Text("Each job counts once per entry. Reported entries come from the agent.")
+                .font(.kit(.small)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18).frame(width: 390)
     }
 }

@@ -143,17 +143,8 @@ private struct ScriptProblemLine: View {
 
     var body: some View {
         if let problem = maker.problem, !maker.writingScript, !app.showGenerate {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(problem).foregroundStyle(Kit.warn).fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button("Try Again") { app.generateScript() }
-                    Button("Dismiss") { maker.problem = nil }
-                }
-                .controlSize(.small)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(Color.black.opacity(0.7))
+            NoticeRow(message: problem, kind: .bad, compact: true, onDismiss: { maker.problem = nil },
+                      extra: Button("Try Again") { app.generateScript() }.controlSize(.small))
         }
     }
 }

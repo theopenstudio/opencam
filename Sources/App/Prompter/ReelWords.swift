@@ -42,7 +42,7 @@ enum ReelWords {
     private static func words(of asset: AVAsset, in dir: URL) async throws -> String {
         let wav = dir.appendingPathComponent("words.wav")
         guard try await Importer.sound(of: asset, to: wav) else { throw Trouble("That video has no sound to read.") }
-        let words = try await Transcriber.words(of: wav)
+        let words = try await Transcriber.words(of: wav, process: "Reel transcript")
         return words.map(\.text).joined(separator: " ")
     }
 }

@@ -1,4 +1,5 @@
 import Assist
+import Document
 import Foundation
 
 /// Writes a script from what the person says it is about, and remembers what each one was made from.
@@ -50,6 +51,11 @@ final class ScriptMaker: ObservableObject {
                 ratings: .standard,
                 reader: { (try? routed(.standard, connected: AIConnections.shared.connected, key: ClaudeKey.read)).map { name($0.engine) } ?? "plan" },
                 trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
+        }
+
+        @MainActor func activity(_ process: String, _ title: String) -> AIActivity {
+            let engine = AIEngine(rawValue: reader()) ?? .claude
+            return AIActivity(process, title: title, tool: engine.jobTool, location: engine.location, model: AIRoute.model(.scripts, engine, defaults))
         }
 
         /// Who writes scripts now, with the model picked for them, and how to ask it.
@@ -357,8 +363,11 @@ final class ScriptMaker: ObservableObject {
         var missed: [(ScriptAngle, String, Double)] = []
         await withTaskGroup(of: (ScriptAngle, Result<WrittenScript, Error>).self) { group in
             for angle in ScriptAngle.allCases {
+                let job = source.activity("Generate script", "\(long ? "Opening" : "Script") · \(angle.label) · \(about)")
                 group.addTask {
-                    do { return (angle, .success(try await ScriptWriter.write(ask, angle: angle, stage: stage, run: run))) } catch { return (angle, .failure(error)) }
+                    do { return (angle, .success(try await job.run {
+                        try await ScriptWriter.write(ask, angle: angle, stage: stage, run: run)
+                    } summary: { $0.title })) } catch { return (angle, .failure(error)) }
                 }
             }
             for await (angle, result) in group {
@@ -427,7 +436,9 @@ final class ScriptMaker: ObservableObject {
                 let written: WrittenScript
                 let after: [WrittenScript.Part]
                 do {
-                    written = try await ScriptWriter.write(pending.ask, stage: stage, run: run)
+                    written = try await self.source.activity("Continue script", "Continue script · " + choice.title).run {
+                        try await ScriptWriter.write(pending.ask, stage: stage, run: run)
+                    } summary: { $0.title }
                     after = try Self.afterOpening(written.parts, opening: choice.parts[0])
                 } catch {
                     if error is CancellationError || Task.isCancelled { throw error }
@@ -596,7 +607,9 @@ final class ScriptMaker: ObservableObject {
         await source.ready()
         let run = try source.run()
         let done = try await exclusive("Reading the style...") {
-            let manifest = try await ScriptWriter.manifest(name: name, links: made.links, words: [made.copy ?? ""], run: run)
+            let manifest = try await self.source.activity("Script style", "Save style · " + name).run {
+                try await ScriptWriter.manifest(name: name, links: made.links, words: [made.copy ?? ""], run: run)
+            }
             // Cancelled while Claude wrote: nothing is written. From here to the end there is no wait.
             try Task.checkCancellation()
             _ = try self.styleFolder()
@@ -631,7 +644,9 @@ final class ScriptMaker: ObservableObject {
         await source.ready()
         let run = try source.run()
         let done = try await exclusive("Reading the style...") {
-            let manifest = try await ScriptWriter.manifest(name: name, links: links, words: [made.copy ?? ""], current: current, run: run)
+            let manifest = try await self.source.activity("Script style", "Update style · " + name).run {
+                try await ScriptWriter.manifest(name: name, links: links, words: [made.copy ?? ""], current: current, run: run)
+            }
             // Cancelled while Claude wrote: nothing is trashed or written. From here to the end there is no wait.
             try Task.checkCancellation()
             _ = try self.styleFolder()

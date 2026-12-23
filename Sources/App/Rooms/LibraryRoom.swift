@@ -45,19 +45,16 @@ struct ArrivalLine: View {
     @ObservedObject var library: LibraryModel
 
     var body: some View {
-        if !model.isRecordingNow, let line = library.arrivalLine {
-            HStack(spacing: 10) {
-                if library.now.importing { ProgressView().controlSize(.small) } else { Image(systemName: "sdcard") }
-                Text(line).font(.kit(.body)).lineLimit(2).howTo("Plug in a camera's card", "What was plugged in, and what is happening to it.")
-                Spacer(minLength: 8)
-                if model.room.place == nil { Button("Show Library") { model.go(.all) }.buttonStyle(.pill) }
-                Button { library.forgetArrival() } label: { Image(systemName: "xmark") }.buttonStyle(.round(24)).help("Close this line. The import goes on.").accessibilityLabel("Close")
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .glass(Kit.Corner.card).padding(.bottom, Kit.gap)
-            .accessibilityElement(children: .contain)
+        if let line = library.arrivalLine {
+            NoticeRow(message: line, kind: .plain, visible: !model.isRecordingNow,
+                      onDismiss: { library.forgetArrival() }, extra: actions)
+                .howTo("Plug in a camera's card", "What was plugged in, and what is happening to it.")
         }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if library.now.importing { ProgressView().controlSize(.small) }
+        if model.room.place == nil { Button("Show Library") { model.go(.all) } }
     }
 }
 

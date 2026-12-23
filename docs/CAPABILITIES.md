@@ -1,6 +1,6 @@
 # What OpenCam can do
 
-The one list of what the app does today. Updated with every change. Last updated 2026-12-12.
+The one list of what the app does today. Updated with every change. Last updated 2026-12-23.
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
@@ -18,15 +18,17 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Keep your words and the file's when both changed, and ask | Keep mine, Use the file's | Tested, buttons built |
 | Keep what you wrote when an idea's folder goes away, and save it when it is back | Try again, Drop my changes | Tested by moving the folder away, not with a real disk |
 | Move an idea to another stage, which moves its file | The stages on its page | Tested, buttons built |
+| Delete an idea to the Trash, with everything in its folder, and put it back | The three dots or a right-click on Home and in Ideas, Delete on its page | Tested with made-up files and a made-up Trash, clicking built |
 | Two programs changing ideas at the same time lose nothing | Automatic | Tested with two real programs |
 | Write a script from an idea, and put it in the idea | Write a script | Tested without calling an AI, button built |
 | Read an idea's script beside the camera, and link the take to it | Record it | Linking tested, not with a live recording |
 | See what each skill does and its lessons, and the styles you saved | Skills, Styles | Reading tested, screens built |
-| Say what needs you, with real numbers, and hide what is empty | Home | Words and which rooms show tested, screens built |
+| Say what needs you, with real numbers, and hide what is empty | Home, recent clips in the full-height right panel and Claude prompt at the bottom | Layout checked in large and compact window pictures |
+| Check live camera and microphone before recording | Home, choose an available registered camera. Record opens with the picture, the shared screen and the meter. Go back to Home to see them there | The move between Home and Record is tested in the real window. Live camera not tested |
 | Show what is being worked on, what is ready to look at and what was filmed in the last month | Home | Built, tests written, not run yet |
 | Start a job with a sentence, a skill, a style or an idea, and say why when it can't | The box on Home, Use it, Use this style, Start an edit | Built, tests written, not run yet. Never with the real Claude |
 | Give Claude a take, a clip or a file to work with | Attach, under the box on Home, or drag it onto the box | What a job gets tested. The menu and dragging built, not tried by hand |
-| Answer a question about your takes, footage and ideas, without a job, and only by looking | The box on Home, with a question | Which words are a question, the list of tools and the sandbox tested with a made-up Claude. Once with the real one, with made-up footage |
+| Answer a question about your takes, footage and ideas, with a read-only Home answer and a metadata-only job | The box on Home, with a question | Which words are a question, the list of tools and the sandbox tested with a made-up Claude. Once with the real one, with made-up footage |
 | Show the clips and takes Claude found as pictures, and open one at its moment | Under an answer on Home, and on a job's page | What is kept tested, the tiles built |
 | Let Claude read and add ideas, and change them if you allow it | `list_ideas`, `get_idea`, `add_idea`, `update_idea` | Tested without an AI program |
 
@@ -74,8 +76,12 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | What | How | Status |
 |---|---|---|
 | Go between Record and the Cutting room. The camera rests in the Cutting room | The sidebar | Built |
+| See camera, microphone, network, AI, active jobs and registered storage throughout the app | Hover for immediate labels or click the top-right status icons | Layout checked in room pictures |
+| Register external devices for the preview and storage count | Settings, Cameras and Storage | Availability and storage filtering tested with fixtures. Live hardware not tested |
 | Fold the sidebar to icons, with the name of the one under the mouse shown at once | The button beside OpenCam, or `Ctrl Cmd S` | Folding tested and looked at in pictures. The names not tried with a mouse |
+| Dismiss notification banners, including the 4K reminder, independently of their settings and action buttons | Click the x at the right of the banner | Shared button, actions and event changes tested with a simulated click |
 | Open the take you recorded last | The card at the bottom left | Built |
+| Only one OpenCam open, also with two copies of the app. A test copy is another app and opens beside it | Automatic | The locks are tested. Opening the two together not tried by hand |
 | Put Dusk, Dune, Night or your own picture behind the window | Settings, Look | Tested: words are readable on each, also on a white photo |
 | Solid panels, stronger contrast, no motion | macOS's Accessibility settings | Contrast tested, the rest built |
 
@@ -133,12 +139,12 @@ Marks are notes saved with the take. They never change the video.
 | Cut an older part while recording | Click a sentence, then `Delete` | Logic tested, controls built |
 | Move a mark | `Option` and an arrow, or drag it on the timeline | Logic tested, controls built |
 | Scrap again goes back a sentence each press, past what is already cut, to the start; the bar zooms out | `X` again | Logic tested, built. Not tried by hand |
-| Paused new take: play back from a click, in the camera's place, mirrored, zoomed and framed like it | Click the bar, `Space` | Logic tested, built. Not tried by hand |
-| Paused new take: continue recording at the end | `Return`, or Continue recording | Logic tested, built. Not tried by hand |
-| Paused new take: split, remove a split, bring a cut back | `S`, `Delete`, Don't cut | Logic tested, built. Not tried by hand |
-| Paused new take: hide the cuts, playback skips them | `H`, Show cuts | Logic tested, built. Not tried by hand |
+| Paused take or continued part: play back from a click, in the camera's place, mirrored, zoomed and framed like it | Click the bar, `Space` | Logic tested, built. Not tried by hand |
+| Paused take or continued part: continue recording at the end | `Return`, or Continue recording | Logic tested, built. Not tried by hand |
+| Paused take or continued part: split, remove a split, bring a cut back | `S`, `Delete`, Don't cut | Logic tested, built. Not tried by hand |
+| Paused take or continued part: hide the cuts, playback skips them | `H`, Show cuts | Logic tested, built. Not tried by hand |
 | Splits and taken-away cuts saved with the take | Automatic | Logic tested. Not tried by hand |
-| Write a note on the picture while recording or paused. Recording goes on | Double-click the picture | Typing, keys, clicks, saving and the moment tested in parts. Not tried on a real take by hand |
+| Write a note on the picture while recording or paused. Recording goes on | Double-click the picture (Option-double-click with a vertical screen share) | Typing, keys, clicks, saving and the moment tested in parts. Not tried on a real take by hand |
 | End a note at this moment of the take | End now, on its card or its label | Clicks and saving tested. Not tried on a real take by hand |
 | Notes survive a crash in the middle of a take | Automatic | Tested with a made-up cut-short take |
 | Set how far a button reaches | Right-click Scrap, Cut in, Cut out or Back line | Logic tested, controls built |
@@ -151,20 +157,24 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 |---|---|---|
 | Pick a screen, window or app to record while you talk | Add screen | Saving tested, picking and capturing built |
 | Just you, screen over you, or you over the screen, switched while recording | `1`, `2`, `3` | Playback and export tested with generated video, keys built |
+| Show you and the screen side by side, half and half or the screen wider, you in a circle or over the screen's edge, or only the screen | The row of pictures above the recording buttons, `4` to `9` | Places, switching during a take, undo and export tested with generated video. Row and live picture looked at in pictures. Not tried with a live camera and screen, keys built |
+| Put yourself on the other side | Swap sides, in the Screen menu or right-click | Tested, menus built |
 | The screen's box takes the window's own shape, also when you resize it | Add screen | Shape tested, live windows not |
-| Let the screen cover the whole picture behind you | Fill | Tested |
+| Let the screen cover the whole picture behind you, or its place next to you | Fill | Tested |
 | Record every screen at its own size, also after switching or resizing a window | Automatic | Files and export tested, not with a live screen |
 | Remove the screen, or right-click it for more | The X on it | Built |
-| Change when and how the screen shows, after recording | Screen row in the editor | Changes and export tested, dragging built |
+| Change when and how the screen shows, after recording, with every layout, also when it never showed | Screen row in the editor | Changes and export tested, dragging built |
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
+| Vertical screen sharing fills the frame with two panels, screen above or below the camera | Screen above me, Me above screen | Placement and compositing tested with generated images, live dragging built |
+| Resize the vertical panels, swap them and reframe their contents | Drag the divider, drag either panel, or double-click a panel and drag its picture | Placement and compositing tested, live dragging built |
 | Switch from any app | `Control+Option+1`, `2`, `3`, and `Space` to pause | Built |
 | Horizontal, vertical or camera-shaped video | Frame menu | Export tested, menu built |
 | Frame expansion: widen the take with a bigger scene made by AI, keep it, and use it on any take | Frame: expanded, then the Expansion tab | Built |
-| The same standard room every time: desk, laptop, mug, poster, plant, bookcase, and no mic arm | Automatic | Built |
-| Your mic is finished under your frame from a picture of it on its slim stand: thin rod, thin cable, in one piece across the frame's edge | Automatic | Built |
+| Your frame sets the perspective and scale. The room picture guides style. The laptop can be closed, cropped or omitted | Automatic | Built |
+| A mic crossing the bottom edge continues at its original position and scale. The stand and base may stay out of shot | Automatic | Built |
 | An ordinary desk with corners, and a square room | Automatic | Built |
 | A laptop or mug in front of a corner of your frame stays whole | Automatic | Built |
-| See and change what the AI is told | Expansion tab, Options, Prompt | Built |
+| See and change what the AI is told | Settings, AI, Frame expansion | Built |
 | A take framed vertical gets a vertical expansion: the video stays 9:16, 2160 by 3840, with the AI scene above and below the camera, and the camera cut in at its sides for Medium and Large | Frame: vertical, then the Expansion tab | The picture, the canvas, the mask and the saved file are tested; one real KIE render on a real vertical take was checked by eye |
 | Say what is off with an expansion. It is kept on this Mac with its pictures, for later fixes, and nothing is sent | Expansion tab, Give feedback... | What is kept and the list are tested, the box is built |
 | The expansion has the take's own color, and the grade covers both | Automatic | Built |
@@ -181,15 +191,15 @@ A room of its own for two people. The Record room has none of this.
 | Invite a guest with a link: each of you recorded on your own computer, picture and voice apart, theirs sent here during the call and put in the take, lined up by the Mac's clock | People, Invite with a link. Settings, Calls | Links, passes, saving the pieces and lining them up tested. The call page tested in Chrome with a made-up camera, through a LiveKit server. On a Mac, the page starts inside OpenCam and may use the camera. Not tried with a real call |
 | Invite a guest while recording: they are recorded from the moment they join, also after a pause | The same, during a take | Which part starts when, and the lining up through a pause, tested with made-up clocks. Not tried with a real call |
 | See who is in the studio and how each is recorded | People panel | Its pictures looked at with made-up guests. Not tried with a real call |
-| One click or key for each layout that fits who is here | The small pictures above the picture, or `1` to `8` | Which ones show, and switching, tested. The keys in other apps not |
-| Change the shared screen's view and side while recording | Screen menu, above the picture | Saving, undo and export tested. Not tried by hand |
+| Record's row of layouts, for whoever is here: you, a guest, camera 2, the screen | The small pictures above the recording buttons, or `1` to `9` | Which ones show, switching and the keys in the window tested. The keys in other apps not |
+| Change the shared screen, its layout, side and Fill while recording | Screen menu, when you hover over the picture. The same as in Record | Saving, undo and export tested. Not tried by hand |
 | Record a Zoom, Meet or FaceTime call with the guest's voice as its own track | People, Share a call's window | Writing it in time with the mic through pauses tested with made-up sound. Not tried with a real call |
 | Keep the camera's settings when a call uses the same camera | By itself, from Record to Stop | Holding and letting go tested with a made-up camera. Not tried with a real call |
 | Add the video a guest recorded, lined up by sound or by a clap | Guest, Add Guest | Adding, removing and undo tested with made-up video. The panel not tried by hand |
 | Change the guest's name, volume, silence and voice by themselves | Guest, under the editor's picture | Volume, silence, voice off and cuts tested in exported sound. Remove Noise and Sound built |
 | See who said what in the transcript, and each voice as its own file, track and role in a raw package | Transcript, Export Raw Package | The package tested. Two people's real speech not tried |
 | Save who talks when, for editing later | By itself when a podcast take ends | Tested with made-up sound |
-| You, camera 2 and the screen together: Side by Side, Stacked, Speaker, Screen Beside, Screen Stage, or one alone | Layout, or right-click a picture | Every layout exported in every frame and its pixels checked. Not tried with live cameras |
+| You, camera 2 and the screen together: Side by side, Stacked, Speaker, Screen beside, Screen stage, or one alone | The row of layouts, or right-click a picture | Every layout exported in every frame and its pixels checked. Not tried with live cameras |
 | Keep the face when a camera is cut to fit | Automatic | The sums tested, finding a live face not |
 | Mark a moment to come back to | `D`, or Marker | Saving and undo tested |
 | Change the layout after recording | Layout row in the editor | Changes, undo and export tested, clicking and dragging built |
@@ -207,7 +217,8 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Record over from any point, and switch back to the original | `N` | Saving, playing and exporting tested, recording it in the app built |
 | Go back and edit in the middle of recording | `E` | Built |
 | See the new part grow inside the take while you record it | On the editor's timeline | Where it goes is tested, the view is built |
-| Continue recording, as one video | `E` in the editor, or the + at the end of the timeline | Saving, playing and exporting tested, recording it in the app built |
+| Continue recording, as one video, with the full Recorder controls | `E` in the editor or the +, then Continue Recording | Saving, playing and exporting tested, recorder navigation tested |
+| Continue or edit a take that ended early | Continue Recording or Go to Cut in Record | Navigation tested, live-camera interruption not yet tried |
 | Add a new part, and hold Cmd or Shift and drag it to move it | `A` | Saving, playing and exporting tested, recording and dragging built |
 | Move a part to the start, the end or between two others | Hold Cmd or Shift and drag it, or right-click | Logic, playing and raw package tested, not tried by hand with a mouse |
 | Duplicate a part | `Cmd+D`, or right-click | Logic and playing tested, menu built |
@@ -235,9 +246,11 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Write a note about yourself that goes with every AI action, and change the instructions for Clean up, Cut what I ask, Repeats and Fillers. The answer format stays fixed. Reset to default, and an edited mark | AI settings, under Make it fit you | Tested with made-up models that keep what they were asked. The settings drawn in dark mode, not clicked by hand |
 | Keep your decisions on the AI's finds on this Mac and, after 20 for an action, add a few as examples. A switch, Show and Clear | AI settings, under Make it fit you | Tested, including undo, the switch, the size limit and the editor's actions. Not tried against a real model |
 | The Clean up log says whether default or edited instructions, About you and examples were used | Show log | Tested |
-| Let an AI program on this Mac read transcripts, cut, put back, star and rename | Connect, in the AI settings | Tested without an AI program. Changing settings files tested, the buttons built |
+| Let an AI program on this Mac read transcripts, cut, put back, star and rename | Connect, in the AI settings | Tested without an AI program. Settings changes and distinct backups tested, the buttons built |
 | Let an AI program start, pause and stop a recording, after a countdown you can cancel | Let agents start recordings, in the AI settings. Off at first | Everything but the recording itself tested. Not tried with a real camera yet |
 | Let an AI program import a video, or attach a camera file to a take | Connect, in the AI settings | Tested with generated video, without an AI program |
+| Review AI work from OpenCam and Footage, including Frame expansion, with tool and skill locations | Jobs, Any process and Filters | Built. Tested with simulated expansion and tool events |
+| Rate any job Good or Bad, add a note and track training stages | Jobs, Leave feedback | Storage and filters tested with temporary data |
 | Claude works in the background on a job: two at once, one render at a time, none while recording, stop, continue, questions, new versions, and nothing lost by quitting or a crash | Jobs, on the left. Off until Let Claude work in the background is on, in the AI settings | Tested with a made-up Claude. Once with the real one, for a small text file. No real video was made by a job yet |
 | A job writes only in its own folder, can't change a recording, reaches only Claude and a few picture places, and can't read passwords. No sandbox, no job | Automatic | Tested with real child programs, links, second names and renamed folders |
 | A job asks before paid tools go over $5 | The question in its row | Tested. What a tool costs is what the skill reports |
@@ -286,10 +299,12 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Show short notes for a minimum time in exports, 2 s to start | Notes Settings, Shortest note. Dashed end on the bar | Extending, the video's end, the saved note unchanged and old settings tested. Setting and bar looked at in pictures |
 | A picture of the finished video at each note's start, in the finished folder | Export, Copy Finished Video for Claude | Pictures made from a made-up video with the box drawn, skipped when one fails, cancel, reuse and the prompt tested. Not run from the menu |
 | Overlays: the notes, the button and what Claude made in one tab, with your instructions and the lessons Claude adds read first | Overlays tab; Settings, AI, Overlays | The files and the message tested, and a result saved the way it says listed with its caption. The tab built, not opened by hand yet |
-| Captions for the whole video: one word at a time, or up to five rows of one word each, in three sizes and four styles, with the words that matter larger | Overlays tab, Add Captions; a caption's panel; Claude with `set_layers` | The words, rows, sizes, timing with cuts and the saved settings tested, and every style and size looked at in pictures. Add Captions and Change All tested through the editor. The controls built, not tried by hand. How well the basic list picks the words that matter: not tried on a real take yet |
+| Captions for the whole video: one word at a time, or up to five rows of one word each, in three sizes and five styles, with the words that matter larger, and your own colors in every style | Overlays tab, Add Captions; a caption's panel; Claude with `set_layers` | The words, rows, sizes, timing with cuts and the saved settings tested, and every style and size looked at in pictures. Add Captions and Change All tested through the editor. The colors tested in every style, with undo, and that files without them look as before. The controls built and looked at in pictures, not tried by hand. How well the basic list picks the words that matter: not tried on a real take yet |
 | Where captions go: by the person's face, or at the bottom, middle, top, left or right, for all of them or one. Put All Captions Here | Overlays tab, Place; right-click a caption on the picture, its bar or its chip; Claude with `place_captions` | The places tested for every size in wide and tall pictures, and that Smart never covers a face. Finding the face tested with Apple's own finder on drawn people, through the editor and for Claude, with undo. Looked at in pictures. Not tried on a real take, and the menus not clicked by hand |
 | Lay zooms, captions, pictures, graphics, sounds and B-roll over a take | Claude adds them with `set_layers` | Each kind tested in the preview and an export with made-up clips, and a clip from HyperFrames looked at in both. Sounds tested in a file, never played |
 | Change one layer: move, trim, resize, its words, style, how it comes in, duplicate, delete | Its bar, its chip, the picture, or the panel | Tested through the editor, with undo. Dragging with a mouse is built, not tried by hand. The window looked at in pictures |
+| Split a caption at a word, or at the playhead, and take one word out of a caption. Each part is a caption of its own | Right-click a caption on the picture, its bar or its chip, or Split in its panel | The text cut, with `*stars*` kept in pairs, the times, what each part keeps, saving and undoing tested with made-up captions, and through the editor. The menus are built, not clicked by hand yet. Nothing on disk but the layers is changed |
+| Put a picture over or under a caption: Bring Forward, Send Backward, Bring to Front, Send to Back | Right-click a picture, B-roll, graphic or caption, or Order in its panel | The order, which layers it passes, saving, and that the preview and the export sort the same way (`Layer.depth`) tested with made-up layers, and through the editor, with undo. A picture over a caption and back under it: tested in the preview and an export. The menus are built, not clicked by hand yet |
 | Take back everything one job added | Items, or the panel, Take back all | Tested |
 | Say which layer's file is missing, and stop an export | By itself | Tested, also when only a small copy is there |
 | Layers survive a save by an older version of the app | By itself | Tested with the key taken out, as an older version does |
@@ -333,7 +348,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 
 Exports are saved in the project's `exports` folder (beside the take, for older ones) as `<take>_edit_v1`, `_v2` and so on. They never replace an older one.
 
-Record over, Insert and Continue recording stay in the editor, with a 3-2-1 countdown that plays the 2 seconds before. Record over and Insert ask first. `Esc` cancels, and moves what was recorded to the Trash. Parts recorded into a take are not listed as takes of their own. All of this is built, not yet tried with a live camera.
+Record over and Insert stay in the editor and ask first. Continue Recording opens Record with the take’s timeline, then waits for you to start. While adding the new part, the normal recording bar and paused editing are available. All three use a 3-2-1 countdown that plays the 2 seconds before. `Esc` cancels, and moves what was recorded to the Trash. Parts recorded into a take are not listed as takes of their own. All of this is built, not yet tried with a live camera.
 
 **Check by hand: no beeps.** Press every letter, number and arrow, and Delete, Return and Esc, in the recorder and in the editor. None may beep. Then type in the script panel and a rename box: typing must work.
 
@@ -348,7 +363,7 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | Move takes and their parts to another project, and back | Right-click, or the three dots | Tested, menu and Move back built |
 | Show, save, send or trash takes and projects from a menu | Right-click, or the three dots | Built |
 | Put a whole project in the Trash, and back | The project's three dots. Asks first | Built |
-| Put a take and its parts in the Trash, and back | The trash can on it, or `Delete`. Asks first | Files and text tested, dialog built |
+| Put a take and its parts in the Trash, and back | The trash can in the Cutting room, right-click an original take in All footage, or `Delete`. Asks first | Files, text and routing to the take question tested, dialog built |
 | Trash Footage's copies of takes too, and put them back | Delete Everywhere, when Footage has copies | Talking to Footage tested with a stand-in, question built. Needs a Footage with `footage trash` |
 | Select several takes and trash them together | `Cmd`-click, `Shift`-click, `Cmd+A` | Selecting tested, clicks built |
 | Cancel a recording, or start it over, with the script back at the top | `Cmd+Delete`, `Cmd+R` | Built |
@@ -363,7 +378,11 @@ Record over, Insert and Continue recording stay in the editor, with a 3-2-1 coun
 | List every take in Footage where it is, with no copy, when Footage is installed. Takes from before projects, in plain dated folders, are not listed. New, gone, moved and renamed takes are kept up to date | Settings, List takes in Footage. On by default | When it is told is tested, and so is Footage's side: takes are only read |
 | Copy every take to Footage by itself, when Footage is installed. Not from a menu | Settings, Copy every take to Footage. Off by default | Copying each take used for real before; only the switch's name changed |
 | See, play and search everything Footage has, and change its details | Library, in the File menu | Tested with a made-up Footage. Screens looked at as pictures, not clicked through |
+| Filter clips by label, location, camera and status, and sort them | All footage, the row below its title | Filter logic tested, buttons built |
+| Track takes from editing through export to posting | Current, Editing, Edited, Done and All stages in the Cutting room and All footage. Mark as Posted in the take menu or Finished videos | Persistence and filters tested |
+| Export selected original footage to a folder | All footage or B-roll, Export beside Import | File copying tested, controls looked at as pictures |
 | Play a clip from its preview when its drive is out, and from the moment a word was said | Library | Tested with generated video |
+| Play a continued take for its full recorded duration | All footage | Tested with generated video |
 | Move, archive and delete clips and photos, only after a question | Library, right-click | Tested. Clips also once against the real Footage with a made-up library |
 | Describe a clip again with Claude, keeping what was typed by hand | Library, right-click, or the arrow by Description | Tested with a made-up Footage, and Footage's side with a made-up clip |
 | Set what Claude is told about footage, which Claude, and what runs by itself | Settings, AI, Footage and By itself | Tested with a made-up Footage. Screens looked at as pictures |
@@ -391,7 +410,7 @@ The same words as the How to card in the app.
 Everything the app does, by area. Click a row to read how.
 
 - **Recording and fixing as you go**: Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.
-- **Screen sharing**: Show a window or app while you talk, over you or under you. Switch any time, even while recording.
+- **Screen sharing**: Show a window or app while you talk, over you, under you or side by side. Switch any time, even while recording.
 - **Import a video you filmed separately**: Bring in a video from another camera and line it up with the mic recorded here.
 - **Editing: insert, record over, masking**: Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.
 - **Notes**: Write on the picture for whoever edits the video next. A note is never in the exported picture.
@@ -409,7 +428,7 @@ Everything the app does, by area. Click a row to read how.
 Recording and editing should be simple. This gets you the best raw footage, without the fidgeting.
 
 - **1. Record** (`R`): Pick your camera and mic at the top. Press R to start, Space to pause and Cmd . to stop.
-- **2. Messed up? Mark it** (`X`): Press X, then say it again. The sentence you just said is marked to cut. Or press E to go back and fix it right away, then E again to keep recording.
+- **2. Messed up? Mark it** (`X`): Press X, then say it again. The sentence you just said is marked to cut. Or press E to go back and fix it right away, then E again and R to keep recording.
 - **3. Fix it**: Open the Cutting room and click a take. Cut a part, record over it, or add something you forgot. Your recording is never changed, so you can always undo.
 - **4. Get help with the cuts**: In the take, click Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back.
 - **5. Send it off**: Click Export. Final video is ready to post. Raw package is for an editor.
@@ -420,7 +439,9 @@ Recording and editing should be simple. This gets you the best raw footage, with
 #### The window
 
 - **Record and Cutting room**: Rooms are on the left. Record is where you film. The Cutting room has every take, and it's where you edit them. Home, Ideas, Skills and Styles show up there too, once there is something in them. Stop a take before you change rooms.
+- **Window status**: The top right shows separate Camera and Mic controls, Wi-Fi, AI, active Jobs and registered Storage in every room. Hover for the selected device, its connection state and other available choices. Click Camera to choose a camera or turn it off. Click Mic to select a microphone or mute it. Storage shows the connected count and disk space warnings.
 - **Fold the side panel** (`Ctrl Cmd S`): Click the panel button beside the name OpenCam. Only the icons stay, so your video and footage get more room. Put the mouse on an icon to see its name at once. Click the button again to bring the names back. OpenCam remembers it. In a small window it is always icons.
+- **Dismiss notifications**: Click the x at the right of any notification banner to hide it. Use its other buttons to open settings or take action. A new event can show a new banner. The 4K reminder stays hidden at the same camera and picture size, even when you visit another room.
 - **Last take**: The card at the bottom left opens the take you recorded last.
 - **Wallpaper**: In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it.
 
@@ -428,34 +449,35 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 #### Record
 
-- **Record** (`R`): Starts a new take. You don't have to wait for the last one to be copied or sent.
-- **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap. While a new take is paused, Space plays it back instead, and Continue recording records again.
-- **Continue recording after a pause** (`Return`): While a new take is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording.
-- **Play back while paused** (`Space`): While a new take is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records.
+- **Record** (`R`): Starts a new take, or starts the next part when continuing a take. You don't have to wait for the last one to be copied or sent.
+- **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap. While a new take or continued part is paused, Space plays it back instead, and Continue recording records again.
+- **Continue recording after a pause** (`Return`): While a new take or continued part is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording.
+- **Play back while paused** (`Space`): While a new take or continued part is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records.
 - **Stop** (`Cmd .`): Ends the take and saves it.
-- **If something goes wrong**: Your take is saved while you record. If the app or your Mac stops, open OpenCam again: the take is in the Cutting room, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
+- **If something goes wrong**: Your take is saved while you record. If it ends early, reconnect the camera and click Continue Recording to carry on from the saved footage, or Go to Cut to edit it. New Recording starts a separate take. If the app or your Mac stops, open OpenCam again: the take is in the Cutting room, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
 - **Restart** (`Cmd R`): Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back.
 - **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
 
 #### Camera and sound
 
-- **Camera, mic and format**: The menus at the top pick your camera and mic. The picture is never scaled. You can't change them during a take.
-- **Camera on and off**: To save battery, the camera and mic are only on when you need them. Click the black picture to see yourself, or just press R. They go off after a take, when you edit, when the window is hidden, and after 2 minutes without a click or key.
-- **Camera settings**: Click Picture, beside the mic menu, to pick the size, frames a second and type. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving. An Osmo sends only 720p, 1080p or 4K over USB, wide or tall. For 2.7K or 3K, click Use its card to record to its own card.
+- **Camera, mic and format**: Home and Record show the available registered camera choices while the preview is off. Select one to start it, Both when two are available, or Don't use camera to keep the preview off. On Home, choosing a camera opens Record. Hover over a live camera preview for its device controls. The camera and mic menus show your current devices. The picture is never scaled. You can't change them during a take.
+- **Registered cameras**: Settings, Cameras shows registered cameras and other available cameras detected by this Mac. Register the cameras you want to use and forget ones you no longer want. The preview offers only available registered cameras. A built-in camera is unavailable when a Mac notebook is closed. Existing selected cameras are kept registered.
+- **Camera on and off**: To save battery, the camera and mic are only on when you need them. When the preview is off, Home and Record wait for you to select a camera. They go off when you edit, when the window is hidden, and after 2 minutes without activity. Select a camera in the picture to wake them, or press R.
+- **Camera settings**: Hover over the camera and click Picture to choose the size, frames a second and type in a panel inside the preview. Drag its header to move it. Click outside it when done. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving. An Osmo sends only 720p, 1080p or 4K over USB, wide or tall. For 2.7K or 3K, click Use its card to record to its own card.
 - **Zoom the picture**: In Picture, the Zoom slider zooms in on the middle of your camera's picture, from 1x (all of it) up to 4x. The buttons jump to 1x, 1.5x, 2x or 3x, and the one you are on is filled in. With an iPhone that has two lenses there is also 0.5x, its wider lens. Choose it here, as the phone's own screen has no lens choice. The lens can't change during a take. Each time the camera starts, or comes back after a pause on the phone, the app tells the iPhone its lens again, so the picture switches once for a moment. If it still doesn't match the filled-in button, click that button. When you are zoomed in, two more sliders move left and right and up and down. Zoom is kept for each camera. Your recording always keeps the whole picture: only the finished video is zoomed, so you can change it later in the editor. A big zoom looks softer, because it is a smaller part of the picture. Zoom works with any camera.
 - **Camera look**: In Picture, when your camera can do it. Wider view turns on Center Stage, which uses an iPhone's wide lens and keeps you in the picture. It is also in Control Center. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app change a camera's zoom or focus, so zoom is done on the picture.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. OpenCam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor. In the editor, Frame: expanded widens your frame with a bigger scene made by AI.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **Levels**: The Audio bar under the picture is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
-- **No picture**: Click Reconnect. If that doesn't help, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
+- **No picture**: OpenCam automatically retries an available camera that stops sending while the preview is visible and idle. If no camera is available, the picture says so. Select one of the available registered cameras to switch to it. Open Camera settings to register another camera. If necessary, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
 
 #### Notes while you record
 
 Write on the picture the moment you think of it. Recording goes on. The notes are in the take when you open it.
 
-- **Add a note while recording**: While you record, or while the take is paused, double-click the picture where the note should go. Type it and press Enter. Option or Shift Enter starts a new line, and Esc drops it. The note starts at the moment you double-clicked, however long you type. Drag its edge, or the grip at its top, to move it. Under it you can pick a tag and where it goes. The recording keys wait while you type. Notes are only on your screen, never in the video.
+- **Add a note while recording**: While you record, or while the take is paused, double-click the picture where the note should go. With a vertical screen share, hold Option while you double-click, or right-click and choose Add Note Here. Type it and press Enter. Option or Shift Enter starts a new line, and Esc drops it. The note starts at the moment you double-clicked, however long you type. Drag its edge, or the grip at its top, to move it. Under it you can pick a tag and where it goes. The recording keys wait while you type. Notes are only on your screen, never in the video.
 - **End a note while recording**: A note you wrote stays on the picture as a small label. Click End now on it, and the note stops at that moment. Recording goes on. If you don't, the note lasts until the take ends, and you can end it later in the editor.
 
 #### Marking mistakes
@@ -471,8 +493,8 @@ Mark what went wrong while you record. Nothing is deleted, and you can put it ba
 - **Cut an older part** (`Delete`): Click a sentence on the recording bar, or drag over any part of it. Clicking an older part pauses the take. Its words show below. Click Cut this, or press Delete. Cmd Z puts it back. Scrap still cuts the last thing you said.
 - **The recording bar**: Your video as you record it. Each blue block is a sentence, with your words in it. Red is cut, gray is muted, a yellow line is where you paused. The thin bar below is the whole take. Words need macOS 26. Without them you see your sound.
 - **Show cuts** (`H`): Hide the cut parts to see only what stays. They are still there. Playing back while they are hidden skips them.
-- **Split while paused** (`S`): While a new take is paused, click the recording bar, then press S or click Split. The take is split there, and the editor shows it. With nothing clicked, it splits where you paused. On a split, the button says Remove split and takes it away. Cmd Z puts it back.
-- **Bring a cut back** (`Delete`): While a new take is paused, click a red cut on the recording bar, then click Don't cut or press Delete. That part stays in the video after all. Cmd Z cuts it again. Delete brings back only a cut you clicked, so pressing it twice never undoes the cut it just made.
+- **Split while paused** (`S`): While a new take or continued part is paused, click the recording bar, then press S or click Split. The take is split there, and the editor shows it. With nothing clicked, it splits where you paused. On a split, the button says Remove split and takes it away. Cmd Z puts it back.
+- **Bring a cut back** (`Delete`): While a new take or continued part is paused, click a red cut on the recording bar, then click Don't cut or press Delete. That part stays in the video after all. Cmd Z cuts it again. Delete brings back only a cut you clicked, so pressing it twice never undoes the cut it just made.
 - **See the whole take** (`Cmd 0`, `Cmd +`, `Cmd -`): While recording or paused, scroll on the recording bar to look back, or drag the thin bar below it. Pinch or use the slider to zoom. Whole take shows everything so far. Back to live follows what you're recording again.
 - **Adjust a mark** (`Option Left`, `Option Right`): A new mark has a white outline for 6 seconds. These keys move its start, and adding Shift moves its end. You can also drag marks on the timeline during a take.
 - **Change what a button does**: Right-click Scrap, Cut in, Cut out or Back line to set how far it goes.
@@ -498,23 +520,25 @@ Read from a script while you record. You can fix the words as you go.
 
 #### Screen sharing
 
-Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.
+Record your screen while you talk. There are nine layouts, and you can switch at any time, even while recording.
 
-- **Share your screen, step by step**: 1. Click Add screen above the picture.
+- **Share your screen, step by step**: 1. Hover over the picture and click Add screen.
 2. Pick a window or app.
-3. Press 2 to show it over you, 3 to show you over it, or 1 for just you.
+3. Click a layout in the row of small pictures above the recording buttons, or press its number.
 4. Press R to record. You can switch any time while recording.
 5. Stop. You and your screen are saved as two videos.
 To change when it shows, open the take and use the Screen row of the timeline.
-- **Add screen**: Click it above the picture and pick a screen, window or app. A window or app is best: a whole screen can show OpenCam too. The box takes the window's shape. The size it's recorded at is at the right.
-- **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle.
-- **Me over screen** (`3`): Your screen fills the picture, and you move down to the bottom.
+- **Add screen**: Hover over the picture and click Add screen to pick a screen, window or app. A window or app is best: a whole screen can show OpenCam too. The box takes the window's shape. The size it's recorded at is at the right.
+- **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle. In a vertical frame, Screen above me puts the whole screen across the top and the camera below it.
+- **Me over screen** (`3`): Your screen sits behind you, and you float over it. In a vertical frame, Me above screen puts you on top and the screen below.
 - **Just me** (`1`): Hides the screen. Press 2 or 3 to bring it back.
-- **Fill**: With you over the screen: your screen covers the whole picture, and its edges may be cut off. Off shows all of it.
-- **Move it**: Drag the floating rectangle to move it, or a corner to resize it. Moves you make while recording are in the video.
+- **Layouts** (`1 to 9`): While you share a screen, each small picture above the recording buttons is a layout. Click one, or press its number. After the first three come Screen beside me, Side by side, Side by side with the screen wider, Round me in the corner, Me on the edge, and Only screen. A vertical frame has five. Your camera and screen are always saved whole, so you can pick another layout later.
+- **Swap sides**: In the Screen menu, or right-click the picture. Puts you on the other side when you and your screen share the picture.
+- **Fill**: Your screen covers its whole place and its edges may be cut off. Off shows all of it. It's there when you are over the screen or next to it.
+- **Move it**: Drag the floating rectangle to move it, or a corner to resize it. In a vertical frame, drag the dividing edge to change the sizes, or drag either panel across it to swap them. Double-click a panel, drag the picture inside it to reframe, then click outside the panel to finish. Right-click and choose Reset Size to fit the screen again. Moves you make while recording are in the video.
 - **Remove screen**: The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on.
-- **From another app** (`Control Option 1`, `2`, `3`): Switches while you're in the app you're showing. Control Option Space pauses.
-- **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows, or right-click for the layout.
+- **From another app** (`Control Option 1`, `to 9`): Switches while you're in the app you're showing. Control Option Space pauses.
+- **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows. Right-click a bar for the other layouts, only you, or only the screen. Right-click an empty part of the row to show your screen there.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
 
 #### Studio
@@ -523,11 +547,9 @@ Record two people. Everything in the Record room works here too.
 
 - **Studio**: A room of its own for recording two people. Click Studio on the left. It records like the Record room, with the same camera and mic, and the picture can show both of you. Space pauses and resumes, and it stays one video.
 - **People panel**: Who is in the studio, beside the picture. It shows your camera and mic, each guest, how each of you is recorded, and how much of your guest's recording is here. Script, at its top, has your script. To hide it for a bigger picture, click the button in its corner. People, above the picture, brings it back.
-- **Layouts on one key** (`1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`): Click a small picture above the big one, or press its number, also while recording. 1 is just you, 2 the screen over you, 3 you over the screen, 4 Side by Side, 5 Stacked, 6 your guest big, 7 Screen Beside and 8 Screen Stage. Only the ones that fit who is in the room are shown. While you share a screen, Control Option and the number work in any app. Each change is saved with the take, so you can change it later.
-- **Screen menu**: Everything about the screen you share, also while recording. Change it, show all of it with Fit or cover its place with Fill, and pick which side it is on. Stop Sharing takes it away. It is above the picture while a screen is shared.
 - **What you can change while recording**: At any time: the layout, the screen and how it is shown, who is in the picture, mute, markers, Star and Scrap, and inviting a guest. Held until you stop: the camera, its size and frame rate, the mic and Frame, so your recording stays one video of one size.
 - **The bottom row in the Studio**: Stop, Pause, Mute, Marker, Star, Scrap and Undo. More has the rest: Cut In, Cut Out and Back Line, where your script shows, and starting over. Their keys work as always.
-- **Side by side**: With a second camera or a screen, click Layout above the picture, or right-click the picture. Side by Side and Stacked share it between two. Speaker makes one big, with the rest small in the corner. Screen Beside makes the screen big, with people in a column next to it. Screen Stage puts people on top and the screen below. You can change it while recording, and your face is kept in the picture.
+- **Studio layouts** (`1 to 9`): The same row of small pictures as in Record, above the recording buttons, for whoever is there: you, your guest, a second camera and the screen. Click one, or press its number, also while recording. With you, a guest and a screen: 1 is just you, 2 the screen over you, 3 you over the screen, 4 the screen beside you both, 5 side by side, 6 stacked, 7 your guest big, 8 the screen as a stage and 9 only the screen. Swap sides and Fill are in the Screen menu. Right-click a picture for more ways. Your face is kept in the picture.
 - **Show only one**: Right-click a picture and choose Full Screen to show only that one, or Hide to take it away. Show brings it back. Everything is still recorded.
 - **Marker** (`D`): Marks this moment while you record, to find it again when you edit. It cuts nothing. Cmd Z takes it back.
 - **Invite with a link**: Your guest joins from a link, in Chrome, Safari or Edge, with nothing to install. In the Studio, click Invite with a link in the People panel. The link is copied: send it to them. You can do it while you record too: they are recorded from the moment they join. You see each other in the picture. Each of you is recorded on your own computer at full quality, so your picture and voice and theirs are separate files, and theirs comes to this Mac while you talk. After Stop it goes into the take by itself, lined up with yours. End call waits for the rest of theirs. Set up calls once, in Settings, Calls.
@@ -550,7 +572,7 @@ Open a take to edit it. Edits save themselves, and your recording is never chang
 - **Show original** (`C`): Plays everything you recorded, cuts included.
 - **Move around** (`Left`, `Right`): One frame at a time. Add Shift for a second. Or drag the numbers above the timeline, or the white line.
 - **Zoom** (`Cmd +`, `Cmd -`, `Cmd 0`): Zoom in for small cuts, or out to see more. You can also pinch, hold Cmd and scroll, or use the slider beside the timeline. Cmd 0 shows the whole take. Drag the handle above the timeline to change its height.
-- **Overview**: The strip above the timeline is the whole take. The white frame is the part you see. Drag it to go anywhere.
+- **Overview**: The strip above the timeline shows the whole take. When zoomed in, drag the white frame to move along the take. When zoomed out, drag to move the playhead.
 - **Silence** (`M`): Silences the voice and keeps the picture, for the part you clicked or from Cut in to here.
 - **Remove noise**: The switch beside the timeline. Takes out rumble and room noise and evens out your voice. Sound, beside Color, needs it on. Turn it off to compare.
 - **Picture and Voice**: The switches beside the timeline turn each one off, here and in the export. The slider is how loud your voice is.
@@ -572,12 +594,12 @@ Forgot something, or want to say it better? To move a part, split the take with 
 
 - **Record over** (`N`): Replaces the take from where you are, for as long as you record. It asks first. You stay in the editor, hear the last 2 seconds, and see the new part grow on the timeline. Press Cmd . when done, or Esc to cancel. The original is kept, so you can undo.
 - **Insert** (`A`): Splits the take where you are and adds a new part there, right on the timeline. It asks first, and nothing is removed.
-- **Continue recording** (`E`): Carries on from the end of this take, as one video, after a short countdown. Or click the + at the end of the timeline.
+- **Continue recording** (`E`): Press E or click the + at the end of the timeline to open the full Recorder for this take. Set up the camera, mic, picture and script, then click Continue Recording or press R. The new part is added to the end. Go to Cut returns to the editor.
 - **Move a part**: Hold Cmd or Shift and drag it on the timeline. The yellow line shows where it lands. A plain drag moves the playhead. Or right-click it and choose Move to Start or Move to End.
 - **Duplicate a part** (`Cmd D`): Click a part and press Cmd D, or right-click it. The copy goes right after it.
 - **Shorten a part**: Drag its left or right edge. Drag it back out to get the rest again.
 - **Delete a part** (`Delete`): Click a part and press Delete. It's gone from the video. For a part you recorded over, click it: the Items panel can go back to the original, or delete the original and keep the new one.
-- **Show or hide cuts** (`H`): Hides the red cuts, so the timeline shows only what's in the video. Press H again to show them.
+- **Show or hide cuts** (`H`): Press H to hide the red cuts and drag through just the parts that play. Press H again to show the cuts.
 - **Clean up unused parts**: Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back.
 
 #### Transcript
@@ -585,7 +607,7 @@ Forgot something, or want to say it better? To move a part, split the take with 
 Cut your video by deleting words. Open a take: the words are beside the picture, under Transcript. It's made on this Mac, in English, and needs macOS 15 and an Apple chip.
 
 - **Make transcript**: Turns what you said into text. The first time, it downloads Bark, a free speech model that keeps your ums and repeats. It's 420 MB. Parts you add or record over are included.
-- **Cut words** (`Delete`, `X`): Drag over the words first. Cut words are crossed out.
+- **Cut words** (`Delete`, `X`): Drag over the words and press Delete or X. Cut words stay crossed out. Click one to put it back.
 - **Put words back**: Click a crossed-out word, or select several and press Delete.
 - **Go to a word**: Click it. The word being said is green.
 - **Search**: Type in the box and press Return for the next match. Esc goes back.
@@ -620,8 +642,11 @@ Everything that is laid over your take: zooms, captions, B-roll, pictures, graph
 - **Move or trim a layer**: Under the timeline, drag its bar to move it, or drag an end to trim it. B-roll keeps showing the same moment when you trim its start. One Undo takes back the whole drag.
 - **Place a layer on the picture**: Pause where it shows. Drag it to move it, or drag a corner to make it larger or smaller. With a zoom selected, drag the picture to choose what it's on. One that covers the whole picture is selected in the words or under the timeline.
 - **Captions**: Captions come one word at a time, as you say them, and never as a sentence. Rows puts up to five words on top of each other, one in each row. In the Overlays tab, pick Show, Size, Style and Place, then click Add Captions: it puts them on everything you say. Numbers, words like never and money, and the main word of a phrase are larger by themselves. Change All gives every caption another look.
+- **Caption colors**: Every style can have your own colors. Click the box beside Most words or Words that matter and pick one. In the Overlays tab they are for new captions and for Change All. In a caption's panel they are for that one, and Use for All gives them to the others. In Soft pill, Words that matter is the color of the pill. Reset to Style Colors goes back. One Undo takes a change back.
 - **Where captions go**: Pick a Place in the Overlays tab. Smart finds your face in the video and puts the words just under your chin, or beside you if there is no room there. Bottom, Middle and Top are the same place for every caption. Left of me and Right of me are beside your head, as you see it in the picture. To choose a spot yourself, drag one caption on the picture, right-click it and click Put All Captions Here. One Undo takes it back.
-- **Change a caption**: Select it, fix its words, and pick how it shows, its size and its style. Put stars around a word, like *this*, to make that the large one. The stars never show. Use for All gives the others the same look. If Claude made a clip for it, the app then writes the words itself. Ask Claude to make it again if you want that back.
+- **Change a caption**: Select it, fix its words, and pick how it shows, its size, its style and its colors. Put stars around a word, like *this*, to make that the large one. The stars never show. Use for All gives the others the same look. If Claude made a clip for it, the app then writes the words itself. Ask Claude to make it again if you want that back.
+- **Split a caption**: Right-click a caption, on the picture, its bar or its chip, or open Split in its panel. Split at Playhead cuts it where you paused, between two words. Split Before cuts it before the word you pick, where that word is said. Each part is a caption of its own: move it, trim it or delete it. Delete Word takes one word out and keeps the rest. Undo takes it back, and your recording is never changed.
+- **Order layers**: Pictures, B-roll, graphics and captions lie over each other. Right-click one, or open Order in its panel, and pick Bring Forward or Send Backward to pass the next one that shows at the same time, or Bring to Front and Send to Back. Put a picture over a caption, or a caption over a picture. The preview and the export draw them the same way. Zooms stay under everything, and a transition over everything.
 - **Change a graphic**: You can move, resize, trim or delete it. What's inside was made by Claude: to change that, ask Claude, which makes this one clip again.
 - **Footage beside the editor**: Click Footage at the top. All footage is your Library, and Assets is what you added to this project. The panel stays open in the next take too, until you click Footage again. Drag something from it onto the picture or the timeline. Rest the mouse on the ? at its top for the short version. The tags are one row: scroll it sideways for more.
 - **Resize the editor's parts**: Drag the white handle between two parts to make one wider and the other narrower: the words and the other tabs on the left, the video, and the Footage panel. The one above the timeline changes its height. Double-click a handle for the usual size. Every take keeps the sizes you picked.
@@ -719,18 +744,19 @@ Change how your voice sounds. Only the sound changes, in the editor and in every
 
 Widen your take with a bigger scene made by AI. Only the area around your frame is made new, and your recording is never changed.
 
-- **Frame expansion**: Pick Frame: expanded in the Frame menu to open Expansion at the right. Pick a moment where you sit still with your arms in, and click Expand the Frame. One still frame of your camera, with your blurs on it, and the words for it go to KIE, and in about a minute your take is widened into a bigger scene. It costs about 25 cents, up to 50 if a picture has to be made again. Every expansion shows your standard room: the same desk, laptop, mug, poster, plant and bookcase, with your own walls carried on around you. Your mic carries on under your picture on its slim stand with one thin cable, and never gets an arm. Other version puts the second one KIE made on your take, for free. Try again makes it again the same way. Options has the words for it and Small, Medium or Large. Everything KIE is told is in Settings, AI, Frame expansion: change it to send your own words, and Reset to default brings the app's back. The same page picks the image model: GPT Image 2.6, which keeps your standard room best, or Nano Banana 3. On a take framed vertical, the video stays vertical: the scene is made above and below your camera, which is cut in at its sides (Small shows all of it, Medium the middle 4:3, Large the middle square). A horizontal expansion is made again for a vertical take, and the other way round. Your expansions are kept under Settings: click one to put it on your take. If it was made with the camera framed differently, it is made again for this take, with the same desk, for about 25 cents. The tooltip says which. The color is on the expansion too. Remove expansion, or another Frame, takes it off. Right-click one to rename it or move it to the Trash. If one is not good, click Give feedback, beside Remove expansion, and write what is off: it is kept in your training data on this Mac with its pictures for the next round of fixes, and nothing is sent. It needs a KIE key, in Settings, AI, Connections.
+- **Frame expansion**: Pick Frame: expanded in the Frame menu to open Expansion at the right. Pick a moment where you sit still with your arms in, and click Expand the Frame. One still frame of your camera, with your blurs on it, and the words for it go to KIE, and in about a minute your take is widened into a bigger scene. It costs about 25 cents, up to 50 if a picture has to be made again. Your position and size in the shot set the scale. The room picture guides the style. The laptop can be closed, cropped or left out. If only the mic tip shows, the rest can stay out of shot. Other version shows the second result for free. Try again generates a new pair at the usual cost. Under Options, describe the room or pick Small, Medium or Large. In Settings, AI, Frame expansion, pick GPT Image 2.6 or Nano Banana 3, edit the prompt or choose Reset to default. Your own prompt replaces all built-in instructions. Vertical takes stay vertical. The scene extends above and below your camera. Small shows the full width, Medium crops to 4:3 and Large to a square. Click a saved expansion under Settings to reuse it for free if it fits. A different framing or orientation requires a new expansion at the usual cost. Check the tooltip first. The color applies to the whole picture. Remove expansion or choose another Frame to take it off. Right-click to rename it or move it to the Trash. Give feedback saves your comments and pictures on this Mac. Nothing is sent. Add your KIE key in Settings, AI, Connections.
 
 #### Jobs
 
-Claude makes something from your takes in the background, and you can see everything it does.
+Follow AI work, see which tools and skills it used, and rate the result.
 
 - **Let Claude work in the background**: In Settings, AI, Overlays. It's off until you turn it on, and needs Claude Code on this Mac. A job can read the takes you give it, search your footage by title, tags and what was said, and save only in its own folder. It can't change a recording, post, or send for you. What it reads and finds goes to Anthropic.
-- **Jobs**: On the left. Everything you asked Claude to make, from all projects. What needs you is on top. Clips a job found are on its page, and a click opens one. Search it, or pick a state, a skill or a take. A take's own jobs are in its menu.
+- **Jobs**: On the left. Every AI process, including Frame expansion, shows up here. Choose a process and a state. Use Filters to narrow the list by type, tool, skill, take, latest rating or training stage. Choose Tools and skills summary in Filters to count matching jobs by tool, skill and location. Search includes tool locations and feedback. The switch for background work only controls Claude jobs.
+- **Leave feedback**: Open any job, choose Good or Bad, add an optional note and click Save. Each rating starts in Needs training. Use its menu to move it to Current or Past, or show its file in Finder. These labels organize your examples. Saving never runs a model or requests changes.
 - **Answer a question**: A job that says Needs you has a question. Answer right in its row: choose a file, pick an answer, or type one. Other jobs go on meanwhile.
-- **A job's page**: Click a job. Play every version, read what Claude did step by step, and click a step to see what went in and what came out. On the right are the summary, every file and what it cost.
+- **A job's page**: Click a job. Play every version, read what Claude did step by step, and click a step to see what went in and what came out. The summary lists tools and skills with their locations when known. Reported means the agent supplied that information. Feature jobs show the result and any reported cost.
 - **Change what a job made**: Say what to change at the bottom of its page, and Claude makes a new version. The old one stays. Overlays are changed on your take itself. If Claude can't start, it says why there. Your words are kept as a lesson for that skill, so you don't say them twice.
-- **Stop a job**: Click the red button. Only that job stops, and what it made is kept. Continue goes on where it was. Quitting OpenCam stops jobs too.
+- **Stop a job**: For background jobs, click the red button. Feature jobs are controlled where you started them. Only that job stops, and what it made is kept. Continue goes on where it was. Quitting OpenCam stops jobs too.
 - **What a job costs**: Claude's part is measured. With a plan you don't pay it. Paid tools are listed as the skill reported them, and a job asks you before they go over $5.
 
 ### AI
@@ -761,7 +787,7 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **AI for your footage**: In Settings, AI, Footage. Whisper writes down what is said in every new clip, on this Mac. Then Claude writes its title, its description and its sections, from the words and four still pictures, never the video. Read and change what Claude is told, pick which Claude, or turn either step off. It is followed also while OpenCam is closed. A change is for new clips. Right-click a clip and choose Describe Again with Claude to use it on one you have. Reset to default brings back the first instructions. It needs Footage.
 - **Learn from my edits**: In Settings, AI, Learning, on until you turn it off. Your decisions are kept on this Mac: what the AI cut that you kept or put back, what you cut yourself, which try you chose, and words you add to Words to get right. Once an action has 20 of them, a few are sent to the AI you picked, with the words they are about, along with your transcript. Only words, never video or sound. Off, nothing is saved or sent. Show opens the file, in your training data, and Clear moves it to the Trash after you confirm.
 - **Learn from my scripts**: In Settings, AI, Learning, on until you turn it off. Your Good and Bad ratings, with why, and the scripts you trained on go to the writer with each new script. Off, neither is sent, and every run is still kept in your training data on this Mac.
-- **Training data**: In Settings, AI, Learning, under Training data. One folder on this Mac holds everything the AI features learn from you, a folder for each: the scripts it wrote with how you rated them, what you decided about Clean up, and what you said is off with a room. A README in it says what every file is. Show in Finder opens it. Export... copies the whole folder to a place you pick, with the script runs as one .jsonl file. Clear... moves it all to the Trash after you confirm, and the app carries on with none of it. It is never sent anywhere by the app.
+- **Training data**: In Settings, AI, Learning, under Training data. One folder on this Mac holds everything the AI features learn from you, a folder for each: the scripts it wrote with how you rated them, what you decided about Clean up, room feedback and your ratings from Jobs. A README in it says what every file is. Show in Finder opens it. Export... copies the whole folder to a place you pick, with the script runs as one .jsonl file. Clear... moves it all to the Trash after you confirm, and the app carries on with none of it. It is never sent anywhere by the app.
 - **Pick who listens**: For transcripts. Bark is best for cutting ums. Apple's is built into macOS 26, and leaves most of them out. With both, nothing you say leaves this Mac.
 - **Connect Claude**: In Settings, AI, Overlays, click Connect beside Claude Code or the Claude app. Then start a new Claude Code session, or quit the Claude app and open it again. Disconnect takes it out.
 - **Ask Claude**: Make a transcript of your take first. Then ask Claude something like “read my newest take in OpenCam and cut the fillers”. The transcript goes to Claude. Your video and sound don't.
@@ -770,7 +796,7 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Let agents start recordings**: In Settings, AI, Overlays. It's off until you turn it on. On, you can ask Claude to record while OpenCam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop.
 - **Ask Claude to import**: Ask Claude to import a video and say where the file is. It's copied into a project, and the original stays. Claude can also attach a camera file to a take. You check it before anything changes, unless agents may edit directly and every part matched.
 - **Cuts by Claude**: What Claude cut by itself says Claude, and why. Click Don't cut to keep one, or Undo Claude's cuts to keep all of them.
-- **Overlays**: The last stage of editing, once your cuts, color and sound are done: Claude makes what your notes ask for, such as captions, logos, graphics, b-roll and sound effects, and nothing else. Open the Overlays tab at the right of the editor (it shows once you write a note, or right-click Note), then Make Overlays. First you see what Claude will get: every note with its time, tag, link and place, and your notes for the whole video. A note it can't use is marked. Exact Message shows the words that are sent. Click Start, and Claude works in the background. Follow it in Jobs. Each overlay lands on the take as a layer you can move, change or take back, and the note it was made for goes away. A note Claude couldn't do stays, and the job says why. Claude can't finish before it has looked at your video with the overlays on it. The job's page then plays your take with them, with Open in Cutting room beside it. Undo, or Take back all, brings the notes back. It never makes a finished video. If Let Claude work in the background is off, Start turns it on. It needs Claude Code on this Mac.
+- **Overlays**: The Overlays tab is always at the right of the editor. Add Captions there whenever you like. To have Claude make overlays, add a note first with W on the picture, then click Make Overlays. First you see what Claude will get: every note with its time, tag, link and place, and your notes for the whole video. A note it can't use is marked. Exact Message shows the words that are sent. Click Start, and Claude works in the background. Follow it in Jobs. Each overlay lands on the take as a layer you can move, change or take back, and the note it was made for goes away. A note Claude couldn't do stays, and the job says why. Claude can't finish before it has looked at your video with the overlays on it. The job's page then plays your take with them, with Open in Cutting room beside it. Undo, or Take back all, brings the notes back. It never makes a finished video. If Let Claude work in the background is off, Start turns it on. It needs Claude Code on this Mac.
 - **Copy finished video for Claude**: Under Export. For when you want to work with Claude yourself, outside OpenCam. It saves your finished video in a new folder in the exports folder, with your notes, what is said and a picture at each note, and copies a message to paste into Claude. It isn't in Jobs. What Claude makes shows as Overlays in the take's Exports. It uses the folder it made before if you haven't changed the take.
 - **Sounds from the internet**: Write a note where you want the sound, like: Shia LaBeouf saying "just do it". Or paste a link to a video or a sound. Then Make Overlays. OpenCam finds the real one, keeps only those words, and lays it on your take as a sound you can move, trim or make quieter. Sounds out of videos need yt-dlp: brew install yt-dlp.
 - **Anything from the internet**: A job can open any public web page, and download pictures, videos and sounds for your video. Say what you want in a note, or paste a link. It can only download. It can't upload, post, send a form or sign in, so a page behind a login can't be had. OpenCam does the downloading, without your cookies, and the job's steps show where things came from. Check that you may use what it finds.
@@ -786,13 +812,14 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 
 - **The studio folder**: One folder for your ideas, skills, styles and the logs of every job. OpenCam makes it: you only pick the place, when you first open the app or in Settings, Content. If you pick a folder that has these stages already, it is used as it is, and only what is missing is added. Nothing in it is ever replaced.
 - **How the studio is laid out**: It follows ICM, the Interpretable Context Methodology by Jake Van Clief and David McDermott: folders with numbers are the steps, and a short CONTEXT.md in each says what to read, what to do and what to leave there. So Claude, or any AI you open the folder with, knows where it is. In ICM each step hands on files. Here the whole idea moves to the next folder.
-- **Logs of every job**: When a job ends, the studio's logs folder gets a page with what you asked, each step, the files and the cost. Passwords and keys that can be recognized are taken out. The page is written again if the job goes on.
-- **Home**: What needs you, what is being worked on, what was filmed in the last month and which ideas wait. Click anything to open it. A part with nothing in it isn't shown.
-- **Ask a question on Home**: Type a question in the box, like What have I not used yet? or Find every clip where I talk about coffee. Claude looks in your takes, your footage and your ideas, and answers right there. It can only look. Click a clip it found to open it at that moment. Make it a job gives it more time. It needs Claude Code, and works with jobs off.
+- **Logs of every job**: When a job ends, the studio logs folder gets a page with the process, tools, skills, locations, steps, files and any known cost. Ratings stay in Training. Passwords and keys that can be recognized are taken out. The page is written again if the job goes on.
+- **Home**: Check your camera and mic in the middle of Home. The preview fills the available space. Choose an available registered camera, Both, or Don't use camera in the picture. The camera starts when you select it, and Record opens with your picture in it. Don't use camera stays on Home. Hover over a live preview to pick devices and speak to see the mic level. Record opens the recorder. Ask Claude in the box at the bottom. The full-height panel on the right shows recent clips, work and ideas. Click an item to open it.
+- **Ask a question on Home**: Type a question in the box, like What have I not used yet? or Find every clip where I talk about coffee. Claude looks in your takes, your footage and your ideas, and answers right there. It can only look. Click a clip it found to open it at that moment. Make it a job gives it more time. It needs Claude Code and works with background work off. Jobs keeps the time, outcome and tools used. The question and answer disappear when closed.
 - **Attach a take, clip or file**: Click Attach under the box: your latest take, other recent takes, new clips, or a file. Or drag one onto the box. A job with a take goes in that take's project. It can edit that take, and what it makes goes in the take's exports.
 - **Start a job from Home**: Type what Claude should make, and press Return. Pick a skill, or let Claude pick. Use it on a skill, Use this style, and Start an edit on an idea start one too. If jobs are off, it says so, with a button to Settings.
 - **Ideas**: Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay. If its folder is on a disk that was unplugged, your words wait here until it's back.
 - **Write down an idea**: Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas.
+- **Edit or delete an idea**: Click the three dots on an idea, on Home or in Ideas, or right-click it. Edit opens it with the cursor in its title. Move to puts it in another stage. Delete moves its file, or its whole folder, to the Trash, and Put it back undoes that. A new title is written in the file. The folder keeps its name, because your clips point at it.
 - **Script from an idea**: Write a script opens Generate Script with the idea in it. The one you use goes into the idea.
 - **Record an idea**: Record it puts the idea's script beside the camera. The take you record is linked to the idea.
 - **Ideas folders**: One folder for each stage: new ideas, in progress and published. Moving an idea to another stage moves its file.
@@ -806,10 +833,11 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 
 - **What a take is**: One recording, with its edits. The video file is never changed, so you can always go back.
 - **Open a take**: Takes are in the Cutting room, on the left. Click one to play and edit it. Each one shows its length and size, and which version of the finished video it is at, like v2. The arrow keys move between them, and Return opens one. The arrow at the top left goes back.
+- **Track posted videos**: Current shows takes you are still editing or have exported. Editing shows takes with no finished video, and Edited shows ones with a video ready to post. When you have posted a take, right-click it in the Cutting room or All footage and choose Mark as Posted (Done), or click Mark Take as Posted in Finished videos. The take and its exports move to Done across the three rooms. Choose All stages to see everything, or Move Back to Current to reopen a take.
 - **Rename a take**: Click its name at the top, or double-click its name in the Cutting room. Return saves it.
 - **Take menu**: Right-click a take, or click its three dots. Show it in Finder, see its exports, save the finished video to a folder, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
 - **Select several takes** (`Cmd A`): Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
-- **Trash a take** (`Delete`): Click the trash can on it, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies on another drive stay. So do copies in Footage, unless you pick Delete Everywhere.
+- **Trash a take** (`Delete`): Click the trash can on it in the Cutting room, right-click an original take in All footage and choose Delete, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies on another drive stay. So do copies in Footage, unless you pick Delete Everywhere.
 - **Delete everywhere**: If Footage has copies of what you delete, you can pick Only from OpenCam, or Delete Everywhere. Everywhere also moves Footage's copies to the Trash, on its drive or this Mac. You see what goes, and Put it back brings back both. Nothing on a camera's card is touched.
 - **Exports**: In a take's menu, when it has some. Everything exported from the take, newest first: videos, raw packages, folders for Claude, and finished edits Claude made, like a reel. Click one to play it. Copy Caption, right under it, copies its caption for posting. Show in Finder opens the folder. They move and go to the Trash with the take.
 - **Save To**: In a take's menu. Saves the finished video, with your cuts, into one of your go-to folders in one click. Other Folder... picks any folder, and it joins the list, last used first. The recording itself is always saved on its own. This makes the finished video.
@@ -818,7 +846,7 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 #### Projects
 
 - **What a project is**: A folder for takes that belong together. In Finder its name ends in .ftc. It has your recordings in media and your exports in exports.
-- **Projects**: Your projects are folders across the top of the Cutting room, with how many takes each has. Click one to see its takes, or All Takes for every take. New takes are saved in the project you picked, here or at the top of Record. Right-click a folder to rename it or delete it.
+- **Projects**: Your projects are folders across the top of the Cutting room, with how many takes each has. Click one to see its takes, or All Takes for every take. Name the next take in the bar above the camera. The folder pill says Project until you choose one, then shows the chosen project. New takes are saved there, or in Unsorted if none is picked. Right-click a folder to rename it or delete it.
 - **Project menu**: Click the three dots at the top of the Cutting room. Show it in Finder, save or move all its takes, or move the project to the Trash.
 - **Move to a project**: Drag a take onto a project folder at the top of the Cutting room. To move several, select them with Cmd-click and drag one of them. Or right-click and choose Move to Project. Its parts, edits and exports go with it. Click Move back to undo it.
 - **Unsorted**: Where takes go when no project is picked. In Finder, it's the folder called Inbox.ftc.
@@ -830,16 +858,18 @@ Everything you filmed, in one place. Most of it comes from Footage, the free par
 
 - **The Library** (`Cmd L`): Every clip you have, with its section, its length and how many videos it is in. Click one to play it. Click All footage on the left, or choose Library in the File menu.
 - **Search your footage**: Type words from a title, a tag, or anything said in a clip. A clip where the words were said opens at that moment.
-- **Filter your footage**: Click a section to see only those clips. Filter has more: where a clip is, its camera, status, idea and tag, and only clips with talking.
-- **Play a clip** (`Space`): Click a clip to play it. Click a line of what was said to jump there, and right-click one to correct it. The left and right arrows go to the next clip. If its drive isn't plugged in, the small preview on this Mac plays.
+- **Filter your footage**: Choose a Label, Location, Camera or Status from the row of menus. Sort changes the order. Click All to clear the filters. In the Cutting room’s Footage panel, click a section to see only those clips.
+- **Export selected footage**: Click the checkmarks on clips, or Cmd-click them, then click Export beside the room title. Choose a folder. The original videos are copied at their full quality. A continued take gets a folder with every recorded part in order. Existing files are kept.
+- **Play a clip** (`Space`): Click a clip to play it. An original take plays its full recording, including any parts you recorded later. Click a line of what was said to jump there, and right-click one to correct it. The left and right arrows go to the next clip. If its drive isn't plugged in, the small preview on this Mac plays.
 - **Edit a clip**: On a clip's page, type in the Title and Description boxes. Return saves, and so does clicking somewhere else. Or right-click a clip and choose Edit Title and Description. Status, idea, sections and tags are there too. To change several clips, Cmd-click them and click Change.
 - **Describe a clip again**: Right-click a clip and choose Describe Again with Claude, or click the round arrow beside Description. Claude writes the title, the description and the sections again, with your instructions from Settings, AI, Footage. What you typed yourself stays. It gets the clip's words and four still pictures, never the video.
-- **Move or delete a clip**: Right-click a clip and choose Move to, or Delete. You're asked first. A moved clip is copied and checked before the old copy goes to the Trash. A deleted one goes to the Trash from everywhere. Their drives must be plugged in. Takes are deleted in your list of takes.
+- **Move or delete a clip**: Right-click a clip and choose Move to, or Delete. You're asked first. A moved clip is copied and checked before the old copy goes to the Trash. A deleted camera clip goes to the Trash from everywhere. Its drives must be plugged in. An original take opens OpenCam's usual Trash question, with Put it back. If you see a filed copy, open the original in the Cutting room to delete it. Select takes and other clips separately to delete them.
 - **B-roll room**: Your clips in the B-roll section, and the ones Claude made for you with AI, marked Made by AI. Give a clip that section on its page.
 - **Not used yet**: Shows only clips that are in none of your videos. When you lay a clip over a take, that take is added to its Used in, and taken off when the last one goes.
-- **Finished videos**: Every video exported from your takes, newest first. Play it, copy its caption, or show it in Finder.
+- **Finished videos**: Videos exported from your takes, newest first. Current shows videos from open takes. Done shows videos from takes you marked as posted. Play a video, copy its caption, mark its take as posted, or show it in Finder.
 - **Photos**: Photos from your cameras, by day. Click one to see it large. Select some to save the originals to Downloads, or to delete them.
-- **Drives and cards**: At the bottom left: your library drive, and if it is plugged in. Click it for every drive and card, and how much is free.
+- **Drives and cards**: Storage at the top right shows the connected and total registered storage drives. Hover for each name and connection state. Click Storage to open its settings. Camera cards and loose drives can still be browsed in the Library.
+- **Registered storage**: In Settings, Storage, see your external recording destination, Footage library and archive, and drives you registered. Click Register drive to add a drive to the list you monitor. Forget removes its registration. The top-right count only includes these drives.
 - **Archives**: An archive is never mixed in with your footage. It has its own line above the clips: click it to see what is in it, and All footage to go back. A drive that isn't plugged in says Not connected and can't be opened, and nothing on it shows, also not in search or in the counts. Plug it in and it can be opened. One that is in a video already says Not connected under In this video.
 - **Plug in a camera's card**: OpenCam opens on the Library and says how many new clips there are and what is being copied. While you record, nothing changes: it waits until your take is done. This needs Footage, with its automatic import on.
 - **Choose what to keep from a card** (`K`, `D`): If Footage is set to ask, the card's takes show when you plug it in. Keep or delete each one, or press K or D. Nothing happens until you click the button at the bottom, and you're asked before anything is deleted.
@@ -848,14 +878,14 @@ Everything you filmed, in one place. Most of it comes from Footage, the free par
 
 Filmed something with another camera? Bring it in. It's copied, and the original stays where it is.
 
-- **Import a video**: Plug in the camera's card, open the Cutting room, click Import, choose Import Video and pick the files. Or drag them into the window with no take open. Each one becomes a take you can edit like any other.
+- **Import a video**: Click Import beside the All footage title, or in the Cutting room choose Import Video from Import. Pick the files. Or drag them into the window with no take open. Each one becomes a take you can edit like any other.
 - **Line up a video you filmed separately**: Your mic was recorded here while another camera filmed you.
 1. Record here as usual. The mic is saved in the take.
 2. Right-click that take and choose Replace Picture with Camera File.
 3. Pick the video from the other camera. It is lined up by sound.
 4. Check that the two pictures match, then click Use This Picture.
 Your mic, cuts and notes stay. Undo brings the old picture back.
-- **Import from Footage**: If you have Footage, click Import and choose Import from Footage. Pick clips and click Import. If a drive isn't plugged in, it says which one.
+- **Import from Footage**: If you have Footage, choose Import from Footage in the File menu or the Cutting room’s Import menu. Pick clips and click Import. If a drive isn't plugged in, it says which one.
 - **Camera records to its own card**: In the camera menu at the top, choose Camera records to its own card. Press record on your camera, then press R here. Film and mark mistakes as usual, then stop both. To see yourself here, click Picture and choose a reference picture.
 - **Reference picture**: What the Mac's camera sees while your real camera films. It lets you see yourself, edit before the camera's file is attached, and have something if the camera fails. It's saved small, at 720p or less. Choose Off in the Picture panel to save only sound.
 - **Attach the camera file**: Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When OpenCam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture.
@@ -889,7 +919,20 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.98**: The Studio, a room for recording two people. Invite a guest with a link, and each of you is recorded on your own computer, apart. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. Both of you share the picture, and D marks a moment to come back to.
+- **Version 1.100**: The Studio, a room for recording two people. Invite a guest with a link, and each of you is recorded on your own computer, apart. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. The two of you and your screen share the picture, with the same row of layouts as Record, and D marks a moment to come back to.
+- **Version 1.99.19**: Show yourself and your screen side by side. While you share a screen, click a small picture above the recording buttons, or press 1 to 9. Swap sides, or pick another layout after recording.
+- **Version 1.99.18**: Click your camera on Home and Record opens with your camera and shared screen showing. They no longer go blank when you go from Home to Record.
+- **Version 1.99.17**: Edit, move or delete an idea from the three dots on it, on Home and in Ideas. Its files change with it, and a deleted idea can be put back.
+- **Version 1.99.14**: Choose a camera before starting the preview. Camera and Mic status controls offer device selection, turning the camera off, and muting the microphone.
+- **Version 1.99.12**: The status row has clear labels, a single AI control and a registered storage count. The preview automatically retries the camera and shows available registered camera choices when it is unavailable or off.
+- **Version 1.99.11**: The status icons show their names and connection state immediately when you hover. Footage and Claude connections share one integration icon.
+- **Version 1.99.10**: Home and Record share the camera preview and its hover controls. Picture settings can move inside the frame. Name the take and choose its project above the video.
+- **Version 1.99.8**: Home makes more room for the camera check and library panel. The date shares the top row with the status icons.
+- **Version 1.99.7**: Home has a camera and mic check, a prompt at the bottom and recent library clips on the right. The status icons at the top right stay visible as you change rooms.
+- **Version 1.99.3**: Vertical screen sharing puts your screen above or below your camera, edge to edge. Drag the divider to resize them, drag either panel to swap them, or double-click to reframe it.
+- **Version 1.99.1**: Jobs now includes AI work across the app, including Frame expansion. Filter runs, see which tools and skills they used and leave Good or Bad feedback for training.
+- **Version 1.99**: Split a caption at a word, or take one word out of it, and put a picture over or under a caption. Right-click a caption or a picture, then Split or Order.
+- **Version 1.98**: A new caption style, Fun: white handwriting, with the words that matter in a gold marker. And you can change the colors of every style, for all captions or for one.
 - **Version 1.97**: A What's new guide, in the Help menu: a page with a picture for each change, from project folders and the Footage panel to notes, Make Overlays and captions, and how to plan an edit with notes. It opens by itself once.
 - **Version 1.96**: Captions stay off your face. Pick Smart, and they go just under your chin or beside you, wherever your head is. Or pick Bottom, Middle, Top, Left of me or Right of me. Drag one where you want it, right-click it, and Put All Captions Here moves the rest.
 - **Version 1.95**: Jobs can use the whole internet. Claude can open any public page and download pictures, videos and sounds for your video. It can only download, never upload, post or sign in.

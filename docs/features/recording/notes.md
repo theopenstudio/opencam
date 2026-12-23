@@ -4,9 +4,9 @@ Write down what should go on the picture the moment you think of it, without sto
 
 ## Rules
 
-- Double-click the picture while recording, or while the take is paused. A box opens there. Recording never stops or pauses for it.
+- Double-click the picture while recording, or while the take is paused. With a vertical screen share, hold Option while double-clicking or right-click and choose Add Note Here. A box opens there. Recording never stops or pauses for it.
 - The note's time is the moment of the double-click, however long the typing takes. Its place is where you clicked, kept inside the frame. While paused and looking back, it is the moment on screen.
-- Only a double-click on the picture makes a note. On the script it still edits the line, and the floating camera or screen box is still dragged.
+- A double-click on the picture makes a note (Option-double-click with a vertical screen share). On the script it still edits the line, and the floating camera or screen box is still dragged.
 - Enter keeps it, Option or Shift Enter starts a new line, Esc or no words drops it. Clicking away keeps it, and so does stopping the take.
 - While you type, the recording keys (`X`, `K`, `Space`, `R` and the rest) are only letters. Stop (`Cmd+.`) and Restart (`Cmd+R`) still work.
 - Under the box are the tags, where it goes and End now, the same strip as [in the editor](../editing/notes.md). Picking one leaves the box open. There is no Link while recording: add it in the editor.
@@ -20,7 +20,7 @@ Write down what should go on the picture the moment you think of it, without sto
 
 ## How to
 
-1. While recording, double-click the picture where the note should go.
+1. While recording, double-click the picture where the note should go. With a vertical screen share, Option-double-click or right-click and choose Add Note Here.
 2. Type it, and pick a tag or where it goes if you like. Press `Enter`.
 3. When it should stop, click End now on its label. Or leave it, and end it later in the editor.
 4. Stop the take and open it. The note is on the picture and on the Notes row.
@@ -32,6 +32,7 @@ Write down what should go on the picture the moment you think of it, without sto
 | 2026-12-16 | An idea for the edit came up while talking, and there was nowhere to put it until the take was over. | Double-click the picture to write a note there, at that moment. |
 | 2026-12-16 | Nothing on a note's card said how to end it. | End now is on the card and on the note's label. In the editor it is End here. |
 | 2026-12-17 | The box and the label could not be moved out of the way. | Both can be dragged (ARI-735). |
+| 2026-12-17 | Double-click in a vertical screen share now reframes a panel. | Option-double-click or Add Note Here in the right-click menu writes a note there. |
 
 ## Code
 

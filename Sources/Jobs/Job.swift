@@ -1,3 +1,4 @@
+import Document
 import Foundation
 
 /// One thing the person asked for, and what came of it. A folder in its project: `<Project>.ftc/jobs/<id>/`. See docs/FORMAT.md.
@@ -167,6 +168,10 @@ package struct Job: Codable, Equatable, Identifiable {
         }
     }
 
+    // Derived for display only. A feature run can never be queued by JobEngine.
+    package var activity: AIActivity.Record?
+    package var usage: [JobUsage] = []
+    package var feedback: [JobFeedback] = []
     package var schema = schemaName
     package var id: String
     package var sentence: String

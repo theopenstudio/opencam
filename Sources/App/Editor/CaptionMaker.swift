@@ -10,11 +10,11 @@ extension EditorModel {
         return s.width / max(s.height, 1)
     }
 
-    func look(of l: Layer) -> CaptionLook { .init(show: l.showsWords ?? .word, size: l.textSize, style: l.style ?? CaptionStyle(nil).rawValue) }
+    func look(of l: Layer) -> CaptionLook { .init(show: l.showsWords ?? .word, size: l.textSize, style: l.style ?? CaptionStyle(nil).rawValue, textColor: l.textColor, accentColor: l.accentColor) }
 
     /// Captions for everything that is said, in one undo.
     func addCaptions(_ look: CaptionLook, at place: CaptionPlace = .bottom) {
-        let new = timeline.captions(from: said, look: look, aspect: pictureAspect, length: length) { timeline.isCut($0) }
+        let new = timeline.captions(from: said, look: look, aspect: pictureAspect, length: length, isCut: timeline.wordCuts())
         guard !new.isEmpty else { return }
         find(place, for: new) { e, boxes in e.change("Add Captions") { $0.addLayers(new); $0.place(boxes) } }
     }
@@ -69,11 +69,14 @@ struct CaptionMaker: View {
     @AppStorage("captionShow") private var show = CaptionShow.word.rawValue
     @AppStorage("captionSize") private var size = CaptionSize.medium.rawValue
     @AppStorage("captionStyle") private var style = CaptionStyle.editorial.rawValue
+    /// Empty: the style's own.
+    @AppStorage("captionTextColor") private var textColor = ""
+    @AppStorage("captionAccentColor") private var accentColor = ""
     @AppStorage("captionPlace") private var place = CaptionPlace.smart.rawValue
     /// For captions that are there already. Empty: they stay where they are, also the ones that were moved by hand.
     @State private var moveTo = ""
 
-    private var look: CaptionLook { .init(show: .init(rawValue: show) ?? .word, size: .init(rawValue: size) ?? .medium, style: style) }
+    private var look: CaptionLook { .init(show: .init(rawValue: show) ?? .word, size: .init(rawValue: size) ?? .medium, style: style, textColor: HexColor.read(textColor).map(HexColor.write), accentColor: HexColor.read(accentColor).map(HexColor.write)) }
 
     var body: some View {
         let n = edit.captions.count
@@ -82,6 +85,10 @@ struct CaptionMaker: View {
             row("Show", CaptionShow.allCases.map { ($0.rawValue, $0.name) }, $show)
             row("Size", CaptionSize.allCases.map { ($0.rawValue, $0.name) }, $size)
             row("Style", CaptionStyle.allCases.filter { $0.accent != nil }.map { ($0.rawValue, $0.rawValue) }, $style)
+            HStack(alignment: .top, spacing: 10) {
+                title("Color")
+                CaptionColors(style: .init(style), text: look.textColor, accent: look.accentColor) { (textColor, accentColor) = ($0 ?? "", $1 ?? "") }
+            }
             row("Place", CaptionPlace.allCases.map { ($0.rawValue, $0.name) }, n == 0 ? $place : $moveTo) { CaptionPlace(rawValue: $0)?.meaning }
                 .howTo("Where captions go")
             if n > 0, moveTo.isEmpty { Text("They stay where they are until you pick a place.").font(.kit(.small)).foregroundStyle(.quiet) }
@@ -103,14 +110,77 @@ struct CaptionMaker: View {
         .onChange(of: edit.take.movie) { moveTo = "" }
     }
 
+    private func title(_ text: String) -> some View { Text(text).font(.kit(.small)).foregroundStyle(.quiet).frame(width: 40, alignment: .leading).frame(height: 28) }
+
     private func row(_ title: String, _ all: [(tag: String, name: String)], _ picked: Binding<String>, about: @escaping (String) -> String? = { _ in nil }) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Text(title).font(.kit(.small)).foregroundStyle(.quiet).frame(width: 40, alignment: .leading).frame(height: 28)
+            self.title(title)
             Flow(spacing: 6, line: 6) {
                 ForEach(all, id: \.tag) { one in
                     Button(one.name) { picked.wrappedValue = one.tag }.buttonStyle(.pill(on: picked.wrappedValue == one.tag)).focusable(false).help(about(one.tag) ?? "")
                 }
             }
         }
+    }
+}
+
+/// Two colors, for most words and for the words that matter. Until one is picked they are the style's own.
+struct CaptionColors: View {
+    let style: CaptionStyle, text: String?, accent: String?
+    let set: (_ text: String?, _ accent: String?) -> Void
+    /// While the color panel is dragged. It is one change, made once it rests.
+    @State private var picking: Picked?
+    @State private var resting: Task<Void, Never>?
+
+    private struct Picked: Equatable { var text: String?, accent: String? }
+    private var now: Picked { picking ?? .init(text: text, accent: accent) }
+
+    var body: some View {
+        Flow(spacing: 12, line: 6) {
+            well("Most words", style.color(now.text), \.text)
+            well("Words that matter", style.accentColor(now.accent), \.accent)
+            if now != .init() {
+                Button("Reset to Style Colors") {
+                    resting?.cancel()
+                    picking = nil
+                    set(nil, nil)
+                }
+                .buttonStyle(.pill).focusable(false).help("Goes back to the colors of \(style.rawValue).")
+            }
+        }
+        .howTo("Caption colors")
+        .onDisappear(perform: keep)
+    }
+
+    private func well(_ title: String, _ color: CGColor, _ part: WritableKeyPath<Picked, String?>) -> some View {
+        HStack(spacing: 6) {
+            ColorPicker(title, selection: Binding(get: { color }, set: { pick($0, instead: color, part) }), supportsOpacity: false).labelsHidden()
+            Text(title).font(.kit(.small)).foregroundStyle(.quiet)
+        }
+        .frame(height: 28)
+    }
+
+    private func pick(_ new: CGColor, instead old: CGColor, _ part: WritableKeyPath<Picked, String?>) {
+        guard let hex = Self.hex(new), hex != Self.hex(old) else { return }
+        var all = now
+        all[keyPath: part] = hex
+        picking = all
+        resting?.cancel()
+        resting = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { keep() }
+        }
+    }
+
+    private func keep() {
+        resting?.cancel()
+        guard let new = picking else { return }
+        picking = nil
+        set(new.text, new.accent)
+    }
+
+    static func hex(_ color: CGColor) -> String? {
+        guard let c = NSColor(cgColor: color)?.usingColorSpace(.sRGB) else { return nil }
+        return HexColor.write(red: c.redComponent, green: c.greenComponent, blue: c.blueComponent)
     }
 }

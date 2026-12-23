@@ -6,7 +6,7 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 
 - Overlays only ever add on top. The cuts, color and timing are the person's and stay as they are.
 - The notes are the instructions. A note on the picture says what goes where (a logo, a photo, a headline); the notes for the whole video say the style.
-- The Overlays tab is at the right of the editor, with Items, Transcript, Color and Sound. It shows once the take has a note, or when opened from Overlays... in the Note button's right-click menu or from Make Overlays under Export. Keeping it hidden before that keeps the tabs short.
+- The Overlays tab is always at the right of the editor. Captions can be added there at any time. Claude-made overlays need a note; with no notes, the tab says to add one (press W on the picture) before asking Claude.
 - The tab has: one line on what overlays are; the Make Overlays button; the take's jobs, each a click from its page; the notes in time order, each a click away from its place; Whole Video... for the notes for the whole video; what Claude made, each to play with Copy Caption beside it; and How Claude makes them..., which opens Settings, AI, Overlays.
 - Make Overlays has one way. It shows What Claude will get, and Start starts a job on this take ([Let Claude work in the background](../jobs.md)). Claude makes only what the notes ask for, and lays each piece on the take as a [layer](layers.md). It makes no video. Cuts and timing stay. Who added a layer links to its job.
 - A click always says what it did. When the job starts, a line at the top of the room says so, with Open in Jobs. While the take is opening or its voice is being cleaned, it says what it waits for.
@@ -36,9 +36,9 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 
 ## How to
 
-1. Edit the take: cuts, color, sound.
-2. Press `W` on the picture wherever something should go and write what: a logo, a photo, a headline. Tag it if you like. Right-click Note for notes about the whole video, such as the caption style.
-3. Open the Overlays tab at the right and click Make Overlays. Check the notes it shows, then click Start. Claude works in the background, and each overlay lands on the take in place of its note. Click one to change it. A note that stays wasn't done: the job says why.
+1. Open the Overlays tab at the right whenever you want to add captions. Pick Show, Size, Style and Place, then click Add Captions.
+2. To have Claude make overlays, press `W` on the picture wherever something should go and write what: a logo, a photo, a headline. Tag it if you like. Right-click Note for notes about the whole video, such as the caption style.
+3. Open the Overlays tab and click Make Overlays. Check the notes it shows, then click Start. Claude works in the background, and each overlay lands on the take in place of its note. Click one to change it. A note that stays wasn't done: the job says why.
 4. A note marked in the list isn't sent. Click Cancel, write on it or delete it, and click Make Overlays again. Open in Jobs at the top shows Claude working.
 5. To work with Claude yourself instead, choose Copy Finished Video for Claude under Export and paste the message. That result is in the Overlays tab and in the take's Exports. Click it to play it, and Copy Caption to post.
 6. Tell Claude what to change. It adds each note to your lessons, so the next video starts from them.
@@ -50,6 +50,7 @@ Caption rules Claude follows (they are in `LayerReader.about`, which it reads wi
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-17 | Captions were available only in the Overlays tab, but that tab disappeared until a note or Claude-made overlay existed. | Keep Overlays visible at all times. Captions are optional and independent; when there are no notes, explain that a note is needed for Claude-made overlays. |
 | 2026-12-13 | "Edit with Claude" sounded like all of editing, which also means cutting, cleaning up, masking, color and sound. Starting it was hidden in the Export menu, apart from the notes it acts on, and nothing kept the person's notes on a result for the next video. | Named Overlays. Its own tab with the notes, the button and the results. Settings, AI, Overlays has the person's instructions and the lessons Claude adds, both in the Training folder. |
 | 2026-12-15 | What Claude made was one finished video, so a small change meant another round. | The tab is the way to start a job. Claude can lay what it makes over the take as [layers](layers.md), each changed or deleted on its own. Finished videos still show in Exports. |
 | 2026-12-15 | Making overlays meant leaving the app, pasting a message and waiting there. | When jobs are on, the button starts one. The old way stays for when they're off. |

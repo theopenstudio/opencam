@@ -16,7 +16,7 @@ package struct Edit: Codable, Equatable {
     package var waiting: [More]?
     /// What was looked for in the transcript already, so it is not asked twice. Not part of undo. New in 1.35.
     package var finds: Finds?
-    /// Who talks when, for each recording's file, in its own time. Worked out again when a guest comes or goes. Not part of undo. New in 1.98.
+    /// Who talks when, for each recording's file, in its own time. Worked out again when a guest comes or goes. Not part of undo. New in 1.100.
     package var turns: [String: [Turn]]?
 
     /// Which transcript each look was made on, as a fingerprint of its words. A look made on other words is out of date.

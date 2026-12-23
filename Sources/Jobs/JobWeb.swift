@@ -168,7 +168,7 @@ package extension JobDesk {
     func download(_ address: String, video: Bool, with web: JobWeb) async throws -> String {
         guard mine != nil else { throw JobTrouble("Only a job that OpenCam runs can do that.") }
         let found = try open(nil), url = try JobWeb.place(address), site = url.host ?? "the web", step = UUID().uuidString, began = Date()
-        try JobLog.add(.init(.tool, "Downloading from \(site)", step: step, asked: address, open: true), to: found.log)
+        try JobLog.add(.init(.tool, "Downloading from \(site)", step: step, asked: address, open: true, tool: video ? "yt-dlp" : "download", location: video ? "On this Mac" : "OpenCam"), to: found.log)
         do {
             let got = try await (video ? web.video : web.get)(url)
             defer { try? FileManager.default.removeItem(at: got.file) }

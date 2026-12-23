@@ -21,6 +21,13 @@ extension AppModel {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
+    func setPosted(_ posted: Bool, for takes: [TakeItem]) {
+        attempt { try library.setPosted(posted, for: takes) }
+        pickNone()
+        footageRoom.pickNone()
+        footageRoom.use(library.takes)
+    }
+
     // MARK: Moving
 
     /// With the parts recorded into them.
@@ -106,7 +113,10 @@ extension AppModel {
         case .waiting, .running: return
         case .saved, .failed, .local:
             listing = false
-            if status == .saved { describeTakes() }
+            if status == .saved {
+                if footageRoom.shown != nil { footageRoom.reload() }
+                describeTakes()
+            }
             listTakes()  // what changed meanwhile
         }
     }
@@ -211,6 +221,7 @@ extension AppModel {
 
     /// Final videos, one after another, in one folder.
     struct Saving {
+        let id = UUID()
         let folder: URL
         var left: [TakeItem]
         let count: Int
@@ -357,6 +368,7 @@ extension AppModel {
                     // An edit made while it was exporting isn't in it, so it counts as older than that edit.
                     if let video = Handoff.video(in: work) { try? FileManager.default.setAttributes([.modificationDate: started], ofItemAtPath: video.path) }
                     let folder = try package.finish(work, in: place)
+                    self?.library.reload()
                     Self.copy(Handoff.finishedPrompt(title: take.title, folder: folder))
                     self?.tell(.init(text: Self.pasteIt))
                 } catch {
@@ -388,7 +400,7 @@ extension AppModel {
 
 /// What to tell an agent that is going to edit a take.
 enum Handoff {
-    static let format = "https://github.com/theopencam/opencam/blob/main/docs/FORMAT.md"
+    static let format = "https://github.com/theopenstudio/opencam/blob/main/docs/FORMAT.md"
 
     /// The newest raw package, if the take wasn't changed since.
     static func latest(_ name: String, in place: URL, after document: URL, transcript: Bool) -> URL? {

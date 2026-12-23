@@ -126,6 +126,37 @@ final class LayerEditorTests: XCTestCase {
         XCTAssertEqual(e.media?.layers.count, 4)
     }
 
+    /// What the Split, Delete Word and Order menus do, with undo, and that it is saved.
+    @MainActor
+    func testSplitACaptionTakeAWordOutAndOrderLayers() async throws {
+        let item = try await take(), e = try await open(item)
+        defer { e.close() }
+        let was = e.timeline.layers
+        e.splitCaption("caption-8.0", before: 2)
+        let parts = (e.timeline.layers ?? []).filter { $0.kind == .caption && $0.start >= 8 && $0.start < 11 }
+        XCTAssertEqual(parts.map(\.words), ["the light", "matters more"])
+        XCTAssertEqual(parts.first?.end, parts.last?.start)
+        e.deleteLayer(try XCTUnwrap(parts.last).id)
+        XCTAssertEqual(e.timeline.layer("caption-8.0")?.words, "the light", "the rest stays")
+        XCTAssertEqual(try Edit.load(for: item.movie).timeline?.layer("caption-8.0")?.words, "the light", "saved")
+        XCTAssertEqual(e.undo(), "Delete Caption")
+        XCTAssertEqual(e.undo(), "Split Caption")
+        XCTAssertEqual(e.timeline.layers, was)
+
+        e.removeCaptionWord("caption-8.0", word: 1)
+        XCTAssertEqual(e.timeline.layer("caption-8.0")?.words, "the matters more")
+        XCTAssertEqual(e.undo(), "Delete Word")
+        XCTAssertEqual(e.timeline.layers, was)
+
+        e.selectLayer("caption-8.0")
+        XCTAssertFalse(e.canSplitCaptionAtPlayhead("caption-8.0"), "the playhead is at its start")
+
+        e.restackLayer("picture-6.0", .front)
+        XCTAssertEqual(e.timeline.stack().last?.id, "picture-6.0")
+        XCTAssertEqual(e.undo(), "Bring to Front")
+        XCTAssertEqual(e.timeline.layers, was)
+    }
+
     /// The app never exports what it only shows.
     @MainActor
     func testExportOpensTheRealFiles() async throws {
@@ -153,6 +184,10 @@ final class LayerEditorTests: XCTestCase {
         let many = (0..<20).map { caption("c\($0)", Double($0) * 2) }
         plan = LayerChips.plan(many, words, selected: "c4")
         XCTAssertEqual(plan.values.flatMap { $0 }.filter { !$0.dot }.map(\.id), ["c4"])
+        let restarted = [words[0], words[4], words[1], words[7]]
+        let layers = [caption("last", 6), caption("middle", 3), caption("first", 0.75)]
+        XCTAssertEqual(LayerChips.plan(layers, restarted, selected: nil).mapValues { $0.map(\.id) },
+                       [1: ["first", "middle"], 3: ["last"]])
         // Three at one word: the third is a dot.
         XCTAssertEqual(LayerChips.plan([caption("a", 3), caption("b", 3), caption("c", 3)], words, selected: nil)[3]?.map(\.dot), [false, false, true])
     }

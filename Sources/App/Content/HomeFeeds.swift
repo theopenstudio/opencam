@@ -47,7 +47,7 @@ import Jobs
     }
 
     private static func home(_ j: Job, _ now: Date) -> HomeJob {
-        var out = HomeJob(id: j.id, title: JobRow.title(j), doing: j.doing, needsYou: j.state == .needsYou)
+        var out = HomeJob(id: j.id, title: JobRow.title(j), doing: j.doing, needsYou: j.state == .needsYou, canStop: j.canStop)
         switch j.state {
         case .needsYou: out.doing = j.question?.text
         case .waiting: out.doing = "In line: \(JobRow.title(j))"
@@ -67,7 +67,7 @@ import Jobs
     private func wantFrames() { for r in toReview.prefix(2) { jobs.look.want(r.id) } }
 
     func last(skill: String) -> [PastJob] {
-        jobs.all.map(\.job).filter { $0.skill?.name.lowercased() == skill.lowercased() && $0.started != nil }
+        jobs.all.map(\.job).filter { $0.skillsUsed.contains { $0.lowercased() == skill.lowercased() } && $0.started != nil }
             .map { PastJob(id: $0.id, title: JobRow.title($0), date: $0.started ?? $0.created) }.sorted { $0.date > $1.date }
     }
 

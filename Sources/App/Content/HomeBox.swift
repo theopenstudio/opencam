@@ -39,7 +39,7 @@ struct HomeBox: View {
             }
         }
         .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 14)
-        .frame(maxWidth: 720).glass()
+        .frame(maxWidth: .infinity).glass()
         .overlay { if over { RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous).strokeBorder(.white.opacity(0.9), lineWidth: 2).allowsHitTesting(false) } }
         .onDrop(of: [HomeDrag.clip, TakesList.dragged, "public.file-url"], isTargeted: $over, perform: drop)
     }

@@ -31,9 +31,12 @@ package enum Transcriber {
     }
 
     /// Downloads the speech model first if it is not on this Mac.
-    package static func words(of wav: URL, with ear: Ear = .picked, step: @escaping @Sendable (Bark.Step) -> Void = { _ in }) async throws -> [Word] {
-        let words = Transcript.tidy(ear == .bark ? try await Bark.words(of: wav, step: step) : try await apple(wav))
-        return (try? Loudness(of: wav).tighten(words)) ?? words
+    package static func words(of wav: URL, with ear: Ear = .picked, take: URL? = nil, process: String = "Transcript", step: @escaping @Sendable (Bark.Step) -> Void = { _ in }) async throws -> [Word] {
+        let job = AIActivity(process, take: take, tool: ear == .bark ? "FluidAudio" : "Apple Speech", model: ear == .bark ? "Bark 3" : nil)
+        return try await job.run {
+            let words = Transcript.tidy(ear == .bark ? try await Bark.words(of: wav, step: step) : try await apple(wav))
+            return (try? Loudness(of: wav).tighten(words)) ?? words
+        } summary: { "\($0.count) words" }
     }
 
     private static func apple(_ wav: URL) async throws -> [Word] {

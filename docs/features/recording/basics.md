@@ -9,7 +9,7 @@ Record, pause, stop, mute, throw away.
 - HEVC is saved at 25 Mb/s for 4K at 30 frames a second, about 190 MB a minute, and less for smaller pictures (never under 8 Mb/s). HEVC, most detail is 60 Mb/s, about 450 MB a minute. A second camera is saved like HEVC.
 - Auto uses the biggest picture that works. It goes to a smaller one only when nothing arrives, and says so.
 - With an Osmo, Camera settings says it sends only 720p, 1080p or 4K over USB, wide or tall, and that 2.7K or 3K means recording to its own card, with a button for that.
-- The camera and mic are on during a take, or after someone turns them on. Otherwise they are off. They go off after a take, in the editor, when the window is hidden, when the Mac sleeps, and after 2 minutes without a click or key. Follow Voice stops only the last of these.
+- Home and Record offer camera choices when the camera and mic are off. Selecting a camera starts them, and on Home it also opens Record. The camera and the shared screen are always on the screen that is showing, however often you switch. They go off after a take, in the editor, when the window is hidden, when the Mac sleeps, and after 2 minutes without activity. Click the picture to wake them again. Follow Voice stops only the idle timeout.
 - Zoom, in Picture, works during a take too, noted at that moment. Its sliders stick to 1x and the button steps. It zooms in on the middle of any camera's picture, 1x to 4x, with sliders to look left, right, up and down. It is kept for each camera. macOS gives apps no lens zoom, so it is done on the picture: the camera still records all of it, at its own size, and only the finished video is cropped. In the preview, the editor and every export it is the same. A big zoom is a smaller part of the camera's picture, so it looks softer, and Picture says how much is shown.
 - The zoom buttons are named as the iPhone's own camera names them, and the one in use is filled in, never greyed out. 1x is every camera's whole picture.
 - An iPhone with two lenses also gets 0.5x. It changes the lens itself, so the recording is wider too, and it waits for a take to end. On 0.5x the zoom numbers are half, as on the phone. The Mac remembers the lens. macOS has no public call for it, so the app asks the way the Mac's Video menu does, and the button goes away if an update takes that away.
@@ -19,7 +19,7 @@ Record, pause, stop, mute, throw away.
 - Pressing Record with the camera off turns it on, and starts when picture and sound arrive.
 - Mirror flips a camera's picture for new takes. It only says so in the take's edit.
 - A pause leaves no gap: one take is one video.
-- Nothing said is lost. Whatever stops a take, it is saved up to that moment and shows in the list, and a message says why it stopped.
+- When a take ends early, it is saved up to that moment and shows in the list, and a message says why it stopped. In Record, Continue Recording carries on with the saved take after the camera and mic are ready. Go to Cut opens it for editing. New Recording starts a new take.
 - If the app or the Mac stops, the next start finishes the take: its length, mirror, sound, second camera and name are as if Stop had been pressed, and it is copied or sent like any other. The message says how long it is and where. A part that was going into an older take becomes a take of its own.
 - A frozen camera doesn't stop a take while sound arrives. The last picture is held, so the voice stays in the video. When neither arrives for 10 seconds, the take is stopped and saved.
 - A mic that goes quiet doesn't stop a take, but a message says your voice isn't being recorded. The video gets silence there, because a movie waits for its sound: without it, nothing more reaches the disk.
@@ -39,7 +39,7 @@ Record, pause, stop, mute, throw away.
 
 ## Rules (paused)
 
-- Only a new take is a small editor while paused. Recording into an earlier take keeps pause as it was.
+- New takes and continued parts are small editors while paused. Insert and Record over use the ordinary recording pause.
 - Play while paused is separate from recording's pause. It shows in the camera's place, mirrored, zoomed and framed as the live picture is, so nothing jumps, and never records. A screen in the picture stays live.
 - Return or Continue recording records again at the end, as one video. Stop still stops.
 - Clicking an older part of the bar while recording pauses.
@@ -47,22 +47,32 @@ Record, pause, stop, mute, throw away.
 
 ## How to
 
-1. Pick your camera and mic at the top.
+1. Hover over the camera preview on Home or Record to pick camera, mic, Picture, screen and Frame within one row. The preview waits for a camera choice and sleeps after inactivity. If the preview is off or unavailable, choose an available registered camera, Both, or Don't use camera. The top-right Camera and Mic controls show each connected device and let you turn off the preview, select a mic, or mute it. Register and forget cameras in Settings, Cameras. A closed Mac notebook camera is treated as unavailable. A camera that stops sending is retried automatically while the preview is visible and idle. Click Picture for draggable settings inside the frame; click outside to close them. Name the next take in the bar above the video and choose a Project.
 2. Press `R`. The camera and mic turn on if they were off, and recording starts when picture and sound arrive.
 3. Press `Space` to pause and again to carry on. Press `M` to mute.
 4. Press `Cmd+.` to stop and save. Press `Cmd+R` to throw this try away and go again, or `Cmd+Delete` to stop and keep nothing.
 5. To record a second camera too, click Picture and choose a Second camera. To film to your camera's own card instead, see [Camera records to its own card](own-card.md).
 6. To save a take as vertical, change Frame before you record, or later in the editor.
 7. While a new take is paused, click the recording bar and press `Space` to watch it back. `S` splits where you are, click a cut and press `Delete` to bring it back, `H` hides the cuts. Press `Return` to continue recording.
-8. Press `E` while recording to go back and fix something, and `E` again to keep recording as one video.
+8. Press `E` while recording to go back and fix something. Press `E` again to open Record for that take, then `R` to keep recording as one video.
 9. If your camera is held one way and set to send its picture the other way up, it puts black bars above and below your picture, or at the sides. Before you record, OpenCam sees the bars and sets the same size turned around, so your whole picture comes through sharp. A message at the top says so.
 10. To zoom, click Picture and move Zoom, or click 1x, 1.5x, 2x or 3x. With an iPhone, 0.5x is its wider lens. Move Left and right and Up and down to look somewhere else. For a wider view from an iPhone, turn on Wider view. Video Effects opens the Mac's panel for Studio Light and portrait.
-11. If something goes wrong while you record, open OpenCam again. The take is in the list, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
+11. If the camera was unplugged or another problem stopped the take, reconnect the camera and click Continue Recording to append from the end. If the camera or mic is still unavailable, check the picture and sound, then click Continue Recording again. Or click Go to Cut to edit it. After a restart, the take is in the Cutting room, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
+
+12. Click the x at the right of a warning to dismiss it. The 4K reminder stays hidden while the same camera and picture size are selected, including when you visit another room.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-23 | Going from Home to Record left the picture blank, camera and shared screen both. They share one view, and Home took it back as it closed. | The view goes only to the screen that is showing, and that screen takes it back if it is missing. |
+| 2026-12-17 | The controls above Record took vertical space and Home used a different preview. | The shared preview has one hover control bar and a draggable Picture panel. The camera starts on entering Home or Record and still rests when idle. The title and project go in a separate recording information bar. |
+| 2026-12-18 | Opening a room turned the preview on without a camera choice. | Wait for a selection, and offer device selection and mute or camera-off actions in the status row. |
+| 2026-12-18 | A missing camera picture required manual intervention. | The idle preview retries automatically. The blank picture shows available registered devices as direct choices, with small options for two cameras and no camera. Settings, Cameras lets the person add or forget devices. |
+| 2026-12-18 | Home had empty space below the device check. | The camera preview expands to fill the central space. |
+| 2026-12-17 | There was no device check on Home. | A live preview with camera and mic controls and incoming levels uses the recorder session. |
+| 2026-12-17 | A take cut short left only the ordinary Record button. | Continue Recording and Go to Cut let you work on the saved take from Record. |
+| 2026-12-17 | The 4K reminder had no close button. | The shared notification banner dismisses it for the current camera and size. |
 | 2026-12-06 | Keys the app does not use made a beep. | They are silent. |
 | 2026-12-07 | A bad start had to be stopped, found in the list and trashed. | Restart and Cancel recording. |
 | 2026-12-07 | Recording and trashing waited for the last take to be copied. | Copying happens in the background. Trashing a take stops it. |

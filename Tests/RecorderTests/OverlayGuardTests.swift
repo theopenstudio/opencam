@@ -376,7 +376,7 @@ final class OverlayGuardTests: XCTestCase {
         let last = try XCTUnwrap(laid.draws.last)
         XCTAssertEqual(last.total, 1.2, accuracy: 0.01)
         XCTAssertEqual((last.end - last.start + last.played) / last.total, 1, accuracy: 0.01, "fully open at its end")
-        XCTAssertGreaterThan(LaidLayers.rank(l), LaidLayers.rank(Layer(.caption, start: 0, end: 1)))
+        XCTAssertGreaterThan(l.depth, Layer(.caption, start: 0, end: 1).depth)
     }
 
     // MARK: 4 and 5. Real posts

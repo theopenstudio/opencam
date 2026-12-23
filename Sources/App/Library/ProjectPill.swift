@@ -24,12 +24,13 @@ struct ProjectPill: View {
             if let name = library.current { Button("Rename Project...") { text = name; asking = .rename(name) } }
         } face: {
             Image(systemName: "folder")
-            Text(library.shownName.count > 24 ? library.shownName.prefix(23) + "\u{2026}" : library.shownName)
+            let name = library.current ?? "Project"
+            Text(name.count > 24 ? name.prefix(23) + "\u{2026}" : name)
         }
         .fixedSize().focusable(false)
         .disabled(model.state != .idle)
-        .howTo("Projects", library.current == nil ? "Unsorted: takes that aren't in a project. In Finder, it's the folder Inbox.ftc. Click to pick a project." : "Pick a project. New takes are saved in it.")
-        .accessibilityLabel("Project: \(library.shownName)")
+        .howTo("Projects", library.current == nil ? "Pick a project. With none selected, new takes go to Unsorted (Inbox.ftc)." : "Pick a project. New takes are saved in it.")
+        .accessibilityLabel(library.current.map { "Project: \($0)" } ?? "Project, none selected")
         .alert(asking == .new ? "New project" : "Rename project", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
             TextField("Name", text: $text)
             Button("Save") {

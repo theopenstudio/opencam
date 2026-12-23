@@ -92,7 +92,7 @@ enum SoundWeb {
         guard (try? await Importer.sound(of: asset, to: whole)) == true else { throw JobTrouble("There is no sound in that one, or it can't be opened.") }
         let length = try await AVURLAsset(url: whole).load(.duration).seconds
         var listen = hear
-        if listen == nil, await Transcriber.ready() == .yes { listen = { try await Transcriber.words(of: $0).map { .init($0.text, $0.start, $0.end) } } }
+        if listen == nil, await Transcriber.ready() == .yes { listen = { try await Transcriber.words(of: $0, process: "Sound search transcript").map { .init($0.text, $0.start, $0.end) } } }
         let from = max(0, part.start ?? 0), to = min(length, part.end ?? length)
         guard to - from > 0.05 else { throw JobTrouble(String(format: "It is only %.1f seconds long.", length)) }
         var keep = from...to, others: [Double] = []

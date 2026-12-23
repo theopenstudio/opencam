@@ -411,9 +411,11 @@ struct EditTimeline: View {
         .padding(12)
     }
 
+    private var continuing: Bool { recorder?.over?.kind == .more }
+
     private var rows: some View {
         HStack(spacing: 8) {
-            labels.frame(width: max(116, 140 * fit))
+            labels.frame(width: continuing ? max(66, 80 * fit) : max(116, 140 * fit))
             GeometryReader { geo in
                 let width = max(Double(geo.size.width), 1)
                 ZStack(alignment: .topLeading) {
@@ -457,13 +459,6 @@ struct EditTimeline: View {
                     if let id = overBlur { BlurMenu(edit: edit, id: id) }
                     if let id = overNote { NoteMenu(edit: edit, id: id) }
                     switch over {
-                    case let .layout(part)? where !edit.podcast, let .layoutEnd(part, _)? where !edit.podcast:
-                        Button("Screen Over Me") { edit.setScreen(part, .overlay) }
-                        Button("Me Over Screen") { edit.setScreen(part, .background) }
-                        Button("Just Me") { edit.setScreen(part, .camera) }
-                    case let .layoutRow(t)? where !edit.podcast:
-                        Button("Show Screen Over Me Here") { edit.showScreen(at: t, .overlay) }.disabled(!edit.canShowScreen(at: t))
-                        Button("Show Me Over Screen Here") { edit.showScreen(at: t, .background) }.disabled(!edit.canShowScreen(at: t))
                     case let .layout(part)?, let .layoutEnd(part, _)?: LayoutChoicesMenu(edit: edit, time: (part.range.start + part.range.end) / 2)
                     case let .layoutRow(t)?: LayoutChoicesMenu(edit: edit, time: t)
                     case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
@@ -487,15 +482,17 @@ struct EditTimeline: View {
                 }
             }
             .frame(height: height)
-            Button { more() } label: {
-                Image(systemName: "plus").font(.system(size: 16, weight: .bold))
-                    .frame(width: 30, height: tall * 2 + Self.gap)
-                    .background(Color.red.opacity(0.8), in: RoundedRectangle(cornerRadius: 6))
-                    .contentShape(Rectangle())
+            if !continuing {
+                Button { more() } label: {
+                    Image(systemName: "plus").font(.system(size: 16, weight: .bold))
+                        .frame(width: 30, height: tall * 2 + Self.gap)
+                        .background(Color.red.opacity(0.8), in: RoundedRectangle(cornerRadius: 6))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).focusable(false).disabled(edit.media == nil)
+                .howTo("Continue recording", "Open the Recorder to add to the end of this take.")
+                .padding(.top, Self.ruler).frame(height: height, alignment: .top)
             }
-            .buttonStyle(.plain).focusable(false).disabled(edit.media == nil)
-            .howTo("Continue recording", "Records more, from the end of this take.")
-            .padding(.top, Self.ruler).frame(height: height, alignment: .top)
         }
     }
 
@@ -529,34 +526,40 @@ struct EditTimeline: View {
 
     private var labels: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
-            HStack(spacing: 4) {
-                Button { edit.setZoom(edit.zoom / 1.6) } label: { Image(systemName: "minus.magnifyingglass") }.howTo("Zoom", "Zoom out, to see more.")
-                Slider(value: Binding(get: { log(edit.zoom) / max(log(edit.mostZoom), 0.01) }, set: { edit.setZoom(exp($0 * log(edit.mostZoom))) }))
-                    .controlSize(.mini).howTo("Zoom", "How much of the take you see.")
-                Button { edit.setZoom(edit.zoom * 1.6) } label: { Image(systemName: "plus.magnifyingglass") }.howTo("Zoom", "Zoom in, for small cuts.")
-                Button { edit.setZoom(1) } label: { Image(systemName: "arrow.left.and.right.square") }.howTo("Zoom", "Show the whole take.")
-            }
-            .buttonStyle(.plain).focusable(false)
-            .frame(height: Self.ruler)
-            Toggle("Picture", isOn: Binding(get: { edit.timeline.pictureOn }, set: { _ in edit.togglePicture() }))
-                .frame(height: tall)
-                .howTo("Picture and Voice", "Show or hide the picture, here and in the export. Right-click to replace it with a camera's video.")
-                .contextMenu { PictureMenu(model: .shared, edit: edit) }
-            VStack(alignment: .leading, spacing: 4) {
-                let pair = tall < 60 ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                pair {
-                    Toggle("Voice", isOn: Binding(get: { edit.timeline.voiceOn }, set: { _ in edit.toggleVoice() }))
-                        .howTo("Picture and Voice", "Turn the voice on or off, here and in the export.")
-                    HStack(spacing: 6) {
-                        Toggle(tall < 60 ? "Denoise" : "Remove noise", isOn: Binding(get: { edit.timeline.clean }, set: { _ in edit.toggleClean() }))
-                            .disabled(!edit.canClean || edit.cleaning)
-                            .howTo("Remove noise")
-                        if edit.cleaning { ProgressView().controlSize(.mini) }
-                    }
+            if continuing {
+                Color.clear.frame(height: Self.ruler)
+                Text("Picture").frame(height: tall)
+                Text("Voice").frame(height: tall)
+            } else {
+                HStack(spacing: 4) {
+                    Button { edit.setZoom(edit.zoom / 1.6) } label: { Image(systemName: "minus.magnifyingglass") }.howTo("Zoom", "Zoom out, to see more.")
+                    Slider(value: Binding(get: { log(edit.zoom) / max(log(edit.mostZoom), 0.01) }, set: { edit.setZoom(exp($0 * log(edit.mostZoom))) }))
+                        .controlSize(.mini).howTo("Zoom", "How much of the take you see.")
+                    Button { edit.setZoom(edit.zoom * 1.6) } label: { Image(systemName: "plus.magnifyingglass") }.howTo("Zoom", "Zoom in, for small cuts.")
+                    Button { edit.setZoom(1) } label: { Image(systemName: "arrow.left.and.right.square") }.howTo("Zoom", "Show the whole take.")
                 }
-                LetGoSlider(value: edit.timeline.volume) { edit.setVolume($0) }.controlSize(.mini).howTo("Picture and Voice", "Voice volume")
+                .buttonStyle(.plain).focusable(false)
+                .frame(height: Self.ruler)
+                Toggle("Picture", isOn: Binding(get: { edit.timeline.pictureOn }, set: { _ in edit.togglePicture() }))
+                    .frame(height: tall)
+                    .howTo("Picture and Voice", "Show or hide the picture, here and in the export. Right-click to replace it with a camera's video.")
+                    .contextMenu { PictureMenu(model: .shared, edit: edit) }
+                VStack(alignment: .leading, spacing: 4) {
+                    let pair = tall < 60 ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    pair {
+                        Toggle("Voice", isOn: Binding(get: { edit.timeline.voiceOn }, set: { _ in edit.toggleVoice() }))
+                            .howTo("Picture and Voice", "Turn the voice on or off, here and in the export.")
+                        HStack(spacing: 6) {
+                            Toggle(tall < 60 ? "Denoise" : "Remove noise", isOn: Binding(get: { edit.timeline.clean }, set: { _ in edit.toggleClean() }))
+                                .disabled(!edit.canClean || edit.cleaning)
+                                .howTo("Remove noise")
+                            if edit.cleaning { ProgressView().controlSize(.mini) }
+                        }
+                    }
+                    LetGoSlider(value: edit.timeline.volume) { edit.setVolume($0) }.controlSize(.mini).howTo("Picture and Voice", "Voice volume")
+                }
+                .frame(height: tall)
             }
-            .frame(height: tall)
             if !edit.timeline.hidden.isEmpty { Text("Masking").frame(height: Self.blurRow).howTo("When it shows") }
             if noteLines > 0 { Text("Notes").frame(height: Self.blurRow).padding(.top, rowsGap).howTo("Note") }
             if edit.hasLayouts { Text(edit.podcast ? "Layout" : "Screen").frame(height: Self.blurRow).padding(.top, noteLines > 0 ? noteGap : rowsGap).howTo(edit.podcast ? "Layout row" : "Change it later") }
@@ -891,7 +894,7 @@ struct EditTimeline: View {
         let rate = EditMedia.peakRate, mid = voiceTop + tall / 2
         var wave = Path()
         if !edit.peaks.isEmpty {
-            let tallest = max(edit.peaks.max() ?? 1, 0.05)
+            let tallest = max(edit.tallestPeak, 0.05)
             for px in 0..<Int(width) {
                 let from = axis.time(shownLeft + Double(px) * per), a = Int(from * rate), b = Int((from + per) * rate)
                 guard a >= 0, a < edit.peaks.count else { continue }
@@ -947,7 +950,7 @@ struct EditTimeline: View {
                 }
                 if let peaks = edit.peaks(of: fill), !peaks.isEmpty {
                     // As tall as the rest, so a quiet part looks quiet.
-                    let tallest = max(edit.peaks.max() ?? 0, peaks.max() ?? 0, 0.05)
+                    let tallest = max(edit.tallestPeak, edit.tallestPeak(of: fill), 0.05)
                     var wave = Path()
                     for px in Int(max(0, from))..<max(Int(max(0, from)), Int(min(width, to))) {
                         let a = Int(fill.time((Double(px) - from) * per) * rate)
@@ -1018,7 +1021,7 @@ struct EditTimeline: View {
                 c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color((part.shown.scene.arrangement != nil ? Color.blue : part.shown.scene.mode == .overlay ? .teal : .indigo).opacity(0.8)))
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
                 if seen.width > 100 {
-                    c.draw(Text(part.shown.scene.label).font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
+                    c.draw(Text(part.shown.scene.label(tall: edit.frame == .tall)).font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
                 }
             } }
         }
@@ -1100,7 +1103,7 @@ private struct GrowingPart: View {
     var body: some View {
         SwiftUI.TimelineView(.animation(minimumInterval: 0.05, paused: model.state != .recording)) { _ in
             // Until it starts, the clock still has the last take's time.
-            let seconds = model.count != nil ? 0 : model.state == .recording ? model.engine.currentTime : clock.time
+            let seconds = model.count != nil || model.state == .idle && !model.placing ? 0 : model.state == .recording ? model.engine.currentTime : clock.time
             Canvas { c, _ in draw(&c, seconds) }
         }
         .accessibilityLabel("The new part in your take")
@@ -1163,7 +1166,8 @@ struct Overview: View {
 
     private func draw(_ c: GraphicsContext, _ size: CGSize) {
         let axis = edit.axis, columns = Int(size.width / 2), total = axis.total, rate = EditMedia.peakRate, peaks = edit.peaks
-        guard columns > 0, total > 0, let loud = peaks.max(), loud > 0 else { return }
+        let loud = edit.tallestPeak
+        guard columns > 0, total > 0, loud > 0 else { return }
         let cuts = edit.timeline.removed(in: edit.length)
         var wave = Path(), off = Path(), added = Path(), at = 0
         for i in 0..<columns {
@@ -1258,7 +1262,7 @@ struct OverBadge: View {
         switch over.kind {
         case .from: return "Recording over from \(clockText(over.shown))"
         case .insert: return "Inserting at \(clockText(over.shown)), nothing removed"
-        case .more: return "Adding to the end"
+        case .more: return "Adding to \(over.take.title)"
         }
     }
 }

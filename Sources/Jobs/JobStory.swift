@@ -5,19 +5,27 @@ package enum JobStory {
     static let mark = "made_by: OpenCam"
 
     package static func text(_ f: JobStore.Found) -> String {
-        let job = f.job, steps = JobLog.merged(JobLog.read(f.log).steps)
+        let job = f.job, steps = job.activity == nil ? JobLog.merged(JobLog.read(f.log).steps) : job.activitySteps
         let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
         func line(_ t: String) -> String { t.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces) }
         func short(_ t: String) -> String { let t = line(t); return t.count > 400 ? t.prefix(400) + "..." : t }
         func money(_ d: Double) -> String { String(format: "$%.2f", d) }
         var out = ["---", mark, "job: \(job.id)", "state: \(job.state.rawValue)", "date: \(job.created.formatted(day))", "---", "", "# \(line(job.sentence))", ""]
+        out.append("- Type: \(job.type)")
+        out.append("- Process: \(line(job.process))")
         out.append("- Asked by: \(line(job.by))")
         if let skill = job.skill { out.append("- Skill: \(line(skill.name))") }
         for i in job.inputs { out.append("- Worked from: \(i.kind.rawValue) \(line(i.title ?? i.id ?? i.url.lastPathComponent))") }
         out.append("- Worked for: \(Duration.seconds(job.seconds().rounded()).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))")
-        out.append("- Claude used: \(money(job.money.claude)). Other paid tools: \(money(job.money.paid))")
+        if job.costKnown { out.append("- Claude used: \(money(job.money.claude)). Other paid tools: \(money(job.money.paid))") }
+        else { out.append("- Cost not reported") }
+        let usage = job.usage.isEmpty ? JobUsage.summary(job, steps, raw: f.raw) : job.usage
+        for kind in [JobUsage.Kind.tool, .skill] {
+            let entries = usage.filter { $0.kind == kind }.map { line($0.label) }
+            out.append("- \(kind == .tool ? "Tools" : "Skills"): " + (entries.isEmpty ? "None logged" : entries.joined(separator: ", ")))
+        }
         out.append("- Full log: \(f.log.path)")
-        if let summary = (try? String(contentsOf: f.summary, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines), !summary.isEmpty { out += ["", "## What came of it", "", summary] }
+        if let summary = (job.activity?.result ?? (try? String(contentsOf: f.summary, encoding: .utf8)))?.trimmingCharacters(in: .whitespacesAndNewlines), !summary.isEmpty { out += ["", "## What came of it", "", summary] }
         if !job.results.isEmpty { out += ["", "## Made", ""] + job.results.map { "- Version \($0.version): \(f.place(of: $0).path)" + ($0.note.map { ". Asked for: \(short($0))" } ?? "") } }
         if let shown = job.shown, !shown.isEmpty { out += ["", "## Found", ""] + shown.map { "- \(line($0.id))" + ($0.start.map { " at \(Int($0)) s" } ?? "") + ($0.note.map { ": \(short($0))" } ?? "") } }
         if !steps.isEmpty { out += ["", "## Steps", ""] }

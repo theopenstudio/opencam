@@ -48,6 +48,16 @@ final class CaptionMakerTests: XCTestCase {
         for (a, b) in zip(middles, e.captions.map({ $0.box.y + $0.box.height / 2 })) { XCTAssertEqual(a, b, accuracy: 0.001, "where they were") }
         XCTAssertEqual(e.undo(), "Change All Captions")
         XCTAssertTrue(e.captions.allSatisfy { $0.textSize == .large })
+
+        // Colors are part of the look, so they are given to all and kept by other changes.
+        let one = e.captions[0].id
+        e.changeLayer(one, "Change Caption Color") { ($0.textColor, $0.accentColor) = ("#20C0FF", "#FF5080") }
+        XCTAssertNil(e.captions.first { $0.id != one }?.textColor, "only that one")
+        e.lookOfAllCaptions(e.look(of: try XCTUnwrap(e.timeline.layer(one))))
+        XCTAssertTrue(e.captions.allSatisfy { $0.textColor == "#20C0FF" && $0.accentColor == "#FF5080" && $0.style == "Magazine" })
+        XCTAssertEqual(e.undo(), "Change All Captions")
+        XCTAssertEqual(e.undo(), "Change Caption Color")
+        XCTAssertTrue(e.captions.allSatisfy { $0.textColor == nil && $0.accentColor == nil })
         XCTAssertEqual(e.undo(), "Add Captions")
         XCTAssertEqual(e.captions.count, before)
     }

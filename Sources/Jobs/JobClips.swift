@@ -104,7 +104,7 @@ package extension JobDesk {
                 return "Not without asking, and the person is asked now. End your turn. Their answer comes as your next message."
             }
             let cost = price.map { ", about " + Self.money($0) } ?? ", with no known price"
-            try JobLog.add(.init(.tool, "Making a \(r.seconds) second clip with \(maker.name)\(cost)", step: step, asked: r.prompt, open: true), to: found.log)
+            try JobLog.add(.init(.tool, "Making a \(r.seconds) second clip with \(maker.name)\(cost)", step: step, asked: r.prompt, open: true, tool: maker.name, location: maker.name.contains("KIE") ? "Third party · kie.ai" : "Third party"), to: found.log)
             do { coming = .init(task: try await maker.start(r), dollars: price, step: step) } catch let e as ClipMaker.Failed {
                 try settle(found, promised: price, paid: 0, tool: maker.name)
                 throw try wrong(e.why, step: step, r, found)

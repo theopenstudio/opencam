@@ -1,7 +1,7 @@
 import Foundation
 
 /// Someone else in the take. Their voice is a track of its own, beside the take's mic. Their picture is the shared screen's card (a call), or a file of their own.
-/// Kept in the take's timeline, so changing one can be undone. New in 1.98.
+/// Kept in the take's timeline, so changing one can be undone. New in 1.100.
 package struct Guest: Codable, Equatable, Identifiable {
     /// Also in the layouts: the card `guest:<id>`, for a guest with a picture of their own.
     package var id: String
@@ -81,7 +81,7 @@ extension Guest {
     }
 }
 
-/// Who talks when. Worked out from the voices when a take ends, for editing later. New in 1.98.
+/// Who talks when. Worked out from the voices when a take ends, for editing later. New in 1.100.
 package struct Turn: Codable, Equatable {
     /// `me`, or a guest's id.
     package var who: String

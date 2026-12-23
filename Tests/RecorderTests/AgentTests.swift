@@ -347,7 +347,7 @@ final class AgentTests: XCTestCase {
             (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "../../../secret.mov"]], "no .."), (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "link.mov"]], "no links"),
             (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "/etc/hosts"]], "real file"), (["kind": "graphic", "start": 1, "end": 2, "asset": ["file": "nope.mov"]], "there is no nope.mov"),
             (["kind": "broll", "start": 1, "end": 2, "clip": "/Volumes/x/a.mov"], "not a path"), (["kind": "broll", "start": 1, "end": 2], "needs clip"), (["kind": "hologram", "start": 1, "end": 2], "kind is"),
-            (["kind": "zoom", "start": 5, "end": 2], "later end"), (["kind": "zoom", "start": 50, "end": 60], "later end"), (["kind": "zoom", "start": 1, "end": 2, "amount": 9], "amount"), (["kind": "caption", "start": 1, "end": 2], "needs text"),
+            (["kind": "zoom", "start": 5, "end": 2], "later end"), (["kind": "zoom", "start": 50, "end": 60], "later end"), (["kind": "zoom", "start": 1, "end": 2, "amount": 9], "amount"), (["kind": "caption", "start": 1, "end": 2], "needs text"), (["kind": "caption", "start": 1, "end": 2, "text": "x", "accentColor": "gold"], "accentColor is a color"), (["kind": "caption", "start": 1, "end": 2, "text": "x", "textColor": 5], "textColor is a color"),
             (["kind": "caption", "start": 1, "end": 2, "text": "x", "box": ["x": 120, "y": 800, "width": 800, "height": 200]], "not in pixels"),
         ] as [([String: Any], String)] {
             let r = try await set([caption, bad])
@@ -417,19 +417,21 @@ final class AgentTests: XCTestCase {
         let file = notes.appendingPathComponent("settings.json"), was = Data(#"{"other":{"a":[1,true]},"mcpServers":{"x":{"command":"y"}}}"#.utf8)
         try was.write(to: file)
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-        try AgentClient.rewrite(file, program: "/A b/mcp")
+        let now = Date()
+        try AgentClient.rewrite(file, program: "/A b/mcp", now: now)
         XCTAssertEqual(AgentClient.connected(try Data(contentsOf: file)), "/A b/mcp")
         XCTAssertEqual(try fm.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int, 0o600)
         let copies = try fm.contentsOfDirectory(at: notes, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.contains("before-opencam") }
         XCTAssertEqual(try copies.map { try Data(contentsOf: $0) }, [was])
-        try AgentClient.rewrite(file, program: nil)
+        try AgentClient.rewrite(file, program: nil, now: now)
         XCTAssertEqual(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? NSDictionary, try JSONSerialization.jsonObject(with: was) as? NSDictionary)
         // One from before the app's new name gives way to the new one.
         try Data(#"{"mcpServers":{"x":{"command":"y"},"free-the-cam":{"command":"/old"}}}"#.utf8).write(to: file)
         XCTAssertNil(AgentClient.connected(try Data(contentsOf: file)))
         XCTAssertEqual(AgentClient.connected(try Data(contentsOf: file), as: AgentClient.oldEntry), "/old")
-        try AgentClient.rewrite(file, program: "/new")
+        try AgentClient.rewrite(file, program: "/new", now: now)
         XCTAssertEqual(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? NSDictionary, ["mcpServers": ["x": ["command": "y"], "opencam": ["command": "/new", "args": [String]()] as [String: Any]]] as NSDictionary)
+        XCTAssertEqual(try fm.contentsOfDirectory(at: notes, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.contains("before-opencam") }.count, 3)
         // There is none yet.
         let new = notes.appendingPathComponent("new.json")
         try AgentClient.rewrite(new, program: "/m")

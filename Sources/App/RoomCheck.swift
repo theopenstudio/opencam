@@ -134,7 +134,7 @@ enum RoomCheck {
         let sent = try RoomMaker.canvas(frame: frame, size: roomSize, tall: tall)
         try sent.jpeg.write(to: canvasURL)
         try sent.mask.write(to: maskURL)
-        let words = again?.room.words ?? words
+        let words = KIE.roomDescription(again?.room.words ?? words)
         try Data(KIE.words(words, tall: tall).utf8).write(to: out.appendingPathComponent("prompt.txt"))
 
         // 2. The room, with every step said.

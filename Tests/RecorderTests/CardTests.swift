@@ -61,7 +61,7 @@ final class CardTests: XCTestCase {
                                 if p.source.isScreen, fill == nil { XCTAssertEqual(p.box, p.picture, "\(what): all of the screen shows") }
                             }
                             for (i, a) in places.enumerated() {
-                                for b in places.dropFirst(i + 1) where arrangement != .speaker || i > 0 { XCTAssertFalse(a.box.insetBy(dx: 0.01, dy: 0.01).intersects(b.box), "\(what): \(a.source) and \(b.source) overlap") }
+                                for b in places.dropFirst(i + 1) where ![.round, .edge].contains(arrangement) && (arrangement != .speaker || i > 0) { XCTAssertFalse(a.box.insetBy(dx: 0.01, dy: 0.01).intersects(b.box), "\(what): \(a.source) and \(b.source) overlap") }
                             }
                             for card in scene.shownCards where scene.shownCards.count > 1 {
                                 let less = scene.hiding(card, has: has, shape)
@@ -120,16 +120,97 @@ final class CardTests: XCTestCase {
         XCTAssertTrue(LayoutChoices.sides(SceneLayout().arranged(.side, has: three, main: .camera2, .wide), tall: false).isEmpty, "No screen in it")
     }
 
-    /// One click, one key, and only what fits who is there.
-    func testQuickLayouts() {
-        func quick(_ has: [CardSource], _ now: SceneLayout = SceneLayout()) -> [String] { LayoutChoices.quick(now, has: has, .wide).map { "\($0.key) \($0.choice.title)" } }
-        XCTAssertEqual(quick([.me]), [])
-        XCTAssertEqual(quick([.me, .guest("a")]), ["1 Just Me", "4 Side by Side", "5 Stacked", "6 Speaker, Guest Big"])
-        XCTAssertEqual(quick([.me, .screen(0)]), ["1 Just Me", "2 Screen Over Me", "3 Me Over Screen", "4 Side by Side", "5 Stacked", "7 Screen Beside", "8 Screen Stage"])
-        XCTAssertEqual(quick([.me, .guest("a"), .screen(0)]).count, 8)
-        for (_, choice) in LayoutChoices.quick(SceneLayout(), has: three + [.guest("a")], .wide) {
-            XCTAssertEqual(LayoutChoices.quick(choice.scene, has: three + [.guest("a")], .wide).filter(\.choice.on).map(\.choice.title), [choice.title])
+    // MARK: The row
+
+    private func row(_ has: [CardSource], _ shape: FrameShape = .wide, _ now: SceneLayout = SceneLayout()) -> [String] { LayoutChoices.row(now, has: has, shape).map(\.title) }
+
+    func testTheRow() {
+        let two: [CardSource] = [.me, .screen(0)]
+        XCTAssertEqual(row([.me]), [])
+        for shape in [FrameShape.native, .wide] {
+            XCTAssertEqual(row(two, shape), ["Just me", "Screen over me", "Me over screen", "Screen beside me", "Side by side", "Side by side, screen wider", "Round me in the corner", "Me on the edge", "Only screen"])
         }
+        XCTAssertEqual(row(two, .tall), ["Just me", "Screen above me", "Me above screen", "Round me in the corner", "Only screen"])
+        XCTAssertEqual(row([.me, .guest("a")]), ["Just me", "Side by side", "Stacked", "Speaker, guest big"])
+        XCTAssertEqual(row([.me, .guest("a"), .screen(0)]).count, 9)
+        for (has, shape) in [(two, .wide), (two, .tall), (three + [.guest("a")], .wide)] as [([CardSource], FrameShape)] {
+            for choice in LayoutChoices.row(SceneLayout(), has: has, shape) {
+                XCTAssertEqual(LayoutChoices.row(choice.scene, has: has, shape).filter(\.on).map(\.title), [choice.title], "\(shape)")
+                XCTAssertFalse(choice.scene.arrangement != nil && choice.scene.stack != nil, "Never both")
+            }
+        }
+        XCTAssertEqual(LayoutChoices.row(SceneLayout(), has: two, .wide).map(\.menuTitle).suffix(3), ["Round Me in the Corner", "Me on the Edge", "Only Screen"])
+        // From before the two could be on top of each other: floating in a vertical frame isn't one of the pictures.
+        XCTAssertEqual(LayoutChoices.row(SceneLayout(mode: .overlay), has: two, .tall).filter(\.on).map(\.title), [])
+    }
+
+    /// The three new ones, and Screen beside me: the screen whole, you where the name says.
+    func testMeAndAScreen() throws {
+        for (shape, frame) in frames {
+            func at(_ a: Arrangement, _ side: ScreenSide? = nil) throws -> (me: SceneLayout.Place, screen: SceneLayout.Place) {
+                var scene = SceneLayout().arranged(a, has: [.me, .screen(0)], shape)
+                scene.screenSide = side
+                let all = scene.places(in: frame) { self.sizes[$0] }
+                if a == .round || a == .edge { XCTAssertEqual(all.last?.source, .me, "Over the screen") }
+                return (try XCTUnwrap(all.first { $0.source == .me }), try XCTUnwrap(all.first { $0.source.isScreen }))
+            }
+            let tall = shape == .tall
+            for a in [Arrangement.beside, .side, .wider, .round, .edge] {
+                let one = try at(a)
+                XCTAssertEqual(one.screen.box, one.screen.picture, "\(shape) \(a): whole")
+                if [.beside, .side, .wider].contains(a) { XCTAssertFalse(one.me.box.insetBy(dx: 0.01, dy: 0.01).intersects(one.screen.box), "\(shape) \(a)") }
+                let swapped = try at(a, try XCTUnwrap(SceneLayout().arranged(a, has: [.me, .screen(0)], shape).swapped(tall: tall)?.screenSide))
+                if tall, a != .round { XCTAssertEqual(one.me.box.midY < frame.height / 2, swapped.me.box.midY > frame.height / 2, "\(a)") } else {
+                    XCTAssertEqual(one.me.box.midX < frame.width / 2, swapped.me.box.midX > frame.width / 2, "\(shape) \(a)")
+                }
+            }
+            let round = try at(.round)
+            XCTAssertEqual(round.me.box.width, round.me.box.height, accuracy: 0.001)
+            XCTAssertEqual(round.me.radius, round.me.box.width / 2, accuracy: 0.001, "A circle")
+            XCTAssertGreaterThan(round.me.box.midX, frame.width / 2, "On the right")
+            let edge = try at(.edge)
+            XCTAssertGreaterThan(edge.me.box.height, edge.me.box.width, "Upright")
+            XCTAssertTrue(edge.me.box.intersects(edge.screen.box))
+            XCTAssertFalse(edge.screen.box.contains(edge.me.box))
+            guard !tall else { continue }
+            let beside = try at(.beside), wider = try at(.wider), side = try at(.side)
+            XCTAssertEqual(beside.me.box.width / beside.me.box.height, 16 / 9, accuracy: 0.01)
+            XCTAssertEqual(beside.me.box.midY, frame.height / 2, accuracy: 0.5)
+            XCTAssertGreaterThan(beside.screen.box.width, beside.me.box.width * 1.8)
+            XCTAssertGreaterThan(beside.me.box.minX, beside.screen.box.maxX)
+            XCTAssertEqual(wider.me.box.width, frame.width / 3, accuracy: 0.5)
+            XCTAssertEqual(wider.me.box.height, frame.height, accuracy: 0.5)
+            XCTAssertGreaterThan(wider.me.box.minX, wider.screen.box.maxX)
+            XCTAssertEqual(side.me.box.width, frame.width / 2, accuracy: 0.5)
+        }
+    }
+
+    /// A take from a newer version opens, and shows what `mode` says.
+    func testAnUnknownLayoutFallsBackToItsMode() throws {
+        func read(_ extra: String) throws -> SceneLayout {
+            let text = #"{"changes":[{"at":0,"scene":{"box":{"width":0.25,"x":0.85,"y":0.82},"mode":"background","screenSide":"last",EXTRA}}],"frame":"wide","schema":"recorder.scene/2"}"#
+            return try JSONDecoder().decode(SceneFile.self, from: Data(text.replacingOccurrences(of: "EXTRA", with: extra).utf8)).changes[0].scene
+        }
+        let mode = SceneLayout(mode: .background, box: .init(x: 0.85, y: 0.82, width: 0.25))
+        XCTAssertEqual(try read(#""arrangement":"spiral","cards":[]"#), mode)
+        XCTAssertEqual(try read(#""arrangement":"beside","cards":[{"source":"hologram"}]"#), mode)
+        for a in [Arrangement.wider, .round, .edge] {
+            var scene = SceneLayout().arranged(a, has: [.me, .screen(0)], .wide)
+            scene.screenSide = .last
+            XCTAssertEqual(scene.mode, .background, "What an older version shows")
+            XCTAssertEqual(try JSONDecoder().decode(SceneLayout.self, from: JSONEncoder().encode(scene)), scene)
+        }
+        // Kept on disk with the take, and the older ones keep the older number.
+        XCTAssertTrue(String(decoding: try JSONEncoder().encode(SceneFile(frame: .tall, changes: [.init(at: 0, scene: SceneLayout().inMode(.overlay, .tall))])), as: UTF8.self).contains("scene\\/1"))
+    }
+
+    /// A frame expansion goes around you, not around a layout.
+    func testARoomIsNotAroundALayout() {
+        XCTAssertTrue(SceneLayout().takesRoom(tall: true))
+        XCTAssertTrue(SceneLayout(mode: .overlay).takesRoom(tall: false))
+        XCTAssertFalse(SceneLayout(mode: .background).takesRoom(tall: false))
+        XCTAssertFalse(SceneLayout().inMode(.overlay, .tall).takesRoom(tall: true))
+        for a in [Arrangement.beside, .side, .wider, .round, .edge] { XCTAssertFalse(SceneLayout().arranged(a, has: [.me, .screen(0)], .wide).takesRoom(tall: false)) }
     }
 
     func testPartners() {
@@ -179,7 +260,7 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(f.shown(in: 8).map(\.range), [.init(start: 2, end: 5), .init(start: 5, end: 8)], "Knowing a face doesn't divide it")
         XCTAssertEqual(f.ranges(with: .screen(0), in: .init(start: 1, end: 7)), [.init(start: 2, end: 7)])
         f.change(f.shown(in: 8)[0]) { $0.arranged(.stack, has: self.three, .wide) }
-        XCTAssertEqual(f.shown(in: 8).map(\.scene.label), ["Stacked", "Screen over me"])
+        XCTAssertEqual(f.shown(in: 8).map { $0.scene.label() }, ["Stacked", "Screen over me"])
         f.move(f.shown(in: 8)[0], start: false, to: 4, in: 8)
         XCTAssertTrue(f.scene(at: 4.5).isJustMe)
         XCTAssertFalse(f.isPlain)
@@ -202,7 +283,7 @@ final class CardTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let wrong = try await LayoutCheck.check(dir)
         XCTAssertEqual(wrong, [])
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 42)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 84)
     }
 
     // MARK: In the editor and the live picture
@@ -221,25 +302,40 @@ final class CardTests: XCTestCase {
         XCTAssertNil(problem)
     }
 
-    /// 8 seconds with a camera 2, open in the editor.
-    @MainActor private func open(screen: Bool = false, podcast: Bool = true) async throws -> (EditorModel, URL) {
+    /// 8 seconds with a screen from 1 to 3, open in the editor.
+    @MainActor private func open(shown: Bool = true, saved: Bool = true) async throws -> (EditorModel, URL) {
+        try await open { url in
+            try await self.movie(SceneFile.screenURL(for: url), .blue)
+            if saved { try SceneFile(changes: shown ? [.init(at: 0, scene: SceneLayout()), .init(at: 1, scene: SceneLayout(mode: .overlay)), .init(at: 3, scene: SceneLayout())] : [.init(at: 0, scene: SceneLayout())]).save(for: url) }
+            return await TakeLibrary.item(url)
+        }
+    }
+
+    /// The same with a camera 2, and a screen or not.
+    @MainActor private func openTwo(screen: Bool = false, podcast: Bool = true) async throws -> (EditorModel, URL) {
+        try await open { url in
+            try await self.movie(url.deletingLastPathComponent().appendingPathComponent("REC_2.mov"), .green)
+            if screen {
+                try await self.movie(SceneFile.screenURL(for: url), .blue)
+                try SceneFile(changes: [.init(at: 0, scene: SceneLayout()), .init(at: 1, scene: SceneLayout(mode: .overlay)), .init(at: 3, scene: SceneLayout())]).save(for: url)
+            }
+            var file = try Edit.load(for: url), t = Timeline()
+            t.angles = ["REC_1.mov": [.init(file: "REC_2.mov", offset: 0)]]
+            file.timeline = t
+            try file.save(for: url)
+            var item = await TakeLibrary.item(url)
+            item.podcast = podcast
+            return item
+        }
+    }
+
+    @MainActor private func open(_ fill: (URL) async throws -> TakeItem) async throws -> (EditorModel, URL) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let url = dir.appendingPathComponent("Test.ftc/media/REC_1.mov")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Package.create(dir.appendingPathComponent("Test.ftc"))
         try await movie(url, .red)
-        try await movie(url.deletingLastPathComponent().appendingPathComponent("REC_2.mov"), .green)
-        if screen {
-            try await movie(SceneFile.screenURL(for: url), .blue)
-            try SceneFile(changes: [.init(at: 0, scene: SceneLayout()), .init(at: 1, scene: SceneLayout(mode: .overlay)), .init(at: 3, scene: SceneLayout())]).save(for: url)
-        }
-        var file = try Edit.load(for: url), t = Timeline()
-        t.angles = ["REC_1.mov": [.init(file: "REC_2.mov", offset: 0)]]
-        file.timeline = t
-        try file.save(for: url)
-        var item = await TakeLibrary.item(url)
-        item.podcast = podcast
-        let edit = EditorModel(item)
+        let edit = EditorModel(try await fill(url))
         XCTAssertTrue(edit.player.isMuted, "tests make no sound")
         for _ in 0..<100 where edit.media == nil { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertNotNil(edit.media)
@@ -247,17 +343,17 @@ final class CardTests: XCTestCase {
     }
 
     @MainActor private func pick(_ edit: EditorModel, _ title: String, at t: Double) throws {
-        edit.lay(try XCTUnwrap(edit.layoutChoices(at: t).flatMap { $0 }.first { $0.title == title }, title).scene, at: t)
+        edit.lay(try XCTUnwrap((edit.layoutChoices(at: t) + edit.moreLayouts(at: t)).first { $0.title == title }, title).scene, at: t)
     }
 
     @MainActor func testLayoutRow() async throws {
-        let (edit, dir) = try await open()
+        let (edit, dir) = try await openTwo()
         defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
         XCTAssertFalse(edit.hasScreen)
         XCTAssertTrue(edit.hasLayouts, "Two cameras are enough for the row")
         XCTAssertEqual(edit.layoutParts, [])
 
-        try pick(edit, "Side by Side", at: 1)
+        try pick(edit, "Side by side", at: 1)
         XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 1, end: 6)], "For 5 seconds")
         try pick(edit, "Stacked", at: 3)
         XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 1, end: 6)], "All of the stretch changes")
@@ -279,16 +375,16 @@ final class CardTests: XCTestCase {
         XCTAssertTrue(edit.timeline.scenes?["REC_1.mov"]?.allSatisfy { $0.scene.isJustMe } ?? true, "Its card goes with it")
         edit.undo()
         XCTAssertEqual(edit.layoutParts.first?.shown.scene.arrangement, .side)
-        try pick(edit, "Just Me", at: 2)
+        try pick(edit, "Just me", at: 2)
         XCTAssertEqual(edit.layoutParts, [])
     }
 
     /// Nothing next to it is written over, and Fill only changes a screen.
     @MainActor func testLayoutRowWithScreen() async throws {
-        let (edit, dir) = try await open(screen: true)
+        let (edit, dir) = try await openTwo(screen: true)
         defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
         XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 1, end: 3)])
-        try pick(edit, "Screen Stage", at: 0)
+        try pick(edit, "Screen stage", at: 0)
         XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 0, end: 1), .init(start: 1, end: 3)], "Until the next one")
         XCTAssertEqual(edit.fills(at: 0.5), false)
         edit.toggleFill(at: 0.5)
@@ -296,7 +392,7 @@ final class CardTests: XCTestCase {
         XCTAssertNil(edit.fills(at: 2), "Floating")
         try pick(edit, "Hide Camera 2", at: 0.5)
         XCTAssertEqual(edit.layoutParts.first?.shown.scene.shownCards, [.me, .screen(0)])
-        for (name, view, size) in [("layout-picker", AnyView(LayoutPicker(edit: edit, time: 0.5)), CGSize(width: 500, height: 420)), ("layout-row", AnyView(EditTimeline(edit: edit)), CGSize(width: 1000, height: 300))] {
+        for (name, view, size) in [("layout-picker", AnyView(LayoutPicker(edit: edit, time: 0.5)), CGSize(width: 500, height: 440)), ("layout-row", AnyView(EditTimeline(edit: edit)), CGSize(width: 1000, height: 300))] {
             let host = NSHostingView(rootView: view.foregroundStyle(.white).background(Color(white: 0.15)).environment(\.colorScheme, .dark))
             if name == "layout-picker" { XCTAssertLessThan(host.fittingSize.height, size.height) }
             guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { continue }
@@ -310,7 +406,7 @@ final class CardTests: XCTestCase {
         }
     }
 
-    @MainActor func testLive() {
+    @MainActor func testLiveSecondCamera() {
         let scene = SceneModel()
         scene.podcast = true
         var at: Double? = 0, steps = 0
@@ -340,7 +436,7 @@ final class CardTests: XCTestCase {
         XCTAssertTrue(scene.scene.isJustMe)
     }
 
-    /// The Studio's live controls: a layout on each number, the screen's side and Fill. Each is one step, and undone whole.
+    /// The Studio's live controls: the same row on the numbers, the screen's side and Fill. Each is one step, and undone whole.
     @MainActor func testLiveScreenControls() {
         let scene = SceneModel(), was = UserDefaults.standard.object(forKey: "screenFill")
         defer { UserDefaults.standard.set(was, forKey: "screenFill"); scene.screen.onChange?(nil, nil) }
@@ -358,8 +454,8 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(Set(scene.scene.shownCards), [.me, .guest("a"), .screen(0)])
         scene.willChange = { _ in steps.append(scene.saved) }
         at = 4
-        scene.put(.last)
-        scene.put(.last)
+        XCTAssertTrue(scene.canSwap)
+        scene.swapSides()
         XCTAssertEqual(steps.count, 1)
         XCTAssertEqual(scene.file.scene(at: 5).screenSide, .last)
         XCTAssertNil(scene.file.scene(at: 3).screenSide)
@@ -372,11 +468,13 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(scene.screenSide, .last)
         XCTAssertEqual(steps.count, 2, "Undoing isn't a step")
         at = 8
+        XCTAssertEqual(scene.choices.map(\.title), ["Just me", "Screen over me", "Me over screen", "Screen beside", "Side by side", "Stacked", "Speaker, guest big", "Screen stage", "Only screen"])
         XCTAssertTrue(scene.quick(8))
         XCTAssertEqual(scene.file.scene(at: 9).arrangement, .stage)
         XCTAssertTrue(scene.quick(1))
         XCTAssertTrue(scene.scene.isJustMe)
-        scene.put(.first)
+        XCTAssertFalse(scene.canSwap)
+        scene.swapSides()
         XCTAssertEqual(steps.count, 4, "Only you: the screen has no side")
     }
 
@@ -441,17 +539,308 @@ final class CardTests: XCTestCase {
 
     /// A take from the Record room with a second camera has no Layout row, as before.
     @MainActor func testRecordTakeIsAsBefore() async throws {
-        let (edit, dir) = try await open(screen: true, podcast: false)
+        let (edit, dir) = try await openTwo(screen: true, podcast: false)
         defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
         XCTAssertTrue(edit.hasScreen)
-        XCTAssertFalse(edit.layoutChoices(at: 2).joined().contains { $0.title.contains("Camera 2") })
-        let part = try XCTUnwrap(edit.layoutParts.first)
-        edit.setScreen(part, .background)
-        XCTAssertEqual(edit.layoutParts.first?.shown.scene.mode, .background)
-        XCTAssertNil(edit.layoutParts.first?.shown.scene.arrangement)
-        XCTAssertFalse(edit.canShowScreen(at: 2))
-        XCTAssertTrue(edit.canShowScreen(at: 5))
-        edit.showScreen(at: 5, .overlay)
-        XCTAssertEqual(edit.layoutParts.count, 2)
+        XCTAssertFalse(edit.layoutChoices(at: 2).contains { $0.title.contains("Camera 2") })
+        XCTAssertEqual(edit.moreLayouts(at: 2), [])
+        XCTAssertEqual(edit.layoutChoices(at: 2).count, 9, "The same as with one camera")
+    }
+
+    /// Every layout after recording, on the Screen row. Nothing next to it is written over, and each is one step.
+    @MainActor func testChangedLater() async throws {
+        let (edit, dir) = try await open()
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        func pick(_ title: String, _ t: Double) throws { edit.lay(try XCTUnwrap(edit.layoutChoices(at: t).first { $0.title == title }, title).scene, at: t) }
+        XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 1, end: 3)])
+        XCTAssertFalse(edit.canSwap(at: 2), "Floating")
+        for title in ["Screen beside me", "Side by side", "Side by side, screen wider", "Round me in the corner", "Me on the edge", "Only screen", "Me over screen"] {
+            try pick(title, 2)
+            XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 1, end: 3)], "All of the stretch changes")
+            XCTAssertEqual(edit.layoutParts.first?.shown.scene.label(), title)
+        }
+        edit.undo()
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.shownCards, [.screen(0)])
+        XCTAssertFalse(edit.canSwap(at: 2), "Only one there")
+        edit.undo()
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.arrangement, .edge, "One step each")
+        XCTAssertTrue(edit.canSwap(at: 2))
+        edit.swapSides(at: 2)
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.screenSide, .last)
+        edit.swapSides(at: 2)
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.screenSide, .first)
+        XCTAssertEqual(edit.fills(at: 2), false)
+        edit.toggleFill(at: 2)
+        XCTAssertEqual(edit.fills(at: 2), true)
+        try pick("Screen beside me", 0)
+        XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 0, end: 1), .init(start: 1, end: 3)], "Until the next one")
+        try pick("Side by side", 5)
+        XCTAssertEqual(edit.layoutParts.last?.range.start, 5)
+        try pick("Just me", 0.5)
+        XCTAssertEqual(edit.layoutParts.first?.range, .init(start: 1, end: 3))
+        XCTAssertEqual(try XCTUnwrap(edit.media).layouts(edit.timeline).scene(at: 5.5).arrangement, .side)
+    }
+
+    /// A screen was shared the whole time and never shown, with and without a layout file, as old takes have it: every layout is there after.
+    @MainActor func testRecordedAsJustMe() async throws {
+        for saved in [true, false] {
+            let (edit, dir) = try await open(shown: false, saved: saved)
+            defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+            XCTAssertTrue(edit.hasScreen)
+            XCTAssertEqual(edit.layoutParts, [])
+            XCTAssertEqual(edit.layoutChoices(at: 2).count, 9)
+            for choice in edit.layoutChoices(at: 2).dropFirst() {
+                edit.lay(choice.scene, at: 2)
+                XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 2, end: 7)], choice.title)
+                XCTAssertEqual(edit.layoutParts.first?.shown.scene.label(), choice.title)
+                edit.undo()
+                XCTAssertEqual(edit.layoutParts, [])
+            }
+            // The one that looks for the face first does the same.
+            edit.lay(try XCTUnwrap(edit.layoutChoices(at: 2).last), at: 2)
+            for _ in 0..<100 where edit.layoutParts.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(edit.layoutParts.first?.shown.scene.shownCards, [.screen(0)])
+        }
+    }
+
+    // MARK: While recording
+
+    @MainActor func testLive() throws {
+        let scene = SceneModel(), d = UserDefaults.standard, was = ["screenFill", "frame"].map { ($0, d.object(forKey: $0)) }
+        defer { scene.screen.onChange?(nil, nil); for (key, value) in was { d.set(value, forKey: key) } }
+        scene.frame = .native
+        scene.fill = false
+        var at: Double? = 0, steps: [SceneModel.Saved] = []
+        scene.time = { at }
+        scene.willChange = { _ in steps.append(scene.saved) }
+        scene.begin()
+        XCTAssertEqual(scene.choices.count, 0)
+        XCTAssertFalse(scene.quick(4), "No screen to put beside anybody")
+        at = 1
+        scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
+        XCTAssertEqual(scene.choices.count, 9)
+        XCTAssertFalse(scene.quick(10))
+        let first = steps.count
+        for n in 4...8 {
+            at = Double(n)
+            XCTAssertTrue(scene.quick(n))
+            XCTAssertEqual(scene.choices.map(\.on).firstIndex(of: true), n - 1)
+            scene.quick(n)
+        }
+        XCTAssertEqual(steps.count, first + 5, "The same again isn't a step")
+        XCTAssertEqual((4...8).map { scene.file.scene(at: Double($0) + 0.5).arrangement }, [.beside, .side, .wider, .round, .edge], "Every switch is in the take")
+        at = 8.4
+        scene.knows(CGRect(x: 0, y: 0.2, width: 0.2, height: 0.3), in: .me)
+        XCTAssertEqual(steps.count, first + 5, "Finding a face isn't a step")
+        XCTAssertNotNil(scene.file.scene(at: 8.1).cards?.first { $0.source == .me }?.face, "From the switch, so nothing jumps in the video")
+        at = 10
+        scene.swapSides()
+        XCTAssertEqual(scene.file.scene(at: 11).screenSide, .last)
+        XCTAssertNil(scene.file.scene(at: 9).screenSide)
+        at = 12
+        scene.fill = true
+        XCTAssertEqual(scene.file.scene(at: 13).fill, true)
+        let count = steps.count
+        scene.restore(try XCTUnwrap(steps.last))
+        XCTAssertFalse(scene.fill)
+        XCTAssertEqual(scene.screenSide, .last)
+        XCTAssertEqual(scene.arrangement, .edge)
+        XCTAssertEqual(steps.count, count, "Undoing isn't a step")
+        at = 14
+        scene.set(.background)
+        XCTAssertNil(scene.arrangement)
+        XCTAssertTrue(scene.isMode(.background))
+        XCTAssertFalse(scene.canSwap)
+        scene.quick(6)
+        XCTAssertEqual(scene.scene.screenSide, .last, "Your side is kept")
+        // Vertical has fewer, and never one that isn't in its row.
+        scene.frame = .tall
+        XCTAssertNil(scene.arrangement)
+        XCTAssertTrue(scene.stacked)
+        XCTAssertEqual(scene.choices.count, 5)
+        scene.quick(4)
+        XCTAssertFalse(scene.stacked)
+        XCTAssertNil(scene.scene.stack)
+        scene.screen.onChange?(nil, nil)
+        XCTAssertTrue(scene.scene.isJustMe, "Nobody to share with")
+        XCTAssertEqual(scene.choices.count, 0)
+    }
+
+    @MainActor func testLivePictureAndMenu() throws {
+        let model = AppModel.shared, scene = model.scene, frame = scene.frame
+        let view = PreviewNSView(model: model)
+        view.frame = NSRect(x: 0, y: 0, width: 800, height: 450)
+        defer { scene.screen.onChange?(nil, nil); scene.frame = frame }
+        scene.frame = .wide
+        scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
+        for n in 1...9 {
+            scene.quick(n)
+            view.needsLayout = true
+            view.layoutSubtreeIfNeeded()
+            let clips = try XCTUnwrap(view.layer?.sublayers?.first?.sublayers), me = clips[0], screen = clips[1]
+            XCTAssertEqual(screen.isHidden, n == 1)
+            guard scene.arrangement != nil else { XCTAssertEqual(me.cornerRadius > 0, n == 3, "Only where you float"); continue }
+            let places = scene.scene.places(in: CGSize(width: 800, height: 450)) { $0 == .me ? CGSize(width: 1600, height: 900) : CGSize(width: 1600, height: 1000) }
+            XCTAssertEqual(me.isHidden, n == 9)
+            for (layer, place) in [(me, places.first { $0.source == .me }), (screen, places.first { $0.source.isScreen })] where !layer.isHidden {
+                let r = try XCTUnwrap(place)
+                XCTAssertEqual(layer.frame.minX, r.box.minX, accuracy: 0.01, "\(n)")
+                XCTAssertEqual(layer.frame.minY, 450 - r.box.maxY, accuracy: 0.01, "\(n)")
+                XCTAssertEqual(layer.frame.width, r.box.width, accuracy: 0.01, "\(n)")
+                XCTAssertEqual(layer.cornerRadius, r.radius, accuracy: 0.01, "\(n)")
+            }
+            XCTAssertGreaterThan(me.zPosition, [7, 8].contains(n) ? screen.zPosition : -1)
+            let titles = try XCTUnwrap(view.menu(at: CGPoint(x: 400, y: 200))).items.map(\.title)
+            XCTAssertEqual(Array(titles.dropFirst(3).prefix(9)), scene.choices.map(\.menuTitle), "The row's names, after Change and Remove")
+            XCTAssertEqual(titles.contains("Swap Sides"), n != 9)
+            XCTAssertFalse(titles.contains("Reset Size"))
+        }
+        scene.quick(2)
+        view.layoutSubtreeIfNeeded()
+        view.layout()
+        let floating = try XCTUnwrap(view.menu(at: CGPoint(x: 800 * 0.73, y: 450 * 0.3))).items.map(\.title)
+        XCTAssertTrue(floating.contains("Reset Size"))
+        XCTAssertFalse(floating.contains("Swap Sides"))
+    }
+
+    /// The number keys, as the window gets them. Without a screen, or past the end of the row, they do nothing.
+    @MainActor func testKeys() throws {
+        let model = AppModel.shared, scene = model.scene, frame = scene.frame, room = model.room
+        defer { scene.screen.onChange?(nil, nil); scene.frame = frame; model.room = room }
+        model.room = .record
+        scene.frame = .wide
+        func press(_ n: Int) throws -> Bool {
+            model.act(try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "\(n)", charactersIgnoringModifiers: "\(n)", isARepeat: false, keyCode: 0)))
+        }
+        for n in 4...9 { XCTAssertFalse(try press(n), "No screen") }
+        scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
+        for n in 1...9 {
+            XCTAssertTrue(try press(n))
+            XCTAssertEqual(scene.choices.map(\.on).firstIndex(of: true), n - 1)
+        }
+        scene.frame = .tall
+        XCTAssertFalse(try press(6))
+        XCTAssertTrue(try press(5))
+        XCTAssertEqual(scene.scene.shownCards, [.screen(0)])
+    }
+
+    /// The same keys in the Studio, for whoever is there, also with no screen. D is still Marker.
+    @MainActor func testKeysInTheStudio() throws {
+        let model = AppModel.shared, scene = model.scene, frame = scene.frame, room = model.room
+        defer { scene.linkedChanged(nil); scene.screen.onChange?(nil, nil); scene.set(.camera); scene.frame = frame; model.room = room }
+        model.room = .podcast
+        scene.frame = .wide
+        func press(_ n: Int) throws -> Bool {
+            model.act(try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "\(n)", charactersIgnoringModifiers: "\(n)", isARepeat: false, keyCode: 0)))
+        }
+        scene.linkedChanged("a")
+        XCTAssertEqual(scene.choices.map(\.title), ["Just me", "Side by side", "Stacked", "Speaker, guest big"])
+        for n in 1...4 {
+            XCTAssertTrue(try press(n))
+            XCTAssertEqual(scene.choices.map(\.on).firstIndex(of: true), n - 1)
+        }
+        XCTAssertFalse(try press(5), "Past the end of the row")
+        scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
+        XCTAssertEqual(scene.choices.count, 9)
+        for n in 1...9 {
+            XCTAssertTrue(try press(n))
+            XCTAssertEqual(scene.choices.map(\.on).firstIndex(of: true), n - 1)
+        }
+        scene.linkedChanged(nil)
+        XCTAssertEqual(scene.choices.map(\.title), LayoutChoices.row(SceneLayout(), has: [.me, .screen(0)], .wide).map(\.title), "You and a screen: just as in Record")
+        XCTAssertTrue(try press(7))
+        model.room = .record
+        XCTAssertEqual(scene.arrangement, .round, "The same layout in both rooms")
+    }
+
+    /// The row fits the smallest window, with the names and keys, and isn't there without a screen.
+    @MainActor func testTheRowFits() {
+        let two: [CardSource] = [.me, .screen(0)]
+        func size(_ has: [CardSource], _ shape: FrameShape, _ width: CGFloat) -> CGSize {
+            NSHostingController(rootView: LayoutRow(sources: has, current: SceneLayout(), shape: shape, frame: shape == .tall ? CGSize(width: 9, height: 16) : CGSize(width: 16, height: 9)) { _ in }).sizeThatFits(in: CGSize(width: width, height: 60))
+        }
+        XCTAssertEqual(size([.me], .wide, 700).height, 0)
+        for width in [CGFloat(300), 560, 900] {
+            XCTAssertLessThanOrEqual(size(two, .wide, width).width, width + 0.5)
+            XCTAssertLessThanOrEqual(size(two, .wide, width).height, 40)
+            XCTAssertLessThanOrEqual(size(two, .tall, width).width, width + 0.5)
+        }
+    }
+
+    /// Pictures to look at: every layout with a drawn person, and the Record room with the row. Nobody real.
+    @MainActor func testLayoutShots() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        func drawn(_ size: CGSize, _ draw: (CGContext) -> Void) throws -> CIImage {
+            let c = try XCTUnwrap(CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            draw(c)
+            return CIImage(cgImage: try XCTUnwrap(c.makeImage()))
+        }
+        let cameraSize = CGSize(width: 1920, height: 1080), screenSize = CGSize(width: 1920, height: 1200)
+        let camera = try drawn(cameraSize) { DrawnTakes.face($0, cameraSize, chin: CGPoint(x: 0.42, y: 0.68), tall: 0.36) }
+        let screen = try drawn(screenSize) { c in
+            c.setFillColor(CGColor(gray: 0.96, alpha: 1)); c.fill(CGRect(origin: .zero, size: screenSize))
+            c.setFillColor(CGColor(gray: 0.82, alpha: 1)); c.fill(CGRect(x: 0, y: 1130, width: 1920, height: 70))
+            for i in 0..<9 { c.setFillColor(CGColor(gray: i == 0 ? 0.2 : 0.62, alpha: 1)); c.fill(CGRect(x: 120, y: 1000 - i * 100, width: [1100, 1500, 1380, 1620, 900, 1540, 1200, 1660, 700][i], height: i == 0 ? 56 : 30)) }
+            c.setStrokeColor(CGColor(red: 0.9, green: 0.2, blue: 0.2, alpha: 1)); c.setLineWidth(16); c.stroke(CGRect(x: 8, y: 8, width: 1904, height: 1184))
+        }
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!, context = CIContext()
+        // Where it is drawn, if the finder doesn't take a drawing for a face.
+        let found = Faces.find(try XCTUnwrap(context.createCGImage(camera, from: camera.extent)))
+        print("layout shots: the finder says \(found.map { "\($0)" } ?? "no face")")
+        let face = found ?? CGRect(x: 0.33, y: 0.18, width: 0.18, height: 0.5)
+        for (shape, size) in [(FrameShape.wide, cameraSize), (.tall, CGSize(width: 1080, height: 1920))] {
+            for (i, choice) in LayoutChoices.row(SceneLayout(), has: [.me, .screen(0)], shape).enumerated() {
+                var scene = choice.scene
+                scene = scene.knowing(face, in: .me)
+                for (name, one) in [("", scene), ("-swapped", scene.swapped(tall: shape == .tall))] {
+                    guard let one else { continue }
+                    let picture = SceneCompositor.draw(one, size: size, camera: camera, screen: screen)
+                    try context.writePNGRepresentation(of: picture, to: URL(fileURLWithPath: out).appendingPathComponent("\(shape.rawValue)-\(i + 1)-\(choice.title.lowercased().replacingOccurrences(of: ",", with: "").replacingOccurrences(of: " ", with: "-"))\(name).png"), format: .RGBA8, colorSpace: space)
+                }
+            }
+        }
+        _ = NSApplication.shared
+        let model = AppModel.shared, scene = model.scene, frame = scene.frame
+        defer { scene.screen.onChange?(nil, nil); scene.frame = frame; model.room = .record }
+        model.room = .record
+        for (shape, key) in [(FrameShape.wide, 4), (.tall, 2)] {
+            scene.frame = shape
+            scene.screen.onChange?(screenSize, nil)
+            scene.quick(key)
+            for size in [Fit.smallest, CGSize(width: 1440, height: 900)] {
+                let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
+                let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
+                XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, "\(size)")
+                XCTAssertLessThanOrEqual(needs.height, size.height + 0.5, "\(size)")
+                let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).ignoresSafeArea().preferredColorScheme(.dark))
+                let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                host.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .seconds(0.9))
+                // No camera in a test: the drawn pictures stand in for the live ones, in the places the live ones have.
+                let clips = try XCTUnwrap(model.preview.layer?.sublayers?.first?.sublayers)
+                clips[0].sublayers?.first?.contents = context.createCGImage(camera, from: camera.extent)
+                clips[1].sublayers?.first?.contents = context.createCGImage(screen, from: screen.extent)
+                try await Task.sleep(for: .seconds(0.2))
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("room-\(shape.rawValue)-\(key)-\(Int(size.width)).png"))
+                window.close()
+            }
+        }
+    }
+
+    /// Where the place is narrow, a face near its edge looks cut off, so it goes to the middle.
+    func testNarrowPlacesHaveTheFaceInTheMiddle() throws {
+        let frame = CGSize(width: 1920, height: 1080), face = CGRect(x: 0.3, y: 0.2, width: 0.16, height: 0.4)
+        for a in [Arrangement.wider, .round, .edge] {
+            for mirrored in [false, true] {
+                let scene = SceneLayout().arranged(a, has: [.me, .screen(0)], .wide).knowing(face, in: .me)
+                let me = try XCTUnwrap(scene.places(in: frame, mirrored: mirrored ? [.me] : []) { self.sizes[$0] }.first { $0.source == .me })
+                XCTAssertEqual(me.picture.minX + me.picture.width * (mirrored ? 1 - face.midX : face.midX), me.box.midX, accuracy: 0.5, "\(a)")
+            }
+        }
     }
 }

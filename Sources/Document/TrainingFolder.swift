@@ -52,6 +52,7 @@ package struct TrainingFolder: Sendable {
     package var overlayInstructions: URL { overlays.appendingPathComponent("instructions.md") }
     package var overlayLessons: URL { overlays.appendingPathComponent("lessons.md") }
 
+    package var jobFeedback: URL { jobs.appendingPathComponent("feedback", isDirectory: true) }
     package var jobs: URL { root.appendingPathComponent("jobs", isDirectory: true) }
 
     // MARK: Jobs
@@ -202,6 +203,12 @@ package struct TrainingFolder: Sendable {
     ## jobs/
 
     One `.md` file for each skill a background job used, like `short-form-cut.md`. Every time you say what to change on a job's page, your words are added as a dated line, newest first. Claude reads them before the next job with that skill. Edit or delete any line.
+
+    ### jobs/feedback/
+
+    Every Good or Bad saved on a job is a separate JSON file. The folder gives its stage (pending, current or past), then its process or skill. The stage menu on the job moves it. No rating here is sent to a model or starts a run.
+
+    Each file holds id, at (time), job (id), process, title, state, version when present, model, result and primary skill when known, usage (tool or skill, name, location, whether reported), good and note. Clearing training data removes the ratings. Job history stays separate.
     """
 
     // MARK: Moving the old places in

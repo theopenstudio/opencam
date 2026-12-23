@@ -1,7 +1,8 @@
+import Document
 import Foundation
 
 /// Answers a question about the person's takes, footage and ideas while they wait. Claude Code runs in the same walls as a job, with less:
-/// no programs, no files, no web, only the tools in `tools`. Nothing is kept: its folder is thrown away with the answer.
+/// no programs, no files, no web, only the tools in `tools`. Only run metadata survives. Its folder is thrown away with the answer.
 package final class QuickAsk: @unchecked Sendable {
     /// All it may use. They only read. Anything that isn't here is refused and isn't shown to it.
     package static let tools: Set<String> = ["list_projects", "list_takes", "get_transcript", "get_notes", "search_footage", "list_ideas", "get_idea", "show_clips"]
@@ -41,6 +42,8 @@ package final class QuickAsk: @unchecked Sendable {
     private final class Run: @unchecked Sendable {
         let id = "ASK_" + UUID().uuidString.lowercased(), done = DispatchGroup()
         var why: String?, stopped = false
+        var dollars = 0.0
+        var activity: AIActivity?
         init() { done.enter() }
     }
 
@@ -57,6 +60,7 @@ package final class QuickAsk: @unchecked Sendable {
             run?.stopped = true
             return run
         }
+        new.activity = AIActivity("Home answer", tool: "Claude Code", location: "Third party · Anthropic", model: setup.model)
         let tell: @Sendable (Event) -> Void = { [lock] e in if !lock.withLock({ new.stopped }) { heard(e) } }
         Thread.detachNewThread { [self] in
             if let old { JobProcess.end(old.id, grace: 0.5) }
@@ -73,6 +77,9 @@ package final class QuickAsk: @unchecked Sendable {
                 if run === new { run = nil }
                 return new.why
             }
+            let stopped = lock.withLock { new.stopped }
+            new.activity?.finish(stopped ? "Stopped" : (why ?? wrong) == nil ? "Answered on Home" : "Could not answer on Home",
+                                 failed: (why ?? wrong) != nil, stopped: stopped, dollars: new.dollars)
             tell(.end(wrong: (why ?? wrong).map { ClaudeRun.plain($0, then: "Then ask again.") }))
             new.done.leave()
         }
@@ -177,11 +184,13 @@ package final class QuickAsk: @unchecked Sendable {
                     tell(.words(said))
                 case let .step(step):
                     guard step.open == true else { break }
+                    if let tool = step.tool { run.activity?.used(tool) }
                     // What it said before it looked isn't the answer.
                     said = ""
                     tell(.words(""))
                     tell(.step(step.title))
-                case let .end(text, why, _, _):
+                case let .end(text, why, cost, _):
+                    run.dollars += cost
                     (heard, wrong) = (true, why)
                     if why == nil, !text.isEmpty { said = text; tell(.words(text)) }
                 }

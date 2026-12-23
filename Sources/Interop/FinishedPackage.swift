@@ -49,7 +49,8 @@ package struct FinishedPackage {
     /// The words that play, with their times in the finished video, in the order they play.
     package var spoken: [WordList.Item] {
         func r(_ x: Double) -> Double { (x * 1000).rounded() / 1000 }
-        let played = (words ?? []).filter { !timeline.isCut($0) }.map { w -> (at: Double, item: WordList.Item) in
+        let isCut = timeline.wordCuts()
+        let played = (words ?? []).filter { !isCut($0) }.map { w -> (at: Double, item: WordList.Item) in
             let start = timeline.output(of: w, pieces)
             return (start, .init(text: w.text, start: r(start), end: r(start + max(0, w.end - w.start))))
         }

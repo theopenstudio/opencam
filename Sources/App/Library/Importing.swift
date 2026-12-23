@@ -10,6 +10,7 @@ import SwiftUI
 /// Videos that were filmed somewhere else.
 extension AppModel {
     struct Importing {
+        let id = UUID()
         var left: [(url: URL, project: String?)]
         var now: String?
         var count: Int

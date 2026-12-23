@@ -109,6 +109,7 @@ struct HomeJob: Identifiable, Equatable {
     /// nil: it isn't working now.
     var started: Date?
     var needsYou = false
+    var canStop = true
 }
 
 struct HomeResult: Identifiable, Equatable {

@@ -8,25 +8,25 @@ import Transcription
 /// Looking for what to cut without cutting it. What is found goes in the lists, and the person cuts it, or Clean up does.
 extension Cleaner {
     /// What the model found, apart from the pauses, which are found in the sound.
-    func general(_ request: String, wish: Tidy.Wish, lines: [Tidy.Line], with: CleanUpWith, _ source: Source, progress: @escaping @Sendable (Double) async -> Void) async throws -> ([Timeline.Suggestion], String) {
-        var found: [Timeline.Suggestion] = [], aside = ""
-        switch with {
-        case .plan, .chatgpt, .ollama: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, limit: with == .ollama ? Ollama.characters : 200_000, run: source.reader(with, .cleanUp), guide: source.guide, progress: progress), of: lines)
-        case .claude:
-            guard let key = source.key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, AI, Connections, or pick something else there.") }
-            found = Tidy.suggestions(try await Claude.find(request, in: lines, key: key, send: source.send, guide: source.guide, progress: progress), of: lines)
-        case .mac:
-            if let problem = source.problem() {
-                guard wish == .tidy else { throw Trouble(problem) }
-                found = Tidy.suggestions(Tidy.slips(lines), of: lines)
-                aside = " Only repeats, slips, pauses and sure fillers were looked for. " + problem
-            } else {
+    func general(_ request: String, take: URL, wish: Tidy.Wish, lines: [Tidy.Line], with: CleanUpWith, _ source: Source, progress: @escaping @Sendable (Double) async -> Void) async throws -> ([Timeline.Suggestion], String) {
+        if with == .mac, let problem = source.problem() {
+            guard wish == .tidy else { throw Trouble(problem) }
+            return (Tidy.suggestions(Tidy.slips(lines), of: lines), " Only repeats, slips, pauses and sure fillers were looked for. " + problem)
+        }
+        return try await source.activity(request.isEmpty ? "Clean up" : "Custom cut", with, .cleanUp, take).run {
+            var found: [Timeline.Suggestion] = [], aside = ""
+            switch with {
+            case .plan, .chatgpt, .ollama: found = Tidy.suggestions(try await ClaudeCode.find(request, in: lines, limit: with == .ollama ? Ollama.characters : 200_000, run: source.reader(with, .cleanUp), guide: source.guide, progress: progress), of: lines)
+            case .claude:
+                guard let key = source.key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, AI, Connections, or pick something else there.") }
+                found = Tidy.suggestions(try await Claude.find(request, in: lines, key: key, send: source.send, guide: source.guide, progress: progress), of: lines)
+            case .mac:
                 let all = try await OnThisMac.find(wish, in: lines, ask: source.ask, progress: progress)
                 found = Tidy.suggestions(all.picks, of: lines)
                 if all.missed > 0 { aside = " It couldn't read \(all.missed) of \(all.asked) lines." }
             }
-        }
-        return (found, aside)
+            return (found, aside)
+        } summary: { "\($0.0.count) suggestions" + $0.1 }
     }
 
     // MARK: Who may read by itself
@@ -75,7 +75,8 @@ extension Cleaner {
     func look(_ what: Look, for edit: EditorModel, _ source: Source = .init()) {
         guard done == nil else { return }
         let all = edit.said
-        let words = all.filter { $0.cut == nil && !edit.timeline.isCut($0) }, lines = Tidy.lines(words)
+        let isCut = edit.timeline.wordCuts()
+        let words = all.filter { $0.cut == nil && !isCut($0) }, lines = Tidy.lines(words)
         let mark = Edit.Finds.fingerprint(all.map(\.text)), before = edit.finds, explicit = what != .auto
         // Slips come from Clean up's AI; fillers and what was said twice from Fillers and repeats'.
         let generalRoute = source.route(.cleanUp), fillersRoute = source.route(.fillers)
@@ -147,7 +148,7 @@ extension Cleaner {
                     }
                     var general: [Timeline.Suggestion] = [], ranGeneral = false
                     if readGeneral || (explicit && wantSlips), wantSlips || (wantRepeats && !explicit) {
-                        general = try await self.general("", wish: .tidy, lines: lines, with: uses.general, source, progress: second).0
+                        general = try await self.general("", take: edit.take.movie, wish: .tidy, lines: lines, with: uses.general, source, progress: second).0
                         ranGeneral = true
                     }
                     try Task.checkCancellation()

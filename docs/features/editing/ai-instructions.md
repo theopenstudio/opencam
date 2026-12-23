@@ -29,6 +29,8 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 
 ## How to
 
+In Jobs, choose Clean up, Custom cut, Fillers or Repeats to review and rate each AI pass.
+
 1. Open Settings, then AI, then About you, and write a few lines: what you say on purpose, what to never cut, words the transcript gets wrong.
 2. Open Clean up or Fillers and repeats, then click Edit beside an action to read what it is told. Change it, and the next run uses it. Click Reset to default to go back.
 3. On Learning, leave Learn from my edits on, and use Cut, Don't cut and Keep this one instead as you usually do. After 20 decisions for an action, a few of them go with it.
@@ -47,6 +49,7 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 | 2026-12-13 | Ariel: everything AI was in one long tab, with instructions and learning for every feature in one place. | About you, each feature's instructions and Learning each moved to a page of their own, so a feature's prompt sits next to the AI it goes to. |
 | 2026-12-15 | Ariel: the prompt for footage must be editable in the settings, and the app must be in charge of every automated AI step. It was fixed in Footage's code, with the model, and neither step could be turned off. | Settings, AI, Footage, and By itself with every automatic step (ARI-653). Footage still does the work, so it goes on with the app closed. |
 | 2026-12-15 | Ariel: describe footage with Sonnet, not Haiku, since Claude is already connected. | Sonnet unless another is picked. It is the same Claude Code, signed in with the person's own plan, that the rest of the app uses. |
+| 2026-12-17 | The run log was separate from Jobs. | AI passes appear in Jobs, including automatic checks. |
 
 ## Code
 

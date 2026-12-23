@@ -2,6 +2,7 @@ import AVFoundation
 import Combine
 import Foundation
 import Speech
+import Document
 
 /// Moves the prompter as the speaker reads. On-device recognition only, off until toggled.
 @MainActor
@@ -15,6 +16,7 @@ final class VoiceFollower: NSObject, ObservableObject {
     private var matcher = LineMatcher(lines: [])
     private var task: SFSpeechRecognitionTask?
     /// Callbacks from a replaced request carry an old number and are ignored.
+    private var activity: AIActivity?
     private var generation = 0
     private var startedAt = Date()
     private var lastHeardAt = Date()
@@ -47,6 +49,7 @@ final class VoiceFollower: NSObject, ObservableObject {
         refreshAvailability()
         guard isAvailable else { return }
         isOn = true
+        activity = AIActivity("Follow Voice", tool: "Apple Speech")
         failures = 0
         rebuildMatcher()
         startRequest()
@@ -107,6 +110,7 @@ final class VoiceFollower: NSObject, ObservableObject {
         if let error {
             // Dictation is switched off in System Settings, or the language model is missing.
             if error.domain == "kLSRErrorDomain" && (error.code == 201 || error.code == 102) {
+                activity?.finish(error.localizedDescription, failed: true)
                 turnOff()
                 isAvailable = false
                 return
@@ -136,6 +140,8 @@ final class VoiceFollower: NSObject, ObservableObject {
     }
 
     private func turnOff() {
+        activity?.finish()
+        activity = nil
         isOn = false
         generation += 1
         ticker?.invalidate()

@@ -15,6 +15,7 @@ from importlib import resources
 from pathlib import Path
 
 from . import sections
+from .activity import activity
 from .config import Config
 
 NOTE_FIELDS = (
@@ -106,6 +107,18 @@ def transcribe(
     python = cfg.whisper_python
     if not python.exists():
         raise FileNotFoundError(f"no WhisperX env at {python}")
+    if not clips:
+        return 0, []
+    with activity(cfg, "Footage transcript", f"{len(clips)} clips", model, local=True) as job:
+        done, errors = _transcribe(cfg, clips, model, log)
+        job["result"] = f"{done - len(errors)} of {len(clips)} clips transcribed"
+        if errors or done != len(clips):
+            job["state"] = "failed"
+        return done, errors
+
+
+def _transcribe(cfg: Config, clips: list[dict], model: str, log: Callable[[str], None]):
+    python = cfg.whisper_python
     worker = resources.files("footage").joinpath("transcribe_worker.py")
     job = {"model": model, "out_dir": str(transcripts_dir(cfg)), "clips": clips}
     proc = subprocess.Popen(

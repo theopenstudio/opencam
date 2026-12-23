@@ -14,6 +14,11 @@ package struct Export: Equatable {
     /// A Markdown file whose name says caption, for posting.
     package let caption: URL?
 
+    /// A playable video which is ready to share.
+    package var isFinishedVideo: Bool {
+        kind != "raw" && kind != "for-claude" && videos.contains { $0.pathExtension.lowercased() != "m4a" }
+    }
+
     /// Like `Reel v1 - cyber baby`.
     package var label: String {
         let words: String

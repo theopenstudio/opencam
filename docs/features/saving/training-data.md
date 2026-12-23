@@ -18,6 +18,8 @@ One folder on this Mac that holds everything the AI features learn from the pers
 
 ## How to
 
+In Jobs, open a job, choose Good or Bad, add an optional note and click Save. Under Training/jobs/feedback, pending holds new ratings. Use each rating’s menu to move it to current or past. The next folder groups ratings by process or skill.
+
 1. Open Settings, then AI, then Learning, and find Training data.
 2. Click Show in Finder to look at the folder. Open the README first.
 3. Click Export..., pick where the copy goes, and take the folder it makes.
@@ -30,6 +32,7 @@ One folder on this Mac that holds everything the AI features learn from the pers
 | 2026-12-13 | Ariel: one folder for all AI feedback, grouped by AI feature, kept on this Mac, with a way to export it and clear it. The feedback was in four places (generation records, a ratings file in the library or in the old Recorder folder, the Clean up decisions in the logs folder, and room feedback), and Export Training Data... only had the scripts. | One Training folder, a folder for each feature, a README, and Show in Finder, Export... and Clear... in Settings, AI. Older places are moved in at launch. Ratings are always in the Training folder. Decisions past the limit go to `older.jsonl` instead of being dropped. |
 | 2026-12-13 | Export picks a place, not a file name. | The panel chooses a folder, and the copy is a new folder named for the day, so nothing is written over. |
 | 2026-12-13 | The AI settings got a page per feature, with Learning for everything that trains. | Training data sits on the Learning page, under the two learning switches. |
+| 2026-12-17 | Job changes were the only feedback kept for background work. | Save each rating independently with context and stage. |
 
 ## Code
 

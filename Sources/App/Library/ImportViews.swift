@@ -114,8 +114,6 @@ struct ImportNotice: View {
         if importing.running {
             ProgressView().controlSize(.small)
             Button("Cancel") { model.cancelImport() }.focusable(false).help("Stops. Videos that are done stay.")
-        } else {
-            Button("Dismiss") { model.importing = nil }.focusable(false).help("Hides this message.")
         }
     }
 }
@@ -212,10 +210,11 @@ struct FootageSheet: View {
 struct MisfitNotice: View {
     let model: AppModel
     @ObservedObject var library: TakeLibrary
+    var visible = true
 
     var body: some View {
         if let take = library.takes.first(where: { $0.misfit != nil }) {
-            NoticeRow(message: "You paused during \(take.title), so its camera picture is out of sync.", kind: .careful,
+            NoticeRow(message: "You paused during \(take.title), so its camera picture is out of sync.", kind: .careful, identity: take.id, visible: visible,
                       extra: Button("Line Up Again") { model.lineUpAgain(take) }.focusable(false).howTo("Attach the camera file", "Finds each part between your pauses. You check it before anything changes."))
         }
     }

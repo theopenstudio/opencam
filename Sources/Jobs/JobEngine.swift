@@ -471,7 +471,7 @@ package final class JobEngine: @unchecked Sendable {
                 // Every address is kept. In the steps one for each place is enough.
                 try? JobLines.add(Data((url.absoluteString + "\n").utf8), to: app.appendingPathComponent("web.txt"))
                 if got.isNew(url.host ?? "") {
-                    try? JobLog.add(.init(.tool, "Downloaded from \(url.host ?? "the web")", asked: url.absoluteString, got: "\(file.type), \(file.size) bytes", seconds: Date().timeIntervalSince(began), from: url.absoluteString), to: found.log)
+                    try? JobLog.add(.init(.tool, "Downloaded from \(url.host ?? "the web")", asked: url.absoluteString, got: "\(file.type), \(file.size) bytes", seconds: Date().timeIntervalSince(began), from: url.absoluteString, tool: "download", location: "OpenCam"), to: found.log)
                     self?.changed(run.id)
                 }
                 return file

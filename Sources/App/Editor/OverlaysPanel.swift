@@ -19,7 +19,7 @@ struct OverlaysPanel: View {
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 Button { model.makeOverlays() } label: { Label("Make Overlays", systemImage: "sparkles").frame(maxWidth: .infinity) }
                     .controlSize(.large).buttonStyle(.pillMain)
-                    .disabled(model.exporting)
+                    .disabled(model.exporting || notes.isEmpty)
                     .howTo("Overlays")
                 Text("You see what Claude will get first. Then it works in the background, and each overlay lands on the take, so you can move it, change it or take it back. Its note goes away.")
                     .font(.caption).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
@@ -33,7 +33,7 @@ struct OverlaysPanel: View {
                     Button("Whole Video...") { edit.openGeneral() }.help(HelpCatalog.tip("Notes for the whole video"))
                 }
                 if notes.isEmpty {
-                    Text("Press W on the picture where something should go, and say what: a logo, a photo, a headline.")
+                    Text("Add Captions above whenever you like. To have Claude make overlays, add a note first: press W on the picture and say what should go there, such as a logo, photo or headline.")
                         .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 }
                 if done > 0 {

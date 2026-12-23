@@ -55,7 +55,8 @@ enum AgentClient: String, CaseIterable {
         let new = try changed(old, program: program)
         let rights = (try? fm.attributesOfItem(atPath: file.path)[.posixPermissions]) ?? 0o600
         if old != nil {
-            try fm.copyItem(at: file, to: file.deletingLastPathComponent().appendingPathComponent(file.deletingPathExtension().lastPathComponent + ".before-opencam-\(Int(now.timeIntervalSince1970 * 1000)).json"))
+            let backup = file.deletingPathExtension().lastPathComponent + ".before-opencam-\(Int(now.timeIntervalSince1970 * 1000))-\(UUID().uuidString).json"
+            try fm.copyItem(at: file, to: file.deletingLastPathComponent().appendingPathComponent(backup))
         }
         try new.write(to: file, options: .atomic)
         try fm.setAttributes([.posixPermissions: rights], ofItemAtPath: file.path)

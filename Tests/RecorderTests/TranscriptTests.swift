@@ -62,6 +62,32 @@ final class TranscriptTests: XCTestCase {
         XCTAssertEqual(t.word(at: 9, p, in: w), w.count - 1)
     }
 
+    func testWordCutIndexMatchesIndividualChecks() {
+        var t = Timeline()
+        let fill = Timeline.Fill(file: "part", parts: [.init(start: 1, end: 2), .init(start: 3, end: 4)])
+        let part = Timeline.Cut(start: 5, end: 5, why: "Insert", fill: fill)
+        t.cuts = [
+            .init(start: 1, end: 2, why: "Words"),
+            .init(start: 0.5, end: 3, why: "Cut"),
+            .init(start: 3, end: 4, why: "Pause", gone: true),
+            .init(start: 4, end: 5, why: "Cut", on: false, gone: true),
+            part, .init(start: 5, end: 6, why: "Retake", settled: true),
+            .init(start: 6, end: 7, why: "Deleted", gone: true)
+        ]
+        let indexed = t.wordCuts()
+        let main = (0...28).map { i in Word(text: String(i), start: Double(i) / 4, end: Double(i) / 4) }
+        for id in [nil, part.id, UUID()] {
+            for var word in main.reversed() {
+                word.cut = id
+                XCTAssertEqual(indexed(word), t.isCut(word), word.text)
+            }
+        }
+        XCTAssertEqual(t.transcript(main.reversed(), parts: [:]), main.filter { $0.middle < 5 || $0.middle >= 7 })
+        t.cuts.removeAll()
+        XCTAssertTrue(indexed(main[2]))
+        XCTAssertFalse(t.wordCuts()(main[2]))
+    }
+
     func testCutAndPutBack() {
         let w = words("a b c d e f g h")
         var t = Timeline()
@@ -136,7 +162,9 @@ final class TranscriptTests: XCTestCase {
         edit.cut([1..<2, 5..<7], why: "Filler")
         edit.seek(4)
         guard let out = env["RECORDER_SHOTS"] else { return }
-        let host = NSHostingView(rootView: TranscriptPanel(model: .shared, edit: edit).padding(12).preferredColorScheme(.dark).background(Color.black))
+        let suite = UUID().uuidString, preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let host = NSHostingView(rootView: TranscriptPanel(model: .shared, edit: edit).defaultAppStorage(preferences).padding(12).preferredColorScheme(.dark).background(Color.black))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .darkAqua)
         window.contentView = host
@@ -151,9 +179,17 @@ final class TranscriptTests: XCTestCase {
         func find(_ v: NSView) -> WordsView? { v as? WordsView ?? v.subviews.lazy.compactMap(find).first }
         let text = try XCTUnwrap(find(host)).textStorage
         func size() -> CGFloat? { (text?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.pointSize }
-        XCTAssertEqual(size(), 15)
-        UserDefaults.standard.set(10.0, forKey: "transcript.size")
-        defer { UserDefaults.standard.removeObject(forKey: "transcript.size") }
+        XCTAssertEqual(size(), 16.5)
+        func crossedOut(_ word: String) throws -> Bool {
+            let storage = try XCTUnwrap(text)
+            let at = (storage.string as NSString).range(of: word).location
+            guard at != NSNotFound else { XCTFail("Missing word " + word); return false }
+            return storage.attribute(.strikethroughStyle, at: at, effectiveRange: nil) != nil
+        }
+        XCTAssertTrue(try crossedOut("um"))
+        XCTAssertFalse(try crossedOut("this"))
+        XCTAssertTrue(try crossedOut("wanted"))
+        preferences.set(10.0, forKey: "transcript.size")
         try await Task.sleep(for: .seconds(0.5))
         XCTAssertEqual(size(), 10)
     }

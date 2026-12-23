@@ -22,7 +22,12 @@ struct JobPageView: View {
             bar
             GeometryReader { geo in
                 let wide = geo.size.width > 900
-                if wide {
+                if job.activity != nil {
+                    HStack(spacing: Kit.gap) {
+                        log
+                        side.frame(width: min(420, geo.size.width * 0.45))
+                    }
+                } else if wide {
                     HStack(spacing: Kit.gap) {
                         result(geo.size.height).frame(width: min(340, geo.size.width * 0.3))
                         log
@@ -50,14 +55,14 @@ struct JobPageView: View {
             StatePill(state: job.state)
             Spacer(minLength: 8)
             TimelineView(.periodic(from: .now, by: job.state == .working ? 1 : 3600)) { t in
-                Text("\(JobRow.time(job.seconds(t.date), exact: true)), \(JobRow.money(job.money.total))").font(.kit(.small)).monospacedDigit().foregroundStyle(.quiet).lineLimit(1).fixedSize()
+                Text(JobRow.time(job.seconds(t.date), exact: true) + (job.costKnown ? ", " + JobRow.money(job.money.total) : "")).font(.kit(.small)).monospacedDigit().foregroundStyle(.quiet).lineLimit(1).fixedSize()
             }
             if fit > 0.8 { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([page.found.folder]) }.buttonStyle(.pill) }
             if job.state == .toReview { Button("Looks good") { jobs.approve(job.id) }.buttonStyle(.pill).help(onTake ? "Keeps the overlays on your take, and moves this from To review to Done." : "Moves it from To review to Done.") }
-            if !job.outside, job.state == .stopped || job.state == .failed { Button("Continue") { jobs.carryOn(job.id) }.buttonStyle(.mainPill).help("Goes on where it was.") }
+            if job.canContinue { Button("Continue") { jobs.carryOn(job.id) }.buttonStyle(.mainPill).help("Goes on where it was.") }
             // When it laid things on the take, the button is beside the picture of it.
             if !(job.results.isEmpty && page.laid > 0), let take = model.take(of: job) { Button(fit > 0.8 ? "Open in Cutting room" : "Open take") { model.openEditor(take) }.buttonStyle(.mainPill) }
-            if !job.state.isOver { StopButton(job: job) { jobs.stop(job.id) } }
+            if job.canStop { StopButton(job: job) { jobs.stop(job.id) } }
             Menu { JobMenu(model: model, jobs: jobs, found: page.found) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.button).buttonStyle(.round).menuIndicator(.hidden).fixedSize().accessibilityLabel("More for this job")
         }
@@ -129,7 +134,7 @@ struct JobPageView: View {
     private var log: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text("What Claude did").font(.kit(.title)).accessibilityAddTraits(.isHeader)
+                Text("Steps").font(.kit(.title)).accessibilityAddTraits(.isHeader)
                 if !page.steps.isEmpty { Text(page.steps.count == 1 ? "1 step" : "\(page.steps.count) steps").font(.kit(.body)).foregroundStyle(.quiet) }
             }
             ScrollView {
@@ -149,6 +154,8 @@ struct JobPageView: View {
                 .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Kit.amber.opacity(0.16), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Kit.amber.opacity(0.6)).allowsHitTesting(false))
+            } else if job.activity != nil {
+                Text(job.created.formatted(date: .abbreviated, time: .standard)).font(.kit(.small)).foregroundStyle(.quiet)
             } else if job.state.isOver { if job.outside { Text("This job ran in a session of your own. Ask for changes there.").font(.kit(.small)).foregroundStyle(.quiet) } else { say } } else {
                 Text(JobRow.now(job)).font(.kit(.body)).foregroundStyle(.quiet).lineLimit(2)
             }
@@ -188,29 +195,43 @@ struct JobPageView: View {
 
     private var facts: some View {
         VStack(alignment: .leading, spacing: 8) {
-            heading("Summary")
-            if page.summary.isEmpty, page.couldNot.isEmpty { Text(job.state.isOver ? "Claude left no summary." : "Claude writes it at the end.").font(.system(size: 13.5)).foregroundStyle(.quiet) }
-            if !page.summary.isEmpty { MarkedWords(page.summary) }
-            if !page.couldNot.isEmpty { (Text("Could not do: ").foregroundStyle(Kit.amber) + Text(Self.marked(page.couldNot))).font(.system(size: 13.5)).lineSpacing(3).textSelection(.enabled) }
+            JobRating(jobs: jobs, job: job, version: page.version)
+            KitLine().padding(.vertical, 4)
+            heading("Summary", job.process)
+            if job.activity != nil { Text(page.summary).font(.kit(.body)).textSelection(.enabled) } else {
+                if page.summary.isEmpty, page.couldNot.isEmpty { Text(job.state.isOver ? "Claude left no summary." : "Claude writes it at the end.").font(.system(size: 13.5)).foregroundStyle(.quiet) }
+                if !page.summary.isEmpty { MarkedWords(page.summary) }
+                if !page.couldNot.isEmpty { (Text("Could not do: ").foregroundStyle(Kit.amber) + Text(Self.marked(page.couldNot))).font(.system(size: 13.5)).lineSpacing(3).textSelection(.enabled) }
+            }
+            ForEach([JobUsage.Kind.tool, .skill], id: \.self) { kind in
+                let uses = job.usage.filter { $0.kind == kind }
+                heading(kind == .tool ? "Tools" : "Skills").padding(.top, 8)
+                if uses.isEmpty { Text("None logged").font(.kit(.small)).foregroundStyle(.quiet) }
+                ForEach(uses, id: \.self) { entry in
+                    Text(entry.label).font(.kit(.body)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if let shown = job.shown, !shown.isEmpty {
                 heading("Clips it found", "\(shown.count)").padding(.top, 10)
                 JobFound(model: model, shown: shown, footage: model.footageRoom)
             }
-            heading("Files", page.files.isEmpty ? nil : "\(page.files.count), \(JobRow.size(page.bytes))").padding(.top, 10).help("Everything in the job's folder. The size is the whole folder, with the log.")
-            if page.files.isEmpty { Text(onTake ? "None. What it made is on your take." : "None yet. Finished videos go to the take's exports.").font(.kit(.small)).foregroundStyle(.quiet) }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 7) {
-                ForEach(page.files) { file in
-                    Button { NSWorkspace.shared.activateFileViewerSelecting([file.url]) } label: {
-                        Color.clear.aspectRatio(1, contentMode: .fit).overlay { FilePicture(url: file.url) }
-                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Kit.line)).contentShape(Rectangle())
+            if job.activity == nil {
+                heading("Files", page.files.isEmpty ? nil : "\(page.files.count), \(JobRow.size(page.bytes))").padding(.top, 10).help("Everything in the job's folder. The size is the whole folder, with the log.")
+                if page.files.isEmpty { Text(onTake ? "None. What it made is on your take." : "None yet. Finished videos go to the take's exports.").font(.kit(.small)).foregroundStyle(.quiet) }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 7) {
+                    ForEach(page.files) { file in
+                        Button { NSWorkspace.shared.activateFileViewerSelecting([file.url]) } label: {
+                            Color.clear.aspectRatio(1, contentMode: .fit).overlay { FilePicture(url: file.url) }
+                                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Kit.line)).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            // Claude or something it fetched made it, so a click only shows it. Opening it is a choice.
+                            Button("Open") { NSWorkspace.shared.open(file.url) }.disabled(!Self.opens(file.url))
+                            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
+                        }
+                        .help("\(file.path)\n\(JobRow.size(file.bytes))" + (file.from.map { "\nFrom: \($0)" } ?? "")).accessibilityLabel(file.path)
                     }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        // Claude or something it fetched made it, so a click only shows it. Opening it is a choice.
-                        Button("Open") { NSWorkspace.shared.open(file.url) }.disabled(!Self.opens(file.url))
-                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
-                    }
-                    .help("\(file.path)\n\(JobRow.size(file.bytes))" + (file.from.map { "\nFrom: \($0)" } ?? "")).accessibilityLabel(file.path)
                 }
             }
             if !job.inputs.isEmpty {
@@ -220,9 +241,13 @@ struct JobPageView: View {
                 }
             }
             heading("Cost").padding(.top, 10)
-            ForEach(page.costs) { c in line(c.name, c.how, c.dollars) }
-            line("Total", nil, job.money.total).fontWeight(.semibold)
-            Text("Paid tools used \(JobDesk.money(job.money.paid)) of the \(JobDesk.money(job.money.limit)) this job may spend. Claude's part is what it would cost without a plan.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            if !job.costKnown { Text("Cost not reported").font(.kit(.small)).foregroundStyle(.quiet) }
+            else if job.activity != nil { line("Claude", "Plan equivalent", job.money.total) }
+            else {
+                ForEach(page.costs) { c in line(c.name, c.how, c.dollars) }
+                line("Total", nil, job.money.total).fontWeight(.semibold)
+                Text("Paid tools used \(JobDesk.money(job.money.paid)) of the \(JobDesk.money(job.money.limit)) this job may spend. Claude's part is what it would cost without a plan.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

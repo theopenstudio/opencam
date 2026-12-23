@@ -45,21 +45,19 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 - It comes from a note with the tag Transition. The styles are on the note's card, where the places are for other notes, with Use now beside them. A style that wasn't picked is read from the note's words. A note with no end makes it 2 seconds long.
 - Its panel has the four styles.
 
-- Captions are never a sentence. They come one word at a time, or as rows of one word each, five at most. Rows build up as they are said and don't move, and the sixth word starts over.
-- A word shows when it is said, from the transcript, also after cuts. Without a transcript the words share the time by their length.
-- Words that matter are larger and in the style's accent: starred ones and numbers. With no stars, also a short list of power words, and in five words without any, the longest real one. It's a basic pick for now. Claude's stars are better.
-- Small, Medium and Large are shares of the picture's shorter side, so they look alike in a wide and a tall video. A word that is too wide gets smaller, and is never broken.
-- Captions never cover the face with Smart, the Place that is picked at first. It looks at up to three moments of each caption, with the zooms, cuts and frame as they will be exported. The words go under the lowest chin of those. If there is too little room there they go beside the head, on the side with more room, then over it. They keep off smaller pictures, clips and graphics too.
-- A caption stays in one place for as long as it shows, and where the last one was if that is still free, so words don't jump when a head sways.
-- Where a clip or picture covers the person, and where no face is found, captions go to the bottom.
-- Captions that are there keep their place, also when their look changes, until a Place is picked or one is dragged.
-- Put All Captions Here gives every caption the place of one. Ones in another size or an older style keep their size, with the same middle.
-- The styles: Editorial (Inter with gold Instrument Serif Italic), Magazine (Plus Jakarta Sans with white Playfair Display Italic), Soft pill (Manrope on a yellow pill) and Warm serif (DM Sans with peach Fraunces Italic). A caption from before 1.91 in an older style stays as it was.
+### Captions
+
+They have a page of their own: [Captions](captions.md).
+
+### Order
+
+- B-roll, pictures, graphics and captions share one stack, and the order is saved with each layer as `z`. Order has Bring Forward, Send Backward, Bring to Front and Send to Back, and sits in the same menus as Duplicate and Delete, and in the panel. Forward and Backward pass the next layer that shows at the same time, so one click is always something that can be seen. A layer with no `z` goes by its kind, as before: B-roll, picture, graphic, caption. Zooms stay under all of them and a transition over all.
+- The preview and the export sort the layers by the same number (`Layer.depth`), and a click on the picture goes to the one on top.
 
 ## How to
 
 1. Ask Claude for what you want over your take, for example captions and a few zooms. It needs Let agents edit directly, in Settings, AI, Overlays.
-2. Click a chip in the words, or a bar under the timeline. Its settings open in the panel.
+2. Click a chip in the words, or a bar under the timeline. Its settings open in the panel. When layers show as dots, click a dot to read its label.
 3. Drag the bar to move it, or an end to trim it. Pause where it shows to drag it on the picture.
 4. Delete removes it. Right-click for Duplicate.
 5. To take back everything Claude added, open Items, find the list it added, and click Take back all.
@@ -68,13 +66,8 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 8. To put another clip there, select it and click Swap Clip.
 9. To open the film with a transition, write a note where it starts, pick Transition and a style, end the note where the film should be open, and click Use now.
 10. If nothing fits, click the sparkles beside the search, say what it should show, and check the cost.
-11. For captions, open the Overlays tab, pick Show, Size, Style and Place, and click Add Captions. To give them all another look, pick again and click Change All.
-12. To change one, click it. Put stars around a word, like `*this*`, to make that the large one.
-
-    ![Caption styles](caption-styles.png)
-13. To put them somewhere else, pick another Place and click Change All. Or drag one caption on the picture, right-click it, and click Put All Captions Here. Place, in the same menu, moves only that one.
-
-    ![Caption places](caption-places.jpg)
+11. For captions, see [Captions](captions.md): adding them, every option, splitting one and taking a word out.
+12. To put a picture over a caption, right-click the picture and pick Order, then Bring Forward or Bring to Front. Send Backward puts it under again.
 
 ## Decisions
 
@@ -82,9 +75,9 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 |---|---|---|
 | 2026-12-15 | Claude's overlays came back as one finished video. Moving one caption meant asking again and making all of it again. | Layers: each piece is its own, drawn by the app over the take. |
 | 2026-12-15 | It wasn't known if a clip made in HyperFrames could be laid over a take without a dark or bright edge. | Tried first: ProRes 4444 and HEVC with alpha both come out clean in the preview and the export. |
+| 2026-12-17 | A caption could only be deleted whole, so one wrong word meant making it again, and a picture always lay under the captions. | Captions split at a word or the playhead and lose a word without the rest, and B-roll, pictures, graphics and captions share one order, set with Order. Both are only layers: nothing is cut from a recording. |
 | 2026-12-15 | Older versions of the app drop what they don't know when they save a take. | Layers are also in a file beside the take. If an older version dropped them, they come back. |
 | 2026-12-15 | Ten chips in a paragraph made it unreadable. | Dots, with the selected one written out. |
-| 2026-12-15 | A caption is a clip, so fixing a word meant making the clip again. | The app writes the words itself once they differ from the clip's. It is plainer than Claude's, and the how to says so. |
 | 2026-12-15 | A missing original could have been filled in by the small preview without anyone noticing. | Export opens the originals first, and stops if one is missing. |
 | 2026-12-15 | Covering a sentence meant finding the clip in Finder and handing Claude its path. | The library beside the words. The take holds the clip's id, so a clip that is moved is still found. |
 | 2026-12-15 | Nobody could see which clips were already in a video. | In this video, Not used yet, and Used in, which Footage keeps in the clip's own note. |
@@ -93,9 +86,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 | 2026-12-17 | The help, the tags, what is covered and Make one left a sliver for the clips, and the panel could not be made wider. | All of that is behind a ?, on one row or on the clip. Handles resize the words, the video and the panel (ARI-713). |
 | 2026-12-17 | A transition could only be a clip somebody made, so it had a shape of its own and left the sides of the film open. | Transition is a kind the app draws itself, on the finished frame (ARI-715). |
 | 2026-12-17 | Ariel: "Where is room expansion...." The handles were there and too faint to find, and in a small window the Footage panel lay over its own. | One clear handle everywhere, and the panel is never narrower than what is in it (ARI-718). |
-| 2026-12-17 | Captions only had system fonts and looked plain next to our edits. | Caption font kits come from the AI jobs reel edit (Dec 15): elegant open fonts, sentence case, soft shadow, accent only on numbers and the key word. |
-| 2026-12-17 | Ariel: "Well, I never wanted it to be a sentence." Captions were whole sentences, with a Stacked checkbox that put up to three words on a line. | One word at a time, or up to five rows of one word each, in three sizes, with the words that matter larger. Add Captions does the whole video (ARI-721). |
-| 2026-12-17 | Ariel: "My head is in different spots. What if I want them on the right of me, on the left of me? What if I want to move them all?" Every caption went to the lower middle, and each had to be dragged by itself. | Place, with Smart first, and Put All Captions Here. The app does it all by itself, with Apple's face finder on the Mac and fixed rules, so it is the same each time and costs nothing. Claude only says which place (ARI-732). |
+| 2026-12-17 | Each caption searched the transcript from the first word on every redraw. | Match layers to words in one pass and reuse the result while the words, layers and selection stay the same. |
 
 ## Not yet
 
@@ -109,7 +100,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 
 ## Code
 
-`Layer.swift` and `LayerRuns.swift` in `Document`, `Layers.swift` in `Editing`, `LayerMedia.swift`, `LayerTracks.swift` and `LayerDrawing.swift` in `Render`, `AgentLayers.swift` in `Agents`. Where captions go: `CaptionPlace.swift` in `Document` is the rules, `FaceFinder.swift` in `Render` finds faces, `CaptionMaker.swift` is the controls, and `AgentRequests.swift` does it for Claude. Tests: `CaptionPlaceTests`. In the app: `EditorModel+Layers.swift`, `LayerStrip.swift`, `LayerChips.swift`, `LayerOnPicture.swift`, `LayerPanel.swift` and `LayerLook.swift`.
+`Layer.swift` and `LayerRuns.swift` in `Document`, `Layers.swift` in `Editing`, `LayerMedia.swift`, `LayerTracks.swift` and `LayerDrawing.swift` in `Render`, `AgentLayers.swift` in `Agents`. Captions: see [their page](captions.md#code). In the app: `EditorModel+Layers.swift`, `LayerStrip.swift`, `LayerChips.swift`, `LayerOnPicture.swift`, `LayerPanel.swift` and `LayerLook.swift`.
 
 B-roll: `Cover.swift` in `Editing` is a clip laid over a sentence. In the app, `EditorModel+Broll.swift` decides what it covers, `FootagePanel.swift` is the panel and what a job that makes a clip is asked, and the drop is in `TranscriptView.swift`. `AppModel+Covers.swift` gives layers their files and keeps Used in, and `MadeClips.swift` reads the jobs' clips. Tests: `CoverTests`, `LibraryCoverTests`, `BrollEditorTests`.
 

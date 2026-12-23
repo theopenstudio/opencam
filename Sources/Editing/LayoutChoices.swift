@@ -7,6 +7,10 @@ package struct LayoutChoice: Identifiable, Equatable {
     package var on: Bool
     package var scene: SceneLayout
     package var id: String { title }
+    /// As a menu writes it: Me on the Edge.
+    package var menuTitle: String {
+        title.split(separator: " ").enumerated().map { i, word in i > 0 && ["by", "in", "on", "the"].contains(word) ? String(word) : word.prefix(1).uppercased() + word.dropFirst() }.joined(separator: " ")
+    }
 }
 
 package enum LayoutChoices {
@@ -45,28 +49,41 @@ package enum LayoutChoices {
         return [first, second, third].filter { !$0.isEmpty }
     }
 
-    /// The ways worth one click while recording, each on a key of its own that never means another one. Only those that fit what is there.
-    /// 1 to 3 are the Record room's. Side by Side and Speaker are about the guest, or whoever else is there.
-    package static func quick(_ now: SceneLayout, has: [CardSource], _ shape: FrameShape) -> [(key: Int, choice: LayoutChoice)] {
-        let has = SceneLayout.ordered(has)
+    /// The ways worth one click, in the order of the row of pictures. The first is on key 1, the next on 2, and so on. Only those that fit what is there and the frame.
+    /// The menus, the keys and the editor use the same list, so a layout has one name and one number.
+    package static func row(_ now: SceneLayout, has: [CardSource], _ shape: FrameShape) -> [LayoutChoice] {
+        let has = SceneLayout.ordered(has), tall = shape == .tall
         guard has.count > 1 else { return [] }
         let screen = has.contains(where: \.isScreen), other = has.first { $0 != .me && !$0.isScreen }
-        func one(_ title: String, _ scene: SceneLayout) -> LayoutChoice { .init(title: title, on: scene.look == now.look, scene: scene) }
+        func one(_ scene: SceneLayout, _ title: String? = nil) -> LayoutChoice {
+            // A take from before the two could be on top of each other has them floating in its vertical frame. That is another layout.
+            let same = scene.look == now.look && (!tall || (scene.stack != nil) == (now.stack != nil) || scene.isJustMe)
+            return .init(title: title ?? scene.label(tall: tall), on: same, scene: scene)
+        }
         func make(_ a: Arrangement, _ main: CardSource? = nil) -> SceneLayout { now.arranged(a, has: has, main: main, shape) }
-        var out = [(1, one("Just Me", now.inMode(.camera, shape)))]
-        if screen { out += [(2, one("Screen Over Me", now.inMode(.overlay, shape))), (3, one("Me Over Screen", now.inMode(.background, shape)))] }
-        out += [(4, one("Side by Side", make(.side))), (5, one("Stacked", make(.stack)))]
-        if let other { out.append((6, one("Speaker, \(SceneLayout.name(other)) Big", make(.speaker, other)))) }
-        if screen { out += [(7, one("Screen Beside", make(.beside))), (8, one("Screen Stage", make(.stage)))] }
+        var out = [one(now.inMode(.camera, shape))]
+        if screen { out += [one(now.inMode(.overlay, shape)), one(now.inMode(.background, shape))] }
+        if let other {
+            if screen { out.append(one(make(.beside))) }
+            out += [one(make(.side)), one(make(.stack)), one(make(.speaker, other), "Speaker, \(SceneLayout.name(other).lowercased()) big")]
+            if screen { out.append(one(make(.stage))) }
+        } else {
+            // The rest are too narrow, or look like Screen above me, in a vertical frame.
+            out += (tall ? [.round] : [.beside, .side, .wider, .round, .edge]).map { one(make($0)) }
+        }
+        // Last, so the others keep their numbers.
+        if let shared = has.first(where: \.isScreen) { out.append(one(make(.solo, shared))) }
         return out
     }
 
     /// Where the shared screen can go in this layout, and where it is. Empty where it has no side.
     package static func sides(_ now: SceneLayout, tall: Bool) -> [(title: String, side: ScreenSide, on: Bool)] {
         guard let at = now.screenPlace(tall: tall) else { return [] }
+        // The screen is everywhere there: it is you who moves.
+        if now.arrangement == .round { return [("Me on the Right", .first, at.side == .first), ("Me on the Left", .last, at.side == .last)] }
         return [(at.upright ? "Screen on Top" : "Screen on the Left", .first, at.side == .first), (at.upright ? "Screen at the Bottom" : "Screen on the Right", .last, at.side == .last)]
     }
 
     /// Fill changes something: a screen shows that isn't floating.
-    package static func canFill(_ now: SceneLayout) -> Bool { now.arrangement == nil ? now.mode == .background : now.shownCards.contains(where: \.isScreen) }
+    package static func canFill(_ now: SceneLayout) -> Bool { now.arrangement == nil ? now.mode == .background && now.stack == nil : now.shownCards.contains(where: \.isScreen) }
 }

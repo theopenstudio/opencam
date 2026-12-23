@@ -66,6 +66,7 @@ package struct JobDesk {
         if let d = step.dollars, !(d.isFinite && d >= 0 && d < 100_000) { throw JobTrouble("dollars is what it cost, 0 or more.") }
         var step = step
         step.source = .reported
+        step.tool = tool
         try JobLog.add(step, to: found.log)
         var over: Double?
         try JobStore.change(found.folder) { job in

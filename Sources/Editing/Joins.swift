@@ -27,7 +27,8 @@ package enum Joins {
 
     /// Changes whenever what could be found there changes: the words, which parts they are in, and where recordings went on.
     package static func fingerprint(_ all: [Word], _ timeline: Timeline, continued: [Double] = []) -> String {
-        let play = all.filter { !timeline.isCut($0) }
+        let isCut = timeline.wordCuts()
+        let play = all.filter { !isCut($0) }
         var items = play.map { ($0.cut.map { String($0.uuidString.prefix(8)) } ?? "") + ":" + String(Int(($0.start * 100).rounded())) + ":" + $0.text }
         items += continued.map { String(Int(($0 * 100).rounded())) }
         items += timeline.cuts.compactMap { $0.fill == nil || $0.on != true ? nil : String($0.id.uuidString.prefix(8)) + ($0.isInsert ? "i" : "r") }
@@ -36,7 +37,8 @@ package enum Joins {
 
     /// Looks at every join. `all` is everything said, in the order it plays, as the transcript holds it. `continued` is where in the recording each later recording begins.
     package static func find(in all: [Word], _ timeline: Timeline, continued: [Double] = []) -> Found {
-        let play = all.filter { !timeline.isCut($0) }
+        let isCut = timeline.wordCuts()
+        let play = all.filter { !isCut($0) }
         guard play.count > 1 else { return .init() }
         let style = Style(play)
         // Stretches of one source: the recording, or one added part. A recording that went on starts a new one.

@@ -67,7 +67,7 @@ package enum JobPrompt {
 
         How to work:
         - Use OpenCam's tools for transcripts, cuts, stars and notes.
-        - Call log_step after each thing that matters, in plain words for someone who doesn't write code: what you did, and where an asset came from, with its files. Also when you use a tool that costs money, with what it cost.
+        - Call log_step after each thing that matters, in plain words for someone who doesn't write code: what you did, and where an asset came from, with its files. For each outside tool or skill used, give its tool or skill name and location (domain or folder only, no credentials), and any cost.
         - Before you use any tool that costs money, call may_spend and wait for a yes.
         - For moving pictures over the talking, search the person's own footage first, with search_footage, and lay it with set_layers. Only when nothing there fits, or when they ask for it, use make_clip, if you have it. OpenCam checks the money for that one itself, so don't call may_spend for it.
         - When they ask for a post, a tweet or a page, show the real one: find its address with a web search, then call capture_post with it. It works for X, TikTok and LinkedIn, without an account. Never rebuild a post as a picture of your own, and never make up what someone said. If you can't find one that fits, say so.

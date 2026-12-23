@@ -111,9 +111,14 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
     package var style: String? { get { text("style") } set { set("style", newValue) } }
     /// How a caption's words come. nil: it doesn't say.
     package var show: CaptionShow? { get { text("show").flatMap(CaptionShow.init) } set { set("show", newValue?.rawValue) } }
+    /// Where it lies in the stack of placed layers (B-roll, pictures, graphics and captions): a higher number is drawn over a lower one. nil: where its kind goes by itself, see `depth`. New in 1.99.
+    package var z: Double? { get { fields["z"]?.number } set { set("z", newValue) } }
     package var textSize: CaptionSize { get { text("size").flatMap(CaptionSize.init) ?? .medium } set { set("size", newValue.rawValue) } }
+    /// The person's own colors for a caption, as `#RRGGBB`: most words, and the words that matter. nil, or anything else in the file: the style's. New in 1.98.
+    package var textColor: String? { get { HexColor.read(text("textColor")).map(HexColor.write) } set { set("textColor", newValue) } }
+    package var accentColor: String? { get { HexColor.read(text("accentColor")).map(HexColor.write) } set { set("accentColor", newValue) } }
     /// How the app writes it. A caption saved before 1.91, in an older style, says nothing about it and stays as it was: nil.
-    package var showsWords: CaptionShow? { show ?? (["Editorial", "Magazine", "Soft pill", "Warm serif"].contains(style) ? .word : nil) }
+    package var showsWords: CaptionShow? { show ?? (["Editorial", "Magazine", "Soft pill", "Warm serif", "Fun"].contains(style) ? .word : nil) }
     /// Which transition it is. One a newer version made, which this one doesn't know, is a plain fade.
     package var transition: FilmTransition { get { style.map { FilmTransition(rawValue: $0) ?? .fade } ?? .barDoor } set { style = newValue.rawValue } }
     /// Where in its own clip it starts.
@@ -175,8 +180,8 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
     /// A caption whose clip still says what the caption says.
     package var clipIsCurrent: Bool {
         guard kind == .caption, asset != nil else { return asset != nil }
-        // A clip is one whole phrase, so picking how the words come makes it out of date too.
-        return madeWith.words == words && madeWith.style == style && show == nil
+        // A clip is one whole phrase in its own colors, so picking how the words come, or a color, makes it out of date too.
+        return madeWith.words == words && madeWith.style == style && show == nil && textColor == nil && accentColor == nil
     }
 
     /// This version can draw or play it.

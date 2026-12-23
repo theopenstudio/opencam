@@ -102,7 +102,7 @@ struct ItemsPanel: View {
             .howTo("Pick a type", "Transcript lets you cut by deleting words. Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, by the picture. Color changes how the picture looks."
                 + (edit.take.wav != nil ? " Sound changes how your voice sounds." : "")
                 + (showsRoom ? " Expansion widens your frame with a bigger scene made by AI." : "")
-                + (showsOverlays ? " Overlays lists your notes and has Claude add what they ask for." : ""))
+                + " Overlays adds captions anytime and lists your notes for Claude-made overlays.")
             if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(Kit.amber) }
             if shown == "transcript" {
                 TranscriptPanel(model: model, edit: edit)
@@ -140,13 +140,11 @@ struct ItemsPanel: View {
 
     /// Room is there only while the take has a room, or once Frame: room opened it.
     private var showsRoom: Bool { edit.timeline.room != nil || panel == "room" }
-    /// Only once there is a note or an overlay a job made, or it was opened from the Note button or the Export menu.
-    private var showsOverlays: Bool { edit.timeline.notes?.isEmpty == false || edit.timeline.layers?.contains { $0.by != Layer.you } == true || panel == "overlays" }
     private var tabs: [(tag: String, name: String)] {
         var all = [("transcript", "Transcript"), ("cuts", "Items"), ("color", "Color")]
         if edit.take.wav != nil { all.append(("sound", "Sound")) }
         if showsRoom { all.append(("room", "Expansion")) }
-        if showsOverlays { all.append(("overlays", "Overlays")) }
+        all.append(("overlays", "Overlays"))
         return all.map { (tag: $0.0, name: $0.1) }
     }
 

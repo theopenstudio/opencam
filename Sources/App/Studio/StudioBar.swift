@@ -1,58 +1,5 @@
 import Document
-import Editing
 import SwiftUI
-
-/// The layouts that fit who is in the room, one click each, with the key that does the same.
-struct LayoutStrip: View {
-    @ObservedObject var scene: SceneModel
-
-    var body: some View {
-        let shape = scene.isTall ? CGSize(width: 9, height: 16) : CGSize(width: 16, height: 9)
-        HStack(spacing: 4) {
-            ForEach(LayoutChoices.quick(scene.scene, has: scene.sources, scene.frame), id: \.key) { one in
-                Button { scene.use(one.choice.scene) } label: {
-                    HStack(spacing: 5) {
-                        LayoutSketch(scene: one.choice.scene, has: scene.sources, frame: shape).frame(width: scene.isTall ? 13 : 36, height: 20)
-                        Text("\(one.key)").font(.kit(.tag)).monospacedDigit()
-                    }
-                    .padding(.horizontal, 6).frame(height: 28)
-                    .plate(Kit.Corner.small, on: one.choice.on)
-                    .overlay(RoundedRectangle(cornerRadius: Kit.Corner.small, style: .continuous).strokeBorder(one.choice.on ? .white.opacity(0.7) : .clear))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PressStyle()).focusable(false)
-                .howTo("Layouts on one key", "\(one.choice.title). Press \(one.key).")
-                .accessibilityLabel(one.choice.title).accessibilityAddTraits(one.choice.on ? .isSelected : [])
-            }
-        }
-    }
-}
-
-/// Everything about the shared screen, live. Only there while one is shared.
-struct ScreenMenu: View {
-    @ObservedObject var scene: SceneModel
-
-    var body: some View {
-        let fills = LayoutChoices.canFill(scene.scene), sides = LayoutChoices.sides(scene.scene, tall: scene.isTall)
-        PillMenu {
-            Button("Change Screen...") { scene.chooseScreen() }
-            Divider()
-            Toggle("Fit: Show All of It", isOn: Binding(get: { !scene.fill }, set: { _ in scene.fill = false })).disabled(!fills)
-            Toggle("Fill: Cover Its Place", isOn: Binding(get: { scene.fill }, set: { _ in scene.fill = true })).disabled(!fills)
-            if !sides.isEmpty {
-                Divider()
-                ForEach(sides, id: \.side) { one in Toggle(one.title, isOn: Binding(get: { one.on }, set: { _ in scene.put(one.side) })) }
-            }
-            Divider()
-            if let size = scene.recorded { Text("Recorded at \(Int(size.width))x\(Int(size.height))") }
-            Button("Stop Sharing") { scene.screen.stop() }
-        } face: {
-            Image(systemName: "display")
-            Text("Screen")
-        }
-        .fixedSize().howTo("Screen menu")
-    }
-}
 
 /// What the bottom row keeps out of the way: marks with keys of their own, the script's place, and starting over.
 struct StudioMore: View {

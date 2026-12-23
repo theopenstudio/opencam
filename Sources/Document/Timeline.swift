@@ -1,5 +1,17 @@
 import Foundation
 
+package extension Array {
+    /// Binary search. The predicate must be true up to a single boundary, then false.
+    func prefixCount(while matches: (Element) -> Bool) -> Int {
+        var low = 0, high = count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if matches(self[mid]) { low = mid + 1 } else { high = mid }
+        }
+        return low
+    }
+}
+
 /// The edit of one take. Every time is seconds in the recording.
 package struct Timeline: Codable, Equatable {
     package struct Cut: Codable, Equatable, Identifiable {
@@ -223,7 +235,7 @@ package struct Timeline: Codable, Equatable {
     package var room: RoomRef?
     /// Zooms, captions, B-roll, pictures, graphics and sounds laid over the take. See `Layer`. New in 1.65.
     package var layers: [Layer]?
-    /// Other people in the take, each with a voice of their own. New in 1.98.
+    /// Other people in the take, each with a voice of their own. New in 1.100.
     package var guests: [Guest]?
 
     package init() {}
@@ -296,8 +308,10 @@ package struct Timeline: Codable, Equatable {
     /// The recording's time, with what was deleted taken out.
     package struct Axis: Equatable {
         package let gone: [Range]
-        let length: Double
-        package var total: Double { gone.reduce(length) { $0 - $1.length } + inserts.reduce(0) { $0 + $1.length } }
+        package let total: Double
+        /// The view position of each removed range before inserts. Both directions
+        /// can find the last seam in logarithmic time, even for each waveform pixel.
+        private let seams: [Double]
 
         /// A part that was added: one point in the recording, but it takes up room.
         package struct Insert: Equatable {
@@ -305,55 +319,83 @@ package struct Timeline: Codable, Equatable {
             package let at: Double, length: Double
             /// Where it starts.
             package let view: Double
+            /// Total inserted through the end of this part.
+            fileprivate let accumulated: Double
         }
 
         /// In order.
         package let inserts: [Insert]
 
-        private func plain(_ t: Double) -> Double { gone.reduce(t) { $0 - min(max(t - $1.start, 0), $1.length) } }
+        private static func plain(_ t: Double, _ gone: [Range], _ seams: [Double]) -> Double {
+            let n = gone.prefixCount { $0.start <= t }
+            guard n > 0 else { return t }
+            return seams[n - 1] + max(0, t - gone[n - 1].end)
+        }
 
         /// At an added part, its start.
-        package func view(_ t: Double) -> Double { inserts.reduce(plain(t)) { $1.at < t ? $0 + $1.length : $0 } }
+        package func view(_ t: Double) -> Double {
+            let n = inserts.prefixCount { $0.at < t }
+            return Self.plain(t, gone, seams) + (n == 0 ? 0 : inserts[n - 1].accumulated)
+        }
 
         /// How much was added at exactly this point.
-        package func added(at t: Double) -> Double { inserts.reduce(0) { $1.at == t ? $0 + $1.length : $0 } }
+        package func added(at t: Double) -> Double {
+            let first = inserts.prefixCount { $0.at < t }
+            return inserts[first...].prefix { $0.at == t }.reduce(0) { $0 + $1.length }
+        }
 
         /// At a seam, after it. In an added part, where that was added.
         package func time(_ v: Double) -> Double {
-            var v = v, extra = 0.0
-            for i in inserts {
-                if v < i.view { break }
-                if v < i.view + i.length { return i.at }
-                extra += i.length
+            var plain = v
+            let n = inserts.prefixCount { $0.view <= v }
+            if n > 0 {
+                let part = inserts[n - 1]
+                let end = part.view + part.length
+                if v < end { return part.at }
+                // Subtracting a long insert can round a seam back into the previous clip.
+                plain = v == end ? Self.plain(part.at, gone, seams) : v - part.accumulated
             }
-            v -= extra
-            return gone.reduce(v) { $0 >= $1.start ? $0 + $1.length : $0 }
+            let count = seams.prefixCount { $0 <= plain }
+            guard count > 0 else { return plain }
+            return gone[count - 1].end + (plain - seams[count - 1])
         }
 
         /// The added part there, and how far into what was added at that point.
         package func inside(_ v: Double) -> (part: Insert, seconds: Double)? {
-            guard let part = inserts.first(where: { v >= $0.view && v < $0.view + $0.length }) else { return nil }
+            let n = inserts.prefixCount { $0.view <= v }
+            guard n > 0 else { return nil }
+            let part = inserts[n - 1]
+            guard v < part.view + part.length else { return nil }
             return (part, v - view(part.at))
         }
 
+        /// The removed ranges are sorted and merged by axis(in:files:hide:).
         package init(gone: [Range], length: Double, inserts: [(id: UUID, at: Double, length: Double)] = []) {
             self.gone = gone
-            self.length = length
+            var end = 0.0, view = 0.0
+            let seams = gone.map { range in
+                view += range.start - end
+                end = range.end
+                return view
+            }
+            self.seams = seams
             var out: [Insert] = [], extra = 0.0
-            for i in inserts.enumerated().sorted(by: { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }).map(\.element) {
-                out.append(.init(id: i.id, at: i.at, length: i.length, view: gone.reduce(i.at) { $0 - min(max(i.at - $1.start, 0), $1.length) } + extra))
+            for i in inserts.sorted(by: { $0.at < $1.at }) {
+                let start = Self.plain(i.at, gone, seams) + extra
                 extra += i.length
+                out.append(.init(id: i.id, at: i.at, length: i.length, view: start, accumulated: extra))
             }
             self.inserts = out
+            total = Self.plain(length, gone, seams) + extra
         }
     }
 
     // MARK: What is left
 
-    package static func merged(_ ranges: [Range], in length: Double) -> [Range] {
+    package static func merged(_ ranges: [Range], in length: Double, from minimum: Double = 0) -> [Range] {
         var out: [Range] = []
         for r in ranges.sorted(by: { $0.start < $1.start }) {
-            let start = max(0, r.start), end = min(length, r.end)
+            let start = max(minimum, r.start), end = min(length, r.end)
             guard end > start else { continue }
             if let last = out.last, start <= last.end {
                 out[out.count - 1].end = max(last.end, end)

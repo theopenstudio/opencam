@@ -41,6 +41,10 @@ These run on the company's servers. You pick them in Settings, AI.
 
 [Footage](../Footage/README.md) copies your camera's card, and runs Whisper and the descriptions. It's in this repository, and `scripts/setup-ai.sh` installs it. Without it, the Library shows your takes and finished videos, and you need neither Whisper nor ffmpeg.
 
+## Reviewing runs
+
+Open Jobs to filter by process, tool, skill or type and leave feedback on any run. Feature runs include live speech sessions, transcription, face placement, script and style generation, cleanup passes, Home answers and room expansion. Footage records Whisper batches, descriptions and section sorting. Background jobs include overlays and generated clips. A tool an outside session reports appears as reported. Logging adds no model calls. Ratings stay in Training until you move or clear them.
+
 ## Who decides what runs
 
 Settings, AI, By itself lists every AI step that runs without a click, with a switch for each. Settings, AI, Footage has exactly what Claude is told about your footage, and you can change it.

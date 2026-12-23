@@ -166,10 +166,10 @@ struct PrompterHeader: View {
                 textSize
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { nameAndPencil; follow }
+                    HStack(spacing: 8) { nameAndPencil; textSize; follow }
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) { nameAndPencil }
-                        HStack(spacing: 8) { follow }
+                        HStack(spacing: 8) { textSize; Spacer(minLength: 0); follow }
                     }
                 }
             }
@@ -180,10 +180,44 @@ struct PrompterHeader: View {
     }
 
     @ViewBuilder private var nameAndPencil: some View {
+        scriptMenu
         if let shown = prompter.script?.title { name(shown) }
         Spacer(minLength: 0)
-        textSize
-        Button { model.editScript() } label: { Image(systemName: "pencil") }.focusable(false).howTo("Edit Script")
+        if prompter.script != nil {
+            Button { model.editScript() } label: { Image(systemName: "pencil") }.focusable(false).howTo("Edit Script")
+        }
+    }
+
+    /// Every script action belongs to the script's own header, whether beside or over the picture.
+    private var scriptMenu: some View {
+        PillMenu {
+            Button("New Script") { model.newScript() }.disabled(model.state != .idle)
+            Button("Generate Script...") { model.generateScript() }.disabled(model.state != .idle)
+            Button("Edit Script") { model.editScript() }
+            Group {
+                Button("Open Script...") { model.openScript() }
+                RecentScriptsMenu(model: model, scripts: model.scripts)
+                Button("Close Script") { model.closeScript() }.disabled(prompter.script == nil)
+            }.disabled(model.state != .idle)
+            Divider()
+            Button("Back line") { model.back() }.disabled(prompter.script == nil)
+            Menu("Lines per press") {
+                Picker("Lines per press", selection: Binding(get: { model.markSettings.backLines }, set: { model.markSettings.backLines = $0 })) {
+                    ForEach(1...10, id: \.self) { Text("\($0)").tag($0) }
+                }.pickerStyle(.inline).labelsHidden()
+            }
+            Picker("Script position", selection: Binding(get: { prompter.layout }, set: { model.setScriptLayout($0) })) {
+                Text("Beside the picture").tag(PrompterLayout.side)
+                Text("Over the picture").tag(PrompterLayout.overlay)
+                Text("Hide script").tag(PrompterLayout.hidden)
+            }.pickerStyle(.inline).labelsHidden()
+        } face: {
+            Image(systemName: "text.alignleft")
+            if prompter.script == nil { Text("Script") }
+        }
+        .fixedSize().focusable(false).accessibilityLabel("Script menu")
+        .howTo("New Script", "Write, open or close a script to read from.")
+        .tourStop(.script)
     }
 
     private var textSize: some View {

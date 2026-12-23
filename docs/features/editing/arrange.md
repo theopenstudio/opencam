@@ -25,7 +25,7 @@ Change the order of a take, copy a part of it, or make a part shorter.
 2. Click a part and press `Cmd+D` to duplicate it. The copy goes right after it.
 3. Drag a part's left or right edge to make it shorter or longer.
 4. To put a clip in between, press `S` where it should go, then drag the clip from Footage or Finder onto the split.
-5. Press `H` to hide the red cuts so the timeline shows only what is in the video.
+5. Press `H` to hide the red cuts. Drag across the timeline to review what stays, then press `H` again to see the cuts.
 
 ## Decisions
 
@@ -38,6 +38,7 @@ Change the order of a take, copy a part of it, or make a part shorter.
 | 2026-12-07 | A part could only be made shorter where it met a cut. | Every edge can be dragged. |
 | 2026-12-07 | Zooming was two small buttons. | A slider, `Cmd +`, `Cmd -` and `Cmd 0`. The handle above the timeline changes its height. |
 | 2026-12-17 | Footage dropped on the timeline always lay on top, also when it was dropped exactly where the take was split. | On a split it goes in between. Anywhere else it lies on top. What is drawn while dragging says which (ARI-720). |
+| 2026-12-17 | Every pixel of the waveform had to count all the hidden cuts and inserted parts. | Index the seams and inserted parts once so a drag can jump straight to the right recording time. |
 
 ## Code
 

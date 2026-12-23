@@ -34,7 +34,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
         case .record: return ("1. Record", "Your camera, your script and the record button.")
         case .podcast: return ("Studio", "Record two people: you, and a guest on a call.")
         case .cutting: return ("Open a take", "Everything you recorded. Click a take to cut it.")
-        case .jobs: return ("Jobs", "What Claude is making for you, and what it made.")
+        case .jobs: return ("Jobs", "All AI work, its steps, tools and feedback.")
         case .all: return ("The Library", "Everything you filmed. Click a clip to play it.")
         case .broll: return ("B-roll room", "Your B-roll clips, and which ones you haven't used.")
         case .finished: return ("Finished videos", "What you exported from your takes.")
@@ -81,8 +81,6 @@ struct Sidebar: View {
                 }
             }
             .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize).padding(.bottom, 8)
-            DriveBox(model: model, library: footage, small: small)
-                .modifier(TipWhenSmall(name: small ? footage.driveLine?.name : nil, shown: $tip)).padding(.bottom, 8)
             if !small { LastTake(model: model, library: library).padding(.bottom, 8) }
             row("How to", "questionmark.circle", on: false) { model.showHelp.toggle() }
                 .help("How to use OpenCam. Or press ? with the mouse on something.")

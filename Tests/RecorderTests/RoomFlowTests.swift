@@ -1,5 +1,6 @@
 import AVFoundation
 import ImageIO
+import Jobs
 import XCTest
 @testable import Assist
 @testable import Capture
@@ -166,7 +167,16 @@ final class RoomFlowTests: XCTestCase {
 
     func testMakeOffersTwoChoices() async throws {
         let fake = FakeKIE(), maker = maker(fake)
-        await maker.make(frame: Self.frame, size: .medium, words: "a library")
+        let root = try XCTUnwrap(library?.temp).appendingPathComponent("test-jobs")
+        await AIActivity.$root.withValue(root) {
+            await maker.make(frame: Self.frame, size: .medium, words: "a library", take: root.appendingPathComponent("take.mov"))
+        }
+        let jobs = JobHistory(directory: root).read(JobStore(root: root))
+        XCTAssertEqual(jobs.count, 1)
+        let recorded = try XCTUnwrap(jobs.first?.job)
+        XCTAssertEqual(recorded.process, "Frame expansion")
+        XCTAssertEqual(recorded.state, .done)
+        XCTAssertTrue(JobRow.Filter(take: "take.mov", process: "Frame expansion", tool: "KIE").fits(recorded))
         XCTAssertEqual(maker.state, .picking)
         XCTAssertEqual(maker.choices.count, 2)
         XCTAssertEqual(fake.started, 2, "two calls at once")
@@ -251,6 +261,7 @@ final class RoomFlowTests: XCTestCase {
         for text in fake.prompts {
             let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
             XCTAssertEqual(json["model"] as? String, "nano-banana-3")
+            XCTAssertEqual((json["input"] as? [String: Any])?["prompt"] as? String, KIE.words(""))
             XCTAssertEqual(((json["input"] as? [String: Any])?["image_input"] as? [String])?.count, 3)
         }
         let saved = try await maker.keep(try XCTUnwrap(maker.choices.first), frame: Self.frame, size: .medium, words: "", name: "Banana")
@@ -433,10 +444,10 @@ final class RoomFlowTests: XCTestCase {
     private func done(_ edit: EditorModel, _ dir: URL) { edit.close(); try? FileManager.default.removeItem(at: dir) }
 
     /// A saved room for a 640x360 camera at Medium, its reference the take's own frame.
-    private func savedRoom(reference: CGImage) throws -> Rooms.Saved {
+    private func savedRoom(reference: CGImage, words: String = "") throws -> Rooms.Saved {
         let place = RoomCanvas.place(camera: CGSize(width: 640, height: 360), size: .medium)
         let room = Room(name: "Office", frame: .init(x: place.minX / 3840, y: place.minY / 2160, width: place.width / 3840, height: place.height / 2160),
-                        camera: .init(width: 640, height: 360), size: .medium, words: "", model: KIE.model)
+                        camera: .init(width: 640, height: 360), size: .medium, words: words, model: KIE.model)
         return try Rooms.save(room, image: Self.noise(384, 216, seed: 9), desk: nil, reference: reference)
     }
 
@@ -741,10 +752,11 @@ final class RoomFlowTests: XCTestCase {
         try await made(job)
         XCTAssertEqual(fake.uploads, 4, "one make for two clicks: the frame, its mask, the sheet and the microphone")
         XCTAssertEqual(fake.started, 2)
-        XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("The room is the reference room") && $0.contains("the same walnut bookcase") }, "empty words: the default room")
+        XCTAssertTrue(fake.prompts.allSatisfy { $0.contains(KIE.defaultRoom) }, "empty words use the current default")
         XCTAssertEqual(Rooms.all().count, 1, "only the first version is saved")
         let first = try XCTUnwrap(Rooms.all().first)
         XCTAssertEqual(first.room.name, "Expansion")
+        XCTAssertEqual(first.room.words, "", "do not freeze the built-in prompt in a saved setting")
         XCTAssertNil(first.room.from)
         XCTAssertEqual(edit.timeline.room?.id, first.id, "put on the take")
         XCTAssertEqual(job.shown?.id, first.id)
@@ -786,12 +798,17 @@ final class RoomFlowTests: XCTestCase {
         // The setting was made with the camera 12 pixels of 640 to the right: framed differently.
         let c = Self.context(640, 360)
         c.draw(Self.noise(640, 360, seed: 3), in: CGRect(x: 12, y: 0, width: 640, height: 360))
-        let setting = try savedRoom(reference: c.makeImage()!)
+        let setting = try savedRoom(reference: c.makeImage()!, words: KIE.legacyRoom)
         await job.pick(setting, on: edit)
         try await made(job)
         XCTAssertEqual(fake.uploads, 4, "the frame, its mask, the sheet and the microphone")
-        XCTAssertTrue(fake.prompts.allSatisfy { $0.contains("The room is the reference room") }, "the setting's own words: none, so the default room")
+        XCTAssertEqual(fake.prompts.count, 2)
+        for body in fake.prompts {
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])
+            XCTAssertEqual((json["input"] as? [String: Any])?["prompt"] as? String, KIE.words(""))
+        }
         let remake = try XCTUnwrap(edit.room)
+        XCTAssertEqual(remake.room.words, "")
         XCTAssertNotEqual(remake.id, setting.id)
         XCTAssertEqual(remake.room.from, setting.id)
         XCTAssertEqual(remake.room.name, "Office 2", "the setting's name, made unique")
@@ -1282,7 +1299,7 @@ final class RoomFlowTests: XCTestCase {
         XCTAssertTrue(tall.contains("spans its full width"))
         XCTAssertFalse(wide.contains("spans its full width"))
         XCTAssertTrue(tall.contains(KIE.defaultRoomTall))
-        XCTAssertTrue(tall.contains(KIE.reference) && tall.contains(KIE.microphone), "the set and the microphone are the same")
+        XCTAssertTrue(tall.contains(KIE.reference) && tall.contains(KIE.microphone), "both shapes share the scale and microphone rules")
         XCTAssertEqual(KIE.words(KIE.defaultRoomTall, tall: true), tall)
         XCTAssertEqual(KIE.words(KIE.defaultRoom, tall: true), tall, "a saved room's own default words give the default for the shape")
         XCTAssertTrue(KIE.words("a loft", tall: true).contains("a loft"))

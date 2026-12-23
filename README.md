@@ -4,7 +4,7 @@
 
 ![OpenCam](docs/images/film-title.jpg)
 
-**Cut the bad parts while you record, not after.**
+**Cut mistakes while you record.**
 
 You sit down to film a two minute video. You flub a line, say it again, lose your place, say it again. Now you have twelve minutes, and the two good ones are somewhere inside.
 
@@ -32,34 +32,39 @@ Every version is in the [changelog](CHANGELOG.md).
 
 ### Record it once
 
+Hover over the preview to choose camera, mic, Picture, screen and frame. Name your take and pick its project in the bar above; script actions are in the script header.
+
 ![Recording. The red part was scrapped, and the dashes show what X would cut next.](docs/images/record.jpg)
 
 - **Scrap.** Press `X` and the sentence you just flubbed is cut. Press it again for the one before.
-- **Go back and fix it.** Pause, play it back, record over a part, then carry on. It's still one video.
+- **Go back and fix it.** Pause, play it back, record over a part, then carry on. If a take ends early, Continue Recording lets you reconnect and append to it, or Go to Cut opens it for editing.
 - **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
-- **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record.
+- **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record, with one click on a small picture of each layout: side by side, one over the other, you in a small circle, only you or only the screen. Change your mind after recording. In vertical video, stack the screen above or below you, resize the panels, and reframe either picture.
 - **Studio.** A room for recording two people. Invite your guest with a link: each of you is recorded on your own computer, at full quality and apart, and theirs comes to your Mac during the call. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. Both share the picture, side by side, stacked, one big with the other small, or next to the screen you share. Change it with one key while you record. A guest can join in the middle. D marks a moment to come back to.
 - **Two cameras.** Record both at once and choose later which one shows.
+- **Dismiss notifications.** Click the x on any notification banner. The 4K reminder stays dismissed for the current camera and picture size.
 - **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit.
 
 ### Cut it without hunting for mistakes
 
 ![The Cutting room, with every take as a card](docs/images/cutting-room.jpg)
 
+- **Posted videos.** Keep your current takes separate from work you finished. Mark a take as posted from the Cutting room, All footage or Finished videos, then find it in Done.
 - **Projects.** Your takes sit in project folders across the top: a series, a client, a theme. Drag takes onto one to file them, or look at All Takes.
 - **Clean up.** One click cuts the pauses, repeats, ums and slips. You can see each one, and put back what you want.
-- **Transcript.** Delete the words and they're gone from the video.
-- **Timeline.** Cut, split, move, trim and duplicate parts. Undo anything, even after you quit.
+- **Transcript.** Delete words to cut them from the video. Click a crossed-out word to restore it.
+- **Timeline.** Cut, split, move, trim and duplicate parts. Press H to hide cuts and scrub through what stays. Undo anything, even after you quit.
 - **Versions.** Save the film as it is, try another cut, and go back and forth. Switching never loses anything.
-- **Insert and record over.** Forgot a line? Add it where it belongs, without filming the whole thing again.
+- **Insert, continue and record over.** Forgot a line? Add it where it belongs. Use the timeline + to return to the Recorder and add to the end with all your recording controls.
 - **Bring in other footage.** Filmed on a real camera? Drop the file in. It's lined up by sound with the mic you recorded here.
 
 Your recording is never changed. Every cut can come back.
 
 ### Find anything you filmed
 
-- **The Library.** Everything you filmed is there to play and search by what was said, even with the drive unplugged. The camera part is done by [Footage](Footage/README.md), which is in this repository. It copies what's on your card and describes it. Without it, you see your takes and finished videos.
+- **The Library.** Everything you filmed is there to play and search by what was said, even with the drive unplugged. Label, Location, Camera, Status and Sort are in one row. Select clips and click Export to copy their original videos to a folder. A take you continued shows and plays its full recorded length. The camera part is done by [Footage](Footage/README.md), which is in this repository. It copies what's on your card and describes it. Without it, you see your takes and finished videos.
+- **Trash a take.** Right-click an original take in All footage or the Cutting room to delete it. OpenCam asks first, and you can put it back from the Trash.
 - **Plug in a card.** The Library opens and shows what is being copied. Never during a take.
 
 ### Make it look and sound good
@@ -70,7 +75,7 @@ Your recording is never changed. Every cut can come back.
 
 - **Color.** Pick a look and see it on your own picture, or make one from a photo you like.
 - **Sound.** Pick a sound and your voice is even and clear. Or match a recording of a voice you like.
-- **Frame expansion.** Film in a corner and look like you're in a big office. AI paints the room around you, and you stay real. It needs a KIE key, and a room costs about 25 to 50 cents.
+- **Frame expansion.** Film in a corner and look like you're in a big office. AI extends the view from your camera, using your position and size to judge what fits. The room picture guides the style, so the laptop can be closed or left out and the mic can stay partly out of shot. It needs a KIE key, and a room costs about 25 to 50 cents.
 - **Masking.** Hide a face, a name or a screen. It can follow what it hides.
 
 ### Hand it off
@@ -89,7 +94,9 @@ Your recording is never changed. Every cut can come back.
 
 - **Your plan or a free one.** Use the Claude or ChatGPT plan you already pay for, or a free model on your Mac.
 - **Claude can do the editing.** Connect it, and it can read your takes and cut them. You see what it cut and why, and one button undoes it all.
+- **Home.** Choose an available camera in the expanding shared preview when it is off. Device controls appear on hover. Check your mic, see new library clips in the full-height right panel, and ask Claude at the bottom. The preview retries available cameras automatically and offers direct choices of available registered cameras when it is off. Register cameras in Settings, Cameras. Labeled Camera and Mic status controls offer device selection, camera off and mute. Wi-Fi, AI, active jobs and registered storage also show their status. Hover for immediate detail.
 - **Ask about your footage.** Type a question on Home, like where you talk about coffee, and the answer is right there with the clips as pictures. Claude can only look.
+- **Review AI work in Jobs.** Find a room expansion, transcript, script or background edit by process, tool or skill. See how many jobs used each tool and where it ran. Rate a job Good or Bad and explain why. Organize ratings in Training under Needs training, Current or Past.
 - **Claude can work in the background.** Turn it on, attach a take, a clip or a file, and Claude makes things from it while you do something else. Jobs shows every step, every file and what it cost. It can't change a recording, post, or send for you. It needs Claude Code.
 - **One studio folder.** Pick a place, and OpenCam makes the folders for your ideas, skills, styles and a log of every job. They are plain files, laid out the [ICM](https://arxiv.org/abs/2603.16021) way, so any AI you open the folder with knows what to do there.
 - **You know what is sent.** Transcripts are made on your Mac. Clean up sends only words to the AI you picked, never the video. Describing footage sends its words and four stills to Claude. Frame expansion sends a still from your take to KIE.
@@ -120,12 +127,12 @@ You can do all of it without the mouse. In the app, click How to for what every 
 | `Cmd+R` | Restart: throw this try away and go again |
 | `Cmd+Delete` | Cancel: stop and don't keep it |
 | `E` | Go back and edit, right now |
-| `1`, `2`, `3` | Just you, your screen over you, or you over your screen. Add or remove a screen at any time, even while recording |
+| `1` to `9` | While you share a screen, the layouts in the row above the buttons: just you, your screen over you, you over your screen, side by side and more. Add or remove a screen at any time, even while recording |
 | `M` | Mute the mic |
 | `X` | Scrap: mark the sentence you just flubbed (again and again for the ones before) |
 | `I`, `O` | Mark a longer bad part, start and end |
 | `K` | Star a good moment |
-| Double-click the picture | Write a note there, for the edit. Recording goes on |
+| Double-click the picture | Write a note there, for the edit. Recording goes on. With a vertical screen share, Option-double-click instead |
 | `B` | Go back a line in your script and mark the bad try |
 | `Cmd+Z` | Undo the last mark |
 | `Option+Left`, `Option+Right` | Move the mark you just made (add `Shift` for its end) |
@@ -155,7 +162,7 @@ Click a saved take to edit it:
 | `B` | Masking: hide part of the picture |
 | `W` | Write a note on the picture |
 | `C` | Show the original |
-| `E` | Continue recording from the end of this take, or click the + at the end of the timeline |
+| `E` | Open the Recorder to continue from the end of this take, or click the + at the end of the timeline |
 | `Left`, `Right` | One frame back or forward. Add `Shift` for a second |
 | `X` | Cut the words you selected in the transcript |
 | `1`, `2` | With two cameras: choose which one shows, for the part you clicked or from here |
@@ -177,7 +184,7 @@ Marks are notes for your edit. Marks and edits never change your recording.
 
 OpenCam used to be called Free the Cam.
 
-1. Download the zip from the [latest release](https://github.com/theopencam/opencam/releases/latest) and open it.
+1. Download the zip from the [latest release](https://github.com/theopenstudio/opencam/releases/latest) and open it.
 2. Drag the app into your Applications folder.
 3. Open it. macOS says it can't check the app, because it isn't signed with a paid Apple account. Click Done.
 4. Open System Settings, then Privacy & Security. Scroll down and click Open Anyway. You only do this once for each version.
@@ -189,7 +196,7 @@ Say yes when macOS asks for the camera and mic.
 This gets you the newest version. The download is often older, so some of what's on this page may not be in it yet. You need Xcode.
 
 ```bash
-git clone https://github.com/theopencam/opencam.git
+git clone https://github.com/theopenstudio/opencam.git
 cd opencam
 scripts/bundle.sh
 open ~/Applications/"OpenCam.app"
@@ -208,7 +215,7 @@ scripts/setup-ai.sh
 Only downloaded the app? Run this instead:
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/theopencam/opencam/main/scripts/setup-ai.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/theopenstudio/opencam/main/scripts/setup-ai.sh)
 ```
 
 Then sign in to Claude with `claude auth login`. [What each one is for](docs/AI.md).

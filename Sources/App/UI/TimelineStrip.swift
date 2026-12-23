@@ -159,7 +159,7 @@ struct TimelineStrip: View {
     private var duration: Double { clock.take?.duration ?? 0 }
     /// Only while paused, cuts can be closed up. While recording they always show.
     private var axis: BarAxis {
-        let closed = !clock.bar.showCuts && model.state == .paused && model.over == nil
+        let closed = !clock.bar.showCuts && model.pausedHere
         let cuts = (clock.take?.marks ?? []).compactMap { mark -> ClosedRange<Double>? in
             if case let .cut(a, b, _, _) = mark { return a...max(a, b) } else { return nil }
         }
@@ -258,7 +258,7 @@ struct TimelineStrip: View {
             if !clock.place.following {
                 Button("Back to live") { clock.place.live() }.foregroundStyle(Kit.warn).bold().howTo("See the whole take", "Goes back to what you're recording now.")
             }
-            if model.state == .paused, model.over == nil {
+            if model.pausedHere {
                 if model.selectedIsCut {
                     Button("Don't cut") { model.dontCut() }.foregroundStyle(Kit.warn).bold().howTo("Bring a cut back")
                 }

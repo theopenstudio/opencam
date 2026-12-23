@@ -123,8 +123,8 @@ struct JobMenu: View {
     var body: some View {
         let job = found.job
         if job.state == .toReview { Button("Looks Good") { jobs.approve(job.id) } }
-        if !job.state.isOver { Button("Stop") { jobs.stop(job.id) } }
-        if !job.outside, job.state == .stopped || job.state == .failed { Button("Continue") { jobs.carryOn(job.id) } }
+        if job.canStop { Button("Stop") { jobs.stop(job.id) } }
+        if job.canContinue { Button("Continue") { jobs.carryOn(job.id) } }
         if let take = model.take(of: job) { Button("Open in Cutting Room") { model.openEditor(take) } }
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([found.folder]) }
         Divider()

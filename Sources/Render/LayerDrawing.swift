@@ -132,7 +132,7 @@ extension LayerDraw {
         if let spoken = SpokenCaption(l, size: size) { return spoken.image(at: t) }
         let box = CGSize(width: l.box.width * size.width, height: l.box.height * size.height)
         let style = CaptionStyle(l.style)
-        return text(l.words ?? "", in: box, font: style.font, glow: style.glow, color: .init(red: 1, green: 1, blue: 1, alpha: 1), accent: style.accent, markup: true)
+        return text(l.words ?? "", in: box, font: style.font, glow: style.glow, color: style.color(l.textColor), accent: style.accent(l.accentColor), markup: true)
     }
 
     /// What shows in the editor where a file is missing.
@@ -294,9 +294,9 @@ extension LayerDraw {
 }
 
 /// The looks the app can write a caption in. Any other style name is Claude's, and is written plainly until its clip is made.
-/// The kits (Editorial, Magazine, Soft pill, Warm serif) set the `*accent*` words and numbers in a second font. The first three are older and ignore accents.
+/// The kits (Editorial, Magazine, Soft pill, Warm serif, Fun) set the `*accent*` words and numbers in a second font. The other three are older, and have accents only when the person gave them a color.
 package enum CaptionStyle: String, CaseIterable {
-    case editorial = "Editorial", magazine = "Magazine", softPill = "Soft pill", warmSerif = "Warm serif"
+    case editorial = "Editorial", magazine = "Magazine", softPill = "Soft pill", warmSerif = "Warm serif", fun = "Fun"
     case glowSerif = "Glow serif", clean = "Clean", big = "Big"
 
     /// A saved caption with no style stays Clean, so nothing made before the kits changes its look. New ones are given Editorial where they are made.
@@ -315,12 +315,43 @@ package enum CaptionStyle: String, CaseIterable {
         case .magazine: "PlusJakartaSans-SemiBold"
         case .softPill: "Manrope-Bold"
         case .warmSerif: "DMSans-SemiBold"
+        // The bold in the one file with every weight. "Caveat-Bold" is not a name macOS finds.
+        case .fun: "CaveatRoman-Bold"
         case .glowSerif: "Georgia-Bold"
         case .clean: "HelveticaNeue-Medium"
         case .big: "HelveticaNeue-CondensedBlack"
         }
     }
+    /// This font file draws its letters that much smaller for its size than the others.
+    var fontScale: Double { self == .fun ? 1.25 : 1 }
+    /// The room under an ordinary word in rows, as a share of its size. Handwriting hangs lower.
+    var drop: Double { self == .fun ? 0.34 : 0.24 }
     var glow: Bool { self == .glowSerif }
+
+    /// What most words are in. `own`: the color the person picked.
+    package func color(_ own: String? = nil) -> CGColor { Self.exact(HexColor.read(own) ?? 0xFFFFFF) }
+
+    /// What the color for the words that matter changes: the pill where there is one, or else the letters.
+    package func accentColor(_ own: String? = nil) -> CGColor { HexColor.read(own).map(Self.exact) ?? accent.map { $0.pill ?? $0.color } ?? color() }
+
+    /// The accent in the color the person picked. On a pill the words stay dark, and turn white only on one too dark to read them on.
+    func accent(_ own: String?) -> Accent? {
+        guard let hex = HexColor.read(own) else { return accent }
+        guard let a = accent else { return Accent(font: font, color: Self.exact(hex), scale: 1) }
+        guard a.pill != nil else { return Accent(font: a.font, color: Self.exact(hex), scale: a.scale) }
+        return Accent(font: a.font, color: Self.light(hex) < 0.125 ? Self.exact(0xFFFFFF) : a.color, scale: a.scale, pill: Self.exact(hex))
+    }
+
+    /// How light it looks, 0 to 1.
+    private static func light(_ hex: Int) -> Double {
+        func part(_ shift: Int) -> Double { let c = Double(hex >> shift & 255) / 255; return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return 0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0)
+    }
+
+    /// Exactly the color that is written. `rgb` is in the Mac's older general space, which comes out a little lighter: the first kits were made and liked that way, so they keep it.
+    private static func exact(_ hex: Int) -> CGColor {
+        CGColor(srgbRed: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, alpha: 1)
+    }
 
     private static func rgb(_ hex: Int) -> CGColor {
         CGColor(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, alpha: 1)
@@ -333,6 +364,7 @@ package enum CaptionStyle: String, CaseIterable {
         case .magazine: Accent(font: "PlayfairDisplay-Italic", color: Self.rgb(0xFFFFFF), scale: 1.302)
         case .softPill: Accent(font: "Manrope-Bold", color: Self.rgb(0x16161A), scale: 1, pill: Self.rgb(0xFFD43B))
         case .warmSerif: Accent(font: "Fraunces-Italic", color: Self.rgb(0xFFB38A), scale: 1.05)
+        case .fun: Accent(font: "PermanentMarker-Regular", color: Self.exact(0xE8C27A), scale: 1)
         case .glowSerif, .clean, .big: nil
         }
     }

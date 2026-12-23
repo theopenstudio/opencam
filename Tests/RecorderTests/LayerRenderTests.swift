@@ -278,6 +278,29 @@ final class LayerRenderTests: XCTestCase {
         }
     }
 
+    /// A picture and a caption in the same place: the one on top is what is seen, in the preview and in the export.
+    func testAPictureGoesOverACaptionAndBackUnder() async throws {
+        try Self.png(assets.appendingPathComponent("card.png"), .init(width: 400, height: 200)) { _, _ in (200, 60, 200, 255) }
+        let box = Layer.Box(x: 0.1, y: 0.5, width: 0.8, height: 0.45)
+        var words = layer(.caption, 0, 4, box: box), card = layer(.picture, 0, 4, "card.png", box: box)
+        (words.words, words.style) = ("the second question", "Glow serif")
+        (card.enter, words.enter) = (.cut, .cut)
+        func white(_ image: CGImage) -> Int {
+            stride(from: 0.26, to: 0.74, by: 0.004).filter { x in stride(from: 0.6, to: 0.85, by: 0.02).contains { color(image, x, $0).min()! > 200 } }.count
+        }
+        var (media, t) = try await open([words, card])
+        for over in [false, true, false] {
+            if over { XCTAssertTrue(t.restack(card.id, .forward)) } else if t.layer(card.id)?.z != nil { XCTAssertTrue(t.restack(card.id, .backward)) }
+            await media.openLayers(t)
+            let file = try await export(media, t)
+            for (what, image) in [("preview", try await played(media, t, at: 2)), ("export", try await frame(file, at: 2))] {
+                save(image, "order-\(over ? "picture" : "caption")-on-top-\(what)")
+                if over { XCTAssertEqual(white(image), 0, "\(what): the picture hides the words") } else { XCTAssertGreaterThan(white(image), 8, "\(what): the words are over the picture") }
+                same(color(image, 0.5, 0.52).map(Self.asPicture), [200, 60, 200], 6, "\(what): the picture shows either way")
+            }
+        }
+    }
+
     func testACaptionWhoseWordsChangedIsWrittenByTheApp() async throws {
         _ = try await clip("cap.mov")
         var l = layer(.caption, 0, 4, "cap.mov", box: .init(x: 0.2, y: 0.2, width: 0.6, height: 0.6))
@@ -352,7 +375,7 @@ final class CaptionKitTests: XCTestCase {
         XCTAssertEqual(CaptionStyle("Big"), .big)
         XCTAssertEqual(CaptionStyle(nil), .clean)
         XCTAssertEqual(CaptionStyle("Claude's own"), .clean)
-        for (name, style) in [("Editorial", CaptionStyle.editorial), ("Magazine", .magazine), ("Soft pill", .softPill), ("Warm serif", .warmSerif)] { XCTAssertEqual(CaptionStyle(name), style) }
+        for (name, style) in [("Editorial", CaptionStyle.editorial), ("Magazine", .magazine), ("Soft pill", .softPill), ("Warm serif", .warmSerif), ("Fun", .fun)] { XCTAssertEqual(CaptionStyle(name), style) }
     }
 
     func testEveryStyleDrawsASampleBox() {
@@ -436,17 +459,32 @@ final class CaptionKitTests: XCTestCase {
         XCTAssertNotNil(SpokenCaption(back, size: LayerRenderTests.size), "an older style can show words too")
     }
 
+    private let drawer = CIContext()
+
+    /// The pixels, 4 bytes each, rows from the top.
+    private func pixels(_ i: CIImage) throws -> (p: [UInt8], w: Int, h: Int) {
+        let g = try XCTUnwrap(drawer.createCGImage(i, from: i.extent)), w = g.width, h = g.height
+        var p = [UInt8](repeating: 0, count: w * h * 4)
+        CGContext(data: &p, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(g, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return (p, w, h)
+    }
+
+    /// Where the letters are, without their shadow.
+    private func inked(_ i: CIImage) throws -> CGRect {
+        let (p, w, h) = try pixels(i)
+        var (x1, y1, x2, y2) = (w, h, -1, -1)
+        for y in 0..<h { for x in 0..<w where p[(y * w + x) * 4 + 3] > 200 { (x1, y1, x2, y2) = (min(x1, x), min(y1, y), max(x2, x), max(y2, y)) } }
+        return CGRect(x: x1, y: y1, width: x2 - x1 + 1, height: y2 - y1 + 1)
+    }
+
+    /// How many pixels are this color, give or take a little.
+    private func count(_ hex: Int, in i: CIImage) throws -> Int {
+        let (p, w, h) = try pixels(i), want = [hex >> 16 & 255, hex >> 8 & 255, hex & 255]
+        return (0..<w * h).filter { n in p[n * 4 + 3] > 250 && (0..<3).allSatisfy { abs(Int(p[n * 4 + $0]) - want[$0]) < 6 } }.count
+    }
+
     /// Each size is larger, in every style, shape and way of showing, and nothing touches the edge of its box.
     func testEverySizeInEveryStyleAndShape() throws {
-        let c = CIContext()
-        func inked(_ i: CIImage) throws -> CGRect {
-            let g = try XCTUnwrap(c.createCGImage(i, from: i.extent)), w = g.width, h = g.height
-            var p = [UInt8](repeating: 0, count: w * h * 4)
-            CGContext(data: &p, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(g, in: CGRect(x: 0, y: 0, width: w, height: h))
-            var (x1, y1, x2, y2) = (w, h, -1, -1)
-            for y in 0..<h { for x in 0..<w where p[(y * w + x) * 4 + 3] > 200 { (x1, y1, x2, y2) = (min(x1, x), min(y1, y), max(x2, x), max(y2, y)) } }
-            return CGRect(x: x1, y: y1, width: x2 - x1 + 1, height: y2 - y1 + 1)
-        }
         for size in [CGSize(width: 640, height: 360), .init(width: 360, height: 640)] { for style in CaptionStyle.allCases where style.accent != nil { for show in CaptionShow.allCases {
             var last = 0.0
             for s in CaptionSize.allCases {
@@ -459,5 +497,125 @@ final class CaptionKitTests: XCTestCase {
                 last = ink.height
             }
         } } }
+    }
+
+    /// A name macOS doesn't find quietly gives another font.
+    func testEveryFontOfTheKitsIsThere() {
+        CaptionFonts.register()
+        for style in CaptionStyle.allCases { for font in [style.font, style.accent?.font].compactMap({ $0 }) {
+            XCTAssertEqual(CTFontCopyPostScriptName(CTFontCreateWithName(font as CFString, 40, nil)) as String, font, style.rawValue)
+        } }
+        XCTAssertEqual(CaptionStyle.fun.font, "CaveatRoman-Bold")
+        XCTAssertEqual(CaptionStyle.fun.accent?.font, "PermanentMarker-Regular")
+    }
+
+    /// Handwriting hangs low and the marker is wide. Every letter stays inside its box, in every size and place.
+    func testFunIsNeverCutOff() throws {
+        let size = CGSize(width: 640, height: 360), tall = CGSize(width: 360, height: 640)
+        let texts = ["jumpy fig *gypsy* quay fly", "*WWWMMWWW* *Qgjpqy* fjord", "*extraordinarily* jiggly", "The quick brown fox jumps", "over *THE* lazy dog $1,750,000", "\u{00C5}ngstr\u{00F6}m *\u{00C9}t\u{00E9}* \u{00E7}a"]
+        let scene = CaptionPlace.Scene(faces: [[.init(x: 0.4, y: 0.22, width: 0.2, height: 0.3)]])
+        for frame in [size, tall] { for show in CaptionShow.allCases { for s in CaptionSize.allCases { for place in CaptionPlace.allCases { for text in texts {
+            var l = Layer(.caption, start: 0, end: 2)
+            l.words = text
+            CaptionLook(show: show, size: s, style: "Fun").put(on: &l, aspect: frame.width / frame.height, keepPlace: false)
+            l.box = place.box(show, s, aspect: frame.width / frame.height, in: scene)
+            let spoken = try XCTUnwrap(SpokenCaption(l, size: frame))
+            for t in show == .word ? spoken.times.map(Optional.some) : [nil] {
+                let image = try XCTUnwrap(spoken.image(at: t)), ink = try inked(image)
+                XCTAssertTrue(ink.minX > 0 && ink.minY > 0 && ink.maxX < image.extent.width - 1 && ink.maxY < image.extent.height - 1, "\(text) \(show) \(s) \(place) \(frame) \(ink) in \(image.extent)")
+            }
+        } } } } }
+    }
+
+    func testFunIsWhiteAndGold() throws {
+        let image = try XCTUnwrap(LayerDraw.words(caption("never trade time for money", .rows, style: "Fun"), size: .init(width: 1280, height: 720)))
+        XCTAssertGreaterThan(try count(0xFFFFFF, in: image), 200)
+        XCTAssertGreaterThan(try count(0xE8C27A, in: image), 200)
+    }
+
+    // MARK: Your own colors
+
+    func testYourOwnColorsInEveryStyleAndWay() throws {
+        for style in CaptionStyle.allCases { for show in [CaptionShow.word, .rows, nil] {
+            var l = caption("*never* trade time", show ?? .rows, style: style.rawValue)
+            l.show = show
+            l.textColor = "#20C0FF"
+            l.accentColor = "#FF5080"
+            let what = "\(style) \(String(describing: show))", size = CGSize(width: 1280, height: 720)
+            let strong = try XCTUnwrap(LayerDraw.words(l, size: size, at: show == .word || l.showsWords == .word ? 0 : nil))
+            XCTAssertGreaterThan(try count(0xFF5080, in: strong), 100, what)
+            let plain = try XCTUnwrap(LayerDraw.words(l, size: size, at: show == .word || l.showsWords == .word ? 1.8 : nil))
+            XCTAssertGreaterThan(try count(0x20C0FF, in: plain), 100, what)
+            XCTAssertEqual(try count(0xFFFFFF, in: plain), 0, what)
+        } }
+    }
+
+    func testWordsOnAPillStayReadable() throws {
+        let pill = CaptionStyle.softPill
+        XCTAssertEqual(pill.accentColor(), pill.accent?.pill)
+        let pink = try XCTUnwrap(pill.accent("#FF9EC4")), navy = try XCTUnwrap(pill.accent("#101840"))
+        XCTAssertEqual(pink.pill, pill.accentColor("#FF9EC4"))
+        XCTAssertEqual(pink.color, pill.accent?.color, "dark words, as before")
+        XCTAssertEqual(navy.color, CaptionStyle.clean.color(), "white on a pill too dark for them")
+    }
+
+    func testColorsAreKeptAndOldFilesHaveNone() throws {
+        let old = try JSONDecoder().decode(Layer.self, from: Data(#"{"kind":"caption","id":"a","start":0,"end":1,"text":"as *it* was","style":"Magazine","show":"rows"}"#.utf8))
+        XCTAssertNil(old.textColor)
+        XCTAssertNil(old.accentColor)
+        XCTAssertEqual(CaptionStyle.magazine.color(old.textColor), CaptionStyle.magazine.color())
+        var l = old
+        (l.textColor, l.accentColor) = ("#20C0FF", "#ff5080")
+        let back = try JSONDecoder().decode(Layer.self, from: JSONEncoder().encode(l))
+        XCTAssertEqual(back, l)
+        XCTAssertEqual(back.textColor, "#20C0FF")
+        XCTAssertEqual(back.accentColor, "#FF5080")
+        (l.textColor, l.accentColor) = (nil, nil)
+        XCTAssertEqual(l, old, "a reset leaves nothing behind")
+        let odd = try JSONDecoder().decode(Layer.self, from: Data(#"{"kind":"caption","id":"a","start":0,"end":1,"text":"x","textColor":"red","accentColor":7}"#.utf8))
+        XCTAssertNil(odd.textColor)
+        XCTAssertNil(odd.accentColor)
+        XCTAssertNil(HexColor.read("#12345"))
+        XCTAssertNil(HexColor.read("+12345"))
+        XCTAssertEqual(HexColor.write(red: 1.2, green: 0.5, blue: -1), "#FF8000")
+    }
+
+    /// A clip keeps the colors it was made in, so the app writes the words once there are others.
+    func testAColorTakesOverFromAClip() {
+        var l = Layer(.caption, start: 0, end: 1, by: "j1")
+        (l.words, l.style, l.asset) = ("Hi", "Clean", .init(job: "j1", file: "a.mov"))
+        l.madeWith = ("Hi", "Clean")
+        XCTAssertTrue(l.clipIsCurrent)
+        l.textColor = "#20C0FF"
+        XCTAssertFalse(l.clipIsCurrent)
+        l.textColor = nil
+        XCTAssertTrue(l.clipIsCurrent)
+    }
+
+    /// Pictures of every style and size, when a folder for them is given.
+    func testPicturesOfEveryStyle() throws {
+        guard let out = ProcessInfo.processInfo.environment["CAPTION_SHOTS"] else { throw XCTSkip("CAPTION_SHOTS is not set") }
+        let size = CGSize(width: 1280, height: 1376), back = CIImage(color: CIColor(red: 0.2, green: 0.22, blue: 0.265)).cropped(to: CGRect(origin: .zero, size: size))
+        func save(_ l: Layer, _ name: String, at t: Double? = nil) throws {
+            let box = l.box, words = try XCTUnwrap(LayerDraw.words(l, size: size, at: t))
+            let image = words.transformed(by: .init(translationX: box.x * size.width, y: (1 - box.y - box.height) * size.height)).composited(over: back)
+            try NSBitmapImageRep(cgImage: XCTUnwrap(drawer.createCGImage(image, from: back.extent))).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+        }
+        for style in CaptionStyle.allCases where style.accent != nil { for s in CaptionSize.allCases {
+            for (name, text) in [("gold", "*money*"), ("white", "*x* trade")] {
+                var one = Layer(.caption, start: 0, end: 2)
+                one.words = text
+                CaptionLook(show: .word, size: s, style: style.rawValue).put(on: &one, aspect: size.width / size.height, keepPlace: false)
+                one.box.y = 0.5 - one.box.height / 2
+                try save(one, "\(style.rawValue)-word-\(name)-\(s.rawValue)", at: name == "gold" ? 0 : 1.9)
+            }
+            var rows = Layer(.caption, start: 0, end: 2)
+            rows.words = "never trade time for money"
+            CaptionLook(show: .rows, size: s, style: style.rawValue).put(on: &rows, aspect: size.width / size.height, keepPlace: false)
+            rows.box.y = 0.5 - rows.box.height / 2
+            try save(rows, "\(style.rawValue)-rows-\(s.rawValue)")
+            (rows.textColor, rows.accentColor) = ("#BDEBFF", "#FF7AA8")
+            try save(rows, "\(style.rawValue)-own-\(s.rawValue)")
+        } }
     }
 }

@@ -21,7 +21,7 @@ package struct JobStore {
             self.folder = folder
         }
         package var project: URL { folder.deletingLastPathComponent().deletingLastPathComponent() }
-        package var log: URL { folder.appendingPathComponent(JobStore.log) }
+        package var log: URL { folder.appendingPathComponent(job.activity == nil ? JobStore.log : "run.json") }
         package var raw: URL { folder.appendingPathComponent(JobStore.raw) }
         package var summary: URL { folder.appendingPathComponent(JobStore.summary) }
         package func place(of r: Job.Result) -> URL { r.path.hasPrefix("/") ? URL(fileURLWithPath: r.path) : project.appendingPathComponent(r.path) }

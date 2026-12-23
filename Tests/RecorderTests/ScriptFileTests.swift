@@ -229,13 +229,23 @@ final class ScriptFileTests: XCTestCase {
             edit.renamed("A take with quite a long name for a small window")
             model.edit = edit
             for size in [Fit.smallest, NSSize(width: 900, height: 600), NSSize(width: 1180, height: 920), NSSize(width: 1280, height: 800), NSSize(width: 1512, height: 982), NSSize(width: 2560, height: 1440)] {
-                for editing in ["edit", "over", "record"] {
+                for editing in ["edit", "over", "continue", "record"] {
                     model.edit = editing == "record" ? nil : edit
+                    model.room = editing == "record" ? .record : .cutting
                     if editing == "over" {  // only the countdown: the camera never starts
                         (model.clock.width, model.clock.height) = (edit.take.width, edit.take.height)
                         model.recordInto(.init(take: edit.take, start: edit.head.time, place: edit.here))
                         XCTAssertNotNil(model.over)
                         XCTAssertNotNil(edit.growing)
+                    } else if editing == "continue" {
+                        model.room = .cutting
+                        model.recordMore()
+                        XCTAssertEqual(model.room, .record)
+                        XCTAssertEqual(model.over?.kind, .more)
+                        XCTAssertEqual(model.over?.take.id, edit.take.id)
+                        XCTAssertEqual(model.before, edit.length)
+                        XCTAssertNil(model.count, "the Recorder waits for the person to start")
+                        XCTAssertEqual(model.state, .idle)
                     }
                     let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
                     let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
@@ -252,6 +262,7 @@ final class ScriptFileTests: XCTestCase {
                     try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("fit-\(Int(size.width))-\(editing).png"))
                     model.cancelOver()
                     XCTAssertNil(edit.growing)
+                    if editing == "continue" { XCTAssertEqual(model.room, .cutting); XCTAssertNil(model.over) }
                 }
             }
             model.edit = nil

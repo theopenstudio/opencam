@@ -55,6 +55,12 @@ final class JobPage: ObservableObject, Identifiable {
 
     func read(_ now: JobStore.Found) async {
         if found != now { found = now }
+        if now.job.activity != nil {
+            let lines = job.activitySteps
+            if steps != lines { steps = lines }
+            if summary != job.doing { summary = job.doing ?? "" }
+            return
+        }
         if log != now.log { (log, next, steps) = (now.log, 0, []) }
         let from = next, url = log, have = steps, project = now.project
         let read = await Task.detached(priority: .utility) { () -> (steps: [JobStep], next: UInt64, files: [JobStore.File], bytes: Int64, summary: String) in
@@ -167,9 +173,10 @@ final class JobPage: ObservableObject, Identifiable {
     var costs: [Cost] {
         var out = [Cost(name: "Claude", how: job.outside ? "in your own session, not counted" : "measured", dollars: job.money.claude)], place: [String: Int] = [:]
         for s in steps { if let d = s.dollars, d > 0, s.source == .reported {
-            if let n = place[s.title] { out[n] = .init(name: s.title, how: "reported", dollars: out[n].dollars + d) } else {
-                place[s.title] = out.count
-                out.append(.init(name: s.title, how: "reported", dollars: d))
+            let name = s.tool ?? s.title
+            if let n = place[name] { out[n] = .init(name: name, how: "reported", dollars: out[n].dollars + d) } else {
+                place[name] = out.count
+                out.append(.init(name: name, how: "reported", dollars: d))
             }
         } }
         return out

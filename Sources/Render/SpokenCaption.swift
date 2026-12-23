@@ -11,7 +11,7 @@ final class SpokenCaption: @unchecked Sendable {
     }
 
     let words: [Token]
-    private let show: CaptionShow, letter: Double, style: CaptionStyle, accent: CaptionStyle.Accent, box: CGSize
+    private let show: CaptionShow, letter: Double, style: CaptionStyle, color: CGColor, accent: CaptionStyle.Accent, box: CGSize
     /// When each word comes, in seconds of the caption that have played.
     let times: [Double]
     private let lock = NSLock()
@@ -25,7 +25,8 @@ final class SpokenCaption: @unchecked Sendable {
         let style = CaptionStyle(l.style)
         (self.words, self.show, self.style) = (words, show, style)
         // An older style has no accent, so its strong words are only larger.
-        accent = style.accent ?? .init(font: style.font, color: CGColor(red: 1, green: 1, blue: 1, alpha: 1), scale: 1)
+        color = style.color(l.textColor)
+        accent = style.accent(l.accentColor) ?? .init(font: style.font, color: color, scale: 1)
         letter = min(size.width, size.height) * show.letter(l.textSize)
         box = CGSize(width: l.box.width * size.width, height: l.box.height * size.height)
         self.times = times.flatMap { $0.count == words.count ? $0 : nil } ?? Self.guessed(words.map(\.text), length: l.length)
@@ -137,7 +138,7 @@ final class SpokenCaption: @unchecked Sendable {
 
     // MARK: Drawing
 
-    private struct Row { let line: CTLine, ascent: Double, descent: Double, width: Double, strong: Bool }
+    private struct Row { let line: CTLine, ascent: Double, descent: Double, width: Double, over: Double, high: Double, strong: Bool }
 
     private func render(_ shown: Range<Int>) -> CIImage? {
         CaptionFonts.register()
@@ -146,18 +147,21 @@ final class SpokenCaption: @unchecked Sendable {
               let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         let pad = accent.pill == nil ? 0 : LayerDraw.pillPad
         func row(_ t: Token, _ size: Double) -> Row {
-            let font = CTFontCreateWithName((t.strong ? accent.font : style.font) as CFString, size * t.scale * (t.strong ? accent.scale : 1), nil)
+            let font = CTFontCreateWithName((t.strong ? accent.font : style.font) as CFString, size * t.scale * (t.strong ? accent.scale : style.fontScale), nil)
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: t.text, attributes: [
-                .init(kCTFontAttributeName as String): font, .init(kCTForegroundColorAttributeName as String): t.strong ? accent.color : CGColor(red: 1, green: 1, blue: 1, alpha: 1),
+                .init(kCTFontAttributeName as String): font, .init(kCTForegroundColorAttributeName as String): t.strong ? accent.color : color,
             ]))
             // Rows are as high as capitals and a little more, so a font with much air in it sits as close as the others.
             let cap = CTFontGetCapHeight(font), width = CTLineGetTypographicBounds(line, nil, nil, nil)
-            return Row(line: line, ascent: cap + size * 0.16 + (t.strong ? pad * size * 0.5 : 0), descent: size * 0.24 * t.scale + (t.strong ? pad * size * 0.5 : 0), width: width + (t.strong ? pad * 2 * size : 0), strong: t.strong)
+            // Handwriting and italics reach past their own width, and an accent on a capital past its height.
+            let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds), over = ink.isNull ? 0 : max(0, -ink.minX, ink.maxX - width)
+            let ascent = cap + size * 0.16 + (t.strong ? pad * size * 0.5 : 0), descent = size * (t.strong ? 0.24 : style.drop) * t.scale + (t.strong ? pad * size * 0.5 : 0)
+            return Row(line: line, ascent: ascent, descent: descent, width: width + (t.strong ? pad * 2 * size : 0), over: over, high: ink.isNull ? 0 : max(0, ink.maxY - ascent, -ink.minY - descent), strong: t.strong)
         }
         /// Every row of these five, also the ones still to come, so nothing moves as they appear.
         let first = shown.lowerBound, all = show == .word ? shown : first..<min(first + CaptionShow.most, words.count)
         let natural = all.map { row(words[$0], letter) }
-        let wide = natural.map(\.width).max() ?? 1, tall = natural.reduce(0) { $0 + $1.ascent + $1.descent }
+        let wide = natural.map { $0.width + $0.over * 2 }.max() ?? 1, tall = natural.reduce(0) { $0 + $1.ascent + $1.descent } + 2 * max(natural.first?.high ?? 0, natural.last?.high ?? 0)
         let size = letter * min(1, Double(w) * 0.96 / max(wide, 1), Double(h) * 0.96 / max(tall, 1))
         let rows = all.map { row(words[$0], size) }
         var top = (Double(h) + rows.reduce(0) { $0 + $1.ascent + $1.descent }) / 2

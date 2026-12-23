@@ -6,6 +6,12 @@ import XCTest
 @testable import Render
 
 final class CameraTests: XCTestCase {
+    func testUnavailableCamerasAreExcluded() {
+        XCTAssertFalse(CaptureEngine.cameraAvailable(connected: true, suspended: false, builtIn: true, lidClosed: true))
+        XCTAssertFalse(CaptureEngine.cameraAvailable(connected: true, suspended: true, builtIn: false, lidClosed: false))
+        XCTAssertFalse(CaptureEngine.cameraAvailable(connected: false, suspended: false, builtIn: false, lidClosed: false))
+        XCTAssertTrue(CaptureEngine.cameraAvailable(connected: true, suspended: false, builtIn: false, lidClosed: true))
+    }
     func testRest() {
         func rest(_ editing: Bool = false, _ hidden: Bool = false, _ following: Bool = false, _ idle: Double = 0) -> Bool {
             AppModel.shouldRest(editing: editing, hidden: hidden, following: following, idle: idle)

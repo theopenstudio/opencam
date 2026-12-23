@@ -26,10 +26,13 @@ package struct JobStep: Codable, Equatable {
     /// Files it made, in the job's folder, and where they came from.
     package var files: [String]?
     package var from: String?
+    package var tool: String?
+    package var location: String?
+    package var skill: String?
 
-    package enum CodingKeys: String, CodingKey { case step, at, kind, title, asked = "in", got = "out", seconds, dollars, source, wrong = "failed", open, files, from }
+    package enum CodingKeys: String, CodingKey { case step, at, kind, title, asked = "in", got = "out", seconds, dollars, source, wrong = "failed", open, files, from, tool, location, skill }
 
-    package init(_ kind: Kind, _ title: String, step: String = UUID().uuidString, asked: String? = nil, got: String? = nil, seconds: Double? = nil, dollars: Double? = nil, source: Source = .measured, wrong: Bool? = nil, open: Bool? = nil, files: [String]? = nil, from: String? = nil, at: Date = Date()) {
+    package init(_ kind: Kind, _ title: String, step: String = UUID().uuidString, asked: String? = nil, got: String? = nil, seconds: Double? = nil, dollars: Double? = nil, source: Source = .measured, wrong: Bool? = nil, open: Bool? = nil, files: [String]? = nil, from: String? = nil, tool: String? = nil, location: String? = nil, skill: String? = nil, at: Date = Date()) {
         self.step = step
         self.at = at
         self.kind = kind
@@ -43,6 +46,9 @@ package struct JobStep: Codable, Equatable {
         self.open = open
         self.files = files
         self.from = from
+        self.tool = tool
+        self.location = location
+        self.skill = skill
     }
 
     static let longest = 4000
@@ -60,6 +66,9 @@ package struct JobStep: Codable, Equatable {
         out.asked = c(asked)
         out.got = c(got)
         out.from = c(from, 1000)
+        out.tool = c(tool, 160)
+        out.location = c(location, 1000)
+        out.skill = c(skill, 160)
         out.files = files?.prefix(200).map { Secrets.strip($0) }
         return out
     }
@@ -147,6 +156,9 @@ package enum JobLog {
             s.got = l.got ?? out[n].got
             s.files = l.files ?? out[n].files
             s.from = l.from ?? out[n].from
+            s.tool = l.tool ?? out[n].tool
+            s.location = l.location ?? out[n].location
+            s.skill = l.skill ?? out[n].skill
             out[n] = s
         }
         return out

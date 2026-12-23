@@ -59,11 +59,8 @@ struct LibraryFilter: Equatable {
 
     /// nil: every section. "" is the clips that are in none.
     var section: String?
-    var place: String?, camera: String?, status: String?, idea: String?, tag: String?
-    var talking = false, unused = false
-
-    /// How many there are in the Filter menu.
-    var count: Int { [place, camera, status, idea, tag].compactMap { $0 }.count + (talking ? 1 : 0) }
+    var place: String?, camera: String?, status: String?
+    var unused = false
 
     /// A status for clips that nobody sorted yet.
     static let unsorted = "none"
@@ -73,9 +70,7 @@ struct LibraryFilter: Equatable {
         if let place, c.place != place { return false }
         if let camera, c.camera != camera { return false }
         if let status, (c.status ?? Self.unsorted) != status { return false }
-        if let idea, c.idea != idea { return false }
-        if let tag, !c.tags.contains(tag) { return false }
-        return (!talking || c.speech == true) && (!unused || c.usedIn.isEmpty)
+        return !unused || c.usedIn.isEmpty
     }
 
     static func sorted(_ hits: [LibrarySearch.Hit], _ sort: Sort) -> [LibrarySearch.Hit] {
@@ -144,11 +139,16 @@ final class LibraryModel: ObservableObject {
     /// What went wrong with the last change. Stays until it is closed.
     @Published var problem: String?
     @Published var question: LibraryQuestion?
+    /// OpenCam owns takes and asks its usual Trash question for them.
+    var askTrashTakes: (([TakeItem]) -> Void)?
+    var setPosted: ((Bool, [TakeItem]) -> Void)?
 
     /// The archive that is open. nil: none, and nothing from one is listed.
     @Published private(set) var inside: String?
     @Published var query = "" { didSet { if query != oldValue { look() } } }
     @Published var filter = LibraryFilter()
+    @Published var workflow = WorkflowScope.current { didSet { if workflow != oldValue { pickNone() } } }
+    @Published var finishedWorkflow = WorkflowScope.current
     @Published var sort = LibraryFilter.Sort.newest
     /// Clips that match the words, in no order.
     @Published private(set) var hits: [LibrarySearch.Hit] = []
@@ -393,6 +393,19 @@ final class LibraryModel: ObservableObject {
     /// The video a clip is, when it is one of your own takes.
     func take(_ clip: LibraryClip) -> TakeItem? { clip.take.flatMap { name in takes.first { $0.name == name } } }
 
+    /// Multiple filed copies of one recording refer to the same take.
+    func workflowTakes(_ clips: [LibraryClip]) -> [TakeItem] {
+        let found = clips.compactMap(take)
+        guard found.count == clips.count else { return [] }
+        let ids = Set(found.map(\.id))
+        return takes.filter { ids.contains($0.id) }
+    }
+
+    /// Only the original can play all of its recorded parts. A filed copy is a file of its own.
+    func originalTake(_ clip: LibraryClip) -> TakeItem? {
+        takes.first { $0.name == clip.take && $0.movie == clip.file }
+    }
+
     func reload() {
         loads += 1
         let mine = loads
@@ -537,10 +550,17 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    var visibleFinished: [FinishedVideo] {
+        let words = query.lowercased().split(separator: " ")
+        return finished.filter { v in
+            finishedWorkflow.keeps(v.take.stage) && words.allSatisfy { "\(v.title) \(v.take.title) \(v.export.label)".lowercased().contains($0) }
+        }
+    }
+
     /// Videos made from takes, newest first. A raw package or a folder for Claude is not a finished video.
     nonisolated static func finished(of takes: [TakeItem]) -> [FinishedVideo] {
         takes.flatMap { take in
-            Exports.of(take.movie).filter { !["raw", "for-claude"].contains($0.kind) }.flatMap { export in
+            Exports.of(take.movie).filter(\.isFinishedVideo).flatMap { export in
                 export.videos.filter { $0.pathExtension.lowercased() != "m4a" }.map { FinishedVideo(video: $0, take: take, export: export) }
             }
         }
@@ -571,8 +591,18 @@ final class LibraryModel: ObservableObject {
     }
 
     /// The clips a room shows, in order.
-    func rows(_ place: LibraryPlace) -> [LibrarySearch.Hit] {
-        LibraryFilter.sorted(inRoom(place).filter { filter.keeps($0.clip) }, sort)
+    func rows(_ place: LibraryPlace, asSources: Bool = false) -> [LibrarySearch.Hit] {
+        var rows = inRoom(place).filter { filter.keeps($0.clip) }
+        if place == .all, !asSources { rows = rows.filter { workflow.keeps(take($0.clip)?.stage) } }
+        if !asSources {
+            rows = rows.map { hit in
+                guard let take = originalTake(hit.clip), !take.more.isEmpty else { return hit }
+                var clip = hit.clip
+                clip.length = take.length
+                return .init(clip: clip, moment: hit.moment)
+            }
+        }
+        return LibraryFilter.sorted(rows, sort)
     }
 
     private func inRoom(_ place: LibraryPlace) -> [LibrarySearch.Hit] { place == .broll ? hits.filter { $0.clip.sections.contains(Self.broll) } : hits }
@@ -632,7 +662,11 @@ final class LibraryModel: ObservableObject {
         }
         start = time
         open = id
-        player.load(clip.plays, spare: clip.preview, length: clip.length, at: time, play: play)
+        if let take = originalTake(clip), !take.more.isEmpty {
+            player.load(take, at: time, play: play)
+        } else {
+            player.load(clip.plays, spare: clip.preview, length: clip.length, at: time, play: play)
+        }
     }
 
     func closeClip() { closeAll() }
@@ -819,7 +853,19 @@ final class LibraryModel: ObservableObject {
         guard !clips.isEmpty else { return }
         problem = nil
         if clips.contains(where: \.isMade) { return problem = "A clip made by AI belongs to its job, and goes to the Trash with it, in Jobs. Nothing was deleted." }
-        if clips.contains(where: \.isTake) { return problem = "A take is deleted in the Cutting room, not here. Nothing was deleted." }
+        if clips.contains(where: \.isTake) {
+            guard clips.allSatisfy(\.isTake) else { return problem = "Select takes and other footage separately to delete them." }
+            let found = clips.compactMap { clip -> TakeItem? in
+                // Only the actual original can be matched safely. A filed copy has another path.
+                guard var take = originalTake(clip) else { return nil }
+                // Say the name shown on the card in the Trash question, even if Footage named it.
+                take.title = clip.label
+                return take
+            }
+            guard found.count == clips.count, let askTrashTakes else { return problem = "Open the original take in the Cutting room to delete it and its copies." }
+            askTrashTakes(found)
+            return
+        }
         if clips.contains(where: { $0.place == "inbox" }) { return problem = "A clip that is still waiting to be filed can't be deleted yet. Nothing was deleted." }
         let out = Set(clips.filter { $0.file == nil }.map { $0.drive ?? "its drive" }).sorted()
         if !out.isEmpty { return problem = "\(out.joined(separator: " and ")) \(out.count == 1 ? "is" : "are") not plugged in. Plug it in to delete these clips. Nothing was deleted." }
@@ -892,6 +938,104 @@ final class LibraryModel: ObservableObject {
                 return said
             }
             pickNone()
+        }
+    }
+
+    // MARK: Export selected footage
+
+    func askExport() {
+        let selected = pickedClips
+        guard !selected.isEmpty, busy == nil else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        panel.prompt = "Export"
+        panel.message = "Choose a folder for the original videos."
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        Task { await exportClips(selected, to: folder) }
+    }
+
+    /// Copies the original videos without changing the library or exporting a small preview.
+    func exportClips(_ selected: [LibraryClip], to folder: URL) async {
+        guard !selected.isEmpty, busy == nil else { return }
+        busy = "Exporting footage"
+        problem = nil
+        defer { busy = nil }
+        var saved: [URL] = [], failed: [String] = []
+        for selectedClip in selected {
+            do {
+                let original = await source(selectedClip.id, original: true)
+                let file: URL
+                switch original {
+                case .file(let url, small: false): file = url
+                case .missing(let reason): throw FootageTrouble.said(reason)
+                case .file: throw FootageTrouble.said("The original video isn't available.")
+                }
+                var files = [file]
+                if let clip = clip(selectedClip.id), let take = originalTake(clip) {
+                    for part in take.more {
+                        guard let url = EditMedia.find(part.file, near: take.movie) else {
+                            throw FootageTrouble.said("A continuation of this take couldn't be found.")
+                        }
+                        files.append(url)
+                    }
+                }
+                let title = selectedClip.title, originals = files
+                let exported = try await Task.detached(priority: .utility) {
+                    try Self.copyFootage(originals, title: title, to: folder)
+                }.value
+                saved.append(exported)
+            } catch {
+                failed.append("\(selectedClip.label): \(error.localizedDescription)")
+            }
+        }
+        if !saved.isEmpty {
+            tell("Exported \(saved.count) clip\(saved.count == 1 ? "" : "s") to \(folder.lastPathComponent).")
+        }
+        if !failed.isEmpty {
+            problem = "Couldn't export \(failed.count) clip\(failed.count == 1 ? "" : "s"). " + failed.joined(separator: "\n")
+        }
+    }
+
+    /// A clip with continuations is one folder of the original parts, in recording order.
+    /// Stage the copy in its destination so a failed copy never leaves an incomplete export there.
+    nonisolated private static func copyFootage(_ files: [URL], title: String?, to folder: URL) throws -> URL {
+        let fm = FileManager.default
+        guard let first = files.first else { throw CocoaError(.fileNoSuchFile) }
+        let stem = first.deletingPathExtension().lastPathComponent
+        let name = stem + ExportName.suffix(title, take: stem)
+        let work = folder.appendingPathComponent(".\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: work, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: work) }
+
+        let multiple = files.count > 1
+        let staged = multiple ? work : work.appendingPathComponent(first.lastPathComponent)
+        for (index, source) in files.enumerated() {
+            let original = source.resolvingSymlinksInPath()
+            guard try original.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            let target = multiple ? work.appendingPathComponent(String(format: "%02d - ", index + 1) + source.lastPathComponent) : staged
+            try fm.copyItem(at: original, to: target)
+        }
+
+        var number = 1
+        while true {
+            let version = number == 1 ? name : "\(name) \(number)"
+            let target = folder.appendingPathComponent(version, isDirectory: multiple)
+            let destination = multiple ? target : target.appendingPathExtension(first.pathExtension)
+            if fm.fileExists(atPath: destination.path) {
+                number += 1
+                continue
+            }
+            do {
+                try fm.moveItem(at: staged, to: destination)
+                return destination
+            } catch let error as CocoaError where error.code == .fileWriteFileExists {
+                number += 1
+            }
         }
     }
 

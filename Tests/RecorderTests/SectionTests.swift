@@ -157,6 +157,29 @@ final class SectionTests: XCTestCase {
         XCTAssertEqual(t.word(at: t.output(of: said[1], p) + 0.1, p, in: said), 1)
     }
 
+    func testIndexedAxisAcrossHiddenCutsAndStackedInserts() {
+        let gone = (0..<80).map { r(Double($0) + 0.25, Double($0) + 0.5) }
+        let a = UUID(), b = UUID()
+        let axis = Timeline.Axis(gone: gone, length: 80, inserts: [(UUID(), 74, 1), (a, 1.25, 2), (b, 1.25, 3)])
+        XCTAssertEqual(axis.total, 66)
+        XCTAssertEqual(axis.inside(1)?.part.id, a)
+        XCTAssertEqual(axis.inside(3)?.part.id, b)
+        XCTAssertEqual(axis.inside(3)?.seconds, 2)
+        XCTAssertNil(axis.inside(6))
+        XCTAssertEqual(axis.time(6), 1.5)
+        let fractional = Timeline.Axis(gone: [r(0.3, 1.1)], length: 5, inserts: [(a, 0.3, 10)])
+        XCTAssertEqual(fractional.time(10.3), 1.1)
+        for t in stride(from: -0.125, through: 80.125, by: 0.125) {
+            let removed = gone.reduce(0.0) { $0 + min(max(t - $1.start, 0), $1.length) }
+            let added = axis.inserts.filter { $0.at < t }.reduce(0.0) { $0 + $1.length }
+            XCTAssertEqual(axis.view(t), t - removed + added)
+            let v = axis.view(t) + axis.added(at: t)
+            let expected = gone.first { $0.contains(t) }?.end ?? t
+            // An instant inside the first hidden range follows its inserts.
+            XCTAssertEqual(axis.time(v), expected)
+        }
+    }
+
     func testHideCuts() {
         var t = Timeline()
         _ = t.addCut(2, 4, why: "Cut", in: 10)
@@ -249,6 +272,19 @@ final class SectionTests: XCTestCase {
         if e.hidesCuts { e.toggleCuts() }
         try await Task.sleep(for: .seconds(3))
         let length = e.length
+        XCTAssertEqual(e.tallestPeak, e.peaks.max() ?? 0)
+        XCTAssertEqual(e.blocks.count, 1)
+        XCTAssertEqual(e.sections.count, 1)
+        e.seek(1); e.markIn(); e.seek(2); e.markOut()
+        XCTAssertEqual(e.axis.total, length, accuracy: 0.01)
+        XCTAssertEqual(e.blocks.count, 3)
+        e.toggleCuts()
+        XCTAssertEqual(e.axis.total, length - 1, accuracy: 0.01)
+        XCTAssertEqual(e.blocks.count, 2)
+        e.toggleCuts()
+        e.undo()
+        XCTAssertEqual(e.blocks.count, 1)
+        XCTAssertEqual(e.editedLength, length, accuracy: 0.01)
         e.seek(2); e.split(); e.seek(4); e.split()
         XCTAssertEqual(e.sections.count, 3)
         // Dropped near the start, near the end, and where it already is.

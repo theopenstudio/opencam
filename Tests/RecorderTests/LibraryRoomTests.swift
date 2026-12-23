@@ -139,13 +139,54 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(m.rows(.broll).map(\.clip.id), ["b"], "Not used yet")
         m.filter = LibraryFilter(status: LibraryFilter.unsorted)
         XCTAssertEqual(m.rows(.all).map(\.clip.id), ["t", "b", "c", "k"])
-        m.filter = LibraryFilter(talking: true)
+        m.filter = LibraryFilter(place: "library", camera: "Cam", status: "edit")
         XCTAssertEqual(m.rows(.all).map(\.clip.id), ["a"])
+        m.filter.section = "B-roll"
+        XCTAssertTrue(m.rows(.all).isEmpty, "All four selectors combine")
+        m.filter.status = nil
+        XCTAssertEqual(m.rows(.all).map(\.clip.id), ["b"])
         m.filter = LibraryFilter()
         m.sort = .longest
         XCTAssertEqual(m.rows(.all).map(\.clip.id), ["b", "t", "a", "k", "c"])
         m.sort = .oldest
         XCTAssertEqual(m.rows(.all).first?.clip.id, "k")
+    }
+
+    func testExportsSelectedOriginalsAndEveryContinuationWithoutOverwriting() async throws {
+        let fm = FileManager.default
+        let movie = dir.appendingPathComponent("REC_1.mov"), part = dir.appendingPathComponent("REC_2.mov")
+        let camera = dir.appendingPathComponent("camera.mp4"), preview = dir.appendingPathComponent("preview.mp4")
+        for (file, contents) in [(movie, "first"), (part, "second"), (camera, "original"), (preview, "preview")] {
+            try Data(contents.utf8).write(to: file)
+        }
+        let out = dir.appendingPathComponent("Exported", isDirectory: true)
+        try fm.createDirectory(at: out, withIntermediateDirectories: false)
+        let existing = out.appendingPathComponent("camera.mp4")
+        try Data("existing".utf8).write(to: existing)
+        let f = FakeFootage.made()
+        f.answer("clips", """
+            {"schema":"footage.clips/1","sections":[],"clips":[
+            {"id":"t","name":"REC_1.mov","take":"REC_1","where":"recorder","file":"\(movie.path)","duration":2,"title":"My take"},
+            {"id":"camera","name":"camera.mp4","file":"\(camera.path)","duration":4},
+            {"id":"missing","name":"missing.mp4","file":"/not-here/missing.mp4","preview":"\(preview.path)","duration":4},
+            {"id":"other","name":"other.mp4","file":"\(preview.path)","duration":4}]}
+            """)
+        let m = await room(f)
+        var continued = take("REC_1", "My take")
+        continued.more = [.init(file: part.lastPathComponent, length: 3)]
+        m.use([continued])
+        m.pickAll(["t", "camera", "missing"])
+        await m.exportClips(m.pickedClips, to: out)
+        XCTAssertNil(m.busy)
+        XCTAssertTrue(m.told?.contains("Exported 2 clips") == true)
+        XCTAssertTrue(m.problem?.contains("missing") == true)
+        XCTAssertEqual(try Data(contentsOf: existing), Data("existing".utf8))
+        XCTAssertEqual(try Data(contentsOf: out.appendingPathComponent("camera 2.mp4")), Data("original".utf8))
+        let takeFolder = out.appendingPathComponent("REC_1 - My take", isDirectory: true)
+        XCTAssertEqual(try Data(contentsOf: takeFolder.appendingPathComponent("01 - REC_1.mov")), Data("first".utf8))
+        XCTAssertEqual(try Data(contentsOf: takeFolder.appendingPathComponent("02 - REC_2.mov")), Data("second".utf8))
+        XCTAssertEqual(Set(try fm.contentsOfDirectory(atPath: out.path)), ["camera.mp4", "camera 2.mp4", "REC_1 - My take"])
+        XCTAssertEqual(try Data(contentsOf: camera), Data("original".utf8), "The library file stays as it was")
     }
 
     func testSearchLandsOnTheMoment() async throws {
@@ -195,6 +236,92 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(m.count(.finished), 2)
         await m.checkNow()
         XCTAssertEqual(m.state, .alone)
+    }
+
+    func testPostedTakesStayDoneAcrossRoomsAndProjectMoves() async throws {
+        let project = dir.appendingPathComponent("P.ftc")
+        try Package.create(project)
+        let raw = project.appendingPathComponent("media/REC_1.mov")
+        let edited = project.appendingPathComponent("media/REC_2.mov")
+        let legacy = dir.appendingPathComponent("Old/REC_3.mov")
+        try FileManager.default.createDirectory(at: legacy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        for movie in [raw, edited, legacy] { try Data("original".utf8).write(to: movie) }
+        try Data("sound".utf8).write(to: project.appendingPathComponent("exports/REC_1_edit_v1.m4a"))
+        try Data("video".utf8).write(to: project.appendingPathComponent("exports/REC_2_edit_v1.mp4"))
+        try Edit(title: "My edit").save(for: edited)
+        let library = TakeLibrary(root: dir)
+        let open = await TakeLibrary.item(raw), ready = await TakeLibrary.item(edited), old = await TakeLibrary.item(legacy)
+        XCTAssertEqual(open.stage, .editing)
+        XCTAssertEqual(ready.stage, .edited)
+        XCTAssertEqual(old.stage, .editing)
+        let model = await room(nil)
+        model.use([open, ready, old])
+        await model.settle()
+        model.workflow = .editing
+        XCTAssertEqual(Set(model.rows(.all).map(\.clip.take)), [open.name, old.name])
+        model.workflow = .edited
+        XCTAssertEqual(model.rows(.all).map(\.clip.take), [ready.name])
+        XCTAssertEqual(model.visibleFinished.count, 1)
+
+        try library.setPosted(true, for: [ready, old])
+        let posted = await TakeLibrary.item(edited), postedOld = await TakeLibrary.item(legacy)
+        XCTAssertEqual(posted.stage, .done)
+        XCTAssertEqual(postedOld.stage, .done)
+        XCTAssertNotNil(posted.progress.postedAt)
+        XCTAssertEqual(try Edit.load(for: edited).title, "My edit")
+        XCTAssertEqual(try String(contentsOf: edited, encoding: .utf8), "original")
+        model.use([open, posted, postedOld])
+        await model.settle()
+        model.workflow = .current
+        XCTAssertEqual(model.rows(.all).map(\.clip.take), [open.name])
+        model.workflow = .done
+        XCTAssertEqual(Set(model.rows(.all).map(\.clip.take)), [posted.name, postedOld.name])
+        XCTAssertEqual(model.rows(.all, asSources: true).count, 3)
+        XCTAssertTrue(model.visibleFinished.isEmpty)
+        model.finishedWorkflow = .done
+        XCTAssertEqual(model.visibleFinished.map(\.take.stage), [.done])
+
+        if let out = ProcessInfo.processInfo.environment["RECORDER_WORKFLOW_SHOTS"] {
+            _ = NSApplication.shared
+            let app = AppModel.shared, size = CGSize(width: 900, height: 640)
+            func shot(_ name: String, _ view: some View) throws {
+                let host = NSHostingView(rootView: view.padding(16).frame(width: size.width, height: size.height).background(.black).foregroundStyle(.white).preferredColorScheme(.dark))
+                host.frame = CGRect(origin: .zero, size: size)
+                host.layoutSubtreeIfNeeded()
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+            }
+            let wasAll = library.all
+            library.all = true
+            defer { library.all = wasAll }
+            for _ in 0..<100 where library.everyTake.count < 3 { try await Task.sleep(for: .milliseconds(25)) }
+            library.workflow = .done
+            try shot("cutting-done", TakesList(model: app, library: library))
+            try shot("all-footage-done", ClipsRoom(model: app, library: model, place: .all))
+            try shot("finished-done", FinishedRoom(model: app, library: model))
+            model.finishedWorkflow = .current
+            try shot("finished-current", FinishedRoom(model: app, library: model))
+            model.finishedWorkflow = .done
+        }
+
+        try library.move(posted, to: "Done project")
+        let moved = dir.appendingPathComponent("Done project.ftc/media/REC_2.mov")
+        let reopened = await TakeLibrary.item(moved)
+        XCTAssertEqual(reopened.stage, .done)
+        XCTAssertEqual(reopened.progress, posted.progress)
+        try library.setPosted(false, for: [reopened, postedOld])
+        let returned = await TakeLibrary.item(moved), returnedOld = await TakeLibrary.item(legacy)
+        XCTAssertEqual(returned.stage, .edited)
+        XCTAssertEqual(returnedOld.stage, .editing)
+        XCTAssertTrue(try TakeLibrary.files(of: moved).contains { $0.standardizedFileURL.path == TakeProgress.url(for: moved).standardizedFileURL.path })
+        model.use([open, returned, returnedOld])
+        await model.settle()
+        XCTAssertTrue(model.visibleFinished.isEmpty)
+        model.workflow = .all
+        XCTAssertEqual(model.rows(.all).count, 3)
+        model.finishedWorkflow = .current
+        XCTAssertEqual(model.visibleFinished.count, 1)
     }
 
     func testAnOlderFootage() async throws {
@@ -342,6 +469,62 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(touched().count, 2)
         try await yes(m)
         XCTAssertEqual(touched().last, ["photos", "--confirmed", "--json", "--delete", "p1"])
+    }
+
+    func testDeletingATakeAsksOpenCamRatherThanFootage() async throws {
+        let f = FakeFootage.made(), m = await room(f)
+        let local = take("REC_1", "Unnamed take", project: URL(fileURLWithPath: "/r"))
+        var presented = local
+        presented.title = "My take"
+        m.use([local])
+        var asked: [TakeItem]?
+        m.askTrashTakes = { asked = $0 }
+        let clip = try XCTUnwrap(m.clip("t")), other = try XCTUnwrap(m.clip("k"))
+
+        m.askDelete([clip, other])
+        XCTAssertNil(asked)
+        XCTAssertNotNil(m.problem, "A mixed selection is never partially deleted")
+        XCTAssertNil(m.question)
+
+        m.use([take("REC_1", "An unrelated file in another project")])
+        m.askDelete([clip])
+        XCTAssertNil(asked)
+        XCTAssertNotNil(m.problem, "An original take must match the file, not merely its name")
+
+        m.use([local])
+        m.askDelete([clip])
+        XCTAssertEqual(asked, [presented], "The confirmation uses the name shown in All footage")
+        XCTAssertNil(m.problem)
+        XCTAssertNil(m.question, "OpenCam asks its own confirmation question")
+        XCTAssertEqual(f.calls("delete"), [])
+        asked = nil
+        m.pick("t", range: false)
+        XCTAssertTrue(m.key(51, ""))
+        XCTAssertEqual(asked, [presented], "Delete on a selected take uses the same question")
+
+        var filed = clip
+        filed.place = "library"
+        filed.file = URL(fileURLWithPath: "/library/REC_1.mov")
+        asked = nil
+        m.askDelete([filed])
+        XCTAssertNil(asked, "A filed copy must be deleted from the original take")
+        XCTAssertNotNil(m.problem)
+        m.use([local, take("REC_1", "An unrelated file in another project")])
+        m.askDelete([clip])
+        XCTAssertEqual(asked, [presented], "Two takes with the same name are safe when the original path matches")
+        XCTAssertNil(m.problem)
+        XCTAssertEqual(f.calls("delete"), [])
+
+        let alone = LibraryModel(find: { nil }, old: { [] })
+        let second = take("REC_2", "Second")
+        alone.use([local, second])
+        alone.show(.all)
+        await alone.settle()
+        alone.askTrashTakes = { asked = $0 }
+        alone.askDelete(alone.rows(.all).map(\.clip))
+        XCTAssertEqual(Set(asked?.map(\.id) ?? []), Set([local.id, second.id]), "Takes can be selected and trashed without Footage")
+        XCTAssertNil(alone.problem)
+        XCTAssertNil(alone.question)
     }
 
     /// Only the dialog's own button can say yes. AI programs and the rest of the app have no way to.
@@ -601,6 +784,52 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertFalse(m.player.playing)
     }
 
+    func testContinuedTakeShowsAndPlaysItsWholeRecording() async throws {
+        let movie = try await Self.movie(dir.appendingPathComponent("REC_1.mov"), seconds: 2, shade: 80)
+        let part = try await Self.movie(dir.appendingPathComponent("REC_2.mov"), seconds: 3, shade: 160)
+        let f = FakeFootage.made()
+        f.answer("clips", """
+            {"schema":"footage.clips/1","sections":[],"clips":[
+            {"id":"t","name":"REC_1.mov","take":"REC_1","where":"recorder","file":"\(movie.path)","duration":2,"title":"My take"},
+            {"id":"c","name":"c.MP4","duration":4,"file":"/c.mp4"}]}
+            """)
+        let m = await room(f)
+        m.use([await TakeLibrary.item(movie)])
+        XCTAssertEqual(m.rows(.all).first { $0.clip.id == "t" }?.clip.length ?? 0, 2, accuracy: 0.05)
+        try Edit(more: [.init(file: part.lastPathComponent, length: 3)]).save(for: movie)
+        let combined = await TakeLibrary.item(movie)
+        m.use([combined])
+        m.sort = .longest
+        XCTAssertEqual(m.rows(.all).first?.clip.id, "t")
+        XCTAssertEqual(m.rows(.all).first?.clip.length ?? 0, 5, accuracy: 0.05)
+        XCTAssertEqual(m.rows(.all, asSources: true).first?.clip.id, "c")
+        XCTAssertEqual(m.rows(.all, asSources: true).first { $0.clip.id == "t" }?.clip.length, 2)
+
+        m.openClip("t", at: 4, play: false)
+        for _ in 0..<100 where m.player.loading { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertNil(m.player.problem)
+        let item = try XCTUnwrap(m.player.player.currentItem)
+        let duration = try await item.asset.load(.duration).seconds
+        XCTAssertEqual(duration, 5, accuracy: 0.05)
+        XCTAssertEqual(m.player.length, 5, accuracy: 0.05)
+        XCTAssertEqual(m.player.time, 4, accuracy: 0.05)
+        m.closeClip()
+
+        let alone = await room(nil)
+        alone.use([combined])
+        XCTAssertEqual(alone.rows(.all).first?.clip.length ?? 0, 5, accuracy: 0.05)
+        alone.openClip(combined.id, play: false)
+        for _ in 0..<100 where alone.player.loading { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(alone.player.length, 5, accuracy: 0.05)
+        alone.closeClip()
+
+        m.openClip("t", play: false)
+        m.closeClip()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertNil(m.player.player.currentItem, "Opening a take can be cancelled")
+        XCTAssertFalse(m.player.loading)
+    }
+
     static func movie(_ url: URL, seconds: Int, shade: UInt8) async throws -> URL {
         let writer = try AVAssetWriter(url: url, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 180])
@@ -696,8 +925,13 @@ final class LibraryRoomTests: XCTestCase {
         model.footageRoom = LibraryModel(find: { nil }, old: { [] })
         model.go(.record)
         XCTAssertFalse(model.cameraUnseen)
-        // Home and the like are only there with something in them.
-        for room in AppRoom.allCases where !room.films && room.content == nil {
+        model.room = .home
+        XCTAssertFalse(model.cameraUnseen, "Home shows a live device check")
+        model.engine(didUpdateAudioLevel: -12, rmsDB: -20)
+        XCTAssertEqual(model.meter.peak, -12)
+        model.meter.update(peak: -100, rms: -100)
+        // Content rooms generally disappear when there is nothing in them.
+        for room in AppRoom.allCases where !room.films && room != .home && room.content == nil {
             model.go(room)
             XCTAssertTrue(model.cameraUnseen)
         }
@@ -883,6 +1117,7 @@ final class LibraryRoomTests: XCTestCase {
         m.closeClip()
         m.pick("a", range: false)
         m.pick("b", range: false)
+        try await shot("selected-for-export", m)
         m.askDelete([try XCTUnwrap(m.clip("k"))])
         try await shot("delete", m)
         m.question = nil
@@ -917,6 +1152,8 @@ final class LibraryRoomTests: XCTestCase {
         try await shot("arrival-cutting", m, in: .cutting)
         m = await made(nil)
         try await shot("no-footage", m)
+        m.pick(try XCTUnwrap(m.rows(.all).first?.clip.id), range: false)
+        try await shot("selected-take-no-footage", m)
         m.show(.photos)
         try await shot("no-footage-photos", m)
     }

@@ -10,6 +10,17 @@ typealias CleanUpWith = AIEngine
 
 /// What the person reads about each AI.
 extension AIEngine {
+    var jobTool: String {
+        switch self {
+        case .plan: return "Claude Code"
+        case .chatgpt: return "Codex"
+        case .claude: return "Claude API"
+        default: return name
+        }
+    }
+
+    var location: String { sendsText ? (self == .chatgpt ? "Third party · OpenAI" : "Third party · Anthropic") : "On this Mac" }
+
     var label: String {
         switch self {
         case .plan: return "Claude, with your Claude plan"
@@ -89,6 +100,10 @@ final class Cleaner: ObservableObject {
         var guide: AIGuide = Source.guided()
         /// Something to tell the person once, like a model that was swapped.
         var notice: () -> String? = { Codex.Memory.shared.notice() }
+
+        func activity(_ process: String, _ with: AIEngine, _ feature: AIFeature, _ movie: URL) -> AIActivity {
+            AIActivity(process, take: movie, tool: with.jobTool, location: with.location, model: AIRoute.model(feature, with, defaults))
+        }
 
         /// The one that was picked, with the model this feature uses. `deep` is for reading all of it for what was said twice.
         func reader(_ with: CleanUpWith, _ f: AIFeature, deep: Bool = false) throws -> ClaudeCode.Run {
@@ -200,8 +215,10 @@ final class Cleaner: ObservableObject {
     func retakes(_ words: [Word], with: CleanUpWith, for edit: EditorModel, _ source: Source, progress: @escaping @Sendable (Double) async -> Void) async throws -> (RetakeReader.Result?, String?) {
         guard with != .mac else { return (nil, nil) }
         do {
-            let result = try await RetakeReader.read(words, script: source.script(edit.take.movie), run: source.reader(with, .fillers, deep: true), size: with == .ollama ? Ollama.words : RetakeReader.words,
+            let result = try await source.activity("Repeats", with, .fillers, edit.take.movie).run {
+                try await RetakeReader.read(words, script: source.script(edit.take.movie), run: source.reader(with, .fillers, deep: true), size: with == .ollama ? Ollama.words : RetakeReader.words,
                                                       check: with != .ollama, guide: source.guide, progress: progress)
+            } summary: { "\($0.found.count) repeats found" }
             return (result, nil)
         } catch is CancellationError { throw CancellationError() } catch {
             return (nil, (error as? Trouble)?.errorDescription ?? error.localizedDescription)
@@ -218,7 +235,8 @@ final class Cleaner: ObservableObject {
     func start(_ request: String, uses picked: Uses? = nil, for edit: EditorModel, _ source: Source = .init()) {
         guard done == nil else { return }
         let request = request.trimmingCharacters(in: .whitespacesAndNewlines), wish = Tidy.Wish(request)
-        let words = edit.said.filter { $0.cut == nil && !edit.timeline.isCut($0) }, lines = Tidy.lines(words)
+        let isCut = edit.timeline.wordCuts()
+        let words = edit.said.filter { $0.cut == nil && !isCut($0) }, lines = Tidy.lines(words)
         // What it is asked to do is only the gear's switches when nothing is typed.
         let whole = request.isEmpty, kinds = whole ? CleanUpKinds.read(source.defaults) : CleanUpKinds()
         guard kinds.any else { return note = "Everything is off. Turn a kind on in the gear next to Clean up." }
@@ -248,7 +266,7 @@ final class Cleaner: ObservableObject {
                 async let also = whole && kinds.fillers ? self.read(words, with: uses.fillers, for: edit, source, progress: fillerProgress) : nil
                 async let twiceRead = whole && kinds.repeats && kept == nil ? self.retakes(words, with: uses.fillers, for: edit, source, progress: retakeProgress) : (nil, nil)
                 // Repeats and slips come from the same reading, and the ones that are off are left out of it.
-                var (found, aside) = kept == nil && (kinds.repeats || kinds.slips) ? try await self.general(request, wish: wish, lines: lines, with: uses.general, source, progress: progress) : ([], "")
+                var (found, aside) = kept == nil && (kinds.repeats || kinds.slips) ? try await self.general(request, take: edit.take.movie, wish: wish, lines: lines, with: uses.general, source, progress: progress) : ([], "")
                 var out = EditorModel.Found(parts: found, joins: false), notes: [String] = []
                 if whole {
                     let rules = kinds.repeats ? edit.timeline.repeats(in: edit.said, Self.rule(defaults)) : []
@@ -300,10 +318,14 @@ final class Cleaner: ObservableObject {
                 found = Fillers.maybe(words).map { .init(first: $0.lowerBound, last: $0.upperBound - 1, reason: "May mean something, so listen first", level: 3) }
                 aside = " Only a list of words was used. " + problem
             } else {
-                found = try await FillerReader.mac(words, ask: source.ask, progress: progress)
+                found = try await source.activity("Fillers", with, .fillers, edit.take.movie).run {
+                    try await FillerReader.mac(words, ask: source.ask, progress: progress)
+                } summary: { "\($0.count) fillers found" }
             }
         } else {
-            found = try await FillerReader.read(words, run: source.reader(with, .fillers), size: with == .ollama ? Ollama.words : 1500, guide: source.guide, progress: progress)
+            found = try await source.activity("Fillers", with, .fillers, edit.take.movie).run {
+                try await FillerReader.read(words, run: source.reader(with, .fillers), size: with == .ollama ? Ollama.words : 1500, guide: source.guide, progress: progress)
+            } summary: { "\($0.count) fillers found" }
         }
         return (key(words, with, source), Fillers.join(found, Fillers.sure(words), in: words.count), sounds, aside)
     }

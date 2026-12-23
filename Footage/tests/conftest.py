@@ -69,6 +69,7 @@ def world(tmp_path):
         d.mkdir(parents=True)
     cfg = Config(
         state_dir=tmp_path / "state",
+        jobs_dir=tmp_path / "jobs",
         library_volume=drive,
         archive_volume=archive,
         mac_roots=[mac],
