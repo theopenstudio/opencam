@@ -130,7 +130,7 @@ final class AppModel: ObservableObject {
             }
         }
     }
-    @Published private(set) var cameras: [DeviceInfo] = []
+    @Published var cameras: [DeviceInfo] = []
     @Published private(set) var detectedCameras: [DeviceInfo] = []
     @Published private(set) var registeredCameras: [DeviceInfo] = []
     /// What Camera settings can offer for this camera.
@@ -777,12 +777,13 @@ final class AppModel: ObservableObject {
     func registerCamera(_ id: String) { (engine as? CaptureEngine)?.registerCamera(id) }
     func forgetCamera(_ id: String) { (engine as? CaptureEngine)?.forgetCamera(id) }
 
-    /// The central preview chooser selects one camera, or a pair of distinct cameras.
+    /// The central preview chooser and the status menu select one camera, or a pair of distinct cameras. On Home that opens Record.
     func choosePreviewCamera(_ first: String, second: String? = nil) {
         guard state == .idle, cameras.contains(where: { $0.id == first }), second != first else { return }
         selectSecond(nil)
         selectCamera(first)
         if let second, cameras.contains(where: { $0.id == second }) { selectSecond(second) }
+        if room == .home { go(.record) }
     }
 
     /// nil is none. Not the camera that is already the first.
@@ -1527,6 +1528,8 @@ final class AppModel: ObservableObject {
 
     /// The recorder is on screen, also when it records into the take that is open.
     var recording: Bool { over != nil || edit == nil && room == .record }
+    /// Which screen has the camera's picture: Home while it is showing, the recorder otherwise.
+    var previewAtHome: Bool { room == .home && !recording }
     /// New recordings and continuations use the full recording bar and paused playback.
     var fullRecorder: Bool { over == nil || over?.kind == .more }
     /// How much of the take there is already, when recording more of it.

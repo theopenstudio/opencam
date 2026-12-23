@@ -6,6 +6,11 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.18 (2026-12-23)
+
+- Going from Home to Record no longer leaves the camera and the shared screen blank. Since 1.99.6 Home took the picture back as it closed (ARI-999).
+- Choosing a camera, or Both, on Home opens Record. Don't use camera stays on Home.
+
 ## 1.99.17 (2026-12-23)
 
 - Edit, move and delete ideas in the app: three dots on each idea on Home and in Ideas, a right-click, and Delete on its page. The files in the studio folder change with it. A deleted idea goes to the Trash whole, and Put it back returns it.

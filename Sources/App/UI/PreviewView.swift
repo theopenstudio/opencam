@@ -5,24 +5,52 @@ import Document
 import Editing
 import SwiftUI
 
-/// The camera picture. One layer for the life of the window: rebuilding it would disturb the session.
+/// The camera picture. One view for the life of the window: rebuilding it would disturb the session.
+/// Home and the recorder each have a host for it. It is in the host whose screen is showing, never in the other.
 struct PreviewView: NSViewRepresentable {
     let model: AppModel
+    var home = false
 
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        take(view)
-        return view
+    func makeNSView(context: Context) -> PreviewHost { PreviewHost(model: model, home: home) }
+
+    func updateNSView(_ view: PreviewHost, context: Context) { view.claim() }
+
+    static func dismantleNSView(_ view: PreviewHost, coordinator: ()) { view.retire() }
+}
+
+/// SwiftUI updates the screen being left once more before it goes, and doesn't update the other one again.
+/// So a host takes the picture only when its screen should have it, and looks again whenever that can have changed.
+final class PreviewHost: NSView {
+    let home: Bool
+    private let model: AppModel
+    private var changes: AnyCancellable?
+
+    init(model: AppModel, home: Bool) {
+        self.model = model
+        self.home = home
+        super.init(frame: .zero)
+        // Published values are sent just before they change, so look once they have.
+        changes = model.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in self?.claim() }
+        claim()
     }
 
-    func updateNSView(_ view: NSView, context: Context) { take(view) }
+    required init?(coder: NSCoder) { fatalError("not used") }
 
-    private func take(_ view: NSView) {
+    func claim() {
+        guard changes != nil, home == model.previewAtHome else { return }
         let preview = model.preview
-        guard preview.superview !== view else { return }
-        preview.frame = view.bounds
+        guard preview.superview !== self else { return }
+        preview.frame = bounds
         preview.autoresizingMask = [.width, .height]
-        view.addSubview(preview)
+        addSubview(preview)
+    }
+
+    /// Its screen is gone. It never takes the picture again.
+    func retire() { changes = nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { claim() }
     }
 }
 
@@ -312,7 +340,7 @@ struct PreviewArea: View {
         CameraSurface(model: model, home: home, active: home || model.recording) {
             ZStack {
                 // Home and Record attach the same persistent native preview, never two hosts at once.
-                if home || (model.room != .home || model.recording) { PreviewView(model: model) }
+                if home || !model.previewAtHome { PreviewView(model: model, home: home) }
                 RemoveScreenButton(scene: model.scene)
                 emptyMessage
                 if home, model.cameraOn, let image = model.secondPicture {
