@@ -126,6 +126,7 @@ struct MainView: View {
         .background {
             LeftOutQuestion(model: model)
             OverlaySheets(model: model)
+            TracksSheets(model: model)
         }
         .background {
             ImportSheets(model: model)
@@ -282,12 +283,14 @@ private struct TrashQuestion: View {
     }
 }
 
-private struct LeftOutQuestion: View {
+/// A sheet covers the window's own questions, so the one for separate tracks asks on itself.
+struct LeftOutQuestion: View {
     @ObservedObject var model: AppModel
+    var inSheet = false
 
     var body: some View {
         Color.clear.confirmationDialog(
-            model.leavingOut?.title ?? "", isPresented: Binding(get: { model.leavingOut != nil }, set: { if !$0 { model.leavingOut = nil } }), presenting: model.leavingOut
+            model.leavingOut?.title ?? "", isPresented: Binding(get: { model.leavingOut != nil && (model.tracksOf != nil) == inSheet }, set: { if !$0 { model.leavingOut = nil } }), presenting: model.leavingOut
         ) { what in
             Button("Export Anyway") { what.go() }
             Button("Cancel", role: .cancel) {}
@@ -347,6 +350,17 @@ private struct Notices: View {
                 notice("Press record on your camera first.", .plain, onDismiss: { model.reminded = true }) {}
             }
             UpdateNotice(model: model, updater: model.updater)
+            if let save = model.trackSave, model.tracksOf == nil {
+                notice(save.running ? "Copying \(save.what)" : save.problem ?? "Saved \(save.done?.lastPathComponent ?? "")", save.problem == nil ? .plain : .bad,
+                       identity: save.running ? "copying-\(save.id)" : "copied-\(save.id)", onDismiss: { if !save.running { model.trackSave = nil } }) {
+                    if save.running {
+                        TrackBar(save: save)
+                        Button("Cancel") { save.cancel() }.focusable(false).help("Stops, and leaves nothing half saved.")
+                    } else if let done = save.done {
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([done]) }.focusable(false).help("Shows it in Finder.")
+                    }
+                }
+            }
             if let saving = model.saving {
                 if saving.running {
                     notice("Saving video \(min(saving.done.count + saving.problems.count + 1, saving.count)) of \(saving.count) in \(saving.folder.lastPathComponent)", .plain, identity: saving.id) {
@@ -413,6 +427,12 @@ private struct Notices: View {
                                      visible: Bool = true, onDismiss: @escaping () -> Void = {}, @ViewBuilder extra: () -> Extra) -> some View {
         NoticeRow(message: message, kind: kind, identity: identity, visible: visible, onDismiss: onDismiss, extra: extra())
     }
+}
+
+private struct TrackBar: View {
+    @ObservedObject var save: TrackSave
+
+    var body: some View { ProgressView(value: save.progress).frame(width: 90) }
 }
 
 private struct JobBar: View {

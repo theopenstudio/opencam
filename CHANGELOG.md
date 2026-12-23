@@ -6,6 +6,12 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.21 (2026-12-23)
+
+- Separate Tracks: everything a take is made of in one list, each with its own Save, and Save All (ARI-1003). Everyone together, the camera, camera 2, the screen, the mic and the transcript, with a picture or waveform, the length and the size. It is in a take's right-click menu and under Export in the editor, and works for old takes.
+- A saved track is an exact copy of what was recorded. A track in several pieces is saved as numbered files in a folder. Sound that is only inside a video is taken out as it is, and the row says so.
+- A missing, damaged or still recording file says so and has no Save. A name that is taken gets a number, and a save that fails or is cancelled leaves nothing half saved.
+
 ## 1.99.20 (2026-12-23)
 
 - Full screen for the live picture (ARI-1002). Press F, or click the arrows at the right of the picture's bar, and it fills the display, before, during or while pausing a recording. All of what is recorded shows, with black around it if the shapes differ.

@@ -8,6 +8,12 @@ Get the video out.
 - An export never replaces an earlier one.
 - A raw package has everything that was recorded, with the cuts, for an editor. Its videos are the camera files as they are: whole, uncut, no color. Its edit files for Final Cut Pro, DaVinci Resolve and Premiere Pro scale the camera to fill the take's frame, as the app does. Zooms are not in them.
 - A raw package never looks like a finished video: not in the Export menu, not in what the app says when it is done (Raw files saved, never Exported), and not in its README.
+- Separate Tracks lists what any take is made of: Everyone together, Camera, Camera 2, Screen, Microphone or Sound, Transcript. Only what exists is listed. A file that is missing, damaged or still being recorded says so, and has no Save.
+- A saved track is the file as it was recorded, copied byte for byte: no cuts, color or cleanup, nothing encoded again. The original is only read.
+- A track in several pieces (added to later, or recorded over) is saved as `Part 1`, `Part 2` in a folder. They are not joined, because pieces from different cameras or sizes can't be joined without encoding. If a piece is missing, the rest is saved and the row says so.
+- Microphone is the mic's own WAV. The sound of a video that was brought in is called Sound. If there is no sound file at all, Sound is taken out of the video as it is, into an `.m4a`, and the row says there is no separate file.
+- Everyone together is the ordinary export, as Save To makes it. Transcript is what is said in the finished video, with times.
+- Saving a track never replaces a file: a name that is taken gets a number. What is saved shows up only when it is whole. It can't go in the folder of the takes, where it would be mistaken for one.
 - If more than half of the recording would be left out, it asks first and lists the longest stretches and why.
 - Save To exports the final MP4 of one take, or several in turn, into a go-to folder in one click. Other Folder... picks any folder, and it joins the list: the last 6 folders used, last first, with Movies when there are none. A folder that is gone is left out. Two folders with the same name show their parent. Clear List empties it. The recording is always saved by itself; Save To is for the finished video.
 - Copy Finished Video for Claude (part of [Make Overlays](../editing/overlays.md) from 1.53 to 1.79) is for when the person is done editing. It exports the finished video the ordinary way into a folder `<take>_for-claude_vN`, with `notes.md` and `notes.json` (if there are notes) and `transcript.txt` and `transcript.json` (if there is a transcript), all in the finished video's time, and copies a short message that says where they are. For each note it also makes `stills/note-01.png` and so on: the finished video at the note's start with the note's box outlined, read from the finished file once it is written, one at a time and off the main thread. A still that fails is skipped, and none are sent anywhere. It has no cut lists, no raw files and no brackets.
@@ -26,6 +32,7 @@ Get the video out.
 4. For Claude to add graphics, b-roll and captions, open the Overlays tab, or choose Make Overlays under Export, check what Claude will get, and click Start. To work with Claude yourself, choose Copy Finished Video for Claude and paste what it copies.
 5. To see what was exported, including a reel Claude made, right-click the take, or click its three dots, and open Exports. Click one to play it. Copy Caption is right under it.
 6. To save the finished video somewhere, open Save To in the same menu and pick a folder, or Other Folder... to add one.
+7. To get the camera, the screen or the mic on its own, choose Separate Tracks in the same menu, or under Export in the editor. Click Save on a track, or Save All, and pick a folder.
 
 Click the x on the Save to progress or result notification to hide it. Saving continues when its notice is dismissed.
 
@@ -43,8 +50,9 @@ Click the x on the Save to progress or result notification to hide it. Saving co
 
 | 2026-12-12 | A reel Claude made from a take sat in the project's exports folder, but the only way to it was Finder, and Claude had to work out where that folder was. Moving or trashing the take left it behind. | Exports in the take's menu, `list_takes` gives the take's video and exports folder, and any export moves and goes to the Trash with its take. In the menu, not on screen, so the window stays simple. |
 | 2026-12-13 | Exports had a menu inside a menu for each export, Copy Caption was two levels down, and Save to Media named nothing anyone knew. | Exports is one level, click to play, Copy Caption under its export. Save To keeps go-to folders, like Open Recent. |
+| 2026-12-23 | The camera, the screen and the mic were always recorded separately, but the only way to get one was a whole raw package, made for editing software. | Separate Tracks lists them, each with its own Save. The list is one value in `Interop` that does not know which room a take came from, so a guest can be one more track and a backup can read the same list. |
 | 2026-12-15 | Ariel exported a vertical take and got a "square" video that looked worse. It was a raw package, and the app said Exported, as for a finished video. Its edit files also never told the other program to fill the vertical frame. | The edit files fill the frame. The app, the menu and the README say a raw package is not the finished video. |
 
 ## Code
 
-`Exports` (reads the folder), `ExportsMenu`, `SaveLocations` and `SaveToMenu`, `ExportJob`, `TakeActions`, `FinishedPackage`, `ExportName`, `Timeline.leftOut`, `EditMedia.build`, and the `Interop` target.
+`TakeTracks` (what a take is made of), `TrackSaver`, `TrackSaving` and `TracksSheet`, `Exports` (reads the folder), `ExportsMenu`, `SaveLocations` and `SaveToMenu`, `ExportJob`, `TakeActions`, `FinishedPackage`, `ExportName`, `Timeline.leftOut`, `EditMedia.build`, and the `Interop` target.

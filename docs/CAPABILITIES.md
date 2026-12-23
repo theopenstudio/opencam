@@ -378,6 +378,7 @@ Record over and Insert stay in the editor and ask first. Continue Recording open
 | Use a camera's own file as the picture, lined up by sound | Right-click a take, Replace Picture | Tested with generated video, and the sound of one real take with nine pauses |
 | Record while the camera films on its own card, then attach its file | Camera menu, Camera records to its own card | Choosing the clip and the black picture tested, recording it in the app built |
 | Save the finished video into a go-to folder, or any folder, which joins the list | Right-click, Save To | The list of folders tested, the menu built |
+| List what a take is made of and save each part as it was recorded, or all of them | Right-click, Separate Tracks. Editor, Export, Separate Tracks | The list, exact copies, taken names, failed and cancelled saves, and Save All tested with made-up takes. The menus built, real takes not tried |
 | Ask before an export leaves out most of a take | Any export | Finding it tested, dialog built |
 | Copy a message for an agent that will edit the take, for the finished video or for the raw files | Export menu, under For an AI agent | Text tested, buttons built |
 | Run your own command on each take | Settings, After each take | Tested, switch built |
@@ -864,6 +865,11 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 
 - **Export**: Final video saves your edit. Raw package saves the camera files as you recorded them, for editing software: not cropped to your frame, and with no color. To post a video, choose Video for posting. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
 - **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Those files fill your frame, vertical or horizontal, like the app does. The videos themselves are whole and have no color, so opened on their own they look different from your edit. Zooms and blurs aren't in it. If the take has a frame expansion, it is in a room folder.
+- **Separate tracks**: Get the camera, the screen, the mic and the transcript of a take as files of their own.
+1. Right-click the take and choose Separate Tracks. In the editor, it's under Export.
+2. You see everything the take is made of, with its length and size.
+3. Click Save on one, or Save All for all of them in a new folder, and pick where.
+Each file is an exact copy of what was recorded, before any cuts. If you added to the take, its pieces are numbered files in a folder. Everyone together is the finished video, with your cuts. If a take has no sound file of its own, you get the sound that is inside the video. Nothing is replaced: a name that is taken gets a number.
 - **Most of it left out**: If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing.
 
 ### More
@@ -884,6 +890,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.21**: Save the camera, the screen, the mic and the transcript of any take as separate files. Right-click the take, or click Export, and choose Separate Tracks.
 - **Version 1.99.20**: Press F and the live picture fills your display, also while you record. Move the mouse to see the buttons, and press F or Esc to leave.
 - **Version 1.99.19**: Show yourself and your screen side by side. While you share a screen, click a small picture above the recording buttons, or press 1 to 9. Swap sides, or pick another layout after recording.
 - **Version 1.99.18**: Click your camera on Home and Record opens with your camera and shared screen showing. They no longer go blank when you go from Home to Record.
