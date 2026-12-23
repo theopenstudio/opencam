@@ -23,7 +23,7 @@ enum HelpCatalog {
     static let sections: [HelpSection] = [
         .init(title: "What you can do", group: "What you can do", note: "Everything the app does, by area. Click a row to read how.", entries: [
             .init(name: "Recording and fixing as you go", text: "Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.", go: "Scrap"),
-            .init(name: "Screen sharing", text: "Show a window or app while you talk, over you or under you. Switch any time, even while recording.", go: "Share your screen, step by step"),
+            .init(name: "Screen sharing", text: "Show a window or app while you talk, over you, under you or side by side. Switch any time, even while recording.", go: "Share your screen, step by step"),
             .init(name: "Import a video you filmed separately", text: "Bring in a video from another camera and line it up with the mic recorded here.", go: "Line up a video you filmed separately"),
             .init(name: "Editing: insert, record over, masking", text: "Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.", go: "Record over"),
             .init(name: "Notes", text: "Write on the picture for whoever edits the video next. A note is never in the exported picture.", go: "Add a note, step by step"),
@@ -128,18 +128,20 @@ enum HelpCatalog {
             .init(name: "Text size", keys: ["+", "-"], text: "Makes the script larger or smaller. The two letter buttons above the script do the same."),
             .init(name: "Follow Voice", keys: ["V"], text: "Follow Voice moves the script for you as you read it aloud. It listens on this Mac only, in English, also while you are paused or muted. It ignores the take playing back, so watching it never moves the script. It only moves forward, and it never changes the recording."),
         ]),
-        .init(title: "Screen sharing", group: "Recording", note: "Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.", entries: [
-            .init(name: "Share your screen, step by step", text: "1. Hover over the picture and click Add screen.\n2. Pick a window or app.\n3. Press 2 to show it over you, 3 to show you over it, or 1 for just you.\n4. Press R to record. You can switch any time while recording.\n5. Stop. You and your screen are saved as two videos.\nTo change when it shows, open the take and use the Screen row of the timeline."),
+        .init(title: "Screen sharing", group: "Recording", note: "Record your screen while you talk. There are nine layouts, and you can switch at any time, even while recording.", entries: [
+            .init(name: "Share your screen, step by step", text: "1. Hover over the picture and click Add screen.\n2. Pick a window or app.\n3. Click a layout in the row of small pictures above the recording buttons, or press its number.\n4. Press R to record. You can switch any time while recording.\n5. Stop. You and your screen are saved as two videos.\nTo change when it shows, open the take and use the Screen row of the timeline."),
             .init(name: "Add screen", text: "Hover over the picture and click Add screen to pick a screen, window or app. A window or app is best: a whole screen can show OpenCam too. The box takes the window's shape. The size it's recorded at is at the right."),
             .init(name: "Screen over me", keys: ["2"], text: "You fill the picture, and your screen floats over you in a rounded rectangle. In a vertical frame, Screen above me puts the whole screen across the top and the camera below it."),
             .init(name: "Me over screen", keys: ["3"], text: "Your screen sits behind you, and you float over it. In a vertical frame, Me above screen puts you on top and the screen below."),
             .init(name: "Just me", keys: ["1"], text: "Hides the screen. Press 2 or 3 to bring it back."),
-            .init(name: "Fill", text: "In a horizontal or camera-shaped frame with you over the screen, your screen covers the whole picture and its edges may be cut off. Off shows all of it."),
+            .init(name: "Layouts", keys: ["1 to 9"], text: "While you share a screen, each small picture above the recording buttons is a layout. Click one, or press its number. After the first three come Screen beside me, Side by side, Side by side with the screen wider, Round me in the corner, Me on the edge, and Only screen. A vertical frame has five. Your camera and screen are always saved whole, so you can pick another layout later."),
+            .init(name: "Swap sides", text: "In the Screen menu, or right-click the picture. Puts you on the other side when you and your screen share the picture."),
+            .init(name: "Fill", text: "Your screen covers its whole place and its edges may be cut off. Off shows all of it. It's there when you are over the screen or next to it."),
             .init(name: "Move it", text: "Drag the floating rectangle to move it, or a corner to resize it. In a vertical frame, drag the dividing edge to change the sizes, or drag either panel across it to swap them. Double-click a panel, drag the picture inside it to reframe, then click outside the panel to finish. Right-click and choose Reset Size to fit the screen again. Moves you make while recording are in the video."),
             .init(name: "Remove screen", text: "The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on."),
-            .init(name: "From another app", keys: ["Control Option 1", "2", "3"],
+            .init(name: "From another app", keys: ["Control Option 1", "to 9"],
                   text: "Switches while you're in the app you're showing. Control Option Space pauses."),
-            .init(name: "Change it later", text: "Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows, or right-click for the layout."),
+            .init(name: "Change it later", text: "Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows. Right-click a bar for the other layouts, only you, or only the screen. Right-click an empty part of the row to show your screen there."),
             .init(name: "What gets saved", text: "Two separate videos, you and your screen. Export puts them together."),
         ]),
         .init(title: "Cut", group: "Editing", note: "Open a take to edit it. Edits save themselves, and your recording is never changed.", entries: [
@@ -421,6 +423,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.99.19", text: "Show yourself and your screen side by side. While you share a screen, click a small picture above the recording buttons, or press 1 to 9. Swap sides, or pick another layout after recording.", go: "Layouts"),
             .init(name: "Version 1.99.18", text: "Click your camera on Home and Record opens with your camera and shared screen showing. They no longer go blank when you go from Home to Record.", go: "Home"),
             .init(name: "Version 1.99.17", text: "Edit, move or delete an idea from the three dots on it, on Home and in Ideas. Its files change with it, and a deleted idea can be put back.", go: "Edit or delete an idea"),
             .init(name: "Version 1.99.14", text: "Choose a camera before starting the preview. Camera and Mic status controls offer device selection, turning the camera off, and muting the microphone.", go: "Window status"),

@@ -282,9 +282,9 @@ package struct EditMedia {
         let colored = colors.contains { $0.grade != nil }
         let room = room(t)
         stretched = stretched.filter { r in r.fixes.contains { $0.ratio != nil } }
-        let zoomed = scenes.contains { $0.scene.isZoomed }
+        let zoomed = scenes.contains { $0.scene.isZoomed }, arranged = scenes.contains { $0.scene.arrangement != nil }
         let laid = videoOut == nil ? LaidLayers() : try layLayers(t, pieces: pieces, in: out, size: frameSize(t))
-        if let videoOut, !laid.draws.isEmpty || hasScreen || zoomed || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil {
+        if let videoOut, !laid.draws.isEmpty || hasScreen || zoomed || arranged || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
             v.renderSize = frameSize(t)
@@ -292,10 +292,10 @@ package struct EditMedia {
             let end = max(out.duration, Self.time(total))
             func instruction(_ range: CMTimeRange, passthrough: Bool = false, layers: [LayerDraw] = []) -> SceneInstruction {
                 SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces,
-                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers)
+                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers, flipped: t.flipped == true)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
-            let plain = !hasScreen && !zoomed && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity
+            let plain = !hasScreen && !zoomed && !arranged && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity
             if plain, !stretched.isEmpty || !laid.draws.isEmpty {
                 var parts = laid.draws.map { CMTimeRange(start: Self.time($0.start), end: Self.time($0.end)) }
                 for run in stretched {

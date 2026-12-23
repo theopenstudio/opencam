@@ -453,12 +453,9 @@ struct EditTimeline: View {
                     if let id = overNote { NoteMenu(edit: edit, id: id) }
                     switch over {
                     case let .screen(part)?, let .screenEnd(part, _)?:
-                        Button(edit.frame == .tall ? "Screen Above Me" : "Screen Over Me") { edit.setScreen(part, .overlay) }
-                        Button(edit.frame == .tall ? "Me Above Screen" : "Me Over Screen") { edit.setScreen(part, .background) }
-                        Button("Just Me") { edit.setScreen(part, .camera) }
+                        LayoutChoicesMenu(edit: edit, time: (part.range.start + part.range.end) / 2)
                     case let .screenRow(t)?:
-                        Button(edit.frame == .tall ? "Show Screen Above Me Here" : "Show Screen Over Me Here") { edit.showScreen(at: t, .overlay) }.disabled(!edit.canShowScreen(at: t))
-                        Button(edit.frame == .tall ? "Show Me Above Screen Here" : "Show Me Over Screen Here") { edit.showScreen(at: t, .background) }.disabled(!edit.canShowScreen(at: t))
+                        LayoutChoicesMenu(edit: edit, time: t)
                     case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
                     case let .edge(id, _)?: Button("Don't Cut") { edit.restore(id) }
                     default: Button(edit.hidesCuts ? "Show Cuts" : "Hide Cuts") { edit.toggleCuts() }
@@ -1007,11 +1004,10 @@ struct EditTimeline: View {
         }
         if edit.hasScreen {
             for part in edit.screenParts { for r in spans(part.range.start, part.range.end, screenTop, Self.blurRow - 2) {
-                c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(part.shown.scene.mode == .overlay ? .teal.opacity(0.8) : .indigo.opacity(0.8)))
+                c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color((part.shown.scene.arrangement != nil ? Color.blue : part.shown.scene.mode == .overlay ? .teal : .indigo).opacity(0.8)))
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
                 if seen.width > 100 {
-                    let stack = edit.frame == .tall && part.shown.scene.stack != nil
-                    let label = part.shown.scene.mode == .overlay ? (stack ? "Screen above me" : "Screen over me") : (stack ? "Me above screen" : "Me over screen")
+                    let label = part.shown.scene.label(tall: edit.frame == .tall)
                     c.draw(Text(label).font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
                 }
             } }

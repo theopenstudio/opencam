@@ -6,6 +6,14 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.19 (2026-12-23)
+
+- Record can show you and your screen side by side (ARI-1001). New layouts: Screen beside me, Side by side, Side by side with the screen wider, Round me in the corner, Me on the edge, and Only screen.
+- While a screen is shared, a row of small pictures of the layouts sits above the recording buttons. One click or its number key switches, also while recording, and Control Option with the number works from other apps. The Screen menu and the right-click menu have the same list.
+- Swap sides puts you on the other side. Fill now also works where the screen is next to you.
+- The Screen row in the editor has all of them, for any take with a screen, also one where you never switched while recording.
+- A layout from a newer version no longer stops a take from opening. It shows the closest older one.
+
 ## 1.99.18 (2026-12-23)
 
 - Going from Home to Record no longer leaves the camera and the shared screen blank. Since 1.99.6 Home took the picture back as it closed (ARI-999).

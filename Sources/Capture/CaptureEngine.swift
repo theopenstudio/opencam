@@ -28,6 +28,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private var standIn: StandIn?
     /// The camera for reference that sends nothing. The Mac's own does that when its lid is closed.
     private var quiet: String?  // main
+    private var wantsFrame: ((CVPixelBuffer) -> Void)?  // lock
     private var lastFrames = Date()  // main
     package var noReference: Bool { ownCard && quiet != nil }
     package private(set) var currentFiles: TakeFiles?
@@ -94,6 +95,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         get { lock.withLock { _tap } }
         set { lock.withLock { _tap = newValue } }
     }
+
+    /// The camera's next frame, once, in the background.
+    package func nextFrame(_ done: @escaping (CVPixelBuffer) -> Void) { lock.withLock { wantsFrame = done } }
 
     package var pictureTap: ((CGImage, Double) -> Void)? {
         get { lock.withLock { _pictures } }
@@ -858,6 +862,7 @@ extension CaptureEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCapture
             }
         }
         take?.appendVideo(sb)
+        if let done = lock.withLock({ defer { wantsFrame = nil }; return wantsFrame }), let pixels = CMSampleBufferGetImageBuffer(sb) { done(pixels) }
         if let take, let pixels = CMSampleBufferGetImageBuffer(sb), let tap = pictureTap,
            let t = take.map(CMSampleBufferGetPresentationTimeStamp(sb))?.seconds,
            t >= lastPicture + SmallPictures.every || t < lastPicture {

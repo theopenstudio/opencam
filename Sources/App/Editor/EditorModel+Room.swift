@@ -134,8 +134,8 @@ extension EditorModel {
         let at = head.recorded, tall = roomTall
         var blurs = timeline.hidden
         if !blursInRoom {
-            let frame = media.frameSize(timeline, room: false), here = sceneAtHead, shape = cameraShapeAtHead
-            var camera = here.scene.place(in: frame, camera: shape, screen: here.screen).camera
+            let frame = media.frameSize(timeline, room: false), shape = cameraShapeAtHead
+            var camera = cameraPlace(in: frame, camera: shape)
             if tall {
                 // The part kept, where it lies in the shown frame.
                 let keep = RoomCanvas.tallCrop(camera: shape, size: size)

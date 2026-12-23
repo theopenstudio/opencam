@@ -43,11 +43,14 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     let second: [(at: Double, end: Double)]
     /// Drawn over the finished picture, in this order.
     let layers: [LayerDraw]
+    /// The cameras' pictures are the other way around.
+    let flipped: Bool
 
     /// `scenes` in time order, in the edited video's time.
     init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
          blurs: [Blur] = [], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], room: RoomLook? = nil,
-         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil, layers: [LayerDraw] = []) {
+         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil, layers: [LayerDraw] = [], flipped: Bool = false) {
+        self.flipped = flipped
         self.layers = layers
         self.shapes = shapes
         self.room = room
@@ -108,9 +111,9 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             if let ratio = plan.shapeRatio(at: now), let c = camera { camera = Self.unstretched(c, to: ratio) }
             let cube = plan.cube(at: now)
             // Background, and camera 2, are drawn as without a room, at the frame's size.
-            let room = plan.room.flatMap { look in scene.mode == .background || (scene.stack != nil && size.height > size.width && scene.mode != .camera) || plan.secondCamera(at: now) ? nil : gradedRoom(look, cube) }
+            let room = plan.room.flatMap { look in !scene.takesRoom(tall: size.height > size.width) || plan.secondCamera(at: now) ? nil : gradedRoom(look, cube) }
             var picture = Self.frame(scene, size: size, camera: camera, screen: image(plan.screen), cube: cube, blurs: plan.blurs,
-                                     at: plan.blurs.isEmpty ? 0 : Timeline.recorded(now, plan.pieces), room: room)
+                                     at: plan.blurs.isEmpty ? 0 : Timeline.recorded(now, plan.pieces), room: room, flipped: plan.flipped)
             if !plan.layers.isEmpty { picture = LayerDraw.draw(plan.layers, on: picture, size: size, at: now) { request.sourceFrame(byTrackID: $0) } }
             context.render(picture, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: Self.space(of: request.sourceFrame(byTrackID: plan.camera)))
             request.finish(withComposedVideoFrame: out)
@@ -172,9 +175,10 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     /// One finished frame, from the upright camera. The camera is graded by `cube`, then the layout and the blurs are drawn.
     /// With `room` (not in Background), that is done at the camera's own size, as the take looks without a room: the inner picture.
     /// The inner picture, blurs and screen box included, then sits in the room's camera box, so a blur stays over what it hid. Without a camera frame the room shows alone.
-    static func frame(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?, cube: Data?, blurs: [Blur], at recorded: Double, room: GradedRoom?) -> CIImage {
+    static func frame(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?, cube: Data?, blurs: [Blur], at recorded: Double, room: GradedRoom?,
+                      flipped: Bool = false) -> CIImage {
         let camera = camera.map { c in cube.map { GradeTools.apply(cube: $0, to: c) } ?? c }
-        if let room, scene.mode != .background, !(scene.stack != nil && size.height > size.width && scene.mode != .camera) {
+        if let room, scene.takesRoom(tall: size.height > size.width) {
             let inner = camera.map { c in
                 var picture = draw(scene, size: c.extent.size, camera: c, screen: screen)
                 // A vertical expansion takes the middle of the picture, cut in from its sides; its blurs are fractions of that part.
@@ -185,7 +189,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             let alone = inner == nil ? room.look.empty.map { e in cube.map { GradeTools.apply(cube: $0, to: e) } ?? e } : nil
             return Self.room(alone ?? room.room, desk: room.desk, place: room.look.place, size: size, camera: inner, matte: room.look.matte)
         }
-        var picture = draw(scene, size: size, camera: camera, screen: screen)
+        var picture = draw(scene, size: size, camera: camera, screen: screen, flipped: flipped)
         if !blurs.isEmpty { picture = Blur.draw(blurs, at: recorded, on: picture, size: size) }
         return picture
     }
@@ -196,8 +200,9 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         return image.cropped(to: from).transformed(by: CGAffineTransform(translationX: -from.minX, y: -from.minY))
     }
 
-    static func draw(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?) -> CIImage {
+    static func draw(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?, flipped: Bool = false) -> CIImage {
         let whole = CGRect(origin: .zero, size: size)
+        if scene.arrangement != nil { return arranged(scene, size: size, [.me: camera, .screen(0): screen].compactMapValues { $0 }, flipped: flipped) }
         var out = CIImage(color: .black).cropped(to: whole)
         guard let camera else { return out }
         let place = scene.place(in: size, camera: camera.extent.size, screen: screen?.extent.size)
@@ -214,6 +219,26 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             out = fit(camera, place.camera, size: size, round: 0).composited(over: out)
         }
         return out.cropped(to: whole)
+    }
+
+    /// The cards of an arrangement, each in its place. A card without a picture now isn't there, and the rest share the frame.
+    private static func arranged(_ scene: SceneLayout, size: CGSize, _ pictures: [CardSource: CIImage], flipped: Bool) -> CIImage {
+        let whole = CGRect(origin: .zero, size: size), b = SceneLayout.backdrop
+        var out = CIImage(color: pictures.isEmpty ? .black : CIColor(red: b.0, green: b.1, blue: b.2, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) ?? .black).cropped(to: whole)
+        for p in scene.places(in: size, mirrored: flipped ? [.me, .camera2] : [], size: { pictures[$0]?.extent.size }) {
+            guard let image = pictures[p.source] else { continue }
+            let screen = p.source.isScreen
+            var one = fit(screen ? cropped(image, scene) : image, p.picture, size: size, round: 0, sharp: screen)
+            let box = CGRect(x: p.box.minX, y: size.height - p.box.maxY, width: p.box.width, height: p.box.height)
+            one = p.radius > 0 ? rounded(one, box, p.radius) : one.cropped(to: box)
+            out = one.composited(over: out)
+        }
+        return out.cropped(to: whole)
+    }
+
+    private static func rounded(_ image: CIImage, _ box: CGRect, _ radius: CGFloat) -> CIImage {
+        let mask = CIFilter(name: "CIRoundedRectangleGenerator", parameters: ["inputExtent": CIVector(cgRect: box), "inputRadius": radius, "inputColor": CIColor.white])!.outputImage!
+        return image.applyingFilter("CISourceInCompositing", parameters: [kCIInputBackgroundImageKey: mask])
     }
 
     /// The part of the screen the layout keeps.
@@ -238,12 +263,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         } else {
             one = image.transformed(by: CGAffineTransform(scaleX: kx, y: ky).concatenating(CGAffineTransform(translationX: target.minX, y: target.minY)))
         }
-        if round > 0 {
-            let mask = CIFilter(name: "CIRoundedRectangleGenerator", parameters: [
-                "inputExtent": CIVector(cgRect: target), "inputRadius": round, "inputColor": CIColor.white,
-            ])!.outputImage!
-            one = one.applyingFilter("CISourceInCompositing", parameters: [kCIInputBackgroundImageKey: mask])
-        }
+        if round > 0 { one = rounded(one, target, round) }
         return one
     }
 
