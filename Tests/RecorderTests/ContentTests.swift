@@ -275,6 +275,43 @@ import XCTest
         try await until("Then the other one opens") { c.draft?.idea.id == other.id }
     }
 
+    /// What was typed goes along, the next idea opens, and it can be put back.
+    func testDeletingTheOpenIdea() async throws {
+        _ = NSApplication.shared
+        let was = IdeaStore.toTrash, bin = root.appendingPathComponent("bin")
+        defer { IdeaStore.toTrash = was }
+        try fm.createDirectory(at: bin, withIntermediateDirectories: true)
+        IdeaStore.toTrash = { let to = bin.appendingPathComponent($0.lastPathComponent); try FileManager.default.moveItem(at: $0, to: to); return to }
+        let (store, i) = try idea(), other = try store.add(title: "Two", thought: "b"), c = ContentModel(defaults: defaults)
+        await c.read()
+        c.open = i.id
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: IdeasView(content: c, library: TakeLibrary(root: root.appendingPathComponent("takes")), actions: .init()).frame(width: 1100, height: 700))
+        defer { window.close() }
+        try await until("It opens") { c.draft?.idea.id == i.id }
+        // Words that can't be saved: it stays.
+        let draft = try XCTUnwrap(c.draft)
+        _ = try store.update(i.id, .init(thought: "theirs", seen: i.version))
+        draft.thought = "mine"
+        let no = await c.trash(i)
+        XCTAssertNil(no)
+        XCTAssertNotNil(c.problem)
+        XCTAssertTrue(fm.fileExists(atPath: i.file.path))
+        await draft.settle(keepMine: true)
+        draft.thought = "Typed last."
+        let gone = await c.trash(draft.idea), went = try XCTUnwrap(gone)
+        XCTAssertNil(c.problem)
+        XCTAssertFalse(fm.fileExists(atPath: i.file.path))
+        XCTAssertTrue(try String(contentsOf: went.to, encoding: .utf8).contains("Typed last."))
+        try await until("The other one opens") { c.draft?.idea.id == other.id }
+        XCTAssertEqual(c.ideas.map(\.id), [other.id])
+        try TakeLibrary.putBack([went])
+        await c.read()
+        XCTAssertEqual(Set(c.ideas.map(\.id)), [i.id, other.id])
+        XCTAssertFalse(window.isVisible)
+    }
+
     func testTakesAreLinked() async throws {
         let (store, i) = try idea("My title", thought: "Say this.")
         let c = ContentModel(defaults: defaults)

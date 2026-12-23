@@ -34,7 +34,8 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 - An idea keeps a take's own name, not its project, so the link stays when the take moves.
 - Links open only if they are web pages.
 - Skills and Styles only read. Edit and Open open the file in the person's own editor. A skill shows lessons only if its file has a lessons part, else when it was last changed. Last jobs lists only jobs that really ran.
-- The app never deletes an idea.
+- The person can delete an idea, from the three dots or a right-click on Home and in Ideas, or on its page. It goes to the macOS Trash whole, its file or its folder with everything in it, with Put it back. Unsaved words are saved first, and if they can't be, nothing is deleted. The takes, clips and videos it points at stay. Claude and other programs can never delete one.
+- A new title changes the words in the file. The file or folder keeps its name: Footage's clips say which idea they belong to by it.
 
 ## How to
 
@@ -44,6 +45,8 @@ Open a Home answer in Jobs to review its tools or leave feedback. The question a
 2. Click New idea and give it a title. Write the thought.
 3. Click Write a script, or write it yourself.
 4. Click Record it.
+
+To edit, move or delete an idea, click the three dots on it, or right-click it, on Home or in Ideas. Put it back undoes a delete.
 
 Home shows available camera choices while the preview is off. Click one, and Record opens with your picture. While the camera is on, Home shows it too. Hover over it to choose Camera, Mic, Picture, screen or frame and speak to check the live level. Click the power icon to rest the camera and mic, or Record to open the recorder.
 
@@ -58,6 +61,7 @@ Click the x on a notification about unavailable folders or jobs to hide it. Open
 | Date | What was wrong or missing | What changed |
 |---|---|---|
 | 2026-12-23 | Clicking a camera on Home turned it on and stayed there, so recording took another click. | Choosing a camera or Both opens Record. |
+| 2026-12-23 | Ideas could only be edited by finding out that a click opens them, and could not be deleted in the app at all. | Three dots on every idea, with Edit, Move to, Show in Finder and Delete. No question first: it goes to the Trash and can be put back. |
 | 2026-12-17 | Home and Record had different camera controls. | Both use the same preview frame with the single hover controls and automatic preview wake. |
 | 2026-12-18 | Home turned on the camera on arrival. | It shows camera choices and waits for a selection, with Both and Don't use camera. |
 | 2026-12-18 | The blank Home preview could only offer a manual reconnect. | It retries the camera automatically and offers the detected camera choices directly. |

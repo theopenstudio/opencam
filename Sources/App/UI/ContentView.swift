@@ -298,7 +298,7 @@ private struct Notices: View {
                     if trashed.elsewhere {
                         Button("Move back") { model.putBack() }.focusable(false).howTo("Move to a project", "Moves it back to where it was.")
                     } else {
-                        Button("Put it back") { model.putBack() }.focusable(false).howTo("Trash a take", "Takes it out of the Trash again.")
+                        Button("Put it back") { model.putBack() }.focusable(false).howTo(trashed.help, "Takes it out of the Trash again.")
                     }
                 }
             }

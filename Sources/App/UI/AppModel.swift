@@ -420,6 +420,8 @@ final class AppModel: ObservableObject {
         var receipt: String?
         /// Moved to another project, and not to the Trash.
         var elsewhere = false
+        /// The How to entry about it.
+        var help = "Trash a take"
     }
 
     /// Takes that are selected in the list, to do something with all of them.
@@ -1301,6 +1303,7 @@ final class AppModel: ObservableObject {
         }
         pickNone()
         library.reload()
+        Task { await content.read() }
         if footageRoom.shown != nil { footageRoom.reload() }
     }
 

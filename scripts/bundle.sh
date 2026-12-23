@@ -4,8 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 swift build -c release
-APP="dist/OpenCam.app"
-rm -rf "$APP"
+# Put together out of sight, so there is never a second OpenCam to open by mistake.
+BUILD=$(mktemp -d)
+trap 'rm -rf "$BUILD"' EXIT
+APP="$BUILD/OpenCam.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Recorder .build/release/opencam-mcp "$APP/Contents/MacOS/"
 cp scripts/Info.plist "$APP/Contents/Info.plist"
@@ -16,7 +18,7 @@ cp -R Resources/Room "$APP/Contents/Resources/Room"
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 codesign --force --deep -s "${SIGN_IDENTITY:--}" "$APP"
 if pgrep -f "$HOME/Applications/(OpenCam|Free the Cam|Recorder).app/Contents/MacOS/Recorder" >/dev/null; then
-  echo "OpenCam is open. Quit it first, then run this again. (Built in $APP)" >&2
+  echo "OpenCam is open. Quit it first, then run this again." >&2
   exit 1
 fi
 DEST="${INSTALL_DIR:-$HOME/Applications}/OpenCam.app"

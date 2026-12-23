@@ -319,6 +319,35 @@ final class IdeaTests: XCTestCase {
         XCTAssertEqual(try store.get("file:published/renamed").title, "A2")
     }
 
+    // MARK: Deleting
+
+    /// Into a folder that stands in for the Trash.
+    func testDeletingTakesTheWholeIdeaAndNothingElse() throws {
+        let was = IdeaStore.toTrash, bin = at("bin")
+        defer { IdeaStore.toTrash = was }
+        try fm.createDirectory(at: bin, withIntermediateDirectories: true)
+        IdeaStore.toTrash = { let to = bin.appendingPathComponent($0.lastPathComponent); try FileManager.default.moveItem(at: $0, to: to); return to }
+        try put("new/card/index.md", "---\ntype: idea\ntitle: A\n---\nx\n")
+        try put("new/card/notes.md", "n")
+        try put("new/loose.md", "y\n")
+        try put("doing/card/index.md", "other")
+        let went = try store.trash("file:idea/card")
+        XCTAssertEqual(went.from.lastPathComponent, "card")
+        XCTAssertFalse(fm.fileExists(atPath: at("new/card").path))
+        XCTAssertEqual(try bytes("bin/card/notes.md"), "n")
+        XCTAssertEqual(try bytes("doing/card/index.md"), "other")
+        // Back as it was, byte for byte.
+        try fm.moveItem(at: try XCTUnwrap(went.to), to: went.from)
+        XCTAssertEqual(try bytes("new/card/index.md"), "---\ntype: idea\ntitle: A\n---\nx\n")
+        _ = try store.trash(try store.update("file:idea/loose.md", .init()).id)
+        XCTAssertEqual(try store.list().ideas.map(\.title).sorted(), ["A", "card"])
+        trouble(.none("file:idea/loose.md")) { try store.trash("file:idea/loose.md") }
+        // It couldn't go: it is still there.
+        IdeaStore.toTrash = { _ in throw Idea.Trouble.readOnly }
+        XCTAssertThrowsError(try store.trash("file:idea/card"))
+        XCTAssertEqual(try bytes("new/card/notes.md"), "n")
+    }
+
     func testAnIDOfTheirOwnIsLeftAlone() throws {
         try put("new/a.md", "---\nid: 42\nclips: [theirs]\n---\nx\n")
         let a = try store.update("file:idea/a.md", .init(add: [.clips: ["c"]]))

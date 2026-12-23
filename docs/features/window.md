@@ -41,6 +41,7 @@ Click the x at the right of a notification banner to put it away. Its other butt
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-23 | Two OpenCams were open: one from Applications, one the build left in `dist`. macOS sees two copies in two places as two apps. Ariel: "You should never be able to open 2 of them." | A second one brings the open one to the front and ends. The build leaves no copy behind. |
 | 2026-12-18 | Recording readiness hid the individual camera and mic states. | Separate camera and microphone symbols show availability and let the person select devices, turn off the preview, or mute. |
 | 2026-12-18 | Symbols alone were unclear and included unrelated external disks. | Visible labels, one AI control and one registered storage count replaced the ambiguous symbols. |
 | 2026-12-18 | Native tooltips took too long and several integration icons repeated the same destination. | An immediate high-contrast label appears below each icon. Footage and Claude integrations share the link icon. |
