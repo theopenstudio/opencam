@@ -156,6 +156,9 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | What | How | Status |
 |---|---|---|
 | Pick a screen, window or app to record while you talk | Add screen | Saving tested, picking and capturing built |
+| Fill the display with the live picture, idle, recording or paused, with all of what is recorded in view | `F`, or the arrows on the picture's bar | Layout, keys and the unchanged recording state tested with made-up pictures. macOS full screen and a live camera not tried |
+| In full screen, show the buttons when the mouse moves and hide them 3 seconds after it stops, never under the mouse or with a menu or Picture open | Move the mouse | Tested. VoiceOver built, not tried |
+| Leave full screen, back to how the window was | `F`, `Esc`, the green button, the menu bar, or going to another room | Logic tested. The real green button and menu bar not tried |
 | Just you, screen over you, or you over the screen, switched while recording | `1`, `2`, `3` | Playback and export tested with generated video, keys built |
 | Show you and the screen side by side, half and half or the screen wider, you in a circle or over the screen's edge, or only the screen | The row of pictures above the recording buttons, `4` to `9` | Places, switching during a take, undo and export tested with generated video. Row and live picture looked at in pictures. Not tried with a live camera and screen, keys built |
 | Put yourself on the other side | Swap sides, in the Screen menu or right-click | Tested, menus built |
@@ -447,6 +450,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Camera look**: In Picture, when your camera can do it. Wider view turns on Center Stage, which uses an iPhone's wide lens and keeps you in the picture. It is also in Control Center. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app change a camera's zoom or focus, so zoom is done on the picture.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. OpenCam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor. In the editor, Frame: expanded widens your frame with a bigger scene made by AI.
+- **Full screen** (`F`): The live picture fills your display, before or while you record. Press F, or hover over the picture and click the arrows at the right. Move the mouse to see the buttons. They go again after 3 seconds, and none of it is in your video. While you record, a small mark and the time stay. A script beside the picture stays beside it. Press F or Esc to leave.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **Levels**: The Audio bar under the picture is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
 - **No picture**: OpenCam automatically retries an available camera that stops sending while the preview is visible and idle. If no camera is available, the picture says so. Select one of the available registered cameras to switch to it. Open Camera settings to register another camera. If necessary, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
@@ -880,6 +884,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.20**: Press F and the live picture fills your display, also while you record. Move the mouse to see the buttons, and press F or Esc to leave.
 - **Version 1.99.19**: Show yourself and your screen side by side. While you share a screen, click a small picture above the recording buttons, or press 1 to 9. Swap sides, or pick another layout after recording.
 - **Version 1.99.18**: Click your camera on Home and Record opens with your camera and shared screen showing. They no longer go blank when you go from Home to Record.
 - **Version 1.99.17**: Edit, move or delete an idea from the three dots on it, on Home and in Ideas. Its files change with it, and a deleted idea can be put back.

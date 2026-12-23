@@ -6,6 +6,13 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.20 (2026-12-23)
+
+- Full screen for the live picture (ARI-1002). Press F, or click the arrows at the right of the picture's bar, and it fills the display, before, during or while pausing a recording. All of what is recorded shows, with black around it if the shapes differ.
+- The recording buttons, the layouts, the name and the time lie over the picture when you move the mouse, and go after 3 seconds. They stay under the mouse, while a menu or Picture is open, and with VoiceOver. While you record, a small mark and the time always show. None of it is in the video.
+- A script beside the picture keeps its own column, so it never covers what is recorded.
+- F or Esc leaves, and so do the green button and the menu bar. A window that was already in macOS full screen stays in it. Going in or out never touches the recording.
+
 ## 1.99.19 (2026-12-23)
 
 - Record can show you and your screen side by side (ARI-1001). New layouts: Screen beside me, Side by side, Side by side with the screen wider, Round me in the corner, Me on the edge, and Only screen.

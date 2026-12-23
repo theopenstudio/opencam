@@ -282,6 +282,7 @@ final class SceneModel: ObservableObject {
 /// On the shared screen, in the preview.
 struct RemoveScreenButton: View {
     @ObservedObject var scene: SceneModel
+    @ObservedObject var full: FullPicture
 
     var body: some View {
         if let at = scene.corner {
@@ -291,6 +292,7 @@ struct RemoveScreenButton: View {
             .buttonStyle(.plain).focusable(false)
             .accessibilityLabel("Remove screen")
             .howTo("Remove screen")
+            .opacity(full.on && !full.shown ? 0 : 1).allowsHitTesting(!full.on || full.shown)
             .position(at)
         }
     }
