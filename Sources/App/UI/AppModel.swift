@@ -473,6 +473,7 @@ final class AppModel: ObservableObject {
         scene.onProblem = { [weak self] in self?.problem = $0 }
         scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
         scene.willChange = { [weak self] in self?.sceneWillChange($0) }
+        scene.onArranged = { [weak self] in self?.findFace() }
         scene.onPauseKey = { [weak self] in self?.togglePause() }
         handoff.onStatus = { [weak self] id, status in self?.handoffChanged(id, status) }
         lister.onStatus = { [weak self] _, status in self?.listingChanged(status) }
@@ -729,6 +730,17 @@ final class AppModel: ObservableObject {
         formats = engine.formats
         if format != engine.activeFormat { lastFrame = Date() }
         format = engine.activeFormat
+    }
+
+    /// Where your face is in the camera's picture now, so a layout that cuts its sides off keeps it.
+    private func findFace() {
+        (engine as? CaptureEngine)?.nextFrame { [weak self] pixels in
+            nonisolated(unsafe) let frame = pixels
+            DispatchQueue.global(qos: .userInitiated).async {
+                guard let face = Faces.find(frame) else { return }
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.scene.knows(face, in: .me) } }
+            }
+        }
     }
 
     /// Zoom is kept for each camera, like Mirror.
@@ -2666,7 +2678,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func act(_ event: NSEvent) -> Bool {
+    func act(_ event: NSEvent) -> Bool {
         if event.keyCode == 53, showHelp {
             if helpSearch.query.isEmpty { showHelp = false } else { helpSearch.query = "" }
             return true
@@ -2765,6 +2777,10 @@ final class AppModel: ObservableObject {
         case "1": action = { self.scene.set(.camera) }
         case "2": action = { self.scene.set(.overlay) }
         case "3": action = { self.scene.set(.background) }
+        case "4", "5", "6", "7", "8", "9":
+            // The rest of the row of layouts. Nothing without a screen, or past the end of the row.
+            guard let n = Int(key), scene.choices.count >= n else { return false }
+            action = { self.scene.quick(n) }
         case "x": action = scrap
         case "i": action = markIn
         case "o": action = markOut

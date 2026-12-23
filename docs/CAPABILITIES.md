@@ -157,11 +157,13 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 |---|---|---|
 | Pick a screen, window or app to record while you talk | Add screen | Saving tested, picking and capturing built |
 | Just you, screen over you, or you over the screen, switched while recording | `1`, `2`, `3` | Playback and export tested with generated video, keys built |
+| Show you and the screen side by side, half and half or the screen wider, you in a circle or over the screen's edge, or only the screen | The row of pictures above the recording buttons, `4` to `9` | Places, switching during a take, undo and export tested with generated video. Row and live picture looked at in pictures. Not tried with a live camera and screen, keys built |
+| Put yourself on the other side | Swap sides, in the Screen menu or right-click | Tested, menus built |
 | The screen's box takes the window's own shape, also when you resize it | Add screen | Shape tested, live windows not |
-| Let the screen cover the whole picture behind you | Fill | Tested |
+| Let the screen cover the whole picture behind you, or its place next to you | Fill | Tested |
 | Record every screen at its own size, also after switching or resizing a window | Automatic | Files and export tested, not with a live screen |
 | Remove the screen, or right-click it for more | The X on it | Built |
-| Change when and how the screen shows, after recording | Screen row in the editor | Changes and export tested, dragging built |
+| Change when and how the screen shows, after recording, with every layout, also when it never showed | Screen row in the editor | Changes and export tested, dragging built |
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
 | Vertical screen sharing fills the frame with two panels, screen above or below the camera | Screen above me, Me above screen | Placement and compositing tested with generated images, live dragging built |
 | Resize the vertical panels, swap them and reframe their contents | Drag the divider, drag either panel, or double-click a panel and drag its picture | Placement and compositing tested, live dragging built |
@@ -386,7 +388,7 @@ The same words as the How to card in the app.
 Everything the app does, by area. Click a row to read how.
 
 - **Recording and fixing as you go**: Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.
-- **Screen sharing**: Show a window or app while you talk, over you or under you. Switch any time, even while recording.
+- **Screen sharing**: Show a window or app while you talk, over you, under you or side by side. Switch any time, even while recording.
 - **Import a video you filmed separately**: Bring in a video from another camera and line it up with the mic recorded here.
 - **Editing: insert, record over, masking**: Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.
 - **Notes**: Write on the picture for whoever edits the video next. A note is never in the exported picture.
@@ -496,11 +498,11 @@ Read from a script while you record. You can fix the words as you go.
 
 #### Screen sharing
 
-Record your screen while you talk. There are two ways to show it, and you can switch at any time, even while recording.
+Record your screen while you talk. There are nine layouts, and you can switch at any time, even while recording.
 
 - **Share your screen, step by step**: 1. Hover over the picture and click Add screen.
 2. Pick a window or app.
-3. Press 2 to show it over you, 3 to show you over it, or 1 for just you.
+3. Click a layout in the row of small pictures above the recording buttons, or press its number.
 4. Press R to record. You can switch any time while recording.
 5. Stop. You and your screen are saved as two videos.
 To change when it shows, open the take and use the Screen row of the timeline.
@@ -508,11 +510,13 @@ To change when it shows, open the take and use the Screen row of the timeline.
 - **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle. In a vertical frame, Screen above me puts the whole screen across the top and the camera below it.
 - **Me over screen** (`3`): Your screen sits behind you, and you float over it. In a vertical frame, Me above screen puts you on top and the screen below.
 - **Just me** (`1`): Hides the screen. Press 2 or 3 to bring it back.
-- **Fill**: In a horizontal or camera-shaped frame with you over the screen, your screen covers the whole picture and its edges may be cut off. Off shows all of it.
+- **Layouts** (`1 to 9`): While you share a screen, each small picture above the recording buttons is a layout. Click one, or press its number. After the first three come Screen beside me, Side by side, Side by side with the screen wider, Round me in the corner, Me on the edge, and Only screen. A vertical frame has five. Your camera and screen are always saved whole, so you can pick another layout later.
+- **Swap sides**: In the Screen menu, or right-click the picture. Puts you on the other side when you and your screen share the picture.
+- **Fill**: Your screen covers its whole place and its edges may be cut off. Off shows all of it. It's there when you are over the screen or next to it.
 - **Move it**: Drag the floating rectangle to move it, or a corner to resize it. In a vertical frame, drag the dividing edge to change the sizes, or drag either panel across it to swap them. Double-click a panel, drag the picture inside it to reframe, then click outside the panel to finish. Right-click and choose Reset Size to fit the screen again. Moves you make while recording are in the video.
 - **Remove screen**: The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on.
-- **From another app** (`Control Option 1`, `2`, `3`): Switches while you're in the app you're showing. Control Option Space pauses.
-- **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows, or right-click for the layout.
+- **From another app** (`Control Option 1`, `to 9`): Switches while you're in the app you're showing. Control Option Space pauses.
+- **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows. Right-click a bar for the other layouts, only you, or only the screen. Right-click an empty part of the row to show your screen there.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
 
 ### Editing
@@ -876,6 +880,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.19**: Show yourself and your screen side by side. While you share a screen, click a small picture above the recording buttons, or press 1 to 9. Swap sides, or pick another layout after recording.
 - **Version 1.99.18**: Click your camera on Home and Record opens with your camera and shared screen showing. They no longer go blank when you go from Home to Record.
 - **Version 1.99.17**: Edit, move or delete an idea from the three dots on it, on Home and in Ideas. Its files change with it, and a deleted idea can be put back.
 - **Version 1.99.14**: Choose a camera before starting the preview. Camera and Mic status controls offer device selection, turning the camera off, and muting the microphone.

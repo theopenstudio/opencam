@@ -396,22 +396,22 @@ private struct JobBar: View {
 struct ControlBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    @ObservedObject var scene: SceneModel
     @Environment(\.fit) private var fit
+
+    init(model: AppModel, prompter: PrompterModel) {
+        self.model = model
+        self.prompter = prompter
+        scene = model.scene
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.over != nil {
-                small(model.over?.kind == .more && !model.isTaking ? "Go to Cut" : "Cancel", "Esc", model.over?.kind == .more && !model.isTaking ? "scissors" : "xmark",
-                      help: model.over?.kind == .more ? "Continue recording" : "Record over") { model.cancelOver() }.disabled(model.placing || model.state == .finishing)
-            } else if model.canRecoverTake {
-                HStack(spacing: 8) {
-                    small("Go to Cut", "", "scissors", help: "If something goes wrong") { model.recoverTake(continueRecording: false) }
-                    small("New Recording", "", "record.circle", help: "Record") { model.recordNew() }
-                }
-            } else if model.isTaking {
-                HStack(spacing: 8) {
-                    small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
-                    small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
+            if scene.screenSize == nil { extras } else {
+                // On one line with the small buttons, so the picture keeps its size when recording starts.
+                HStack(spacing: 12) {
+                    extras.fixedSize()
+                    LiveLayoutRow(scene: scene).frame(maxWidth: .infinity)
                 }
             }
             HStack(spacing: 20 * fit * fit) {
@@ -422,6 +422,23 @@ struct ControlBar: View {
         }
         .padding(12)
         .glass()
+    }
+
+    @ViewBuilder private var extras: some View {
+        if model.over != nil {
+            small(model.over?.kind == .more && !model.isTaking ? "Go to Cut" : "Cancel", "Esc", model.over?.kind == .more && !model.isTaking ? "scissors" : "xmark",
+                  help: model.over?.kind == .more ? "Continue recording" : "Record over") { model.cancelOver() }.disabled(model.placing || model.state == .finishing)
+        } else if model.canRecoverTake {
+            HStack(spacing: 8) {
+                small("Go to Cut", "", "scissors", help: "If something goes wrong") { model.recoverTake(continueRecording: false) }
+                small("New Recording", "", "record.circle", help: "Record") { model.recordNew() }
+            }
+        } else if model.isTaking {
+            HStack(spacing: 8) {
+                small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
+                small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
+            }
+        }
     }
 
     private func small(_ title: String, _ key: String, _ icon: String, help: String, action: @escaping () -> Void) -> some View {

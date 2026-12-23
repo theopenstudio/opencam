@@ -40,7 +40,7 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 - **Go back and fix it.** Pause, play it back, record over a part, then carry on. If a take ends early, Continue Recording lets you reconnect and append to it, or Go to Cut opens it for editing.
 - **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
-- **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record. In vertical video, stack the screen above or below you, resize the panels, and reframe either picture.
+- **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record, with one click on a small picture of each layout: side by side, one over the other, you in a small circle, only you or only the screen. Change your mind after recording. In vertical video, stack the screen above or below you, resize the panels, and reframe either picture.
 - **Two cameras.** Record both at once and choose later which one shows.
 - **Dismiss notifications.** Click the x on any notification banner. The 4K reminder stays dismissed for the current camera and picture size.
 - **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit.
@@ -126,7 +126,7 @@ You can do all of it without the mouse. In the app, click How to for what every 
 | `Cmd+R` | Restart: throw this try away and go again |
 | `Cmd+Delete` | Cancel: stop and don't keep it |
 | `E` | Go back and edit, right now |
-| `1`, `2`, `3` | Just you, your screen over you, or you over your screen. Add or remove a screen at any time, even while recording |
+| `1` to `9` | While you share a screen, the layouts in the row above the buttons: just you, your screen over you, you over your screen, side by side and more. Add or remove a screen at any time, even while recording |
 | `M` | Mute the mic |
 | `X` | Scrap: mark the sentence you just flubbed (again and again for the ones before) |
 | `I`, `O` | Mark a longer bad part, start and end |

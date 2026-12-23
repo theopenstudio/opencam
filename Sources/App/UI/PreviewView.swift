@@ -130,46 +130,56 @@ final class PreviewNSView: NSView {
         let k = min(bounds.width / shape.width, bounds.height / shape.height)
         let size = CGSize(width: shape.width * k, height: shape.height * k)
         shown = CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
-        let place = scene.place(in: size, camera: camera, screen: model.scene.screenSize)
+        let arranged = scene.arrangement != nil, mirrored = model.isMirrored(model.cameraID), screenSize = model.scene.screenSize
+        let place = scene.place(in: size, camera: camera, screen: screenSize)
+        // The same sums as the finished video's. Empty when the layout isn't an arrangement.
+        let cards = arranged ? scene.places(in: size, mirrored: mirrored ? [.me] : []) { $0 == .me ? camera : $0.isScreen ? screenSize : nil } : []
+        let me = cards.first { $0.source == .me }, shared = cards.first { $0.source.isScreen }
         // Layers count from the bottom left.
         func flipped(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: size.height - r.maxY, width: r.width, height: r.height) }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         frameLayer.frame = shown
+        let b = SceneLayout.backdrop
+        frameLayer.backgroundColor = arranged ? CGColor(srgbRed: b.0, green: b.1, blue: b.2, alpha: 1) : nil
         let playing = Self.showsPlayback(paused: model.pausedHere, loaded: model.playbackLoaded, playhead: clock.bar.playhead != nil)
-        let cameraPanel = place.cameraClip ?? CGRect(origin: .zero, size: size)
+        let cameraPanel = me?.box ?? place.cameraClip ?? CGRect(origin: .zero, size: size)
         cameraClip.frame = flipped(cameraPanel)
-        let cameraRect = flipped(place.camera).offsetBy(dx: -cameraClip.frame.minX, dy: -cameraClip.frame.minY)
+        let cameraRect = flipped(me?.picture ?? place.camera).offsetBy(dx: -cameraClip.frame.minX, dy: -cameraClip.frame.minY)
         for layer in [preview, played] as [CALayer] {
             layer.transform = CATransform3DIdentity
             layer.frame = cameraRect
-            if model.isMirrored(model.cameraID) { layer.transform = CATransform3DMakeScale(-1, 1, 1) }
+            if mirrored { layer.transform = CATransform3DMakeScale(-1, 1, 1) }
         }
         preview.isHidden = playing
         played.isHidden = !playing
-        clip.isHidden = place.screen == nil
-        if let r = place.screen, let whole = model.scene.screenSize {
-            clip.frame = flipped(place.screenClip ?? r)
+        let screenPicture = arranged ? shared?.picture : place.screen, screenBox = arranged ? shared?.box : place.screenClip ?? place.screen
+        cameraClip.isHidden = arranged && me == nil
+        clip.isHidden = screenPicture == nil
+        if let r = screenPicture, let whole = screenSize {
+            clip.frame = flipped(screenBox ?? r)
             let image = flipped(r).offsetBy(dx: -clip.frame.minX, dy: -clip.frame.minY)
             let part = scene.visible(whole), k = r.width / part.width
             screen.frame = CGRect(x: image.minX - part.minX * k, y: image.minY + (part.maxY - whole.height) * k, width: whole.width * k, height: whole.height * k)
         }
-        preview.cornerRadius = scene.mode == .background ? place.radius : 0
+        // An arrangement cuts the camera to its place, so the place has the round corners, not the picture.
+        cameraClip.cornerRadius = me?.radius ?? 0
+        preview.cornerRadius = !arranged && scene.mode == .background ? place.radius : 0
         played.cornerRadius = preview.cornerRadius
-        clip.cornerRadius = scene.mode == .overlay ? place.radius : 0
+        clip.cornerRadius = shared?.radius ?? (scene.mode == .overlay ? place.radius : 0)
         // All of the camera, even if its size is not known yet.
-        preview.videoGravity = model.scene.frame == .native && scene.mode == .camera ? .resizeAspect : .resizeAspectFill
+        preview.videoGravity = model.scene.frame == .native && scene.isJustMe ? .resizeAspect : .resizeAspectFill
         played.videoGravity = preview.videoGravity
-        cameraClip.zPosition = scene.mode == .background ? 2 : 0
+        cameraClip.zPosition = (arranged ? cards.last?.source == .me : scene.mode == .background) ? 2 : 0
         clip.zPosition = 1
-        stackedPlace = place.screenClip == nil ? nil : place
+        stackedPlace = arranged || place.screenClip == nil ? nil : place
         if stackedPlace == nil { reframing = nil; stackGrab = nil }
         let selected = reframing.flatMap { $0 ? place.screenClip : place.cameraClip }
         reframeBorder.isHidden = selected == nil
         if let selected { reframeBorder.frame = flipped(selected).insetBy(dx: 1, dy: 1) }
         CATransaction.commit()
-        front = place.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
-        screenArea = (place.screenClip ?? place.screen).map { $0.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown) }
+        front = arranged ? nil : place.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
+        screenArea = screenBox.map { $0.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown) }
         let corner = screenArea.map { CGPoint(x: $0.maxX - 18, y: $0.minY + 18) }
         let picture = shown
         if picture != model.scene.picture { DispatchQueue.main.async { [model] in if model.scene.picture != picture { model.scene.picture = picture } } }
@@ -282,8 +292,11 @@ final class PreviewNSView: NSView {
         }
     }
 
-    override func menu(for event: NSEvent) -> NSMenu? {
-        guard let screenArea, screenArea.contains(point(event)) || (stackedPlace != nil && shown.contains(point(event))) else { return nil }
+    override func menu(for event: NSEvent) -> NSMenu? { menu(at: point(event)) }
+
+    /// nil: nothing to lay out there. Where the two share the picture, all of it has the menu.
+    func menu(at p: CGPoint) -> NSMenu? {
+        guard let screenArea, screenArea.contains(p) || ((stackedPlace != nil || model.scene.arrangement != nil) && shown.contains(p)) else { return nil }
         let scene = model.scene, menu = NSMenu()
         menu.autoenablesItems = false
         func add(_ title: String, on: Bool = false, _ action: @escaping () -> Void) {
@@ -294,19 +307,18 @@ final class PreviewNSView: NSView {
         add("Change Screen...") { scene.chooseScreen() }
         add("Remove Screen") { scene.screen.stop() }
         menu.addItem(.separator())
-        add("Just Me") { scene.set(.camera) }
-        add(scene.stacked ? "Screen Above Me" : "Screen Over Me", on: scene.mode == .overlay) { scene.set(.overlay) }
-        add(scene.stacked ? "Me Above Screen" : "Me Over Screen", on: scene.mode == .background) { scene.set(.background) }
+        for choice in scene.choices { add(choice.menuTitle, on: choice.on) { scene.use(choice.scene) } }
         menu.addItem(.separator())
+        if scene.canSwap { add("Swap Sides") { scene.swapSides() } }
         if scene.stacked {
             add("Reframe Screen", on: reframing == true) { [weak self] in self?.reframing = true; self?.needsLayout = true }
             add("Reframe Camera", on: reframing == false) { [weak self] in self?.reframing = false; self?.needsLayout = true }
             if reframing != nil { add("Done Reframing") { [weak self] in self?.reframing = nil; self?.needsLayout = true } }
-            if model.isTaking, let at = TakeNoteDraft.place(point(event), in: shown, floating: nil) {
+            if model.isTaking, let at = TakeNoteDraft.place(p, in: shown, floating: nil) {
                 add("Add Note Here") { [weak self] in self?.model.addTakeNote(x: at.x, y: at.y) }
             }
-        } else if scene.mode == .background { add("Fill", on: scene.fill) { scene.fill.toggle() } }
-        add("Reset Size") { scene.resetSize() }
+        } else if LayoutChoices.canFill(scene.scene) { add("Fill", on: scene.fill) { scene.fill.toggle() } }
+        if scene.arrangement == nil { add("Reset Size") { scene.resetSize() } }
         return menu
     }
 

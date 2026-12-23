@@ -53,7 +53,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Train on this](features/editing/script.md) | Beside Good and Bad: keeps a script as you left it, what you changed from the version you picked and why, so the next scripts are written like it. Stays on this Mac | Built |
 | [Generation log](features/editing/script.md) | Every script the app writes is kept in one file in the Training folder, `scripts/runs/`, with everything about the run: what went in, what was sent, the three versions and how long each took, which failed, what was picked, each rating and each Train on this. Stays on this Mac | Built |
 | [Copy a style from a reel](features/editing/script.md) | Paste a reel's link, drop its video in, or paste its words, and the script copies how it is written, never its words. Save This Style keeps it in the Style menu. Add to Style asks first and puts the old version in the Trash | Built |
-| [Screen sharing](features/recording/screen-sharing.md) | Record a screen, window or app while you talk. Just you, screen over you, or you over the screen, switched while recording. Fill, move and resize. Vertical split with a draggable divider, panel swap and reframing | Built |
+| [Screen sharing](features/recording/screen-sharing.md) | Record a screen, window or app while you talk. A row of small pictures of the layouts, one click or a number key each, also while recording: just you, screen over you, you over the screen, screen beside you, side by side, screen wider, round you in the corner, you on the edge, only the screen. Swap sides, Fill, move and resize. Vertical split with a draggable divider, panel swap and reframing | Built |
 | [Words as you talk](features/recording/marks.md) | Your words show on the recording bar as you speak, on macOS 26 | Built |
 
 ## Fixing while you record
@@ -122,7 +122,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Flip the picture](features/editing/replace-picture.md) | Turn a take's camera picture around, left to right. Undo takes it back | Built |
 | [Fix Stretched Picture](features/editing/fix-stretched-picture.md) | For a take where another app made the camera change shape in the middle. Pick Wide or 4:3 from the moment it started | Built |
 | [Notes while you record](features/recording/notes.md) | Double-click the picture while recording or paused to write a note there, at that moment. Option-double-click with a vertical screen share. Recording goes on. Drag it out of the way. Tags, where it goes, and End now to end it | Built |
-| [Screen row](features/recording/screen-sharing.md) | Change when and how your screen shows, after recording | Built |
+| [Screen row](features/recording/screen-sharing.md) | Change when and how your screen shows, after recording: every layout, Swap Sides and Fill | Built |
 | [Rename a take](features/saving/takes.md) | Click its name | Built |
 | [Clean up unused parts](features/editing/add-to-a-take.md) | Moves recordings nothing uses to the Trash | Built |
 
