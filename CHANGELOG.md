@@ -6,6 +6,12 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.16 (2026-12-23)
+
+- Only one OpenCam can be open. Opening another copy brings the open one to the front.
+- `scripts/bundle.sh` no longer leaves a second OpenCam in `dist`.
+- Builds with Xcode 27.3: one line in the editor named a take in a way its compiler no longer accepts. Nothing in the app changes.
+
 ## 1.99.15 (2026-12-18)
 
 - Current, Editing, Edited and Done workflow views in the Cutting room and All footage, and Current and Done in Finished videos. Mark a take as posted or reopen it from any of these rooms.
