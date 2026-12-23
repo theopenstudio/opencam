@@ -4,6 +4,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.99.15 (2026-12-18)
 
+- Builds with Xcode 27.3: one line in the editor named a take in a way its compiler no longer accepts. Nothing in the app changes.
 - Current, Editing, Edited and Done workflow views in the Cutting room and All footage, and Current and Done in Finished videos. Mark a take as posted or reopen it from any of these rooms.
 
 ## 1.99.14 (2026-12-18)
