@@ -124,7 +124,7 @@ private struct FootageAITrouble: View {
         case nil: if footage.now == nil { ProgressView().controlSize(.small) }
         case .absent:
             fine("Footage isn't on this Mac. It is the free part of OpenCam that copies and describes what your cameras film.")
-            Link("How to Get Footage", destination: URL(string: "https://github.com/theopencam/opencam/blob/main/Footage/README.md")!).font(.callout)
+            Link("How to Get Footage", destination: URL(string: "https://github.com/theopenstudio/opencam/blob/main/Footage/README.md")!).font(.callout)
         case .old: fine("Update Footage to set this here.")
         case let why?:
             HStack(alignment: .firstTextBaseline) {

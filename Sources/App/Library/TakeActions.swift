@@ -400,7 +400,7 @@ extension AppModel {
 
 /// What to tell an agent that is going to edit a take.
 enum Handoff {
-    static let format = "https://github.com/theopencam/opencam/blob/main/docs/FORMAT.md"
+    static let format = "https://github.com/theopenstudio/opencam/blob/main/docs/FORMAT.md"
 
     /// The newest raw package, if the take wasn't changed since.
     static func latest(_ name: String, in place: URL, after document: URL, transcript: Bool) -> URL? {

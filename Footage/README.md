@@ -15,7 +15,7 @@ scripts/setup-ai.sh
 It shows what is missing and asks before it gets anything. It also asks what your drive is called, and whether the Library should open when you plug in a card. With only the app and no repository:
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/theopencam/opencam/main/scripts/setup-ai.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/theopenstudio/opencam/main/scripts/setup-ai.sh)
 ```
 
 By hand, with [uv](https://docs.astral.sh/uv/) and ffmpeg: run `uv tool install .` in this folder. After an update, run `uv tool install --reinstall .`.
