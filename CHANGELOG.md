@@ -6,6 +6,11 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.18 (2026-12-23)
+
+- Going from Home to Record no longer leaves the camera and the shared screen blank. Since 1.99.6 Home took the picture back as it closed (ARI-999).
+- Choosing a camera, or Both, on Home opens Record. Don't use camera stays on Home.
+
 ## 1.99.15 (2026-12-18)
 
 - Current, Editing, Edited and Done workflow views in the Cutting room and All footage, and Current and Done in Finished videos. Mark a take as posted or reopen it from any of these rooms.

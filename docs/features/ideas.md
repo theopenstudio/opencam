@@ -11,7 +11,7 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 - A job that ended has a page in `logs`, without passwords. The app never writes over a page that isn't its own.
 - The app opens at Home if Home had something the last time, else at Record, as it always did. It never jumps to Home by itself. When the room you are in loses its folder, you are back at Record, unless something you wrote in an idea isn't saved yet: then you stay.
 - Nothing is made up. Every number on Home is counted from something that is there. A part with nothing in it isn't shown, and a button that needs something that isn't there isn't either.
-- Home has a camera and microphone check that expands to fill the center, the prompt below and the latest library footage, jobs and ideas in a full-height scrolling panel on the right. In narrow windows the panel stacks below. The camera preview uses the same frame, composition, capture session and embedded controls as Record. It starts only when the person chooses a camera or presses Record, and retries a missing picture while the preview is idle. When off or unavailable, the preview shows only available registered camera choices, Both when available, and Don't use camera. Register cameras in Settings, Cameras.
+- Home has a camera and microphone check that expands to fill the center, the prompt below and the latest library footage, jobs and ideas in a full-height scrolling panel on the right. In narrow windows the panel stacks below. The camera preview uses the same frame, composition, capture session and embedded controls as Record. Choosing a camera, or Both, opens Record with the picture in it, also from the Camera menu at the top. Don't use camera stays on Home, and so does switching cameras in the bar over a live picture. The preview starts only when the person chooses a camera or presses Record, and retries a missing picture while the preview is idle. When off or unavailable, the preview shows only available registered camera choices, Both when available, and Don't use camera. Register cameras in Settings, Cameras.
 - Working now has every job that isn't over, with the ones that have a question first, and opens one. Stop is available for background jobs. To review has the last version of each finished job, with its length and the first sentence of what Claude wrote. New in the library has the last six clips filmed in the past 30 days, and the day the oldest of them was filmed. Footage doesn't say when a clip came in, so one that was filmed earlier and copied today isn't there.
 - Takes are never in New in the library. They are in the Cutting room.
 - The box, Use it, Use this style and Start an edit start a job at once. A job gets what was picked: the skill's folder, the style's file, or the idea with its scripts, its takes and its clips. What isn't there any more is left out. A double click starts one job.
@@ -45,7 +45,7 @@ Open a Home answer in Jobs to review its tools or leave feedback. The question a
 3. Click Write a script, or write it yourself.
 4. Click Record it.
 
-Home shows available camera choices while the preview is off. Hover over it to choose Camera, Mic, Picture, screen or frame and speak to check the live level. Click the power icon to rest the camera and mic, choose an available registered camera in the blank picture to wake them, or Record to open the recorder.
+Home shows available camera choices while the preview is off. Click one, and Record opens with your picture. While the camera is on, Home shows it too. Hover over it to choose Camera, Mic, Picture, screen or frame and speak to check the live level. Click the power icon to rest the camera and mic, or Record to open the recorder.
 
 To ask something, type a question in the box at the bottom of Home, like What have I not used yet? Click a clip in the answer to open it, or Make it a job.
 
@@ -57,6 +57,7 @@ Click the x on a notification about unavailable folders or jobs to hide it. Open
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-23 | Clicking a camera on Home turned it on and stayed there, so recording took another click. | Choosing a camera or Both opens Record. |
 | 2026-12-17 | Home and Record had different camera controls. | Both use the same preview frame with the single hover controls and automatic preview wake. |
 | 2026-12-18 | Home turned on the camera on arrival. | It shows camera choices and waits for a selection, with Both and Don't use camera. |
 | 2026-12-18 | The blank Home preview could only offer a manual reconnect. | It retries the camera automatically and offers the detected camera choices directly. |

@@ -23,7 +23,7 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Read an idea's script beside the camera, and link the take to it | Record it | Linking tested, not with a live recording |
 | See what each skill does and its lessons, and the styles you saved | Skills, Styles | Reading tested, screens built |
 | Say what needs you, with real numbers, and hide what is empty | Home, recent clips in the full-height right panel and Claude prompt at the bottom | Layout checked in large and compact window pictures |
-| Check live camera and microphone before recording | Home, choose an available registered camera and watch the picture and meter. Record opens the recorder | Layout checked in pictures. Live camera not tested |
+| Check live camera and microphone before recording | Home, choose an available registered camera. Record opens with the picture, the shared screen and the meter. Go back to Home to see them there | The move between Home and Record is tested in the real window. Live camera not tested |
 | Show what is being worked on, what is ready to look at and what was filmed in the last month | Home | Built, tests written, not run yet |
 | Start a job with a sentence, a skill, a style or an idea, and say why when it can't | The box on Home, Use it, Use this style, Start an edit | Built, tests written, not run yet. Never with the real Claude |
 | Give Claude a take, a clip or a file to work with | Attach, under the box on Home, or drag it onto the box | What a job gets tested. The menu and dragging built, not tried by hand |
