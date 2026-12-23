@@ -11,6 +11,43 @@ struct ContentActions {
     var record: (Idea) -> Void = { _ in }
     /// Opens Generate Script with an idea in it.
     var write: (Idea) -> Void = { _ in }
+    /// Says that an idea went to the Trash, with a way back.
+    var trashed: (Idea, TakeLibrary.Moved) -> Void = { _, _ in }
+}
+
+/// What can be done with an idea, wherever it is in a list. The same on Home and in Ideas.
+struct IdeaMenu: View {
+    let content: ContentModel, idea: Idea, actions: ContentActions
+    let edit: () -> Void
+
+    var body: some View {
+        Button("Edit", action: edit)
+        let others = content.stages().filter { $0 != idea.stage }
+        if !others.isEmpty {
+            Menu("Move to") { ForEach(others, id: \.self) { s in Button(s.name) { Task { await content.change(idea.id, .init(stage: s)) } } } }
+        }
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([idea.folder ?? idea.file]) }
+        Divider()
+        Button("Delete", role: .destructive) { Self.delete(idea, content, actions) }
+    }
+
+    static func delete(_ idea: Idea, _ content: ContentModel, _ actions: ContentActions) {
+        Task { if let went = await content.trash(idea) { actions.trashed(idea, went) } }
+    }
+}
+
+/// The three dots at the end of a row.
+struct IdeaDots: View {
+    let content: ContentModel, idea: Idea, actions: ContentActions
+    let edit: () -> Void
+
+    var body: some View {
+        Menu { IdeaMenu(content: content, idea: idea, actions: actions, edit: edit) } label: {
+            Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).frame(width: 26, height: 26).contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .howTo("Edit or delete an idea").accessibilityLabel("Edit or delete \(idea.title)")
+    }
 }
 
 extension View {

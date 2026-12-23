@@ -61,16 +61,18 @@ struct IdeasView: View {
         ScrollView {
             LazyVStack(spacing: 7) {
                 ForEach(shown) { idea in
-                    let on = isOpen(idea)
+                    let on = isOpen(idea), edit = { content.editing = true; content.open = idea.id }
                     Button { select(idea) } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(idea.title).font(.system(size: 14.5, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading)
                             Text(idea.about(now ?? Date())).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1)
                         }
-                        .padding(.horizontal, 15).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 15).padding(.trailing, 40).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
                         .readingGlass(16, on: on).contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                    .overlay(alignment: .trailing) { IdeaDots(content: content, idea: idea, actions: actions, edit: edit).padding(.trailing, 8) }
+                    .contextMenu { IdeaMenu(content: content, idea: idea, actions: actions, edit: edit) }
                 }
                 if shown.isEmpty, content.isRead, !content.gone.contains(stage) {
                     Text(search.isEmpty ? "Nothing here yet." : "No idea has those words.").font(.kit(.body)).padding(.horizontal, 15).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading).readingGlass(16)
@@ -143,6 +145,7 @@ private struct IdeaPage: View {
     @ObservedObject var draft: IdeaDraft
     let actions: ContentActions, now: Date
     @Environment(\.fit) private var fit
+    @FocusState private var inTitle: Bool
 
     private var idea: Idea { draft.idea }
 
@@ -154,9 +157,10 @@ private struct IdeaPage: View {
                         Text("Added \(idea.addedBy.map { "by \($0), " } ?? "")\(Home.day(idea.added, now: now))").font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1)
                         Spacer(minLength: 8)
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([idea.file]) }.buttonStyle(.pill)
+                        Button("Delete") { IdeaMenu.delete(idea, content, actions) }.buttonStyle(.pill).howTo("Edit or delete an idea", "Moves this idea to the Trash, with everything in its folder. You can put it back.")
                     }
                     trouble
-                    TextField("Title", text: $draft.title, axis: .vertical).textFieldStyle(.plain).font(.system(size: 36 * max(fit, 0.7), weight: .light)).tracking(-0.7).padding(.top, 12)
+                    TextField("Title", text: $draft.title, axis: .vertical).textFieldStyle(.plain).font(.system(size: 36 * max(fit, 0.7), weight: .light)).tracking(-0.7).padding(.top, 12).focused($inTitle)
                     stages.padding(.top, 12)
                     Words(text: $draft.thought, prompt: "Write down the thought.").padding(.top, 14)
                     if let source = idea.source { from(source).padding(.top, 12) }
@@ -175,12 +179,22 @@ private struct IdeaPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .readingGlass()
+        .onAppear(perform: startEditing)
+        .onChange(of: content.editing) { _, _ in startEditing() }
         // A moment after the last letter.
         .task(id: [draft.title, draft.thought, draft.script]) {
             guard draft.change != nil else { return }
             try? await Task.sleep(for: .seconds(1))
             if !Task.isCancelled { await draft.save() }
         }
+    }
+
+    /// Edit was chosen for this one. Another idea can still be open for a moment.
+    private func startEditing() {
+        guard content.editing, content.open == idea.id else { return }
+        content.editing = false
+        // The field has to be in the window first.
+        Task { inTitle = true }
     }
 
     /// Nothing starts from words that aren't saved.

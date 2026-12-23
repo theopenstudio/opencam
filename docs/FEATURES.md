@@ -15,6 +15,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Attach a take, clip or file](features/ideas.md) | Attach under the box, or drag onto it. A job with a take works in its project and may edit it | Built, what a job gets tested |
 | [Ask a question on Home](features/ideas.md) | The answer comes right under the box, with the clips it found as pictures. Claude can only look. Works with background work off. Jobs keeps only run metadata | Built, tested, also once with the real Claude Code |
 | [Ideas](features/ideas.md) | Your ideas from your own folders, by stage. Write the thought and the script, move it on, and see what is linked | Works |
+| [Edit or delete an idea](features/ideas.md) | The three dots on an idea, on Home and in Ideas: edit, move to another stage, show in Finder, or delete to the Trash with a way back | Built, files tested |
 | [Script or recording from an idea](features/ideas.md) | Generate Script with the idea in it, or its script beside the camera. The take is linked to the idea | Works |
 | [Skills](features/ideas.md) | What each of your Claude skills does, and the lessons in it | Works |
 | [Styles](features/ideas.md) | Looks taken from videos you liked, and where each came from | Works |

@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.99.16 (2026-12-23)
+
+- Edit, move and delete ideas in the app: three dots on each idea on Home and in Ideas, a right-click, and Delete on its page. The files in the studio folder change with it. A deleted idea goes to the Trash whole, and Put it back returns it.
+
 ## 1.99.15 (2026-12-18)
 
 - Current, Editing, Edited and Done workflow views in the Cutting room and All footage, and Current and Done in Finished videos. Mark a take as posted or reopen it from any of these rooms.

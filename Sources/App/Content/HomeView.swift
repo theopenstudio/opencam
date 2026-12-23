@@ -104,7 +104,7 @@ struct HomeView: View {
                 ReviewStrip(jobs: jobs)
             }
             if !content.waiting.isEmpty {
-                IdeasStrip(ideas: content.waiting) { content.open = $0.id; actions.go(.ideas) } all: { actions.go(.ideas) }
+                IdeasStrip(content: content, actions: actions, ideas: content.waiting) { content.open = $0.id; actions.go(.ideas) } all: { actions.go(.ideas) }
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
@@ -192,6 +192,7 @@ private struct NewStrip: View {
 }
 
 private struct IdeasStrip: View {
+    let content: ContentModel, actions: ContentActions
     let ideas: [Idea]
     let open: (Idea) -> Void, all: () -> Void
 
@@ -199,18 +200,24 @@ private struct IdeasStrip: View {
         VStack(alignment: .leading, spacing: 7) {
             Button(action: all) { PartTitle(text: "Ideas waiting", count: "\(ideas.count)") }.buttonStyle(.plain).help("Opens Ideas.").padding(.bottom, 5)
             ForEach(ideas.prefix(5)) { idea in
-                Button { open(idea) } label: {
-                    HStack(spacing: 10) {
-                        Text(idea.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                        Spacer(minLength: 0)
-                        Text(idea.tag).font(.system(size: 11)).foregroundStyle(.quiet).fixedSize()
+                let edit = { content.editing = true; open(idea) }
+                HStack(spacing: 2) {
+                    Button { open(idea) } label: {
+                        HStack(spacing: 10) {
+                            Text(idea.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                            Spacer(minLength: 0)
+                            Text(idea.tag).font(.system(size: 11)).foregroundStyle(.quiet).fixedSize()
+                        }
+                        .frame(maxHeight: .infinity).contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 10).frame(height: 35)
-                    .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white.opacity(0.14)))
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain).help(idea.title)
+                    IdeaDots(content: content, idea: idea, actions: actions, edit: edit)
                 }
-                .buttonStyle(.plain).help(idea.title)
+                .padding(.leading, 10).padding(.trailing, 4).frame(height: 35)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white.opacity(0.14)).allowsHitTesting(false))
+                .contentShape(Rectangle())
+                .contextMenu { IdeaMenu(content: content, idea: idea, actions: actions, edit: edit) }
             }
         }
     }

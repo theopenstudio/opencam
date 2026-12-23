@@ -41,6 +41,8 @@ enum ContentRoom: String, CaseIterable, Identifiable {
     @Published var problem: String?
     /// The idea that is open in Ideas.
     @Published var open: String?
+    /// Edit was chosen for the idea that opens: its page starts with the cursor in the title.
+    @Published var editing = false
     /// The words of the open idea. They are kept here, so they outlive the room when they can't be saved.
     @Published var draft: IdeaDraft? { didSet { saved = draft?.$idea.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() } } }
     /// The folders were read at least once.
@@ -214,6 +216,34 @@ enum ContentRoom: String, CaseIterable, Identifiable {
     @discardableResult func change(_ id: String, _ change: Idea.Change) async -> Idea? {
         guard let store else { return nil }
         return await run { try store.update(id, change) }
+    }
+
+    /// To the Trash, whole. Words of it that are being written are saved first, so they are in the Trash with it. nil: it is still there, and the room says why.
+    func trash(_ idea: Idea) async -> TakeLibrary.Moved? {
+        guard let store else { return nil }
+        var id = idea.id
+        if let draft, draft.idea.file == idea.file {
+            guard await draft.save() else {
+                problem = "\u{201C}\(idea.title)\u{201D} has words that aren't saved yet, so it wasn't deleted. Open it and pick what to keep first."
+                return nil
+            }
+            // The first save gives an older idea its permanent id.
+            id = draft.idea.id
+        }
+        let asked = id
+        switch await Task.detached(priority: .userInitiated, operation: { Result { try store.trash(asked) } }).value {
+        case .success(let went):
+            if recording?.id == asked { recording = nil }
+            if writing?.id == asked { writing = nil }
+            problem = nil
+            await read()
+            if let draft, draft.idea.id == asked { self.draft = nil }
+            if open == idea.id || open == asked { open = nil }
+            return .init(from: went.from, to: went.to ?? went.from)
+        case .failure(let error):
+            problem = error.localizedDescription
+            return nil
+        }
     }
 
     private func run(_ body: @escaping @Sendable () throws -> Idea) async -> Idea? {
