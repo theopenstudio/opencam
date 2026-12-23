@@ -211,6 +211,9 @@ final class AppModel: ObservableObject {
     /// What Claude will get, on screen until the person starts it or cancels.
     @Published var overlayBrief: OverlayBrief?
     @Published var overlayNotice: OverlayNotice?
+    /// The take whose separate tracks are on screen, and the save that runs or ran last.
+    @Published var tracksOf: TakeItem?
+    @Published var trackSave: TrackSave?
     @Published var backupFolder = UserDefaults.standard.string(forKey: "backupFolder").map { URL(fileURLWithPath: $0) } {
         didSet { UserDefaults.standard.set(backupFolder?.path, forKey: "backupFolder") }
     }
@@ -1663,7 +1666,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var exporting: Bool { export?.running == true || saving?.running == true }
+    var exporting: Bool { export?.running == true || saving?.running == true || trackSave?.running == true }
 
     func startExport(_ kind: ExportKind) {
         checkLeftOut { [weak self] in self?.export(kind) }

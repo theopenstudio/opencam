@@ -234,7 +234,8 @@ extension AppModel {
     static var saveLocations: [URL] { SaveLocations.load(.standard) }
 
     /// Saves the finished videos into `folder`, or into one the person picks, which then joins the go-to folders.
-    func saveTo(_ takes: [TakeItem], folder given: URL? = nil) {
+    /// `listed`: the folder joins them.
+    func saveTo(_ takes: [TakeItem], folder given: URL? = nil, listed: Bool = true) {
         guard !takes.isEmpty else { return say("No takes to save") }
         guard state == .idle else { return say("Stop the take first") }
         guard !exporting, saving?.running != true else { return say("Wait for the export that's running") }
@@ -243,7 +244,7 @@ extension AppModel {
             SaveLocations.forget(folder, .standard)
             return say("That folder is gone")
         }
-        SaveLocations.use(folder, .standard)
+        if listed { SaveLocations.use(folder, .standard) }
         Task {
             var most: [String] = []
             let waiting = takes.filter(Self.isWaiting)
@@ -309,6 +310,7 @@ extension AppModel {
 
     func isExporting(_ take: TakeItem) -> Bool {
         (export?.running == true && export?.name == take.name) || saving?.left.contains { $0.id == take.id } == true
+            || (trackSave?.running == true && trackSave?.take == take.name)
     }
 
     // MARK: For an agent

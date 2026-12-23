@@ -209,6 +209,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Raw package](features/saving/export.md) | Every recording, the transcript and your cuts for Final Cut Pro, DaVinci Resolve and Premiere Pro, filling your frame, with color as LUT files and the sound as `sound.json` | Built |
 | [Ask before leaving most out](features/saving/export.md) | An export that would leave out more than half asks first | Built |
 | [Save To](features/saving/export.md) | Saves the finished video into one of your go-to folders in one click, or any folder, which joins the list | Built |
+| [Separate tracks](features/saving/export.md) | Everything a take is made of, each with its own Save, and Save All: the finished video, camera, camera 2, screen, mic, transcript. Exact copies of what was recorded | Built, tested with made-up takes |
 
 ## AI and Claude
 

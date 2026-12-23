@@ -83,6 +83,7 @@ Your recording is never changed. Every cut can come back.
 ![Notes on the picture say what goes where, and Claude makes it](docs/images/notes.jpg)
 
 - **Export.** A finished video ready to post, or just the voice.
+- **Separate tracks.** Save the camera, the screen, the mic or the transcript of any take on its own, exactly as recorded.
 - **Raw package.** Everything you recorded with your cuts in place, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
 - **Notes.** Write on the picture what should go there, also while you record. Your editor gets a shot list, and the notes never show in the video.
 - **Overlays.** Claude follows your notes and puts the captions, logos, graphics and sound effects on top of your cut.

@@ -259,6 +259,9 @@ private struct ExportMenu: View {
             Section("Final video, with your cuts") {
                 ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) }.help("Your edit, as one file. It never replaces an earlier one.") }
             }
+            Section("Each part on its own, as recorded") {
+                Button("Separate Tracks...") { model.showTracks(edit.take) }.help(HelpCatalog.tip("Separate tracks"))
+            }
             Section("Raw files for editing software, not a finished video") {
                 Button("Raw Package") { model.startRaw(elsewhere: false) }.help(HelpCatalog.tip("Raw package"))
                 Button("Raw Package in Another Folder...") { model.startRaw(elsewhere: true) }.help("The same, on another drive or in a shared folder.")

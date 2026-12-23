@@ -62,10 +62,10 @@ package struct TakeDocument: Codable, Equatable {
 
     package struct Media: Codable, Equatable {
         package enum Role: String, Codable, CaseIterable { case camera, mic, screen }
-        var role: Role
+        package var role: Role
         /// In the project's media folder.
-        var file: String
-        var bytes: Int64
+        package var file: String
+        package var bytes: Int64
         /// SHA-256 of the size, the first megabyte and the last.
         var fingerprint: String
 
