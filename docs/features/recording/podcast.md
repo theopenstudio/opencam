@@ -49,7 +49,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 1. Click Studio on the left. Bring somebody in from the People panel beside the picture: Invite with a link, or Share a call's window. To share your own screen, pick it with the same tile.
 2. Click a small picture above the recording buttons, or press its number, 1 to 9. Right-click a picture for the rest. It works while recording.
 3. While recording, press D, or click Marker, to mark a moment. It shows on the bar, and later above the editor's timeline.
-4. To invite a guest with a link: click Invite with a link in the People panel, and send them the link that is copied. Record before or after they join: Space pauses and resumes for both of you. End call, at the bottom of the panel, waits for the rest of their recording. The first time, fill in Settings, Calls.
+4. To invite a guest with a link: click Invite with a link in the People panel, and send them the link that is copied. Record before or after they join: Space pauses and resumes for both of you. End call, at the bottom of the panel, waits for the rest of their recording. The first time, [set up guest calls](../../CALLS.md).
 5. To record a call you are already on: click Share a call's window in the People panel, and pick its window. Wear headphones. Afterwards, Guest under the editor's picture changes their voice, and Add Guest there takes a video they recorded themselves.
 6. To take one away, right-click it and choose Hide. Right-click any other to show it again.
 7. While you share a screen, hover over the picture and click Screen to change it, pick a layout, swap sides or fill its place.
@@ -79,6 +79,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 | 2026-12-23 | Twelve buttons in the bottom row, most of them for editing. | Seven, centered, and More. |
 | 2026-12-23 | The Studio had its own strip of layouts and its own keys, and Record had none. Ariel: "the podcast studio, and regular recorder, should be able to have this kind of side by side", and "the same basic elements make up everything". | Studio uses Record's shared layout row, PR 91. Its strip, its Layout menu, its number keys and its own side control are gone. |
 | 2026-12-23 | A test copy closed without a word while the real OpenCam was open. | Each app has its own lock and its own folder for what Claude sends, so they can be open together. Two of the same app still can't. |
+| 2026-12-23 | Ariel asked whether there is a guide for people who download OpenCam. The only one was for developers. | They bring their own LiveKit account and guest page, and docs/CALLS.md says how, step by step. How to and Settings, Calls have the short version. |
 
 ## Code
 

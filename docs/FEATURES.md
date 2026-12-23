@@ -58,6 +58,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Studio layouts](features/recording/podcast.md) | The same row of layouts and number keys as Record, for you, your guest, a second camera and the screen. While recording, and later on the Layout row | Built, not merged |
 | [Screen menu](features/recording/podcast.md) | The same as in Record: change the shared screen, its layouts, Swap sides and Fill. In the Studio also Record its sound | Built, not merged |
 | [Invite a guest with a link](features/recording/podcast.md) | Your guest joins from a link. Each of you is recorded on your own computer, and theirs comes in during the call, into the take. Also in the middle of a recording | Built, not merged |
+| [Set up guest calls](CALLS.md) | A guide for your own LiveKit account and guest page, with a short version in How to and Settings, Calls | Built, not merged |
 | [Record a call](features/recording/podcast.md) | Records a Zoom, Meet or FaceTime window with its sound as your guest's own voice track | Built, not merged |
 | [Add a guest's video](features/recording/podcast.md) | Adds the video your guest recorded, lined up by sound, as their picture and voice | Built, not merged |
 | [Your guest's voice](features/recording/podcast.md) | Name, volume, silence, Remove Noise and Sound for your guest only | Built, not merged |

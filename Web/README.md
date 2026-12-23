@@ -1,5 +1,7 @@
 # OpenCam call
 
+Setting it up as a user: [docs/CALLS.md](../docs/CALLS.md).
+
 The web half of the Studio's guest link. Two pages, built from the same code:
 
 - **The guest page.** What a guest opens from the link Ariel sends. It runs in their browser (Chrome, Edge or Safari; Firefox can join but not record) and installs nothing. It is a static page, with one small function beside it for short links: on Vercel, a link looks like `https://<site>.vercel.app/j/<code>`. The same page also reads long links, which carry everything after `#` and need no function at all.

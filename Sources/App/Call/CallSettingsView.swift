@@ -51,7 +51,10 @@ struct CallSettingsView: View {
             Text("The secret signs every way into your calls, so it stays in your keychain and is never in a link. The guest page's site needs the same address, key and secret.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             LabeledContent("How to") {
-                Button("Invite a guest with a link...") { model.openHowTo("Invite with a link") }.help("Opens the How to card in the main window.")
+                HStack {
+                    Button("Set up guest calls...") { model.openHowTo("Set up guest calls") }.help("What you need and where to get it, in the How to card.")
+                    Button("Invite a guest with a link...") { model.openHowTo("Invite with a link") }.help("Opens the How to card in the main window.")
+                }
             }
             .padding(.top, 12)
         }

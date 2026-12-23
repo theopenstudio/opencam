@@ -41,7 +41,7 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 - **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
 - **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record, with one click on a small picture of each layout: side by side, one over the other, you in a small circle, only you or only the screen. Change your mind after recording. In vertical video, stack the screen above or below you, resize the panels, and reframe either picture.
-- **Studio.** A room for recording two people. Invite your guest with a link: each of you is recorded on your own computer, at full quality and apart, and theirs comes to your Mac during the call. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. Both share the picture, side by side, stacked, one big with the other small, or next to the screen you share. Change it with one key while you record. A guest can join in the middle. D marks a moment to come back to.
+- **Studio.** A room for recording two people. Invite your guest with a link: each of you is recorded on your own computer, at full quality and apart, and theirs comes to your Mac during the call. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. Both share the picture, side by side, stacked, one big with the other small, or next to the screen you share. Change it with one key while you record. A guest can join in the middle. D marks a moment to come back to. Links need a free LiveKit account and a guest page of your own: [how to set them up](docs/CALLS.md).
 - **Two cameras.** Record both at once and choose later which one shows.
 - **Dismiss notifications.** Click the x on any notification banner. The 4K reminder stays dismissed for the current camera and picture size.
 - **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit.
@@ -179,6 +179,7 @@ Marks are notes for your edit. Marks and edits never change your recording.
 
 - A Mac with Apple Silicon, on macOS 14 or newer (15 for transcripts)
 - An iPhone, webcam or USB camera, and a mic
+- Only to invite guests with a link: a free LiveKit account and a guest page of your own, [set up once](docs/CALLS.md)
 
 ## Install
 
