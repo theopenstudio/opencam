@@ -36,6 +36,12 @@ package struct IdeaStore: Sendable {
     var patience = 10.0
     /// For tests: runs when a new file is ready, just before the last look at the old one.
     var beforeReplacing: (@Sendable () -> Void)?
+    /// To the macOS Trash. Says where it is now. Tests put in a folder of their own.
+    package nonisolated(unsafe) static var toTrash: (URL) throws -> URL? = {
+        var to: NSURL?
+        try FileManager.default.trashItem(at: $0, resultingItemURL: &to)
+        return to as URL?
+    }
 
     package init(folders: [Idea.Stage: URL]) { self.folders = folders }
 
@@ -125,6 +131,18 @@ package struct IdeaStore: Sendable {
             }
             guard let new = read(stage: to == nil ? idea.stage : change.stage!, to ?? root, entry) else { throw Idea.Trouble.disk("it can't be read back.") }
             return new
+        }
+    }
+
+    /// Only for the person, never for a program. An idea goes whole: its file, or its folder with everything in it. `to` is nil if the Trash doesn't say where it put it.
+    package func trash(_ id: String) throws -> (from: URL, to: URL?) {
+        try locked(LOCK_EX) {
+            let idea = try pick(id, in: scan()), root = try Folder(stage: idea.stage, in: self)
+            let from = root.url.appendingPathComponent((idea.folder ?? idea.file).lastPathComponent, isDirectory: idea.folder != nil)
+            let to: URL?
+            do { to = try Self.toTrash(from) } catch { throw Idea.Trouble.notTrashed(error.localizedDescription) }
+            root.sync()
+            return (from, to)
         }
     }
 

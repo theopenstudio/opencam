@@ -285,6 +285,8 @@ The lists are YAML lists, one thing on a line. `ftc_storyboard` and a heading `#
 
 **Files that were there before** open as they are. They have no id, so until something is first saved they are asked for by their place, like `file:idea/<name>`. The first save adds `ftc_schema` and `ftc_id`. A save changes only the lines of what was changed: other fields, comments, empty lines, spaces and the kind of line ending all stay, byte for byte. A file with fields in another form (`+++`) is read and never changed. A `title`, `source` or `ftc_` list written in a shape the app can't read, such as `source` as a list or with fields of its own, is never written over: that change is refused and the file stays as it was. If two files have the same `ftc_id`, as when one was copied, neither is changed by that id.
 
+**Deleting.** Only the person can, in the app. The file, or the whole folder, goes to the macOS Trash. A new title never renames the file or folder, because clips name their idea by it.
+
 **Saving.** The new file is written beside the old one, forced onto the disk, and takes its place in one step, with the old one's rights, tags and date made. Programs take turns with a lock (`flock`) on the stage folders themselves, so no lock file is left. Just before the new file takes its place the old one is read again: if an editor saved meanwhile, the change is made again on what is there now. Words only take the place of words for someone who has read them: `version`, from the title, the thought, the script and `source`, has to be the one that was read.
 
 ## Training data

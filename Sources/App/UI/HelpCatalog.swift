@@ -335,6 +335,7 @@ enum HelpCatalog {
             .init(name: "Start a job from Home", text: "Type what Claude should make, and press Return. Pick a skill, or let Claude pick. Use it on a skill, Use this style, and Start an edit on an idea start one too. If jobs are off, it says so, with a button to Settings.", go: "Let Claude work in the background"),
             .init(name: "Ideas", text: "Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay. If its folder is on a disk that was unplugged, your words wait here until it's back."),
             .init(name: "Write down an idea", text: "Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas."),
+            .init(name: "Edit or delete an idea", text: "Click the three dots on an idea, on Home or in Ideas, or right-click it. Edit opens it with the cursor in its title. Move to puts it in another stage. Delete moves its file, or its whole folder, to the Trash, and Put it back undoes that. A new title is written in the file. The folder keeps its name, because your clips point at it."),
             .init(name: "Script from an idea", text: "Write a script opens Generate Script with the idea in it. The one you use goes into the idea."),
             .init(name: "Record an idea", text: "Record it puts the idea's script beside the camera. The take you record is linked to the idea."),
             .init(name: "Ideas folders", text: "One folder for each stage: new ideas, in progress and published. Moving an idea to another stage moves its file."),
@@ -420,6 +421,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.99.17", text: "Edit, move or delete an idea from the three dots on it, on Home and in Ideas. Its files change with it, and a deleted idea can be put back.", go: "Edit or delete an idea"),
             .init(name: "Version 1.99.14", text: "Choose a camera before starting the preview. Camera and Mic status controls offer device selection, turning the camera off, and muting the microphone.", go: "Window status"),
             .init(name: "Version 1.99.12", text: "The status row has clear labels, a single AI control and a registered storage count. The preview automatically retries the camera and shows available registered camera choices when it is unavailable or off.", go: "Window status"),
             .init(name: "Version 1.99.11", text: "The status icons show their names and connection state immediately when you hover. Footage and Claude connections share one integration icon.", go: "Window status"),

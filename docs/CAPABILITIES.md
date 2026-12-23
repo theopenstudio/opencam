@@ -18,6 +18,7 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Keep your words and the file's when both changed, and ask | Keep mine, Use the file's | Tested, buttons built |
 | Keep what you wrote when an idea's folder goes away, and save it when it is back | Try again, Drop my changes | Tested by moving the folder away, not with a real disk |
 | Move an idea to another stage, which moves its file | The stages on its page | Tested, buttons built |
+| Delete an idea to the Trash, with everything in its folder, and put it back | The three dots or a right-click on Home and in Ideas, Delete on its page | Tested with made-up files and a made-up Trash, clicking built |
 | Two programs changing ideas at the same time lose nothing | Automatic | Tested with two real programs |
 | Write a script from an idea, and put it in the idea | Write a script | Tested without calling an AI, button built |
 | Read an idea's script beside the camera, and link the take to it | Record it | Linking tested, not with a live recording |
@@ -775,6 +776,7 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 - **Start a job from Home**: Type what Claude should make, and press Return. Pick a skill, or let Claude pick. Use it on a skill, Use this style, and Start an edit on an idea start one too. If jobs are off, it says so, with a button to Settings.
 - **Ideas**: Every idea is a file of yours. Write the thought and the script right here, and it saves itself a moment after you stop. If something else changed the file meanwhile, you pick whose words stay. If its folder is on a disk that was unplugged, your words wait here until it's back.
 - **Write down an idea**: Click New idea and give it a title. It becomes a Markdown file in your folder for new ideas.
+- **Edit or delete an idea**: Click the three dots on an idea, on Home or in Ideas, or right-click it. Edit opens it with the cursor in its title. Move to puts it in another stage. Delete moves its file, or its whole folder, to the Trash, and Put it back undoes that. A new title is written in the file. The folder keeps its name, because your clips point at it.
 - **Script from an idea**: Write a script opens Generate Script with the idea in it. The one you use goes into the idea.
 - **Record an idea**: Record it puts the idea's script beside the camera. The take you record is linked to the idea.
 - **Ideas folders**: One folder for each stage: new ideas, in progress and published. Moving an idea to another stage moves its file.
@@ -874,6 +876,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.17**: Edit, move or delete an idea from the three dots on it, on Home and in Ideas. Its files change with it, and a deleted idea can be put back.
 - **Version 1.99.14**: Choose a camera before starting the preview. Camera and Mic status controls offer device selection, turning the camera off, and muting the microphone.
 - **Version 1.99.12**: The status row has clear labels, a single AI control and a registered storage count. The preview automatically retries the camera and shows available registered camera choices when it is unavailable or off.
 - **Version 1.99.11**: The status icons show their names and connection state immediately when you hover. Footage and Claude connections share one integration icon.

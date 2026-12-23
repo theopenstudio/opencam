@@ -84,7 +84,7 @@ package struct Idea: Identifiable, Equatable, Sendable {
     }
 
     package enum Trouble: LocalizedError, Equatable {
-        case noFolder(Stage), folderGone(Stage), none(String), double(String), changed, needsVersion, odd(String), newer, foreign, readOnly, busy, noLocks, tooBig, words(String), taken, otherDisk, disk(String)
+        case noFolder(Stage), folderGone(Stage), none(String), double(String), changed, needsVersion, odd(String), newer, foreign, readOnly, busy, noLocks, tooBig, words(String), taken, otherDisk, notTrashed(String), disk(String)
 
         package var errorDescription: String? {
             switch self {
@@ -104,6 +104,7 @@ package struct Idea: Identifiable, Equatable, Sendable {
             case .words(let why): return why
             case .taken: return "Files with that name are there already. Nothing was moved."
             case .otherDisk: return "The folders for the stages are on different disks. Put them on the same one to move ideas."
+            case .notTrashed(let why): return "Could not move the idea to the Trash: \(why)"
             case .disk(let why): return "Could not save the idea: \(why)"
             }
         }
