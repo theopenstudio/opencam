@@ -875,7 +875,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.99.16**: Edit, move or delete an idea from the three dots on it, on Home and in Ideas. Its files change with it, and a deleted idea can be put back.
+- **Version 1.99.17**: Edit, move or delete an idea from the three dots on it, on Home and in Ideas. Its files change with it, and a deleted idea can be put back.
 - **Version 1.99.14**: Choose a camera before starting the preview. Camera and Mic status controls offer device selection, turning the camera off, and muting the microphone.
 - **Version 1.99.12**: The status row has clear labels, a single AI control and a registered storage count. The preview automatically retries the camera and shows available registered camera choices when it is unavailable or off.
 - **Version 1.99.11**: The status icons show their names and connection state immediately when you hover. Footage and Claude connections share one integration icon.

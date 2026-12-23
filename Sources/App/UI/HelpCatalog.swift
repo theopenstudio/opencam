@@ -421,7 +421,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
-            .init(name: "Version 1.99.16", text: "Edit, move or delete an idea from the three dots on it, on Home and in Ideas. Its files change with it, and a deleted idea can be put back.", go: "Edit or delete an idea"),
+            .init(name: "Version 1.99.17", text: "Edit, move or delete an idea from the three dots on it, on Home and in Ideas. Its files change with it, and a deleted idea can be put back.", go: "Edit or delete an idea"),
             .init(name: "Version 1.99.14", text: "Choose a camera before starting the preview. Camera and Mic status controls offer device selection, turning the camera off, and muting the microphone.", go: "Window status"),
             .init(name: "Version 1.99.12", text: "The status row has clear labels, a single AI control and a registered storage count. The preview automatically retries the camera and shows available registered camera choices when it is unavailable or off.", go: "Window status"),
             .init(name: "Version 1.99.11", text: "The status icons show their names and connection state immediately when you hover. Footage and Claude connections share one integration icon.", go: "Window status"),
