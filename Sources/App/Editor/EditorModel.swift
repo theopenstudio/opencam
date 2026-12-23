@@ -1619,7 +1619,7 @@ final class EditorModel: ObservableObject {
 
     /// What is saved, with the words to get right put in. The saved transcript is not changed, so a change to the list shows at once.
     private func hearSaved() {
-        let script = Document.Take.load(for: take.movie)?.script?.lines
+        let script = Take.load(for: take.movie)?.script?.lines
         func saved(_ wav: URL) -> [Word]? { Transcript.saved(for: wav).map { WordsToGetRight.apply($0, script: script) } }
         heardMain = voices.flatMap { voice -> [Word] in
             (voice.wav.flatMap(saved) ?? []).filter { $0.start < voice.length }.map {

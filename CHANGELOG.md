@@ -2,9 +2,19 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## Unreleased
+
+- Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
+
 ## 1.99.17 (2026-12-23)
 
 - Edit, move and delete ideas in the app: three dots on each idea on Home and in Ideas, a right-click, and Delete on its page. The files in the studio folder change with it. A deleted idea goes to the Trash whole, and Put it back returns it.
+
+## 1.99.16 (2026-12-23)
+
+- Only one OpenCam can be open. Opening another copy brings the open one to the front.
+- `scripts/bundle.sh` no longer leaves a second OpenCam in `dist`.
+- Builds with Xcode 27.3: one line in the editor named a take in a way its compiler no longer accepts. Nothing in the app changes.
 
 ## 1.99.15 (2026-12-18)
 

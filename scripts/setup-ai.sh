@@ -42,7 +42,7 @@ has_model() {
 
 # Footage is beside this script in the repository. Run from anywhere else, it comes from GitHub.
 HERE=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
-FOOTAGE="git+https://github.com/theopencam/opencam#subdirectory=Footage"
+FOOTAGE="git+https://github.com/theopenstudio/opencam#subdirectory=Footage"
 [ -f "$HERE/../Footage/pyproject.toml" ] && FOOTAGE="$HERE/../Footage"
 CONFIG="$HOME/.footage/config.toml"
 AGENT="$HOME/Library/LaunchAgents/local.footage.auto.plist"

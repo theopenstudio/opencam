@@ -1,6 +1,6 @@
 # What OpenCam can do
 
-The one list of what the app does today. Updated with every change. Last updated 2026-12-18.
+The one list of what the app does today. Updated with every change. Last updated 2026-12-23.
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
@@ -81,6 +81,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Fold the sidebar to icons, with the name of the one under the mouse shown at once | The button beside OpenCam, or `Ctrl Cmd S` | Folding tested and looked at in pictures. The names not tried with a mouse |
 | Dismiss notification banners, including the 4K reminder, independently of their settings and action buttons | Click the x at the right of the banner | Shared button, actions and event changes tested with a simulated click |
 | Open the take you recorded last | The card at the bottom left | Built |
+| Only one OpenCam open, also with two copies of the app | Automatic | The lock is tested |
 | Put Dusk, Dune, Night or your own picture behind the window | Settings, Look | Tested: words are readable on each, also on a white photo |
 | Solid panels, stronger contrast, no motion | macOS's Accessibility settings | Contrast tested, the rest built |
 
