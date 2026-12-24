@@ -6,6 +6,14 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.29 (2026-12-24)
+
+- Clear voice takes the noise out from under your words, not only between them (ARI-1010). Turn it on at the top of the Sound tab. Remove noise only turned the room down while nobody talks, so the noise under the words stayed. Clear voice makes a copy without it first, and Remove noise and your sound start from that copy.
+- Settings has a Sound page. Clear voice on new takes (off at first), the sound new takes start with, and Make a sound from my takes, which measures up to three of your newest takes with the mic you chose and saves how they sound under the mic's name.
+- It runs on this Mac with DeepFilterNet's own program, which comes inside the app. Nothing is sent anywhere, and your recording never changes. Turning Remove noise off turns Clear voice off too, as it does a sound.
+- If the copy can't be made, OpenCam says so and the take has plain Remove noise. Takes that don't use Clear voice play and export exactly as before.
+- Building from source gets that program once, about 28 MB, and checks it before it is used.
+
 ## 1.99.28 (2026-12-23)
 
 - A separate mic now comes before a camera's own mic (ARI-1004). An Osmo's own mic used to come before every mic that had not been chosen by hand, so a take could be recorded by it with a USB mic on the same Mac, and sound muffled. The order is now: the mic you chose, a separate mic on a cable, a camera's own mic, the Mac's, and Bluetooth last.

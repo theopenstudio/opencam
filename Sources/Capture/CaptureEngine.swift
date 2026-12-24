@@ -469,6 +469,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
                          own: defaults.object(forKey: micOwn) as? Bool, kept: defaults.string(forKey: micKept))
     }
 
+    /// The name of the mic the person chose, also while it is away. nil: none yet.
+    package static var chosenMicName: String? { chosenMic().name }
+
     /// The mic chosen by hand first. Otherwise a mic of its own before a camera's own mic. `MicChoice` has the order.
     private func pickMic(_ all: [AVCaptureDevice]) -> AVCaptureDevice? {
         let pick = MicChoice.pick(micFacts, chosen: Self.chosenMic())

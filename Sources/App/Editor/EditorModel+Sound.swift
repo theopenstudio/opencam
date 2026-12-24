@@ -12,15 +12,17 @@ struct SoundPreset: Equatable {
     var curve: [Double]
 }
 
-/// Which voice plays and exports: as recorded, cleaned, or cleaned with a sound.
+/// Which voice plays and exports: as recorded, cleaned, or cleaned with a sound. With `clear`, both start from the copy with no noise.
 struct VoiceChoice: Equatable, Sendable {
     var clean: Bool
     var sound: Sound?
+    var clear = false
 }
 
 extension Timeline {
-    /// A sound needs Remove noise, so without Clean there is none.
-    var voiceChoice: VoiceChoice { .init(clean: clean, sound: clean ? sound : nil) }
+    /// A sound needs Remove noise, so without Clean there is none. Clear voice too, and it needs its program: a copy of OpenCam
+    /// without it plays plain Remove noise, and the take still asks for it.
+    var voiceChoice: VoiceChoice { .init(clean: clean, sound: clean ? sound : nil, clear: clean && clearVoice == true && VoiceClear.isHere) }
 }
 
 extension EditorModel {
@@ -41,11 +43,48 @@ extension EditorModel {
     /// Named by the recording, its size and the sound's fingerprint, so a change of sound is a new file and the same sound is found again.
     /// A part added to a take whose own recording is `main` takes that recording's tone, so its name says which take it is in.
     nonisolated static func voiceURL(for wav: URL, bytes: Int64, _ choice: VoiceChoice, main: URL? = nil) -> URL {
-        let stem = "\(wav.deletingPathExtension().lastPathComponent)-\(bytes)"
+        var stem = "\(wav.deletingPathExtension().lastPathComponent)-\(bytes)"
+        if choice.clear { stem += "-clear1" }
         if let sound = choice.sound {
             return caches.appendingPathComponent("\(stem)-sound1-\(sound.fingerprint)\(taken(wav, in: main)).wav")
         }
         return choice.clean ? caches.appendingPathComponent("\(stem)-voice1.wav") : wav
+    }
+
+    /// The copy of `wav` with no noise, which Clear voice starts from.
+    nonisolated static func clearURL(for wav: URL, bytes: Int64) -> URL {
+        caches.appendingPathComponent("\(wav.deletingPathExtension().lastPathComponent)-\(bytes)-clear1.wav")
+    }
+
+    /// One at a time for each file, so two that need the same copy make it once.
+    private nonisolated static let clearing = Gates()
+
+    private final class Gates: @unchecked Sendable {
+        private let lock = NSLock()
+        private var gates: [String: NSLock] = [:]
+        func gate(_ name: String) -> NSLock {
+            lock.lock(); defer { lock.unlock() }
+            let gate = gates[name] ?? NSLock()
+            gates[name] = gate
+            return gate
+        }
+    }
+
+    /// What a voice with `clear` or without is made from: the recording itself, or its copy with no noise, made the first time.
+    /// `stop` ends the wait for it, and `clearing` the making of it, which goes on when only the sound changed.
+    nonisolated static func source(for wav: URL, clear: Bool, stop: VoiceSound.Stop? = nil, clearing stopClearing: VoiceSound.Stop? = nil) throws -> URL {
+        guard clear else { return wav }
+        let target = clearURL(for: wav, bytes: size(of: wav)), fm = FileManager.default
+        let gate = clearing.gate(target.path)
+        while !gate.try() {
+            if stop?.isStopped == true || stopClearing?.isStopped == true || Task.isCancelled { throw CancellationError() }
+            usleep(20_000)
+        }
+        defer { gate.unlock() }
+        guard !fm.fileExists(atPath: target.path) else { return target }
+        try fm.createDirectory(at: caches, withIntermediateDirectories: true)
+        try VoiceClear.clear(wav, to: target, stop: stopClearing ?? stop)
+        return target
     }
 
     /// Each recording in `media`, in the order of `voiceFiles`, with its own mic file when it has one.
@@ -63,7 +102,7 @@ extension EditorModel {
     }
 
     /// Removes the voices made with other sounds for the recordings `wavs` of the take whose own recording is `main`,
-    /// keeping the ones `keep` asks for. Only those cache files: Clean's voice, the tone, the same recording in another take,
+    /// keeping the ones `keep` asks for. Only those cache files: Clean's voice, the copy with no noise, the tone, the same recording in another take,
     /// and anything else in the folder stay.
     nonisolated static func prune(_ wavs: [URL], main: URL?, keeping keep: [VoiceChoice]) {
         guard main != nil else { return }  // no recording of its own: its parts are named like those recordings' own, so none are this take's to remove
@@ -73,11 +112,13 @@ extension EditorModel {
         for wav in wavs {
             let length = size(of: wav)
             let kept = Set(keep.filter { $0.sound != nil }.map { voiceURL(for: wav, bytes: length, $0, main: main).lastPathComponent })
-            let start = "\(wav.deletingPathExtension().lastPathComponent)-\(length)-sound1-", end = taken(wav, in: main) + ".wav"
-            for name in names where name.hasPrefix(start) && name.hasSuffix(end) && name.count > start.count + end.count && !kept.contains(name) && !isHeld(name) {
-                let fingerprint = name.dropFirst(start.count).dropLast(end.count)
-                guard fingerprint.allSatisfy(hex.contains) else { continue }
-                try? fm.removeItem(at: caches.appendingPathComponent(name))
+            let end = taken(wav, in: main) + ".wav"
+            for start in ["-sound1-", "-clear1-sound1-"].map({ "\(wav.deletingPathExtension().lastPathComponent)-\(length)\($0)" }) {
+                for name in names where name.hasPrefix(start) && name.hasSuffix(end) && name.count > start.count + end.count && !kept.contains(name) && !isHeld(name) {
+                    let fingerprint = name.dropFirst(start.count).dropLast(end.count)
+                    guard fingerprint.allSatisfy(hex.contains) else { continue }
+                    try? fm.removeItem(at: caches.appendingPathComponent(name))
+                }
             }
         }
     }
@@ -140,7 +181,7 @@ extension EditorModel {
     }
 
     /// The tone a sound is fitted to for `wav`: the take's own recording's, so every part sounds like the take around it,
-    /// or its own when the take has too little speech to tell.
+    /// or its own when the take has too little speech to tell. Each is what the voice is made from: see `source`.
     nonisolated static func soundTone(for wav: URL, main: URL?) -> [Double]? {
         let measured = main.flatMap { m in tone(of: m, bytes: size(of: m)) }
         return measured ?? tone(of: wav, bytes: size(of: wav))
@@ -161,6 +202,18 @@ extension EditorModel {
             if sound != nil { t.clean = true }
         }
     }
+
+    /// Clear voice on or off. It needs Remove noise, so turning it on turns that on.
+    func setClear(_ on: Bool) {
+        guard on != (timeline.clearVoice == true), !on || (canSound && VoiceClear.isHere) else { return }
+        change("Clear Voice") { t in
+            t.clearVoice = on ? true : nil
+            if on { t.clean = true }
+        }
+    }
+
+    /// The take asks for Clear voice and this copy of OpenCam doesn't have it.
+    var clearMissing: Bool { timeline.clean && timeline.clearVoice == true && !VoiceClear.isHere }
 
     /// Shows a change to the sound while a slider moves: heard at once through the preview, and the next 10 seconds made
     /// exactly as often as they can be. The whole voice is made again only at `endSound`, as one undo.
@@ -322,8 +375,13 @@ extension EditorModel {
     func measureTone() async {
         guard !toneMeasured, let wav = take.wav else { return }
         toneMeasured = true
-        let bytes = Int64((try? wav.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-        let tone = await Task.detached(priority: .utility) { Self.tone(of: wav, bytes: bytes) }.value
+        let clear = timeline.voiceChoice.clear, clearing = clearStop
+        toneClear = clear
+        let tone = await Task.detached(priority: .utility) { () -> [Double]? in
+            guard let from = try? Self.source(for: wav, clear: clear, clearing: clearing) else { return nil }
+            return Self.tone(of: from, bytes: Self.size(of: from))
+        }.value
+        guard clear == toneClear else { return }  // measured again since
         if tone == nil { toneMeasured = false }  // it may read next time
         guard !closed else { return }
         takeTone = tone
@@ -336,11 +394,11 @@ extension EditorModel {
         guard canSound, !closed, let media else { return }
         let wavs = ([media] + media.fills.keys.sorted().compactMap { media.fills[$0] } + media.more.compactMap(\.media))
             .filter(\.hasVoice).compactMap(\.wav)
-        let before = voicePrep, making = voiceWork
+        let before = voicePrep, making = voiceWork, clear = timeline.voiceChoice.clear, clearing = clearStop
         voicePrep = Task.detached(priority: .utility) {
             await before?.value
             _ = try? await making?.value
-            for wav in wavs where !Task.isCancelled { _ = try? Self.cleaned(wav, voice: .init(clean: true, sound: nil), main: nil) }
+            for wav in wavs where !Task.isCancelled { _ = try? Self.cleaned(wav, voice: .init(clean: true, sound: nil, clear: clear), main: nil, clearing: clearing) }
         }
     }
 

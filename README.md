@@ -74,7 +74,7 @@ Your recording is never changed. Every cut can come back.
 *The idea of Frame expansion, from our launch film. The office was made for the film. The app paints its own.*
 
 - **Color.** Pick a look and see it on your own picture, or make one from a photo you like.
-- **Sound.** Pick a sound and your voice is even and clear. Or match a recording of a voice you like.
+- **Sound.** Pick a sound and your voice is even and clear. Or match a recording of a voice you like. Clear voice takes the noise out from under your words, on your Mac.
 - **Frame expansion.** Film in a corner and look like you're in a big office. AI extends the view from your camera, using your position and size to judge what fits. The room picture guides the style, so the laptop can be closed or left out and the mic can stay partly out of shot. It needs a KIE key, and a room costs about 25 to 50 cents.
 - **Masking.** Hide a face, a name or a screen. It can follow what it hides, and it stays on it when you change the layout.
 
@@ -248,6 +248,7 @@ Found a bug? Open an issue. Fixed it? Send a pull request. `swift test` runs the
 
 - [Underdog Bark 3.0](https://huggingface.co/FluidInference/bark-3.0-coreml) by Conway Research makes the transcripts. It's a model the app downloads, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - [FluidAudio](https://github.com/FluidInference/FluidAudio) runs it on your Mac (Apache 2.0).
+- [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) by Hendrik Schröter takes the noise out for Clear voice (MIT or Apache 2.0).
 - [Whisper](https://github.com/openai/whisper) by OpenAI and [faster-whisper](https://github.com/SYSTRAN/faster-whisper) by SYSTRAN write down what's said in your footage (MIT).
 
 ## License

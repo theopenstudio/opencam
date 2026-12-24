@@ -23,6 +23,7 @@ Nothing you say or film leaves your Mac for these.
 | Apple's speech | Teleprompter that follows your voice, words as you talk, and transcripts if you pick it | Comes with macOS | | |
 | Apple's Vision | Finds your face, so captions stay off it | Comes with macOS | | |
 | Apple's AI | Finds lines you said twice, when no other AI is connected | Comes with macOS 26, with Apple Intelligence on | | |
+| [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) 0.5.6 | Clear voice: takes the noise out from under your words | Comes inside the app. From source, `scripts/get-deep-filter.sh`, which the build runs | About 28 MB | MIT or Apache 2.0 |
 | [Ollama](https://ollama.com), with a model you choose | Clean up, fillers and repeats. It doesn't write scripts | Install Ollama, then get a model in it | Depends on the model | Depends on the model |
 
 ## With your own account

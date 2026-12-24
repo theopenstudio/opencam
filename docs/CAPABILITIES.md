@@ -216,6 +216,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | See the picture and sound of every part, also added ones | Editor timeline | Tested with generated video |
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
 | Remove noise from the voice | Remove noise, beside the timeline | Tested with generated sound, not a real voice |
+| Take the noise out from under the words too, on this Mac | Clear voice, at the top of the Sound tab | Same length, in sync, stopping, undo, export and a failure tested with a stand-in for the program |
 | List what is found and not cut yet, and what is cut, for repeats, pauses, fillers and slips, with a count of only what is left. Cut one or all, Undo one or all, Check again | Items panel | Tested, panel pictures looked at |
 | Your own cuts, blurs and stars, and change several at once | Items panel, My cuts below it | Selecting and changing tested, panel built |
 | Repeats, slips and fillers are found by themselves once a take has a transcript, kept with the take, and used by Clean up. A model that sends text off the Mac does it only with the switch on (it starts on) and after it was picked or used once | Items panel, and Find repeats as soon as a take is ready in the AI settings | Tested with made-up answers, not with a real model |
@@ -326,6 +327,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Change how your voice sounds with one click: None, Bright and even, Lean, Warm or your own, with a curve on each tile and a Strength slider | Sound, at the right | Picking, undo, saving, renaming, deleting and loading tested. How it sounds is waiting for a listening check by ear |
 | One tone per take: parts added or recorded over get the take's tone change, even a short one. Old sound files are removed as you go. Sound is off while Voice is off, and comes back with it | Sound, at the right | Tested |
 | Make a sound from a recording of a voice you like (30 seconds of clear talking), kept as measurements only | From a recording, Sound | Tested with generated sound, a real voice not tried by ear yet |
+| Start every new take with Clear voice, or with a sound, and make a sound from takes you have | Settings, Sound | Settings on new takes tested, the page looked at |
 | Tone sliders (Rumble, Body, Box, Clarity, Presence, Air), Evenness and Loudness, Save as preset and Reset | Advanced, under Sound | Tested, how it sounds waiting for a listening check |
 | Hear a sound change at once while it plays: a preview while a slider moves, the next 10 seconds made exactly from the playhead on any change (tiles, Reset, undo, the first pick from None; matching the whole voice to about -76 dB), presets measured ahead when a take opens, changes crossfaded over 10 ms, Updating while the whole voice is made, which takes over at a pause or jump, a newer change stops the older one, exports wait | Sound and Advanced, while the take plays | Tested with generated sound, offline through the real playback chain, and timed read-only on a real 10.6 min take. By ear (the preview, the crossfades, the swap) not tested |
 | Every new or imported take starts with the sound you picked, as its own copy, and a take with no voice gets none | Use for new takes, Advanced | Tested |
@@ -703,6 +705,9 @@ Change how the picture looks. Only the picture changes, in the editor and in eve
 Change how your voice sounds. Only the sound changes, in the editor and in every export. Your recording never does, and Cmd Z takes any change back.
 
 - **Sound**: Opens Sound at the right. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes.
+- **Clear voice**: The switch at the top of the Sound tab. Takes the noise out from under your words, not only between them. It turns Remove noise on, and turning Remove noise off turns it off too. The first time takes a moment, and Updating shows until it is done. Your recording never changes, and nothing leaves this Mac.
+- **Clear voice on new takes**: In Settings, Sound. Every new take and import starts with Clear voice on. Off at first. Takes you already have are not changed, and you can turn it off on any take.
+- **Make a sound from my takes**: In Settings, Sound. Measures up to three of your newest takes recorded with the mic you chose, each with 30 seconds of talking or more, and saves how they sound as a preset with the mic's name. Your takes are only read. Pick the preset under New takes sound like, or in the Sound tab.
 - **Sounds**: None, Bright and even, Lean and Warm come with the app, and each tile shows the shape of its sound. Click one to use it. Click None to take it off. Choosing a sound turns Remove noise on, and turning Remove noise off turns the sound off too.
 - **Your presets**: Sounds you made, as presets. They are kept on this Mac for every take. Right-click one to rename it or delete it. Delete puts it in the Trash, takes that use it keep their sound, and an Undo link stays until you close the tab. Rename the preset the open take uses and the take follows.
 - **From a recording**: Drop a recording of a voice you like here, or click to choose one. It needs 30 seconds of clear talking, from one voice. Only the first 20 minutes are read. Your voice gets that voice's sound, and it is kept as one of your presets. The recording is not kept.
@@ -711,7 +716,7 @@ Change how your voice sounds. Only the sound changes, in the editor and in every
 - **Advanced sound**: Rumble, Body, Box, Clarity, Presence and Air, each from minus 6 to 6 dB. Evenness and Loudness. Save as preset, Reset, and Use for new takes. Closed until you open it, and it stays as you leave it.
 - **Loudness**: How loud your voice ends up. Minus 14 is what most sites play at. The loudest moments always stay under minus 1 dB. Double-click to put it back.
 - **Save as preset**: Gives the sound you made a name, and puts it with your presets for every take.
-- **Use for new takes**: Every new recording and every import starts with this sound, as its own copy. Takes you already have are not changed, and a take with no voice gets none. Stop using for new takes ends it. Deleting that preset ends it too, and renaming it does not.
+- **Use for new takes**: Every new recording and every import starts with this sound, as its own copy. You can also pick it in Settings, Sound. Takes you already have are not changed, and a take with no voice gets none. Stop using for new takes ends it. Deleting that preset ends it too, and renaming it does not.
 - **Reset sound**: Takes the changes you made off, back to the sound as you picked it.
 - **Hear changes at once**: Move a slider, click a sound, Reset or undo while the take plays and you hear the change right away, even on the first pick from None. The next 10 seconds from the playhead are made exactly within a moment, and more as it plays. Updating, with a small spinner, shows while the whole voice is made, which takes over at the next pause or jump. Exports wait for it.
 
@@ -902,6 +907,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.29**: Clear voice takes the noise out from under your words, not only between them. Turn it on in the Sound tab, or for every new take in the new Sound page in Settings.
 - **Version 1.99.28**: A separate mic, like a USB mic, now comes before a camera's own mic, such as an Osmo's. A message tells you when the mic you chose is not connected, and which mic records your voice instead.
 - **Version 1.99.27**: Pick the size of your video under Export: same as your camera, 1080p or 4K. 4K keeps the text on a shared screen sharp, also with a 1080p camera.
 - **Version 1.99.25**: Masks stay on what they hide when you move, resize or crop your face or the screen, or pick another layout.
