@@ -49,7 +49,8 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Pick the camera, mic and picture size | Menus at the top | Built |
 | A camera that sends its picture the other way up, between black bands, is set to the same size turned around before a take, with a message | Automatic | Band finding tested with generated frames and a real frame from an Osmo held sideways at 1080x1920. The turn itself not yet tried with a live camera |
 | Pick the landscape picture when the same size comes both ways up | Format set to Auto | Tested |
-| Skip Bluetooth mics unless nothing else is there | Automatic | Built |
+| Record with the mic you chose. With none chosen, a separate mic on a cable comes before a camera's own mic, then the Mac's, and Bluetooth only when nothing else is there | Automatic | The order tested with made-up mics, and the pick checked with a real RØDE and Osmo |
+| Say which mic records when your separate mic is not connected and a lesser one records, or a lesser one records while a separate mic is connected | A message at the top, with a button to use the separate mic | The words tested with made-up mics, the message built |
 | Save as HEVC or ProRes 422 HQ | Settings | HEVC tested, ProRes used for a real take |
 | Stop and save if the camera or mic is unplugged | Automatic | Built |
 | Finish the take before quitting | Automatic | Built |
@@ -156,6 +157,9 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | What | How | Status |
 |---|---|---|
 | Pick a screen, window or app to record while you talk | Add screen | Saving tested, picking and capturing built |
+| Fill the display with the live picture, idle, recording or paused, with all of what is recorded in view | `F`, or the arrows on the picture's bar | Layout, keys and the unchanged recording state tested with made-up pictures. macOS full screen and a live camera not tried |
+| In full screen, show the buttons when the mouse moves and hide them 3 seconds after it stops, never under the mouse or with a menu or Picture open | Move the mouse | Tested. VoiceOver built, not tried |
+| Leave full screen, back to how the window was | `F`, `Esc`, the green button, the menu bar, or going to another room | Logic tested. The real green button and menu bar not tried |
 | Just you, screen over you, or you over the screen, switched while recording | `1`, `2`, `3` | Playback and export tested with generated video, keys built |
 | Show you and the screen side by side, half and half or the screen wider, you in a circle or over the screen's edge, or only the screen | The row of pictures above the recording buttons, `4` to `9` | Places, switching during a take, undo and export tested with generated video. Row and live picture looked at in pictures. Not tried with a live camera and screen, keys built |
 | Put yourself on the other side | Swap sides, in the Screen menu or right-click | Tested, menus built |
@@ -164,6 +168,9 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Record every screen at its own size, also after switching or resizing a window | Automatic | Files and export tested, not with a live screen |
 | Remove the screen, or right-click it for more | The X on it | Built |
 | Change when and how the screen shows, after recording, with every layout, also when it never showed | Screen row in the editor | Changes and export tested, dragging built |
+| Move, resize and crop your face or the screen after recording, with snapping, or nudge it with the arrow keys | Click it on the editor's picture | Tested with made-up takes and a simulated mouse, horizontal, vertical and camera-shaped, editor against export |
+| Put either one in front, hide it, or put it back where the layout has it | The buttons next to it, or right-click it | Tested |
+| Pick another layout for the part at the playhead, or for the whole take, and split a part | The row under the video, and This part. In a small window, Layout next to Original | Tested |
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
 | Vertical screen sharing fills the frame with two panels, screen above or below the camera | Screen above me, Me above screen | Placement and compositing tested with generated images, live dragging built |
 | Resize the vertical panels, swap them and reframe their contents | Drag the divider, drag either panel, or double-click a panel and drag its picture | Placement and compositing tested, live dragging built |
@@ -231,6 +238,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | See the picture and sound of every part, also added ones | Editor timeline | Tested with generated video |
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
 | Remove noise from the voice | Remove noise, beside the timeline | Tested with generated sound, not a real voice |
+| Take the noise out from under the words too, on this Mac | Clear voice, at the top of the Sound tab | Tested, with the real program and with a stand-in: less noise, the same length, in sync, long takes in pieces, stopping, undo, export and a failure. Tried on copies of two real takes by measurement, not by ear |
 | List what is found and not cut yet, and what is cut, for repeats, pauses, fillers and slips, with a count of only what is left. Cut one or all, Undo one or all, Check again | Items panel | Tested, panel pictures looked at |
 | Your own cuts, blurs and stars, and change several at once | Items panel, My cuts below it | Selecting and changing tested, panel built |
 | Repeats, slips and fillers are found by themselves once a take has a transcript, kept with the take, and used by Clean up. A model that sends text off the Mac does it only with the switch on (it starts on) and after it was picked or used once | Items panel, and Find repeats as soon as a take is ready in the AI settings | Tested with made-up answers, not with a real model |
@@ -259,6 +267,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Find sentences said more than once, and cut them | Items panel, under Repeats | Tested |
 | Shorten or remove pauses, also where two parts meet, down to 0.2 seconds. With a transcript, a faint, short noise where nobody speaks does not end a pause. No silent scrap is left next to another cut or at the end | Items panel, under Pauses | Finding and cutting tested, finding also on six real takes, one pause at a time tested, buttons built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
+| Pick the size of the finished video: same as the camera, 1080p or 4K, for wide, vertical and square. Says when it keeps a shared screen sharper | Export, Size | Every size, shape and layout exported and compared with made-up takes, and default exports the same as before. The menu's words looked at as pictures, not clicked by hand |
 | Go back to recording | `R` | Built |
 | Make a transcript on the Mac | Transcript tab, needs macOS 15 and an Apple chip, or macOS 26 | Tested with one real take. Downloading the model from inside the app built |
 | Words are moved onto their sound, so a crossed-out word never still plays, and a filler cut takes the filler's sound | Transcript tab, automatic, not saved | Tested with made-up sound. Not yet on a real take |
@@ -282,7 +291,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Tell Claude where each take's video and exports folder are | `list_takes` | Tested |
 | An export of any kind moves and goes to the Trash with its take | Take menu, Move to Project or Move to Trash | Which files go with the take tested |
 | Export names end with the take's title | Export | Tested |
-| Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Masking | Export tested with generated video, drawing on the picture built |
+| Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Masking | Export tested with generated video, drawing on the picture built. Staying on what it covers when a layout changes tested in the editor picture and exports, with made-up takes |
 | Drag a blur and see it change in the picture | Drag it, or a dot | Tested with generated video |
 | Duplicate or delete a blur | Right-click it | Duplicating tested, menu built |
 | Show which edges can be dragged, and the time while dragging | Mouse over a cut's edge or a blur | Built |
@@ -340,6 +349,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Change how your voice sounds with one click: None, Bright and even, Lean, Warm or your own, with a curve on each tile and a Strength slider | Sound, at the right | Picking, undo, saving, renaming, deleting and loading tested. How it sounds is waiting for a listening check by ear |
 | One tone per take: parts added or recorded over get the take's tone change, even a short one. Old sound files are removed as you go. Sound is off while Voice is off, and comes back with it | Sound, at the right | Tested |
 | Make a sound from a recording of a voice you like (30 seconds of clear talking), kept as measurements only | From a recording, Sound | Tested with generated sound, a real voice not tried by ear yet |
+| Start every new take with Clear voice, or with a sound, and make a sound from takes you have | Settings, Sound | Settings on new takes tested, the page looked at |
 | Tone sliders (Rumble, Body, Box, Clarity, Presence, Air), Evenness and Loudness, Save as preset and Reset | Advanced, under Sound | Tested, how it sounds waiting for a listening check |
 | Hear a sound change at once while it plays: a preview while a slider moves, the next 10 seconds made exactly from the playhead on any change (tiles, Reset, undo, the first pick from None; matching the whole voice to about -76 dB), presets measured ahead when a take opens, changes crossfaded over 10 ms, Updating while the whole voice is made, which takes over at a pause or jump, a newer change stops the older one, exports wait | Sound and Advanced, while the take plays | Tested with generated sound, offline through the real playback chain, and timed read-only on a real 10.6 min take. By ear (the preview, the crossfades, the swap) not tested |
 | Every new or imported take starts with the sound you picked, as its own copy, and a take with no voice gets none | Use for new takes, Advanced | Tested |
@@ -397,6 +407,7 @@ Record over and Insert stay in the editor and ask first. Continue Recording open
 | Use a camera's own file as the picture, lined up by sound | Right-click a take, Replace Picture | Tested with generated video, and the sound of one real take with nine pauses |
 | Record while the camera films on its own card, then attach its file | Camera menu, Camera records to its own card | Choosing the clip and the black picture tested, recording it in the app built |
 | Save the finished video into a go-to folder, or any folder, which joins the list | Right-click, Save To | The list of folders tested, the menu built |
+| List what a take is made of and save each part as it was recorded, or all of them | Right-click, Separate Tracks. Editor, Export, Separate Tracks | The list, exact copies, taken names, failed and cancelled saves, and Save All tested with made-up takes. The menus built, real takes not tried |
 | Ask before an export leaves out most of a take | Any export | Finding it tested, dialog built |
 | Copy a message for an agent that will edit the take, for the finished video or for the raw files | Export menu, under For an AI agent | Text tested, buttons built |
 | Run your own command on each take | Settings, After each take | Tested, switch built |
@@ -469,8 +480,10 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Camera look**: In Picture, when your camera can do it. Wider view turns on Center Stage, which uses an iPhone's wide lens and keeps you in the picture. It is also in Control Center. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app change a camera's zoom or focus, so zoom is done on the picture.
 - **Another app took the camera**: If another app opens your camera while you record, macOS may make the picture smaller. OpenCam keeps recording at the first size and puts the smaller picture in the middle with black bars, so nothing is stretched. It says so at the top, tries to set your size again, and adds a note to the take's timeline where it happened. Notes never show in an export.
 - **Frame**: Makes the video horizontal, vertical, or the camera's own shape. Pick it before recording, or change it later in the editor. In the editor, Frame: expanded widens your frame with a bigger scene made by AI.
+- **Full screen** (`F`): The live picture fills your display, before or while you record. Press F, or hover over the picture and click the arrows at the right. Move the mouse to see the buttons. They go again after 3 seconds, and none of it is in your video. While you record, a small mark and the time stay. A script beside the picture stays beside it. Press F or Esc to leave.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **Levels**: The Audio bar under the picture is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
+- **Which mic records**: Your voice is recorded by the mic you choose in the Mic menu, and OpenCam remembers it. Until you choose, a separate mic on a cable, like a USB mic, comes first and becomes your choice. Then a camera's own mic, then the Mac's, and Bluetooth last. The Audio line under the picture names the mic, and says when it is the camera's own. If your separate mic is not connected and a camera's, the Mac's or a Bluetooth mic records instead, a message names both. If one of those records while a separate mic is connected, the message has a button to use that one. Close the message to keep the mic you have. A take stays on the mic it began with.
 - **No picture**: OpenCam automatically retries an available camera that stops sending while the preview is visible and idle. If no camera is available, the picture says so. Select one of the available registered cameras to switch to it. Open Camera settings to register another camera. If necessary, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
 
 #### Notes while you record
@@ -539,6 +552,8 @@ To change when it shows, open the take and use the Screen row of the timeline.
 - **Remove screen**: The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on.
 - **From another app** (`Control Option 1`, `to 9`): Switches while you're in the app you're showing. Control Option Space pauses.
 - **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows. Right-click a bar for the other layouts, only you, or only the screen. Right-click an empty part of the row to show your screen there.
+- **Move your face and the screen** (`Arrows`): After recording, open the take and click your face or the screen on the picture. Drag it to move it, or drag a corner to resize it. It snaps to the edges, the middle and the margins: hold Command to turn that off. The arrow keys move it a little, and with Shift more. Crop zooms in and lets you drag what shows inside. To front, Hide and Reset are next to it, and in the right-click menu. Delete hides it. Your recordings never change.
+- **Layout for a part or the whole take**: The small pictures under the video choose what shows: only you, only the screen, or both. Click one, or press its number. It changes the part of the Screen row at the playhead. In This part, choose Use for the Whole Take to change all of it, or Split Here to change only what comes after the playhead. Reset Places puts everything back where the layout has it.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
 
 #### Studio
@@ -674,6 +689,7 @@ It is hidden in the videos you export. Your recording is never changed.
 - **When it shows**: It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that.
 - **How it looks**: Click the mask, or choose Masking Settings under Masking. At the right you can set how strong it is, how soft its edge is, or squares instead.
 - **It moves**: Turn it on, go to another moment, and drag the mask to where the thing is now. The mask glides between the two.
+- **Stays on what it hides**: Move, resize or crop your face or the screen, or pick another layout, and the mask goes along. If what it hides isn't shown, it waits and covers it again later. A mask over both hides its part of each. Drag one and only that one changes, in that part of the take. After changing the frame's shape or flipping the picture, check your masks.
 - **Duplicate a mask**: Right-click the mask, on the picture or on its purple bar, and choose Duplicate.
 - **Change several masks**: Under Masking, hold Cmd and click the ones you want. How strong they are, the soft edge and squares change for all of them.
 - **Remove masking** (`Delete`): Removes the mask you clicked. Or right-click it and choose Delete.
@@ -729,6 +745,9 @@ Change how the picture looks. Only the picture changes, in the editor and in eve
 Change how your voice sounds. Only the sound changes, in the editor and in every export. Your recording never does, and Cmd Z takes any change back.
 
 - **Sound**: Opens Sound at the right. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes.
+- **Clear voice**: The switch at the top of the Sound tab. Takes the noise out from under your words, not only between them. It turns Remove noise on, and turning Remove noise off turns it off too. The first time takes a moment, and Updating shows until it is done. Your recording never changes, and nothing leaves this Mac.
+- **Clear voice on new takes**: In Settings, Sound. Every new take and import starts with Clear voice on. Off at first. Takes you already have are not changed, and you can turn it off on any take.
+- **Make a sound from my takes**: In Settings, Sound. Measures up to three of your newest takes recorded with the mic you chose, each with 30 seconds of talking or more, and saves how they sound as a preset with the mic's name. Your takes are only read. Pick the preset under New takes sound like, or in the Sound tab.
 - **Sounds**: None, Bright and even, Lean and Warm come with the app, and each tile shows the shape of its sound. Click one to use it. Click None to take it off. Choosing a sound turns Remove noise on, and turning Remove noise off turns the sound off too.
 - **Your presets**: Sounds you made, as presets. They are kept on this Mac for every take. Right-click one to rename it or delete it. Delete puts it in the Trash, takes that use it keep their sound, and an Undo link stays until you close the tab. Rename the preset the open take uses and the take follows.
 - **From a recording**: Drop a recording of a voice you like here, or click to choose one. It needs 30 seconds of clear talking, from one voice. Only the first 20 minutes are read. Your voice gets that voice's sound, and it is kept as one of your presets. The recording is not kept.
@@ -737,7 +756,7 @@ Change how your voice sounds. Only the sound changes, in the editor and in every
 - **Advanced sound**: Rumble, Body, Box, Clarity, Presence and Air, each from minus 6 to 6 dB. Evenness and Loudness. Save as preset, Reset, and Use for new takes. Closed until you open it, and it stays as you leave it.
 - **Loudness**: How loud your voice ends up. Minus 14 is what most sites play at. The loudest moments always stay under minus 1 dB. Double-click to put it back.
 - **Save as preset**: Gives the sound you made a name, and puts it with your presets for every take.
-- **Use for new takes**: Every new recording and every import starts with this sound, as its own copy. Takes you already have are not changed, and a take with no voice gets none. Stop using for new takes ends it. Deleting that preset ends it too, and renaming it does not.
+- **Use for new takes**: Every new recording and every import starts with this sound, as its own copy. You can also pick it in Settings, Sound. Takes you already have are not changed, and a take with no voice gets none. Stop using for new takes ends it. Deleting that preset ends it too, and renaming it does not.
 - **Reset sound**: Takes the changes you made off, back to the sound as you picked it.
 - **Hear changes at once**: Move a slider, click a sound, Reset or undo while the take plays and you hear the change right away, even on the first pick from None. The next 10 seconds from the playhead are made exactly within a moment, and more as it plays. Updating, with a small spinner, shows while the whole voice is made, which takes over at the next pause or jump. Exports wait for it.
 
@@ -899,7 +918,15 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 #### Export
 
 - **Export**: Final video saves your edit. Raw package saves the camera files as you recorded them, for editing software: not cropped to your frame, and with no color. To post a video, choose Video for posting. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
+- **Size of the video**: Click Export, then Size. Same as camera is what you get if you change nothing. 1080p and 4K keep your frame's shape, and the menu shows the exact pixels.
+Pick 4K if you shared a screen that is sharper than your camera: the video is drawn again from your recordings, so small text stays sharp. Export says when that helps. If nothing in the take has more detail, a bigger size only makes a bigger file. 4K takes longer to export.
+OpenCam remembers what you pick, for every finished video: Save To, Separate Tracks and Copy Finished Video for Claude too. The raw package and the separate tracks stay as they were recorded.
 - **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Those files fill your frame, vertical or horizontal, like the app does. The videos themselves are whole and have no color, so opened on their own they look different from your edit. Zooms and blurs aren't in it. If the take has a frame expansion, it is in a room folder.
+- **Separate tracks**: Get the camera, the screen, the mic and the transcript of a take as files of their own.
+1. Right-click the take and choose Separate Tracks. In the editor, it's under Export.
+2. You see everything the take is made of, with its length and size.
+3. Click Save on one, or Save All for all of them in a new folder, and pick where.
+Each file is an exact copy of what was recorded, before any cuts. If you added to the take, its pieces are numbered files in a folder. Everyone together is the finished video, with your cuts. If a take has no sound file of its own, you get the sound that is inside the video. Nothing is replaced: a name that is taken gets a number.
 - **Most of it left out**: If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing.
 
 ### More
@@ -921,6 +948,13 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 The last few versions. The full list is in the changelog on GitHub.
 
 - **Version 1.100**: The Studio, a room for recording two people. Invite a guest with a link, and each of you is recorded on your own computer, apart. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. The two of you and your screen share the picture, with the same row of layouts as Record, and D marks a moment to come back to.
+- **Version 1.99.29**: Clear voice takes the noise out from under your words, not only between them. Turn it on in the Sound tab, or for every new take in the new Sound page in Settings.
+- **Version 1.99.28**: A separate mic, like a USB mic, now comes before a camera's own mic, such as an Osmo's. A message tells you when the mic you chose is not connected, and which mic records your voice instead.
+- **Version 1.99.27**: Pick the size of your video under Export: same as your camera, 1080p or 4K. 4K keeps the text on a shared screen sharp, also with a 1080p camera.
+- **Version 1.99.25**: Masks stay on what they hide when you move, resize or crop your face or the screen, or pick another layout.
+- **Version 1.99.23**: Move, resize and crop your face and the screen after recording. Open a take and click either one on the picture. Pick another layout under the video, for one part or the whole take.
+- **Version 1.99.21**: Save the camera, the screen, the mic and the transcript of any take as separate files. Right-click the take, or click Export, and choose Separate Tracks.
+- **Version 1.99.20**: Press F and the live picture fills your display, also while you record. Move the mouse to see the buttons, and press F or Esc to leave.
 - **Version 1.99.19**: Show yourself and your screen side by side. While you share a screen, click a small picture above the recording buttons, or press 1 to 9. Swap sides, or pick another layout after recording.
 - **Version 1.99.18**: Click your camera on Home and Record opens with your camera and shared screen showing. They no longer go blank when you go from Home to Record.
 - **Version 1.99.17**: Edit, move or delete an idea from the three dots on it, on Home and in Ideas. Its files change with it, and a deleted idea can be put back.
@@ -1015,6 +1049,7 @@ Good to know:
 - A room costs about 25 cents, up to 50 if a picture has to be made again. One still of you, with your blurs on it, and the room's words go to KIE to make it.
 - While a room is on, the picture is 3840 by 2160, and the camera in it is a little smaller than recorded.
 - Blurs on a take framed horizontal or vertical move when a room goes on or comes off, and the app says so.
-- A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.
+- A blur stays at its place in the frame. If you change the frame or the layout, or move your face or the screen, check it still covers things.
+- With a frame expansion, you can move the screen but not your face.
 - A blur over a part added from another recording covers that whole part, if it covers the spot where the part was added.
 - Not built: titles and effects, joining old takes, more than two cameras, streaming, cloud upload.

@@ -4,6 +4,7 @@ import SwiftUI
 /// The black camera frame and its own controls, on Home and in every recording mode.
 struct CameraSurface<Picture: View>: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var full: FullPicture
     let home: Bool
     let active: Bool
     @ViewBuilder var picture: Picture
@@ -25,6 +26,7 @@ struct CameraSurface<Picture: View>: View {
             }
             if active {
                 CameraControls(model: model, scene: model.scene, home: home)
+                    .onHover { full.pointer("camera", over: $0) }
                     .opacity(controlsVisible ? 1 : 0)
                     .allowsHitTesting(controlsVisible)
                     .accessibilityHidden(!controlsVisible)
@@ -36,13 +38,13 @@ struct CameraSurface<Picture: View>: View {
             }
             if active, model.showCamera { pictureInspector }
         }
-        .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: full.on && !home ? 0 : Kit.Corner.panel, style: .continuous))
         .onHover { hovering = $0 }
         .onChange(of: active) { _, visible in if !visible { hovering = false } }
         .accessibilityElement(children: .contain)
     }
 
-    private var controlsVisible: Bool { hovering || model.showCamera || model.tour.isOpen }
+    private var controlsVisible: Bool { (full.on ? full.shown : hovering) || model.showCamera || model.tour.isOpen }
 
     private var pictureInspector: some View {
         GeometryReader { geo in
@@ -141,6 +143,7 @@ struct CameraControls: View {
                 .buttonStyle(.pill(on: true)).accessibilityLabel("Open Record").howTo("1. Record")
             }
             SceneBar(model: model, scene: scene, compact: compact)
+            if !home { FullPictureButton(model: model, full: model.full) }
         }
     }
 }

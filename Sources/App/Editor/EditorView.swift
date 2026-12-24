@@ -46,7 +46,10 @@ struct EditorView: View {
     private var video: some View {
         VStack(spacing: 8) {
             picture.tourStop(.editorPicture)
-            PlayBar(edit: edit)
+            // In a small window the row would take the video's room, so it's a menu next to Original.
+            let folds = fit < 0.8 && Self.kind(edit) == .wide
+            if edit.hasLayouts, !edit.original, !folds { EditorLayoutBar(edit: edit, head: edit.head) }
+            PlayBar(edit: edit, layouts: edit.hasLayouts && !edit.original && folds)
         }
     }
 
@@ -68,6 +71,7 @@ struct EditorView: View {
         }
         .contentShape(Rectangle())
         .overlay { NoteClicks(edit: edit) }
+        .overlay { CardLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
         .overlay { BlurLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
         .overlay { LayerOnPicture(edit: edit, watched: edit.playing ? .still : edit.head) }
         .overlay { NoteLayer(edit: edit) }
@@ -93,6 +97,8 @@ struct EditorView: View {
 /// Play, the time, and how the picture shows, right under it.
 private struct PlayBar: View {
     @ObservedObject var edit: EditorModel
+    /// The layouts are in here, as a menu.
+    var layouts = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -138,6 +144,7 @@ private struct PlayBar: View {
     }
 
     @ViewBuilder private var looks: some View {
+        if layouts { EditorLayoutMenu(edit: edit, head: edit.head) }
         Button("Original") { edit.toggleOriginal() }.buttonStyle(.pill(on: edit.original)).fixedSize().focusable(false)
             .howTo("Show original").accessibilityAddTraits(edit.original ? .isSelected : [])
         Button("Show cuts") { edit.toggleCuts() }.buttonStyle(.pill(on: !edit.hidesCuts)).fixedSize().focusable(false)
@@ -263,6 +270,10 @@ private struct ExportMenu: View {
         Menu {
             Section("Final video, with your cuts") {
                 ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) }.help("Your edit, as one file. It never replaces an earlier one.") }
+                if let gain = edit.sizeGain { ExportSizeMenu(size: $model.exportSize, gain: gain) }
+            }
+            Section("Each part on its own, as recorded") {
+                Button("Separate Tracks...") { model.showTracks(edit.take) }.help(HelpCatalog.tip("Separate tracks"))
             }
             Section("Raw files for editing software, not a finished video") {
                 Button("Raw Package") { model.startRaw(elsewhere: false) }.help(HelpCatalog.tip("Raw package"))
@@ -284,6 +295,28 @@ private struct ExportMenu: View {
         .opacity(!edit.ready || model.exporting ? 0.45 : 1)
         .focusable(false)
         .howTo("Export")
+    }
+}
+
+/// How big the finished video is, with the real pixels, and what a bigger one is good for in this take.
+struct ExportSizeMenu: View {
+    @Binding var size: ExportSize
+    let gain: SizeGain
+
+    static func words(_ size: ExportSize, _ frame: CGSize) -> String {
+        let s = size.size(of: frame)
+        return "\(size.label), \(Int(s.width.rounded())) x \(Int(s.height.rounded()))"
+    }
+
+    var body: some View {
+        Menu("Size: \(Self.words(size, gain.frame))") {
+            Picker("Size", selection: $size) { ForEach(ExportSize.allCases) { Text(Self.words($0, gain.frame)).tag($0) } }
+                .pickerStyle(.inline).labelsHidden()
+            if let line = gain.line { Section { Text(line) } }
+        }
+        .help(HelpCatalog.tip("Size of the video"))
+        // Where it can't be missed, as long as the size that was picked shows less than there is.
+        if gain.helpsScreen, size.size(of: gain.frame).width < (gain.best ?? size).size(of: gain.frame).width || size == .camera, let line = gain.line { Text(line) }
     }
 }
 
@@ -378,11 +411,11 @@ struct EditTimeline: View {
     private var noteRows: [(note: Note, row: Int)] { Note.rows(edit.timeline.notes ?? [], length: edit.length) }
     private var noteLines: Int { (noteRows.map(\.row).max() ?? -1) + 1 }
     private var notesTop: Double {
-        let rows = (edit.timeline.blurRows.map(\.row).max() ?? -1) + 1
+        let rows = (edit.maskRows.map(\.row).max() ?? -1) + 1
         return blurTop + Double(rows) * Self.blurRow + (rows > 0 ? Self.gap : 0)
     }
     private var height: Double {
-        let rows = (edit.timeline.blurRows.map(\.row).max() ?? -1) + 1
+        let rows = (edit.maskRows.map(\.row).max() ?? -1) + 1
         return blurTop - Self.gap + (rows > 0 ? Self.gap + Double(rows) * Self.blurRow : 0)
             + (noteLines > 0 ? Self.gap + Double(noteLines) * Self.blurRow : 0) + (edit.hasLayouts ? Self.gap + Self.blurRow : 0)
             + (edit.hasSecondCamera ? Self.gap + Self.blurRow : 0)
@@ -390,7 +423,7 @@ struct EditTimeline: View {
     /// Several rows of notes have one label.
     private var noteGap: Double { Double(max(0, noteLines - 1)) * Self.blurRow }
     /// Several rows of blurs have one label.
-    private var rowsGap: Double { Double(max(0, edit.timeline.blurRows.map(\.row).max() ?? 0)) * Self.blurRow }
+    private var rowsGap: Double { Double(max(0, edit.maskRows.map(\.row).max() ?? 0)) * Self.blurRow }
     private var angleTop: Double { edit.hasSecondCamera ? height - Self.blurRow : .infinity }
     private var layoutTop: Double { edit.hasLayouts ? angleTop.isFinite ? angleTop - Self.gap - Self.blurRow : height - Self.blurRow : .infinity }
 
@@ -459,7 +492,9 @@ struct EditTimeline: View {
                     if let id = overBlur { BlurMenu(edit: edit, id: id) }
                     if let id = overNote { NoteMenu(edit: edit, id: id) }
                     switch over {
-                    case let .layout(part)?, let .layoutEnd(part, _)?: LayoutChoicesMenu(edit: edit, time: (part.range.start + part.range.end) / 2)
+                    case let .layout(part)?, let .layoutEnd(part, _)?:
+                        LayoutChoicesMenu(edit: edit, time: (part.range.start + part.range.end) / 2)
+                        if edit.canJoinScreen(at: part.range.start) { Divider(); Button("Join with the Part Before") { edit.joinScreen(at: part.range.start) } }
                     case let .layoutRow(t)?: LayoutChoicesMenu(edit: edit, time: t)
                     case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
                     case let .edge(id, _)?: Button("Don't Cut") { edit.restore(id) }
@@ -658,7 +693,7 @@ struct EditTimeline: View {
     private func blur(at p: CGPoint, _ per: Double) -> Drag? {
         guard p.y >= blurTop else { return nil }
         let t = edit.recorded(at: edit.left + p.x * per), slack = 6 * per
-        guard let b = edit.timeline.blurRows.last(where: { $0.row == Int((p.y - blurTop) / Self.blurRow) && t >= $0.blur.start - slack && t <= $0.blur.end + slack })?.blur
+        guard let b = edit.maskRows.last(where: { $0.row == Int((p.y - blurTop) / Self.blurRow) && t >= $0.blur.start - slack && t <= $0.blur.end + slack })?.blur
         else { return nil }
         if abs(t - b.end) <= slack { return .blurEnd(b.id, false) }
         return abs(t - b.start) <= slack ? .blurEnd(b.id, true) : .blur(b.id)
@@ -979,6 +1014,7 @@ struct EditTimeline: View {
         }
         var selected: Timeline.Range?
         switch edit.selection {
+        case .card?: break
         case let .clip(r)?: selected = r
         case let .cut(id)?: selected = (t.cuts.first { $0.id == id } ?? edit.finds?.cuts?.first { $0.id == id }).map { .init(start: $0.start, end: $0.end) }
         case .blur?, .note?, .layer?, nil: break
@@ -1003,7 +1039,7 @@ struct EditTimeline: View {
                 }
             }
         }
-        for (b, row) in t.blurRows {
+        for (b, row) in edit.maskRows {
           for r in spans(b.start, b.end, blurTop + Double(row) * Self.blurRow, Self.blurRow - 2) {
             let on = edit.picked.contains(.blur(b.id)) || edit.selection == .blur(b.id)
             c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(.purple.opacity(on ? 1 : 0.7)))
@@ -1019,6 +1055,8 @@ struct EditTimeline: View {
             if edit.podcast { c.fill(Path(roundedRect: CGRect(x: 0, y: layoutTop, width: width, height: Self.blurRow - 2), cornerRadius: 4), with: .color(.gray.opacity(0.18))) }
             for part in edit.layoutParts { for r in spans(part.range.start, part.range.end, layoutTop, Self.blurRow - 2) {
                 c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color((part.shown.scene.arrangement != nil ? Color.blue : part.shown.scene.mode == .overlay ? .teal : .indigo).opacity(0.8)))
+                // The part that a change on the picture is for.
+                if edit.pickedCard != nil, part.range.contains(edit.head.recorded) { c.stroke(Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4), with: .color(.white), lineWidth: 2) }
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
                 if seen.width > 100 {
                     c.draw(Text(part.shown.scene.label(tall: edit.frame == .tall)).font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
@@ -1063,7 +1101,7 @@ struct EditTimeline: View {
                 c.fill(Path(roundedRect: CGRect(x: x(start ? n.start : (n.end ?? edit.length)) - 3, y: notesTop + Double(row) * Self.blurRow, width: 6, height: Self.blurRow - 2), cornerRadius: 3), with: .color(.yellow))
             }
         case let .blurEnd(id, start)?:
-            if let (b, row) = t.blurRows.first(where: { $0.blur.id == id }) {
+            if let (b, row) = edit.maskRows.first(where: { $0.blur.id == id }) {
                 c.fill(Path(roundedRect: CGRect(x: x(start ? b.start : b.end) - 3, y: blurTop + Double(row) * Self.blurRow, width: 6, height: Self.blurRow - 2), cornerRadius: 3), with: .color(.yellow))
             }
         default: break
@@ -1280,7 +1318,7 @@ struct EditorBar: View {
                     ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
                     ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
                     ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
-                    ControlButton(isCut ? "Don't cut" : edit.selectedBlur != nil ? "Unmask" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut") { edit.deleteSelection() }
+                    ControlButton(isCut ? "Don't cut" : edit.pickedCard != nil ? "Hide" : edit.selectedBlur != nil ? "Unmask" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.pickedCard != nil ? "eye.slash" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut") { edit.deleteSelection() }
                         .disabled(edit.selection == nil && edit.picked.isEmpty)
                     ControlButton("Record over", "N", "record.circle", help: "Record over", tint: Kit.warn) { model.recordOver() }
                     ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: Kit.warn) { model.insertHere() }

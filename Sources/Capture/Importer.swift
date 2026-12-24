@@ -75,7 +75,7 @@ package enum Importer {
             startedAt: date, duration: seconds,
             video: .init(file: files.movie.lastPathComponent, width: Int(abs(turned.width)), height: Int(abs(turned.height)),
                          fps: (Double(try await check.load(.nominalFrameRate)) * 1000).rounded() / 1000, codec: code, droppedFrames: 0),
-            audio: .init(file: hasSound ? files.wav.lastPathComponent : "", device: hasSound ? "The video's own sound" : "", sampleRate: 48000),
+            audio: .init(file: hasSound ? files.wav.lastPathComponent : "", device: hasSound ? Take.ownSound : "", sampleRate: 48000),
             camera: "Imported", segments: [.init(start: 0, end: seconds, firstLine: nil, lastLine: nil)], mutes: [], marks: [], lineTimes: [])
         do {
             if hasSound { try fm.moveItem(at: wav, to: files.wav) }

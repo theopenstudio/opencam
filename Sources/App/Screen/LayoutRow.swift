@@ -8,6 +8,8 @@ struct LayoutRow: View {
     let sources: [CardSource], current: SceneLayout, shape: FrameShape
     /// The shape of the finished picture, and of what is in it, so each drawing is like the real one.
     var frame = CGSize(width: 16, height: 9), camera = CGSize(width: 16, height: 9), screen = CGSize(width: 16, height: 9)
+    /// The number keys pick them here too.
+    var keys = true
     let pick: (SceneLayout) -> Void
 
     var body: some View {
@@ -35,7 +37,7 @@ struct LayoutRow: View {
                     HStack(spacing: 5) {
                         LayoutSketch(scene: choice.scene, has: sources, frame: CGSize(width: ratio, height: 1), camera: camera, screen: screen)
                             .frame(width: height * ratio, height: height)
-                        Text("\(i + 1)").font(.kit(.tag)).monospacedDigit()
+                        if keys { Text("\(i + 1)").font(.kit(.tag)).monospacedDigit() }
                     }
                     .padding(.horizontal, side).padding(.vertical, 4)
                     .plate(Kit.Corner.small, on: choice.on)
@@ -43,8 +45,8 @@ struct LayoutRow: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle()).focusable(false).id(choice.id)
-                .howTo("Layouts", "\(choice.title). Press \(i + 1).")
-                .accessibilityLabel("\(choice.title), key \(i + 1)").accessibilityAddTraits(choice.on ? .isSelected : [])
+                .howTo("Layouts", keys ? "\(choice.title). Press \(i + 1)." : "\(choice.title).")
+                .accessibilityLabel(keys ? "\(choice.title), key \(i + 1)" : choice.title).accessibilityAddTraits(choice.on ? .isSelected : [])
             }
         }
     }

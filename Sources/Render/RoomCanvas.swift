@@ -149,10 +149,10 @@ package enum RoomCanvas {
         }
     }
 
-    package static func withBlurs(_ frame: CGImage, _ blurs: [Blur], at t: Double) -> CGImage {
-        guard blurs.contains(where: { $0.covers(t) }) else { return frame }
+    package static func withBlurs(_ frame: CGImage, _ blurs: [Blur], following: [(blur: Blur, parts: [MaskPart]?)] = [], at t: Double) -> CGImage {
+        guard blurs.contains(where: { $0.covers(t) }) || !following.isEmpty else { return frame }
         let size = CGSize(width: frame.width, height: frame.height)
-        return render(Blur.draw(blurs, at: t, on: CIImage(cgImage: frame), size: size), CGRect(origin: .zero, size: size)) ?? frame
+        return render(Blur.draw(blurs.map { ($0, nil) } + following, at: t, on: CIImage(cgImage: frame), size: size), CGRect(origin: .zero, size: size)) ?? frame
     }
 
     /// The room at `width`, with the frame's area filled from the room around it, heavily blurred, so no person shows.

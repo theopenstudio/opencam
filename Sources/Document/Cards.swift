@@ -52,6 +52,25 @@ package struct Card: Codable, Equatable {
     package var hidden: Bool?
     /// Where the face is in its own picture, as fractions from the top left. What is cut off a picture never goes through it. nil: not known, so it's cut from the middle.
     package var face: CGRect?
+    /// Where a person put it: its center and width, as fractions of the frame from the top left. It keeps the shape the layout gives it. nil: the layout's own place. New in 1.99.23, like the two after it.
+    package var box: SceneLayout.Box?
+    /// The part of its picture a person chose to show in its box. nil: the layout's own part.
+    package var crop: Crop?
+    /// In front of the ones with a lower number. nil: 0. The same number: the layout's own order.
+    package var level: Int?
+
+    /// What is in the middle of the box, as fractions of the card's picture as filmed, from the top left, and how much closer it is than just filling the box.
+    package struct Crop: Codable, Equatable {
+        package var x: Double, y: Double, zoom: Double
+
+        package init(x: Double = 0.5, y: Double = 0.5, zoom: Double = 1) {
+            self.x = x
+            self.y = y
+            self.zoom = zoom
+        }
+
+        package static let zooms = 1.0...8.0
+    }
 
     package init(_ source: CardSource, hidden: Bool = false, face: CGRect? = nil) {
         self.source = source
@@ -127,8 +146,8 @@ extension SceneLayout {
 
     /// Only the first camera, filling the picture.
     package var isJustMe: Bool { arrangement == nil && mode == .camera }
-    /// A room goes around the first camera. With a screen behind it, with the two on top of each other in a vertical frame (`tall`), or with cards, there is none.
-    package func takesRoom(tall: Bool) -> Bool { arrangement == nil && mode != .background && !(tall && stack != nil && mode != .camera) }
+    /// A room goes around the first camera. With a screen behind it, with the two on top of each other in a vertical frame (`tall`), with cards, or with the camera moved by hand, there is none.
+    package func takesRoom(tall: Bool) -> Bool { arrangement == nil && card(.me)?.isPlaced != true && mode != .background && !(tall && stack != nil && mode != .camera) }
 
     /// What makes two layouts the same kind: moving or cropping one doesn't change it.
     package struct Look: Hashable {
@@ -281,7 +300,14 @@ extension SceneLayout {
     /// Where each card is, back to front. `size`: how big a source's picture is, nil when there is none there, which counts as hidden.
     /// People fill their place and are cut to it, keeping the face. A screen keeps all of itself, unless Fill is on.
     /// `mirrored`: the pictures drawn the other way around.
+    /// Then what a person moved, cropped or put in front by hand.
     package func places(in frame: CGSize, mirrored: Set<CardSource> = [], size: (CardSource) -> CGSize?) -> [Place] {
+        byHand(ownPlaces(in: frame, mirrored: mirrored, size: size), in: frame, mirrored: mirrored)
+    }
+
+    /// The layout's own places.
+    package func ownPlaces(in frame: CGSize, mirrored: Set<CardSource> = [], size: (CardSource) -> CGSize?) -> [Place] {
+        if arrangement == nil { return modePlaces(in: frame, size: size) }
         func real(_ s: CardSource) -> CGSize? {
             guard let whole = size(s), whole.width > 0, whole.height > 0 else { return nil }
             return s.isScreen ? visible(whole).size : whole
@@ -313,7 +339,7 @@ extension SceneLayout {
         }
 
         let whole = CGRect(origin: .zero, size: frame)
-        if there.count == 1 || arrangement == .solo || arrangement == nil { return [put(there[0], whole, padded: false)] }
+        if there.count == 1 || arrangement == .solo { return [put(there[0], whole, padded: false)] }
         switch arrangement! {
         case .solo: return []
         case .side: return row(true)

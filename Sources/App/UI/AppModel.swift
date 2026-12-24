@@ -149,6 +149,10 @@ final class AppModel: ObservableObject {
     @Published var reminded = false
     let updater = Updater()
     @Published private(set) var micID: String?
+    /// Something to say about the mic that records: the one chosen is away, or a better one is connected.
+    @Published private(set) var micAdvice: MicAdvice?
+    /// The mic in use is a camera's own, under the camera's name.
+    @Published private(set) var micLikeCamera = false
     @Published private(set) var formats: [FormatInfo] = []
     @Published private(set) var format: FormatInfo?
     @Published private(set) var prepared = false
@@ -214,6 +218,9 @@ final class AppModel: ObservableObject {
     /// What Claude will get, on screen until the person starts it or cancels.
     @Published var overlayBrief: OverlayBrief?
     @Published var overlayNotice: OverlayNotice?
+    /// The take whose separate tracks are on screen, and the save that runs or ran last.
+    @Published var tracksOf: TakeItem?
+    @Published var trackSave: TrackSave?
     @Published var backupFolder = UserDefaults.standard.string(forKey: "backupFolder").map { URL(fileURLWithPath: $0) } {
         didSet { UserDefaults.standard.set(backupFolder?.path, forKey: "backupFolder") }
     }
@@ -274,6 +281,8 @@ final class AppModel: ObservableObject {
     @Published var codec = VideoCodecChoice(rawValue: UserDefaults.standard.string(forKey: "codec") ?? "") ?? .hevc {
         didSet { UserDefaults.standard.set(codec.rawValue, forKey: "codec") }
     }
+    /// How big finished videos are, for every way to make one.
+    @Published var exportSize = ExportSize.saved(.standard) { didSet { exportSize.save(.standard) } }
 
     /// The next recording goes into an earlier take.
     struct Over: Equatable {
@@ -370,7 +379,10 @@ final class AppModel: ObservableObject {
     /// The one camera picture. Only its parent view changes, so the camera is never disturbed.
     lazy var preview = PreviewNSView(model: self)
 
-    weak var window: NSWindow?
+    weak var window: NSWindow? { didSet { full.use(window) } }
+    /// The live picture filling the display.
+    let full = FullPicture()
+    private var leavesFull: AnyCancellable?
 
     /// The take being recorded, from Record until its files are closed.
     private struct Active {
@@ -465,6 +477,11 @@ final class AppModel: ObservableObject {
         // Starts the first check of what AI is connected, so the first run after launch knows.
         _ = AIConnections.shared
         engine.delegate = self
+        full.holds = { [weak self] in self?.keepsButtons ?? false }
+        // Published values are sent just before they change, so look once they have.
+        leavesFull = Publishers.CombineLatest3($room, $over, $edit).receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { if let self, !self.recording { self.full.leave() } }
+        }
         engine.audioBufferTap = { [voice, live] in voice.append($0); live.append($0) }
         engine.pictureTap = { [weak self] image, t in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.addPicture(image, t) } }
@@ -749,6 +766,10 @@ final class AppModel: ObservableObject {
             if camera.secondID == nil { scene.secondRemoved() } else if !camera.secondOn { scene.secondChanged(nil) }
         }
         micID = engine.selectedAudioID
+        let advice = (engine as? CaptureEngine)?.micAdvice
+        if micAdvice != advice { micAdvice = advice }
+        let like = (engine as? CaptureEngine)?.micLikeCamera ?? false
+        if micLikeCamera != like { micLikeCamera = like }
         formats = engine.formats
         if format != engine.activeFormat { lastFrame = Date() }
         format = engine.activeFormat
@@ -837,6 +858,8 @@ final class AppModel: ObservableObject {
     /// "" is none.
     func selectReference(_ id: String) { engine.setOwnCard(true, camera: id); turnOn() }
     func selectMic(_ id: String) { engine.selectAudio(id) }
+    /// The notice about a better mic was closed: the mic in use stays, and nothing more is said about it.
+    func keepMic() { (engine as? CaptureEngine)?.keepMic() }
     func selectFormat(_ id: String?) { engine.selectFormat(id) }
 
     /// nil means Auto.
@@ -1631,6 +1654,20 @@ final class AppModel: ObservableObject {
 
     /// The recorder is on screen, also when it records into the take that is open.
     var recording: Bool { over != nil || edit == nil && room.films }
+    func toggleFull() {
+        if full.on { return full.leave() }
+        guard recording else { return }
+        tour.cancel()
+        full.enter()
+    }
+
+    /// The buttons over a full picture stay: the Picture panel is open, the name is being typed, or the keyboard moves between controls.
+    private var keepsButtons: Bool {
+        if showCamera { return true }
+        guard let first = window?.firstResponder, first !== window, first !== window?.contentView, prompter.draft == nil, typingNote == nil else { return false }
+        return first is NSText && !(first is WordsView) || NSApp.isFullKeyboardAccessEnabled
+    }
+
     /// Which screen has the camera's picture: Home while it is showing, the recorder otherwise.
     var previewAtHome: Bool { room == .home && !recording }
     /// New recordings and continuations use the full recording bar and paused playback.
@@ -1732,7 +1769,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var exporting: Bool { export?.running == true || saving?.running == true }
+    var exporting: Bool { export?.running == true || saving?.running == true || trackSave?.running == true }
 
     func startExport(_ kind: ExportKind) {
         checkLeftOut { [weak self] in self?.export(kind) }
@@ -1752,7 +1789,7 @@ final class AppModel: ObservableObject {
         guard let media = edit.takeOriginals() else { return }
         edit.pause()
         edit.endGeneral()
-        do { export = ExportJob(try kind.session(media, edit.timeline), name: edit.take.name) } catch {
+        do { export = ExportJob(try kind.session(media, edit.timeline, size: exportSize), name: edit.take.name) } catch {
             problem = error.localizedDescription
         }
         export?.hold(media.voiceFiles) { [weak edit] in edit?.pruneSounds() }
@@ -2756,6 +2793,7 @@ final class AppModel: ObservableObject {
         guard canTour else { return show(state == .idle ? "Finish what you are doing first" : "The tour is not shown while you record") }
         if kind != .recording, edit == nil { return show("Open a take first, then the tour has something to show") }
         if kind == .recording, edit != nil { return show("Close the take first, to see the recording tour") }
+        full.leave()
         showHelp = false
         showWhatsNew = false
         if kind == .recording { go(.record) }
@@ -2859,6 +2897,8 @@ final class AppModel: ObservableObject {
         if (event.keyCode == 51 || event.keyCode == 117) && pausedHere { return true }
         switch event.keyCode {
         case 53 where clock.bar.picked != nil: clock.bar.picked = nil; return true
+        // Last: everything else Esc does comes first.
+        case 53 where full.on: full.leave(); return true
         case 125: prompter.next(); return true
         case 126: prompter.previous(); return true
         default: break
@@ -2886,6 +2926,7 @@ final class AppModel: ObservableObject {
         case "d" where scene.podcast: action = marker
         case "t": action = nextLayout
         case "v": action = voice.toggle
+        case "f": action = toggleFull
         default: return false
         }
         if !event.isARepeat { action() }
@@ -2954,6 +2995,17 @@ extension AppModel {
         // Meant for the note, which is about to have the focus.
         if edit.typing != nil { return true }
         let shift = event.modifierFlags.contains(.shift)
+        if edit.pickedCard != nil {
+            let by = shift ? 20.0 : 2
+            switch event.keyCode {
+            case 123: if edit.nudge(-by, 0) { return true }
+            case 124: if edit.nudge(by, 0) { return true }
+            case 125: if edit.nudge(0, by) { return true }
+            case 126: if edit.nudge(0, -by) { return true }
+            case 36, 76, 53: if edit.cropping { edit.cropping = false; return true }
+            default: break
+            }
+        }
         switch event.keyCode {
         case 123: edit.step(shift ? -1 : -1.0 / 30); return true
         case 124: edit.step(shift ? 1 : 1.0 / 30); return true
@@ -2984,8 +3036,12 @@ extension AppModel {
         case "w": action = { edit.addNote() }
         case "x": action = edit.cutPick
         case "b": action = { edit.startBlur(.box) }
-        case "1" where edit.hasSecondCamera: action = { edit.switchCamera(1) }
-        case "2" where edit.hasSecondCamera: action = { edit.switchCamera(2) }
+        case "1" where edit.hasSecondCamera && !edit.podcast: action = { edit.switchCamera(1) }
+        case "2" where edit.hasSecondCamera && !edit.podcast: action = { edit.switchCamera(2) }
+        case _ where (edit.podcast || !edit.hasSecondCamera) && edit.cardStage != nil && Int(key).map({ $0 > 0 }) == true:
+            let row = edit.layoutChoices(at: edit.head.recorded), at = Int(key)! - 1
+            guard row.indices.contains(at) else { return false }
+            action = { edit.pickLayout(row[at]) }
         case "c": action = edit.toggleOriginal
         case "h": action = edit.toggleCuts
         default: return false

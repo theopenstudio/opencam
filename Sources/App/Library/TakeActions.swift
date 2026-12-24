@@ -234,7 +234,8 @@ extension AppModel {
     static var saveLocations: [URL] { SaveLocations.load(.standard) }
 
     /// Saves the finished videos into `folder`, or into one the person picks, which then joins the go-to folders.
-    func saveTo(_ takes: [TakeItem], folder given: URL? = nil) {
+    /// `listed`: the folder joins them.
+    func saveTo(_ takes: [TakeItem], folder given: URL? = nil, listed: Bool = true) {
         guard !takes.isEmpty else { return say("No takes to save") }
         guard state == .idle else { return say("Stop the take first") }
         guard !exporting, saving?.running != true else { return say("Wait for the export that's running") }
@@ -243,7 +244,7 @@ extension AppModel {
             SaveLocations.forget(folder, .standard)
             return say("That folder is gone")
         }
-        SaveLocations.use(folder, .standard)
+        if listed { SaveLocations.use(folder, .standard) }
         Task {
             var most: [String] = []
             let waiting = takes.filter(Self.isWaiting)
@@ -269,7 +270,7 @@ extension AppModel {
             do {
                 let (media, t) = try await EditorModel.opened(take)
                 guard saving != nil else { return }
-                let session = try ExportKind.mp4.session(media, t)
+                let session = try ExportKind.mp4.session(media, t, size: exportSize)
                 session.outputURL = Self.free(ScriptFile.fileName(take.title), "mp4", in: now.folder)
                 let job = ExportJob(session, name: take.name)
                 job.hold(media.voiceFiles) { [weak self] in self?.edit?.pruneSounds() }
@@ -309,6 +310,7 @@ extension AppModel {
 
     func isExporting(_ take: TakeItem) -> Bool {
         (export?.running == true && export?.name == take.name) || saving?.left.contains { $0.id == take.id } == true
+            || (trackSave?.running == true && trackSave?.take == take.name)
     }
 
     // MARK: For an agent
@@ -351,7 +353,7 @@ extension AppModel {
         do {
             let work = try FinishedPackage.makeWork(in: place)
             let session: AVAssetExportSession
-            do { session = try ExportKind.mp4.session(media, edit.timeline) } catch { FinishedPackage.discard(work); throw error }
+            do { session = try ExportKind.mp4.session(media, edit.timeline, size: exportSize) } catch { FinishedPackage.discard(work); throw error }
             session.outputURL = work.appendingPathComponent(ExportKind.mp4.target(for: media.movie).lastPathComponent)
             let job = ExportJob(session, name: take.name), started = Date()
             job.hold(media.voiceFiles) { [weak self] in self?.edit?.pruneSounds() }

@@ -27,6 +27,7 @@ struct SoundPanel: View {
                     Text(edit.timeline.voiceOn ? "This take has no voice to change." : "Voice is off. Turn it on to change its sound.")
                         .font(.callout).foregroundStyle(.quiet)
                 } else {
+                    ClearVoiceRow(edit: edit)
                     SoundGrid(edit: edit, note: $note)
                     if edit.timeline.sound != nil {
                         SoundSlider(edit: edit, title: "Strength", undo: "Sound Strength", path: \.strength, range: 0...1) { "\(Int(($0 * 100).rounded()))" }
@@ -68,6 +69,27 @@ struct SoundPanel: View {
         edit.prepareClean()
         edit.warmSound()
         Task { await edit.measureTone() }
+    }
+}
+
+/// Clear voice for this take, above the sounds: they start from the voice it leaves.
+private struct ClearVoiceRow: View {
+    @ObservedObject var edit: EditorModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Toggle("Clear voice", isOn: Binding(get: { edit.timeline.clean && edit.timeline.clearVoice == true && VoiceClear.isHere }, set: { edit.setClear($0) }))
+                    .toggleStyle(.switch).controlSize(.small).disabled(!VoiceClear.isHere).howTo("Clear voice")
+                Spacer(minLength: 0)
+                if edit.clearUpdating { UpdatingMark() }
+                SoundSettingsButton()
+            }
+            if !VoiceClear.isHere {
+                Text(VoiceClear.missing + (edit.clearMissing ? " This take asks for it, and plays with plain Remove noise." : ""))
+                    .font(.system(size: 11)).foregroundStyle(edit.clearMissing ? Kit.amber : Kit.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 

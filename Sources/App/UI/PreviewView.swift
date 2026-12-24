@@ -449,13 +449,15 @@ struct PreviewArea: View {
     var home = false
     /// Camera 2 is in the picture itself.
     @State private var second = false
+    /// How far up the words at the bottom go, to clear buttons that lie over the picture.
+    var lift = 0.0
 
     var body: some View {
-        CameraSurface(model: model, home: home, active: home || model.recording) {
+        CameraSurface(model: model, full: model.full, home: home, active: home || model.recording) {
             ZStack {
                 // Home and Record attach the same persistent native preview, never two hosts at once.
                 if home || !model.previewAtHome { PreviewView(model: model, home: home).onReceive(model.scene.objectWillChange.receive(on: RunLoop.main)) { _ in second = model.scene.showsSecond } }
-                RemoveScreenButton(scene: model.scene)
+                RemoveScreenButton(scene: model.scene, full: model.full)
                 emptyMessage
                 if home, model.cameraOn, let image = model.secondPicture {
                     VStack { Spacer(); HStack { Spacer(); secondPreview(image) } }
@@ -496,6 +498,7 @@ struct PreviewArea: View {
                                 .background(Color.red.opacity(0.9))
                         }
                     }
+                    .padding(.bottom, lift)
                     .allowsHitTesting(false)
                     TakeNoteLayer(model: model, scene: model.scene)
                 }

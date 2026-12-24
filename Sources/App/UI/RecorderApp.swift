@@ -165,11 +165,12 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            KitTabs(tabs: [(.general, "General"), (.cameras, "Cameras"), (.storage, "Storage"), (.look, "Look"), (.ai, "AI"), (.notes, "Notes"), (.content, "Content"), (.calls, "Calls")], picked: $tab)
+            KitTabs(tabs: [(.general, "General"), (.cameras, "Cameras"), (.sound, "Sound"), (.storage, "Storage"), (.look, "Look"), (.ai, "AI"), (.notes, "Notes"), (.content, "Content"), (.calls, "Calls")], picked: $tab)
             Group {
                 switch tab {
                 case .general: general.settingsPanel()
                 case .cameras: CameraRegistrationSettings(model: model).settingsPanel()
+                case .sound: SoundSettings().settingsPanel()
                 case .storage:
                     StorageSettings(recordings: library, library: model.footageRoom) {
                         if model.room.place == nil || model.edit != nil { model.go(.all) }

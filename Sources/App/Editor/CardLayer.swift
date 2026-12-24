@@ -1,0 +1,82 @@
+import Document
+import Editing
+import SwiftUI
+
+/// Your face and the screen on the editor's picture, to select, move and crop.
+struct CardLayer: View {
+    @ObservedObject var edit: EditorModel
+    /// Not the real playhead while playing: nothing here moves with it then.
+    @ObservedObject var watched: Playhead
+
+    var body: some View {
+        GeometryReader { geo in
+            let seen = LayerOnPicture.video(edit.frameSize, in: geo.size)
+            if seen.width > 1, !edit.playing, edit.blurTool == nil, edit.typing == nil, let stage = edit.cardStage {
+                CardsOnPicture(scene: stage.scene, frame: stage.frame, video: BlurLayer.inside(stage.area, of: LayerOnPicture.zoomed(seen, edit.timeline, at: edit.head.recorded)), seen: seen,
+                               sizes: stage.sizes, mirrored: stage.mirrored, fixed: stage.fixed, picked: edit.pickedCard, cropping: $edit.cropping,
+                               pick: { edit.pickCard($0) }, change: { edit.changeCards(done: $0, $1) }, hide: { edit.hideCard($0) }, whole: { await edit.cardPicture($0) }) { p in
+                    guard p.x >= 0, p.y >= 0, p.x <= 1, p.y <= 1 else { return }
+                    edit.addNote(x: p.x, y: p.y, playing: false)
+                }
+            }
+        }
+    }
+}
+
+/// What shows where the playhead is: the row of layouts Record has, and what a change is for.
+struct EditorLayoutBar: View {
+    @ObservedObject var edit: EditorModel
+    @ObservedObject var head: Playhead
+
+    var body: some View {
+        if let stage = edit.cardStage {
+            HStack(spacing: 8) {
+                LayoutRow(sources: edit.cards(at: head.recorded), current: stage.scene, shape: edit.frame, frame: edit.frameSize, camera: stage.sizes[.me] ?? CGSize(width: 16, height: 9),
+                          screen: stage.sizes[.screen(0)].map { stage.scene.visible($0).size } ?? CGSize(width: 16, height: 9), keys: edit.podcast || !edit.hasSecondCamera) { scene in
+                    if let choice = edit.layoutChoices(at: head.recorded).first(where: { $0.scene == scene }) { edit.pickLayout(choice) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                PillMenu { LayoutPartMenu(edit: edit, time: head.recorded, scene: stage.scene) } face: { Text("This part") }
+                    .fixedSize().focusable(false).howTo("Layout for a part or the whole take")
+            }
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .glass(20)
+        }
+    }
+
+}
+
+/// The same in one menu, where there is no room for the row.
+struct EditorLayoutMenu: View {
+    @ObservedObject var edit: EditorModel
+    @ObservedObject var head: Playhead
+
+    var body: some View {
+        if let stage = edit.cardStage {
+            PillMenu {
+                ForEach(edit.layoutChoices(at: head.recorded)) { choice in
+                    Toggle(choice.menuTitle, isOn: Binding(get: { choice.on }, set: { _ in edit.pickLayout(choice) }))
+                }
+                Divider()
+                LayoutPartMenu(edit: edit, time: head.recorded, scene: stage.scene)
+            } face: { Text("Layout") }
+                .fixedSize().focusable(false).howTo("Layout for a part or the whole take")
+        }
+    }
+}
+
+private struct LayoutPartMenu: View {
+    @ObservedObject var edit: EditorModel
+    let time: Double, scene: SceneLayout
+
+    var body: some View {
+        let t = time
+        Button("Use for the Whole Take") { edit.layoutForAll() }
+        Button("Split Here") { edit.splitScreen() }.disabled(!edit.canSplitScreen)
+        if edit.canJoinScreen(at: t) { Button("Join with the Part Before") { edit.joinScreen(at: t) } }
+        Divider()
+        if edit.canSwap(at: t) { Button("Swap Sides") { edit.swapSides(at: t) } }
+        if let on = edit.fills(at: t) { Toggle("Fill", isOn: Binding(get: { on }, set: { _ in edit.toggleFill(at: t) })) }
+        Button("Reset Places") { edit.changeCards(done: "Reset Places") { $0.reset() } }.disabled(!scene.isPlaced)
+    }
+}

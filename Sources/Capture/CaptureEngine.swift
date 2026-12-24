@@ -19,6 +19,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         (registeredNames ?? [:]).map { DeviceInfo(id: $0.key, name: $0.value) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     package private(set) var audioDevices: [DeviceInfo] = []
+    /// What each connected mic is: one of its own, a camera's, the Mac's.
+    package private(set) var micFacts: [MicFacts] = []
     package private(set) var selectedVideoID: String?
     package private(set) var selectedAudioID: String?
     package private(set) var formats: [FormatInfo] = []
@@ -238,7 +240,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         if state == .idle, Date().timeIntervalSince(lastDeviceCheck) >= 4 {
             lastDeviceCheck = Date()
             let available = cameraOK ? Self.cameras().map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) } : []
-            if Set(available) != Set(detectedVideoDevices) { devicesChanged() }
+            let heard = micOK ? Self.mics().map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) } : []
+            if Set(available) != Set(detectedVideoDevices) || Set(heard) != Set(audioDevices) { devicesChanged() }
         }
         let dt = Date().timeIntervalSince(lastTick)
         lastTick = Date()
@@ -461,20 +464,73 @@ package final class CaptureEngine: NSObject, CaptureControlling {
             ?? all.first { $0.deviceType == .external } ?? all.first { $0.deviceType == .builtInWideAngleCamera } ?? all.first
     }
 
-    /// Bluetooth inputs (headsets and the like) come last: low quality, and opening one changes how it sounds.
-    private func pickMic(_ all: [AVCaptureDevice]) -> AVCaptureDevice? {
-        let saved = UserDefaults.standard.string(forKey: "audioID")
-        func rank(_ d: AVCaptureDevice) -> Int {
-            if d.uniqueID == saved { return 0 }
-            if Self.isOsmo(d.localizedName) { return 1 }
-            switch UInt32(bitPattern: d.transportType) {
-            case kAudioDeviceTransportTypeUSB: return 2
-            case kAudioDeviceTransportTypeBuiltIn: return 3
-            case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: return 9
-            default: return 5
-            }
+    /// The mic that was chosen, its name, whether it is a mic of its own, and a lesser mic the person keeps though a better one is connected.
+    private static let micID = "audioID", micName = "audioName", micOwn = "audioOwn", micKept = "audioKept"
+
+    /// What each mic is. A camera's own mic is found by its link to the camera, or by the camera's name.
+    private static func facts(_ mics: [AVCaptureDevice]) -> [MicFacts] {
+        let cameras = AVCaptureDevice.DiscoverySession(deviceTypes: cameraTypes, mediaType: .video, position: .unspecified).devices.map(\.localizedName)
+        return mics.map { mic in
+            let transport = UInt32(bitPattern: mic.transportType)
+            let linked = mic.linkedDevices.contains { $0.hasMediaType(.video) }
+            return MicFacts(id: mic.uniqueID, name: mic.localizedName, transport: transport,
+                            ofCamera: MicChoice.isCameraMic(name: mic.localizedName, transport: transport, linked: linked, cameras: cameras))
         }
-        return all.min { rank($0) < rank($1) }
+    }
+
+    /// The mic that was chosen, as it is remembered. A USB mic chosen before names were kept has its name in its id.
+    private static func chosenMic(_ defaults: UserDefaults = .standard) -> MicChosen {
+        let id = defaults.string(forKey: micID)
+        return MicChosen(id: id, name: defaults.string(forKey: micName) ?? MicChoice.name(inID: id),
+                         own: defaults.object(forKey: micOwn) as? Bool, kept: defaults.string(forKey: micKept))
+    }
+
+    /// The name of the mic the person chose, also while it is away. nil: none yet.
+    package static var chosenMicName: String? { chosenMic().name }
+
+    /// The mic chosen by hand first. Otherwise a mic of its own before a camera's own mic. `MicChoice` has the order.
+    private func pickMic(_ all: [AVCaptureDevice]) -> AVCaptureDevice? {
+        let pick = MicChoice.pick(micFacts, chosen: Self.chosenMic())
+        return all.first { $0.uniqueID == pick?.id }
+    }
+
+    /// Keeps what the chosen mic is, while it is connected: its name, to know it at another plug and to name it when it is away,
+    /// and whether it is a mic of its own. With nothing chosen yet, a mic of its own that records becomes the choice.
+    private func rememberMic() {
+        let d = UserDefaults.standard, saved = d.string(forKey: Self.micID)
+        let chosen = micFacts.first(where: { $0.id == saved })
+        let adopted = saved == nil ? micFacts.first(where: { $0.id == selectedAudioID && $0.isOwn }) : nil
+        guard let mic = chosen ?? adopted else { return }
+        if adopted != nil { d.set(mic.id, forKey: Self.micID) }
+        if d.string(forKey: Self.micName) != mic.name { d.set(mic.name, forKey: Self.micName) }
+        if d.object(forKey: Self.micOwn) as? Bool != mic.isOwn { d.set(mic.isOwn, forKey: Self.micOwn) }
+    }
+
+    /// Something to say about the mic that records: the one chosen is away, or a better one is connected.
+    package var micAdvice: MicAdvice? { MicChoice.advice(micFacts, using: selectedAudioID, chosen: Self.chosenMic()) }
+
+    /// The mic in use is a camera's own, under the camera's name.
+    package var micLikeCamera: Bool { micFacts.first { $0.id == selectedAudioID }?.likeCamera ?? false }
+
+    /// The person wants the mic in use, though a better one is connected. Nothing more is said about it.
+    package func keepMic() {
+        guard let id = selectedAudioID else { return }
+        UserDefaults.standard.set(id, forKey: Self.micKept)
+        delegate?.engineDevicesChanged()
+    }
+
+    /// Every mic this Mac has, what OpenCam makes of each, and the one it would record with. Opens none of them.
+    /// `defaults`: where the app keeps its choices, which is not where a command line reads by itself.
+    package static func micReport(_ defaults: UserDefaults = .standard) -> String {
+        let all = facts(mics()), chosen = chosenMic(defaults)
+        let pick = MicChoice.pick(all, chosen: chosen)
+        var lines = all.map { "MIC \($0.name) | \(MicChoice.kind($0)) | rank \(MicChoice.rank($0, chosen: chosen)) | \($0.id)" }
+        if all.isEmpty { lines.append("NO MICS") }
+        lines.append("CHOSEN \(chosen.name ?? "no name") | \(chosen.id ?? "nothing chosen")")
+        lines.append("KEPT \(chosen.kept ?? "none")")
+        lines.append("PICK \(pick?.name ?? "none")")
+        lines.append("SAYS \(MicChoice.advice(all, using: pick?.id, chosen: chosen)?.text ?? "nothing")")
+        return lines.joined(separator: "\n")
     }
 
     private func devicesChanged(gone: String? = nil) {
@@ -485,6 +541,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         let cams = detected.filter { names[$0.uniqueID] != nil }
         videoDevices = cams.map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) }
         audioDevices = mics.map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) }
+        micFacts = Self.facts(mics)
         if isTaking {
             // A picture for reference isn't worth ending a take for.
             if let gone, gone == selectedVideoID, !ownCard { end(problem: "The camera was unplugged") }
@@ -493,6 +550,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
             let cam = pickCamera(cams), mic = pickMic(mics)
             if cam?.uniqueID != selectedVideoID { useCamera(cam) }
             if mic?.uniqueID != selectedAudioID { useMic(mic) }
+            rememberMic()
             updateStandIn()
         }
         syncSecond()
@@ -528,8 +586,13 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     package func selectAudio(_ id: String) {
         guard state == .idle, let d = Self.mics().first(where: { $0.uniqueID == id }) else { return }
-        UserDefaults.standard.set(id, forKey: "audioID")
+        let defaults = UserDefaults.standard
+        defaults.set(id, forKey: Self.micID)
+        defaults.set(d.localizedName, forKey: Self.micName)
+        defaults.removeObject(forKey: Self.micOwn)
+        if MicChoice.keeps(id, in: micFacts) { defaults.set(id, forKey: Self.micKept) } else { defaults.removeObject(forKey: Self.micKept) }
         useMic(d)
+        rememberMic()
         delegate?.engineDevicesChanged()
     }
 

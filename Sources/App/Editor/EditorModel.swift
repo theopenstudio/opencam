@@ -29,7 +29,7 @@ final class Playhead: ObservableObject {
 /// One take, open in the editor.
 @MainActor
 final class EditorModel: ObservableObject {
-    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID), note(UUID), layer(String) }
+    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID), note(UUID), layer(String), card(CardSource) }
 
     @Published private(set) var take: TakeItem
     /// The only thing in the app that makes sound. Tests must never be heard.
@@ -103,6 +103,8 @@ final class EditorModel: ObservableObject {
     /// The take's voice as measured, for the curves on the Sound tiles. nil until measured, or when there is too little speech.
     @Published var takeTone: [Double]?
     var toneMeasured = false
+    /// It was measured on the copy with no noise.
+    var toneClear = false
     /// The Sound presets and their curves, as last read. nil: read them again.
     var presetCache: [SoundPreset]?
     /// The preset just deleted, and its file, so Undo in the Sound tab can put it back while the tab is open.
@@ -119,6 +121,8 @@ final class EditorModel: ObservableObject {
     private(set) var voiceWork: Task<EditMedia, Error>?
     /// Stops the voice being made at once, for a newer change or the editor closing.
     private var voiceStop: VoiceSound.Stop?
+    /// Stops the noise being taken out. Apart from `voiceStop`: it takes longer, and a change of sound still needs it.
+    private(set) var clearStop = VoiceSound.Stop()
     /// Counts the voices started, so one that was stopped for a newer one does nothing when it ends.
     private var voiceTicket = 0
     /// What the voice being made is for.
@@ -163,6 +167,10 @@ final class EditorModel: ObservableObject {
     private(set) var turns: [String: [Turn]]?
     @Published var problem: String?
     @Published var selection: Selection? { didSet { selected() } }
+    /// Dragging inside the selected card changes what shows in it, not where it is.
+    @Published var cropping = false
+    /// Arrow keys on a card that are still one step. See EditorModel+Cards.
+    var nudging: (name: String, by: CGSize, end: Task<Void, Never>)?
     /// What the Items panel shows, and what is selected in it.
     @Published private(set) var kind = ItemKind(rawValue: UserDefaults.standard.string(forKey: "itemKind") ?? "").flatMap { $0 == .parts ? nil : $0 } ?? .repeats {
         didSet { UserDefaults.standard.set(kind.rawValue, forKey: "itemKind") }
@@ -213,6 +221,7 @@ final class EditorModel: ObservableObject {
     /// The versions of this take the person saved.
     @Published var versions = FilmVersions()
     private var dragStart: Timeline?
+    private var onPicture = false
     private var canSave = true
     private var more: [Edit.More] = []
     /// What was recorded on after it.
@@ -283,6 +292,7 @@ final class EditorModel: ObservableObject {
     }
 
     func close() {
+        endNudge()
         endGeneral()
         stopPlacing()
         if let quitting { NotificationCenter.default.removeObserver(quitting) }
@@ -296,6 +306,7 @@ final class EditorModel: ObservableObject {
         voiceStop?.stop()
         guestWork?.cancel()
         guestStop?.stop()
+        clearStop.stop()
         stopStretches()
         soundWarmStop?.stop()
         soundWarm?.cancel()
@@ -364,6 +375,9 @@ final class EditorModel: ObservableObject {
         return out
     }
 
+    /// The files with something to lay out.
+    var laidFiles: [String] { laid.map { $0.media.movie.lastPathComponent } }
+
     func cards(_ m: EditMedia, _ t: Timeline? = nil) -> [CardSource] {
         let t = t ?? timeline, file = m.movie.lastPathComponent
         let people: [CardSource] = podcast ? (t.guests ?? []).filter { $0.pictures?[file]?.isEmpty == false }.map { .guest($0.id) } : []
@@ -401,12 +415,13 @@ final class EditorModel: ObservableObject {
     }
 
     /// The layout of the recording at `t`.
-    private func layout(at t: Double) -> (media: EditMedia, offset: Double, length: Double, scene: SceneLayout)? {
+    func layout(at t: Double) -> (media: EditMedia, offset: Double, length: Double, scene: SceneLayout)? {
         laid(at: t).map { ($0.media, $0.offset, $0.length, $0.media.layouts(timeline).scene(at: t - $0.offset)) }
     }
 
     /// The stretch at `t` becomes `scene`. Where there is only camera 1, it shows from `t` until the next stretch, or for 5 seconds. One undo step.
-    func lay(_ scene: SceneLayout, at t: Double, faces: [CardSource: CGRect] = [:]) {
+    /// `all`: where only you show, that whole stretch, not 5 seconds of it.
+    func lay(_ scene: SceneLayout, at t: Double, faces: [CardSource: CGRect] = [:], all: Bool = false) {
         guard let s = laid(at: t) else { return }
         let part = layoutPart(at: t)
         if part == nil, scene.isJustMe { return }
@@ -422,7 +437,9 @@ final class EditorModel: ObservableObject {
         }
         change(podcast ? scene.isJustMe ? "Just Me" : "Layout" : scene.isJustMe ? "Hide Screen" : part == nil ? "Show Screen" : "Screen Layout") { new in
             relayout(&new, s.media.movie.lastPathComponent) { file in
-                if let part { file.change(part.shown, placed) } else {
+                if let part { file.change(part.shown, placed) } else if all {
+                    file.change(in: file.stretch(at: t - s.offset, in: s.length).range, placed)
+                } else {
                     file.put(placed(file.scene(at: t - s.offset)), from: t - s.offset, to: min(t + 5, s.offset + s.length, next) - s.offset)
                 }
             }
@@ -431,13 +448,13 @@ final class EditorModel: ObservableObject {
     }
 
     /// The same, after looking where the faces are, so none is cut off.
-    func lay(_ choice: LayoutChoice, at t: Double) {
-        guard choice.scene.arrangement != nil, let media, let s = laid(at: t) else { return lay(choice.scene, at: t) }
+    func lay(_ choice: LayoutChoice, at t: Double, all: Bool = false) {
+        guard choice.scene.arrangement != nil, let media, let s = laid(at: t) else { return lay(choice.scene, at: t, all: all) }
         let file = s.media.movie.lastPathComponent, start = layoutPart(at: t)?.range.start ?? t, before = timeline
         Task {
             let faces = await media.faces(before, file: file, at: max(0, start - s.offset) + 0.1)
             guard !closed, timeline == before else { return }
-            lay(choice.scene, at: t, faces: faces)
+            lay(choice.scene, at: t, faces: faces, all: all)
         }
     }
 
@@ -452,7 +469,7 @@ final class EditorModel: ObservableObject {
     func canSwap(at t: Double) -> Bool { layout(at: t)?.scene.screenPlace(tall: isTall) != nil }
     func swapSides(at t: Double) {
         guard let part = layoutPart(at: t), let new = layout(at: t)?.scene.swapped(tall: isTall) else { return }
-        change("Swap Sides") { relayout(&$0, part.file) { $0.change(part.shown) { var one = $0; one.screenSide = new.screenSide; return one } } }
+        change("Swap Sides") { relayout(&$0, part.file) { $0.change(part.shown) { var one = $0.unplaced; one.screenSide = new.screenSide; return one } } }
     }
 
     /// Without camera 2, its card goes from every layout.
@@ -465,11 +482,13 @@ final class EditorModel: ObservableObject {
         }
     }
 
-    private func relayout(_ t: inout Timeline, _ name: String, _ body: (inout SceneFile) -> Void) {
+    func relayout(_ t: inout Timeline, _ name: String, _ body: (inout SceneFile) -> Void) {
         guard let s = laid.first(where: { $0.media.movie.lastPathComponent == name }) else { return }
         var file = s.media.layouts(t)
+        let was = file
         body(&file)
         t.scenes = (t.scenes ?? [:]).merging([name: file.changes]) { $1 }
+        t.tieMasks(name, to: was, from: s.offset, to: s.offset + s.length)
     }
 
     func tallestPeak(of fill: Timeline.Fill) -> Float {
@@ -528,6 +547,7 @@ final class EditorModel: ObservableObject {
             if timeline.room != nil { prepareRoomSoon() }
             if let t = firstSeek { seek(t) }
             warmSound()
+            if clearMissing { tell(VoiceClear.missing + " This take plays with plain Remove noise.") }
             await hearPeaks(media)
             await loadWords()
             await loadPictures()
@@ -574,7 +594,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// Opens every take recorded over this one. What can't be opened is left out.
-    nonisolated static func openFills(_ files: Set<String>, near movie: URL, voice choice: VoiceChoice, original: Bool = false, stop: VoiceSound.Stop? = nil) async throws -> [String: EditMedia] {
+    nonisolated static func openFills(_ files: Set<String>, near movie: URL, voice choice: VoiceChoice, original: Bool = false, stop: VoiceSound.Stop? = nil, clearing: VoiceSound.Stop? = nil) async throws -> [String: EditMedia] {
         var out: [String: EditMedia] = [:]
         for file in files.sorted() {
             if Timeline.Fill.isFootage(file) {
@@ -583,14 +603,14 @@ final class EditorModel: ObservableObject {
             }
             guard let url = EditMedia.find(file, near: movie) else { continue }
             let wav = EditMedia.wav(of: url)
-            let voice = try wav.flatMap { try cleaned($0, voice: choice, main: EditMedia.wav(of: movie), stop: stop) }
+            let voice = try wav.flatMap { try cleaned($0, voice: choice, main: EditMedia.wav(of: movie), stop: stop, clearing: clearing) }
             if let media = try? await EditMedia.open(movie: url, wav: wav, voice: voice) { out[file] = media }
         }
         return out
     }
 
-    nonisolated static func openMore(_ more: [Edit.More], near movie: URL, voice: VoiceChoice, stop: VoiceSound.Stop? = nil) async throws -> [(length: Double, media: EditMedia?)] {
-        let open = try await openFills(Set(more.map(\.file)), near: movie, voice: voice, stop: stop)
+    nonisolated static func openMore(_ more: [Edit.More], near movie: URL, voice: VoiceChoice, stop: VoiceSound.Stop? = nil, clearing: VoiceSound.Stop? = nil) async throws -> [(length: Double, media: EditMedia?)] {
+        let open = try await openFills(Set(more.map(\.file)), near: movie, voice: voice, stop: stop, clearing: clearing)
         return more.map { ($0.length, open[$0.file]) }
     }
 
@@ -605,7 +625,7 @@ final class EditorModel: ObservableObject {
     /// `main` is the take's own recording: every part gets its tone, so an insert sounds like the take around it.
     /// A part gets its own tone only when `main` has too little speech to tell. Stops before it starts on a file once its task is cancelled,
     /// and `stop` stops it in the middle of one, leaving nothing behind.
-    nonisolated static func cleaned(_ wav: URL, voice choice: VoiceChoice, main: URL?, stop: VoiceSound.Stop? = nil) throws -> URL? {
+    nonisolated static func cleaned(_ wav: URL, voice choice: VoiceChoice, main: URL?, stop: VoiceSound.Stop? = nil, clearing: VoiceSound.Stop? = nil) throws -> URL? {
         let bytes = Int64((try? wav.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         let target = voiceURL(for: wav, bytes: bytes, choice, main: main)
         guard target != wav else { return nil }
@@ -613,11 +633,15 @@ final class EditorModel: ObservableObject {
             try Task.checkCancellation()
             try stop?.check()
             try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let source = try source(for: wav, clear: choice.clear, stop: stop, clearing: clearing)
+            try Task.checkCancellation()
+            try stop?.check()
             if let sound = choice.sound {
-                // The sound starts from the recording: it runs Clean's rumble cut and room gate itself, and its compressor takes the place of Clean's.
-                try VoiceSound.render(wav, to: target, sound: sound, tone: soundTone(for: wav, main: main), stop: stop ?? VoiceSound.Stop())
+                let main = try main.map { try self.source(for: $0, clear: choice.clear, stop: stop, clearing: clearing) }
+                // The sound starts from the recording, or its copy with no noise: it runs Clean's rumble cut and room gate itself, and its compressor takes the place of Clean's.
+                try VoiceSound.render(source, to: target, sound: sound, tone: soundTone(for: source, main: main), stop: stop ?? VoiceSound.Stop())
             } else {
-                try VoiceCleaner.clean(wav, to: target)
+                try VoiceCleaner.clean(source, to: target)
             }
         }
         return target
@@ -672,7 +696,7 @@ final class EditorModel: ObservableObject {
     /// The voice to play: what the edit asks for, as it was before a drag until the drag ends, and without the sound while peeking.
     /// With Voice off the take keeps its sound in the voice file (so a voice-only export sounds like the take), but none can be picked.
     var wantedVoice: VoiceChoice {
-        if peeking { return .init(clean: true, sound: nil) }
+        if peeking { return .init(clean: true, sound: nil, clear: timeline.voiceChoice.clear) }
         return (dragStart ?? timeline).voiceChoice
     }
 
@@ -696,6 +720,10 @@ final class EditorModel: ObservableObject {
             voiceAsked = choice
             voiceGeneration &+= 1
         }
+        if !choice.clear, voiceMaking?.clear == true {
+            clearStop.stop()
+            clearStop = VoiceSound.Stop()
+        }
         let wanted = Self.voiceFiles(media, choice)
         if Self.same(media.voiceFiles, wanted) {
             // Back to the voice that plays: the one being made is not needed.
@@ -709,13 +737,13 @@ final class EditorModel: ObservableObject {
         voiceTicket &+= 1
         let stop = VoiceSound.Stop()
         voiceStop = stop
-        let ticket = voiceTicket, generation = voiceGeneration, movie = take.movie, files = Set(media.fills.keys), more = more, prep = voicePrep
+        let ticket = voiceTicket, generation = voiceGeneration, movie = take.movie, files = Set(media.fills.keys), more = more, prep = voicePrep, clearing = clearStop
         let work = Task.detached(priority: .userInitiated) {
             // Never two at once on the same file: Clean's voice made ahead is finished first, then found here.
             await prep?.value
-            var new = try await EditMedia.open(movie: movie, wav: wav, voice: try Self.cleaned(wav, voice: choice, main: wav, stop: stop))
-            new.fills = try await Self.openFills(files, near: movie, voice: choice, stop: stop)
-            new.more = try await Self.openMore(more, near: movie, voice: choice, stop: stop)
+            var new = try await EditMedia.open(movie: movie, wav: wav, voice: try Self.cleaned(wav, voice: choice, main: wav, stop: stop, clearing: clearing))
+            new.fills = try await Self.openFills(files, near: movie, voice: choice, stop: stop, clearing: clearing)
+            new.more = try await Self.openMore(more, near: movie, voice: choice, stop: stop, clearing: clearing)
             guard Self.same(new.voiceFiles, Self.voiceFiles(new, choice)) else { throw CocoaError(.fileReadUnknown) }
             return new
         }
@@ -741,13 +769,17 @@ final class EditorModel: ObservableObject {
                 voiceMaking = nil
                 guard !closed, !(error is CancellationError) else { return }
                 guard generation == voiceGeneration else { return switchVoice() }
-                if choice.sound != nil, !soundPeeking {
+                if error is VoiceClear.Failure {
+                    problem = "Could not make Clear voice, so it is off for this take: \(error.localizedDescription)"
+                    timeline.clearVoice = nil
+                } else if choice.sound != nil, !soundPeeking {
                     problem = "Could not make the voice's sound: \(error.localizedDescription)"
                     timeline.sound = nil
                 } else {
                     problem = "Could not clean the voice: \(error.localizedDescription)"
                     timeline.clean = false
                     timeline.sound = nil
+                    timeline.clearVoice = nil
                     soundPeeking = false
                 }
                 save()
@@ -770,7 +802,7 @@ final class EditorModel: ObservableObject {
     /// The whole voice is made. While it plays with stretches of the same sound, the player keeps playing and changes
     /// to it when it pauses or jumps; otherwise it changes now.
     private func voiceMade() {
-        if Self.swapsLater(playing: playing, original: original, made: madeVoice) {
+        if Self.swapsLater(playing: playing, original: original, made: madeVoice, item: itemVoice) {
             swapPending = true
             updateLive()
             if let sound = askedSound, stretchSound != sound { makeStretches(from: here) } else { aheadIfNeeded() }
@@ -782,8 +814,9 @@ final class EditorModel: ObservableObject {
     /// Whether the player keeps the voice it plays when the whole voice is made, and changes to it at the next pause or jump.
     /// While it plays a voice with a sound: the stretches and the preview already play it, and a change now would be heard as a skip.
     /// A voice with no sound (None, Clean) changes at once, since nothing else plays it.
-    nonisolated static func swapsLater(playing: Bool, original: Bool, made: VoiceChoice?) -> Bool {
-        playing && !original && made?.sound != nil
+    /// So does one that goes to or from Clear voice: nothing plays that ahead.
+    nonisolated static func swapsLater(playing: Bool, original: Bool, made: VoiceChoice?, item: VoiceChoice? = nil) -> Bool {
+        playing && !original && made?.sound != nil && (item == nil || item?.clear == made?.clear)
     }
 
     /// For tests: playing as far as the editor can tell, with nothing sent to the speakers.
@@ -1008,6 +1041,9 @@ final class EditorModel: ObservableObject {
         await loadPartPictures()
     }
 
+    /// Something that isn't this recording plays where the playhead is.
+    var inOtherPart: Bool { spot.flatMap { s in timeline.cuts.first { $0.id == s.id }?.fill }.map { !$0.isHere } ?? false }
+
     /// The part that was put in where the playhead is, and how far into it.
     private var spot: (id: UUID, seconds: Double)? {
         var left = place
@@ -1173,6 +1209,7 @@ final class EditorModel: ObservableObject {
 
     /// Every edit comes through here. `name` is what undo calls it.
     func change(_ name: String, _ body: (inout Timeline) -> Void) {
+        endNudge()
         var new = timeline
         body(&new)
         commit(name, from: timeline, to: new)
@@ -1213,6 +1250,8 @@ final class EditorModel: ObservableObject {
         b.sound = nil
         a.clean = false
         b.clean = false
+        a.clearVoice = nil
+        b.clearVoice = nil
         return a == b
     }
 
@@ -1267,6 +1306,7 @@ final class EditorModel: ObservableObject {
 
     /// Everything that was typed or changed, as it goes into a version. nil: it can't be read or saved now, and `problem` says why.
     func settled() -> Edit? {
+        endNudge()
         endGeneral()
         return save() ? try? Edit.load(for: take.movie) : nil
     }
@@ -1289,6 +1329,7 @@ final class EditorModel: ObservableObject {
     }
 
     private func travel(_ body: (inout Edit) -> String?) -> String? {
+        endNudge()
         guard dragStart == nil else { return nil }
         endGeneral()
         var edit = Edit(timeline: timeline, more: more.isEmpty ? nil : more, history: history)
@@ -1363,6 +1404,7 @@ final class EditorModel: ObservableObject {
         case let .blur(id)?: change("Remove Masking") { $0.removeBlur(id) }
         case let .note(id)?: endNote(id)
         case let .layer(id)?: deleteLayer(id)
+        case let .card(source)?: hideCard(source)
         case nil: break
         }
     }
@@ -1380,6 +1422,7 @@ final class EditorModel: ObservableObject {
 
     var selectedSection: Timeline.Section? {
         switch selection {
+        case .card?: return nil
         case let .clip(r)?: return .clip(r)
         case let .cut(id)?: return timeline.cuts.contains { $0.id == id && $0.fill != nil } ? .part(id) : nil
         case .blur?, .note?, .layer?, nil: return nil
@@ -1463,9 +1506,13 @@ final class EditorModel: ObservableObject {
     /// Something was selected on the timeline or the picture: the Items panel follows.
     private func selected() {
         if let id = linkNote, selection != .note(id) { linkNote = nil }
+        endNudge()
+        var card = false
+        if case .card? = selection { card = true }
+        if !card, cropping { cropping = false }
         guard !picking else { return }
         pickedTries = []
-        if case .layer? = selection { inspector = .layers } else if selection == nil, inspector == .layers, Self.footageStays { inspector = .footage }
+        if case .layer? = selection { inspector = .layers } else if selection == nil || card, inspector == .layers, Self.footageStays { inspector = .footage }
         switch selection {
         case let .cut(id)?:
             guard let cut = timeline.cuts.first(where: { $0.id == id }) ?? finds?.cuts?.first(where: { $0.id == id }) else { return picked = [] }
@@ -1476,7 +1523,7 @@ final class EditorModel: ObservableObject {
             kind = .blurs
             picked = [.blur(id)]
             lastPick = .blur(id)
-        case .clip?, .note?, .layer?, nil: if !picked.isEmpty { picked = [] }
+        case .clip?, .note?, .layer?, .card?, nil: if !picked.isEmpty { picked = [] }
         }
     }
 
@@ -1955,9 +2002,10 @@ final class EditorModel: ObservableObject {
     func togglePicture() { change("Picture") { $0.pictureOn.toggle() } }
     var frame: FrameShape { media?.frame(timeline) ?? .native }
     func toggleClean() {
-        guard timeline.clean, timeline.sound != nil else { return change("Clean") { $0.clean.toggle() } }
-        change("Clean") { $0.clean = false; $0.sound = nil }
-        tell("Sound is off too. It needs Remove noise.")
+        let sound = timeline.sound != nil, clear = timeline.clearVoice == true
+        guard timeline.clean, sound || clear else { return change("Clean") { $0.clean.toggle() } }
+        change("Clean") { $0.clean = false; $0.sound = nil; $0.clearVoice = nil }
+        tell(sound && clear ? "Sound and Clear voice are off too. They need Remove noise." : "\(sound ? "Sound" : "Clear voice") is off too. It needs Remove noise.")
     }
     func setVolume(_ v: Double) { change("Volume") { $0.volume = v } }
 
@@ -2003,6 +2051,8 @@ final class EditorModel: ObservableObject {
 
     // MARK: Blur
 
+    /// For the Size choice in Export. nil: there is no picture to export.
+    var sizeGain: SizeGain? { media?.hasPicture == true && timeline.pictureOn ? media?.sizeGain(timeline) : nil }
     var frameSize: CGSize { media?.hasPicture == true && timeline.pictureOn ? media?.frameSize(timeline) ?? .zero : .zero }
 
     /// Where blurs live, as fractions of the shown frame from the top left. With a room on, camera 1 at the playhead, and the layout there not Background,
@@ -2017,24 +2067,18 @@ final class EditorModel: ObservableObject {
     var sceneAtHead: (scene: SceneLayout, screen: CGSize?) {
         let t = head.recorded
         guard let s = laid(at: t) else { return (SceneLayout(), nil) }
-        return (s.media.layouts(timeline).scene(at: t - s.offset), s.media.screens.compactMap { $0 }.first?.size)
+        let scene = s.media.layouts(timeline).scene(at: t - s.offset), at = scene.source ?? 0
+        return (scene, (s.media.screens.indices.contains(at) ? s.media.screens[at] : nil)?.size ?? s.media.screens.compactMap { $0 }.first?.size)
     }
 
     /// Where camera 1's whole picture is in a frame of `frame` at the playhead.
     func cameraPlace(in frame: CGSize, camera: CGSize) -> CGRect {
         let here = sceneAtHead
-        guard here.scene.arrangement != nil else { return here.scene.place(in: frame, camera: camera, screen: here.screen).camera }
-        let s = laid(at: head.recorded)
-        let two = s.flatMap { timeline.angles?[$0.media.movie.lastPathComponent]?.first }.flatMap { media?.fills[$0.file] }.map { $0.uprightSize(timeline) }
-        func size(_ source: CardSource) -> CGSize? {
-            switch source {
-            case .me: camera
-            case .camera2: two
-            case .screen: here.screen
-            case let .guest(id): s.flatMap { timeline.guest(id)?.pictures?[$0.media.movie.lastPathComponent]?.first }.flatMap { media?.guests[$0.file] }.map { $0.uprightSize(Timeline()) }
-            }
-        }
-        let places = here.scene.places(in: frame, mirrored: timeline.flipped == true ? [.me, .camera2] : [], size: size)
+        guard here.scene.arrangement != nil || here.scene.isPlaced else { return here.scene.place(in: frame, camera: camera, screen: here.screen).camera }
+        var sizes = otherSizes(at: head.recorded)
+        sizes[.me] = camera
+        sizes[.screen(0)] = here.screen
+        let places = here.scene.places(in: frame, mirrored: timeline.flipped == true ? [.me, .camera2] : []) { sizes[$0] }
         // Not in the picture: nothing drawn there is on it.
         return places.first { $0.source == .me }?.picture ?? CGRect(x: -frame.width * 2, y: 0, width: frame.width, height: frame.height)
     }
@@ -2125,7 +2169,13 @@ final class EditorModel: ObservableObject {
     func duplicateBlur(_ id: UUID) {
         pause()
         var new: UUID?
-        change("Duplicate Masking") { new = $0.duplicateBlur(id) }
+        change("Duplicate Masking") { t in
+            // The copy is for moving by hand, so it is made from what is seen here.
+            var one = t
+            ownMask(id, in: &one)
+            new = one.duplicateBlur(id)
+            if let copy = new.flatMap({ one.blur($0) }) { t.blurs = t.hidden + [copy] }
+        }
         if let new { selection = .blur(new) }
     }
 
@@ -2143,7 +2193,7 @@ final class EditorModel: ObservableObject {
     private func showLive(with more: [Blur] = []) {
         guard !original, frameSize != .zero else { return }
         prepareLive()
-        live.show(timeline.hidden + more, at: head.recorded)
+        live.show(masksNow + more.map { ($0, nil) }, at: head.recorded)
     }
 
     /// Once the video shows the same thing.
@@ -2490,6 +2540,20 @@ final class EditorModel: ObservableObject {
         hideLive()
     }
 
+    /// A mask changed on the picture. The rows below stay as they were until it ends: one more would make the picture smaller under the mouse.
+    func dragMask(_ body: (inout Timeline) -> Void) {
+        onPicture = true
+        drag(body)
+    }
+    var maskRows: [(blur: Blur, row: Int)] { (onPicture ? dragStart ?? timeline : timeline).blurRows }
+
+    func endMaskDrag() {
+        onPicture = false
+        let divided = dragStart.map { $0.hidden.count < timeline.hidden.count } ?? false
+        endDrag("Move Masking")
+        if divided { tell("Only this mask changed, in this part. Everything else stays covered.") }
+    }
+
     var mostZoom: Double { max(1, span / 2) }
 
     func setZoom(_ new: Double, around t: Double? = nil) {
@@ -2601,11 +2665,19 @@ final class ExportJob: ObservableObject {
                 if cancelled { problem = "Export cancelled." } else { done = session.outputURL }
             } else {
                 problem = session.status == .cancelled ? "Export cancelled."
+                    : Self.isFull(session.error) ? "There isn't enough room on that disk for the video. Nothing was saved."
                     : "Export failed: \(session.error?.localizedDescription ?? "unknown reason")"
             }
             letGo()
             onEnd?()
         }
+    }
+
+    /// The disk ran out of space, however deep in the error that is said.
+    nonisolated static func isFull(_ error: Error?) -> Bool {
+        guard let e = error as NSError? else { return false }
+        return e.domain == AVFoundationErrorDomain && e.code == AVError.diskFull.rawValue || e.domain == NSPOSIXErrorDomain && e.code == Int(ENOSPC)
+            || e.domain == NSCocoaErrorDomain && e.code == NSFileWriteOutOfSpaceError || isFull(e.userInfo[NSUnderlyingErrorKey] as? Error)
     }
 
     func cancel() {

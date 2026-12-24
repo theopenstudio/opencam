@@ -27,10 +27,66 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - A right-click on a picture also shows only that one, hides it or brings it back.
 - D, or Marker, marks a moment while you record a podcast. It shows on the bar and above the editor's timeline, and is saved in the take.
 - A podcast take has a Layout row in the editor, with the same layouts. Click a stretch to pick another one, drag an end to change when it starts or stops. Each is one Undo step. Other takes keep their Screen row.
+- Separate Tracks lists each guest too: their camera, their sound and the call's copy of them, by name, after yours.
+- A guest's picture can be moved, resized, cropped and masked in the editor like yours. A mask on it stays on it when it moves, or when the layout changes.
 - A camera cut to fit its place keeps the face in it.
 - A raw package has camera 2 as a track of its own where both show.
 - `swift run Recorder --selftest layouts <folder>` exports every layout in every frame and checks the pixels.
 - A test copy of the app opens beside the real OpenCam. Each app is still open only once, and a test copy no longer picks up what Claude sends to the real one.
+
+## 1.99.29 (2026-12-24)
+
+- Clear voice takes the noise out from under your words, not only between them (ARI-1010). Turn it on at the top of the Sound tab. Remove noise only turned the room down while nobody talks, so the noise under the words stayed. Clear voice makes a copy without it first, and Remove noise and your sound start from that copy.
+- Settings has a Sound page. Clear voice on new takes (off at first), the sound new takes start with, and Make a sound from my takes, which measures up to three of your newest takes with the mic you chose and saves how they sound under the mic's name.
+- It runs on this Mac with DeepFilterNet's own program, which comes inside the app. Nothing is sent anywhere, and your recording never changes. Turning Remove noise off turns Clear voice off too, as it does a sound.
+- If the copy can't be made, OpenCam says so, turns Clear voice off, and the take keeps its sound. Takes that don't use Clear voice play and export exactly as before.
+- Building from source gets that program once, about 28 MB, and checks it before it is used.
+
+## 1.99.28 (2026-12-23)
+
+- A separate mic now comes before a camera's own mic (ARI-1004). An Osmo's own mic used to come before every mic that had not been chosen by hand, so a take could be recorded by it with a USB mic on the same Mac, and sound muffled. The order is now: the mic you chose, a separate mic on a cable, a camera's own mic, the Mac's, and Bluetooth last.
+- A message says which mic records when it is not the one you would expect. If your separate mic is not connected and a camera's, the Mac's or a Bluetooth mic records instead, it names both. If one of those records while a separate mic is connected, it has a button to use that one, and closing it keeps the mic you have.
+- The Audio line under the picture says when the mic is the camera's own. The Mic control at the top right is yellow while there is something to say about the mic, and says it when you hover.
+- The mic you chose is remembered by name too, so the same mic is found again at another plug. A separate mic that records becomes your choice by itself.
+- A mic that is plugged in or unplugged is noticed within 4 seconds, also if macOS doesn't say so. A take stays on the mic it began with.
+
+## 1.99.27 (2026-12-23)
+
+- Pick the size of the finished video (ARI-1007). Export, Size: Same as camera, 1080p or 4K, with the exact pixels next to each. The shape of your frame stays, wide, vertical or square.
+- 4K keeps the text on a shared screen sharp when the camera is 1080p. The video is drawn at that size from your recordings, never made larger afterwards. Captions, pictures, masks, frame expansions, transitions and corners look the same at every size.
+- Export says in one line when a bigger size helps, and when it only makes the file bigger.
+- Same as camera is the default, and makes the same video as before. What you pick is remembered, and goes for Save To, Everyone together in Separate Tracks, and Copy Finished Video for Claude too.
+- When the disk fills up during an export, OpenCam says so. Nothing half made is left.
+
+## 1.99.25 (2026-12-23)
+
+- Masks stay on what they cover (ARI-1006). Move, resize, crop or hide your face or the screen, or pick another layout, and a mask goes along with what is under it, in the editor and in the exported video. Before, it stayed where it was drawn, and what it hid could show. Undo takes back the move and the mask in one step.
+- A mask over both your face and the screen covers its part of each. One over the background stays where it is. One that moves, or that runs through parts with different layouts, covers the same things in all of them, also after Use for the Whole Take.
+- When what it covers isn't shown, the mask waits, and covers it again when it shows. If one mask could have covered two things, both are covered. The panel says so.
+- A mask on something that got bigger gets stronger too, so words can't be read through it.
+- Takes you don't change look exactly as before. An older OpenCam shows these masks in their old places, so check them there before you export.
+- Changing the frame's shape or flipping the picture still doesn't move masks on a layout. OpenCam tells you to check them, as before.
+
+## 1.99.23 (2026-12-23)
+
+- Place your face and the screen after recording (ARI-1005). In the editor, click either one on the picture, drag it, or drag a corner. It snaps to the edges, the middle and the margins with a guide line, and Command turns that off. Works for every take with a screen, old ones too.
+- Crop zooms into either one. All of the picture shows faintly around the crop while you choose the part.
+- To front, To back, Hide and Reset are next to what you selected and in its right-click menu. The arrow keys nudge it, Shift makes the steps bigger, and Delete hides it. One drag is one undo.
+- The row of layout pictures from Record is under the video. A click or a number key changes the part of the Screen row at the playhead. This part has Use for the Whole Take, Split Here and Reset Places.
+- The recordings are never changed, and takes you don't touch look exactly as before. An older OpenCam shows a take you changed in its layout's own places, and drops the changes if it saves.
+
+## 1.99.21 (2026-12-23)
+
+- Separate Tracks: everything a take is made of in one list, each with its own Save, and Save All (ARI-1003). Everyone together, the camera, camera 2, the screen, the mic and the transcript, with a picture or waveform, the length and the size. It is in a take's right-click menu and under Export in the editor, and works for old takes.
+- A saved track is an exact copy of what was recorded. A track in several pieces is saved as numbered files in a folder. Sound that is only inside a video is taken out as it is, and the row says so.
+- A missing, damaged or still recording file says so and has no Save. A name that is taken gets a number, and a save that fails or is cancelled leaves nothing half saved.
+
+## 1.99.20 (2026-12-23)
+
+- Full screen for the live picture (ARI-1002). Press F, or click the arrows at the right of the picture's bar, and it fills the display, before, during or while pausing a recording. All of what is recorded shows, with black around it if the shapes differ.
+- The recording buttons, the layouts, the name and the time lie over the picture when you move the mouse, and go after 3 seconds. They stay under the mouse, while a menu or Picture is open, and with VoiceOver. While you record, a small mark and the time always show. None of it is in the video.
+- A script beside the picture keeps its own column, so it never covers what is recorded.
+- F or Esc leaves, and so do the green button and the menu bar. A window that was already in macOS full screen stays in it. Going in or out never touches the recording.
 
 ## 1.99.19 (2026-12-23)
 

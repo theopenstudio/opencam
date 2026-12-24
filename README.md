@@ -40,11 +40,12 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 - **Go back and fix it.** Pause, play it back, record over a part, then carry on. If a take ends early, Continue Recording lets you reconnect and append to it, or Go to Cut opens it for editing.
 - **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
-- **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record, with one click on a small picture of each layout: side by side, one over the other, you in a small circle, only you or only the screen. Change your mind after recording. In vertical video, stack the screen above or below you, resize the panels, and reframe either picture.
+- **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record, with one click on a small picture of each layout: side by side, one over the other, you in a small circle, only you or only the screen. Change your mind after recording: pick another layout, or drag, resize and crop your face and the screen on the picture. In vertical video, stack the screen above or below you, resize the panels, and reframe either picture.
+- **Full screen.** Press `F` and your picture fills the display, also while you record. Move the mouse for the buttons.
 - **Studio.** A room for recording two people. Invite your guest with a link: each of you is recorded on your own computer, at full quality and apart, and theirs comes to your Mac during the call. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. Both share the picture, side by side, stacked, one big with the other small, or next to the screen you share. Change it with one key while you record. A guest can join in the middle. D marks a moment to come back to. Links need a free LiveKit account and a guest page of your own: [how to set them up](docs/CALLS.md).
 - **Two cameras.** Record both at once and choose later which one shows.
 - **Dismiss notifications.** Click the x on any notification banner. The 4K reminder stays dismissed for the current camera and picture size.
-- **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit.
+- **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit. A separate mic comes before a camera's own mic, and a message tells you if the mic you chose isn't the one recording.
 
 ### Cut it without hunting for mistakes
 
@@ -74,15 +75,16 @@ Your recording is never changed. Every cut can come back.
 *The idea of Frame expansion, from our launch film. The office was made for the film. The app paints its own.*
 
 - **Color.** Pick a look and see it on your own picture, or make one from a photo you like.
-- **Sound.** Pick a sound and your voice is even and clear. Or match a recording of a voice you like.
+- **Sound.** Pick a sound and your voice is even and clear. Or match a recording of a voice you like. Clear voice takes the noise out from under your words, on your Mac.
 - **Frame expansion.** Film in a corner and look like you're in a big office. AI extends the view from your camera, using your position and size to judge what fits. The room picture guides the style, so the laptop can be closed or left out and the mic can stay partly out of shot. It needs a KIE key, and a room costs about 25 to 50 cents.
-- **Masking.** Hide a face, a name or a screen. It can follow what it hides.
+- **Masking.** Hide a face, a name or a screen. It can follow what it hides, and it stays on it when you change the layout.
 
 ### Hand it off
 
 ![Notes on the picture say what goes where, and Claude makes it](docs/images/notes.jpg)
 
-- **Export.** A finished video ready to post, or just the voice.
+- **Export.** A finished video ready to post, at your camera's size, 1080p or 4K, or just the voice.
+- **Separate tracks.** Save the camera, the screen, the mic or the transcript of any take on its own, exactly as recorded.
 - **Raw package.** Everything you recorded with your cuts in place, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
 - **Notes.** Write on the picture what should go there, also while you record. Your editor gets a shot list, and the notes never show in the video.
 - **Overlays.** Claude follows your notes and puts the captions, logos, graphics and sound effects on top of your cut.
@@ -248,6 +250,7 @@ Found a bug? Open an issue. Fixed it? Send a pull request. `swift test` runs the
 
 - [Underdog Bark 3.0](https://huggingface.co/FluidInference/bark-3.0-coreml) by Conway Research makes the transcripts. It's a model the app downloads, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - [FluidAudio](https://github.com/FluidInference/FluidAudio) runs it on your Mac (Apache 2.0).
+- [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) by Hendrik Schröter takes the noise out for Clear voice (MIT or Apache 2.0).
 - [Whisper](https://github.com/openai/whisper) by OpenAI and [faster-whisper](https://github.com/SYSTRAN/faster-whisper) by SYSTRAN write down what's said in your footage (MIT).
 
 ## License

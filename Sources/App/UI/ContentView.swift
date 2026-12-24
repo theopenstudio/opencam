@@ -45,23 +45,48 @@ struct FlashWords: View {
 struct MainView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    @ObservedObject var full: FullPicture
     @Environment(\.fit) private var fit
     @AppStorage(StudioPanel.hiddenKey) private var panelHidden = false
     /// The whole window, for the wallpaper and the glass.
     @State private var size = CGSize.zero
+    /// How high the buttons over a full picture reach.
+    @State private var barHeight = 0.0
+
+    init(model: AppModel, prompter: PrompterModel) {
+        self.model = model
+        self.prompter = prompter
+        full = model.full
+    }
+
+    /// Nothing but the picture. Only while the recorder is on screen.
+    private var filled: Bool { full.on && model.recording }
+    private var scriptBeside: Bool { prompter.layout == .side && (filled ? prompter.script != nil || prompter.draft != nil : model.fullRecorder || prompter.script != nil) }
 
     /// The sidebar has no room for names.
     private var tight: Bool { fit < 0.84 }
 
     var body: some View {
         HStack(spacing: Kit.gap) {
-            Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, tight: tight)
-                .zIndex(1)
-            VStack(spacing: 0) {
-                WindowStatus(model: model, library: model.footageRoom, recordings: model.library, jobs: model.jobs)
+            if !filled {
+                Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, tight: tight)
                     .zIndex(1)
+            }
+            VStack(spacing: 0) {
+                if !filled {
+                    WindowStatus(model: model, library: model.footageRoom, recordings: model.library, jobs: model.jobs)
+                        .zIndex(1)
+                }
+                // Over a full picture they take no room from it, and only what went wrong stays when the buttons go.
                 Notices(model: model)
-                ArrivalLine(model: model, library: model.footageRoom)
+                    .onHover { full.pointer("notices", over: $0) }
+                    .environment(\.onlyProblems, filled && !full.shown)
+                    .frame(maxWidth: filled ? 760 : nil)
+                    .padding(.top, filled ? 52 : 0).padding(.horizontal, filled ? Kit.edge : 0)
+                    .padding(.trailing, filled && scriptBeside ? StageLayout.Kind.script(size.width) : 0)
+                    .frame(height: filled ? 0 : nil, alignment: .top)
+                    .zIndex(filled ? 2 : 0)
+                if !filled { ArrivalLine(model: model, library: model.footageRoom) }
                 ZStack {
                     recorder.opacity(model.recording ? 1 : 0)
                     if let edit = model.edit {
@@ -81,9 +106,9 @@ struct MainView: View {
                 }
             }
         }
-        .padding(Kit.edge)
+        .padding(filled ? 0 : Kit.edge)
         .foregroundStyle(.white)
-        .background { WallpaperView(quiet: model.showTakes || model.room == .jobs || model.room.place != nil) }
+        .background { if filled { Color.black } else { WallpaperView(quiet: model.showTakes || model.room == .jobs || model.room.place != nil) } }
         .environment(\.windowSize, size)
         .coordinateSpace(name: WindowSpace.name)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
@@ -102,6 +127,7 @@ struct MainView: View {
         .background {
             LeftOutQuestion(model: model)
             OverlaySheets(model: model)
+            TracksSheets(model: model)
         }
         .background {
             ImportSheets(model: model)
@@ -120,15 +146,17 @@ struct MainView: View {
     private var recorder: some View {
         let edit = model.over == nil ? nil : model.edit
         let fullRecorder = model.fullRecorder
-        let kind = fullRecorder ? StageLayout.Kind.record : edit.map { EditorView.kind($0) } ?? .record
+        let kind = filled ? StageLayout.Kind.full : fullRecorder ? .record : edit.map { EditorView.kind($0) } ?? .record
         return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: fullRecorder ? max(230, 400 * fit) : EditorView.column(kind, fit),
                            picked: fullRecorder ? nil : EditorColumns.picked(EditorColumns.key(kind))) {
-            if let edit, !fullRecorder { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model).stage(.top) }
-            PreviewArea(model: model, prompter: prompter)
+            if let edit, !fullRecorder, !filled { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model).overPicture(full, "name").stage(.top) }
+            PreviewArea(model: model, prompter: prompter, lift: filled && full.shown ? barHeight : 0)
                 .tourStop(.picture)
-                .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count) } }
+                .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count).padding(.top, filled ? 44 : 0) } }
                 .stage(.picture)
-            if let edit {
+            if filled {
+                // The recording bar and the levels would hide the picture.
+            } else if let edit {
                 if fullRecorder, model.state == .idle, !model.placing {
                     VStack(spacing: 0) {
                         EditTimeline(edit: edit, recorder: model).allowsHitTesting(false)
@@ -143,7 +171,7 @@ struct MainView: View {
             } else { panels.stage(.lane) }
             if edit == nil, model.inPodcast {
                 if !panelHidden { StudioPanel(model: model, prompter: prompter).stage(.side) }
-            } else if prompter.layout == .side, fullRecorder || prompter.script != nil {
+            } else if scriptBeside {
                 VStack(spacing: 0) {
                     PrompterHeader(model: model)
                     PrompterView(model: prompter, overlay: false)
@@ -151,11 +179,14 @@ struct MainView: View {
                 .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
                 .glass()
                 .stage(.side)
-            } else if let edit, !fullRecorder {
+            } else if let edit, !fullRecorder, !filled {
                 ItemsPanel(model: model, edit: edit).disabled(true).stage(.side)
             }
-            ControlBar(model: model, prompter: prompter).tourStop(.controls).stage(.tools)
+            ControlBar(model: model, prompter: prompter).tourStop(.controls)
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { barHeight = $0 + StageLayout.Kind.over.below + 52 }
+                .overPicture(full, "buttons").stage(.tools)
         }
+        .onContinuousHover { if case .active = $0 { full.moved(to: NSEvent.mouseLocation) } }
         .allowsHitTesting(model.recording)
         .accessibilityHidden(!model.recording)
         // In the Studio the script has a tab of the panel.
@@ -180,7 +211,7 @@ struct MainView: View {
             let small = fit < 0.8, layout = small ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
             layout {
                 VideoPanel(clock: model.clock, lowDisk: model.lowDisk).apart()
-                AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted).apart()
+                AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted, ofCamera: model.micLikeCamera).apart()
             }
             .frame(height: small ? 110 : 78)
         }
@@ -260,12 +291,14 @@ private struct TrashQuestion: View {
     }
 }
 
-private struct LeftOutQuestion: View {
+/// A sheet covers the window's own questions, so the one for separate tracks asks on itself.
+struct LeftOutQuestion: View {
     @ObservedObject var model: AppModel
+    var inSheet = false
 
     var body: some View {
         Color.clear.confirmationDialog(
-            model.leavingOut?.title ?? "", isPresented: Binding(get: { model.leavingOut != nil }, set: { if !$0 { model.leavingOut = nil } }), presenting: model.leavingOut
+            model.leavingOut?.title ?? "", isPresented: Binding(get: { model.leavingOut != nil && (model.tracksOf != nil) == inSheet }, set: { if !$0 { model.leavingOut = nil } }), presenting: model.leavingOut
         ) { what in
             Button("Export Anyway") { what.go() }
             Button("Cancel", role: .cancel) {}
@@ -325,6 +358,17 @@ private struct Notices: View {
                 notice("Press record on your camera first.", .plain, onDismiss: { model.reminded = true }) {}
             }
             UpdateNotice(model: model, updater: model.updater)
+            if let save = model.trackSave, model.tracksOf == nil {
+                notice(save.running ? "Copying \(save.what)" : save.problem ?? "Saved \(save.done?.lastPathComponent ?? "")", save.problem == nil ? .plain : .bad,
+                       identity: save.running ? "copying-\(save.id)" : "copied-\(save.id)", onDismiss: { if !save.running { model.trackSave = nil } }) {
+                    if save.running {
+                        TrackBar(save: save)
+                        Button("Cancel") { save.cancel() }.focusable(false).help("Stops, and leaves nothing half saved.")
+                    } else if let done = save.done {
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([done]) }.focusable(false).help("Shows it in Finder.")
+                    }
+                }
+            }
             if let saving = model.saving {
                 if saving.running {
                     notice("Saving video \(min(saving.done.count + saving.problems.count + 1, saving.count)) of \(saving.count) in \(saving.folder.lastPathComponent)", .plain, identity: saving.id) {
@@ -350,6 +394,15 @@ private struct Notices: View {
             }
             if model.prepared, model.micAllowed, model.mics.isEmpty {
                 notice("No mic found. Plug one in, then pick it at the top.", .careful) { EmptyView() }
+            }
+            // Only where the camera shows: that is where a take starts.
+            if let advice = model.micAdvice {
+                notice(advice.text, .careful, visible: !model.cameraUnseen, onDismiss: { if advice.offer != nil { model.keepMic() } }) {
+                    if let better = advice.offer {
+                        Button("Use \(better.name)") { model.selectMic(better.id) }.focusable(false).disabled(model.state != .idle)
+                            .howTo("Which mic records", "Records your voice with \(better.name) from now on.")
+                    }
+                }
             }
             if model.lowDisk {
                 notice("Less than 10 GB free. Recording stops at 2 GB.", .careful) { EmptyView() }
@@ -391,6 +444,12 @@ private struct Notices: View {
                                      visible: Bool = true, onDismiss: @escaping () -> Void = {}, @ViewBuilder extra: () -> Extra) -> some View {
         NoticeRow(message: message, kind: kind, identity: identity, visible: visible, onDismiss: onDismiss, extra: extra())
     }
+}
+
+private struct TrackBar: View {
+    @ObservedObject var save: TrackSave
+
+    var body: some View { ProgressView(value: save.progress).frame(width: 90) }
 }
 
 private struct JobBar: View {

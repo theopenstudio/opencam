@@ -25,6 +25,8 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 - A guest is kept in the take's timeline: a name, a voice, and a picture if they sent one. Volume, silence, Remove Noise and Sound are theirs alone. Voice off in the take turns everybody off.
 - A guest's sound is made first and then swapped in. Yours changes while it plays, theirs takes a moment.
 - A guest's own video is copied into the project and never changed. If they were on the call, it takes the call's place where it has picture and sound.
+- Separate Tracks lists everyone: yours first, then each guest's camera and sound by name, and the copy the call kept of them.
+- In the editor a guest's picture is moved, resized, cropped and masked by hand as yours is. A mask on a person stays on them when the layout changes.
 - No pause is cut while somebody talks, and the transcript says who said what. Each voice is listened to by itself.
 - Who talks when is worked out when the take ends and saved with it. Nothing is cut or switched by it yet.
 - From Record to Stop the camera's settings are held, so a call that opens the same camera can't make its picture smaller. This is so in the Record room too.
@@ -80,6 +82,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 | 2026-12-23 | The Studio had its own strip of layouts and its own keys, and Record had none. Ariel: "the podcast studio, and regular recorder, should be able to have this kind of side by side", and "the same basic elements make up everything". | Studio uses Record's shared layout row, PR 91. Its strip, its Layout menu, its number keys and its own side control are gone. |
 | 2026-12-23 | A test copy closed without a word while the real OpenCam was open. | Each app has its own lock and its own folder for what Claude sends, so they can be open together. Two of the same app still can't. |
 | 2026-12-23 | Ariel asked whether there is a guide for people who download OpenCam. The only one was for developers. | They bring their own LiveKit account and guest page, and docs/CALLS.md says how, step by step. How to and Settings, Calls have the short version. |
+| 2026-12-24 | Placing by hand, masks that follow and Separate Tracks were made for you, camera 2 and the screen. | They know guests too. A mask on a guest stays on the guest, and each guest is in the list of tracks. |
 
 ## Code
 

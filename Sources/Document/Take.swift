@@ -4,6 +4,8 @@ import Foundation
 /// All times are seconds on the file timeline.
 package struct Take: Codable, Equatable {
     package static let schemaName = "recorder.take/1"
+    /// The mic of a video that was brought in: its sound was written out as a file.
+    package static let ownSound = "The video's own sound"
 
     package struct Video: Codable, Equatable {
         var file: String
@@ -27,8 +29,8 @@ package struct Take: Codable, Equatable {
     }
 
     package struct Audio: Codable, Equatable {
-        var file: String
-        var device: String
+        package var file: String
+        package var device: String
         var sampleRate: Int
         package enum CodingKeys: String, CodingKey {
             case file, device
