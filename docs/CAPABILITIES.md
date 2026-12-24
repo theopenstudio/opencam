@@ -216,7 +216,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | See the picture and sound of every part, also added ones | Editor timeline | Tested with generated video |
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
 | Remove noise from the voice | Remove noise, beside the timeline | Tested with generated sound, not a real voice |
-| Take the noise out from under the words too, on this Mac | Clear voice, at the top of the Sound tab | Same length, in sync, stopping, undo, export and a failure tested with a stand-in for the program |
+| Take the noise out from under the words too, on this Mac | Clear voice, at the top of the Sound tab | Tested, with the real program and with a stand-in: less noise, the same length, in sync, long takes in pieces, stopping, undo, export and a failure. Tried on copies of two real takes by measurement, not by ear |
 | List what is found and not cut yet, and what is cut, for repeats, pauses, fillers and slips, with a count of only what is left. Cut one or all, Undo one or all, Check again | Items panel | Tested, panel pictures looked at |
 | Your own cuts, blurs and stars, and change several at once | Items panel, My cuts below it | Selecting and changing tested, panel built |
 | Repeats, slips and fillers are found by themselves once a take has a transcript, kept with the take, and used by Clean up. A model that sends text off the Mac does it only with the switch on (it starts on) and after it was picked or used once | Items panel, and Find repeats as soon as a take is ready in the AI settings | Tested with made-up answers, not with a real model |

@@ -11,7 +11,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Clear voice takes the noise out from under your words, not only between them (ARI-1010). Turn it on at the top of the Sound tab. Remove noise only turned the room down while nobody talks, so the noise under the words stayed. Clear voice makes a copy without it first, and Remove noise and your sound start from that copy.
 - Settings has a Sound page. Clear voice on new takes (off at first), the sound new takes start with, and Make a sound from my takes, which measures up to three of your newest takes with the mic you chose and saves how they sound under the mic's name.
 - It runs on this Mac with DeepFilterNet's own program, which comes inside the app. Nothing is sent anywhere, and your recording never changes. Turning Remove noise off turns Clear voice off too, as it does a sound.
-- If the copy can't be made, OpenCam says so and the take has plain Remove noise. Takes that don't use Clear voice play and export exactly as before.
+- If the copy can't be made, OpenCam says so, turns Clear voice off, and the take keeps its sound. Takes that don't use Clear voice play and export exactly as before.
 - Building from source gets that program once, about 28 MB, and checks it before it is used.
 
 ## 1.99.28 (2026-12-23)
