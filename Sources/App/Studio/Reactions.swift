@@ -60,13 +60,15 @@ final class ReactionModel: ObservableObject {
 /// Over the live picture for a moment. Only on screen: no recording has it.
 struct ReactionsOnPicture: View {
     @ObservedObject var reactions: ReactionModel
+    @ObservedObject var scene: SceneModel
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        GeometryReader { geo in
+        ZStack {
+            let v = scene.picture ?? .zero
             ForEach(reactions.shown) { one in
-                Text(one.emoji).font(.system(size: min(one.box.width * geo.size.width, one.box.height * geo.size.height) * 0.8))
-                    .position(x: (one.box.x + one.box.width / 2) * geo.size.width, y: (one.box.y + one.box.height / 2) * geo.size.height)
+                Text(one.emoji).font(.system(size: min(one.box.width * v.width, one.box.height * v.height) * 0.8))
+                    .position(x: v.minX + (one.box.x + one.box.width / 2) * v.width, y: v.minY + (one.box.y + one.box.height / 2) * v.height)
                     .transition(still ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
             }
             .animation(.easeOut(duration: 0.25), value: reactions.shown.map(\.id))

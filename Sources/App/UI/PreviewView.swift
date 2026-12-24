@@ -500,7 +500,10 @@ struct PreviewArea: View {
                         }
                     }
                     .allowsHitTesting(false)
-                    ReactionsOnPicture(reactions: model.reactions)
+                    if model.inPodcast {
+                        OnScreenOnPicture(model: model.onScreen, scene: model.scene)
+                        ReactionsOnPicture(reactions: model.reactions, scene: model.scene)
+                    }
                     TakeNoteLayer(model: model, scene: model.scene)
                 }
             }

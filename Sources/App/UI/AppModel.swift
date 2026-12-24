@@ -120,6 +120,7 @@ final class AppModel: ObservableObject {
     let jobs = JobCenter()
     let markSettings = MarkSettings()
     let reactions = ReactionModel()
+    let onScreen = OnScreenModel()
     let scene = SceneModel()
     /// A call with guests who came by link, in the Studio.
     let call = CallModel()
@@ -1000,6 +1001,8 @@ final class AppModel: ObservableObject {
                 call.takeStarted(files.baseName, movie: files.movie)
                 // The engine said it was recording before this take was known here: the first part starts now.
                 if engine.state == .recording { call.partStarted(files.baseName, at: 0) }
+                // What is up already is there from the start.
+                for item in onScreen.showing { attempt { session.show(item.id, try onScreen.layer(item, for: files.movie), at: 0) } }
                 if StudioSettings.fullWhenRecording, !full.on { toggleFull() }
             }
         } catch {
@@ -1135,7 +1138,10 @@ final class AppModel: ObservableObject {
             }
         }
         attempt { try Guest.attach(to: one.movie, length: take.duration, marks: take.marks, splits: take.splits, removed: take.removed) }
-        if facts.into == nil { attempt { try ReactionModel.attach(to: one.movie, take) } }
+        if facts.into == nil {
+            attempt { try ReactionModel.attach(to: one.movie, take) }
+            attempt { try OnScreenModel.attach(to: one.movie, take) }
+        }
         let missing = problem
         takeProblems[one.name] = "Cut short. Saved up to here."
         hearTurns(one.movie)
@@ -1196,6 +1202,7 @@ final class AppModel: ObservableObject {
         if over == nil, !throwAway, result.durationSeconds > 0 {
             attempt { try Guest.attach(to: result.files.movie, length: result.durationSeconds, marks: take.marks, splits: take.splits, removed: take.removed) }
             attempt { try ReactionModel.attach(to: result.files.movie, take) }
+            attempt { try OnScreenModel.attach(to: result.files.movie, take) }
         }
         var notesKept = true
         if over == nil, !throwAway, result.durationSeconds > 0 {
@@ -1362,6 +1369,8 @@ final class AppModel: ObservableObject {
             return (camera, micID == nil ? nil : FromApp.Mic(label: micName), CallSettingsView.hostName)
         }
         call.onProblem = { [weak self] in self?.problem = $0 }
+        onScreen.onProblem = { [weak self] in self?.problem = $0 }
+        onScreen.onChange = { [weak self] in self?.noteShown($0, $1) }
         call.onReact = { [weak self] in self?.react($0, from: $1) }
         // Published values are sent just before they change, and a camera that starts changes several at once.
         callDevices = Publishers.CombineLatest4($cameraOn, $cameraID, $micID, $format).map { _ in () }.merge(with: $cameras.map { _ in () }, $mics.map { _ in () }, clock.$width.map { _ in () })
@@ -2296,6 +2305,14 @@ final class AppModel: ObservableObject {
         if from == nil { call.react(emoji) }
         if isTaking, over == nil, let active { active.session.react(emoji, from: from, at: engine.currentTime) }
     }
+    /// A banner, logo or picture came on or went away: the take says when, and it's a layer after Stop.
+    private func noteShown(_ item: OnScreenItem, _ on: Bool) {
+        guard isTaking, over == nil, inPodcast, let active else { return }
+        let t = engine.currentTime
+        if !on { return active.session.hide(item.id, at: t) }
+        attempt { active.session.show(item.id, try onScreen.layer(item, for: active.files.movie), at: t) }
+    }
+
     func keeper() { addMark { s, t in s.keeper(at: t); return "Starred" } }
     /// While typing, Cmd+Z is the usual text undo.
     private var text: NSTextView? { window?.firstResponder as? NSTextView }

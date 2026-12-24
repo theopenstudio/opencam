@@ -246,7 +246,7 @@ final class CallTests: XCTestCase {
         call.setVolume(0.6, of: "guest-b")
         let d = UserDefaults.standard, tab = d.object(forKey: StudioPanel.tabKey)
         defer { d.set(tab, forKey: StudioPanel.tabKey) }
-        for name in ["people", "settings"] {
+        for name in ["people", "show", "settings"] {
             d.set(name, forKey: StudioPanel.tabKey)
             let host = NSHostingView(rootView: StudioPanel(model: model, prompter: PrompterModel()).frame(width: size.width, height: size.height).background(Color(red: 0.05, green: 0.37, blue: 0.58)).environment(\.colorScheme, .dark).foregroundStyle(.white))
             host.frame = CGRect(origin: .zero, size: size)

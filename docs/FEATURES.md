@@ -62,7 +62,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [End the call](features/recording/podcast.md) | Ends it for everyone at any time, also while recording, on leaving the Studio and on quitting. Remove takes out one guest. Guests are told, and the rest of their recording still comes | Built, not merged |
 | [Chat](features/recording/podcast.md) | Write to every guest, or to one, while you talk. They write back from their page. It is in no recording | Built, not merged |
 | [Reactions](features/recording/podcast.md) | You and your guests send an emoji that shows for a moment. On the take each one is a picture layer, to move or delete | Built, not merged |
-| [Studio settings](features/recording/podcast.md) | Size, frames a second, codec, Clear voice and full screen when recording starts, in a tab beside People. The same settings as everywhere else | Built, not merged |
+| [Show](features/recording/podcast.md) | Banners, your logo, an overlay and pictures over the live picture, one click each. On no recording: after Stop each is a layer on the take, to change, move or delete | Built, not merged |
+| [Studio settings](features/recording/podcast.md) | Size, frames a second, codec, Clear voice and full screen when recording starts, behind the gear beside the tabs. The same settings as everywhere else | Built, not merged |
 | [Hear and mute your guests](features/recording/podcast.md) | A sound meter and a volume for each guest, Mute for one or for all | Built, not merged |
 | [Email a guest link](features/recording/podcast.md) | Opens a message in your mail app with the link in it. You pick who it's for and send it | Built, not merged |
 | [Your guest sees your screen](features/recording/podcast.md) | The screen you share goes to your guests, sharp, and each picks how they see it | Built, not merged |

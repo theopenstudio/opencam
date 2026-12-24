@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Beside the picture in the Studio: who is here and how each of you is recorded, or the script. It can be hidden for a bigger picture.
 struct StudioPanel: View {
-    enum Tab: String { case people, chat, script, settings }
+    enum Tab: String { case people, chat, script, show, settings }
 
     static let hiddenKey = "studioPanelHidden", widthKey = "studioPanelWidth", tabKey = "studioTab"
 
@@ -23,7 +23,7 @@ struct StudioPanel: View {
     private var talks: Bool { call.isOn || !chat.lines.isEmpty }
     private var tab: Tab { picked == .chat && !talks ? .people : picked }
     private var tabs: [(tag: Tab, name: String)] {
-        [(.people, "People")] + (talks ? [(.chat, chat.unread > 0 ? "Chat \(chat.unread)" : "Chat")] : []) + [(.script, "Script"), (.settings, "Settings")]
+        [(.people, "People")] + (talks ? [(.chat, chat.unread > 0 ? "Chat \(chat.unread)" : "Chat")] : []) + [(.script, "Script"), (.show, "Show")]
     }
 
     var body: some View {
@@ -31,6 +31,8 @@ struct StudioPanel: View {
             HStack(spacing: 8) {
                 KitTabs(tabs: tabs, picked: Binding(get: { tab }, set: pick)).howTo("People panel")
                 Spacer(minLength: 0)
+                Button { pick(tab == .settings ? .people : .settings) } label: { Image(systemName: "gearshape") }
+                    .buttonStyle(.round).overlay { if tab == .settings { Circle().strokeBorder(.white.opacity(0.7)).allowsHitTesting(false) } }.accessibilityAddTraits(tab == .settings ? .isSelected : []).focusable(false).howTo("Studio settings").accessibilityLabel("Studio settings")
                 Button { hidden = true } label: { Image(systemName: "sidebar.right") }
                     .buttonStyle(.round).focusable(false).howTo("People panel", "Hides this panel, for a bigger picture. People, above the picture, brings it back.").accessibilityLabel("Hide this panel")
             }
@@ -40,6 +42,8 @@ struct StudioPanel: View {
                 PrompterView(model: prompter, overlay: false)
             } else if tab == .chat {
                 ChatView(call: call, chat: chat)
+            } else if tab == .show {
+                OnScreenPanel(model: model.onScreen)
             } else if tab == .settings {
                 StudioSettings(model: model)
             } else {

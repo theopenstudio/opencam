@@ -72,6 +72,8 @@ package final class TakeSession {
     package var podcast = false
     package private(set) var markers: [Double] = []
     package private(set) var reactions: [Reaction] = []
+    /// Shown over the picture and taken away again, and what is there now, by its item.
+    private var layers: [Layer] = [], up: [String: Layer] = [:]
     private(set) var lineTimes: [Take.LineTime] = []
     package private(set) var cutIn: Double?
 
@@ -278,6 +280,21 @@ package final class TakeSession {
     package func react(_ emoji: String, from: String?, at t: Double) {
         guard t.isFinite, t >= 0, Reaction.all.contains(emoji), reactions.count < 500 else { return }
         reactions.append(.init(at: t, emoji: emoji, from: from))
+    }
+
+    /// Something came on over the picture.
+    package func show(_ item: String, _ layer: Layer, at t: Double) {
+        guard t.isFinite, t >= 0 else { return }
+        hide(item, at: t)
+        var l = layer
+        l.start = t
+        up[item] = l
+    }
+
+    package func hide(_ item: String, at t: Double) {
+        guard var l = up.removeValue(forKey: item) else { return }
+        l.end = t
+        layers.append(l)
     }
 
     package func keeper(at t: Double) { marks.append(.keeper(at: t)) }
@@ -490,6 +507,8 @@ package final class TakeSession {
             removedSplits: removedSplits.map(r))
         take.podcast = podcast
         take.markers = markers.map(r)
+        take.shown = (layers + up.values.map { var l = $0; l.end = now; return l }).map { var l = $0; (l.start, l.end) = (r(l.start), r(l.end)); return l }
+            .filter { $0.length >= Layer.shortest }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
         take.reactions = reactions.map { .init(at: r($0.at), emoji: $0.emoji, from: $0.from) }
         return take
     }
