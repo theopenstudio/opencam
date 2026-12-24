@@ -433,6 +433,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.99.30", text: "Full screen has a big button next to Record and the others, or press F. The buttons never cover the picture any more: it gets a little smaller while they show.", go: "Full screen"),
             .init(name: "Version 1.99.29", text: "Clear voice takes the noise out from under your words, not only between them. Turn it on in the Sound tab, or for every new take in the new Sound page in Settings.", go: "Clear voice"),
             .init(name: "Version 1.99.28", text: "A separate mic, like a USB mic, now comes before a camera's own mic, such as an Osmo's. A message tells you when the mic you chose is not connected, and which mic records your voice instead.", go: "Which mic records"),
             .init(name: "Version 1.99.27", text: "Pick the size of your video under Export: same as your camera, 1080p or 4K. 4K keeps the text on a shared screen sharp, also with a 1080p camera.", go: "Size of the video"),

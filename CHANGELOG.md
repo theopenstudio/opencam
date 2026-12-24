@@ -6,6 +6,14 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.30 (2026-12-24)
+
+- Full screen is one of the big buttons now (ARI-1046), with its name and F, in the window and in full screen. It was a small icon at the right of the picture's bar.
+- The camera, mic and screen row floats at the top with the same margins as the big buttons, and nothing beside the picture cuts it off.
+- In full screen nothing lies over the picture. While the buttons show, it sits between them, a little smaller. When they go, it fills the display. While you record it stays still, so it doesn't move as you look at the camera.
+- The Picture panel ends above the buttons in full screen, so all of it can be reached in a small window.
+- REC and the time show once: in the recording's bar, or in a strip under the picture when the buttons are gone. MUTED is there too. None of this changes your video.
+
 ## 1.99.29 (2026-12-24)
 
 - Clear voice takes the noise out from under your words, not only between them (ARI-1010). Turn it on at the top of the Sound tab. Remove noise only turned the room down while nobody talks, so the noise under the words stayed. Clear voice makes a copy without it first, and Remove noise and your sound start from that copy.
