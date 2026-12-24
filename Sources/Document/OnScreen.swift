@@ -1,9 +1,9 @@
 import Foundation
 
-/// Something to put over the picture while recording: a banner, a logo, a picture, or an overlay as large as the frame.
+/// Something to put over the picture while recording: a banner, a logo, a picture, or an overlay as large as the frame. Or a sound to play.
 /// It is on nobody's recording. What was shown, and when, is saved with the take as ordinary layers.
 package struct OnScreenItem: Codable, Equatable, Identifiable {
-    package enum Kind: String, Codable, CaseIterable { case banner, logo, overlay, picture }
+    package enum Kind: String, Codable, CaseIterable { case banner, logo, overlay, picture, sound }
 
     package var id = UUID().uuidString
     package var kind: Kind
@@ -13,6 +13,8 @@ package struct OnScreenItem: Codable, Equatable, Identifiable {
     package var file: String?, name: String?
     /// How long it shows. nil: until it is hidden.
     package var seconds: Double?
+    /// A sound's own: how loud, 0 to 1, and whether it starts again at its end. nil: all of it, and no.
+    package var volume: Double?, repeats: Bool?
 
     package init(_ kind: Kind, text: String = "", file: String? = nil, name: String? = nil, seconds: Double? = nil) {
         (self.kind, self.text, self.file, self.name, self.seconds) = (kind, text, file, name, seconds)
@@ -46,7 +48,11 @@ package struct OnScreenKit: Codable, Equatable {
 
     /// How it lies on the picture. The times and the file are filled in by who shows it.
     package func layer(_ item: OnScreenItem) -> Layer {
-        var l = Layer(item.kind == .banner ? .caption : .picture, start: 0, end: 0)
+        var l = Layer(item.kind == .banner ? .caption : item.kind == .sound ? .sound : .picture, start: 0, end: 0)
+        if item.kind == .sound {
+            (l.name, l.volume) = (item.label, item.volume ?? 1)
+            return l
+        }
         l.enter = .fade
         switch item.kind {
         case .banner:
@@ -57,6 +63,7 @@ package struct OnScreenKit: Codable, Equatable {
             l.box = .init(x: [.topLeft, .bottomLeft].contains(corner) ? edge : 1 - edge - w, y: [.topLeft, .topRight].contains(corner) ? edge : 1 - edge - h, width: w, height: h)
         case .overlay: l.box = .whole
         case .picture: l.box = .init(x: 0.15, y: 0.1, width: 0.7, height: 0.66)
+        case .sound: break
         }
         if item.kind != .banner { l.name = item.label }
         return l

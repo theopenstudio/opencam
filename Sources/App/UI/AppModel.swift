@@ -3170,8 +3170,11 @@ extension AppModel: CaptureEngineDelegate {
             case .recording:
                 endPlayback()
                 active?.session.resume(at: engine.currentTime)
+                // Sounds went on during the pause: from here they are further in.
+                for item in onScreen.items(.sound) where onScreen.up.contains(item.id) { noteShown(item, true) }
                 if let take = active?.files.baseName { call.partStarted(take, at: engine.currentTime) }
             case .paused:
+                for item in onScreen.items(.sound) where onScreen.up.contains(item.id) { noteShown(item, false) }
                 active?.session.pause(at: engine.currentTime)
                 call.partEnded(at: engine.currentTime)
                 autosave()

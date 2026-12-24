@@ -13,7 +13,7 @@ struct OnScreenOnPicture: View {
     var body: some View {
         if let v = scene.picture, v.width > 1 {
             ZStack(alignment: .topLeading) {
-                ForEach(model.showing.sorted { $0.kind.order < $1.kind.order }) { item in
+                ForEach(model.showing.filter { $0.kind != .sound }.sorted { $0.kind.order < $1.kind.order }) { item in
                     let b = model.kit.layer(item).box
                     one(item, v.size)
                         .frame(width: b.width * v.width, height: b.height * v.height)
@@ -79,6 +79,11 @@ struct OnScreenPanel: View {
                     ForEach(model.items(.picture)) { row($0) }
                     Button("Add a picture...") { choose(.picture) }.buttonStyle(.pill)
                 }
+                section("Music and sounds", "Music and sounds") {
+                    ForEach(model.items(.sound)) { row($0) }
+                    Button("Add a sound...") { choose(.sound) }.buttonStyle(.pill)
+                    quiet("Only you hear it now, not your guests. Wear headphones, or your mic hears it too.")
+                }
                 quiet("None of this is in anyone's recording. After you stop, each one is on the take, to move or delete.")
             }
             .font(.kit(.row)).focusable(false)
@@ -86,7 +91,7 @@ struct OnScreenPanel: View {
         }
         .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
         .dropDestination(for: URL.self) { urls, _ in
-            for url in urls { model.add(.picture, file: url) }
+            for url in urls { model.add(ProjectAssets.isSound(url) ? .sound : .picture, file: url) }
             return !urls.isEmpty
         }
     }
@@ -126,21 +131,33 @@ struct OnScreenPanel: View {
         editing = nil
     }
 
+    private func set(_ item: OnScreenItem, _ body: (inout OnScreenItem) -> Void) {
+        model.change { kit in if let i = kit.items.firstIndex(where: { $0.id == item.id }) { body(&kit.items[i]) } }
+    }
+
     private func row(_ item: OnScreenItem) -> some View {
-        let on = model.up.contains(item.id)
+        let on = model.up.contains(item.id), sound = item.kind == .sound, act = sound ? on ? "Stop" : "Play" : on ? "Hide" : "Show"
         return HStack(spacing: 8) {
             if let image = model.picture(item) { Image(nsImage: image).resizable().scaledToFit().frame(width: 34, height: 24) }
             Text(item.label).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-            Button(on ? "Hide" : "Show") { model.toggle(item.id) }.buttonStyle(.pill(on: on)).accessibilityLabel("\(on ? "Hide" : "Show") \(item.label)")
+            Button(act) { model.toggle(item.id) }.buttonStyle(.pill(on: on)).accessibilityLabel("\(act) \(item.label)")
             PillMenu(arrow: false) {
                 if item.kind == .banner {
                     Button("Edit") { words = item.text; editing = item.id }
                 }
-                Picker("Hides By Itself", selection: Binding(get: { item.seconds ?? 0 }, set: { s in model.change { kit in if let i = kit.items.firstIndex(where: { $0.id == item.id }) { kit.items[i].seconds = s > 0 ? s : nil } } })) {
-                    Text("Never").tag(0.0)
-                    ForEach([5.0, 10, 20, 60], id: \.self) { Text("After \(Int($0)) seconds").tag($0) }
+                if sound {
+                    Picker("Volume", selection: Binding(get: { item.volume ?? 1 }, set: { v in set(item) { $0.volume = v } })) {
+                        ForEach([1.0, 0.7, 0.4, 0.2, 0.1], id: \.self) { Text("\(Int(($0 * 100).rounded()))%").tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    Toggle("Repeat", isOn: Binding(get: { item.repeats == true }, set: { r in set(item) { $0.repeats = r } }))
+                } else {
+                    Picker("Hides By Itself", selection: Binding(get: { item.seconds ?? 0 }, set: { s in set(item) { $0.seconds = s > 0 ? s : nil } })) {
+                        Text("Never").tag(0.0)
+                        ForEach([5.0, 10, 20, 60], id: \.self) { Text("After \(Int($0)) seconds").tag($0) }
+                    }
+                    .pickerStyle(.menu)
                 }
-                .pickerStyle(.menu)
                 Divider()
                 Button("Remove", role: .destructive) { model.remove(item.id) }
             } face: { Image(systemName: "ellipsis") }.fixedSize().accessibilityLabel("More for \(item.label)")
@@ -170,8 +187,8 @@ struct OnScreenPanel: View {
 
     private func choose(_ kind: OnScreenItem.Kind) {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.png, .jpeg, .heic, .gif]
-        panel.allowsMultipleSelection = kind == .picture
+        panel.allowedContentTypes = kind == .sound ? [.mp3, .mpeg4Audio, .wav, .aiff] : [.png, .jpeg, .heic, .gif]
+        panel.allowsMultipleSelection = kind == .picture || kind == .sound
         panel.prompt = "Add"
         if panel.runModal() == .OK { for url in panel.urls { model.add(kind, file: url) } }
     }

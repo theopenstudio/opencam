@@ -60,6 +60,46 @@ import XCTest
         XCTAssertEqual(short.shown.map(\.end), [3, 3])
     }
 
+    /// Never makes a sound.
+    private final class Silent: SoundPlaying {
+        var volume = 0.0, position = 0.0, onEnd: () -> Void = {}, stopped = false
+        func start() -> Bool { true }
+        func stop() { stopped = true }
+    }
+
+    func testASoundIsOnTheTakeFromWhereItWas() throws {
+        let root = try temp(), movie = root.appendingPathComponent("a.mov"), song = root.appendingPathComponent("Song.wav"), s = session()
+        try Data([1]).write(to: movie)
+        try Data([1, 2, 3, 4]).write(to: song)
+        let model = OnScreenModel(folder: root.appendingPathComponent("Studio"))
+        var made: [Silent] = [], now = 1.0
+        model.player = { _ in made.append(Silent()); return made.last! }
+        model.onChange = { item, on in if on { s.show(item.id, try! model.layer(item, for: movie), at: now) } else { s.hide(item.id, at: now) } }
+        model.onProblem = { XCTFail($0) }
+        model.add(.sound, file: song)
+        model.add(.sound, file: song)
+        let (a, b) = (model.kit.items[0].id, model.kit.items[1].id)
+        model.change { $0.items[0].repeats = true }
+        model.show(a)
+        now = 2; model.show(b)
+        XCTAssertEqual(model.up, [a, b], "Sounds play together")
+        now = 3; made[0].position = 2
+        model.change { $0.items[0].volume = 0.4 }
+        XCTAssertEqual(made[0].volume, 0.4)
+        now = 4; made[1].onEnd()
+        XCTAssertEqual(model.up, [a], "Over by itself")
+        now = 5; made[0].onEnd()
+        XCTAssertEqual(model.up, [a], "It repeats")
+        XCTAssertEqual(made.count, 3)
+        now = 6; model.hide(a)
+        XCTAssertTrue(made[2].stopped)
+        let shown = s.take(at: 9).shown
+        XCTAssertEqual(shown.map(\.kind), Array(repeating: .sound, count: 4))
+        XCTAssertEqual(shown.map { [$0.start, $0.end, $0.from, $0.volume] }, [[1, 3, 0, 1], [2, 4, 0, 1], [3, 5, 2, 0.4], [5, 6, 0, 0.4]])
+        XCTAssertNotNil(Layer.find(try XCTUnwrap(shown[0].asset), near: movie))
+        XCTAssertEqual(ProjectAssets.list(for: movie).count, 0, "Not among the pictures and videos")
+    }
+
     func testTheListIsKept() throws {
         let root = try temp(), folder = root.appendingPathComponent("Studio"), model = OnScreenModel(folder: folder)
         model.change { $0.items = [.init(.banner, text: "Hello", seconds: 5)]; $0.style = "Big"; $0.corner = .bottomLeft }
@@ -101,10 +141,14 @@ import XCTest
     /// The list with something in each part, and something showing.
     func testListPicture() async throws {
         guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
-        let root = try temp(), model = OnScreenModel(folder: root.appendingPathComponent("Studio")), file = root.appendingPathComponent("Launch chart.png"), size = CGSize(width: 340, height: 640)
+        let root = try temp(), model = OnScreenModel(folder: root.appendingPathComponent("Studio")), file = root.appendingPathComponent("Launch chart.png"), size = CGSize(width: 340, height: 760)
         try png(file)
         model.change { $0.items = [.init(.banner, text: "Sam Rivera, *host*"), .init(.banner, text: "How we got our first hundred customers, and what we would do again")] }
         for kind in [OnScreenItem.Kind.logo, .picture] { model.add(kind, file: file) }
+        let song = root.appendingPathComponent("Intro music.wav")
+        try Data([1]).write(to: song)
+        model.player = { _ in Silent() }
+        model.add(.sound, file: song)
         model.show(model.kit.items[0].id)
         let host = NSHostingView(rootView: OnScreenPanel(model: model).frame(width: size.width, height: size.height).background(Color(red: 0.09, green: 0.21, blue: 0.28)).environment(\.colorScheme, .dark).foregroundStyle(.white))
         host.frame = CGRect(origin: .zero, size: size)

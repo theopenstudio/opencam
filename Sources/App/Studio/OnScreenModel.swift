@@ -14,6 +14,9 @@ final class OnScreenModel: ObservableObject {
     var onProblem: (String) -> Void = { _ in }
 
     let folder: URL
+    /// Makes what plays a sound. Tests swap it for a silent one.
+    var player: (URL) throws -> any SoundPlaying = { try SoundPlayer($0) }
+    private var playing: [String: any SoundPlaying] = [:]
     private var pictures: [String: NSImage] = [:]
     private var ending: [String: Task<Void, Never>] = [:]
     private var file: URL { folder.appendingPathComponent("studio.json") }
@@ -39,7 +42,9 @@ final class OnScreenModel: ObservableObject {
         guard let item = kit.items.first(where: { $0.id == id }), !up.contains(id) else { return }
         if item.kind != .banner, url(item) == nil { return onProblem("\(item.label) isn't in the Studio's folder any more. Add it again.") }
         // One banner, one logo, one overlay and one picture at a time.
-        for other in showing where other.kind == item.kind { hide(other.id) }
+        // Sounds play together.
+        for other in showing where other.kind == item.kind && item.kind != .sound { hide(other.id) }
+        if item.kind == .sound { guard play(item) else { return } }
         up.append(id)
         onChange(item, true)
         ending[id]?.cancel()
@@ -51,8 +56,28 @@ final class OnScreenModel: ObservableObject {
         }
     }
 
+    private func play(_ item: OnScreenItem) -> Bool {
+        do {
+            guard let url = url(item) else { throw CocoaError(.fileNoSuchFile) }
+            let one = try player(url)
+            one.volume = item.volume ?? 1
+            one.onEnd = { [weak self] in
+                guard let self, up.contains(item.id) else { return }
+                hide(item.id)
+                if kit.items.first(where: { $0.id == item.id })?.repeats == true { show(item.id) }
+            }
+            guard one.start() else { throw CocoaError(.fileReadCorruptFile) }
+            playing[item.id] = one
+            return true
+        } catch {
+            onProblem("Could not play \(item.label): \(error.localizedDescription)")
+            return false
+        }
+    }
+
     func hide(_ id: String) {
         guard let i = up.firstIndex(of: id) else { return }
+        playing.removeValue(forKey: id)?.stop()
         ending.removeValue(forKey: id)?.cancel()
         up.remove(at: i)
         if let item = kit.items.first(where: { $0.id == id }) { onChange(item, false) }
@@ -68,6 +93,7 @@ final class OnScreenModel: ObservableObject {
         let changed = showing.filter { item in new.items.first { $0.id == item.id }.map { new.layer($0).looks != kit.layer(item).looks } ?? true }
         for item in changed { onChange(item, false) }
         kit = new
+        for (id, one) in playing { one.volume = new.items.first { $0.id == id }?.volume ?? 1 }
         up.removeAll { id in !new.items.contains { $0.id == id } }
         for item in changed { if let now = new.items.first(where: { $0.id == item.id }) { onChange(now, true) } }
         do {
@@ -79,7 +105,8 @@ final class OnScreenModel: ObservableObject {
     }
 
     func add(_ kind: OnScreenItem.Kind, file source: URL) {
-        guard ProjectAssets.kind(source) == .picture, NSImage(contentsOf: source) != nil else { return onProblem("\(source.lastPathComponent) isn't a picture OpenCam can use.") }
+        let fits = kind == .sound ? ProjectAssets.isSound(source) : ProjectAssets.kind(source) == .picture && NSImage(contentsOf: source) != nil
+        guard fits else { return onProblem("\(source.lastPathComponent) isn't a \(kind == .sound ? "sound" : "picture") OpenCam can use.") }
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let name = UUID().uuidString + "." + source.pathExtension.lowercased()
@@ -98,7 +125,7 @@ final class OnScreenModel: ObservableObject {
     }
 
     func picture(_ item: OnScreenItem) -> NSImage? {
-        guard let file = item.file else { return nil }
+        guard let file = item.file, item.kind != .sound else { return nil }
         if let there = pictures[file] { return there }
         let image = url(item).flatMap { NSImage(contentsOf: $0) }
         pictures[file] = image
@@ -112,7 +139,9 @@ final class OnScreenModel: ObservableObject {
         var l = kit.layer(item)
         if item.kind != .banner {
             guard let url = url(item) else { throw CocoaError(.fileNoSuchFile) }
-            l.asset = try ProjectAssets.add(url, for: movie).asset
+            l.asset = item.kind == .sound ? try ProjectAssets.addSound(url, for: movie) : try ProjectAssets.add(url, for: movie).asset
+            // It may have been playing for a while.
+            if item.kind == .sound { l.from = playing[item.id]?.position ?? 0 }
         }
         return l
     }

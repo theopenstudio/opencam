@@ -63,6 +63,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Chat](features/recording/podcast.md) | Write to every guest, or to one, while you talk. They write back from their page. It is in no recording | Built, not merged |
 | [Reactions](features/recording/podcast.md) | You and your guests send an emoji that shows for a moment. On the take each one is a picture layer, to move or delete | Built, not merged |
 | [Show](features/recording/podcast.md) | Banners, your logo, an overlay and pictures over the live picture, one click each. On no recording: after Stop each is a layer on the take, to change, move or delete | Built, not merged |
+| [Music and sounds](features/recording/podcast.md) | Play songs and effects while recording. Each is on the sounds row of the take afterwards, never mixed into a mic. Guests don't hear them live | Built, not merged |
 | [Studio settings](features/recording/podcast.md) | Size, frames a second, codec, Clear voice and full screen when recording starts, behind the gear beside the tabs. The same settings as everywhere else | Built, not merged |
 | [Hear and mute your guests](features/recording/podcast.md) | A sound meter and a volume for each guest, Mute for one or for all | Built, not merged |
 | [Email a guest link](features/recording/podcast.md) | Opens a message in your mail app with the link in it. You pick who it's for and send it | Built, not merged |
