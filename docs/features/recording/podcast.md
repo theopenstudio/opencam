@@ -29,6 +29,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 - A guest is always told when the call is over, also when OpenCam is gone without a word for 20 seconds. One guest can be taken out, and what they recorded still comes.
 - What you share goes to the guests as a picture of its own, sharp before smooth. How they see it is theirs: it changes nothing here and nothing that is recorded.
 - In a call, guests see the camera you see and hear the mic you use, also when you change them. Your camera stays on between takes. Turn it off, or press Mute, and they don't see or hear you.
+- Settings is a tab of the panel. Every control in it is the same value as in the camera's panel or in Settings, never a second copy. Picture and sound are held while recording, and it says so. Go full screen when recording starts is off at first.
 - Each guest's card has a sound meter and how loud you hear them, for this call only. Neither touches a recording. Mute, for one guest or all, turns their mic off as if they had pressed it: they are told, can turn it on again, and their recording is silent meanwhile. The host can never turn a guest's mic on.
 - Email a Guest Link opens a new message with the link in it, for nobody yet. OpenCam never sends anything itself.
 - React is in the bottom row with a call, and on the guest's page. A reaction shows to everyone for a moment, at the bottom left. It is on no recording: the take saves which one and when, and after Stop each is a Picture layer in the same place, to move or delete. It isn't a step to undo while recording, as guests send them too. In a recording that goes on or over an older one they only show.
@@ -100,6 +101,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 | 2026-12-24 | The camera goes off after two minutes without a key or the mouse, and a call didn't count as use. | A call keeps it on. |
 | 2026-12-24 | A guest never saw a camera that was chosen after the link was made, and the camera went off after Stop, in the middle of the call. | The call follows the camera and mic as they change, and while guests are there the camera stays on until you turn it off. Off here is off for them. |
 | 2026-12-24 | With another window over OpenCam, WebKit paused the call: no camera or mic went out, and the guest's picture stopped. | The call's page goes on when its window is covered. |
+| 2026-12-24 | Changing the picture's size or the codec meant leaving the Studio for two other places. | A Settings tab beside People, with the same controls. |
 | 2026-12-24 | You couldn't see if a guest's mic worked, turn one down, or quiet a noisy one. | A meter and a volume on each card, Mute and Mute All Guests. |
 | 2026-12-24 | You couldn't answer a guest without talking over them, and a reaction burned into the video could never be moved. | React, saved as layers. |
 | 2026-12-24 | Telling a guest something while recording meant talking over them. | Chat, to everyone or one person, on both pages. |

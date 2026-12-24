@@ -146,7 +146,7 @@ struct CameraPanel: View {
     @ViewBuilder private var reference: some View {
         Text("OpenCam records your mic, marks and script. Add the camera's file later.")
             .font(.system(size: 13)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-        row("Reference picture", [("", "Off")] + model.cameras.map { ($0.id, $0.name) }, model.cameraID ?? "") { model.selectReference($0) }
+        SettingRow.row("Reference picture", [("", "Off")] + model.cameras.map { ($0.id, $0.name) }, model.cameraID ?? "") { model.selectReference($0) }
         if model.cameraID != nil {
             Text("It's saved small, so it takes little space.").font(.system(size: 13)).foregroundStyle(.quiet)
             arriving
@@ -156,14 +156,7 @@ struct CameraPanel: View {
     @ViewBuilder private var settings: some View {
         Group {
             Divider()
-            Toggle("Auto: the best picture that works", isOn: Binding(
-                get: { model.formatChoice == nil }, set: { model.selectFormat($0 ? nil : model.format?.id) }))
-                .howTo("Camera settings", "Uses the biggest picture. If nothing arrives, it tries a smaller one.")
-            if let now = model.format {
-                row("Size", sizes.map { ($0, $0.replacingOccurrences(of: "x", with: " x ") + (Self.names[$0].map { "  (\($0))" } ?? "")) }, now.size) { pick(size: $0) }
-                row("Frames a second", rates(now).map { ($0, "\($0)") }, now.rate) { pick(size: now.size, rate: $0) }
-                row("Type", kinds(now).map { ($0, name(kind: $0)) }, now.kind) { pick(size: now.size, rate: now.rate, kind: $0) }
-            }
+            PictureFormat(model: model)
             if isOsmo, !model.ownCard { osmoSizes }
             if let speed = model.cameraSpeed {
                 Text(speed > 480 ? "USB: \(speed / 1000) Gb/s" : "USB: \(speed) Mb/s. Fine for 1080p. 4K may need a faster cable (5 Gb/s or more).")
@@ -193,16 +186,48 @@ struct CameraPanel: View {
         }
     }
 
-    private func row<ID: Hashable>(_ title: String, _ all: [(ID, String)], _ now: ID, _ pick: @escaping (ID) -> Void) -> some View {
-        HStack {
-            Text(title)
+    private var isOsmo: Bool { model.cameraIsOsmo }
+
+    /// The Osmo's 2.7K, 3K and other sizes are only on its card: over USB it sends 720p, 1080p and 4K.
+    @ViewBuilder private var osmoSizes: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Over USB the Osmo sends 720p, 1080p or 4K, wide or tall. For 2.7K or 3K, it records to its own card.")
+                .font(.system(size: 13)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             Spacer()
+            Button("Use its card") { model.selectCamera(AppModel.card) }
+                .howTo("Camera records to its own card")
+        }
+    }
+}
+
+/// A name, and the choice made for it.
+enum SettingRow {
+    @MainActor static func row<ID: Hashable>(_ title: String, _ all: [(ID, String)], _ now: ID, _ pick: @escaping (ID) -> Void) -> some View {
+        HStack {
+            Text(title).fixedSize()
+            Spacer(minLength: 8)
             Picker(title, selection: Binding(get: { now }, set: pick)) {
                 ForEach(all, id: \.0) { Text($0.1).tag($0.0) }
             }
-            .labelsHidden().frame(width: 190).disabled(all.count < 2)
+            .labelsHidden().frame(maxWidth: 190).disabled(all.count < 2)
         }
         .howTo("Camera settings", "Only what your camera offers is listed.")
+    }
+}
+
+/// Size, frames a second and type, or Auto. In the camera's settings and in the Studio's.
+struct PictureFormat: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Toggle("Auto: the best picture that works", isOn: Binding(
+            get: { model.formatChoice == nil }, set: { model.selectFormat($0 ? nil : model.format?.id) }))
+            .howTo("Camera settings", "Uses the biggest picture. If nothing arrives, it tries a smaller one.")
+        if let now = model.format {
+            SettingRow.row("Size", sizes.map { ($0, $0.replacingOccurrences(of: "x", with: " x ") + (Self.names[$0].map { "  (\($0))" } ?? "")) }, now.size) { pick(size: $0) }
+            SettingRow.row("Frames a second", rates(now).map { ($0, "\($0)") }, now.rate) { pick(size: now.size, rate: $0) }
+            SettingRow.row("Type", kinds(now).map { ($0, name(kind: $0)) }, now.kind) { pick(size: now.size, rate: now.rate, kind: $0) }
+        }
     }
 
     private static let names = ["3840x2160": "4K", "1920x1080": "1080p", "1280x720": "720p", "2160x3840": "4K tall", "1080x1920": "1080p tall", "720x1280": "720p tall"]
@@ -216,18 +241,7 @@ struct CameraPanel: View {
         return all.filter { seen.insert($0).inserted }
     }
 
-    private var isOsmo: Bool { model.cameraName?.lowercased().contains("osmo") == true }
-
-    /// The Osmo's 2.7K, 3K and other sizes are only on its card: over USB it sends 720p, 1080p and 4K.
-    @ViewBuilder private var osmoSizes: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("Over USB the Osmo sends 720p, 1080p or 4K, wide or tall. For 2.7K or 3K, it records to its own card.")
-                .font(.system(size: 13)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-            Spacer()
-            Button("Use its card") { model.selectCamera(AppModel.card) }
-                .howTo("Camera records to its own card")
-        }
-    }
+    private var isOsmo: Bool { model.cameraIsOsmo }
 
     /// What each type really is depends on the camera, and only the Osmo's are known.
     private func name(kind: String) -> String {
@@ -238,4 +252,8 @@ struct CameraPanel: View {
     private func pick(size: String, rate: Int? = nil, kind: String? = nil) {
         if let id = FormatInfo.closest(model.formats, size: size, rate: rate ?? model.format?.rate, kind: kind ?? model.format?.kind)?.id { model.selectFormat(id) }
     }
+}
+
+extension AppModel {
+    var cameraIsOsmo: Bool { cameraName?.lowercased().contains("osmo") == true }
 }

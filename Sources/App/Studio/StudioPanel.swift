@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Beside the picture in the Studio: who is here and how each of you is recorded, or the script. It can be hidden for a bigger picture.
 struct StudioPanel: View {
-    enum Tab: String { case people, chat, script }
+    enum Tab: String { case people, chat, script, settings }
 
     static let hiddenKey = "studioPanelHidden", widthKey = "studioPanelWidth", tabKey = "studioTab"
 
@@ -23,7 +23,7 @@ struct StudioPanel: View {
     private var talks: Bool { call.isOn || !chat.lines.isEmpty }
     private var tab: Tab { picked == .chat && !talks ? .people : picked }
     private var tabs: [(tag: Tab, name: String)] {
-        [(.people, "People")] + (talks ? [(.chat, chat.unread > 0 ? "Chat \(chat.unread)" : "Chat")] : []) + [(.script, "Script")]
+        [(.people, "People")] + (talks ? [(.chat, chat.unread > 0 ? "Chat \(chat.unread)" : "Chat")] : []) + [(.script, "Script"), (.settings, "Settings")]
     }
 
     var body: some View {
@@ -40,6 +40,8 @@ struct StudioPanel: View {
                 PrompterView(model: prompter, overlay: false)
             } else if tab == .chat {
                 ChatView(call: call, chat: chat)
+            } else if tab == .settings {
+                StudioSettings(model: model)
             } else {
                 PeopleView(model: model, call: model.call, scene: model.scene)
             }

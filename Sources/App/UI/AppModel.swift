@@ -1000,6 +1000,7 @@ final class AppModel: ObservableObject {
                 call.takeStarted(files.baseName, movie: files.movie)
                 // The engine said it was recording before this take was known here: the first part starts now.
                 if engine.state == .recording { call.partStarted(files.baseName, at: 0) }
+                if StudioSettings.fullWhenRecording, !full.on { toggleFull() }
             }
         } catch {
             if over?.kind != .more { over = nil }

@@ -244,17 +244,22 @@ final class CallTests: XCTestCase {
         page.onMessage?(.state(.init(room: .connected, guests: [.init(id: "guest-a", name: "Sam", camera: true, mic: true, canRecord: true, quality: "good"), .init(id: "guest-b", name: "Dana", camera: true, mic: false, canRecord: true, quality: "good")])))
         page.onMessage?(.levels(["guest-a": 0.3, "guest-b": 0]))
         call.setVolume(0.6, of: "guest-b")
-        let host = NSHostingView(rootView: StudioPanel(model: model, prompter: PrompterModel()).frame(width: size.width, height: size.height).background(Color(red: 0.05, green: 0.37, blue: 0.58)).environment(\.colorScheme, .dark).foregroundStyle(.white))
-        host.frame = CGRect(origin: .zero, size: size)
-        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        defer { window.contentView = nil; window.close() }
-        host.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(400))
-        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: rep)
-        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: out).appendingPathComponent("people.png"))
+        let d = UserDefaults.standard, tab = d.object(forKey: StudioPanel.tabKey)
+        defer { d.set(tab, forKey: StudioPanel.tabKey) }
+        for name in ["people", "settings"] {
+            d.set(name, forKey: StudioPanel.tabKey)
+            let host = NSHostingView(rootView: StudioPanel(model: model, prompter: PrompterModel()).frame(width: size.width, height: size.height).background(Color(red: 0.05, green: 0.37, blue: 0.58)).environment(\.colorScheme, .dark).foregroundStyle(.white))
+            host.frame = CGRect(origin: .zero, size: size)
+            let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.contentView = nil; window.close() }
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(400))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+        }
     }
 
     /// With no guest page of their own, the link itself is the pass, and says nothing to the site.
