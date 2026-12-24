@@ -39,18 +39,19 @@ final class JobChangeTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         try await Task.sleep(for: .seconds(1))
         func event(_ t: NSEvent.EventType, _ p: CGPoint) -> NSEvent { NSEvent.mouseEvent(with: t, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)! }
-        // A text box waits for the button to come up before it goes on.
-        func click(_ p: CGPoint, text: Bool) async throws {
-            if text { NSApp.postEvent(event(.leftMouseUp, p), atStart: false) }
-            w.sendEvent(event(.leftMouseDown, p))
-            if !text { w.sendEvent(event(.leftMouseUp, p)) }
+        // Both through the app's queue, as a mouse sends them. A button up put there on its own can be left over, and spoils the next click.
+        func click(_ p: CGPoint) async throws {
+            for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { NSApp.postEvent(event(t, p), atStart: false) }
+            while let e = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.2), inMode: .default, dequeue: true) { NSApp.sendEvent(e) }
             try await Task.sleep(for: .milliseconds(300))
         }
         func said() -> [String] { JobStore.read(found.folder)!.job.changes.map(\.text) }
         let field = try XCTUnwrap(all(host).compactMap { $0 as? NSTextField }.last(where: \.isEditable)), box = field.convert(field.bounds, to: nil)
         for x in [box.minX + 8, box.midX, box.maxX - 8] {
             w.makeFirstResponder(nil)
-            try await click(CGPoint(x: x, y: box.midY), text: true)
+            // Longer than a double click: a second click right after the box lost the cursor isn't a new one.
+            try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval + 0.2))
+            try await click(CGPoint(x: x, y: box.midY))
             XCTAssertTrue(w.firstResponder is NSTextView, "A click in the box doesn't put you in it")
         }
         func type(_ words: String) throws {
@@ -65,7 +66,7 @@ final class JobChangeTests: XCTestCase {
         try type("Make the door slower")
         try await Task.sleep(for: .milliseconds(300))
         let arrow = CGPoint(x: box.maxX + 10 + 14, y: box.midY)
-        try await click(arrow, text: false)
+        try await click(arrow)
         XCTAssertEqual(jobs.refused?.id, found.id, "The arrow did nothing")
         XCTAssertEqual(field.stringValue, "Make the door slower")
         XCTAssertNil(w.attachedSheet)
