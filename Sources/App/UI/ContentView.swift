@@ -532,6 +532,7 @@ struct ControlBar: View {
                     ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo") { model.undo() }
                 }
                 .disabled(!model.isTaking)
+                CallOnly(call: model.call) { ReactButton(model: model) }
                 StudioMore(model: model, prompter: prompter, call: model.call)
             }
             .frame(maxWidth: 128 * max(fit, 0.8))
@@ -665,6 +666,13 @@ struct ControlButton: View {
             .opacity(enabled ? 1 : 0.35)
             .howTo(help, tip)
     }
+}
+
+/// Only there with a call.
+private struct CallOnly<Content: View>: View {
+    @ObservedObject var call: CallModel
+    @ViewBuilder let content: Content
+    var body: some View { if call.isLive { content } }
 }
 
 struct ControlFace: View {

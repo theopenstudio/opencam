@@ -17,6 +17,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - End call works at any time, with or without a recording: in the People panel, in More and on your guest's picture. While you record it asks first, then stops and saves the recording. Leaving the Studio or quitting OpenCam ends the call the same way, and OpenCam says what it waits for. The call is also closed on the server, so nobody is left in it.
 - Remove, on a guest's card, takes one guest out. What they recorded still comes.
 - Your guest is told when the call has ended, also when OpenCam quits or stops without a word. If some of their recording is still on its way, their page says how much.
+- React: send an emoji during a call. It's a layer on the take afterwards, never in a recording.
 - Chat, beside People: write to everyone or to one guest while you record. It makes no sound and is in no recording.
 - The call goes on when other windows cover OpenCam. Mute, and a camera picked during the call, reach your guests too.
 - In full screen, the picture stays still while you record.

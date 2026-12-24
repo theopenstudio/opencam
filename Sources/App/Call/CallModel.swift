@@ -89,6 +89,8 @@ final class CallModel: ObservableObject {
     var muted = false { didSet { if muted != oldValue, joined { page?.send(.mute(mic: muted, camera: nil)) } } }
     var onProblem: (String) -> Void = { _ in }
     var onShow: (String) -> Void = { _ in }
+    /// A guest sent a reaction: the emoji, and their name.
+    var onReact: (String, String) -> Void = { _, _ in }
     /// A guest's own recording, ready for its take: the movie, the guest, their name, the stretches. true: it is in.
     var onShots: (URL, String, String, [Timeline.Picture]) -> Bool = { _, _, _, _ in false }
     /// A call was opened. A take that is already recording joins it.
@@ -251,6 +253,9 @@ final class CallModel: ObservableObject {
         await closing?.value
         await queue?.value
     }
+
+    /// You sent a reaction.
+    func react(_ emoji: String) { if phase == .on { page?.send(.react(emoji: emoji, but: nil)) } }
 
     /// You wrote something in the chat. `to`: one guest, or everyone.
     func say(_ text: String, to guest: String?) -> Bool {
@@ -456,6 +461,10 @@ final class CallModel: ObservableObject {
         case let .chat(guest, text, only):
             guard !removed.contains(guest) else { return }
             chat.got(text, from: guest, name: name(of: guest), only: only)
+        case let .react(guest, emoji):
+            guard !removed.contains(guest), Reaction.all.contains(emoji) else { return }
+            page?.send(.react(emoji: emoji, but: guest))
+            onReact(emoji, name(of: guest))
         case let .error(code, text, guest):
             let who = guest.map { name(of: $0) + ": " } ?? ""
             onProblem(code == "connect" ? "Could not join the call: \(text) Check the address, key and secret in Settings, Calls." : "The call: \(who)\(text)")

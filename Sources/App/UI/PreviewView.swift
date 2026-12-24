@@ -500,6 +500,7 @@ struct PreviewArea: View {
                         }
                     }
                     .allowsHitTesting(false)
+                    ReactionsOnPicture(reactions: model.reactions)
                     TakeNoteLayer(model: model, scene: model.scene)
                 }
             }

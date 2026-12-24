@@ -129,9 +129,11 @@ package struct Take: Codable, Equatable {
     package var podcast = false
     /// Moments marked while recording a podcast, in seconds, sorted. New in 1.100.
     package var markers: [Double] = []
+    /// What was sent with React while recording. New in 1.100.
+    package var reactions: [Reaction] = []
 
     package enum CodingKeys: String, CodingKey {
-        case schema, id, video, audio, camera, script, segments, mutes, marks, splits, studio, markers
+        case schema, id, video, audio, camera, script, segments, mutes, marks, splits, studio, markers, reactions
         case removed = "removed_marks"
         case removedSplits = "removed_splits"
         case startedAt = "started_at"
@@ -177,6 +179,7 @@ extension Take {
         if !removedSplits.isEmpty { try c.encode(removedSplits, forKey: .removedSplits) }
         if podcast { try c.encode("podcast", forKey: .studio) }
         if !markers.isEmpty { try c.encode(markers, forKey: .markers) }
+        if !reactions.isEmpty { try c.encode(reactions, forKey: .reactions) }
     }
 
     package init(from decoder: Decoder) throws {
@@ -205,6 +208,7 @@ extension Take {
             removedSplits: try c.decodeIfPresent([Double].self, forKey: .removedSplits) ?? [])
         podcast = try c.decodeIfPresent(String.self, forKey: .studio) == "podcast"
         markers = try c.decodeIfPresent([Double].self, forKey: .markers) ?? []
+        reactions = try c.decodeIfPresent([Reaction].self, forKey: .reactions) ?? []
     }
 
     package func jsonData() throws -> Data {

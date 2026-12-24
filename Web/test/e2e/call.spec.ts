@@ -145,6 +145,25 @@ test('chat goes to everyone, or to one', async ({ browser }) => {
   await Promise.all([host, sam, lee].map((p) => p.context.close()));
 });
 
+test('a reaction shows to everyone, and only known ones do', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const sam = await openGuest(browser, room, 'guest-sam');
+  const lee = await openGuest(browser, room, 'guest-lee');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.length).toBe(2);
+  await sam.page.click('#react-toggle');
+  await expect(sam.page.locator('#reactions button')).toHaveCount(6);
+  await sam.page.click('#reactions button >> nth=1');
+  await expect(sam.page.locator('#air span')).toHaveText('👏');
+  if (process.env.SHOTS) await sam.page.screenshot({ path: `${process.env.SHOTS}/guest-react.png` });
+  await expect.poll(() => messages(host.page, 'react')).toEqual([{ type: 'react', guest: 'guest-sam', emoji: '👏' }]);
+  await toPage(host.page, { type: 'react', emoji: '<b>', but: 'guest-sam' });
+  await toPage(host.page, { type: 'react', emoji: '🎉', but: 'guest-sam' });
+  await expect(lee.page.locator('#air span')).toHaveText('🎉');
+  await expect(lee.page.locator('#air span')).toHaveCount(0, { timeout: 5000 });
+  await Promise.all([host, sam, lee].map((p) => p.context.close()));
+});
+
 test('the guest and the host see each other', async ({ browser }) => {
   const room = roomName();
   const host = await openHost(browser, room);

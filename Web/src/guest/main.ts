@@ -38,6 +38,7 @@ import {
   type GuestNote,
   type Hello,
   chatText,
+  REACTIONS,
   type ChatTo,
   type HelloReply,
   type HostNote,
@@ -638,6 +639,7 @@ function makeRoom(): Room {
     if (note.t === 'end') void callEnded();
     if (note.t === 'removed') void takenOut();
     if (note.t === 'chat') heard(note);
+    if (note.t === 'react') rise(note.emoji);
   });
   room.on(RoomEvent.ParticipantConnected, (p) => {
     if (p.identity === HOST_IDENTITY) void hostArrived();
@@ -729,6 +731,7 @@ async function hostArrived(): Promise<void> {
       });
       const reply = JSON.parse(answer) as HelloReply;
       $('chat-toggle').hidden = reply.chat !== true;
+      $('react-toggle').hidden = reply.react !== true;
       if (reply.removed) await takenOut();
       else if (reply.ended) await callEnded();
       else if (page.gone) hostIsBack();
@@ -1052,11 +1055,13 @@ function wireCall(): void {
   $('settings-toggle').onclick = () => settings(!!$('settings').hidden);
   $('settings-done').onclick = () => settings(false);
   wireChat();
+  wireReactions();
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       settings(false);
       views(false);
       chat(false);
+      reactions(false);
     }
   });
   $('stage').onclick = () => {
@@ -1084,7 +1089,7 @@ function wireCall(): void {
   };
 }
 
-function sheet(name: 'settings' | 'views' | 'chat', toggle: string, on: boolean): void {
+function sheet(name: 'settings' | 'views' | 'chat' | 'reactions', toggle: string, on: boolean): void {
   $(name).hidden = !on;
   $(toggle).setAttribute('aria-expanded', String(on));
 }
@@ -1095,6 +1100,7 @@ function settings(on: boolean): void {
   if (!on) return stopMeter();
   views(false);
   chat(false);
+  reactions(false);
   $('lobby-problem').hidden = true;
   showPreview();
   void listDevices();
@@ -1106,6 +1112,7 @@ function views(on: boolean): void {
   if (on) {
     settings(false);
     chat(false);
+    reactions(false);
   }
 }
 
@@ -1119,11 +1126,46 @@ function chat(on: boolean): void {
   if (!on) return;
   settings(false);
   views(false);
+  reactions(false);
   talk.unread = 0;
   showUnread();
   const list = $('chat-list');
   list.scrollTop = list.scrollHeight;
   $('chat-text').focus();
+}
+
+// ---------------------------------------------------------------- Reactions. They show for a moment, and are on no recording.
+
+function reactions(on: boolean): void {
+  if (on === !$('reactions').hidden) return;
+  sheet('reactions', 'react-toggle', on);
+  if (!on) return;
+  settings(false);
+  views(false);
+  chat(false);
+}
+
+function wireReactions(): void {
+  $('react-toggle').onclick = () => reactions(!!$('reactions').hidden);
+  for (const emoji of REACTIONS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = emoji;
+    button.onclick = () => {
+      if (note({ t: 'react', emoji })) rise(emoji);
+    };
+    $('reactions').append(button);
+  }
+}
+
+function rise(emoji: string): void {
+  const air = $('air');
+  if (!REACTIONS.includes(emoji) || air.childElementCount >= 30) return;
+  const one = document.createElement('span');
+  one.textContent = emoji;
+  one.className = `at${air.childElementCount % 5}`;
+  air.append(one);
+  setTimeout(() => one.remove(), 2500);
 }
 
 function showUnread(): void {

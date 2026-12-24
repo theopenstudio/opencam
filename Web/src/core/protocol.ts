@@ -160,6 +160,8 @@ export interface HelloReply {
   removed?: boolean;
   /** True when this OpenCam has a chat. An older one doesn't say. */
   chat?: boolean;
+  /** True when it takes reactions. */
+  react?: boolean;
 }
 
 /** What a guest tells the host, as a data message. */
@@ -169,7 +171,12 @@ export type GuestNote =
   | { t: 'failed'; take: string; part: number; why: string }
   | { t: 'progress'; chunks: number; bytes: number; sent: number }
   /** Something they wrote. Guests write only to the host, and OpenCam passes on what is for everyone. */
-  | { t: 'chat'; to: ChatTo; text: string };
+  | { t: 'chat'; to: ChatTo; text: string }
+  /** One of `REACTIONS`. */
+  | { t: 'react'; emoji: string };
+
+/** What can be sent as a reaction. The same list is in OpenCam (`Reaction.all`). */
+export const REACTIONS = ['👍', '👏', '😂', '❤️', '🎉', '🔥'];
 
 /** Everyone in the call, or only the host. */
 export type ChatTo = 'all' | 'host';
@@ -192,7 +199,8 @@ export type HostNote =
   /** The host took this guest out. They still send what they have. */
   | { t: 'removed' }
   /** Somebody wrote this. `only`: just for you. */
-  | { t: 'chat'; name: string; text: string; only: boolean };
+  | { t: 'chat'; name: string; text: string; only: boolean }
+  | { t: 'react'; emoji: string };
 
 /**
  * One piece of a guest's own recording. A segment is one run of the guest's recorder: normally a
@@ -295,6 +303,8 @@ export type FromApp =
   | { type: 'picture' }
   /** Passes on what somebody wrote. `to`: one guest, or everyone when null. `but`: whoever wrote it has it already. */
   | { type: 'chat'; to: string | null; but?: string; name: string; text: string }
+  /** Shows a reaction to every guest. `but`: whoever sent it shows it already. */
+  | { type: 'react'; emoji: string; but?: string }
   /** Takes one guest out. What they recorded keeps coming. */
   | { type: 'remove'; guest: string }
   /** The call is over: guests are told, the host's camera and mic stop, and what guests still have keeps coming. */
@@ -334,5 +344,7 @@ export type ToApp =
   | { type: 'upload'; guest: string; chunks: number; bytes: number; sent: number }
   /** A guest wrote something. */
   | { type: 'chat'; guest: string; to: ChatTo; text: string }
+  /** A guest sent a reaction. */
+  | { type: 'react'; guest: string; emoji: string }
   | { type: 'error'; code: string; message: string; guest?: string }
   | { type: 'log'; message: string };

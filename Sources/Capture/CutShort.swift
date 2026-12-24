@@ -237,6 +237,7 @@ extension Take {
         t.removed = removed.compactMap(inside)
         t.splits = splits.filter { $0 < end }
         t.markers = markers.filter { $0 < end }
+        t.reactions = reactions.filter { $0.at < end }
         t.lineTimes = lineTimes.filter { $0.at <= end }
         return t
     }

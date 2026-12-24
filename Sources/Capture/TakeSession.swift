@@ -71,6 +71,7 @@ package final class TakeSession {
     /// Recorded in the Studio, and the moments marked there, sorted.
     package var podcast = false
     package private(set) var markers: [Double] = []
+    package private(set) var reactions: [Reaction] = []
     private(set) var lineTimes: [Take.LineTime] = []
     package private(set) var cutIn: Double?
 
@@ -271,6 +272,12 @@ package final class TakeSession {
         markers.append(t)
         markers.sort()
         return true
+    }
+
+    /// Not a step to undo: guests send them too. It is taken away in the editor.
+    package func react(_ emoji: String, from: String?, at t: Double) {
+        guard t.isFinite, t >= 0, Reaction.all.contains(emoji), reactions.count < 500 else { return }
+        reactions.append(.init(at: t, emoji: emoji, from: from))
     }
 
     package func keeper(at t: Double) { marks.append(.keeper(at: t)) }
@@ -483,6 +490,7 @@ package final class TakeSession {
             removedSplits: removedSplits.map(r))
         take.podcast = podcast
         take.markers = markers.map(r)
+        take.reactions = reactions.map { .init(at: r($0.at), emoji: $0.emoji, from: $0.from) }
         return take
     }
 }

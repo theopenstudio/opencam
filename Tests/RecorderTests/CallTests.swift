@@ -4,6 +4,7 @@ import SwiftUI
 import XCTest
 @testable import Recorder
 @testable import Call
+@testable import Capture
 @testable import Document
 
 /// The guest link's Mac side, without a call: links, tokens, what the host page says, the guest's pieces on disk, and lining them up.
@@ -164,6 +165,36 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(read(#"{"type":"chat","guest":"guest-a","text":"Hi"}"#), .chat(guest: "guest-a", text: "Hi", only: true))
         XCTAssertNil(read(#"{"type":"chat","guest":"host","to":"all","text":"Hi"}"#))
         XCTAssertNil(read(#"{"type":"chat","guest":"guest-a","to":"all","text":"  "}"#))
+    }
+
+    /// Saved with the take, then one picture layer each, in place and in time. The recording isn't touched, and a second go adds nothing.
+    @MainActor func testReactionsBecomeLayers() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("react-" + UUID().uuidString).resolvingSymlinksInPath()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let movie = root.appendingPathComponent("a.mov")
+        try Data([1, 2, 3]).write(to: movie)
+        let info = TakeSession.Info(startedAt: Date(timeIntervalSince1970: 0), movieFile: "a.mov", wavFile: "a.wav", width: 1920, height: 1080, fps: 30, codec: "hevc", droppedFrames: 0, camera: "C", mic: "M", sampleRate: 48000)
+        let s = TakeSession(info: info, script: nil)
+        XCTAssertFalse(String(decoding: try s.take(at: 9).jsonData(), as: UTF8.self).contains("reactions"))
+        s.react("👍", from: nil, at: 1)
+        s.react("🎉", from: "Sam", at: 8)
+        s.react("<b>", from: "Sam", at: 3)
+        let take = try JSONDecoder().decode(Take.self, from: s.take(at: 9).jsonData())
+        XCTAssertEqual(take.reactions, [.init(at: 1, emoji: "👍"), .init(at: 8, emoji: "🎉", from: "Sam")])
+        for _ in 0..<2 { try ReactionModel.attach(to: movie, take) }
+        let layers = try XCTUnwrap(Edit.load(for: movie).timeline?.layers)
+        XCTAssertEqual(layers.map(\.label), ["👍", "🎉 Sam"])
+        XCTAssertEqual(layers.map(\.kind), [.picture, .picture])
+        XCTAssertEqual(layers.map(\.start), [1, 8])
+        XCTAssertEqual(layers.map(\.end), [3.5, 9], "It ends with the take")
+        for l in layers {
+            let file = try XCTUnwrap(Layer.find(XCTUnwrap(l.asset), near: movie)), rep = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: file)))
+            XCTAssertEqual(rep.colorAt(x: 2, y: 2)?.alphaComponent ?? 1, 0, accuracy: 0.01, "See-through around it")
+            XCTAssertGreaterThan(rep.colorAt(x: 256, y: 256)?.alphaComponent ?? 0, 0.9)
+        }
+        XCTAssertEqual(try Data(contentsOf: movie), Data([1, 2, 3]))
+        XCTAssertEqual(ToApp.read(json: Data(#"{"type":"react","guest":"guest-a","emoji":"👍"}"#.utf8)), .react(guest: "guest-a", emoji: "👍"))
     }
 
     /// A picture of the chat, when RECORDER_SHOTS names a folder.

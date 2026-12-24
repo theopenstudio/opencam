@@ -119,6 +119,7 @@ final class AppModel: ObservableObject {
     var contentFeeds: [AnyObject] = []
     let jobs = JobCenter()
     let markSettings = MarkSettings()
+    let reactions = ReactionModel()
     let scene = SceneModel()
     /// A call with guests who came by link, in the Studio.
     let call = CallModel()
@@ -1133,6 +1134,7 @@ final class AppModel: ObservableObject {
             }
         }
         attempt { try Guest.attach(to: one.movie, length: take.duration, marks: take.marks, splits: take.splits, removed: take.removed) }
+        if facts.into == nil { attempt { try ReactionModel.attach(to: one.movie, take) } }
         let missing = problem
         takeProblems[one.name] = "Cut short. Saved up to here."
         hearTurns(one.movie)
@@ -1192,6 +1194,7 @@ final class AppModel: ObservableObject {
         if over == nil, !throwAway, result.durationSeconds > 0, !result.pictureNotes.isEmpty { notePictureChanges(result, marks: take.marks, splits: take.splits, removed: take.removed) }
         if over == nil, !throwAway, result.durationSeconds > 0 {
             attempt { try Guest.attach(to: result.files.movie, length: result.durationSeconds, marks: take.marks, splits: take.splits, removed: take.removed) }
+            attempt { try ReactionModel.attach(to: result.files.movie, take) }
         }
         var notesKept = true
         if over == nil, !throwAway, result.durationSeconds > 0 {
@@ -1358,6 +1361,7 @@ final class AppModel: ObservableObject {
             return (camera, micID == nil ? nil : FromApp.Mic(label: micName), CallSettingsView.hostName)
         }
         call.onProblem = { [weak self] in self?.problem = $0 }
+        call.onReact = { [weak self] in self?.react($0, from: $1) }
         // Published values are sent just before they change, and a camera that starts changes several at once.
         callDevices = Publishers.CombineLatest4($cameraOn, $cameraID, $micID, $format).map { _ in () }.merge(with: $cameras.map { _ in () }, $mics.map { _ in () }, clock.$width.map { _ in () })
             .debounce(for: .seconds(0.4), scheduler: DispatchQueue.main).sink { [weak self] in MainActor.assumeIsolated { self?.call.devicesChanged() } }
@@ -2284,6 +2288,12 @@ final class AppModel: ObservableObject {
     func marker() {
         guard scene.podcast else { return }
         mark { s, t in s.marker(at: t) ? "Marker" : nil }
+    }
+    /// Everybody sees it for a moment. While recording it is saved with the take too.
+    func react(_ emoji: String, from: String? = nil) {
+        reactions.show(emoji)
+        if from == nil { call.react(emoji) }
+        if isTaking, over == nil, let active { active.session.react(emoji, from: from, at: engine.currentTime) }
     }
     func keeper() { addMark { s, t in s.keeper(at: t); return "Starred" } }
     /// While typing, Cmd+Z is the usual text undo.

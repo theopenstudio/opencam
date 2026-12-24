@@ -188,6 +188,15 @@ h2 { margin: 0; font-size: 17px; font-weight: 500; }
 .chat small { display: block; color: var(--dim); font-size: 11.5px; margin: 0 0 3px 10px; }
 .chat p:not(.note) { margin: 0; padding: 8px 12px; border-radius: 14px; background: var(--fill); font-size: 14px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat .own p { background: rgba(255, 255, 255, 0.26); }
+.reactions { display: flex; gap: 4px; padding: 8px; }
+.reactions[hidden] { display: none; }
+.reactions button { appearance: none; -webkit-appearance: none; border: 0; background: none; font-size: 26px; line-height: 1; padding: 8px; border-radius: 14px; cursor: pointer; }
+.reactions button:hover { background: var(--fill); }
+.air { position: absolute; left: 24px; bottom: 96px; width: 300px; height: 60px; pointer-events: none; z-index: 4; }
+.air span { position: absolute; bottom: 0; font-size: 46px; line-height: 1; animation: rise 2.5s ease-out both; }
+.air .at1 { left: 58px; } .air .at2 { left: 116px; } .air .at3 { left: 174px; } .air .at4 { left: 232px; }
+@keyframes rise { 0% { opacity: 0; transform: scale(0.6); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-40px); } }
+@media (prefers-reduced-motion: reduce) { .air span { animation: none; } }
 .to { display: flex; gap: 8px; }
 .to .pill[aria-pressed="true"] { background: #fff; color: var(--ink); border-color: #fff; }
 .round { position: relative; }

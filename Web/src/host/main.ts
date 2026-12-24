@@ -38,6 +38,7 @@ import {
   type Hello,
   type HelloReply,
   chatText,
+  REACTIONS,
   type HostNote,
   type MicSource,
   type RecordOrder,
@@ -86,6 +87,8 @@ interface Guest {
   removed: boolean;
   /** When they wrote lately. */
   wrote: number[];
+  /** When they sent reactions lately. */
+  reacted: number[];
 }
 
 const page = {
@@ -141,6 +144,8 @@ listen(async (message: FromApp) => {
       return page.screen?.next();
     case 'chat':
       return chat(message.to, message.but, message.name, message.text);
+    case 'react':
+      return react(message.emoji, message.but);
     case 'remove':
       return remove(message.guest);
     case 'end':
@@ -201,12 +206,12 @@ function wire(room: Room): void {
   room.registerRpcMethod(RPC.hello, async (data) => {
     const participant = room.remoteParticipants.get(data.callerIdentity);
     if (!participant || !guestAllowed(participant.identity)) {
-      return JSON.stringify({ version: VERSION, recording: null, ended: page.ended, chat: true } satisfies HelloReply);
+      return JSON.stringify({ version: VERSION, recording: null, ended: page.ended, chat: true, react: true } satisfies HelloReply);
     }
     const guest = addGuest(participant);
     guest.hello = readHello(data.payload);
     report();
-    const reply: HelloReply = { version: VERSION, recording: page.ended || guest.removed ? null : page.recording, ended: page.ended, removed: guest.removed, chat: true };
+    const reply: HelloReply = { version: VERSION, recording: page.ended || guest.removed ? null : page.recording, ended: page.ended, removed: guest.removed, chat: true, react: true };
     return JSON.stringify(reply);
   });
 
@@ -335,6 +340,7 @@ function addGuest(participant: RemoteParticipant): Guest {
     queue: Promise.resolve(),
     removed: page.removed.has(participant.identity),
     wrote: [],
+    reacted: [],
   };
   tile.hidden = guest.removed;
   guest.copy = new CallCopy(video, () => guestName(guest), () => showsPicture(guest), {
@@ -573,6 +579,14 @@ async function onNote(guest: Guest, note: GuestNote): Promise<void> {
     case 'progress':
       toApp({ type: 'upload', guest: guest.identity, chunks: number(note.chunks), bytes: number(note.bytes), sent: number(note.sent) });
       return;
+    case 'react': {
+      const at = now();
+      guest.reacted = guest.reacted.filter((t) => at - t < 5_000);
+      if (!REACTIONS.includes(note.emoji) || guest.removed || guest.reacted.length >= 15) return;
+      guest.reacted.push(at);
+      toApp({ type: 'react', guest: guest.identity, emoji: note.emoji });
+      return;
+    }
     case 'chat': {
       const text = chatText(note.text), at = now();
       guest.wrote = guest.wrote.filter((t) => at - t < 10_000);
@@ -583,6 +597,11 @@ async function onNote(guest: Guest, note: GuestNote): Promise<void> {
       return;
     }
   }
+}
+
+function react(emoji: string, but?: string): void {
+  if (!REACTIONS.includes(emoji)) return;
+  for (const guest of page.guests.values()) if (!guest.removed && guest.identity !== but) void tellGuest(guest.identity, { t: 'react', emoji });
 }
 
 function chat(to: string | null, but: string | undefined, name: string, text: string): void {
