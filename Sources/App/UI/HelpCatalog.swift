@@ -143,6 +143,8 @@ enum HelpCatalog {
             .init(name: "From another app", keys: ["Control Option 1", "to 9"],
                   text: "Switches while you're in the app you're showing. Control Option Space pauses."),
             .init(name: "Change it later", text: "Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows. Right-click a bar for the other layouts, only you, or only the screen. Right-click an empty part of the row to show your screen there."),
+            .init(name: "Move your face and the screen", keys: ["Arrows"], text: "After recording, open the take and click your face or the screen on the picture. Drag it to move it, or drag a corner to resize it. It snaps to the edges, the middle and the margins: hold Command to turn that off. The arrow keys move it a little, and with Shift more. Crop zooms in and lets you drag what shows inside. To front, Hide and Reset are next to it, and in the right-click menu. Delete hides it. Your recordings never change."),
+            .init(name: "Layout for a part or the whole take", text: "The small pictures under the video choose what shows: only you, only the screen, or both. Click one, or press its number. It changes the part of the Screen row at the playhead. In This part, choose Use for the Whole Take to change all of it, or Split Here to change only what comes after the playhead. Reset Places puts everything back where the layout has it."),
             .init(name: "What gets saved", text: "Two separate videos, you and your screen. Export puts them together."),
         ]),
         .init(title: "Cut", group: "Editing", note: "Open a take to edit it. Edits save themselves, and your recording is never changed.", entries: [
@@ -425,6 +427,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.99.23", text: "Move, resize and crop your face and the screen after recording. Open a take and click either one on the picture. Pick another layout under the video, for one part or the whole take.", go: "Move your face and the screen"),
             .init(name: "Version 1.99.21", text: "Save the camera, the screen, the mic and the transcript of any take as separate files. Right-click the take, or click Export, and choose Separate Tracks.", go: "Separate tracks"),
             .init(name: "Version 1.99.20", text: "Press F and the live picture fills your display, also while you record. Move the mouse to see the buttons, and press F or Esc to leave.", go: "Full screen"),
             .init(name: "Version 1.99.19", text: "Show yourself and your screen side by side. While you share a screen, click a small picture above the recording buttons, or press 1 to 9. Swap sides, or pick another layout after recording.", go: "Layouts"),

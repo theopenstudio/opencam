@@ -141,7 +141,7 @@ extension EditorModel {
     }
 
     /// The same item with its layers drawn anew, at most 20 times a second, so dragging one shows it where it will be.
-    private func showLayers() {
+    func showLayers() {
         laying.next?.cancel()
         let wait = 0.05 - Date().timeIntervalSince(laying.shown)
         guard wait <= 0 else {

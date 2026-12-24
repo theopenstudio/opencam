@@ -40,7 +40,7 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 - **Go back and fix it.** Pause, play it back, record over a part, then carry on. If a take ends early, Continue Recording lets you reconnect and append to it, or Go to Cut opens it for editing.
 - **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
-- **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record, with one click on a small picture of each layout: side by side, one over the other, you in a small circle, only you or only the screen. Change your mind after recording. In vertical video, stack the screen above or below you, resize the panels, and reframe either picture.
+- **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record, with one click on a small picture of each layout: side by side, one over the other, you in a small circle, only you or only the screen. Change your mind after recording: pick another layout, or drag, resize and crop your face and the screen on the picture. In vertical video, stack the screen above or below you, resize the panels, and reframe either picture.
 - **Full screen.** Press `F` and your picture fills the display, also while you record. Move the mouse for the buttons.
 - **Two cameras.** Record both at once and choose later which one shows.
 - **Dismiss notifications.** Click the x on any notification banner. The 4K reminder stays dismissed for the current camera and picture size.

@@ -202,7 +202,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
 
     static func draw(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?, flipped: Bool = false) -> CIImage {
         let whole = CGRect(origin: .zero, size: size)
-        if scene.arrangement != nil { return arranged(scene, size: size, [.me: camera, .screen(0): screen].compactMapValues { $0 }, flipped: flipped) }
+        if scene.arrangement != nil || scene.isPlaced { return arranged(scene, size: size, [.me: camera, .screen(0): screen].compactMapValues { $0 }, flipped: flipped) }
         var out = CIImage(color: .black).cropped(to: whole)
         guard let camera else { return out }
         let place = scene.place(in: size, camera: camera.extent.size, screen: screen?.extent.size)
@@ -221,16 +221,21 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         return out.cropped(to: whole)
     }
 
-    /// The cards of an arrangement, each in its place. A card without a picture now isn't there, and the rest share the frame.
+    /// The cards of an arrangement, or of a layout changed by hand, each in its place. A card without a picture now isn't there, and the rest share the frame.
     private static func arranged(_ scene: SceneLayout, size: CGSize, _ pictures: [CardSource: CIImage], flipped: Bool) -> CIImage {
         let whole = CGRect(origin: .zero, size: size), b = SceneLayout.backdrop
-        var out = CIImage(color: pictures.isEmpty ? .black : CIColor(red: b.0, green: b.1, blue: b.2, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) ?? .black).cropped(to: whole)
+        // The three modes have black behind them, also when something in them was moved.
+        var out = CIImage(color: pictures.isEmpty || scene.arrangement == nil ? .black : CIColor(red: b.0, green: b.1, blue: b.2, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) ?? .black).cropped(to: whole)
         for p in scene.places(in: size, mirrored: flipped ? [.me, .camera2] : [], size: { pictures[$0]?.extent.size }) {
             guard let image = pictures[p.source] else { continue }
             let screen = p.source.isScreen
             var one = fit(screen ? cropped(image, scene) : image, p.picture, size: size, round: 0, sharp: screen)
             let box = CGRect(x: p.box.minX, y: size.height - p.box.maxY, width: p.box.width, height: p.box.height)
-            one = p.radius > 0 ? rounded(one, box, p.radius) : one.cropped(to: box)
+            if p.radius > 0 {
+                one = rounded(one, box, p.radius)
+            } else if scene.arrangement != nil || !p.box.insetBy(dx: -0.01, dy: -0.01).contains(p.picture) {
+                one = one.cropped(to: box)
+            }  // All of it shows in one of the three modes: its edges stay as soft as they always were.
             out = one.composited(over: out)
         }
         return out.cropped(to: whole)
