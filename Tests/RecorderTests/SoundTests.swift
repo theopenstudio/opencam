@@ -1251,7 +1251,7 @@ extension SoundFixture {
 
     /// Empties the settings and removes their file.
     static func dropScratchDefaults() {
-        UserDefaults(suiteName: scratchSuite)?.removeObject(forKey: SoundDefaults.key)
+        for key in [SoundDefaults.key, SoundDefaults.clearKey, AddOnStore.notLostKey] { UserDefaults(suiteName: scratchSuite)?.removeObject(forKey: key) }
         try? FileManager.default.removeItem(atPath: scratchSuite + ".plist")
     }
 

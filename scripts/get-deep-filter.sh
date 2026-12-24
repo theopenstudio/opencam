@@ -1,5 +1,6 @@
 #!/bin/bash
-# Gets deep-filter, the program Clear voice runs, for this Mac's chip into .build/tools, once. The build puts it in the app.
+# Gets deep-filter, the program Clear voice runs, for this Mac's chip into .build/tools, once, for work on OpenCam from the source folder.
+# The app itself has it as an add-on: see Sources/Document/AddOn.swift, which has the same version and checksums.
 # It is DeepFilterNet's own release, MIT or Apache 2.0, about 28 MB.
 set -euo pipefail
 cd "$(dirname "$0")/.."

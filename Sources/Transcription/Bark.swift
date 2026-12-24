@@ -3,28 +3,35 @@ import FluidAudio
 import Foundation
 
 /// Underdog Bark 3.0, a speech model that keeps ums and words said twice. It runs on this Mac, through FluidAudio.
+/// It is the Transcripts add-on: only `fetch` downloads it, and only when the person adds it.
 package enum Bark {
     package enum Step: Equatable, Sendable { case downloading(Double), preparing, listening }
 
-    package static var works: Bool {
-        #if arch(arm64)
-        if #available(macOS 15, *) { return true }
-        #endif
-        return false
-    }
+    package static var works: Bool { AddOn.transcripts.cantWork == nil }
 
-    static var folder: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Free the Cam/Models/bark-3.0") }
+    package static let missing = "Transcripts isn't added. Add it in Settings, Add-ons."
+
+    static var folder: URL { AddOns.home(.transcripts) }
 
     package static var isHere: Bool { works && AsrModels.modelsExist(at: folder, version: .bark3) }
 
+    /// Gets the published version in the list of add-ons, all of its files, into `work`.
+    package static let fetch: AddOns.Fetch = { _, work, progress in
+        ModelRegistry.revisionOverrides["FluidInference/bark-3.0-coreml"] = AddOn.barkVersion
+        // FluidAudio names the folder itself, in the one around it.
+        let inside = work.appendingPathComponent("bark-3.0"), fm = FileManager.default
+        _ = try await AsrModels.download(to: inside, version: .bark3) { p in
+            if case .downloading = p.phase { progress(p.fractionCompleted) }
+        }
+        for name in try fm.contentsOfDirectory(atPath: inside.path) { try fm.moveItem(at: inside.appendingPathComponent(name), to: work.appendingPathComponent(name)) }
+        try fm.removeItem(at: inside)
+    }
+
     static func words(of wav: URL, step: @escaping @Sendable (Step) -> Void) async throws -> [Word] {
         guard works else { throw RecorderError("Bark needs macOS 15 and an Apple chip. Pick Apple's in the AI settings.") }
-        if !isHere {
-            step(.downloading(0))
-            _ = try await AsrModels.download(to: folder, version: .bark3) { p in
-                if case .downloading = p.phase { step(.downloading(p.fractionCompleted)) } else { step(.preparing) }
-            }
-        }
+        let done = AddOns.use(.transcripts)
+        defer { done() }
+        guard isHere else { throw RecorderError(missing) }
         try Task.checkCancellation()
         step(.preparing)
         // Nothing goes over the internet once it's here.

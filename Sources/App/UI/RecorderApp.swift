@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         Training.migrate()
         CaptionFonts.register()
+        AddOnStore.shared.lookForLost()
         Task { await AgentClient.moveOver(to: AgentSettings.program) }
     }
 
@@ -99,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) { 
         AppModel.shared.willQuit()
+        AddOnStore.shared.quit()
         AppModel.shared.updater.willQuit()
     }
 }
@@ -165,7 +167,7 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            KitTabs(tabs: [(.general, "General"), (.cameras, "Cameras"), (.sound, "Sound"), (.storage, "Storage"), (.look, "Look"), (.ai, "AI"), (.notes, "Notes"), (.content, "Content")], picked: $tab)
+            KitTabs(tabs: [(.general, "General"), (.cameras, "Cameras"), (.sound, "Sound"), (.storage, "Storage"), (.look, "Look"), (.ai, "AI"), (.notes, "Notes"), (.content, "Content"), (.addOns, "Add-ons")], picked: $tab)
             Group {
                 switch tab {
                 case .general: general.settingsPanel()
@@ -183,6 +185,7 @@ struct SettingsView: View {
                 case .ai: AISettings().glass()
                 case .notes: NotesSettings(kits: .shared).glass()
                 case .content: ContentSettings().settingsPanel()
+                case .addOns: AddOnSettings().settingsPanel()
                 }
             }
         }

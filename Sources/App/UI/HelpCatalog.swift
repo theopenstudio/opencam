@@ -186,7 +186,7 @@ enum HelpCatalog {
             .init(name: "Clean up unused parts", text: "Moves recordings you deleted or undid to the Trash, to free up space. The button shows up once undo can't bring them back."),
         ]),
         .init(title: "Transcript", group: "Editing", note: "Cut your video by deleting words. Open a take: the words are beside the picture, under Transcript. It's made on this Mac, in English, and needs macOS 15 and an Apple chip.", entries: [
-            .init(name: "Make transcript", text: "Turns what you said into text. The first time, it downloads Bark, a free speech model that keeps your ums and repeats. It's 420 MB. Parts you add or record over are included."),
+            .init(name: "Make transcript", text: "Turns what you said into text. It uses the Transcripts add-on, a free speech model that keeps your ums and repeats. The first time, it asks before it downloads it, and shows the size. Parts you add or record over are included."),
             .init(name: "Cut words", keys: ["Delete", "X"], text: "Drag over the words and press Delete or X. Cut words stay crossed out. Click one to put it back."),
             .init(name: "Put words back", text: "Click a crossed-out word, or select several and press Delete."),
             .init(name: "Go to a word", text: "Click it. The word being said is green."),
@@ -280,7 +280,7 @@ enum HelpCatalog {
         ]),
         .init(title: "Sound", group: "Editing", note: "Change how your voice sounds. Only the sound changes, in the editor and in every export. Your recording never does, and Cmd Z takes any change back.", entries: [
             .init(name: "Sound", text: "Opens Sound at the right. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes."),
-            .init(name: "Clear voice", text: "The switch at the top of the Sound tab. Takes the noise out from under your words, not only between them. It turns Remove noise on, and turning Remove noise off turns it off too. The first time takes a moment, and Updating shows until it is done. Your recording never changes, and nothing leaves this Mac."),
+            .init(name: "Clear voice", text: "The switch at the top of the Sound tab. Takes the noise out from under your words, not only between them. It turns Remove noise on, and turning Remove noise off turns it off too. The first time takes a moment, and Updating shows until it is done. It is an add-on: without it, the switch stays and offers to add it, and an export asks first. Your recording never changes, and nothing leaves this Mac."),
             .init(name: "Clear voice on new takes", text: "In Settings, Sound. Every new take and import starts with Clear voice on. Off at first. Takes you already have are not changed, and you can turn it off on any take."),
             .init(name: "Make a sound from my takes", text: "In Settings, Sound. Measures up to three of your newest takes recorded with the mic you chose, each with 30 seconds of talking or more, and saves how they sound as a preset with the mic's name. Your takes are only read. Pick the preset under New takes sound like, or in the Sound tab."),
             .init(name: "Sounds", text: "None, Bright and even, Lean and Warm come with the app, and each tile shows the shape of its sound. Click one to use it. Click None to take it off. Choosing a sound turns Remove noise on, and turning Remove noise off turns the sound off too."),
@@ -432,7 +432,13 @@ enum HelpCatalog {
             .init(name: "Restart now", text: "Shows up when a newer OpenCam is ready on your Mac. Click it to switch. Or just quit, and you have it next time."),
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
+        .init(title: "Add-ons", group: "More", note: "In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothing is downloaded until you click, and the size shows first.", entries: [
+            .init(name: "Add-ons", text: "Click Add to download one. It is checked before it is put in place, and works right away, also in a take that is open. Cancel stops it and leaves nothing behind."),
+            .init(name: "Remove an add-on", text: "Takes it off this Mac and frees its space. Your recordings, transcripts and what you set on your takes stay. It can't be removed while it is working."),
+            .init(name: "Export without an add-on", text: "When a take asks for Clear voice and it isn't added, the export asks first. Add it and the export goes on by itself, or export with plain Remove noise. A take that had its voice made before still has it."),
+        ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.99.31", text: "Add-ons, in Settings: add Transcripts or Clear voice when you want them, and remove them to free up space. Clear voice comes along if you had it.", go: "Add-ons"),
             .init(name: "Version 1.99.29", text: "Clear voice takes the noise out from under your words, not only between them. Turn it on in the Sound tab, or for every new take in the new Sound page in Settings.", go: "Clear voice"),
             .init(name: "Version 1.99.28", text: "A separate mic, like a USB mic, now comes before a camera's own mic, such as an Osmo's. A message tells you when the mic you chose is not connected, and which mic records your voice instead.", go: "Which mic records"),
             .init(name: "Version 1.99.27", text: "Pick the size of your video under Export: same as your camera, 1080p or 4K. 4K keeps the text on a shared screen sharp, also with a 1080p camera.", go: "Size of the video"),

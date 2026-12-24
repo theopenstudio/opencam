@@ -22,7 +22,17 @@ struct VoiceChoice: Equatable, Sendable {
 extension Timeline {
     /// A sound needs Remove noise, so without Clean there is none. Clear voice too, and it needs its program: a copy of OpenCam
     /// without it plays plain Remove noise, and the take still asks for it.
-    var voiceChoice: VoiceChoice { .init(clean: clean, sound: clean ? sound : nil, clear: clean && clearVoice == true && VoiceClear.isHere) }
+    var voiceChoice: VoiceChoice { .init(clean: clean, sound: clean ? sound : nil, clear: asksClear && VoiceClear.isHere) }
+    var asksClear: Bool { clean && clearVoice == true }
+    /// What the take asks for, whether or not this Mac can make it.
+    var askedVoice: VoiceChoice { .init(clean: clean, sound: clean ? sound : nil, clear: asksClear) }
+
+    /// The same for the recordings `wavs`: without the program, Clear voice still plays and exports when their copies with no noise were made before.
+    func voiceChoice(for wavs: [URL]) -> VoiceChoice {
+        var choice = voiceChoice
+        if asksClear, !choice.clear { choice.clear = EditorModel.isCleared(wavs) }
+        return choice
+    }
 }
 
 extension EditorModel {
@@ -54,6 +64,22 @@ extension EditorModel {
     /// The copy of `wav` with no noise, which Clear voice starts from.
     nonisolated static func clearURL(for wav: URL, bytes: Int64) -> URL {
         caches.appendingPathComponent("\(wav.deletingPathExtension().lastPathComponent)-\(bytes)-clear1.wav")
+    }
+
+    /// Each of them has its copy with no noise already.
+    nonisolated static func isCleared(_ wavs: [URL]) -> Bool {
+        !wavs.isEmpty && wavs.allSatisfy { FileManager.default.fileExists(atPath: clearURL(for: $0, bytes: size(of: $0)).path) }
+    }
+
+    /// The recordings of the take's voice: its own, and those of the parts in `files`.
+    nonisolated static func wavs(of movie: URL, wav: URL?, files: [String]) -> [URL] {
+        [wav].compactMap { $0 } + Set(files).sorted().filter { !Timeline.Fill.isFootage($0) }.compactMap { EditMedia.find($0, near: movie).flatMap(EditMedia.wav) }
+    }
+
+    /// The take asks for Clear voice, and an export now would not have it.
+    nonisolated static func isClearMissing(_ take: TakeItem) -> Bool {
+        guard take.wav != nil, let edit = try? Edit.load(for: take.movie), let t = edit.timeline, t.asksClear else { return false }
+        return !t.voiceChoice(for: wavs(of: take.movie, wav: take.wav, files: t.files + (edit.more ?? []).map(\.file))).clear
     }
 
     /// One at a time for each file, so two that need the same copy make it once.
@@ -205,15 +231,34 @@ extension EditorModel {
 
     /// Clear voice on or off. It needs Remove noise, so turning it on turns that on.
     func setClear(_ on: Bool) {
-        guard on != (timeline.clearVoice == true), !on || (canSound && VoiceClear.isHere) else { return }
+        guard on != (timeline.clearVoice == true), !on || (canSound && canClear) else { return }
         change("Clear Voice") { t in
             t.clearVoice = on ? true : nil
             if on { t.clean = true }
         }
     }
 
-    /// The take asks for Clear voice and this copy of OpenCam doesn't have it.
-    var clearMissing: Bool { timeline.clean && timeline.clearVoice == true && !VoiceClear.isHere }
+    /// The voice `t` asks for, with what is on this Mac.
+    func choice(_ t: Timeline) -> VoiceChoice { t.asksClear && !VoiceClear.isHere ? t.voiceChoice(for: voiceWavs) : t.voiceChoice }
+    var voiceChoice: VoiceChoice { choice(timeline) }
+    private var voiceWavs: [URL] { media.map { Self.recordings($0).compactMap(\.wav) } ?? [] }
+
+    /// The add-on is here, or every recording in the take had its noise taken out before.
+    var canClear: Bool { VoiceClear.isHere || Self.isCleared(voiceWavs) }
+
+    /// The take asks for Clear voice and plays without it, because the add-on isn't here.
+    var clearMissing: Bool { timeline.asksClear && !voiceChoice.clear }
+
+    /// Clear voice or Transcripts was added or removed. What the take asks for changes nothing, only what can be done about it.
+    func addOnsChanged() {
+        guard !closed else { return }
+        objectWillChange.send()
+        if timeline.asksClear {
+            switchVoice()
+            soundChanged()
+        }
+        transcriptsAdded()
+    }
 
     /// Shows a change to the sound while a slider moves: heard at once through the preview, and the next 10 seconds made
     /// exactly as often as they can be. The whole voice is made again only at `endSound`, as one undo.
@@ -375,7 +420,7 @@ extension EditorModel {
     func measureTone() async {
         guard !toneMeasured, let wav = take.wav else { return }
         toneMeasured = true
-        let clear = timeline.voiceChoice.clear, clearing = clearStop
+        let clear = voiceChoice.clear, clearing = clearStop
         toneClear = clear
         let tone = await Task.detached(priority: .utility) { () -> [Double]? in
             guard let from = try? Self.source(for: wav, clear: clear, clearing: clearing) else { return nil }
@@ -394,7 +439,7 @@ extension EditorModel {
         guard canSound, !closed, let media else { return }
         let wavs = ([media] + media.fills.keys.sorted().compactMap { media.fills[$0] } + media.more.compactMap(\.media))
             .filter(\.hasVoice).compactMap(\.wav)
-        let before = voicePrep, making = voiceWork, clear = timeline.voiceChoice.clear, clearing = clearStop
+        let before = voicePrep, making = voiceWork, clear = voiceChoice.clear, clearing = clearStop
         voicePrep = Task.detached(priority: .utility) {
             await before?.value
             _ = try? await making?.value

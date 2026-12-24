@@ -1,6 +1,7 @@
 import AVFoundation
 import Assist
 import Capture
+import Document
 import Foundation
 import Transcription
 
@@ -13,6 +14,12 @@ enum ReelWords {
             .first { FileManager.default.isExecutableFile(atPath: $0) }.map { URL(fileURLWithPath: $0) }
     }
 
+    /// Said before anything is fetched. The speech model is an add-on, and only downloaded when it is added.
+    private static func checkEar() throws {
+        guard Transcriber.Ear.picked == .bark, !Bark.isHere else { return }
+        throw Trouble("Reading the words of a reel needs Transcripts, an add-on of \(AddOn.transcripts.size). Add it in Settings, Add-ons, then try again.")
+    }
+
     /// Downloads into a temp folder, pulls the sound, transcribes, deletes the folder. Returns the words as one text.
     static func words(ofLink link: String) async throws -> String {
         let link = link.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -20,6 +27,7 @@ enum ReelWords {
             throw Trouble("That doesn't look like a link.")
         }
         guard let program else { throw Trouble("Getting a reel from a link needs yt-dlp. Drop the video in instead, or install it with: brew install yt-dlp") }
+        try checkEar()
         let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent("ftc-reel-" + UUID().uuidString)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: dir) }
@@ -33,6 +41,7 @@ enum ReelWords {
     }
 
     static func words(ofVideo file: URL) async throws -> String {
+        try checkEar()
         let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent("ftc-reel-" + UUID().uuidString)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: dir) }

@@ -6,6 +6,16 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.31 (2026-12-24)
+
+- Add-ons (ARI-1041). Settings has an Add-ons page, with parts of OpenCam you download only if you want them: Transcripts (436 MB) and Clear voice (28 MB). Each shows what it does, its size, its license, and Add or Remove.
+- Nothing downloads without a click. The first transcript used to start downloading the speech model by itself. Now it asks, and shows the size. A speech model you already have counts as added.
+- The app is about 27 MB smaller: Clear voice's program is no longer inside it. If you have it, it comes along when OpenCam updates itself or is built and installed from source. If you put a new OpenCam in place by hand, a message offers to add it again.
+- A take that asks for Clear voice without the add-on plays with plain Remove noise, and the Sound tab offers to add it. An export asks first: add it, or export without it. A voice that was made before still plays and exports.
+- Every download is checked against a fixed version and checksum before it is put in place. Cancel, no internet, a full disk or quitting leaves nothing half made.
+- An add-on works right away, also in a take that is open. Removing one never touches a recording, a transcript or a take's settings.
+- Reading the words of a reel asks you to add Transcripts first, instead of downloading it.
+
 ## 1.99.29 (2026-12-24)
 
 - Clear voice takes the noise out from under your words, not only between them (ARI-1010). Turn it on at the top of the Sound tab. Remove noise only turned the room down while nobody talks, so the noise under the words stayed. Clear voice makes a copy without it first, and Remove noise and your sound start from that copy.
