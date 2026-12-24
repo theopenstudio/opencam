@@ -33,31 +33,35 @@ package enum VoiceClear {
     /// The most noise it takes away, in dB. All of it sounds hollow.
     static let limit = 24
     /// A long take is cut in pieces, a few made at once. Each starts `overlap` early, so the program has settled where the piece is
-    /// used, and it fades in over the last `fade` of the piece before it.
-    static let pieceSeconds = 60.0, overlap = 2.0, fade = 0.5
+    /// used, and it fades in over the last `fade` of the piece before it. The program follows the level of what it heard before:
+    /// on a real take, 2 s early left the sound after a join up to 2 dB off while there is talking and 9 dB between words,
+    /// 6 s early up to 0.2 and 0.8 dB, and 10 s was no better.
+    static let pieceSeconds = 60.0, overlap = 6.0, fade = 0.5
     /// Silence after the sound: the program's result ends 30 ms early.
     private static let tail = 0.1
 
     /// Makes `target`: the voice in `source` without its noise, one channel, 24 bit, at the same rate and exactly as long.
     /// `source` is only read. Once stopped, the program ends at once and nothing is left.
-    package static func clear(_ source: URL, to target: URL, stop: VoiceSound.Stop? = nil) throws {
+    package static func clear(_ source: URL, to target: URL, stop: VoiceSound.Stop? = nil, pieceSeconds: Double = pieceSeconds) throws {
         guard let program else { throw Failure(message: missing) }
         // With a `stop`, only that ends it: the work may be shared with someone whose own task was cancelled.
         let stopped = { stop?.isStopped ?? Task.isCancelled }
         do {
-            let (samples, fileRate) = try mono(source, stopped)
-            var x = try convert(samples, from: fileRate, to: rate)
+            // One array all the way: an hour of sound is about 690 MB.
+            var (x, fileRate) = try mono(source, stopped)
+            let count = x.count
+            x = try convert(x, from: fileRate, to: rate)
             var peak: Float = 0
             for v in x { peak = max(peak, abs(v)) }
             if peak > 0 {
                 let gain = 0.5 / peak
                 for i in x.indices { x[i] *= gain }
-                x = try run(program, x, stopped)
+                x = try run(program, x, pieceSeconds, stopped)
                 for i in x.indices { x[i] /= gain }
             }
             x = try convert(x, from: rate, to: fileRate)
-            x += [Float](repeating: 0, count: max(0, samples.count - x.count))
-            x.removeLast(x.count - samples.count)
+            x += [Float](repeating: 0, count: max(0, count - x.count))
+            x.removeLast(x.count - count)
             if stopped() { throw CancellationError() }
             let temp = target.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".wav")
             do {
@@ -75,8 +79,8 @@ package enum VoiceClear {
     // MARK: The program
 
     /// The pieces of `count` samples: where each is used from, and where it is made from.
-    static func pieces(_ count: Int) -> [(from: Int, use: Range<Int>)] {
-        let length = Int(pieceSeconds * rate), early = Int(overlap * rate)
+    static func pieces(_ count: Int, seconds: Double = pieceSeconds) -> [(from: Int, use: Range<Int>)] {
+        let length = Int(seconds * rate), early = Int(overlap * rate)
         // A short rest goes with the piece before it.
         let n = max(1, Int((Double(count) / Double(length)).rounded(.down)))
         return (0..<n).map { i in
@@ -85,12 +89,12 @@ package enum VoiceClear {
         }
     }
 
-    private static func run(_ program: URL, _ x: [Float], _ stopped: () -> Bool) throws -> [Float] {
+    private static func run(_ program: URL, _ x: [Float], _ pieceSeconds: Double, _ stopped: () -> Bool) throws -> [Float] {
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("OpenCam-clear-" + UUID().uuidString)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: work) }
-        let pieces = pieces(x.count), most = max(1, min(4, ProcessInfo.processInfo.activeProcessorCount / 2))
+        let pieces = pieces(x.count, seconds: pieceSeconds), most = max(1, min(4, ProcessInfo.processInfo.activeProcessorCount / 2))
         var out = [Float](repeating: 0, count: x.count)
         var waiting = Array(pieces.indices), running: [(piece: Int, process: Process)] = []
         // However this ends, no program is left running and the folder goes after it.

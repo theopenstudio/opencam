@@ -58,7 +58,7 @@ final class ClearVoiceTests: XCTestCase {
         XCTAssertEqual(pieces.count, 2)
         XCTAssertEqual(pieces.map(\.use.lowerBound), [0, 60 * 48000])
         XCTAssertEqual(pieces.last?.use.upperBound, x.count)
-        XCTAssertEqual(pieces[1].from, 58 * 48000)
+        XCTAssertEqual(pieces[1].from, 54 * 48000)
         XCTAssertEqual(VoiceClear.pieces(48000 * 119).count, 1)
         let out = dir.appendingPathComponent("out.wav")
         try VoiceClear.clear(SoundFixture.wav(x, in: dir), to: out)
@@ -126,13 +126,10 @@ final class ClearVoiceTests: XCTestCase {
         XCTAssertEqual(leftovers(), were)
     }
 
-    /// The real program: the noise goes down under the words and between them, and the voice stays where it was.
-    func testTheRealProgramTakesNoiseOut() throws {
-        VoiceClear.programForTests = nil
-        guard VoiceClear.isHere else { throw XCTSkip("deep-filter isn't in .build/tools. scripts/get-deep-filter.sh gets it.") }
-        // Tones with the pitch and steps of a voice, on for 1.2 s and off for 0.4 s, and white noise over all of it.
+    /// Tones with the pitch and steps of a voice, on for 1.2 s and off for 0.4 s, and the same with white noise over all of it.
+    private func voiceInNoise(_ seconds: Int) -> (clean: [Float], noisy: [Float]) {
         var seed: UInt32 = 7
-        let clean = (0..<48000 * 12).map { n -> Float in
+        let clean = (0..<48000 * seconds).map { n -> Float in
             let t = Double(n) / 48000, on = n % 76800 < 57600
             guard on else { return 0 }
             let pitch = 2 * Double.pi * (130 * t - 3 * cos(2 * .pi * 1.7 * t))
@@ -142,6 +139,14 @@ final class ClearVoiceTests: XCTestCase {
             seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5
             return v + Float(Double(seed) / Double(UInt32.max) * 2 - 1) * 0.02
         }
+        return (clean, noisy)
+    }
+
+    /// The real program: the noise goes down under the words and between them, and the voice stays where it was.
+    func testTheRealProgramTakesNoiseOut() throws {
+        VoiceClear.programForTests = nil
+        guard VoiceClear.isHere else { throw XCTSkip("deep-filter isn't in .build/tools. scripts/get-deep-filter.sh gets it.") }
+        let (clean, noisy) = voiceInNoise(12)
         let out = dir.appendingPathComponent("out.wav")
         try VoiceClear.clear(SoundFixture.wav(noisy, in: dir), to: out)
         let y = try VoiceClear.mono(out).samples
@@ -156,6 +161,25 @@ final class ClearVoiceTests: XCTestCase {
         func match(_ shift: Int) -> Float { zip(probe, y[(from + shift)...]).reduce(0) { $0 + $1.0 * $1.1 } }
         let best = try XCTUnwrap(stride(from: -480, through: 480, by: 8).max { match($0) < match($1) })
         XCTAssertLessThanOrEqual(abs(best), 48, "in sync within a millisecond")
+    }
+
+    /// The real program: a long take made in pieces sounds as it does made in one, also just after they meet.
+    func testTheRealProgramsPiecesMeet() throws {
+        VoiceClear.programForTests = nil
+        guard VoiceClear.isHere else { throw XCTSkip("deep-filter isn't in .build/tools. scripts/get-deep-filter.sh gets it.") }
+        let noisy = voiceInNoise(125).noisy, wav = try SoundFixture.wav(noisy, in: dir)
+        XCTAssertEqual(VoiceClear.pieces(noisy.count).count, 2)
+        XCTAssertEqual(VoiceClear.pieces(noisy.count, seconds: 1000).count, 1)
+        let cut = dir.appendingPathComponent("cut.wav"), whole = dir.appendingPathComponent("whole.wav")
+        try VoiceClear.clear(wav, to: cut)
+        try VoiceClear.clear(wav, to: whole, pieceSeconds: 1000)
+        let a = try VoiceClear.mono(cut).samples, b = try VoiceClear.mono(whole).samples
+        XCTAssertEqual(a.count, b.count)
+        func level(_ x: ArraySlice<Float>) -> Double { 10 * log10(x.reduce(0.0) { $0 + Double($1 * $1) } / Double(x.count) + 1e-12) }
+        // Each 0.1 s within 2 s of the join that is all talking.
+        let join = 60 * 48000, blocks = stride(from: join - 96000, to: join + 96000, by: 4800).filter { $0 % 76800 + 4800 <= 57600 }
+        XCTAssertGreaterThan(blocks.count, 20)
+        for t in blocks { XCTAssertEqual(level(a[t..<t + 4800]), level(b[t..<t + 4800]), accuracy: 1, "\(Double(t - join) / 48000) s from the join") }
     }
 
     // MARK: Names, saving, settings
