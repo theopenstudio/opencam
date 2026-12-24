@@ -17,7 +17,8 @@ final class OldLayoutTests: XCTestCase {
         var out: [(String, SceneLayout)] = []
         for a in Arrangement.allCases { for side in [nil, ScreenSide.first, .last] { for fill in [nil, true] {
             var s = SceneLayout().arranged(a, has: has, main: a == .solo ? .screen(0) : nil, shape).knowing(CGRect(x: 0.6, y: 0.2, width: 0.2, height: 0.3), in: .me)
-            (s.screenSide, s.fill) = (side, fill)
+            // From before there was space between the tiles.
+            (s.screenSide, s.fill, s.gaps) = (side, fill, nil)
             out.append(("\(a.rawValue) \(side?.rawValue ?? "-") \(fill == true)", s))
         } } }
         for mode in SceneLayout.Mode.allCases { for fill in [nil, true] { for zoom in [nil, 1.7] { for stack in [nil, SceneLayout.Stack(), .init(height: 0.6, screenPan: CGPoint(x: 0.4, y: -1), cameraPan: CGPoint(x: -0.5, y: 0.3))] {

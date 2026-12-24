@@ -165,6 +165,7 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Put yourself on the other side | Swap sides, in the Screen menu or right-click | Tested, menus built |
 | The screen's box takes the window's own shape, also when you resize it | Add screen | Shape tested, live windows not |
 | Let the screen cover the whole picture behind you, or its place next to you | Fill | Tested |
+| Even space and round corners between the pictures in the side by side layouts, on or off, also after recording. Takes from before stay edge to edge | Margins | Tested, with masks on both, and pictures of every old layout compared pixel for pixel |
 | Record every screen at its own size, also after switching or resizing a window | Automatic | Files and export tested, not with a live screen |
 | Remove the screen, or right-click it for more | The X on it | Built |
 | Change when and how the screen shows, after recording, with every layout, also when it never showed | Screen row in the editor | Changes and export tested, dragging built |
@@ -527,6 +528,7 @@ To change when it shows, open the take and use the Screen row of the timeline.
 - **Layouts** (`1 to 9`): While you share a screen, each small picture above the recording buttons is a layout. Click one, or press its number. After the first three come Screen beside me, Side by side, Side by side with the screen wider, Round me in the corner, Me on the edge, and Only screen. A vertical frame has five. Your camera and screen are always saved whole, so you can pick another layout later.
 - **Swap sides**: In the Screen menu, or right-click the picture. Puts you on the other side when you and your screen share the picture.
 - **Fill**: Your screen covers its whole place and its edges may be cut off. Off shows all of it. It's there when you are over the screen or next to it.
+- **Margins**: Even space around and between the pictures in Side by side, Stacked, and Side by side with the screen wider, with round corners. It's on for new recordings. To turn it off, right-click the picture, or use the Screen menu. After recording, right-click a bar on the Screen row, or use This part under the video. The other layouts have their own space, and one picture alone fills the frame. Older takes stay edge to edge until you turn it on.
 - **Move it**: Drag the floating rectangle to move it, or a corner to resize it. In a vertical frame, drag the dividing edge to change the sizes, or drag either panel across it to swap them. Double-click a panel, drag the picture inside it to reframe, then click outside the panel to finish. Right-click and choose Reset Size to fit the screen again. Moves you make while recording are in the video.
 - **Remove screen**: The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on.
 - **From another app** (`Control Option 1`, `to 9`): Switches while you're in the app you're showing. Control Option Space pauses.

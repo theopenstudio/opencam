@@ -4,6 +4,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## Unreleased
 
+- Side by side, Stacked and Side by side with the screen wider have even space around and between the pictures, and round corners, in new recordings and their exports. Margins, next to Fill, turns it off. Older takes look exactly as before until you turn it on.
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
 ## 1.99.31 (2026-12-24)

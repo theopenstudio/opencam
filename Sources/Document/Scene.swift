@@ -82,6 +82,8 @@ package struct SceneLayout: Codable, Equatable {
     package var cards: [Card]?
     /// Which end the shared screen is at, where a layout has it at one. nil: the layout's own way. New in 1.99.19.
     package var screenSide: ScreenSide?
+    /// Space around and between the tiles of Side by side, Stacked and Side by side, screen wider, with round corners. nil, or false: edge to edge, as in every take from before it was there.
+    package var gaps: Bool?
 
     /// The camera's picture is zoomed in.
     package var isZoomed: Bool { (zoom ?? 1) > 1.0001 }
@@ -89,7 +91,8 @@ package struct SceneLayout: Codable, Equatable {
 
     package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil, source: Int? = nil,
                  zoom: Double? = nil, panX: Double? = nil, panY: Double? = nil, stack: Stack? = nil,
-                 arrangement: Arrangement? = nil, cards: [Card]? = nil, screenSide: ScreenSide? = nil) {
+                 arrangement: Arrangement? = nil, cards: [Card]? = nil, screenSide: ScreenSide? = nil, gaps: Bool? = nil) {
+        self.gaps = gaps
         self.screenSide = screenSide
         self.arrangement = arrangement
         self.cards = cards
@@ -124,6 +127,7 @@ package struct SceneLayout: Codable, Equatable {
         guard let known = try? c.decodeIfPresent(Arrangement.self, forKey: .arrangement), let all = try? c.decodeIfPresent([Card].self, forKey: .cards) else { return }
         (arrangement, cards, stack) = (known, all, nil)
         screenSide = try? c.decodeIfPresent(ScreenSide.self, forKey: .screenSide)
+        gaps = try? c.decodeIfPresent(Bool.self, forKey: .gaps)
     }
 
     /// Where the crop is, in a picture this size.

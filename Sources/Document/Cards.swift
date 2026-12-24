@@ -201,6 +201,7 @@ extension SceneLayout {
         new.arrangement = nil
         new.cards = nil
         new.screenSide = nil
+        new.gaps = nil
         new.mode = mode
         new.box = Self.box(for: mode, shape)
         if mode != .camera, shape == .tall, stack == nil { new.stack = .init() }
@@ -264,6 +265,17 @@ extension SceneLayout {
         return new
     }
 
+    /// Two or more tiles share the frame in rows, so there can be space between them. The other layouts have their own, and one alone has none.
+    package var canGap: Bool {
+        guard let arrangement, shownCards.count > 1 else { return false }
+        switch arrangement {
+        case .side, .stack, .wider: return true
+        case .solo, .speaker: return false
+        // Without a screen, or without people, these are a row.
+        case .stage, .beside, .round, .edge: return !shownCards.contains(where: \.isScreen) || shownCards.allSatisfy(\.isScreen)
+        }
+    }
+
     /// Where the face is in a card's picture.
     package func knowing(_ face: CGRect?, in source: CardSource) -> SceneLayout {
         guard let i = cards?.firstIndex(where: { $0.source == source }) else { return self }
@@ -276,6 +288,8 @@ extension SceneLayout {
         var new = self
         new.arrangement = arrangement
         new.stack = nil
+        // On, unless somebody turned it off.
+        new.gaps = gaps ?? true
         let faces = Dictionary((cards ?? []).compactMap { c in c.face.map { (c.source, $0) } }) { $1 }
         new.cards = on.map { Card($0, face: faces[$0]) } + off.map { Card($0, hidden: true, face: faces[$0]) }
         // What a version from before cards shows.
@@ -329,11 +343,18 @@ extension SceneLayout {
             return Place(source: card.source, box: cell, picture: covering(card.source, card.size, cell, mirrored: mirrored.contains(card.source)), radius: radius)
         }
 
+        /// One in a row with space around it. All of them have the same corners.
+        func tile(_ card: (source: CardSource, size: CGSize), _ cell: CGRect) -> Place { put(card, cell, radius: gap, padded: false) }
+
         func row(_ across: Bool) -> [Place] {
             let n = CGFloat(there.count), screens = there.filter(\.source.isScreen), people = there.filter { !$0.source.isScreen }
             let order = screenSide == nil ? there : screenSide == .first ? screens + people : people + screens
             return order.enumerated().map { i, card in
                 let i = CGFloat(i)
+                if gaps == true {
+                    let w = across ? (W - gap * (n + 1)) / n : W - gap * 2, h = across ? H - gap * 2 : (H - gap * (n + 1)) / n
+                    return tile(card, CGRect(x: gap + (across ? (w + gap) * i : 0), y: gap + (across ? 0 : (h + gap) * i), width: w, height: h))
+                }
                 return put(card, across ? CGRect(x: W / n * i, y: 0, width: W / n, height: H) : CGRect(x: 0, y: H / n * i, width: W, height: H / n))
             }
         }
@@ -414,6 +435,15 @@ extension SceneLayout {
             // A screen is wide, so in a vertical frame it needs less than half to show whole.
             let long = tall ? H : W, part = long * (tall ? 0.4 : 2 / 3), rest = long - part, n = CGFloat(people.count), after = screenSide == .last
             let from = after ? rest : 0, others = after ? 0 : part
+            if gaps == true {
+                // The same shares of what is left without the space.
+                let big = (long - gap * 3) * (tall ? 0.4 : 2 / 3), small = long - gap * 3 - big, wide = (tall ? W : H) - gap * 2, each = (wide - gap * (n - 1)) / n
+                let from = after ? gap * 2 + small : gap, others = after ? gap : gap * 2 + big
+                return [tile(screen, tall ? CGRect(x: gap, y: from, width: wide, height: big) : CGRect(x: from, y: gap, width: big, height: wide))] + people.enumerated().map { i, card in
+                    let at = gap + (each + gap) * CGFloat(i)
+                    return tile(card, tall ? CGRect(x: at, y: others, width: each, height: small) : CGRect(x: others, y: at, width: small, height: each))
+                }
+            }
             return [put(screen, tall ? CGRect(x: 0, y: from, width: W, height: part) : CGRect(x: from, y: 0, width: part, height: H))] + people.enumerated().map { i, card in
                 let i = CGFloat(i)
                 return put(card, tall ? CGRect(x: W / n * i, y: others, width: W / n, height: rest) : CGRect(x: others, y: H / n * i, width: rest, height: H / n))
