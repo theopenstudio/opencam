@@ -6,7 +6,7 @@ package struct CallPlace: Codable, Equatable {
     package var server: String
     /// Its API key. The secret is kept in the Keychain.
     package var key: String
-    /// The guest page's site, for short links: `https://….vercel.app`. Empty: long links to the page OpenCam serves on this Mac.
+    /// Your own guest page's site, for short links: `https://….vercel.app`. Empty: long links to the page everyone can use.
     package var site: String
 
     package init(server: String, key: String, site: String = "") {
@@ -49,6 +49,9 @@ package struct CallPlace: Codable, Equatable {
 
 /// A guest's link.
 package enum CallLink {
+    /// The guest page anyone who runs OpenCam can use. It is only the page: the pass is after the `#`, which a browser never sends.
+    package static let publicPage = "https://opencam-studio.vercel.app/j/index.html"
+
     /// `https://<site>/j/<code>`: short, and it says nothing about the call until the site checks it.
     package static func short(site: String, code: String) -> String {
         var base = site.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -56,7 +59,7 @@ package enum CallLink {
         return base + "/j/" + code
     }
 
-    /// `<page>#v=1&u=<server>&t=<token>&h=<name>`: what follows `#` never reaches a server. For the guest page on this Mac.
+    /// `<page>#v=1&u=<server>&t=<token>&h=<name>`: what follows `#` never reaches a server. For whoever has no guest page of their own.
     /// Written as the page's `inviteFragment` writes it.
     package static func long(page: String, server: String, token: String, host: String) -> String {
         let name = String(String.UnicodeScalarView(host.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.prefix(40)))

@@ -63,7 +63,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Your guest sees your screen](features/recording/podcast.md) | The screen you share goes to your guests, sharp, and each picks how they see it | Built, not merged |
 | [What your guest can set](features/recording/podcast.md) | Camera, mic and speaker, before joining and in the call, held while you record | Built, not merged |
 | [The Studio in full screen](features/recording/podcast.md) | Record's full screen, with the People panel beside it. The panel can be resized or hidden | Built, not merged |
-| [Set up guest calls](CALLS.md) | A guide for your own LiveKit account and guest page, with a short version in How to and Settings, Calls | Built, not merged |
+| [Set up guest calls](CALLS.md) | A guide for your own LiveKit account, and for a guest page of your own if you want one, with a short version in How to and Settings, Calls | Built, not merged |
 | [Record a call](features/recording/podcast.md) | Records a Zoom, Meet or FaceTime window with its sound as your guest's own voice track | Built, not merged |
 | [Add a guest's video](features/recording/podcast.md) | Adds the video your guest recorded, lined up by sound, as their picture and voice | Built, not merged |
 | [Your guest's voice](features/recording/podcast.md) | Name, volume, silence, Remove Noise and Sound for your guest only | Built, not merged |

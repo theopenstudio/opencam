@@ -142,6 +142,30 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(CallLink.short(site: "https://opencam-studio.vercel.app//", code: "abc"), "https://opencam-studio.vercel.app/j/abc")
     }
 
+    /// With no guest page of their own, the link itself is the pass, and says nothing to the site.
+    @MainActor func testWithoutAPageOfYourOwnTheLinkIsLong() throws {
+        for site in ["", "https://guests.example.com"] {
+            let call = CallModel(), page = try quietPage()
+            call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: site) }
+            call.secret = { "hush" }
+            call.ask = { _ in }
+            call.devices = { (nil, nil, "Ariel") }
+            call.open(page)
+            let link = try XCTUnwrap(call.guestLink())
+            XCTAssertEqual(call.guestLink(), link, "the same one until somebody joins")
+            XCTAssertFalse(link.contains("hush"))
+            guard site.isEmpty else { XCTAssertTrue(link.hasPrefix(site + "/j/")); continue }
+            let url = try XCTUnwrap(URLComponents(string: link)), said = URLComponents(string: "x:?" + (url.percentEncodedFragment ?? ""))?.queryItems ?? []
+            XCTAssertEqual(url.scheme! + "://" + url.host! + url.path, CallLink.publicPage)
+            XCTAssertNil(url.query, "a query would reach the site")
+            XCTAssertEqual(said.first { $0.name == "u" }?.value, "wss://calls.example.com")
+            let token = try XCTUnwrap(said.first { $0.name == "t" }?.value), pass = try XCTUnwrap(CallToken.read(token))
+            XCTAssertTrue(CallToken.isSigned(token, secret: "hush"))
+            XCTAssertTrue(pass.identity.hasPrefix("guest-"))
+            XCTAssertEqual(pass.expires.timeIntervalSinceNow, 14 * 86_400, accuracy: 60)
+        }
+    }
+
     func testOnlyServersAndSitesAGuestCanUsePass() {
         XCTAssertNil(CallPlace(server: "wss://x.livekit.cloud", key: "API1", site: "https://x.vercel.app").problem)
         XCTAssertNil(CallPlace.thisMac.problem)
@@ -220,6 +244,13 @@ final class CallTests: XCTestCase {
         call.open(page)
         page.onMessage?(.ready(version: ToApp.version))
         return (call, page, { asked.paths })
+    }
+
+    /// Slides over OpenCam must not stop the guest's picture of you.
+    @MainActor func testACoveredWindowDoesNotPauseTheCall() throws {
+        let page = try quietPage()
+        defer { page.close() }
+        XCTAssertEqual(page.pausesWhenCovered, false, "WebKit renamed its switch: a covered window pauses the call")
     }
 
     /// Invite first, then choose a camera: the guest has to see it.

@@ -35,6 +35,7 @@ final class CallPage: NSObject, WKUIDelegate, WKNavigationDelegate {
         config.userContentController.add(handler, name: "opencam")
         web = WKWebView(frame: .zero, configuration: config)
         super.init()
+        keepRunning()
         handler.page = self
         web.uiDelegate = self
         web.navigationDelegate = self
@@ -45,6 +46,28 @@ final class CallPage: NSObject, WKUIDelegate, WKNavigationDelegate {
         view.wantsLayer = true
         view.layer?.masksToBounds = true
         web.load(URLRequest(url: PageFiles.home))
+    }
+
+    /// WebKit pauses a page nobody can see: it opens no camera or mic, and its pictures stop. But a call goes on while slides or
+    /// a browser cover OpenCam. WebKit has switches for that with no public name, so each is used only if it's there.
+    private func keepRunning() {
+        func set(_ object: NSObject, _ name: String, _ on: Bool) {
+            let selector = Selector((name))
+            guard object.responds(to: selector), let method = object.method(for: selector) else { return NSLog("OpenCam call: WebKit has no %@", name) }
+            unsafeBitCast(method, to: (@convention(c) (NSObject, Selector, Bool) -> Void).self)(object, selector, on)
+        }
+        set(web, "_setWindowOcclusionDetectionEnabled:", false)
+        let preferences = web.configuration.preferences
+        preferences.inactiveSchedulingPolicy = .none
+        set(preferences, "_setPageVisibilityBasedProcessSuppressionEnabled:", false)
+        set(preferences, "_setHiddenPageDOMTimerThrottlingEnabled:", false)
+    }
+
+    /// Whether a covered window pauses the page. nil: this WebKit can't say.
+    var pausesWhenCovered: Bool? {
+        let selector = Selector(("_windowOcclusionDetectionEnabled"))
+        guard web.responds(to: selector), let method = web.method(for: selector) else { return nil }
+        return unsafeBitCast(method, to: (@convention(c) (NSObject, Selector) -> Bool).self)(web, selector)
     }
 
     /// Lets go of the camera and mic, and the page.

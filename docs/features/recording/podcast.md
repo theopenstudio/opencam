@@ -15,7 +15,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 - The bottom row has only what is pressed in the middle of a talk. The rest keep their keys and are in More.
 - A guest can come by a link, in their browser, with nothing to install. Each of you is recorded on your own computer at full quality: your camera, your mic, their camera and their mic are four separate files, never mixed. The call itself only lets you see and hear each other.
 - Their recording comes to this Mac in pieces while you talk, and their browser keeps each piece until OpenCam has written it. A dropped connection or a reload loses nothing. After Stop it goes into the take by itself, lined up by the Mac's clock, as their own card and voice.
-- The link is short, on the guest page's own site, and says nothing about the call until the site checks it. The secret that signs it stays in the keychain and on that site.
+- With a guest page of your own, the link is short, on that site, and says nothing about the call until the site checks it. The secret that signs it stays in the keychain and on that site.
 - A call by link is set up once, in Settings, Calls. Until then Invite with a link says what is missing.
 - The guest's card shows the call itself, live. Picking how it is laid out is the same as for any card.
 - A call is recorded from its window. Its sound is a file of its own, never in the screen's video and never mixed with your mic. It's on by itself for call apps and for a browser window with a call in its title, and off for everything else. Record Its Sound on the picture's menu changes that at any time.
@@ -95,6 +95,8 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 | 2026-12-24 | Ariel wanted the Studio in full screen, with parts he can resize. | It uses Record's full screen, not a second one, and the People panel can be resized and hidden in it. The Script tab stays. |
 | 2026-12-24 | The camera goes off after two minutes without a key or the mouse, and a call didn't count as use. | A call keeps it on. |
 | 2026-12-24 | A guest never saw a camera that was chosen after the link was made, and the camera went off after Stop, in the middle of the call. | The call follows the camera and mic as they change, and while guests are there the camera stays on until you turn it off. Off here is off for them. |
+| 2026-12-24 | With another window over OpenCam, WebKit paused the call: no camera or mic went out, and the guest's picture stopped. | The call's page goes on when its window is covered. |
+| 2026-12-24 | To invite anyone, a person who downloaded OpenCam had to put a web page online and give it their keys. | Only a LiveKit account is needed. Without a guest page of your own, the link has the guest's pass after its `#`, and opens the page everyone can use, which never gets the pass or a key. |
 | 2026-12-24 | Mute wrote silence into your recording, but the guest still heard you. | Mute mutes you in the call too. |
 
 ## Code

@@ -42,13 +42,13 @@ struct CallSettingsView: View {
                 }
             }
             if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(Kit.amber) }
-            TextField("Guest page", text: $site, prompt: Text("https://your-site.vercel.app"))
-                .help("The site that opens your guests' links.")
+            TextField("Guest page", text: $site, prompt: Text("OpenCam's own page"))
+                .help("Leave it empty to use OpenCam's page. Or the address of your own, for shorter links.")
                 .padding(.top, 12)
             if let wrong = filled ? CallSettingsView.place(server, key, site).problem : nil {
                 Text(wrong + ".").font(.callout).foregroundStyle(Kit.amber)
             }
-            Text("The secret signs every way into your calls, so it stays in your keychain and is never in a link. The guest page's site needs the same address, key and secret.")
+            Text("The secret signs every way into your calls, so it stays in your keychain and is never in a link. If you put a guest page of your own online, it needs the same address, key and secret.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             LabeledContent("How to") {
                 HStack {

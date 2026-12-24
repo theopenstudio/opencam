@@ -114,8 +114,8 @@ final class CallModel: ObservableObject {
     /// What is missing before a guest can be invited. nil: nothing.
     static var missing: String? {
         let place = place
-        if place.server.isEmpty || place.key.isEmpty || !CallSecret.there || place.site.isEmpty {
-            return "Set up calls first: in Settings, Calls, paste your LiveKit address, key and secret, and your guest page's address."
+        if place.server.isEmpty || place.key.isEmpty || !CallSecret.there {
+            return "Set up calls first: in Settings, Calls, paste your LiveKit address, key and secret."
         }
         return place.problem
     }
@@ -161,22 +161,35 @@ final class CallModel: ObservableObject {
 
     /// The link for the next guest, on the clipboard.
     func copyLink() {
-        guard phase == .on, let room else { return }
-        if waiting == nil {
-            guard let secret = secret() else { return onProblem("The call's secret isn't in your keychain. Paste it again in Settings, Calls.") }
-            let guest = CallNames.newGuest()
-            let expires = UInt32(min(Date().addingTimeInterval(Double(CallToken.guestDays) * 86_400).timeIntervalSince1970, Double(UInt32.max)))
-            do {
-                let code = try InviteCode(room: room, guest: guest, expires: expires, host: devices().name).code(secret: secret)
-                waiting = (guest, CallLink.short(site: place().site, code: code))
-            } catch {
-                return onProblem("Could not make a guest link: \(error.localizedDescription)")
-            }
-        }
-        guard let link = waiting?.link else { return }
+        guard let link = guestLink() else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(link, forType: .string)
         onShow("Guest link copied")
+    }
+
+    /// The link for the next guest: the same one until somebody joins with it. nil: it couldn't be made, and why was said.
+    func guestLink() -> String? {
+        guard phase == .on, let room else { return nil }
+        if waiting == nil {
+            guard let secret = secret() else { onProblem("The call's secret isn't in your keychain. Paste it again in Settings, Calls."); return nil }
+            let guest = CallNames.newGuest()
+            let until = Date().addingTimeInterval(Double(CallToken.guestDays) * 86_400), place = place(), host = devices().name
+            guard !place.site.isEmpty else {
+                // No guest page of their own: the pass goes in the link itself, on the page everyone can use.
+                let token = CallToken.guest(key: place.key, secret: secret, room: room, identity: guest, expires: until)
+                waiting = (guest, CallLink.long(page: CallLink.publicPage, server: place.server, token: token, host: host))
+                return waiting?.link
+            }
+            let expires = UInt32(min(until.timeIntervalSince1970, Double(UInt32.max)))
+            do {
+                let code = try InviteCode(room: room, guest: guest, expires: expires, host: host).code(secret: secret)
+                waiting = (guest, CallLink.short(site: place.site, code: code))
+            } catch {
+                onProblem("Could not make a guest link: \(error.localizedDescription)")
+                return nil
+            }
+        }
+        return waiting?.link
     }
 
     /// The camera or mic may have changed, come on or gone off. The guests get what there is now.

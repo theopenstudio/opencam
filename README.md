@@ -181,7 +181,7 @@ Marks are notes for your edit. Marks and edits never change your recording.
 
 - A Mac with Apple Silicon, on macOS 14 or newer (15 for transcripts)
 - An iPhone, webcam or USB camera, and a mic
-- Only to invite guests with a link: a free LiveKit account and a guest page of your own, [set up once](docs/CALLS.md)
+- Only to invite guests with a link: a free LiveKit account of your own, [set up once](docs/CALLS.md)
 
 ## Install
 
