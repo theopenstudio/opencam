@@ -265,6 +265,7 @@ private struct ExportMenu: View {
         Menu {
             Section("Final video, with your cuts") {
                 ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) }.help("Your edit, as one file. It never replaces an earlier one.") }
+                if let gain = edit.sizeGain { ExportSizeMenu(size: $model.exportSize, gain: gain) }
             }
             Section("Each part on its own, as recorded") {
                 Button("Separate Tracks...") { model.showTracks(edit.take) }.help(HelpCatalog.tip("Separate tracks"))
@@ -289,6 +290,28 @@ private struct ExportMenu: View {
         .opacity(!edit.ready || model.exporting ? 0.45 : 1)
         .focusable(false)
         .howTo("Export")
+    }
+}
+
+/// How big the finished video is, with the real pixels, and what a bigger one is good for in this take.
+struct ExportSizeMenu: View {
+    @Binding var size: ExportSize
+    let gain: SizeGain
+
+    static func words(_ size: ExportSize, _ frame: CGSize) -> String {
+        let s = size.size(of: frame)
+        return "\(size.label), \(Int(s.width.rounded())) x \(Int(s.height.rounded()))"
+    }
+
+    var body: some View {
+        Menu("Size: \(Self.words(size, gain.frame))") {
+            Picker("Size", selection: $size) { ForEach(ExportSize.allCases) { Text(Self.words($0, gain.frame)).tag($0) } }
+                .pickerStyle(.inline).labelsHidden()
+            if let line = gain.line { Section { Text(line) } }
+        }
+        .help(HelpCatalog.tip("Size of the video"))
+        // Where it can't be missed, as long as the size that was picked shows less than there is.
+        if gain.helpsScreen, size.size(of: gain.frame).width < (gain.best ?? size).size(of: gain.frame).width || size == .camera, let line = gain.line { Text(line) }
     }
 }
 

@@ -52,12 +52,15 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     let layers: [LayerDraw]
     /// The cameras' pictures are the other way around.
     let flipped: Bool
+    /// The video's size was picked, not the camera's: a room's inner picture is made as big as it shows, and what gets much smaller is made smaller with care.
+    let chosen: Bool
 
     /// `scenes` in time order, in the edited video's time.
     init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
          blurs: [Blur] = [], before: [UUID: MasksBefore] = [:], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], room: RoomLook? = nil,
-         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil, layers: [LayerDraw] = [], flipped: Bool = false) {
+         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil, layers: [LayerDraw] = [], flipped: Bool = false, chosen: Bool = false) {
         self.flipped = flipped
+        self.chosen = chosen
         self.layers = layers
         self.shapes = shapes
         self.room = room
@@ -130,7 +133,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
                     Self.space($0, size: size, camera: camera?.extent.size, screen: screen?.extent.size, room: plan.secondCamera(at: now) ? nil : plan.room, flipped: plan.flipped)
                 }
             }
-            var picture = Self.frame(scene, size: size, camera: camera, screen: screen, cube: cube, blurs: plan.blurs, parts: parts, at: recorded, room: room, flipped: plan.flipped)
+            var picture = Self.frame(scene, size: size, camera: camera, screen: screen, cube: cube, blurs: plan.blurs, parts: parts, at: recorded, room: room, flipped: plan.flipped, chosen: plan.chosen)
             if !plan.layers.isEmpty { picture = LayerDraw.draw(plan.layers, on: picture, size: size, at: now) { request.sourceFrame(byTrackID: $0) } }
             context.render(picture, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: Self.space(of: request.sourceFrame(byTrackID: plan.camera)))
             request.finish(withComposedVideoFrame: out)
@@ -193,12 +196,12 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
     /// With `room` (not in Background), that is done at the camera's own size, as the take looks without a room: the inner picture.
     /// The inner picture, blurs and screen box included, then sits in the room's camera box, so a blur stays over what it hid. Without a camera frame the room shows alone.
     static func frame(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?, cube: Data?, blurs: [Blur], parts: [UUID: [MaskPart]] = [:], at recorded: Double, room: GradedRoom?,
-                      flipped: Bool = false) -> CIImage {
+                      flipped: Bool = false, chosen: Bool = false) -> CIImage {
         let camera = camera.map { c in cube.map { GradeTools.apply(cube: $0, to: c) } ?? c }
         let masks = blurs.map { (blur: $0, parts: parts[$0.id]) }
         if let room, scene.takesRoom(tall: size.height > size.width) {
             let inner = camera.map { c in
-                var picture = draw(scene, size: c.extent.size, camera: c, screen: screen)
+                var picture = draw(scene, size: chosen ? innerSize(c.extent.size, room.look, size) : c.extent.size, camera: c, screen: screen, chosen: chosen)
                 // A vertical expansion takes the middle of the picture, cut in from its sides; its blurs are fractions of that part.
                 if room.look.tall { picture = cut(picture, to: RoomCanvas.tallCrop(camera: picture.extent.size, size: room.look.keep)) }
                 return blurs.isEmpty ? picture : Blur.draw(masks, at: recorded, on: picture, size: picture.extent.size)
@@ -207,9 +210,17 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             let alone = inner == nil ? room.look.empty.map { e in cube.map { GradeTools.apply(cube: $0, to: e) } ?? e } : nil
             return Self.room(alone ?? room.room, desk: room.desk, place: room.look.place, size: size, camera: inner, matte: room.look.matte)
         }
-        var picture = draw(scene, size: size, camera: camera, screen: screen, flipped: flipped)
+        var picture = draw(scene, size: size, camera: camera, screen: screen, flipped: flipped, chosen: chosen)
         if !blurs.isEmpty { picture = Blur.draw(masks, at: recorded, on: picture, size: size) }
         return picture
+    }
+
+    /// The size a room's inner picture has to be so its pixels are the frame's own, for a camera of `camera`.
+    private static func innerSize(_ camera: CGSize, _ look: RoomLook, _ size: CGSize) -> CGSize {
+        let kept = look.shape(of: camera)
+        guard kept.width > 0, kept.height > 0 else { return camera }
+        let k = roomTarget(camera: kept, place: look.place, size: size).width / kept.width
+        return CGSize(width: max(2, (camera.width * k).rounded()), height: max(2, (camera.height * k).rounded()))
     }
 
     /// The picture masks are fractions of in a layout, and where everything is on it: the same sums as `frame`.
@@ -234,9 +245,9 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         return image.cropped(to: from).transformed(by: CGAffineTransform(translationX: -from.minX, y: -from.minY))
     }
 
-    static func draw(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?, flipped: Bool = false) -> CIImage {
+    static func draw(_ scene: SceneLayout, size: CGSize, camera: CIImage?, screen: CIImage?, flipped: Bool = false, chosen: Bool = false) -> CIImage {
         let whole = CGRect(origin: .zero, size: size)
-        if scene.arrangement != nil || scene.isPlaced { return arranged(scene, size: size, [.me: camera, .screen(0): screen].compactMapValues { $0 }, flipped: flipped) }
+        if scene.arrangement != nil || scene.isPlaced { return arranged(scene, size: size, [.me: camera, .screen(0): screen].compactMapValues { $0 }, flipped: flipped, chosen: chosen) }
         var out = CIImage(color: .black).cropped(to: whole)
         guard let camera else { return out }
         let place = scene.place(in: size, camera: camera.extent.size, screen: screen?.extent.size)
@@ -246,24 +257,24 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
                 guard let panel else { return image }
                 return image.cropped(to: CGRect(x: panel.minX, y: size.height - panel.maxY, width: panel.width, height: panel.height))
             }
-            let cam = clipped(fit(camera, place.camera, size: size, round: over ? 0 : place.radius), to: place.cameraClip)
+            let cam = clipped(fit(camera, place.camera, size: size, round: over ? 0 : place.radius, careful: chosen), to: place.cameraClip)
             let scr = clipped(fit(cropped(screen, scene), r, size: size, round: over ? place.radius : 0, sharp: true), to: place.screenClip)
             out = (over ? scr : cam).composited(over: (over ? cam : scr).composited(over: out))
         } else {
-            out = fit(camera, place.camera, size: size, round: 0).composited(over: out)
+            out = fit(camera, place.camera, size: size, round: 0, careful: chosen).composited(over: out)
         }
         return out.cropped(to: whole)
     }
 
     /// The cards of an arrangement, or of a layout changed by hand, each in its place. A card without a picture now isn't there, and the rest share the frame.
-    private static func arranged(_ scene: SceneLayout, size: CGSize, _ pictures: [CardSource: CIImage], flipped: Bool) -> CIImage {
+    private static func arranged(_ scene: SceneLayout, size: CGSize, _ pictures: [CardSource: CIImage], flipped: Bool, chosen: Bool) -> CIImage {
         let whole = CGRect(origin: .zero, size: size), b = SceneLayout.backdrop
         // The three modes have black behind them, also when something in them was moved.
         var out = CIImage(color: pictures.isEmpty || scene.arrangement == nil ? .black : CIColor(red: b.0, green: b.1, blue: b.2, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) ?? .black).cropped(to: whole)
         for p in scene.places(in: size, mirrored: flipped ? [.me, .camera2] : [], size: { pictures[$0]?.extent.size }) {
             guard let image = pictures[p.source] else { continue }
             let screen = p.source.isScreen
-            var one = fit(screen ? cropped(image, scene) : image, p.picture, size: size, round: 0, sharp: screen)
+            var one = fit(screen ? cropped(image, scene) : image, p.picture, size: size, round: 0, sharp: screen, careful: chosen)
             let box = CGRect(x: p.box.minX, y: size.height - p.box.maxY, width: p.box.width, height: p.box.height)
             if p.radius > 0 {
                 one = rounded(one, box, p.radius)
@@ -290,12 +301,12 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         return image.cropped(to: r).transformed(by: CGAffineTransform(translationX: -r.minX, y: -r.minY))
     }
 
-    /// `image` stretched into `r`, a rect from the top left of a frame of `size`.
-    private static func fit(_ image: CIImage, _ r: CGRect, size: CGSize, round: CGFloat, sharp: Bool = false) -> CIImage {
+    /// `image` stretched into `r`, a rect from the top left of a frame of `size`. `careful`: less than half as big, it would otherwise skip pixels.
+    private static func fit(_ image: CIImage, _ r: CGRect, size: CGSize, round: CGFloat, sharp: Bool = false, careful: Bool = false) -> CIImage {
         let target = CGRect(x: r.minX, y: size.height - r.maxY, width: r.width, height: r.height)
         let kx = r.width / image.extent.width, ky = r.height / image.extent.height
         var one: CIImage
-        if sharp, ky < 0.999 {
+        if sharp && ky < 0.999 || careful && ky < 0.499 {
             // Keeps small text readable.
             one = image.clampedToExtent().applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: ky, kCIInputAspectRatioKey: kx / ky])
                 .cropped(to: CGRect(origin: .zero, size: r.size)).transformed(by: CGAffineTransform(translationX: target.minX, y: target.minY))
