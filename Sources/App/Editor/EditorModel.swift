@@ -1948,6 +1948,8 @@ final class EditorModel: ObservableObject {
 
     // MARK: Blur
 
+    /// For the Size choice in Export. nil: there is no picture to export.
+    var sizeGain: SizeGain? { media?.hasPicture == true && timeline.pictureOn ? media?.sizeGain(timeline) : nil }
     var frameSize: CGSize { media?.hasPicture == true && timeline.pictureOn ? media?.frameSize(timeline) ?? .zero : .zero }
 
     /// Where blurs live, as fractions of the shown frame from the top left. With a room on, camera 1 at the playhead, and the layout there not Background,
@@ -2555,11 +2557,19 @@ final class ExportJob: ObservableObject {
                 if cancelled { problem = "Export cancelled." } else { done = session.outputURL }
             } else {
                 problem = session.status == .cancelled ? "Export cancelled."
+                    : Self.isFull(session.error) ? "There isn't enough room on that disk for the video. Nothing was saved."
                     : "Export failed: \(session.error?.localizedDescription ?? "unknown reason")"
             }
             letGo()
             onEnd?()
         }
+    }
+
+    /// The disk ran out of space, however deep in the error that is said.
+    nonisolated static func isFull(_ error: Error?) -> Bool {
+        guard let e = error as NSError? else { return false }
+        return e.domain == AVFoundationErrorDomain && e.code == AVError.diskFull.rawValue || e.domain == NSPOSIXErrorDomain && e.code == Int(ENOSPC)
+            || e.domain == NSCocoaErrorDomain && e.code == NSFileWriteOutOfSpaceError || isFull(e.userInfo[NSUnderlyingErrorKey] as? Error)
     }
 
     func cancel() {

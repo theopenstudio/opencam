@@ -6,6 +6,14 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.27 (2026-12-23)
+
+- Pick the size of the finished video (ARI-1007). Export, Size: Same as camera, 1080p or 4K, with the exact pixels next to each. The shape of your frame stays, wide, vertical or square.
+- 4K keeps the text on a shared screen sharp when the camera is 1080p. The video is drawn at that size from your recordings, never made larger afterwards. Captions, pictures, masks, frame expansions, transitions and corners look the same at every size.
+- Export says in one line when a bigger size helps, and when it only makes the file bigger.
+- Same as camera is the default, and makes the same video as before. What you pick is remembered, and goes for Save To, Everyone together in Separate Tracks, and Copy Finished Video for Claude too.
+- When the disk fills up during an export, OpenCam says so. Nothing half made is left.
+
 ## 1.99.25 (2026-12-23)
 
 - Masks stay on what they cover (ARI-1006). Move, resize, crop or hide your face or the screen, or pick another layout, and a mask goes along with what is under it, in the editor and in the exported video. Before, it stayed where it was drawn, and what it hid could show. Undo takes back the move and the mask in one step.

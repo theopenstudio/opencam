@@ -88,7 +88,7 @@ Takes recorded before projects existed are read from their ordinary folders. The
 *Instead of:* a command object for each kind of edit, with code to undo it. Timelines are tiny, so keeping whole copies is simpler, and undo cannot be wrong.
 
 ### 5. One way to build the video
-`EditMedia.build` makes what plays in the editor and what is exported. `SceneCompositor` draws both. What you see is what you get.
+`EditMedia.build` makes what plays in the editor and what is exported. `SceneCompositor` draws both. What you see is what you get. A finished video can be drawn larger or smaller (`ExportSize`): the same instructions, with the original recordings scaled straight to the chosen size.
 
 ### 6. A target for each part
 Names other parts may use are marked `package`. Everything else stays inside.

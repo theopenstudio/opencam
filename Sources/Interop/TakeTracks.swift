@@ -82,7 +82,7 @@ package struct TakeTracks: Equatable, Sendable {
     // MARK: Reading
 
     /// `words`: the saved transcript of a sound file. nil: none yet.
-    package static func of(_ movie: URL, words: (URL) -> [Word]? = { _ in nil }) async throws -> TakeTracks {
+    package static func of(_ movie: URL, size: ExportSize = .camera, words: (URL) -> [Word]? = { _ in nil }) async throws -> TakeTracks {
         let edit = try Edit.load(for: movie), take = Take.load(for: movie)
         let t = edit.timeline ?? Timeline(marks: take?.marks ?? [], splits: take?.splits ?? [], removed: take?.removed ?? [])
         var out = Building()
@@ -128,7 +128,7 @@ package struct TakeTracks: Equatable, Sendable {
         everyone.state = own.state
         if own.state == .ready {
             everyone.length = pieces.reduce(0) { $0 + $1.length }
-            everyone.size = await frame(t, movie, own)
+            everyone.size = size.size(of: await frame(t, movie, own))
         }
         tracks.insert(everyone, at: 0)
         if own.state != .recording, let text = said(t, pieces, voices: voices, parts: parts, movie: movie, words: words) {

@@ -44,7 +44,7 @@ extension AppModel {
     /// What a take is made of, with the words it has.
     nonisolated static func tracks(of movie: URL) async throws -> TakeTracks {
         let script = Take.load(for: movie)?.script?.lines
-        return try await TakeTracks.of(movie) { wav in Transcript.saved(for: wav).map { WordsToGetRight.apply($0, script: script) } }
+        return try await TakeTracks.of(movie, size: .saved(.standard)) { wav in Transcript.saved(for: wav).map { WordsToGetRight.apply($0, script: script) } }
     }
 
     func showTracks(_ take: TakeItem) {
