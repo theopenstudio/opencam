@@ -171,6 +171,20 @@ package struct EditMedia {
         return file
     }
 
+    /// Every layout a mask was drawn over, in the take's time. The layouts as they are, for a recording where nothing changed since.
+    package func layouts(_ t: Timeline, before mask: Blur) -> [SceneFile.Change] {
+        var out: [SceneFile.Change] = [], start = 0.0
+        for part in files(in: .init(start: 0, end: length)) {
+            let all = part.media.map { m in mask.follows?.layouts[m.movie.lastPathComponent] ?? m.layouts(t).changes } ?? []
+            for (i, c) in all.enumerated() where i == 0 || c.at < part.range.length {
+                let at = start + (i == 0 ? 0 : c.at)
+                if out.last?.scene != c.scene { out.append(.init(at: at, scene: c.scene)) }
+            }
+            start += part.range.length
+        }
+        return out
+    }
+
     package func frame(_ t: Timeline) -> FrameShape { t.frame ?? scenes?.frame ?? .native }
 
     /// A stretch that one camera filmed.
@@ -221,6 +235,8 @@ package struct EditMedia {
         let hasScreen = everything.contains(where: \.hasScreen)
         let screenOut = videoOut != nil && hasScreen ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         var scenes: [SceneFile.Change] = []
+        let following = t.hidden.filter { $0.follows != nil }
+        var before = Dictionary(following.map { ($0.id, MasksBefore(take: layouts(t, before: $0))) }) { $1 }
         var colors: [(at: Double, grade: Grade?)] = []
         var stretched: [ShapeRun] = []
         var voiceMap: [LiveVoice.Segment] = [], wavs: [URL] = []
@@ -273,8 +289,14 @@ package struct EditMedia {
                         try screenOut.insertTimeRange(part, of: screen.track, at: at + (part.start - range.start))
                     }
                 }
-                scenes.append(.init(at: total, scene: plan.scene(at: r.start)))
-                for c in plan.changes where c.at > r.start && c.at < r.end { scenes.append(.init(at: total + c.at - r.start, scene: c.scene)) }
+                func changes(_ plan: SceneFile) -> [SceneFile.Change] {
+                    [.init(at: total, scene: plan.scene(at: r.start))] + plan.changes.filter { $0.at > r.start && $0.at < r.end }.map { .init(at: total + $0.at - r.start, scene: $0.scene) }
+                }
+                scenes += changes(plan)
+                for b in following {
+                    let was = from.flatMap { b.follows?.layouts[$0.movie.lastPathComponent] }
+                    before[b.id]?.edited += changes(was.map { SceneFile(changes: $0) } ?? plan)
+                }
                 total += r.length
             }
         }
@@ -291,7 +313,7 @@ package struct EditMedia {
             v.frameDuration = CMTime(value: 1, timescale: CMTimeScale(min(max(base.fps.rounded(), 24), 60)))
             let end = max(out.duration, Self.time(total))
             func instruction(_ range: CMTimeRange, passthrough: Bool = false, layers: [LayerDraw] = []) -> SceneInstruction {
-                SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces,
+                SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, before: before, pieces: pieces,
                                  colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers, flipped: t.flipped == true)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.

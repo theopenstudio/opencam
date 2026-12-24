@@ -6,6 +6,15 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.25 (2026-12-23)
+
+- Masks stay on what they cover (ARI-1006). Move, resize, crop or hide your face or the screen, or pick another layout, and a mask goes along with what is under it, in the editor and in the exported video. Before, it stayed where it was drawn, and what it hid could show. Undo takes back the move and the mask in one step.
+- A mask over both your face and the screen covers its part of each. One over the background stays where it is. One that moves, or that runs through parts with different layouts, covers the same things in all of them, also after Use for the Whole Take.
+- When what it covers isn't shown, the mask waits, and covers it again when it shows. If one mask could have covered two things, both are covered. The panel says so.
+- A mask on something that got bigger gets stronger too, so words can't be read through it.
+- Takes you don't change look exactly as before. An older OpenCam shows these masks in their old places, so check them there before you export.
+- Changing the frame's shape or flipping the picture still doesn't move masks on a layout. OpenCam tells you to check them, as before.
+
 ## 1.99.23 (2026-12-23)
 
 - Place your face and the screen after recording (ARI-1005). In the editor, click either one on the picture, drag it, or drag a corner. It snaps to the edges, the middle and the margins with a guide line, and Command turns that off. Works for every take with a screen, old ones too.

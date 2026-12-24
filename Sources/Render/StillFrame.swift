@@ -9,8 +9,8 @@ package final class StillFrame: @unchecked Sendable {
 
     package init(_ image: CGImage) { picture = CIImage(cgImage: image) }
 
-    package func drawn(_ blurs: [Blur], at t: Double) -> CGImage? {
-        context.createCGImage(Blur.draw(blurs, at: t, on: picture, size: picture.extent.size), from: picture.extent)
+    package func drawn(_ masks: [(blur: Blur, parts: [MaskPart]?)], at t: Double) -> CGImage? {
+        context.createCGImage(Blur.draw(masks, at: t, on: picture, size: picture.extent.size), from: picture.extent)
     }
 
     /// `area`, fractions of a picture from the top left, in whole pixels of a picture `width` by `height`, never outside it.

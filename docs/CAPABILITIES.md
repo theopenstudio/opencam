@@ -266,7 +266,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Tell Claude where each take's video and exports folder are | `list_takes` | Tested |
 | An export of any kind moves and goes to the Trash with its take | Take menu, Move to Project or Move to Trash | Which files go with the take tested |
 | Export names end with the take's title | Export | Tested |
-| Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Masking | Export tested with generated video, drawing on the picture built |
+| Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Masking | Export tested with generated video, drawing on the picture built. Staying on what it covers when a layout changes tested in the editor picture and exports, with made-up takes |
 | Drag a blur and see it change in the picture | Drag it, or a dot | Tested with generated video |
 | Duplicate or delete a blur | Right-click it | Duplicating tested, menu built |
 | Show which edges can be dragged, and the time while dragging | Mouse over a cut's edge or a blur | Built |
@@ -644,6 +644,7 @@ It is hidden in the videos you export. Your recording is never changed.
 - **When it shows**: It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that.
 - **How it looks**: Click the mask, or choose Masking Settings under Masking. At the right you can set how strong it is, how soft its edge is, or squares instead.
 - **It moves**: Turn it on, go to another moment, and drag the mask to where the thing is now. The mask glides between the two.
+- **Stays on what it hides**: Move, resize or crop your face or the screen, or pick another layout, and the mask goes along. If what it hides isn't shown, it waits and covers it again later. A mask over both hides its part of each. Drag one and only that one changes, in that part of the take. After changing the frame's shape or flipping the picture, check your masks.
 - **Duplicate a mask**: Right-click the mask, on the picture or on its purple bar, and choose Duplicate.
 - **Change several masks**: Under Masking, hold Cmd and click the ones you want. How strong they are, the soft edge and squares change for all of them.
 - **Remove masking** (`Delete`): Removes the mask you clicked. Or right-click it and choose Delete.
@@ -895,6 +896,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.25**: Masks stay on what they hide when you move, resize or crop your face or the screen, or pick another layout.
 - **Version 1.99.23**: Move, resize and crop your face and the screen after recording. Open a take and click either one on the picture. Pick another layout under the video, for one part or the whole take.
 - **Version 1.99.21**: Save the camera, the screen, the mic and the transcript of any take as separate files. Right-click the take, or click Export, and choose Separate Tracks.
 - **Version 1.99.20**: Press F and the live picture fills your display, also while you record. Move the mouse to see the buttons, and press F or Esc to leave.

@@ -9,7 +9,7 @@ final class LiveBlur: ObservableObject {
     private var key: (Timeline, Double, CGRect)?
     private var still: StillFrame?
     private var loading: Task<Void, Never>?
-    private var wanted: ([Blur], Double)?
+    private var wanted: ([(blur: Blur, parts: [MaskPart]?)], Double)?
     private var drawing = false
     private var showing = false
 
@@ -31,9 +31,9 @@ final class LiveBlur: ObservableObject {
         }
     }
 
-    func show(_ blurs: [Blur], at t: Double) {
+    func show(_ masks: [(blur: Blur, parts: [MaskPart]?)], at t: Double) {
         showing = true
-        wanted = (blurs, t)
+        wanted = (masks, t)
         draw()
     }
 
@@ -45,11 +45,11 @@ final class LiveBlur: ObservableObject {
 
     /// Always the newest. Ones the Mac had no time for are skipped.
     private func draw() {
-        guard !drawing, let still, let (blurs, t) = wanted else { return }
+        guard !drawing, let still, let (masks, t) = wanted else { return }
         wanted = nil
         drawing = true
         Task.detached(priority: .userInteractive) {
-            let new = still.drawn(blurs, at: t)
+            let new = still.drawn(masks, at: t)
             await MainActor.run { [weak self] in
                 guard let self else { return }
                 self.drawing = false

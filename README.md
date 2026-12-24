@@ -76,7 +76,7 @@ Your recording is never changed. Every cut can come back.
 - **Color.** Pick a look and see it on your own picture, or make one from a photo you like.
 - **Sound.** Pick a sound and your voice is even and clear. Or match a recording of a voice you like.
 - **Frame expansion.** Film in a corner and look like you're in a big office. AI extends the view from your camera, using your position and size to judge what fits. The room picture guides the style, so the laptop can be closed or left out and the mic can stay partly out of shot. It needs a KIE key, and a room costs about 25 to 50 cents.
-- **Masking.** Hide a face, a name or a screen. It can follow what it hides.
+- **Masking.** Hide a face, a name or a screen. It can follow what it hides, and it stays on it when you change the layout.
 
 ### Hand it off
 
