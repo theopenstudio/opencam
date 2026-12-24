@@ -78,7 +78,7 @@ package struct SceneLayout: Codable, Equatable {
     package var panX: Double?, panY: Double?
     /// How the cards share the picture. nil: what `mode` says. New in 1.99.19. `mode` then says what an older version shows, and what this one shows when it doesn't know the word. Never there together with `stack`.
     package var arrangement: Arrangement?
-    /// What is in the arrangement, in order. New in 1.99.19. Since 1.99.22 also there without an arrangement, when something in one of the three modes was moved by hand.
+    /// What is in the arrangement, in order. New in 1.99.19. Since 1.99.23 also there without an arrangement, when something in one of the three modes was moved by hand.
     package var cards: [Card]?
     /// Which end the shared screen is at, where a layout has it at one. nil: the layout's own way. New in 1.99.19.
     package var screenSide: ScreenSide?
@@ -220,7 +220,7 @@ package struct SceneLayout: Codable, Equatable {
 package struct SceneFile: Codable, Equatable {
     package struct Change: Codable, Equatable {
         package var at: Double, scene: SceneLayout
-        /// A person split the stretch here, so it isn't one with the same layout before it. New in 1.99.22.
+        /// A person split the stretch here, so it isn't one with the same layout before it. New in 1.99.23.
         package var starts: Bool?
 
         package init(at: Double, scene: SceneLayout, starts: Bool? = nil) {

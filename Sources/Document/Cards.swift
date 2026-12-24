@@ -52,7 +52,7 @@ package struct Card: Codable, Equatable {
     package var hidden: Bool?
     /// Where the face is in its own picture, as fractions from the top left. What is cut off a picture never goes through it. nil: not known, so it's cut from the middle.
     package var face: CGRect?
-    /// Where a person put it: its center and width, as fractions of the frame from the top left. It keeps the shape the layout gives it. nil: the layout's own place. New in 1.99.22, like the two after it.
+    /// Where a person put it: its center and width, as fractions of the frame from the top left. It keeps the shape the layout gives it. nil: the layout's own place. New in 1.99.23, like the two after it.
     package var box: SceneLayout.Box?
     /// The part of its picture a person chose to show in its box. nil: the layout's own part.
     package var crop: Crop?

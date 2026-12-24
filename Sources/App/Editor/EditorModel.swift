@@ -209,6 +209,7 @@ final class EditorModel: ObservableObject {
     /// The versions of this take the person saved.
     @Published var versions = FilmVersions()
     private var dragStart: Timeline?
+    private var onPicture = false
     private var canSave = true
     private var more: [Edit.More] = []
     private var firstSeek: Double?
@@ -448,8 +449,10 @@ final class EditorModel: ObservableObject {
     func relayout(_ t: inout Timeline, _ name: String, _ body: (inout SceneFile) -> Void) {
         guard let s = screens.first(where: { $0.media.movie.lastPathComponent == name }) else { return }
         var file = s.media.layouts(t)
+        let was = file
         body(&file)
         t.scenes = (t.scenes ?? [:]).merging([name: file.changes]) { $1 }
+        t.tieMasks(name, to: was, from: s.offset, to: s.offset + s.length)
     }
 
     func tallestPeak(of fill: Timeline.Fill) -> Float {
@@ -2056,7 +2059,13 @@ final class EditorModel: ObservableObject {
     func duplicateBlur(_ id: UUID) {
         pause()
         var new: UUID?
-        change("Duplicate Masking") { new = $0.duplicateBlur(id) }
+        change("Duplicate Masking") { t in
+            // The copy is for moving by hand, so it is made from what is seen here.
+            var one = t
+            ownMask(id, in: &one)
+            new = one.duplicateBlur(id)
+            if let copy = new.flatMap({ one.blur($0) }) { t.blurs = t.hidden + [copy] }
+        }
         if let new { selection = .blur(new) }
     }
 
@@ -2074,7 +2083,7 @@ final class EditorModel: ObservableObject {
     private func showLive(with more: [Blur] = []) {
         guard !original, frameSize != .zero else { return }
         prepareLive()
-        live.show(timeline.hidden + more, at: head.recorded)
+        live.show(masksNow + more.map { ($0, nil) }, at: head.recorded)
     }
 
     /// Once the video shows the same thing.
@@ -2419,6 +2428,20 @@ final class EditorModel: ObservableObject {
         guard before != timeline else { return live.hide() }
         commit(name, from: before, to: timeline)
         hideLive()
+    }
+
+    /// A mask changed on the picture. The rows below stay as they were until it ends: one more would make the picture smaller under the mouse.
+    func dragMask(_ body: (inout Timeline) -> Void) {
+        onPicture = true
+        drag(body)
+    }
+    var maskRows: [(blur: Blur, row: Int)] { (onPicture ? dragStart ?? timeline : timeline).blurRows }
+
+    func endMaskDrag() {
+        onPicture = false
+        let divided = dragStart.map { $0.hidden.count < timeline.hidden.count } ?? false
+        endDrag("Move Masking")
+        if divided { tell("Only this mask changed, in this part. Everything else stays covered.") }
     }
 
     var mostZoom: Double { max(1, span / 2) }

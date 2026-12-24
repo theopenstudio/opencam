@@ -64,6 +64,10 @@ package struct Blur: Codable, Equatable, Identifiable {
     /// Moving it at another time adds a place, instead of changing the only one.
     package var moves = false
     package var keys: [Key]
+    /// What it was drawn over, once a layout there was changed. nil: it stays where it is on the picture. New in 1.99.25.
+    package var follows: Follow?
+    /// How many times stronger it is, because what it covers was made bigger. nil: 1. New in 1.99.25.
+    package var grown: Double?
 
     package init(_ shape: Shape, box: Box, points: [Point] = [], from start: Double, to end: Double) {
         self.shape = shape
@@ -120,6 +124,8 @@ package struct Blur: Codable, Equatable, Identifiable {
         start += by
         end += by
         for i in keys.indices { keys[i].at += by }
+        follows?.start += by
+        follows?.end += by
     }
 
     package mutating func moveEnd(start atStart: Bool, to t: Double, in length: Double) {
@@ -127,8 +133,9 @@ package struct Blur: Codable, Equatable, Identifiable {
     }
 
     /// In a frame of this size, from the top left.
-    package func path(at t: Double, in frame: CGSize) -> CGPath {
-        let b = box(at: t)
+    package func path(at t: Double, in frame: CGSize) -> CGPath { path(box(at: t), in: frame) }
+
+    func path(_ b: Box, in frame: CGSize) -> CGPath {
         let r = CGRect(x: b.x * frame.width, y: b.y * frame.height, width: b.width * frame.width, height: b.height * frame.height)
         switch shape {
         case .drawn where points.count > 2:

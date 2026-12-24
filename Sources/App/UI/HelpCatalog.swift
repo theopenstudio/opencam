@@ -238,6 +238,7 @@ enum HelpCatalog {
             .init(name: "When it shows", text: "It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that."),
             .init(name: "How it looks", text: "Click the mask, or choose Masking Settings under Masking. At the right you can set how strong it is, how soft its edge is, or squares instead."),
             .init(name: "It moves", text: "Turn it on, go to another moment, and drag the mask to where the thing is now. The mask glides between the two."),
+            .init(name: "Stays on what it hides", text: "Move, resize or crop your face or the screen, or pick another layout, and the mask goes along. If what it hides isn't shown, it waits and covers it again later. A mask over both hides its part of each. Drag one and only that one changes, in that part of the take. After changing the frame's shape or flipping the picture, check your masks."),
             .init(name: "Duplicate a mask", text: "Right-click the mask, on the picture or on its purple bar, and choose Duplicate."),
             .init(name: "Change several masks", text: "Under Masking, hold Cmd and click the ones you want. How strong they are, the soft edge and squares change for all of them."),
             .init(name: "Remove masking", keys: ["Delete"], text: "Removes the mask you clicked. Or right-click it and choose Delete."),
@@ -427,6 +428,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.99.25", text: "Masks stay on what they hide when you move, resize or crop your face or the screen, or pick another layout.", go: "Stays on what it hides"),
             .init(name: "Version 1.99.23", text: "Move, resize and crop your face and the screen after recording. Open a take and click either one on the picture. Pick another layout under the video, for one part or the whole take.", go: "Move your face and the screen"),
             .init(name: "Version 1.99.21", text: "Save the camera, the screen, the mic and the transcript of any take as separate files. Right-click the take, or click Export, and choose Separate Tracks.", go: "Separate tracks"),
             .init(name: "Version 1.99.20", text: "Press F and the live picture fills your display, also while you record. Move the mouse to see the buttons, and press F or Esc to leave.", go: "Full screen"),
