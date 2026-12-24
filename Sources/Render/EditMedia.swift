@@ -171,6 +171,20 @@ package struct EditMedia {
         return file
     }
 
+    /// Every layout a mask was drawn over, in the take's time. The layouts as they are, for a recording where nothing changed since.
+    package func layouts(_ t: Timeline, before mask: Blur) -> [SceneFile.Change] {
+        var out: [SceneFile.Change] = [], start = 0.0
+        for part in files(in: .init(start: 0, end: length)) {
+            let all = part.media.map { m in mask.follows?.layouts[m.movie.lastPathComponent] ?? m.layouts(t).changes } ?? []
+            for (i, c) in all.enumerated() where i == 0 || c.at < part.range.length {
+                let at = start + (i == 0 ? 0 : c.at)
+                if out.last?.scene != c.scene { out.append(.init(at: at, scene: c.scene)) }
+            }
+            start += part.range.length
+        }
+        return out
+    }
+
     package func frame(_ t: Timeline) -> FrameShape { t.frame ?? scenes?.frame ?? .native }
 
     /// A stretch that one camera filmed.
@@ -209,7 +223,8 @@ package struct EditMedia {
 
     /// The edited take, ready to play or export. `pieces` says what is in it.
     /// `live`: the editor's playback, which changes the voice as it plays (see `LiveVoice`). Never for an export.
-    package func build(_ t: Timeline, pieces: [Timeline.Piece], picture: Bool, voice wantsVoice: Bool, live: LiveVoice? = nil) throws -> Built {
+    /// `size`: for an export of another size than the camera's. Everything is laid out and drawn at that size, from the files themselves.
+    package func build(_ t: Timeline, pieces: [Timeline.Piece], picture: Bool, voice wantsVoice: Bool, live: LiveVoice? = nil, size: ExportSize = .camera) throws -> Built {
         let out = AVMutableComposition()
         let videoOut = picture && video != nil ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         let voiceOut = wantsVoice && (voice != nil || pieces.contains { $0.fill.flatMap { fills[$0.file] }.map { $0.isFootage && $0.hasVoice } ?? false }) ? out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
@@ -221,6 +236,8 @@ package struct EditMedia {
         let hasScreen = everything.contains(where: \.hasScreen)
         let screenOut = videoOut != nil && hasScreen ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         var scenes: [SceneFile.Change] = []
+        let following = t.hidden.filter { $0.follows != nil }
+        var before = Dictionary(following.map { ($0.id, MasksBefore(take: layouts(t, before: $0))) }) { $1 }
         var colors: [(at: Double, grade: Grade?)] = []
         var stretched: [ShapeRun] = []
         var voiceMap: [LiveVoice.Segment] = [], wavs: [URL] = []
@@ -273,8 +290,14 @@ package struct EditMedia {
                         try screenOut.insertTimeRange(part, of: screen.track, at: at + (part.start - range.start))
                     }
                 }
-                scenes.append(.init(at: total, scene: plan.scene(at: r.start)))
-                for c in plan.changes where c.at > r.start && c.at < r.end { scenes.append(.init(at: total + c.at - r.start, scene: c.scene)) }
+                func changes(_ plan: SceneFile) -> [SceneFile.Change] {
+                    [.init(at: total, scene: plan.scene(at: r.start))] + plan.changes.filter { $0.at > r.start && $0.at < r.end }.map { .init(at: total + $0.at - r.start, scene: $0.scene) }
+                }
+                scenes += changes(plan)
+                for b in following {
+                    let was = from.flatMap { b.follows?.layouts[$0.movie.lastPathComponent] }
+                    before[b.id]?.edited += changes(was.map { SceneFile(changes: $0) } ?? plan)
+                }
                 total += r.length
             }
         }
@@ -283,19 +306,20 @@ package struct EditMedia {
         let room = room(t)
         stretched = stretched.filter { r in r.fixes.contains { $0.ratio != nil } }
         let zoomed = scenes.contains { $0.scene.isZoomed }, arranged = scenes.contains { $0.scene.arrangement != nil || $0.scene.isPlaced }
-        let laid = videoOut == nil ? LaidLayers() : try layLayers(t, pieces: pieces, in: out, size: frameSize(t))
-        if let videoOut, !laid.draws.isEmpty || hasScreen || zoomed || arranged || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil {
+        let whole = videoSize(t, size), resized = whole != frameSize(t)
+        let laid = videoOut == nil ? LaidLayers() : try layLayers(t, pieces: pieces, in: out, size: whole)
+        if let videoOut, !laid.draws.isEmpty || hasScreen || zoomed || arranged || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil || resized {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
-            v.renderSize = frameSize(t)
+            v.renderSize = whole
             v.frameDuration = CMTime(value: 1, timescale: CMTimeScale(min(max(base.fps.rounded(), 24), 60)))
             let end = max(out.duration, Self.time(total))
             func instruction(_ range: CMTimeRange, passthrough: Bool = false, layers: [LayerDraw] = []) -> SceneInstruction {
-                SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, pieces: pieces,
-                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers, flipped: t.flipped == true)
+                SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, before: before, pieces: pieces,
+                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers, flipped: t.flipped == true, chosen: size != .camera)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
-            let plain = !hasScreen && !zoomed && !arranged && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity
+            let plain = !hasScreen && !zoomed && !arranged && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity && !resized
             if plain, !stretched.isEmpty || !laid.draws.isEmpty {
                 var parts = laid.draws.map { CMTimeRange(start: Self.time($0.start), end: Self.time($0.end)) }
                 for run in stretched {
@@ -441,11 +465,12 @@ package enum ExportKind: CaseIterable {
         return folder.appendingPathComponent("\(take)_edit_v\(n)\(words).\(suffix)")
     }
 
-    package func session(_ media: EditMedia, _ t: Timeline) throws -> AVAssetExportSession {
+    /// The presets give a bigger picture more bits by themselves. `size` does nothing to voice only.
+    package func session(_ media: EditMedia, _ t: Timeline, size: ExportSize = .camera) throws -> AVAssetExportSession {
         let pieces = media.pieces(t)
         if let first = media.footageProblems(t).first { throw first }
         if self != .voice, t.pictureOn, let first = media.layerProblems(t).first { throw first }
-        let built = try media.build(t, pieces: pieces, picture: self != .voice && t.pictureOn, voice: self == .voice || t.voiceOn)
+        let built = try media.build(t, pieces: pieces, picture: self != .voice && t.pictureOn, voice: self == .voice || t.voiceOn, size: size)
         guard !pieces.isEmpty, !built.asset.tracks.isEmpty, let session = AVAssetExportSession(asset: built.asset, presetName: preset) else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "There is nothing left to export."])
         }

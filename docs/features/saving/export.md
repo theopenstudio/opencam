@@ -6,6 +6,12 @@ Get the video out.
 
 - What you see in the editor is what is exported.
 - An export never replaces an earlier one.
+- Size: Same as camera (the default), 1080p or 4K. The frame keeps its shape: 1080p fits in 1920 x 1080 and 4K in 3840 x 2160, lying or standing, so a square is 1080 x 1080 or 2160 x 2160. The menu shows the real pixels of this take.
+- A chosen size is drawn from the original recordings, never made larger from a smaller picture. Everything on the picture is placed by its share of the frame, so it looks the same at every size. Same as camera is made exactly as it was before there was a choice.
+- One plain line says when a size keeps more detail, and only when something shown in the take has it. Otherwise it says a bigger size only makes a bigger file. A screen that is hidden doesn't count.
+- With a frame expansion the video is 3840 x 2160 already. There, 4K draws your picture inside it from the recordings at the size it shows, where Same as camera draws it at the camera's size first.
+- The size is one setting of the app, like the other export settings, and goes for every finished video: Export, Save To, Everyone together in Separate Tracks, and Copy Finished Video for Claude. The raw package, the separate tracks, and what goes to Footage are as recorded.
+- The encoder picks the bitrate for the size, as before. If the disk fills up, it says so and leaves nothing half made.
 - A raw package has everything that was recorded, with the cuts, for an editor. Its videos are the camera files as they are: whole, uncut, no color. Its edit files for Final Cut Pro, DaVinci Resolve and Premiere Pro scale the camera to fill the take's frame, as the app does. Zooms are not in them.
 - A raw package never looks like a finished video: not in the Export menu, not in what the app says when it is done (Raw files saved, never Exported), and not in its README.
 - Separate Tracks lists what any take is made of: Everyone together, Camera, Camera 2, Screen, Microphone or Sound, Transcript. Only what exists is listed. A file that is missing, damaged or still being recorded says so, and has no Save.
@@ -28,11 +34,12 @@ Get the video out.
 
 1. Click Export.
 2. For a video to post, choose Video for posting. For just the voice, choose Voice only.
-3. For editing software, choose Raw Package. It is the camera files, not cropped to your frame and with no color, so don't post those.
-4. For Claude to add graphics, b-roll and captions, open the Overlays tab, or choose Make Overlays under Export, check what Claude will get, and click Start. To work with Claude yourself, choose Copy Finished Video for Claude and paste what it copies.
-5. To see what was exported, including a reel Claude made, right-click the take, or click its three dots, and open Exports. Click one to play it. Copy Caption is right under it.
-6. To save the finished video somewhere, open Save To in the same menu and pick a folder, or Other Folder... to add one.
-7. To get the camera, the screen or the mic on its own, choose Separate Tracks in the same menu, or under Export in the editor. Click Save on a track, or Save All, and pick a folder.
+3. To pick how big it is, open Size in the same menu first: Same as camera, 1080p or 4K. Choose 4K if you shared a screen with small text. It is remembered for next time.
+4. For editing software, choose Raw Package. It is the camera files, not cropped to your frame and with no color, so don't post those.
+5. For Claude to add graphics, b-roll and captions, open the Overlays tab, or choose Make Overlays under Export, check what Claude will get, and click Start. To work with Claude yourself, choose Copy Finished Video for Claude and paste what it copies.
+6. To see what was exported, including a reel Claude made, right-click the take, or click its three dots, and open Exports. Click one to play it. Copy Caption is right under it.
+7. To save the finished video somewhere, open Save To in the same menu and pick a folder, or Other Folder... to add one.
+8. To get the camera, the screen or the mic on its own, choose Separate Tracks in the same menu, or under Export in the editor. Click Save on a track, or Save All, and pick a folder.
 
 Click the x on the Save to progress or result notification to hide it. Saving continues when its notice is dismissed.
 
@@ -40,6 +47,7 @@ Click the x on the Save to progress or result notification to hide it. Saving co
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-23 | The video was always the camera's size, so with a 1080p camera and a sharper screen the screen's text came out softer than it was recorded. | Size under Export, drawn from the recordings. The default stays, so nobody's exports change. It is a menu row, not a window, and it only recommends a size when the take has the detail for it. |
 | 2026-12-17 | Save to progress could not be dismissed. | Progress and results use the shared notification banner. |
 | 2026-12-06 | An editor needs the whole recording, not the cut one. | Raw package. |
 | 2026-12-07 | A raw package left out nearly a whole talk. A 5 second Record over had replaced 68 seconds, and nothing said so. | Record over replaces only what is recorded, and the export asks before leaving out most of a take. |
@@ -55,4 +63,4 @@ Click the x on the Save to progress or result notification to hide it. Saving co
 
 ## Code
 
-`TakeTracks` (what a take is made of), `TrackSaver`, `TrackSaving` and `TracksSheet`, `Exports` (reads the folder), `ExportsMenu`, `SaveLocations` and `SaveToMenu`, `ExportJob`, `TakeActions`, `FinishedPackage`, `ExportName`, `Timeline.leftOut`, `EditMedia.build`, and the `Interop` target.
+`TakeTracks` (what a take is made of), `TrackSaver`, `TrackSaving` and `TracksSheet`, `Exports` (reads the folder), `ExportsMenu`, `SaveLocations` and `SaveToMenu`, `ExportSize` and `SizeGain` (the sizes, and what they are worth), `ExportSizeMenu`, `ExportJob`, `TakeActions`, `FinishedPackage`, `ExportName`, `Timeline.leftOut`, `EditMedia.build`, and the `Interop` target.

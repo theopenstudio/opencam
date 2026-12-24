@@ -34,6 +34,8 @@ struct BlurLayer: View {
     /// The blur the mouse is over, and whether it is on one of its dots.
     @State private var over: UUID?
     @State private var onDot = false
+    /// Which of the things it covers is being dragged.
+    @State private var dragged: CardSource??
 
     /// The dots, from the top left.
     private static let grips: [(Double, Double)] = [(0, 0), (0.5, 0), (1, 0), (0, 0.5), (1, 0.5), (0, 1), (0.5, 1), (1, 1)]
@@ -48,7 +50,7 @@ struct BlurLayer: View {
                         drawing(tool, v)
                     } else if !edit.playing {
                         ForEach(edit.timeline.hidden.filter { $0.covers(head.recorded) }) { shape($0, v) }
-                        if let id = over, let b = edit.timeline.blur(id), b.covers(head.recorded) { hint(b.box(at: head.recorded), v) }
+                        if let id = over, let b = edit.timeline.blur(id), b.covers(head.recorded), let box = edit.maskParts(b).map({ $0.first?.box }) ?? b.box(at: head.recorded) { hint(box, v) }
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -137,19 +139,22 @@ struct BlurLayer: View {
 
     // MARK: One that is there
 
+    /// Each thing a mask covers has its outline, where that is now. What is changed by hand gets a mask of its own.
     private func shape(_ blur: Blur, _ v: CGRect) -> some View {
-        let t = head.recorded, on = edit.selection == .blur(blur.id)
-        let outline = Path(blur.path(at: t, in: v.size)).offsetBy(dx: v.minX, dy: v.minY)
-        let b = blur.box(at: t)
+        let t = head.recorded, on = edit.selection == .blur(blur.id), parts = edit.maskParts(blur)
+        let outline = outline(blur, parts, v)
+        // With more than one, the first drag says which.
+        let b: Blur.Box? = if let parts { parts.count == 1 ? parts[0].box : nil } else { blur.box(at: t) }
+        let source = parts?.first?.source, reach = on ? b.map { handles(blur, $0, v) } ?? Path() : Path()
         return ZStack(alignment: .topLeading) {
             outline.fill(.white.opacity(0.001))
             outline.stroke(.white.opacity(on ? 1 : 0.6), style: StrokeStyle(lineWidth: on ? 2 : 1, dash: on ? [] : [5, 4])).shadow(radius: 2).allowsHitTesting(false)
-            if on {
+            if on, let b {
                 if blur.shape == .drawn {
                     ForEach(blur.points.indices, id: \.self) { i in
                         handle(spot(.init(x: b.x + blur.points[i].x * b.width, y: b.y + blur.points[i].y * b.height), v), .move) { to in
                             let p = place(to, v)
-                            edit.drag { $0.changeBlur(blur.id) { if i < $0.points.count { $0.points[i] = .init(x: (p.x - b.x) / b.width, y: (p.y - b.y) / b.height) } } }
+                            change(blur.id, source) { if i < $0.points.count { $0.points[i] = .init(x: (p.x - b.x) / b.width, y: (p.y - b.y) / b.height) } }
                         }
                     }
                 } else {
@@ -159,25 +164,42 @@ struct BlurLayer: View {
                             let p = place(to, v), x2 = b.x + b.width, y2 = b.y + b.height
                             let x = gx == 0 ? min(p.x, x2 - 0.01) : b.x, y = gy == 0 ? min(p.y, y2 - 0.01) : b.y
                             let new = Blur.Box(x: x, y: y, width: gx == 1 ? max(p.x - x, 0.01) : x2 - x, height: gy == 1 ? max(p.y - y, 0.01) : y2 - y)
-                            edit.drag { $0.changeBlur(blur.id) { $0.place(new, at: t) } }
+                            change(blur.id, source) { $0.place(new, at: t) }
                         }
                     }
                 }
             }
         }
-        .contentShape(outline.union(on ? handles(blur, b, v) : Path()))
+        .contentShape(outline.union(reach))
         .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("blur"))
             .onChanged { g in
                 edit.selection = .blur(blur.id)
                 guard hypot(g.translation.width, g.translation.height) >= 2 else { return }
-                edit.drag { $0.changeBlur(blur.id) { $0.place($0.box(at: t).moved(g.translation.width / v.width, g.translation.height / v.height), at: t) } }
+                if dragged == nil {
+                    let p = CGPoint(x: (g.startLocation.x - v.minX) / v.width, y: (g.startLocation.y - v.minY) / v.height)
+                    dragged = .some((parts?.last { $0.path.contains(p) } ?? parts?.first)?.source)
+                }
+                change(blur.id, dragged ?? nil) { $0.place($0.box(at: t).moved(g.translation.width / v.width, g.translation.height / v.height), at: t) }
             }
-            .onEnded { _ in edit.endDrag("Move Masking") })
+            .onEnded { _ in dragged = nil; edit.endMaskDrag() })
         .pointer(.move)
         .onHover { inside in
             if inside { over = blur.id; edit.prepareLive() } else if over == blur.id { over = nil }
         }
         .contextMenu { BlurMenu(edit: edit, id: blur.id) }
+    }
+
+    private func outline(_ blur: Blur, _ parts: [MaskPart]?, _ v: CGRect) -> Path {
+        guard let parts else { return Path(blur.path(at: head.recorded, in: v.size)).offsetBy(dx: v.minX, dy: v.minY) }
+        let to = CGAffineTransform(scaleX: v.width, y: v.height).concatenating(CGAffineTransform(translationX: v.minX, y: v.minY))
+        return Path { p in for part in parts { p.addPath(Path(part.path).applying(to)) } }
+    }
+
+    private func change(_ id: UUID, _ source: CardSource?, _ body: (inout Blur) -> Void) {
+        edit.dragMask { t in
+            edit.ownMask(id, source, in: &t)
+            t.changeBlur(id, body)
+        }
     }
 
     /// Handles stick out of the shape, and still have to catch the mouse.
@@ -194,7 +216,7 @@ struct BlurLayer: View {
             .onHover { onDot = $0 }
             .highPriorityGesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("blur"))
                 .onChanged { move($0.location) }
-                .onEnded { _ in edit.endDrag("Move Masking") })
+                .onEnded { _ in edit.endMaskDrag() })
             .position(at)
     }
 }
@@ -227,9 +249,10 @@ struct BlurSettings: View {
             if blurs.count == 1 {
                 Toggle("It moves", isOn: Binding(get: { blur.moves }, set: { on in
                     let t = edit.head.recorded
-                    edit.changeBlur(blur.id) { $0.setMoves(on, at: t) }
+                    edit.setMaskMoves(blur.id, on, at: t)
                 }))
                 .howTo("It moves")
+                MaskNote(edit: edit, head: edit.head, blur: blur)
                 if blur.moves { MoveNote(edit: edit, head: edit.head, blur: blur) }
                 HStack {
                     Button("Start here") { edit.endBlur(blur.id, start: true) }
@@ -256,6 +279,20 @@ struct BlurSettings: View {
                 edit.endDrag("Change Masking")
             }
             .controlSize(.small)
+        }
+    }
+}
+
+/// What a mask that follows does where the playhead is, when that isn't plain to see.
+private struct MaskNote: View {
+    @ObservedObject var edit: EditorModel
+    @ObservedObject var head: Playhead
+    let blur: Blur
+
+    var body: some View {
+        if blur.covers(head.recorded), let parts = edit.maskParts(blur), parts.count != 1 {
+            Text(parts.isEmpty ? "What it covers isn't shown here. It is covered again when it shows." : "It covers more than one thing here. Drag one to change only that.")
+                .font(.system(size: 12)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

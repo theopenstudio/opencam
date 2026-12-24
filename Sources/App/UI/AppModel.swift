@@ -272,6 +272,8 @@ final class AppModel: ObservableObject {
     @Published var codec = VideoCodecChoice(rawValue: UserDefaults.standard.string(forKey: "codec") ?? "") ?? .hevc {
         didSet { UserDefaults.standard.set(codec.rawValue, forKey: "codec") }
     }
+    /// How big finished videos are, for every way to make one.
+    @Published var exportSize = ExportSize.saved(.standard) { didSet { exportSize.save(.standard) } }
 
     /// The next recording goes into an earlier take.
     struct Over: Equatable {
@@ -1696,7 +1698,7 @@ final class AppModel: ObservableObject {
         guard let media = edit.takeOriginals() else { return }
         edit.pause()
         edit.endGeneral()
-        do { export = ExportJob(try kind.session(media, edit.timeline), name: edit.take.name) } catch {
+        do { export = ExportJob(try kind.session(media, edit.timeline, size: exportSize), name: edit.take.name) } catch {
             problem = error.localizedDescription
         }
         export?.hold(media.voiceFiles) { [weak edit] in edit?.pruneSounds() }

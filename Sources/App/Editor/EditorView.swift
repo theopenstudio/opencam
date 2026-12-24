@@ -265,6 +265,7 @@ private struct ExportMenu: View {
         Menu {
             Section("Final video, with your cuts") {
                 ForEach(ExportKind.allCases, id: \.self) { kind in Button(kind.label) { model.startExport(kind) }.help("Your edit, as one file. It never replaces an earlier one.") }
+                if let gain = edit.sizeGain { ExportSizeMenu(size: $model.exportSize, gain: gain) }
             }
             Section("Each part on its own, as recorded") {
                 Button("Separate Tracks...") { model.showTracks(edit.take) }.help(HelpCatalog.tip("Separate tracks"))
@@ -289,6 +290,28 @@ private struct ExportMenu: View {
         .opacity(!edit.ready || model.exporting ? 0.45 : 1)
         .focusable(false)
         .howTo("Export")
+    }
+}
+
+/// How big the finished video is, with the real pixels, and what a bigger one is good for in this take.
+struct ExportSizeMenu: View {
+    @Binding var size: ExportSize
+    let gain: SizeGain
+
+    static func words(_ size: ExportSize, _ frame: CGSize) -> String {
+        let s = size.size(of: frame)
+        return "\(size.label), \(Int(s.width.rounded())) x \(Int(s.height.rounded()))"
+    }
+
+    var body: some View {
+        Menu("Size: \(Self.words(size, gain.frame))") {
+            Picker("Size", selection: $size) { ForEach(ExportSize.allCases) { Text(Self.words($0, gain.frame)).tag($0) } }
+                .pickerStyle(.inline).labelsHidden()
+            if let line = gain.line { Section { Text(line) } }
+        }
+        .help(HelpCatalog.tip("Size of the video"))
+        // Where it can't be missed, as long as the size that was picked shows less than there is.
+        if gain.helpsScreen, size.size(of: gain.frame).width < (gain.best ?? size).size(of: gain.frame).width || size == .camera, let line = gain.line { Text(line) }
     }
 }
 
@@ -381,11 +404,11 @@ struct EditTimeline: View {
     private var noteRows: [(note: Note, row: Int)] { Note.rows(edit.timeline.notes ?? [], length: edit.length) }
     private var noteLines: Int { (noteRows.map(\.row).max() ?? -1) + 1 }
     private var notesTop: Double {
-        let rows = (edit.timeline.blurRows.map(\.row).max() ?? -1) + 1
+        let rows = (edit.maskRows.map(\.row).max() ?? -1) + 1
         return blurTop + Double(rows) * Self.blurRow + (rows > 0 ? Self.gap : 0)
     }
     private var height: Double {
-        let rows = (edit.timeline.blurRows.map(\.row).max() ?? -1) + 1
+        let rows = (edit.maskRows.map(\.row).max() ?? -1) + 1
         return blurTop - Self.gap + (rows > 0 ? Self.gap + Double(rows) * Self.blurRow : 0)
             + (noteLines > 0 ? Self.gap + Double(noteLines) * Self.blurRow : 0) + (edit.hasScreen ? Self.gap + Self.blurRow : 0)
             + (edit.hasSecondCamera ? Self.gap + Self.blurRow : 0)
@@ -393,7 +416,7 @@ struct EditTimeline: View {
     /// Several rows of notes have one label.
     private var noteGap: Double { Double(max(0, noteLines - 1)) * Self.blurRow }
     /// Several rows of blurs have one label.
-    private var rowsGap: Double { Double(max(0, edit.timeline.blurRows.map(\.row).max() ?? 0)) * Self.blurRow }
+    private var rowsGap: Double { Double(max(0, edit.maskRows.map(\.row).max() ?? 0)) * Self.blurRow }
     private var angleTop: Double { edit.hasSecondCamera ? height - Self.blurRow : .infinity }
     private var screenTop: Double { edit.hasScreen ? angleTop.isFinite ? angleTop - Self.gap - Self.blurRow : height - Self.blurRow : .infinity }
 
@@ -658,7 +681,7 @@ struct EditTimeline: View {
     private func blur(at p: CGPoint, _ per: Double) -> Drag? {
         guard p.y >= blurTop else { return nil }
         let t = edit.recorded(at: edit.left + p.x * per), slack = 6 * per
-        guard let b = edit.timeline.blurRows.last(where: { $0.row == Int((p.y - blurTop) / Self.blurRow) && t >= $0.blur.start - slack && t <= $0.blur.end + slack })?.blur
+        guard let b = edit.maskRows.last(where: { $0.row == Int((p.y - blurTop) / Self.blurRow) && t >= $0.blur.start - slack && t <= $0.blur.end + slack })?.blur
         else { return nil }
         if abs(t - b.end) <= slack { return .blurEnd(b.id, false) }
         return abs(t - b.start) <= slack ? .blurEnd(b.id, true) : .blur(b.id)
@@ -1002,7 +1025,7 @@ struct EditTimeline: View {
                 }
             }
         }
-        for (b, row) in t.blurRows {
+        for (b, row) in edit.maskRows {
           for r in spans(b.start, b.end, blurTop + Double(row) * Self.blurRow, Self.blurRow - 2) {
             let on = edit.picked.contains(.blur(b.id)) || edit.selection == .blur(b.id)
             c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(.purple.opacity(on ? 1 : 0.7)))
@@ -1064,7 +1087,7 @@ struct EditTimeline: View {
                 c.fill(Path(roundedRect: CGRect(x: x(start ? n.start : (n.end ?? edit.length)) - 3, y: notesTop + Double(row) * Self.blurRow, width: 6, height: Self.blurRow - 2), cornerRadius: 3), with: .color(.yellow))
             }
         case let .blurEnd(id, start)?:
-            if let (b, row) = t.blurRows.first(where: { $0.blur.id == id }) {
+            if let (b, row) = edit.maskRows.first(where: { $0.blur.id == id }) {
                 c.fill(Path(roundedRect: CGRect(x: x(start ? b.start : b.end) - 3, y: blurTop + Double(row) * Self.blurRow, width: 6, height: Self.blurRow - 2), cornerRadius: 3), with: .color(.yellow))
             }
         default: break

@@ -132,9 +132,11 @@ extension EditorModel {
     func roomFrame(size: RoomSize = .medium) async -> (real: CGImage, sent: CGImage, at: Double, tall: Bool)? {
         guard let media else { return nil }
         let at = head.recorded, tall = roomTall
-        var blurs = timeline.hidden
+        // One that follows what it covers is put on your face wherever that is, also when it's hidden or behind the screen here.
+        let shape = cameraShapeAtHead, following = cameraMasks(tall ? RoomCanvas.tallCrop(camera: shape, size: size) : CGRect(origin: .zero, size: shape), of: shape), done = Set(following.map(\.blur.id))
+        var blurs = timeline.hidden.filter { !done.contains($0.id) }
         if !blursInRoom {
-            let frame = media.frameSize(timeline, room: false), shape = cameraShapeAtHead
+            let frame = media.frameSize(timeline, room: false)
             var camera = cameraPlace(in: frame, camera: shape)
             if tall {
                 // The part kept, where it lies in the shown frame.
@@ -147,7 +149,7 @@ extension EditorModel {
         guard var real = await media.cameraFrame(timeline, at: at, camera: 1, maxWidth: 3840) else { return nil }
         if tall { real = RoomCanvas.tallFrame(real, size: size) }
         let still = real
-        let sent = await Task.detached { RoomCanvas.withBlurs(still, blurs, at: at) }.value
+        let sent = await Task.detached { RoomCanvas.withBlurs(still, blurs, following: following, at: at) }.value
         return (still, sent, at, tall)
     }
 }

@@ -6,13 +6,30 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
-## 1.99.24 (2026-12-23)
+## 1.99.28 (2026-12-23)
 
 - A separate mic now comes before a camera's own mic (ARI-1004). An Osmo's own mic used to come before every mic that had not been chosen by hand, so a take could be recorded by it with a USB mic on the same Mac, and sound muffled. The order is now: the mic you chose, a separate mic on a cable, a camera's own mic, the Mac's, and Bluetooth last.
 - A message says which mic records when it is not the one you would expect. If your separate mic is not connected and a camera's, the Mac's or a Bluetooth mic records instead, it names both. If one of those records while a separate mic is connected, it has a button to use that one, and closing it keeps the mic you have.
 - The Audio line under the picture says when the mic is the camera's own. The Mic control at the top right is yellow while there is something to say about the mic, and says it when you hover.
 - The mic you chose is remembered by name too, so the same mic is found again at another plug. A separate mic that records becomes your choice by itself.
 - A mic that is plugged in or unplugged is noticed within 4 seconds, also if macOS doesn't say so. A take stays on the mic it began with.
+
+## 1.99.27 (2026-12-23)
+
+- Pick the size of the finished video (ARI-1007). Export, Size: Same as camera, 1080p or 4K, with the exact pixels next to each. The shape of your frame stays, wide, vertical or square.
+- 4K keeps the text on a shared screen sharp when the camera is 1080p. The video is drawn at that size from your recordings, never made larger afterwards. Captions, pictures, masks, frame expansions, transitions and corners look the same at every size.
+- Export says in one line when a bigger size helps, and when it only makes the file bigger.
+- Same as camera is the default, and makes the same video as before. What you pick is remembered, and goes for Save To, Everyone together in Separate Tracks, and Copy Finished Video for Claude too.
+- When the disk fills up during an export, OpenCam says so. Nothing half made is left.
+
+## 1.99.25 (2026-12-23)
+
+- Masks stay on what they cover (ARI-1006). Move, resize, crop or hide your face or the screen, or pick another layout, and a mask goes along with what is under it, in the editor and in the exported video. Before, it stayed where it was drawn, and what it hid could show. Undo takes back the move and the mask in one step.
+- A mask over both your face and the screen covers its part of each. One over the background stays where it is. One that moves, or that runs through parts with different layouts, covers the same things in all of them, also after Use for the Whole Take.
+- When what it covers isn't shown, the mask waits, and covers it again when it shows. If one mask could have covered two things, both are covered. The panel says so.
+- A mask on something that got bigger gets stronger too, so words can't be read through it.
+- Takes you don't change look exactly as before. An older OpenCam shows these masks in their old places, so check them there before you export.
+- Changing the frame's shape or flipping the picture still doesn't move masks on a layout. OpenCam tells you to check them, as before.
 
 ## 1.99.23 (2026-12-23)
 

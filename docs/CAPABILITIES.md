@@ -244,6 +244,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Find sentences said more than once, and cut them | Items panel, under Repeats | Tested |
 | Shorten or remove pauses, also where two parts meet, down to 0.2 seconds. With a transcript, a faint, short noise where nobody speaks does not end a pause. No silent scrap is left next to another cut or at the end | Items panel, under Pauses | Finding and cutting tested, finding also on six real takes, one pause at a time tested, buttons built |
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
+| Pick the size of the finished video: same as the camera, 1080p or 4K, for wide, vertical and square. Says when it keeps a shared screen sharper | Export, Size | Every size, shape and layout exported and compared with made-up takes, and default exports the same as before. The menu's words looked at as pictures, not clicked by hand |
 | Go back to recording | `R` | Built |
 | Make a transcript on the Mac | Transcript tab, needs macOS 15 and an Apple chip, or macOS 26 | Tested with one real take. Downloading the model from inside the app built |
 | Words are moved onto their sound, so a crossed-out word never still plays, and a filler cut takes the filler's sound | Transcript tab, automatic, not saved | Tested with made-up sound. Not yet on a real take |
@@ -267,7 +268,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Tell Claude where each take's video and exports folder are | `list_takes` | Tested |
 | An export of any kind moves and goes to the Trash with its take | Take menu, Move to Project or Move to Trash | Which files go with the take tested |
 | Export names end with the take's title | Export | Tested |
-| Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Masking | Export tested with generated video, drawing on the picture built |
+| Blur part of the picture: box, rounded box, oval or drawn, still or moving | `B`, or Masking | Export tested with generated video, drawing on the picture built. Staying on what it covers when a layout changes tested in the editor picture and exports, with made-up takes |
 | Drag a blur and see it change in the picture | Drag it, or a dot | Tested with generated video |
 | Duplicate or delete a blur | Right-click it | Duplicating tested, menu built |
 | Show which edges can be dragged, and the time while dragging | Mouse over a cut's edge or a blur | Built |
@@ -646,6 +647,7 @@ It is hidden in the videos you export. Your recording is never changed.
 - **When it shows**: It starts where you are and lasts 5 seconds. Drag the ends of its purple bar to change that.
 - **How it looks**: Click the mask, or choose Masking Settings under Masking. At the right you can set how strong it is, how soft its edge is, or squares instead.
 - **It moves**: Turn it on, go to another moment, and drag the mask to where the thing is now. The mask glides between the two.
+- **Stays on what it hides**: Move, resize or crop your face or the screen, or pick another layout, and the mask goes along. If what it hides isn't shown, it waits and covers it again later. A mask over both hides its part of each. Drag one and only that one changes, in that part of the take. After changing the frame's shape or flipping the picture, check your masks.
 - **Duplicate a mask**: Right-click the mask, on the picture or on its purple bar, and choose Duplicate.
 - **Change several masks**: Under Masking, hold Cmd and click the ones you want. How strong they are, the soft edge and squares change for all of them.
 - **Remove masking** (`Delete`): Removes the mask you clicked. Or right-click it and choose Delete.
@@ -871,6 +873,9 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 #### Export
 
 - **Export**: Final video saves your edit. Raw package saves the camera files as you recorded them, for editing software: not cropped to your frame, and with no color. To post a video, choose Video for posting. Both go in the project's exports folder, and their names end with the title you gave the take. For older takes, they're next to the recording.
+- **Size of the video**: Click Export, then Size. Same as camera is what you get if you change nothing. 1080p and 4K keep your frame's shape, and the menu shows the exact pixels.
+Pick 4K if you shared a screen that is sharper than your camera: the video is drawn again from your recordings, so small text stays sharp. Export says when that helps. If nothing in the take has more detail, a bigger size only makes a bigger file. 4K takes longer to export.
+OpenCam remembers what you pick, for every finished video: Save To, Separate Tracks and Copy Finished Video for Claude too. The raw package and the separate tracks stay as they were recorded.
 - **Raw package**: One folder with every video and mic recording, the transcript, and your cuts in files that Final Cut Pro, DaVinci Resolve and Premiere Pro open. Those files fill your frame, vertical or horizontal, like the app does. The videos themselves are whole and have no color, so opened on their own they look different from your edit. Zooms and blurs aren't in it. If the take has a frame expansion, it is in a room folder.
 - **Separate tracks**: Get the camera, the screen, the mic and the transcript of a take as files of their own.
 1. Right-click the take and choose Separate Tracks. In the editor, it's under Export.
@@ -897,7 +902,9 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.99.24**: A separate mic, like a USB mic, now comes before a camera's own mic, such as an Osmo's. A message tells you when the mic you chose is not connected, and which mic records your voice instead.
+- **Version 1.99.28**: A separate mic, like a USB mic, now comes before a camera's own mic, such as an Osmo's. A message tells you when the mic you chose is not connected, and which mic records your voice instead.
+- **Version 1.99.27**: Pick the size of your video under Export: same as your camera, 1080p or 4K. 4K keeps the text on a shared screen sharp, also with a 1080p camera.
+- **Version 1.99.25**: Masks stay on what they hide when you move, resize or crop your face or the screen, or pick another layout.
 - **Version 1.99.23**: Move, resize and crop your face and the screen after recording. Open a take and click either one on the picture. Pick another layout under the video, for one part or the whole take.
 - **Version 1.99.21**: Save the camera, the screen, the mic and the transcript of any take as separate files. Right-click the take, or click Export, and choose Separate Tracks.
 - **Version 1.99.20**: Press F and the live picture fills your display, also while you record. Move the mouse to see the buttons, and press F or Esc to leave.

@@ -270,7 +270,7 @@ extension AppModel {
             do {
                 let (media, t) = try await EditorModel.opened(take)
                 guard saving != nil else { return }
-                let session = try ExportKind.mp4.session(media, t)
+                let session = try ExportKind.mp4.session(media, t, size: exportSize)
                 session.outputURL = Self.free(ScriptFile.fileName(take.title), "mp4", in: now.folder)
                 let job = ExportJob(session, name: take.name)
                 job.hold(media.voiceFiles) { [weak self] in self?.edit?.pruneSounds() }
@@ -353,7 +353,7 @@ extension AppModel {
         do {
             let work = try FinishedPackage.makeWork(in: place)
             let session: AVAssetExportSession
-            do { session = try ExportKind.mp4.session(media, edit.timeline) } catch { FinishedPackage.discard(work); throw error }
+            do { session = try ExportKind.mp4.session(media, edit.timeline, size: exportSize) } catch { FinishedPackage.discard(work); throw error }
             session.outputURL = work.appendingPathComponent(ExportKind.mp4.target(for: media.movie).lastPathComponent)
             let job = ExportJob(session, name: take.name), started = Date()
             job.hold(media.voiceFiles) { [weak self] in self?.edit?.pruneSounds() }
