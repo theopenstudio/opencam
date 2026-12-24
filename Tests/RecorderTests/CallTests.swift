@@ -163,6 +163,7 @@ final class CallTests: XCTestCase {
             .record(take: "REC_1", part: 2), .stop(take: "REC_1", part: 2), .ack(guest: "guest-a", key: "REC_1/2/0/7"),
             .mute(mic: true, camera: nil), .volume(3), .volume(.nan), .fit(.cover), .end, .leave,
             .screen(.init(url: "/screen.jpg", width: 1920, height: 1080, fps: 24)), .screen(nil), .picture, .remove(guest: "guest-a"),
+            .devices(camera: .init(label: "Desk", width: 3840, height: 2160, fps: 30), mic: .init(label: "Desk mic")), .devices(camera: nil, mic: nil),
         ]
         for m in all {
             XCTAssertTrue(JSONSerialization.isValidJSONObject(m.message), "\(m)")
@@ -219,6 +220,32 @@ final class CallTests: XCTestCase {
         call.open(page)
         page.onMessage?(.ready(version: ToApp.version))
         return (call, page, { asked.paths })
+    }
+
+    /// Invite first, then choose a camera: the guest has to see it.
+    @MainActor func testTheCallFollowsTheCameraAndMic() throws {
+        let call = CallModel(), page = try quietPage()
+        call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: "https://guests.example.com") }
+        call.secret = { "hush" }
+        call.ask = { _ in }
+        var camera: FromApp.Camera?
+        call.devices = { (camera, .init(label: "Desk mic"), "Ariel") }
+        call.devicesChanged()
+        XCTAssertNil(call.told, "no call yet")
+        call.open(page)
+        page.onMessage?(.ready(version: ToApp.version))
+        XCTAssertNotNil(call.told)
+        XCTAssertNil(call.told?.camera)
+        camera = .init(label: "Desk", width: 3840, height: 2160, fps: 30)
+        call.devicesChanged()
+        XCTAssertEqual(call.told?.camera, camera)
+        camera = nil
+        call.devicesChanged()
+        XCTAssertNil(call.told?.camera, "off here is off there")
+        XCTAssertEqual(call.told?.mic?.label, "Desk mic")
+        XCTAssertTrue(call.isLive)
+        call.end()
+        XCTAssertFalse(call.isLive, "the camera may rest again")
     }
 
     @MainActor func testEndingWaitsForTheRestAndClosesTheRoom() async throws {

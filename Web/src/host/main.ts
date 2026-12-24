@@ -94,6 +94,9 @@ const page = {
   screen: null as ScreenFeed | null,
   /** Guests who were taken out. Their link still opens, so they stay out by name. */
   removed: new Set<string>(),
+  /** The camera and mic OpenCam asked for last, and the ones that go out. */
+  wants: { camera: { kind: 'none' } as CameraSource, mic: null as MicSource | null },
+  sends: { camera: '', mic: '' },
   cameraMuted: false,
   micMuted: false,
   volume: 1,
@@ -119,6 +122,9 @@ listen(async (message: FromApp) => {
       return ack(message.guest, message.key);
     case 'mute':
       return mute(message.mic, message.camera);
+    case 'devices':
+      page.wants = { camera: message.camera, mic: message.mic };
+      return own();
     case 'volume':
       page.volume = Math.min(Math.max(Number(message.value) || 0, 0), 1);
       for (const audio of document.querySelectorAll('audio')) audio.volume = page.volume;
@@ -148,6 +154,7 @@ async function connect(url: string, token: string, camera: CameraSource, mic: Mi
   page.ended = false;
   page.removed.clear();
   page.why = '';
+  page.wants = { camera, mic };
   if (fit) setFit(fit);
   const room = new Room({
     // The host wants each guest at their best, whatever size the card is: the spare copy is made from it.
@@ -180,19 +187,7 @@ async function connect(url: string, token: string, camera: CameraSource, mic: Mi
   for (const participant of room.remoteParticipants.values()) if (guestAllowed(participant.identity)) addGuest(participant);
   layout();
   report();
-  try {
-    page.camera = await openCamera(camera);
-    if (page.camera) await room.localParticipant.publishTrack(page.camera.track, { source: Track.Source.Camera, name: 'camera' });
-  } catch (error) {
-    toApp({ type: 'error', code: 'camera', message: String((error as Error)?.message ?? error) });
-  }
-  try {
-    page.mic = await openMic(mic);
-    if (page.mic) await room.localParticipant.publishTrack(page.mic, { source: Track.Source.Microphone, name: 'mic' });
-  } catch (error) {
-    toApp({ type: 'error', code: 'mic', message: String((error as Error)?.message ?? error) });
-  }
-  if (page.cameraMuted || page.micMuted) await mute(page.micMuted, page.cameraMuted);
+  await own();
   await share();
   report();
 }
@@ -618,7 +613,67 @@ async function mute(mic?: boolean, camera?: boolean): Promise<void> {
   report();
 }
 
+/** Sends the camera and mic OpenCam wants now. One change at a time, and one that is already going out is left alone. */
+let owns: Promise<void> = Promise.resolve();
+function own(): Promise<void> {
+  owns = owns.then(async () => {
+    const room = page.room;
+    const here = () => page.room === room && !page.ended && room?.state === ConnectionState.Connected;
+    if (!room || !here()) return;
+    const camera = page.wants.camera, cameraKey = JSON.stringify(camera);
+    if (page.sends.camera !== cameraKey) {
+      const old = page.camera;
+      page.camera = null;
+      page.sends.camera = cameraKey;
+      if (old) {
+        await room.localParticipant.unpublishTrack(old.track, false).catch(() => undefined);
+        old.close();
+      }
+      try {
+        const feed = await openCamera(camera);
+        if (!here()) return feed?.close();
+        page.camera = feed;
+        if (feed) await room.localParticipant.publishTrack(feed.track, { source: Track.Source.Camera, name: 'camera' });
+      } catch (error) {
+        page.camera?.close();
+        page.camera = null;
+        page.sends.camera = '';
+        toApp({ type: 'error', code: 'camera', message: String((error as Error)?.message ?? error) });
+      }
+    }
+    const mic = page.wants.mic, micKey = JSON.stringify(mic);
+    if (page.sends.mic !== micKey) {
+      const old = page.mic;
+      page.mic = null;
+      page.sends.mic = micKey;
+      if (old) {
+        await room.localParticipant.unpublishTrack(old, false).catch(() => undefined);
+        old.stop();
+      }
+      try {
+        const track = await openMic(mic);
+        if (!here()) return track?.stop();
+        page.mic = track;
+        // Muted before anybody can hear it.
+        if (track) {
+          track.enabled = !page.micMuted;
+          await room.localParticipant.publishTrack(track, { source: Track.Source.Microphone, name: 'mic' });
+        }
+      } catch (error) {
+        page.mic?.stop();
+        page.mic = null;
+        page.sends.mic = '';
+        toApp({ type: 'error', code: 'mic', message: String((error as Error)?.message ?? error) });
+      }
+    }
+    if (page.cameraMuted || page.micMuted) await mute(page.micMuted, page.cameraMuted);
+    report();
+  });
+  return owns;
+}
+
 function closeOwn(): void {
+  page.sends = { camera: '', mic: '' };
   page.camera?.close();
   page.camera = null;
   page.mic?.stop();

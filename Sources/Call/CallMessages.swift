@@ -10,6 +10,8 @@ package enum FromApp: Equatable {
     /// OpenCam wrote this piece, so the guest can let it go.
     case ack(guest: String, key: String)
     case mute(mic: Bool?, camera: Bool?)
+    /// The camera or mic changed, came on or went off during the call. nil: off.
+    case devices(camera: Camera?, mic: Mic?)
     /// How loud guests play, 0 to 1.
     case volume(Double)
     case fit(Fit)
@@ -47,19 +49,24 @@ package enum FromApp: Equatable {
 
     package enum Fit: String { case cover, contain }
 
+    private static func source(_ camera: Camera?) -> [String: Any] {
+        guard let camera else { return ["kind": "none"] }
+        var out: [String: Any] = ["kind": "device"]
+        if let v = camera.label { out["label"] = v }
+        if let v = camera.width, v > 0 { out["width"] = v }
+        if let v = camera.height, v > 0 { out["height"] = v }
+        if let v = camera.fps, v.isFinite, v > 0 { out["fps"] = v }
+        return out
+    }
+
+    private static func source(_ mic: Mic?) -> Any { mic.map { m in m.label.map { ["label": $0] } ?? [String: Any]() } ?? NSNull() }
+
     /// As a script argument: text, numbers, true and false, lists and dictionaries only.
     package var message: [String: Any] {
         switch self {
         case let .connect(server, token, camera, mic, fit, name):
-            var cam: [String: Any] = ["kind": camera == nil ? "none" : "device"]
-            if let camera {
-                if let v = camera.label { cam["label"] = v }
-                if let v = camera.width, v > 0 { cam["width"] = v }
-                if let v = camera.height, v > 0 { cam["height"] = v }
-                if let v = camera.fps, v.isFinite, v > 0 { cam["fps"] = v }
-            }
-            let m: Any = mic.map { m in m.label.map { ["label": $0] } ?? [String: Any]() } ?? NSNull()
-            return ["type": "connect", "url": server, "token": token, "camera": cam, "mic": m, "fit": fit.rawValue, "name": name]
+            return ["type": "connect", "url": server, "token": token, "camera": Self.source(camera), "mic": Self.source(mic), "fit": fit.rawValue, "name": name]
+        case let .devices(camera, mic): return ["type": "devices", "camera": Self.source(camera), "mic": Self.source(mic)]
         case let .record(take, part): return ["type": "record", "take": take, "part": part]
         case let .stop(take, part): return ["type": "stop", "take": take, "part": part]
         case let .ack(guest, key): return ["type": "ack", "guest": guest, "key": key]

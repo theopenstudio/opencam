@@ -129,6 +129,7 @@ From OpenCam:
 | `stop` | `take`, `part` | Every guest stops this part. |
 | `ack` | `guest`, `key` | OpenCam wrote this piece. |
 | `mute` | `mic`, `camera` | Mutes or unmutes Ariel's mic or camera in the call. |
+| `devices` | `camera`, `mic` | The camera or mic changed, came on or went off during the call. Same shapes as in `connect`. |
 | `volume` | `value` | How loud guests play, 0 to 1. |
 | `fit` | `fit` | `cover` (fill the card) or `contain` (whole picture). |
 | `screen` | `screen`: `{url, width, height, fps}` or `null` | What Ariel shares now, sent to the guests as a screen track of its own. The page gets each picture from `url`: 200 with a JPEG, or 204 when it's still the same. |

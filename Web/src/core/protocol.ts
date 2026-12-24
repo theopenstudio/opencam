@@ -266,6 +266,8 @@ export type FromApp =
   | { type: 'stop'; take: string; part: number }
   | { type: 'ack'; guest: string; key: string }
   | { type: 'mute'; mic?: boolean; camera?: boolean }
+  /** The host's camera or mic changed, came on or went off during the call. */
+  | { type: 'devices'; camera: CameraSource; mic: MicSource | null }
   | { type: 'volume'; value: number }
   | { type: 'fit'; fit: Fit }
   /** What the host shares now, sent to the guests as a picture of its own. null: nothing. */

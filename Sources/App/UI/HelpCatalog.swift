@@ -67,7 +67,7 @@ enum HelpCatalog {
             .init(name: "Restart", keys: ["Cmd R"], text: "Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash."),
             .init(name: "Cancel recording", keys: ["Cmd Delete"], text: "Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back."),
             .init(name: "Mute", keys: ["M"],
-                  text: "The video keeps recording, with silence. It stays muted until you press M again."),
+                  text: "The video keeps recording, with silence. It stays muted until you press M again. In a call, your guest doesn't hear you either."),
         ]),
         .init(title: "Camera and sound", group: "Recording", entries: [
             .init(name: "Camera, mic and format", text: "Home and Record show the available registered camera choices while the preview is off. Select one to start it, Both when two are available, or Don't use camera to keep the preview off. On Home, choosing a camera opens Record. Hover over a live camera preview for its device controls. The camera and mic menus show your current devices. The picture is never scaled. You can't change them during a take."),

@@ -123,6 +123,8 @@ final class AppModel: ObservableObject {
     /// A call with guests who came by link, in the Studio.
     let call = CallModel()
     private var callWatch: AnyCancellable?
+    private var callDevices: AnyCancellable?
+    private var callMute: AnyCancellable?
     /// The take is stopping, and the call ends when it's closed.
     var endCallAfter = false
     /// OpenCam waits for the call to end, and then quits.
@@ -574,7 +576,7 @@ final class AppModel: ObservableObject {
             return event
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.goingToSleep(); self?.restCamera() }
+            MainActor.assumeIsolated { self?.goingToSleep(); self?.restCamera(asked: true) }
         }
         checkDisk()
         updater.begin()
@@ -672,12 +674,12 @@ final class AppModel: ObservableObject {
     func declinePreview() {
         guard state == .idle, !warming, !placing, countdown == nil else { return }
         previewDeclined = true
-        restCamera()
+        restCamera(asked: true)
     }
 
-    /// Turns the camera and mic off, unless a take needs them.
-    func restCamera() {
-        guard engine.isOn, engine.state == .idle, active == nil, !warming, !recordAfter, !placing,
+    /// Turns the camera and mic off, unless a take needs them, or guests who see you. `asked`: you turned it off yourself, or the Mac sleeps.
+    func restCamera(asked: Bool = false) {
+        guard asked || !call.isLive, engine.isOn, engine.state == .idle, active == nil, !warming, !recordAfter, !placing,
               over == nil || (over?.kind == .more && countdown == nil) else { return }
         engine.turnOff()
         secondPicture = nil
@@ -692,7 +694,7 @@ final class AppModel: ObservableObject {
         guard engine.isOn else { return }
         let hidden = NSApp.isHidden || window.map { $0.isMiniaturized || !$0.isVisible } ?? false
         let now = Date()
-        if Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn || call.isOn, idle: now.timeIntervalSince(lastUse)) {
+        if !call.isLive, Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn || call.isOn, idle: now.timeIntervalSince(lastUse)) {
             restCamera()
             return
         }
@@ -1351,10 +1353,15 @@ final class AppModel: ObservableObject {
         call.devices = { [weak self] in
             guard let self else { return (nil, nil, "") }
             let w = clock.width > 0 ? clock.width : format?.width ?? 0, h = clock.height > 0 ? clock.height : format?.height ?? 0
-            let camera = cameraID == nil ? nil : FromApp.Camera(label: cameraName, width: w > 0 ? w : nil, height: h > 0 ? h : nil, fps: format?.fps)
+            // Off here is off for them too. And it is opened there only once its size is known, or it would change it.
+            let camera = !cameraOn || cameraID == nil || w == 0 ? nil : FromApp.Camera(label: cameraName, width: w > 0 ? w : nil, height: h > 0 ? h : nil, fps: format?.fps)
             return (camera, micID == nil ? nil : FromApp.Mic(label: micName), CallSettingsView.hostName)
         }
         call.onProblem = { [weak self] in self?.problem = $0 }
+        // Published values are sent just before they change, and a camera that starts changes several at once.
+        callDevices = Publishers.CombineLatest4($cameraOn, $cameraID, $micID, $format).map { _ in () }.merge(with: $cameras.map { _ in () }, $mics.map { _ in () }, clock.$width.map { _ in () })
+            .debounce(for: .seconds(0.4), scheduler: DispatchQueue.main).sink { [weak self] in MainActor.assumeIsolated { self?.call.devicesChanged() } }
+        callMute = $muted.sink { [weak self] on in MainActor.assumeIsolated { self?.call.muted = on } }
         scene.screen.onOwnApp = { [weak self] in
             MainActor.assumeIsolated { self?.problem = "You are sharing a whole display. If OpenCam is on it, your guest sees OpenCam too. Share a window, or put OpenCam on another display." }
         }

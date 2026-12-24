@@ -81,6 +81,10 @@ final class CallModel: ObservableObject {
 
     /// OpenCam's camera and mic for the call, and the name guests see. Asked when the page is ready.
     var devices: () -> (camera: FromApp.Camera?, mic: FromApp.Mic?, name: String) = { (nil, nil, "") }
+    /// The camera and mic the page was told last.
+    private(set) var told: (camera: FromApp.Camera?, mic: FromApp.Mic?)?
+    /// You muted yourself: guests don't hear you either.
+    var muted = false { didSet { if muted != oldValue, joined { page?.send(.mute(mic: muted, camera: nil)) } } }
     var onProblem: (String) -> Void = { _ in }
     var onShow: (String) -> Void = { _ in }
     /// A guest's own recording, ready for its take: the movie, the guest, their name, the stretches. true: it is in.
@@ -93,6 +97,8 @@ final class CallModel: ObservableObject {
     var onLayout: () -> Void = {}
 
     var isOn: Bool { phase != .off }
+    /// Guests can see and hear you, so your camera stays on.
+    var isLive: Bool { phase == .on }
     /// Who is in the call now, without whoever was taken out.
     var guests: [CallGuest] { state.guests.filter { !removed.contains($0.id) } }
     /// Their names, for a sentence.
@@ -171,6 +177,15 @@ final class CallModel: ObservableObject {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(link, forType: .string)
         onShow("Guest link copied")
+    }
+
+    /// The camera or mic may have changed, come on or gone off. The guests get what there is now.
+    func devicesChanged() {
+        guard phase == .on, joined, let page else { return }
+        let d = devices()
+        if let told, told.camera == d.camera, told.mic == d.mic { return }
+        told = (d.camera, d.mic)
+        page.send(.devices(camera: d.camera, mic: d.mic))
     }
 
     /// Ends the call for everyone. What guests still have keeps coming, and the call closes once they are done.
@@ -429,6 +444,8 @@ final class CallModel: ObservableObject {
         let place = self.place(), d = devices()
         let token = CallToken.host(key: place.key, secret: secret, room: room, name: d.name)
         joined = true
+        if muted { page.send(.mute(mic: true, camera: nil)) }
+        told = (d.camera, d.mic)
         page.send(.connect(server: place.server, token: token, camera: d.camera, mic: d.mic, fit: .cover, name: d.name))
         if let shared { page.send(.screen(shared)) }
         for guest in removed { page.send(.remove(guest: guest)) }

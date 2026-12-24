@@ -472,7 +472,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **If something goes wrong**: Your take is saved while you record. If it ends early, reconnect the camera and click Continue Recording to carry on from the saved footage, or Go to Cut to edit it. New Recording starts a separate take. If the app or your Mac stops, open OpenCam again: the take is in the Cutting room, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
 - **Restart** (`Cmd R`): Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back.
-- **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again.
+- **Mute** (`M`): The video keeps recording, with silence. It stays muted until you press M again. In a call, your guest doesn't hear you either.
 
 #### Camera and sound
 

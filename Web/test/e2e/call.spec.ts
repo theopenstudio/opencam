@@ -135,6 +135,32 @@ test('the guest and the host see each other', async ({ browser }) => {
   await host.context.close();
 });
 
+test('a camera chosen after the call began reaches the guest, and Mute is heard as nothing', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const guest = await openGuest(browser, room);
+  const width = () => guest.page.evaluate(() => (document.getElementById('host-video') as HTMLVideoElement).videoWidth);
+  const sound = () => lastState(host.page);
+  await expect.poll(width).toBeGreaterThan(0);
+  // Off, and the guest sees the name instead.
+  await toPage(host.page, { type: 'devices', camera: { kind: 'none' }, mic: {} });
+  await expect(guest.page.locator('#host-placeholder')).toBeVisible();
+  // On again, as another size.
+  await toPage(host.page, { type: 'devices', camera: { kind: 'device', width: 640, height: 480, fps: 30 }, mic: {} });
+  await expect(guest.page.locator('#host-placeholder')).toBeHidden();
+  await expect.poll(() => guest.page.evaluate(() => { const v = document.getElementById('host-video') as HTMLVideoElement; return v.videoWidth / v.videoHeight; })).toBeCloseTo(4 / 3, 1);
+  await toPage(host.page, { type: 'mute', mic: true });
+  await expect.poll(async () => (await sound())?.mic).toBe(false);
+  // Another mic while muted stays muted.
+  await toPage(host.page, { type: 'devices', camera: { kind: 'device', width: 640, height: 480, fps: 30 }, mic: { label: 'Fake Audio Input 2' } });
+  await guest.page.waitForTimeout(1500);
+  expect((await sound())?.mic).toBe(false);
+  await toPage(host.page, { type: 'mute', mic: false });
+  await expect.poll(async () => (await sound())?.mic).toBe(true);
+  await host.context.close();
+  await guest.context.close();
+});
+
 test('a recorded part arrives at full quality and as a spare copy', async ({ browser }) => {
   const room = roomName();
   const host = await openHost(browser, room);
