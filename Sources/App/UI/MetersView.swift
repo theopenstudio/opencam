@@ -58,6 +58,8 @@ struct AudioPanel: View {
     @ObservedObject var meter: MeterModel
     let mic: String?
     let muted: Bool
+    /// The mic is a camera's own, and its name is the camera's. Said beside it, where there is room.
+    var ofCamera = false
     @Environment(\.fit) private var fit
 
     var body: some View {
@@ -68,6 +70,9 @@ struct AudioPanel: View {
                     .font(.system(size: 12.5))
                     .foregroundStyle(mic == nil ? Kit.amber : .white)
                     .lineLimit(1)
+                if ofCamera, mic != nil {
+                    Text("camera's own mic").font(.system(size: 12.5)).foregroundStyle(.quiet).lineLimit(1).layoutPriority(-1)
+                }
                 Spacer()
                 if muted {
                     Text("MUTED").fixedSize()

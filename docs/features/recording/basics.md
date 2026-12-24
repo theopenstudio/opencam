@@ -26,6 +26,8 @@ Record, pause, stop, mute, throw away.
 - When a take ends early, it is saved up to that moment and shows in the list, and a message says why it stopped. In Record, Continue Recording carries on with the saved take after the camera and mic are ready. Go to Cut opens it for editing. New Recording starts a new take.
 - If the app or the Mac stops, the next start finishes the take: its length, mirror, sound, second camera and name are as if Stop had been pressed, and it is copied or sent like any other. The message says how long it is and where. A part that was going into an older take becomes a take of its own.
 - A frozen camera doesn't stop a take while sound arrives. The last picture is held, so the voice stays in the video. When neither arrives for 10 seconds, the take is stopped and saved.
+- Your voice is recorded by the mic chosen in the Mic menu. With none chosen, a separate mic on a cable (USB, Thunderbolt) comes first, then a camera's own mic, then the Mac's, and Bluetooth last. A separate mic that records becomes the choice by itself. Its name is kept with it, so the same mic is found again at another plug.
+- Nobody records with a lesser mic without being told. When the chosen mic is a separate one, is not connected, and a camera's, the Mac's or a Bluetooth mic records instead, a message names both. A chosen headset or camera mic that is away is not worth a message. When one of those records while a separate mic is connected, the message offers that mic, and closing it keeps the one in use for good. The Audio line names the mic and says when it is the camera's own. A take never changes its mic: a mic plugged in during a take is used from the next one, and the message says so.
 - A mic that goes quiet doesn't stop a take, but a message says your voice isn't being recorded. The video gets silence there, because a movie waits for its sound: without it, nothing more reaches the disk.
 - A Mac that goes to sleep stops and saves the take first. It never carries on by itself after waking.
 - Mute writes silence, so sound and picture stay together.
@@ -64,11 +66,13 @@ Record, pause, stop, mute, throw away.
 
 12. Click the x at the right of a warning to dismiss it. The 4K reminder stays hidden while the same camera and picture size are selected, including when you visit another room.
 13. To see the picture as big as your display, press `F`, or click the arrows at the right of the picture's bar. Move the mouse for the buttons. Press `F` or `Esc` to go back.
+14. To choose the mic, click Mic at the top right, or hover over the picture and click the mic's name. The Audio line under the picture names the mic that records. If a message says a camera's own mic records your voice, click Use and your mic's name, or plug your mic in.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-23 | A take was recorded by the Osmo's own mic, with a RØDE used for every take before it, and sounded muffled. Ariel: "I should have quality audio." Any mic named Osmo or DJI came before every other mic that had not been chosen by hand, and nothing said which mic recorded. | A separate mic comes before a camera's own mic. The chosen mic is remembered by name too, a separate mic becomes the choice by itself, and a message says so when a lesser mic records. Mics are also looked for every 4 seconds, like cameras (ARI-1004). |
 | 2026-12-23 | The picture was never bigger than the window left it. Ariel: "being able to record and see everything in full screen". | `F` fills the display with the same picture and lays the same buttons over it. The script beside it got its own column, because over the picture it hid a part of what is recorded. |
 | 2026-12-23 | Going from Home to Record left the picture blank, camera and shared screen both. They share one view, and Home took it back as it closed. | The view goes only to the screen that is showing, and that screen takes it back if it is missing. |
 | 2026-12-17 | The controls above Record took vertical space and Home used a different preview. | The shared preview has one hover control bar and a draggable Picture panel. The camera starts on entering Home or Record and still rests when idle. The title and project go in a separate recording information bar. |
@@ -102,4 +106,4 @@ Record, pause, stop, mute, throw away.
 
 ## Code
 
-`Capture` records. `AppModel` decides what the keys do. The buttons are `ControlBar` in `ContentView.swift`. Full screen is `FullPicture.swift`: when it is on, and when its buttons show. `StageLayout` places it as `.full`. It knows nothing about recording or rooms.
+`Capture` records. `AppModel` decides what the keys do. Which mic records is `MicChoice.swift`: the order, what counts as a camera's own mic, and what to say about it. It has no devices in it, so `MicChoiceTests` runs it with made-up mics. `swift run Recorder --selftest mics` lists the real ones and the one it would pick, and opens none. The buttons are `ControlBar` in `ContentView.swift`. Full screen is `FullPicture.swift`: when it is on, and when its buttons show. `StageLayout` places it as `.full`. It knows nothing about recording or rooms.

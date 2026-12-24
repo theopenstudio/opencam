@@ -49,7 +49,8 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Pick the camera, mic and picture size | Menus at the top | Built |
 | A camera that sends its picture the other way up, between black bands, is set to the same size turned around before a take, with a message | Automatic | Band finding tested with generated frames and a real frame from an Osmo held sideways at 1080x1920. The turn itself not yet tried with a live camera |
 | Pick the landscape picture when the same size comes both ways up | Format set to Auto | Tested |
-| Skip Bluetooth mics unless nothing else is there | Automatic | Built |
+| Record with the mic you chose. With none chosen, a separate mic on a cable comes before a camera's own mic, then the Mac's, and Bluetooth only when nothing else is there | Automatic | The order tested with made-up mics, and the pick checked with a real RØDE and Osmo |
+| Say which mic records when your separate mic is not connected and a lesser one records, or a lesser one records while a separate mic is connected | A message at the top, with a button to use the separate mic | The words tested with made-up mics, the message built |
 | Save as HEVC or ProRes 422 HQ | Settings | HEVC tested, ProRes used for a real take |
 | Stop and save if the camera or mic is unplugged | Automatic | Built |
 | Finish the take before quitting | Automatic | Built |
@@ -458,6 +459,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Full screen** (`F`): The live picture fills your display, before or while you record. Press F, or hover over the picture and click the arrows at the right. Move the mouse to see the buttons. They go again after 3 seconds, and none of it is in your video. While you record, a small mark and the time stay. A script beside the picture stays beside it. Press F or Esc to leave.
 - **Mirror**: In the Picture panel. Flips what this camera shows left to right, for new takes. The recording isn't changed, so Flip Picture takes it back.
 - **Levels**: The Audio bar under the picture is how loud you are. If it says CLIP, you're too loud: turn the mic down or move back. Drops are frames the Mac couldn't keep up with. There should be none.
+- **Which mic records**: Your voice is recorded by the mic you choose in the Mic menu, and OpenCam remembers it. Until you choose, a separate mic on a cable, like a USB mic, comes first and becomes your choice. Then a camera's own mic, then the Mac's, and Bluetooth last. The Audio line under the picture names the mic, and says when it is the camera's own. If your separate mic is not connected and a camera's, the Mac's or a Bluetooth mic records instead, a message names both. If one of those records while a separate mic is connected, the message has a button to use that one. Close the message to keep the mic you have. A take stays on the mic it began with.
 - **No picture**: OpenCam automatically retries an available camera that stops sending while the preview is visible and idle. If no camera is available, the picture says so. Select one of the available registered cameras to switch to it. Open Camera settings to register another camera. If necessary, turn the camera off, unplug it, wait 10 seconds, plug it in and turn it on. On an Osmo, tap Webcam on its screen. Copy Camera Details, in the Help menu, copies what the camera was asked for and what it sends.
 
 #### Notes while you record
@@ -900,6 +902,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.28**: A separate mic, like a USB mic, now comes before a camera's own mic, such as an Osmo's. A message tells you when the mic you chose is not connected, and which mic records your voice instead.
 - **Version 1.99.27**: Pick the size of your video under Export: same as your camera, 1080p or 4K. 4K keeps the text on a shared screen sharp, also with a 1080p camera.
 - **Version 1.99.25**: Masks stay on what they hide when you move, resize or crop your face or the screen, or pick another layout.
 - **Version 1.99.23**: Move, resize and crop your face and the screen after recording. Open a take and click either one on the picture. Pick another layout under the video, for one part or the whole take.
