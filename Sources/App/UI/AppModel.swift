@@ -2896,6 +2896,17 @@ extension AppModel {
         // Meant for the note, which is about to have the focus.
         if edit.typing != nil { return true }
         let shift = event.modifierFlags.contains(.shift)
+        if edit.pickedCard != nil {
+            let by = shift ? 20.0 : 2
+            switch event.keyCode {
+            case 123: if edit.nudge(-by, 0) { return true }
+            case 124: if edit.nudge(by, 0) { return true }
+            case 125: if edit.nudge(0, by) { return true }
+            case 126: if edit.nudge(0, -by) { return true }
+            case 36, 76, 53: if edit.cropping { edit.cropping = false; return true }
+            default: break
+            }
+        }
         switch event.keyCode {
         case 123: edit.step(shift ? -1 : -1.0 / 30); return true
         case 124: edit.step(shift ? 1 : 1.0 / 30); return true
@@ -2928,6 +2939,10 @@ extension AppModel {
         case "b": action = { edit.startBlur(.box) }
         case "1" where edit.hasSecondCamera: action = { edit.switchCamera(1) }
         case "2" where edit.hasSecondCamera: action = { edit.switchCamera(2) }
+        case _ where !edit.hasSecondCamera && edit.cardStage != nil && Int(key).map({ $0 > 0 }) == true:
+            let row = edit.layoutChoices(at: edit.head.recorded), at = Int(key)! - 1
+            guard row.indices.contains(at) else { return false }
+            action = { edit.pickLayout(row[at]) }
         case "c": action = edit.toggleOriginal
         case "h": action = edit.toggleCuts
         default: return false

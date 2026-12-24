@@ -16,6 +16,11 @@ Show your screen while you talk. Everything about the shared screen is here, als
 - The screen is recorded at every pixel it has, as its own video, and a new size gets its own file.
 - The X on the picture removes it. Right-click has the rest.
 - The layout is data. The Screen row in the editor changes when and how the screen shows, after recording.
+- After recording, you and the screen can each be moved, resized, cropped, hidden and put in front, right on the picture. The shape of a place is the layout's own. Some of it always stays on the picture, so it can't be lost.
+- What is done by hand sits on top of the layout. Reset takes it off. Picking a layout starts from that layout's own places.
+- A change goes to the part of the Screen row at the playhead, which is outlined. Only Use for the Whole Take changes more.
+- One drag is one undo. A take nobody touched looks exactly as it did.
+- The editor's picture, the export, the small pictures and the versions of a film use the same sums.
 
 ## How to
 
@@ -34,6 +39,11 @@ Show your screen while you talk. Everything about the shared screen is here, als
 3. In a vertical frame, choose Screen above me or Me above screen. Drag the shared edge up or down to resize both panels. Drag either panel across the divider to swap their positions. Double-click either panel, then drag its contents to choose what shows. Click outside the panel to finish. Right-click and choose Reset Size to return to the starting sizes and centers. In other frames, drag the floating rectangle to move it, or a corner to resize it.
 4. Click the X on it to remove it. You can do all of this while recording.
 5. After recording, open the take and use the Screen row of the timeline to change when and how it shows. Right-click a bar for every layout, Swap Sides and Fill. Right-click an empty part of the row to start one there, also in a take where you never switched. It goes on until the next bar, or for 5 seconds. Drag its ends.
+6. To place things yourself, click your face or the screen on the editor's picture.
+   - Drag it to move it, or a corner to resize it. Hold Command to stop it from snapping. The arrow keys move it a little, with Shift more.
+   - Crop: drag the picture inside its place, and use the slider to zoom. Done, Return or Escape finishes.
+   - To front, To back, Hide and Reset are next to it, or right-click it. Delete hides it too.
+7. The row under the video changes the layout at the playhead. In This part: Use for the Whole Take, Split Here to change only what comes after, Join with the Part Before, and Reset Places. In a small window, all of it is in the Layout menu next to Original.
 
 ## Decisions
 
@@ -48,7 +58,9 @@ Show your screen while you talk. Everything about the shared screen is here, als
 | 2026-12-17 | Ariel wanted vertical screen sharing to fill the edges, with the full desktop above or below his face, a draggable divider and a way to choose the center of a crop. | New vertical layouts use two edge-to-edge panels. Drag the divider to resize, either panel to swap, or double-click a panel to reframe its contents. The original recordings are kept and existing saved layouts still play as before. |
 | 2026-12-23 | Ariel wanted you and the screen side by side, in Record and in the Studio, with a click on a small picture of each layout. Only a floating box was possible. After recording, he wanted to choose what shows: him, the screen, or both. | Five layouts with both side by side or cut to a shape, and Only screen, on keys 4 to 9. A row of pictures of all of them while a screen is shared, Swap sides, and the same list in the editor. It uses the arrangements made for the Studio, so both save the same words. |
 | 2026-12-23 | In the narrow layouts a face near the side of the camera's picture sat against the edge of its place. | There the face goes to the middle. |
+| 2026-12-23 | Ariel recorded with a screen and wanted to say afterwards where the face and the screen go, and what shows, as in a studio on the screen. Only the layouts could be picked, from a right-click menu. | Click either one on the picture to move, resize, crop, hide or put it in front, and the row of layouts under the video. Kept with each card of the layout, so there is one kind of layout and one row. Older versions show the layout's own places. |
+| 2026-12-23 | In a small window the row of layouts left almost no room for the video. | There it is one menu next to Original. |
 
 ## Code
 
-`ScreenCapture` and `ScreenWriter` record. `SceneModel` holds the layout. `Cards.swift` says where each picture goes, for the live picture, the export and the small pictures alike. `LayoutChoices.row` is the list, `LayoutRow` the row. `SceneCompositor` draws it. The Screen row is in `EditTimeline`.
+`ScreenCapture` and `ScreenWriter` record. `SceneModel` holds the layout. `Cards.swift` says where each picture goes, for the live picture, the export and the small pictures alike. `LayoutChoices.row` is the list, `LayoutRow` the row. `SceneCompositor` draws it. The Screen row is in `EditTimeline`. `CardPlaces.swift` has what is changed by hand and its sums. `CardsOnPicture` is the view to select and drag with: it gets a layout, the sizes and a callback, and never knows which room it is in, so Record and the Studio can use it. `CardLayer` puts it on the editor's picture, and `EditorModel+Cards` makes the changes.

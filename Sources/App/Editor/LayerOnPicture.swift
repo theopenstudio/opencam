@@ -56,16 +56,11 @@ struct LayerOnPicture: View {
     }
 
     private func dot(_ l: Layer, _ c: (Double, Double), _ r: CGRect, _ v: CGRect) -> some View {
-        // Kept inside, so the corners of one over the whole picture can be caught.
-        let x = min(max(r.minX + c.0 * r.width, v.minX + 7), v.maxX - 7), y = min(max(r.minY + c.1 * r.height, v.minY + 7), v.maxY - 7)
-        return Circle().fill(.white).frame(width: 10, height: 10).shadow(radius: 2)
-            .frame(width: 20, height: 20).contentShape(Rectangle()).pointer(.resize(c.0, c.1))
-            .highPriorityGesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("layers"))
+        CornerDot(at: c, of: r, inside: v, gesture: DragGesture(minimumDistance: 1, coordinateSpace: .named("layers"))
                 .onChanged { g in
                     edit.dragLayer(l.id) { $0.changeLayer(l.id) { $0.box = $0.box.resized(corner: c.0, c.1, to: (g.location.x - v.minX) / v.width, (g.location.y - v.minY) / v.height) } }
                 }
                 .onEnded { _ in edit.endDrag("Resize \(l.kind?.title ?? "Layer")") })
-            .position(x: x, y: y)
     }
 
     /// Drag the picture itself to choose what a zoom is on.

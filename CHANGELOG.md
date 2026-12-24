@@ -6,13 +6,21 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
-## 1.99.22 (2026-12-23)
+## 1.99.24 (2026-12-23)
 
 - A separate mic now comes before a camera's own mic (ARI-1004). An Osmo's own mic used to come before every mic that had not been chosen by hand, so a take could be recorded by it with a USB mic on the same Mac, and sound muffled. The order is now: the mic you chose, a separate mic on a cable, a camera's own mic, the Mac's, and Bluetooth last.
 - A message says which mic records when it is not the one you would expect. If your separate mic is not connected and a camera's, the Mac's or a Bluetooth mic records instead, it names both. If one of those records while a separate mic is connected, it has a button to use that one, and closing it keeps the mic you have.
 - The Audio line under the picture says when the mic is the camera's own. The Mic control at the top right is yellow while there is something to say about the mic, and says it when you hover.
 - The mic you chose is remembered by name too, so the same mic is found again at another plug. A separate mic that records becomes your choice by itself.
 - A mic that is plugged in or unplugged is noticed within 4 seconds, also if macOS doesn't say so. A take stays on the mic it began with.
+
+## 1.99.23 (2026-12-23)
+
+- Place your face and the screen after recording (ARI-1005). In the editor, click either one on the picture, drag it, or drag a corner. It snaps to the edges, the middle and the margins with a guide line, and Command turns that off. Works for every take with a screen, old ones too.
+- Crop zooms into either one. All of the picture shows faintly around the crop while you choose the part.
+- To front, To back, Hide and Reset are next to what you selected and in its right-click menu. The arrow keys nudge it, Shift makes the steps bigger, and Delete hides it. One drag is one undo.
+- The row of layout pictures from Record is under the video. A click or a number key changes the part of the Screen row at the playhead. This part has Use for the Whole Take, Split Here and Reset Places.
+- The recordings are never changed, and takes you don't touch look exactly as before. An older OpenCam shows a take you changed in its layout's own places, and drops the changes if it saves.
 
 ## 1.99.21 (2026-12-23)
 
