@@ -163,17 +163,13 @@ extension View {
     func overPicture(_ full: FullPicture, _ name: String) -> some View { modifier(OverPicture(full: full, name: name)) }
 }
 
-/// On the picture's own bar.
+/// With the big buttons at the bottom, in the window and in full screen.
 struct FullPictureButton: View {
     let model: AppModel
     @ObservedObject var full: FullPicture
 
     var body: some View {
-        Button { model.toggleFull() } label: {
-            Image(systemName: full.on ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-        }
-        .buttonStyle(.pill).focusable(false)
-        .howTo("Full screen", full.on ? "Leave full screen. Press F or Esc." : "Fill the display with the picture. Press F.")
-        .accessibilityLabel(full.on ? "Leave full screen" : "Full screen")
+        ControlButton(full.on ? "Exit full screen" : "Full screen", "F", full.on ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                      help: "Full screen", tip: full.on ? "Leave full screen. Press F or Esc." : "Fill the display with the picture. Press F.") { model.toggleFull() }
     }
 }
