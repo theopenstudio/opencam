@@ -48,6 +48,7 @@ struct MainView: View {
     @ObservedObject var full: FullPicture
     @Environment(\.fit) private var fit
     @AppStorage(StudioPanel.hiddenKey) private var panelHidden = false
+    @AppStorage(StudioPanel.widthKey) private var panelWidth = 0.0
     /// The whole window, for the wallpaper and the glass.
     @State private var size = CGSize.zero
     /// How high the buttons over a full picture reach.
@@ -62,6 +63,10 @@ struct MainView: View {
     /// Nothing but the picture. Only while the recorder is on screen.
     private var filled: Bool { full.on && model.recording }
     private var scriptBeside: Bool { prompter.layout == .side && (filled ? prompter.script != nil || prompter.draft != nil : model.fullRecorder || prompter.script != nil) }
+
+    /// The Studio's panel is beside the picture, and as wide as it was dragged.
+    private var panelBeside: Bool { model.over == nil && model.inPodcast && !panelHidden }
+    private var panelPicked: Double? { panelBeside && panelWidth > 0 ? panelWidth : nil }
 
     /// The sidebar has no room for names.
     private var tight: Bool { fit < 0.84 }
@@ -82,8 +87,8 @@ struct MainView: View {
                     .onHover { full.pointer("notices", over: $0) }
                     .environment(\.onlyProblems, filled && !full.shown)
                     .frame(maxWidth: filled ? 760 : nil)
-                    .padding(.top, filled ? 52 : 0).padding(.horizontal, filled ? Kit.edge : 0)
-                    .padding(.trailing, filled && scriptBeside ? StageLayout.Kind.script(size.width) : 0)
+                    .padding(.top, filled ? StageLayout.Kind.over.bar : 0).padding(.horizontal, filled ? Kit.edge : 0)
+                    .padding(.trailing, filled && (scriptBeside || panelBeside) ? StageLayout.Kind.script(size.width, picked: panelPicked) : 0)
                     .frame(height: filled ? 0 : nil, alignment: .top)
                     .zIndex(filled ? 2 : 0)
                 if !filled { ArrivalLine(model: model, library: model.footageRoom) }
@@ -139,6 +144,7 @@ struct MainView: View {
     /// The How to card and the What's new guide. On their own, or the body is too much for the compiler.
     @ViewBuilder private var guides: some View {
         if model.showHelp { HowToOverlay(model: model).environment(\.windowSize, size) }
+        if model.closingCall { ClosingCall(model: model, call: model.call) }
         if model.showWhatsNew { WhatsNewOverlay(model: model).environment(\.windowSize, size) }
     }
 
@@ -148,11 +154,11 @@ struct MainView: View {
         let fullRecorder = model.fullRecorder
         let kind = filled ? StageLayout.Kind.full : fullRecorder ? .record : edit.map { EditorView.kind($0) } ?? .record
         return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: fullRecorder ? max(230, 400 * fit) : EditorView.column(kind, fit),
-                           picked: fullRecorder ? nil : EditorColumns.picked(EditorColumns.key(kind))) {
+                           picked: fullRecorder || filled ? panelPicked : EditorColumns.picked(EditorColumns.key(kind))) {
             if let edit, !fullRecorder, !filled { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model).overPicture(full, "name").stage(.top) }
             PreviewArea(model: model, prompter: prompter, lift: filled && full.shown ? barHeight : 0)
                 .tourStop(.picture)
-                .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count).padding(.top, filled ? 44 : 0) } }
+                .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count).padding(.top, filled ? StageLayout.Kind.over.bar : 0) } }
                 .stage(.picture)
             if filled {
                 // The recording bar and the levels would hide the picture.
@@ -170,7 +176,11 @@ struct MainView: View {
                 }
             } else { panels.stage(.lane) }
             if edit == nil, model.inPodcast {
-                if !panelHidden { StudioPanel(model: model, prompter: prompter).stage(.side) }
+                if !panelHidden {
+                    StudioPanel(model: model, prompter: prompter)
+                        .modifier(ColumnGrip(StudioPanel.widthKey, edge: .leading, gap: filled ? StageLayout.Kind.over.edge : Kit.gap * max(fit, 0.7), help: "People panel"))
+                        .stage(.side)
+                }
             } else if scriptBeside {
                 VStack(spacing: 0) {
                     PrompterHeader(model: model)
@@ -485,7 +495,10 @@ struct ControlBar: View {
                 HStack(spacing: 20 * fit * fit) {
                     HStack(spacing: 8 * fit * fit) { transport }
                     HStack(spacing: 8 * fit * fit) { marks }.disabled(!model.isTaking)
-                    HStack(spacing: 8 * fit * fit) { script }
+                    HStack(spacing: 8 * fit * fit) {
+                        script
+                        FullPictureButton(model: model, full: model.full).frame(maxWidth: 300 * fit - 80)  // 220, and 100 in the smallest window
+                    }
                 }
             }
         }
@@ -505,9 +518,11 @@ struct ControlBar: View {
                     ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo") { model.undo() }
                 }
                 .disabled(!model.isTaking)
-                StudioMore(model: model, prompter: prompter)
+                StudioMore(model: model, prompter: prompter, call: model.call)
             }
             .frame(maxWidth: 128 * max(fit, 0.8))
+            // Its name fits next to its picture.
+            FullPictureButton(model: model, full: model.full).frame(minWidth: 172 * fit * fit, maxWidth: 190)
         }
         .frame(maxWidth: .infinity)
     }

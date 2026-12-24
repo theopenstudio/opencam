@@ -401,7 +401,8 @@ final class PreviewNSView: NSView {
         if case .guest = card, model.call.isOn {
             let call = model.call
             add("Copy Guest Link", enabled: call.phase == .on) { call.copyLink() }
-            add("End Call", enabled: call.phase == .on && model.state == .idle) { call.end() }
+            if case .guest = card, let id = call.shown { add("Remove \(call.name(of: id))...") { [model] in model.removeGuest(id) } }
+            add("End Call", enabled: call.phase == .on) { [model] in model.endCall() }
             menu.addItem(.separator())
         }
         for (i, group) in LayoutChoices.all(scene.scene, has: scene.sources, about: card, scene.frame).enumerated() {

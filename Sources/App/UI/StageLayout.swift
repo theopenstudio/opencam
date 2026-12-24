@@ -13,9 +13,13 @@ struct StageLayout: Layout {
         /// The picture is all there is. The buttons lie over it, and only a script takes room beside it.
         case full
 
-        static let over = (widest: 1120.0, below: 24.0, edge: 12.0)
+        /// `bar`: where the bar at the top ends, with a gap under it.
+        static let over = (widest: 1120.0, below: 24.0, edge: 12.0, bar: 74.0)
         /// What a script takes of a full picture's width, so it never covers what is recorded.
-        static func script(_ width: Double) -> Double { min(420, width / 3) }
+        /// `picked`: how wide the person dragged what is beside it.
+        static func script(_ width: Double, picked: Double? = nil) -> Double {
+            picked.map { min(max($0, EditorColumns.least) + 2 * over.edge, width / 2) } ?? min(420, width / 3)
+        }
     }
 
     var kind: Kind, gap = Kit.gap
@@ -31,7 +35,7 @@ struct StageLayout: Layout {
         let has = { (slot: Slot) in views.contains { $0[StageSlot.self] == slot } }
         var out: [Slot: CGRect] = [:]
         let w = Double(size.width), h = Double(size.height)
-        let side = has(.side) ? kind == .wide ? min(max(picked ?? column, EditorColumns.least), w / 2) : min(column, w / 2) : 0, rest = side > 0 ? w - side - gap : w
+        let side = has(.side) ? kind == .wide ? min(max(picked ?? column, EditorColumns.least), w / 2) : min(picked.map { max($0, EditorColumns.least) } ?? column, w / 2) : 0, rest = side > 0 ? w - side - gap : w
         let topWidth = kind == .record ? rest : w
         let top = has(.top) ? height(.top, topWidth) : 0, y = top > 0 ? top + gap : 0
         out[.top] = CGRect(x: 0, y: 0, width: topWidth, height: top)
@@ -60,7 +64,7 @@ struct StageLayout: Layout {
             out[.lane] = CGRect(x: 0, y: bottom - lane, width: left, height: lane)
             out[.side] = CGRect(x: 0, y: y, width: left, height: max(0, bottom - y - (lane > 0 ? lane + gap : 0)))
         case .full:
-            let (widest, below, edge) = Kind.over, script = has(.side) ? Kind.script(w) : 0, rest = w - script
+            let (widest, below, edge, _) = Kind.over, script = has(.side) ? Kind.script(w, picked: picked) : 0, rest = w - script
             let bar = min(widest, max(0, rest - 2 * edge)), x = (rest - bar) / 2
             let tools = has(.tools) ? height(.tools, bar) : 0, name = has(.top) ? height(.top, bar) : 0
             out[.picture] = CGRect(x: 0, y: 0, width: rest, height: h)

@@ -92,6 +92,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: "Quit and Stop the Export")
             if alert.runModal() == .alertFirstButtonReturn { return .terminateCancel }
         }
+        // It ends in the app's own time, and then quits again.
+        if AppModel.shared.holdQuit() { return .terminateCancel }
         guard AppModel.shared.mustFinish else { return .terminateNow }
         AppModel.shared.finishThen { sender.reply(toApplicationShouldTerminate: true) }
         return .terminateLater

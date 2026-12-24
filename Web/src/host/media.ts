@@ -5,7 +5,7 @@
 // format. The call gets a smaller copy, drawn into a canvas, when the camera is bigger than 1080p.
 // Or OpenCam can hand pictures over itself (`frames`), and the page never opens the camera at all.
 
-import type { CameraSource, MicSource } from '../core/protocol.ts';
+import type { CameraSource, MicSource, ScreenSource } from '../core/protocol.ts';
 import { drawFit } from './draw.ts';
 
 export interface Feed {
@@ -104,6 +104,67 @@ function smaller(track: MediaStreamTrack): Feed {
       out.stop();
       track.stop();
       video.srcObject = null;
+    },
+  };
+}
+
+export interface ScreenFeed extends Feed {
+  /** OpenCam has a new picture. */
+  next(): void;
+  /** It already is this one. */
+  is(source: ScreenSource | null): boolean;
+}
+
+/**
+ * The shared screen, drawn into a canvas the call sends. OpenCam says when there is a new picture. A still
+ * screen has none, so the last one is drawn again now and then: a guest who joins then sees it too.
+ */
+export function openScreen(source: ScreenSource): ScreenFeed {
+  const canvas = document.createElement('canvas');
+  canvas.width = source.width;
+  canvas.height = source.height;
+  const ctx = canvas.getContext('2d', { alpha: false })!;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  let busy = false, again = false, closed = false;
+  const next = async (): Promise<void> => {
+    if (closed) return;
+    if (busy) {
+      again = true;
+      return;
+    }
+    busy = true;
+    try {
+      const response = await fetch(source.url, { cache: 'no-store' });
+      if (response.status === 200) {
+        const bitmap = await createImageBitmap(await response.blob());
+        if (!closed) {
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          drawFit(ctx, bitmap, bitmap.width, bitmap.height, canvas.width, canvas.height, 'contain');
+        }
+        bitmap.close();
+      } else if (!closed) ctx.drawImage(canvas, 0, 0);
+    } catch {
+      // The next picture will do.
+    } finally {
+      busy = false;
+      if (again) {
+        again = false;
+        void next();
+      }
+    }
+  };
+  void next();
+  const track = canvas.captureStream(source.fps).getVideoTracks()[0];
+  // Sharp text matters more than smooth movement.
+  track.contentHint = 'detail';
+  return {
+    track,
+    next: () => void next(),
+    is: (other) => !!other && other.url === source.url && other.width === source.width && other.height === source.height && other.fps === source.fps,
+    close() {
+      closed = true;
+      track.stop();
     },
   };
 }

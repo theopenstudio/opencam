@@ -13,6 +13,12 @@ package enum FromApp: Equatable {
     /// How loud guests play, 0 to 1.
     case volume(Double)
     case fit(Fit)
+    /// What is shared now goes to the guests as a picture of its own. nil: nothing is.
+    case screen(Screen?)
+    /// There is a new picture of it.
+    case picture
+    /// Takes one guest out. What they recorded keeps coming.
+    case remove(guest: String)
     /// The call is over: guests send what they still have, then leave.
     case end
     case leave
@@ -24,6 +30,13 @@ package enum FromApp: Equatable {
             self.width = width
             self.height = height
             self.fps = fps
+        }
+    }
+
+    package struct Screen: Equatable {
+        package var url: String, width: Int, height: Int, fps: Double
+        package init(url: String, width: Int, height: Int, fps: Double) {
+            (self.url, self.width, self.height, self.fps) = (url, width, height, fps)
         }
     }
 
@@ -59,6 +72,9 @@ package enum FromApp: Equatable {
             let value: Double = v.isFinite ? min(max(v, 0), 1) : 1
             return ["type": "volume", "value": value]
         case let .fit(fit): return ["type": "fit", "fit": fit.rawValue]
+        case let .screen(s): return ["type": "screen", "screen": s.map { ["url": $0.url, "width": $0.width, "height": $0.height, "fps": $0.fps] as [String: Any] } ?? NSNull()]
+        case .picture: return ["type": "picture"]
+        case let .remove(guest): return ["type": "remove", "guest": guest]
         case .end: return ["type": "end"]
         case .leave: return ["type": "leave"]
         }

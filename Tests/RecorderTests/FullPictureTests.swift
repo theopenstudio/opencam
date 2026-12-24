@@ -332,7 +332,7 @@ final class FullPictureTests: XCTestCase {
             (model.room, model.prompter.layout, scene.frame, model.cameras) = had
         }
         model.room = .record
-        struct Shot { var name: String, state = EngineState.idle, buttons = true, screen = false, script: PrompterLayout? = nil, frame = FrameShape.wide, panel = false }
+        struct Shot { var name: String, state = EngineState.idle, buttons = true, screen = false, script: PrompterLayout? = nil, frame = FrameShape.wide, panel = false, notice = false, room = AppRoom.record }
         let shots = [
             Shot(name: "1-idle"), Shot(name: "2-recording-buttons", state: .recording), Shot(name: "3-recording", state: .recording, buttons: false),
             Shot(name: "4-screen-buttons", state: .recording, screen: true), Shot(name: "5-screen", state: .recording, buttons: false, screen: true),
@@ -340,16 +340,21 @@ final class FullPictureTests: XCTestCase {
             Shot(name: "8-script-box", state: .recording, buttons: false, script: .overlay),
             Shot(name: "9-tall-buttons", state: .recording, frame: .tall), Shot(name: "10-tall-screen", state: .recording, buttons: false, screen: true, frame: .tall),
             Shot(name: "11-paused-buttons", state: .paused), Shot(name: "12-picture-panel", panel: true),
+            Shot(name: "13-notice-buttons", state: .recording, screen: true, notice: true),
+            Shot(name: "14-studio", room: .podcast), Shot(name: "15-studio-recording", state: .recording, screen: true, room: .podcast),
         ]
-        for size in [CGSize(width: 1512, height: 982), CGSize(width: 2560, height: 1440)] {
+        for size in [CGSize(width: 1512, height: 982), CGSize(width: 2560, height: 1440), Fit.smallest] {
             for shot in shots {
                 scene.screen.onChange?(nil, nil)
                 scene.frame = shot.frame
                 if shot.screen { scene.screen.onChange?(screenSize, nil); scene.quick(shot.frame == .tall ? 2 : 4) }
                 if let layout = shot.script { model.prompter.load(words); model.prompter.layout = layout } else { model.prompter.layout = .hidden }
                 model.engine(didChangeState: shot.state)
+                model.room = shot.room
+                UserDefaults.standard.set(false, forKey: StudioPanel.hiddenKey)
                 model.clock.time = shot.state == .idle ? 0 : 83
                 model.showCamera = shot.panel
+                model.problem = shot.notice ? "The microphone stopped. Plug it in again." : nil
                 let window = open(size)
                 try await settle(window)
                 model.full.enter()
@@ -366,9 +371,20 @@ final class FullPictureTests: XCTestCase {
                 XCTAssertFalse(window.isVisible)
                 model.full.leave()
                 model.showCamera = false
+                model.problem = nil
                 window.contentView = nil
                 window.close()
             }
         }
+    }
+
+    // MARK: The Studio's panel beside it
+
+    func testThePanelIsAsWideAsItWasDraggedAndLeavesHalfThePicture() {
+        XCTAssertEqual(StageLayout.Kind.script(1800), 420)
+        XCTAssertEqual(StageLayout.Kind.script(900), 300)
+        XCTAssertEqual(StageLayout.Kind.script(1800, picked: 600), 624, "The panel and the room around it")
+        XCTAssertEqual(StageLayout.Kind.script(1800, picked: 100), EditorColumns.least + 24)
+        XCTAssertEqual(StageLayout.Kind.script(1000, picked: 900), 500)
     }
 }

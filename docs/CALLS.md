@@ -15,7 +15,7 @@ You need two free things of your own, set up once:
 2. Copy the project's address, at the top of its dashboard. It looks like `wss://your-project.livekit.cloud`.
 3. Open the project's **Settings**, then **Keys**, and click **Add new key**. Copy the **API key** and the **API secret**. Keep the secret to yourself: anyone who has it can make calls on your account.
 
-The free plan covers about 10 hours of two-person calls a month (5,000 participant minutes and 50 GB, as of December 2026). Your guest's full-quality recording travels through LiveKit too, so data runs out before minutes. The LiveKit dashboard shows what you've used.
+The free plan covers about 7 hours of two-person calls a month, less if you share a moving screen (5,000 participant minutes and 50 GB, as of December 2026). Your guest's full-quality recording travels through LiveKit too, so data runs out before minutes. The LiveKit dashboard shows what you've used.
 
 ## 2. Put your guest page online
 
@@ -52,6 +52,14 @@ Open **Settings**, then **Calls**:
 - **Guest page**: your page's address from step 2.
 
 Now open the **Studio**, click **Invite with a link** in the People panel, and send your guest the link that's copied. Press Record when you're both in. You can also invite someone after you've started recording, and they're recorded from when they join.
+
+## During the call
+
+- **Your guest's side**: they pick their camera, mic and speaker before joining, and again with the settings button in the call. While you record, camera and mic are held. When you share a screen they see it too, and pick how it's laid out on their page.
+- **Ending it**: click **End call** in the People panel at any time, or quit OpenCam. Your guest's page says the call has ended. If some of their recording is still on its way, it says how much, and asks them to keep the page open until it's done.
+- **One guest out**: the three dots on their card, then **Remove**.
+
+If you share a screen, it uses more of LiveKit's free data. If you put your guest page online before December 24, 2026, put it online again (step 2) to get all of this.
 
 ## Trying it by yourself first
 

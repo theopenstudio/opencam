@@ -61,25 +61,29 @@ enum DrawnTakes {
     }
 
     /// Someone with a face that a face finder finds, drawn with their chin at `chin`, from the top left, and a face `tall`, as shares of the picture.
-    static func face(_ c: CGContext, _ s: CGSize, chin: CGPoint, tall: Double) {
+    enum Who { case first, second }
+
+    static func face(_ c: CGContext, _ s: CGSize, chin: CGPoint, tall: Double, as who: Who = .first) {
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         func color(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> CGColor { CGColor(colorSpace: space, components: [r, g, b, a])! }
         func shade(_ a: CGColor, _ b: CGColor) -> CGGradient { CGGradient(colorsSpace: space, colors: [a, b] as CFArray, locations: nil)! }
-        c.drawLinearGradient(shade(color(0.16, 0.2, 0.27), color(0.42, 0.47, 0.52)), start: .zero, end: CGPoint(x: s.width, y: s.height), options: [])
+        c.drawLinearGradient(shade(who == .first ? color(0.16, 0.2, 0.27) : color(0.36, 0.22, 0.2), who == .first ? color(0.42, 0.47, 0.52) : color(0.72, 0.52, 0.42)), start: .zero, end: CGPoint(x: s.width, y: s.height), options: [])
         let f = tall * s.height * 1.25, x = chin.x * s.width, y = (1 - chin.y) * s.height, w = f * 0.72
         func at(_ dx: Double, _ dy: Double, _ rw: Double, _ rh: Double) -> CGRect { CGRect(x: x + dx * w - rw * w / 2, y: y + dy * f - rh * f / 2, width: rw * w, height: rh * f) }
         // Shoulders, neck, hair behind.
-        c.setFillColor(color(0.13, 0.3, 0.36))
+        let hair = who == .first ? color(0.17, 0.11, 0.08) : color(0.1, 0.07, 0.08)
+        if who == .second { c.setFillColor(hair); c.addPath(CGPath(roundedRect: at(0, 0.32, 1.34, 1.5), cornerWidth: w * 0.6, cornerHeight: w * 0.6, transform: nil)); c.fillPath() }
+        c.setFillColor(who == .first ? color(0.13, 0.3, 0.36) : color(0.86, 0.66, 0.3))
         c.addPath(CGPath(roundedRect: CGRect(x: x - w * 1.35, y: y - f * 2.6, width: w * 2.7, height: f * 2.35), cornerWidth: w * 0.6, cornerHeight: w * 0.6, transform: nil)); c.fillPath()
         c.setFillColor(color(0.66, 0.46, 0.36)); c.fill(at(0, -0.12, 0.46, 0.5))
-        c.setFillColor(color(0.17, 0.11, 0.08)); c.fillEllipse(in: at(0, 0.62, 1.16, 1.0))
+        c.setFillColor(hair); c.fillEllipse(in: at(0, 0.62, 1.16, 1.0))
         // The face, lit from one side.
         c.saveGState()
         let oval = CGMutablePath()
         oval.addEllipse(in: at(0, 0.5, 1, 1))
         c.addPath(oval); c.clip()
         c.drawLinearGradient(shade(color(0.93, 0.74, 0.62), color(0.74, 0.53, 0.42)), start: CGPoint(x: x - w / 2, y: y + f), end: CGPoint(x: x + w / 2, y: y), options: [.drawsAfterEndLocation])
-        c.setFillColor(color(0.17, 0.11, 0.08)); c.fillEllipse(in: at(-0.08, 1.02, 1.1, 0.42))
+        c.setFillColor(hair); c.fillEllipse(in: at(-0.08, 1.02, 1.1, 0.42))
         c.restoreGState()
         for side in [-1.0, 1.0] {
             c.setFillColor(color(0.55, 0.36, 0.28, 0.35)); c.fillEllipse(in: at(side * 0.22, 0.56, 0.3, 0.13))

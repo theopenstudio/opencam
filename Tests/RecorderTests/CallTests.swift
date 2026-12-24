@@ -162,6 +162,7 @@ final class CallTests: XCTestCase {
             .connect(server: "ws://127.0.0.1:7880", token: "t", camera: nil, mic: nil, fit: .contain, name: ""),
             .record(take: "REC_1", part: 2), .stop(take: "REC_1", part: 2), .ack(guest: "guest-a", key: "REC_1/2/0/7"),
             .mute(mic: true, camera: nil), .volume(3), .volume(.nan), .fit(.cover), .end, .leave,
+            .screen(.init(url: "/screen.jpg", width: 1920, height: 1080, fps: 24)), .screen(nil), .picture, .remove(guest: "guest-a"),
         ]
         for m in all {
             XCTAssertTrue(JSONSerialization.isValidJSONObject(m.message), "\(m)")
@@ -177,6 +178,112 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(all[7].message["value"] as? Double, 1)
         XCTAssertEqual(all[5].message["mic"] as? Bool, true)
         XCTAssertNil(all[5].message["camera"])
+        let screen = all[11].message["screen"] as? [String: Any]
+        XCTAssertEqual(screen?["url"] as? String, "/screen.jpg")
+        XCTAssertEqual(screen?["width"] as? Int, 1920)
+        XCTAssertTrue(all[12].message["screen"] is NSNull)
+        XCTAssertEqual(all[14].message["guest"] as? String, "guest-a")
+    }
+
+    // MARK: Ending
+
+    func testOnlyTheCallServerIsAskedAndOnlyForThisRoom() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000), room = "oc-0123456789abcdef"
+        let close = try XCTUnwrap(CallServer.close(room: room, server: "wss://calls.example.com", key: "k", secret: "hush", now: now))
+        XCTAssertEqual(close.url?.absoluteString, "https://calls.example.com/twirp/livekit.RoomService/DeleteRoom")
+        XCTAssertEqual(close.httpMethod, "POST")
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(close.httpBody)), ["room": room])
+        let token = try XCTUnwrap(close.value(forHTTPHeaderField: "Authorization")?.replacingOccurrences(of: "Bearer ", with: ""))
+        XCTAssertTrue(CallToken.isSigned(token, secret: "hush"))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(Base64URL.decode(String(token.split(separator: ".")[1])))) as? [String: Any])
+        XCTAssertEqual(body["exp"] as? Int, 1_800_000_060, "It lasts a minute")
+        let video = try XCTUnwrap(body["video"] as? [String: Any])
+        XCTAssertEqual(video["room"] as? String, room)
+        XCTAssertEqual(video["roomAdmin"] as? Bool, true)
+        XCTAssertEqual(video["roomCreate"] as? Bool, true)
+        XCTAssertEqual(video["roomJoin"] as? Bool, false)
+
+        let out = try XCTUnwrap(CallServer.remove(guest: "guest-a", room: room, server: "ws://127.0.0.1:7880", key: "k", secret: "hush"))
+        XCTAssertEqual(out.url?.absoluteString, "http://127.0.0.1:7880/twirp/livekit.RoomService/RemoveParticipant")
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(out.httpBody)), ["room": room, "identity": "guest-a"])
+        for server in ["ws://calls.example.com", "", "file:///tmp", "wss://"] { XCTAssertNil(CallServer.close(room: room, server: server, key: "k", secret: "hush"), server) }
+    }
+
+    /// A call that has joined, with a made-up server. What it asks that server is kept, and never sent.
+    @MainActor private func madeUpCall() throws -> (CallModel, CallPage, () -> [String]) {
+        final class Asked { var paths: [String] = [] }
+        let call = CallModel(), asked = Asked(), page = try quietPage()
+        call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: "https://guests.example.com") }
+        call.secret = { "hush" }
+        call.ask = { request in await MainActor.run { asked.paths.append(request.url?.lastPathComponent ?? "") } }
+        call.open(page)
+        page.onMessage?(.ready(version: ToApp.version))
+        return (call, page, { asked.paths })
+    }
+
+    @MainActor func testEndingWaitsForTheRestAndClosesTheRoom() async throws {
+        let (call, page, asked) = try madeUpCall()
+        let dana = CallGuest(id: "guest-dana", name: "Dana")
+        page.onMessage?(.state(.init(room: .connected, guests: [dana])))
+        page.onMessage?(.upload(guest: dana.id, chunks: 3, bytes: 9_000_000, sent: 0))
+        call.end()
+        XCTAssertEqual(call.phase, .ending)
+        XCTAssertEqual(call.names, "Dana")
+        page.onMessage?(.upload(guest: dana.id, chunks: 0, bytes: 0, sent: 3))
+        XCTAssertEqual(call.phase, .ending, "Their page goes by itself once it knows")
+        XCTAssertEqual(asked(), [])
+        page.onMessage?(.state(.init(room: .connected)))
+        XCTAssertEqual(call.phase, .off)
+        await call.settled()
+        XCTAssertEqual(asked(), ["DeleteRoom"])
+    }
+
+    @MainActor func testACallNobodyJoinedEndsAtOnce() async throws {
+        let (call, page, asked) = try madeUpCall()
+        page.onMessage?(.state(.init(room: .connected)))
+        call.end()
+        XCTAssertEqual(call.phase, .off)
+        await call.settled()
+        XCTAssertEqual(asked(), ["DeleteRoom"])
+        call.leave()
+        await call.settled()
+        XCTAssertEqual(asked(), ["DeleteRoom"], "Only once")
+    }
+
+    @MainActor func testAGuestWhoIsRemovedGoesAndTheOthersStay() async throws {
+        let (call, page, asked) = try madeUpCall()
+        call.dropAfter = 0.3
+        let dana = CallGuest(id: "guest-dana", name: "Dana"), sam = CallGuest(id: "guest-sam", name: "Sam")
+        page.onMessage?(.state(.init(room: .connected, guests: [dana, sam])))
+        XCTAssertEqual(call.shown, dana.id)
+        page.onMessage?(.upload(guest: dana.id, chunks: 1, bytes: 1_000_000, sent: 0))
+        call.remove(dana.id)
+        XCTAssertEqual(call.guests.map(\.id), [sam.id])
+        XCTAssertEqual(call.shown, sam.id)
+        page.onMessage?(.state(.init(room: .connected, guests: [dana, sam])))
+        try await Task.sleep(for: .milliseconds(450))
+        XCTAssertEqual(asked(), [], "Theirs is still coming")
+        page.onMessage?(.upload(guest: dana.id, chunks: 0, bytes: 0, sent: 1))
+        for _ in 0..<50 where asked().isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(asked(), ["RemoveParticipant"])
+        XCTAssertEqual(call.phase, .on)
+        // Nothing is known to be left yet, but their recorder has only just been told to stop.
+        call.remove(sam.id)
+        page.onMessage?(.state(.init(room: .connected, guests: [sam])))
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(asked(), ["RemoveParticipant"])
+        call.leave()
+        await call.settled()
+        XCTAssertEqual(asked(), ["RemoveParticipant", "DeleteRoom"])
+    }
+
+    // MARK: The shared screen
+
+    func testTheScreenGoesOutAtItsOwnSizeUpTo1080p() {
+        XCTAssertEqual(LiveScreen.size(of: .init(width: 1440, height: 900), crop: nil), .init(width: 1440, height: 900))
+        XCTAssertEqual(LiveScreen.size(of: .init(width: 3840, height: 2160), crop: nil), .init(width: 1920, height: 1080))
+        XCTAssertEqual(LiveScreen.size(of: .init(width: 1000, height: 3000), crop: nil), .init(width: 400, height: 1200))
+        XCTAssertEqual(LiveScreen.size(of: .init(width: 2000, height: 1000), crop: .init(x: 0, y: 0, width: 0.5, height: 1)), .init(width: 1000, height: 1000))
     }
 
     private func read(_ json: String) -> ToApp? { ToApp.read(json: Data(json.utf8)) }

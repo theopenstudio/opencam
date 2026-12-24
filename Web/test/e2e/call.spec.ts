@@ -272,7 +272,7 @@ test('ending the call tells the guest, who finishes sending and is done', async 
   await toPage(host.page, { type: 'end' });
 
   await expect(guest.page.locator('#message-title')).toHaveText('The call has ended');
-  await expect(guest.page.locator('#message-send')).toHaveText('Everything is sent. You can close this page.', { timeout: 30_000 });
+  await expect(guest.page.locator('#message-send')).toHaveText('Your recording is sent. You can close this page.', { timeout: 30_000 });
   await expect.poll(async () => (await messages(host.page, 'full')).some((m) => m.final)).toBe(true);
   // The guest's camera and mic are off.
   expect(await guest.page.evaluate(() => (window as any).__guest.state.connected)).toBe(false);
@@ -327,6 +327,171 @@ test('a guest joins from a short link and is recorded the same way', async ({ br
   await changed.goto(`${BASE}/j/${old}`);
   await expect(changed.locator('#message-title')).toHaveText('This link has expired');
 
+  await context.close();
+  await host.context.close();
+});
+
+/** A 1600 x 900 screen: white, with a red corner at the top left. OpenCam's own pictures are played by the test. */
+async function shareScreen(host: Page): Promise<void> {
+  const data = await host.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1600;
+    canvas.height = 900;
+    const pen = canvas.getContext('2d')!;
+    pen.fillStyle = '#fff';
+    pen.fillRect(0, 0, 1600, 900);
+    pen.fillStyle = '#f00';
+    pen.fillRect(0, 0, 400, 300);
+    return canvas.toDataURL('image/jpeg', 0.95).split(',')[1]!;
+  });
+  await host.route('**/screen.jpg', (route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from(data, 'base64') }));
+  await toPage(host, { type: 'screen', screen: { url: '/screen.jpg', width: 1600, height: 900, fps: 24 } });
+  await host.evaluate(() => {
+    (window as any).__pictures = setInterval(() => (window as any).opencam.receive({ type: 'picture' }), 60);
+  });
+}
+
+test('the guest sees the shared screen, big and sharp, and places it their own way', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const guest = await openGuest(browser, room);
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.name).toBe('Sam');
+  await expect(guest.page.locator('#shared')).toBeHidden();
+  await expect(guest.page.locator('#view-toggle')).toBeHidden();
+
+  await shareScreen(host.page);
+  await expect(guest.page.locator('#shared')).toBeVisible();
+  // At its own size, not a smaller copy.
+  await expect.poll(() => guest.page.evaluate(() => document.querySelector<HTMLVideoElement>('#screen-video')!.videoWidth), { timeout: 30_000 }).toBe(1600);
+  const colors = await guest.page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1600;
+    canvas.height = 900;
+    const pen = canvas.getContext('2d')!;
+    pen.drawImage(document.querySelector<HTMLVideoElement>('#screen-video')!, 0, 0);
+    return [pen.getImageData(100, 100, 1, 1).data, pen.getImageData(1500, 800, 1, 1).data].map((d) => [...d.slice(0, 3)]);
+  });
+  expect(colors[0]![0]).toBeGreaterThan(200);
+  expect(colors[0]![1]).toBeLessThan(80);
+  expect(Math.min(...colors[1]!)).toBeGreaterThan(220);
+
+  // Screen big, side by side, the other side, and only people.
+  const width = async () => (await guest.page.locator('#shared').boundingBox())!;
+  const big = await width();
+  await guest.page.click('#view-toggle');
+  await guest.page.click('[data-view="side"]');
+  const half = await width();
+  expect(half.width).toBeLessThan(big.width);
+  await guest.page.click('#flip');
+  expect((await width()).x).not.toBe(half.x);
+  await guest.page.click('[data-view="people"]');
+  await expect(guest.page.locator('#shared')).toBeHidden();
+  await guest.page.click('[data-view="stage"]');
+  await expect(guest.page.locator('#shared')).toBeVisible();
+  // They still see the host next to it.
+  await expect(guest.page.locator('#host-video')).toBeVisible();
+
+  await toPage(host.page, { type: 'screen', screen: null });
+  await expect(guest.page.locator('#shared')).toBeHidden();
+  await guest.context.close();
+  await host.context.close();
+});
+
+test('somebody who joins later sees the screen that is already shared', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  await shareScreen(host.page);
+  const guest = await openGuest(browser, room);
+  await expect.poll(() => guest.page.evaluate(() => document.querySelector<HTMLVideoElement>('#screen-video')!.videoWidth), { timeout: 30_000 }).toBe(1600);
+  await guest.context.close();
+  await host.context.close();
+});
+
+test('a removed guest is told, and the other one stays', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const one = await openGuest(browser, room, 'guest-1');
+  const two = await openGuest(browser, room, 'guest-2');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.length).toBe(2);
+  await expect.poll(async () => (await lastState(host.page))?.guests?.every((g: any) => g.canRecord)).toBe(true);
+  await toPage(host.page, { type: 'record', take: 'REC_6', part: 0 });
+  await expect(one.page.locator('#rec')).toHaveClass(/on/);
+  await host.page.waitForTimeout(3000);
+  await toPage(host.page, { type: 'remove', guest: 'guest-1' });
+  await expect(one.page.locator('#message')).toBeVisible();
+  await expect(one.page.locator('#call')).toBeHidden();
+  // What they recorded still comes, whole.
+  await expect.poll(async () => (await messages(host.page, 'full')).some((m) => m.guest === 'guest-1' && m.final), { timeout: 30_000 }).toBe(true);
+  await expect(two.page.locator('#call')).toBeVisible();
+  await expect(two.page.locator('#rec')).toHaveClass(/on/);
+  await one.context.close();
+  await two.context.close();
+  await host.context.close();
+});
+
+test('when OpenCam quits or is gone, the guest is told the call has ended', async ({ browser }) => {
+  const quits = roomName(), gone = roomName();
+  const first = await openHost(browser, quits), second = await openHost(browser, gone);
+  const a = await openGuest(browser, quits), b = await openGuest(browser, gone);
+  await expect.poll(async () => (await lastState(first.page))?.guests?.length).toBe(1);
+  await expect.poll(async () => (await lastState(second.page))?.guests?.length).toBe(1);
+  await toPage(first.page, { type: 'leave' });
+  await expect(a.page.locator('#message-title')).toHaveText('The call has ended', { timeout: 5_000 });
+  await expect(a.page.locator('#message')).toContainText('You can close this page.');
+  // Gone without a word, as in a crash: they get a while to come back.
+  await second.context.close();
+  await b.page.waitForTimeout(3000);
+  await expect(b.page.locator('#call')).toBeVisible();
+  await expect(b.page.locator('#message-title')).toHaveText('The call has ended', { timeout: 40_000 });
+  await a.context.close();
+  await b.context.close();
+  await first.context.close();
+});
+
+test('a guest changes their mic between takes, and not while they are recorded', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const guest = await openGuest(browser, room);
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.canRecord).toBe(true);
+  await guest.page.click('#settings-toggle');
+  await expect(guest.page.locator('#mic')).toBeEnabled();
+  await guest.page.selectOption('#mic', { index: 1 });
+  await expect(guest.page.locator('#mic')).toBeEnabled();
+  const label = await guest.page.locator('#mic option:checked').textContent();
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.mic).toBe(true);
+
+  await toPage(host.page, { type: 'record', take: 'REC_7', part: 0 });
+  await expect(guest.page.locator('#rec')).toHaveClass(/on/);
+  await expect(guest.page.locator('#mic')).toBeDisabled();
+  await expect(guest.page.locator('#held')).toBeVisible();
+  await host.page.waitForTimeout(3000);
+  await toPage(host.page, { type: 'stop', take: 'REC_7', part: 0 });
+  await expect(guest.page.locator('#mic')).toBeEnabled();
+  await expect(guest.page.locator('#held')).toBeHidden();
+  expect(await guest.page.locator('#mic option:checked').textContent()).toBe(label);
+  await expect.poll(async () => (await messages(host.page, 'full')).some((m) => m.final), { timeout: 30_000 }).toBe(true);
+  expect(probe(joinPieces(await messages(host.page, 'full'), 'mic.mp4').file).audio).toBeTruthy();
+  await guest.context.close();
+  await host.context.close();
+});
+
+test('a guest can come in with camera and mic off, and turn them on in the call', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(guestLink(room, 'guest-1'));
+  await expect(page.locator('#join')).toBeEnabled();
+  await page.click('.on-preview [data-switch="camera"]');
+  await page.click('.on-preview [data-switch="mic"]');
+  await expect(page.locator('#preview-off')).toHaveText('Your camera is off');
+  await join(page);
+  await expect(page.locator('#cam-toggle')).toHaveAttribute('aria-pressed', 'true');
+  const seen = async () => { const g = (await lastState(host.page))?.guests?.[0]; return g && [g.camera, g.mic]; };
+  await expect.poll(seen).toEqual([false, false]);
+  await page.click('#cam-toggle');
+  await page.click('#mic-toggle');
+  await expect.poll(seen).toEqual([true, true]);
   await context.close();
   await host.context.close();
 });

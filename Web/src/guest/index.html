@@ -17,30 +17,48 @@
 
 <main>
   <section id="lobby" class="screen center" hidden>
-    <div class="card glass">
+    <div class="card lobby glass">
       <img src="icon.svg" alt="" class="logo" width="44" height="44">
       <h1 id="lobby-title">Join the call</h1>
       <p id="lobby-lead" class="lead"></p>
-      <div class="preview">
-        <video id="preview" playsinline muted autoplay></video>
-        <div id="preview-off" class="off" hidden>No camera</div>
-      </div>
-      <div id="lobby-problem" class="problem" hidden>
-        <p id="lobby-problem-text"></p>
-        <button id="retry" class="pill" type="button">Try again</button>
+      <div id="devices-home">
+        <div id="devices" class="devices">
+          <div class="seen">
+          <div class="preview">
+            <video id="preview" playsinline muted autoplay></video>
+            <div id="preview-off" class="off" hidden>No camera</div>
+            <div class="on-preview">
+              <button class="round" data-switch="mic" type="button" aria-pressed="false" title="Mute your mic"><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 9.3V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 4.9 2.3"/><path d="M19 11a7 7 0 0 1-1.2 3.9M5 11a7 7 0 0 0 10.6 6M12 18v3M4 4l16 16"/></svg></button>
+              <button class="round" data-switch="camera" type="button" aria-pressed="false" title="Turn your camera off"><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2.5"/><path d="m16 11 5-3v8l-5-3"/></svg><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h5.5A2.5 2.5 0 0 1 16 9.5V13m0 3.5A2.5 2.5 0 0 1 13.5 17h-8A2.5 2.5 0 0 1 3 14.5v-5A2.5 2.5 0 0 1 4.5 7"/><path d="m16 11 5-3v8l-3-1.8M3 3l18 18"/></svg></button>
+            </div>
+          </div>
+          <p id="quality" class="note"></p>
+          <div id="lobby-problem" class="problem" hidden>
+            <p id="lobby-problem-text"></p>
+            <button id="retry" class="pill" type="button">Try again</button>
+          </div>
+          </div>
+          <div class="picks">
+          <label class="field"><span>Camera</span><select id="camera"></select></label>
+          <label class="field"><span>Mic</span><select id="mic"></select></label>
+          <div class="meter" role="img" aria-label="How loud your mic is"><div id="level"></div></div>
+          <div class="field"><span id="speaker-name">Speaker</span>
+            <div class="with">
+              <select id="speaker" aria-labelledby="speaker-name"></select>
+              <button id="speaker-test" class="pill" type="button">Test</button>
+            </div>
+          </div>
+          <label class="check">
+            <input type="checkbox" id="headphones">
+            <span>Using headphones?<small>Then your voice is recorded as it is, with no echo removal.</small></span>
+          </label>
+          <p id="held" class="note" hidden></p>
+          </div>
+        </div>
       </div>
       <label class="field">
         <span>Your name</span>
         <input id="name" maxlength="40" autocomplete="name" placeholder="Your name" spellcheck="false">
-      </label>
-      <div class="row">
-        <label class="field"><span>Camera</span><select id="camera"></select></label>
-        <label class="field"><span>Mic</span><select id="mic"></select></label>
-      </div>
-      <div class="meter" aria-hidden="true"><div id="level"></div></div>
-      <label class="check">
-        <input type="checkbox" id="headphones">
-        <span>I'm wearing headphones<small>Records your voice as it is, with no echo removal.</small></span>
       </label>
       <button id="join" class="pill main wide" type="button" disabled>Join call</button>
       <p id="lobby-note" class="note"></p>
@@ -48,7 +66,11 @@
   </section>
 
   <section id="call" class="screen" hidden>
-    <div class="stage">
+    <div class="stage" id="stage">
+      <div class="tile shared" id="shared" hidden>
+        <video id="screen-video" playsinline muted autoplay></video>
+      </div>
+      <div class="grip" id="grip" role="separator" tabindex="0" aria-label="Size of the shared screen" hidden></div>
       <div class="tile host">
         <video id="host-video" playsinline autoplay></video>
         <div class="placeholder" id="host-placeholder">
@@ -69,14 +91,33 @@
       <span id="banner-text"></span>
       <button id="banner-action" class="pill small" type="button" hidden></button>
     </div>
+    <div id="views" class="sheet views glass" role="group" aria-label="How you see the screen" hidden>
+      <p class="note">Only changes what you see.</p>
+      <div class="choices">
+        <button class="choice" type="button" data-view="stage"><svg viewBox="0 0 48 30" aria-hidden="true"><rect x="1" y="1" width="33" height="28" rx="3"/><rect x="37" y="1" width="10" height="13" rx="2"/><rect x="37" y="16" width="10" height="13" rx="2"/></svg>Screen big</button>
+        <button class="choice" type="button" data-view="side"><svg viewBox="0 0 48 30" aria-hidden="true"><rect x="1" y="1" width="22" height="28" rx="3"/><rect x="25" y="1" width="22" height="28" rx="3"/></svg>Side by side</button>
+        <button class="choice" type="button" data-view="people"><svg viewBox="0 0 48 30" aria-hidden="true"><rect x="1" y="1" width="46" height="28" rx="3"/><rect x="34" y="18" width="11" height="9" rx="2"/></svg>Only people</button>
+      </div>
+      <button class="pill" id="flip" type="button">Swap sides</button>
+    </div>
+    <div id="settings" class="sheet settings glass" role="dialog" aria-label="Camera, mic and speaker" hidden>
+      <div class="sheet-head"><h2>Settings</h2><button class="pill small" id="settings-done" type="button">Done</button></div>
+      <div id="settings-home"></div>
+    </div>
     <div class="bar glass">
-      <button class="round" id="mic-toggle" type="button" aria-pressed="false" title="Mute your mic">
+      <button class="round" id="mic-toggle" data-switch="mic" type="button" aria-pressed="false" title="Mute your mic">
         <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg>
         <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 9.3V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 4.9 2.3"/><path d="M19 11a7 7 0 0 1-1.2 3.9M5 11a7 7 0 0 0 10.6 6M12 18v3M4 4l16 16"/></svg>
       </button>
-      <button class="round" id="cam-toggle" type="button" aria-pressed="false" title="Turn your camera off">
+      <button class="round" id="cam-toggle" data-switch="camera" type="button" aria-pressed="false" title="Turn your camera off">
         <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2.5"/><path d="m16 11 5-3v8l-5-3"/></svg>
         <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h5.5A2.5 2.5 0 0 1 16 9.5V13m0 3.5A2.5 2.5 0 0 1 13.5 17h-8A2.5 2.5 0 0 1 3 14.5v-5A2.5 2.5 0 0 1 4.5 7"/><path d="m16 11 5-3v8l-3-1.8M3 3l18 18"/></svg>
+      </button>
+      <button class="round" id="view-toggle" type="button" aria-expanded="false" aria-controls="views" title="How you see the screen" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M15.5 5v14"/></svg>
+      </button>
+      <button class="round" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings" title="Camera, mic and speaker">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
       </button>
       <button class="pill danger" id="leave" type="button">Leave</button>
     </div>

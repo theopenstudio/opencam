@@ -122,6 +122,17 @@ final class AppModel: ObservableObject {
     let scene = SceneModel()
     /// A call with guests who came by link, in the Studio.
     let call = CallModel()
+    private var callWatch: AnyCancellable?
+    /// The take is stopping, and the call ends when it's closed.
+    var endCallAfter = false
+    /// OpenCam waits for the call to end, and then quits.
+    @Published var closingCall = false
+    /// The person won't wait for the rest of their guest's recording.
+    var quitNow = false
+    /// The call was ended for quitting.
+    var callClosed = false
+    /// Asks before something that can't be taken back. Tests answer it themselves. The words: the question, what it means, no, yes.
+    lazy var confirm: (String, String, String, String, @escaping () -> Void) -> Void = { [weak self] in self?.askInWindow($0, $1, $2, $3, $4) }
 
     @Published private(set) var state: EngineState = .idle {
         didSet {
@@ -681,7 +692,7 @@ final class AppModel: ObservableObject {
         guard engine.isOn else { return }
         let hidden = NSApp.isHidden || window.map { $0.isMiniaturized || !$0.isVisible } ?? false
         let now = Date()
-        if Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn, idle: now.timeIntervalSince(lastUse)) {
+        if Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn || call.isOn, idle: now.timeIntervalSince(lastUse)) {
             restCamera()
             return
         }
@@ -746,6 +757,16 @@ final class AppModel: ObservableObject {
     var held: String? { state == .idle ? nil : "Stop recording to change." }
     var cameraName: String? { cameras.first { $0.id == cameraID }?.name }
     var micName: String? { mics.first { $0.id == micID }?.name }
+
+    #if DEBUG
+    /// For pictures of the app in tests: a made-up camera and mic, that nothing opens. nil: back to what is there.
+    func pretend(_ made: (camera: DeviceInfo, format: FormatInfo, mic: DeviceInfo)?) {
+        prepared = made != nil
+        guard let made else { return refreshDevices() }
+        (cameras, cameraID, cameraOn, noPicture, cameraAllowed) = ([made.camera], made.camera.id, true, false, true)
+        (mics, micID, format, formats) = ([made.mic], made.mic.id, made.format, [made.format])
+    }
+    #endif
 
     private func refreshDevices() {
         if cameraOn != engine.isOn { cameraOn = engine.isOn }
@@ -1189,6 +1210,10 @@ final class AppModel: ObservableObject {
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
         call.takeFinished(result.files.baseName, length: result.durationSeconds, thrown: thrown || result.durationSeconds <= 0)
+        if endCallAfter {
+            endCallAfter = false
+            call.end()
+        }
         throwAway = false
         recordAfter = false
         takeProblems[id] = result.problem
@@ -1330,6 +1355,14 @@ final class AppModel: ObservableObject {
             return (camera, micID == nil ? nil : FromApp.Mic(label: micName), CallSettingsView.hostName)
         }
         call.onProblem = { [weak self] in self?.problem = $0 }
+        scene.screen.onOwnApp = { [weak self] in
+            MainActor.assumeIsolated { self?.problem = "You are sharing a whole display. If OpenCam is on it, your guest sees OpenCam too. Share a window, or put OpenCam on another display." }
+        }
+        scene.onShared = { [weak self] in
+            guard let self else { return }
+            shareScreen(call.isOn)
+        }
+        callWatch = call.$phase.map { $0 != .off }.removeDuplicates().dropFirst().sink { [weak self] on in MainActor.assumeIsolated { self?.shareScreen(on) } }
         // Opened in the middle of a take: whoever comes is recorded from here, or from Resume when it's paused.
         call.onStarted = { [weak self] in
             guard let self, let active, over == nil, inPodcast else { return }
@@ -1339,6 +1372,18 @@ final class AppModel: ObservableObject {
         call.onShots = { [weak self] movie, id, name, shots in self?.addLinkGuest(movie, id, name, shots) ?? false }
         call.onShown = { [weak self] in self?.scene.linkedChanged($0) }
         call.onLayout = { [weak self] in self?.preview.needsLayout = true }
+    }
+
+    /// What you share goes to the guests too, while there is a call.
+    private func shareScreen(_ on: Bool) {
+        scene.screen.hidesOwnApp = on
+        guard on, let size = scene.screenSize else {
+            scene.screen.watch(nil)
+            return call.share(nil, crop: nil)
+        }
+        call.share(size, crop: scene.crop)
+        let live = call.live
+        scene.screen.watch { live.got($0, crop: $1) }
     }
 
     /// A guest's own recording from a call link goes into their take: through the editor when it's open, so its next save keeps it.
@@ -1519,6 +1564,7 @@ final class AppModel: ObservableObject {
         if new == room, edit == nil { return footageRoom.closeClip() }
         guard state == .idle, over == nil, !warming, !placing, asked == nil else { return show("Stop the take first") }
         guard new.content.map(content.shows) ?? true else { return }
+        if new != .podcast, call.phase == .on { return leaveStudio { [weak self] in self?.go(new) } }
         guard new.films || prompter.draft == nil || endScriptEdit(keep: true) else { return }
         closeEditor()
         if !new.films { interruptedMovie = nil }

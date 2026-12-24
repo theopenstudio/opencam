@@ -20,6 +20,7 @@ Record, pause, stop, mute, throw away.
 - Mirror flips a camera's picture for new takes. It only says so in the take's edit.
 - Full screen is the same picture made bigger, never a second one. It shows all of what is recorded, black around it where the shapes differ, and going in or out never touches a recording.
 - In full screen the buttons are the ones from the window, over the picture. They go 3 seconds after the mouse stops, but not from under the mouse, with a menu or Picture open, or with VoiceOver. While recording, a small mark and the time always show. A warning that something is wrong always shows too. None of it is recorded.
+- The camera, mic and screen row floats at the top on its own glass, with the same margins as the big buttons, and is never cut off by what is beside the picture. Full screen is one of the big buttons, and says Exit full screen while it's on.
 - In full screen a script beside the picture has its own column: it never covers what is recorded.
 - Esc leaves full screen last, after everything else it closes. If macOS full screen was on before, it stays on.
 - A pause leaves no gap: one take is one video.
@@ -66,7 +67,7 @@ Record, pause, stop, mute, throw away.
 11. If the camera was unplugged or another problem stopped the take, reconnect the camera and click Continue Recording to append from the end. If the camera or mic is still unavailable, check the picture and sound, then click Continue Recording again. Or click Go to Cut to edit it. After a restart, the take is in the Cutting room, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
 
 12. Click the x at the right of a warning to dismiss it. The 4K reminder stays hidden while the same camera and picture size are selected, including when you visit another room.
-13. To see the picture as big as your display, press `F`, or click the arrows at the right of the picture's bar. Move the mouse for the buttons. Press `F` or `Esc` to go back.
+13. To see the picture as big as your display, press `F`, or click **Full screen** at the end of the big buttons. Move the mouse for the buttons. Press `F` or `Esc` to go back.
 14. To choose the mic, click Mic at the top right, or hover over the picture and click the mic's name. The Audio line under the picture names the mic that records. If a message says a camera's own mic records your voice, click Use and your mic's name, or plug your mic in.
 
 ## Decisions
@@ -76,6 +77,7 @@ Record, pause, stop, mute, throw away.
 | 2026-12-23 | A take was recorded by the Osmo's own mic, with a RØDE used for every take before it, and sounded muffled. Ariel: "I should have quality audio." Any mic named Osmo or DJI came before every other mic that had not been chosen by hand, and nothing said which mic recorded. | A separate mic comes before a camera's own mic. The chosen mic is remembered by name too, a separate mic becomes the choice by itself, and a message says so when a lesser mic records. Mics are also looked for every 4 seconds, like cameras (ARI-1004). |
 | 2026-12-23 | The picture was never bigger than the window left it. Ariel: "being able to record and see everything in full screen". | `F` fills the display with the same picture and lays the same buttons over it. The script beside it got its own column, because over the picture it hid a part of what is recorded. |
 | 2026-12-23 | Going from Home to Record left the picture blank, camera and shared screen both. They share one view, and Home took it back as it closed. | The view goes only to the screen that is showing, and that screen takes it back if it is missing. |
+| 2026-12-24 | In full screen the row at the top was a flat strip against the edge, cut off by the panel, and the button for it a small icon. Ariel: "not good at the top", and the full screen button "bigger and better". | The row floats like the other bars, in the window too. Full screen is a big button with its name and key, next to the others. |
 | 2026-12-17 | The controls above Record took vertical space and Home used a different preview. | The shared preview has one hover control bar and a draggable Picture panel. The camera starts on entering Home or Record and still rests when idle. The title and project go in a separate recording information bar. |
 | 2026-12-18 | Opening a room turned the preview on without a camera choice. | Wait for a selection, and offer device selection and mute or camera-off actions in the status row. |
 | 2026-12-18 | A missing camera picture required manual intervention. | The idle preview retries automatically. The blank picture shows available registered devices as direct choices, with small options for two cameras and no camera. Settings, Cameras lets the person add or forget devices. |

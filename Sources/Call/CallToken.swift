@@ -19,6 +19,13 @@ package enum CallToken {
                            video: .init(room: room, canUpdateOwnMetadata: true, canPublishSources: ["camera", "microphone"])), secret: secret)
     }
 
+    /// OpenCam's own, for one ask of the call server: close this room, or take somebody out of it. It can't join, and lasts a minute.
+    package static func admin(key: String, secret: String, room: String, now: Date = Date()) -> String {
+        let at = Int(now.timeIntervalSince1970)
+        return sign(Claims(iss: key, sub: CallNames.host, nbf: at - 10, exp: at + 60,
+                           video: .init(room: room, roomJoin: false, canPublish: false, canSubscribe: false, canPublishData: false, roomAdmin: true, roomCreate: true)), secret: secret)
+    }
+
     package static let guestDays = 14
 
     struct Claims: Codable, Equatable {
@@ -38,6 +45,7 @@ package enum CallToken {
         var canPublishData = true
         var canUpdateOwnMetadata: Bool?
         var canPublishSources: [String]?
+        var roomAdmin: Bool?, roomCreate: Bool?
     }
 
     static func sign(_ claims: Claims, secret: String) -> String {

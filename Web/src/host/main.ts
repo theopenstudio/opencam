@@ -11,6 +11,7 @@ import {
   Room,
   RoomEvent,
   Track,
+  VideoPresets,
   VideoQuality,
   type RemoteParticipant,
   type RemoteTrack,
@@ -40,11 +41,12 @@ import {
   type MicSource,
   type RecordOrder,
   type RoomState,
+  type ScreenSource,
 } from '../core/protocol.ts';
 import type { Piece } from '../core/recorder.ts';
 import { listen, toApp } from './bridge.ts';
 import { CallCopy } from './callcopy.ts';
-import { openCamera, openMic, type Feed } from './media.ts';
+import { openCamera, openMic, openScreen, type Feed, type ScreenFeed } from './media.ts';
 
 interface CopyRun {
   take: string;
@@ -79,12 +81,19 @@ interface Guest {
   ackTimer: ReturnType<typeof setTimeout> | null;
   /** One thing at a time to OpenCam, so pieces arrive in order. */
   queue: Promise<void>;
+  /** The host took them out: not seen or heard any more, and what they recorded keeps coming. */
+  removed: boolean;
 }
 
 const page = {
   room: null as Room | null,
   camera: null as Feed | null,
   mic: null as MediaStreamTrack | null,
+  /** What the host shares, and the picture of it that goes out. */
+  sharing: null as ScreenSource | null,
+  screen: null as ScreenFeed | null,
+  /** Guests who were taken out. Their link still opens, so they stay out by name. */
+  removed: new Set<string>(),
   cameraMuted: false,
   micMuted: false,
   volume: 1,
@@ -116,6 +125,13 @@ listen(async (message: FromApp) => {
       return;
     case 'fit':
       return setFit(message.fit);
+    case 'screen':
+      page.sharing = message.screen;
+      return share();
+    case 'picture':
+      return page.screen?.next();
+    case 'remove':
+      return remove(message.guest);
     case 'end':
       return end();
     case 'leave':
@@ -130,6 +146,7 @@ toApp({ type: 'ready', version: VERSION });
 async function connect(url: string, token: string, camera: CameraSource, mic: MicSource | null, fit?: Fit): Promise<void> {
   if (page.room) await leave();
   page.ended = false;
+  page.removed.clear();
   page.why = '';
   if (fit) setFit(fit);
   const room = new Room({
@@ -139,7 +156,8 @@ async function connect(url: string, token: string, camera: CameraSource, mic: Mi
     publishDefaults: {
       videoCodec: 'h264',
       simulcast: true,
-      videoEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
+      videoEncoding: { maxBitrate: 4_500_000, maxFramerate: 30 },
+      videoSimulcastLayers: [VideoPresets.h360, VideoPresets.h720],
       red: true,
       dtx: false,
     },
@@ -175,6 +193,7 @@ async function connect(url: string, token: string, camera: CameraSource, mic: Mi
     toApp({ type: 'error', code: 'mic', message: String((error as Error)?.message ?? error) });
   }
   if (page.cameraMuted || page.micMuted) await mute(page.micMuted, page.cameraMuted);
+  await share();
   report();
 }
 
@@ -187,7 +206,7 @@ function wire(room: Room): void {
     const guest = addGuest(participant);
     guest.hello = readHello(data.payload);
     report();
-    const reply: HelloReply = { version: VERSION, recording: page.ended ? null : page.recording, ended: page.ended };
+    const reply: HelloReply = { version: VERSION, recording: page.ended || guest.removed ? null : page.recording, ended: page.ended, removed: guest.removed };
     return JSON.stringify(reply);
   });
 
@@ -224,6 +243,7 @@ function wire(room: Room): void {
   room.on(RoomEvent.ParticipantConnected, (p) => {
     if (!guestAllowed(p.identity)) return;
     addGuest(p);
+    letSee();
     layout();
     report();
   });
@@ -313,7 +333,9 @@ function addGuest(participant: RemoteParticipant): Guest {
     acks: [],
     ackTimer: null,
     queue: Promise.resolve(),
+    removed: page.removed.has(participant.identity),
   };
+  tile.hidden = guest.removed;
   guest.copy = new CallCopy(video, () => guestName(guest), () => showsPicture(guest), {
     started(segment, at, mime, width, height) {
       const part = guest.copyPart;
@@ -348,6 +370,7 @@ async function removeGuest(identity: string): Promise<void> {
 function onTrack(track: RemoteTrack, pub: RemoteTrackPublication, participant: RemoteParticipant): void {
   if (!guestAllowed(participant.identity)) return;
   const guest = page.guests.get(participant.identity) ?? addGuest(participant);
+  if (guest.removed) return pub.setSubscribed(false);
   if (track.kind === Track.Kind.Video) {
     pub.setVideoQuality(VideoQuality.HIGH);
     track.attach(guest.video);
@@ -391,7 +414,7 @@ function showGuest(guest: Guest): void {
 }
 
 function layout(): void {
-  const count = page.guests.size;
+  const count = [...page.guests.values()].filter((g) => !g.removed).length;
   $('guests').style.setProperty('--columns', String(count <= 1 ? 1 : count <= 4 ? 2 : 3));
   $('empty').hidden = count > 0;
   if (!count && page.room?.state === ConnectionState.Connected) emptyText(page.ended ? 'The call has ended' : 'Waiting for your guest');
@@ -448,7 +471,7 @@ async function record(order: RecordOrder): Promise<void> {
 }
 
 async function orderRecord(guest: Guest, order: RecordOrder): Promise<void> {
-  if (guest.hello && !guest.hello.canRecord) return;
+  if (guest.removed || (guest.hello && !guest.hello.canRecord)) return;
   for (let attempt = 0; attempt < 3; attempt++) {
     const room = page.room;
     if (!room || page.recording !== order || !page.guests.has(guest.identity)) return;
@@ -481,7 +504,7 @@ async function stop(take: string, part: number): Promise<void> {
 
 function startCopy(guest: Guest): void {
   const order = page.recording;
-  if (!order || guest.copy.running || page.guests.get(guest.identity) !== guest) return;
+  if (!order || guest.removed || guest.copy.running || page.guests.get(guest.identity) !== guest) return;
   guest.copyPart = { take: order.take, part: order.part };
   guest.copy.start(guest.audioTrack);
 }
@@ -566,14 +589,14 @@ function flushAcks(guest: Guest): void {
   if (guest.ackTimer) clearTimeout(guest.ackTimer);
   guest.ackTimer = null;
   const keys = guest.acks.splice(0);
-  if (keys.length) tellGuest(guest.identity, { t: 'ack', keys });
+  if (keys.length) void tellGuest(guest.identity, { t: 'ack', keys });
 }
 
-function tellGuest(identity: string | null, note: HostNote): void {
+async function tellGuest(identity: string | null, note: HostNote): Promise<void> {
   const room = page.room;
   if (!room || room.state !== ConnectionState.Connected) return;
   const data = new TextEncoder().encode(JSON.stringify(note));
-  void room.localParticipant
+  await room.localParticipant
     .publishData(data, { reliable: true, topic: TOPIC, ...(identity ? { destinationIdentities: [identity] } : {}) })
     .catch(() => undefined);
 }
@@ -600,15 +623,77 @@ function closeOwn(): void {
   page.camera = null;
   page.mic?.stop();
   page.mic = null;
+  page.screen?.close();
+  page.screen = null;
+}
+
+/** The shared screen, as a picture of its own beside the host's camera. Called again when it changes size, or is another one. */
+let shares: Promise<void> = Promise.resolve();
+function share(): Promise<void> {
+  shares = shares.then(async () => {
+    const room = page.room, want = page.ended ? null : page.sharing;
+    if (!room || room.state !== ConnectionState.Connected) return;
+    if (page.screen && page.screen.is(want)) return;
+    const old = page.screen;
+    page.screen = null;
+    if (old) {
+      await room.localParticipant.unpublishTrack(old.track, false).catch(() => undefined);
+      old.close();
+    }
+    if (!want) return;
+    const feed = openScreen(want);
+    page.screen = feed;
+    try {
+      await room.localParticipant.publishTrack(feed.track, {
+        source: Track.Source.ScreenShare,
+        name: 'screen',
+        // One size, the sharp one: small text is no use smaller.
+        simulcast: false,
+        videoEncoding: { maxBitrate: 6_000_000, maxFramerate: want.fps },
+        degradationPreference: 'maintain-resolution',
+      });
+    } catch (error) {
+      feed.close();
+      if (page.screen === feed) page.screen = null;
+      toApp({ type: 'error', code: 'screen', message: String((error as Error)?.message ?? error) });
+    }
+  });
+  return shares;
+}
+
+/** Guests who were taken out don't see or hear the host either, whatever their page does. */
+function letSee(): void {
+  const local = page.room?.localParticipant;
+  if (!local || !page.removed.size) return;
+  local.setTrackSubscriptionPermissions(
+    false,
+    [...page.guests.values()].filter((g) => !g.removed).map((g) => ({ participantIdentity: g.identity, allowAll: true })),
+  );
+}
+
+async function remove(identity: string): Promise<void> {
+  const guest = page.guests.get(identity);
+  if (!guestAllowed(identity)) return;
+  page.removed.add(identity);
+  if (!guest) return;
+  guest.removed = true;
+  letSee();
+  await tellGuest(identity, { t: 'removed' });
+  for (const pub of guest.participant.trackPublications.values()) (pub as RemoteTrackPublication).setSubscribed(false);
+  await stopCopy(guest);
+  guest.audioTrack = null;
+  guest.tile.hidden = true;
+  layout();
+  report();
 }
 
 async function end(): Promise<void> {
   const room = page.room;
   if (page.recording) await stop(page.recording.take, page.recording.part);
   page.ended = true;
-  tellGuest(null, { t: 'end' });
+  await tellGuest(null, { t: 'end' });
   if (room) {
-    for (const track of [page.camera?.track, page.mic]) if (track) await room.localParticipant.unpublishTrack(track, false).catch(() => undefined);
+    for (const track of [page.camera?.track, page.mic, page.screen?.track]) if (track) await room.localParticipant.unpublishTrack(track, false).catch(() => undefined);
   }
   closeOwn();
   layout();
@@ -619,6 +704,12 @@ async function leave(): Promise<void> {
   const room = page.room;
   if (page.recording) await stop(page.recording.take, page.recording.part);
   for (const guest of page.guests.values()) flushAcks(guest);
+  // Whoever is still here is told, and the word needs a moment to go out.
+  if (room && !page.ended) {
+    page.ended = true;
+    await tellGuest(null, { t: 'end' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
   page.room = null;
   for (const identity of [...page.guests.keys()]) await removeGuest(identity);
   closeOwn();

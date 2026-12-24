@@ -6,7 +6,7 @@ import SwiftUI
 struct StudioPanel: View {
     enum Tab: String { case people, script }
 
-    static let hiddenKey = "studioPanelHidden", tabKey = "studioTab"
+    static let hiddenKey = "studioPanelHidden", widthKey = "studioPanelWidth", tabKey = "studioTab"
 
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
@@ -75,14 +75,14 @@ extension CallModel {
         case .idle, .connecting: return "Joining the call"
         case .reconnecting: return "Joining again"
         case .disconnected: return "Not in the call"
-        case .connected: return state.guests.isEmpty ? "Waiting for your guest" : "In the call"
+        case .connected: return guests.isEmpty ? "Waiting for your guest" : "In the call"
         }
     }
 
     /// The same, with who it is once they are here.
     var short: String {
-        guard phase == .on, state.room == .connected, let first = state.guests.first else { return status }
-        return state.guests.count == 1 ? name(of: first.id) : "\(state.guests.count) guests"
+        guard phase == .on, state.room == .connected, let first = guests.first else { return status }
+        return guests.count == 1 ? name(of: first.id) : "\(guests.count) guests"
     }
 
     static func megabytes(_ bytes: Int) -> String { "\(max(1, bytes / 1_000_000)) MB" }
@@ -112,7 +112,7 @@ private struct PeopleView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
                         KitLabel("In the studio")
-                        CountPill(1 + call.state.guests.count + (scene.recordsSound ? 1 : 0))
+                        CountPill(1 + call.guests.count + (scene.recordsSound ? 1 : 0))
                         Spacer(minLength: 0)
                         if call.isOn { Text(call.status).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1) }
                     }
@@ -122,7 +122,7 @@ private struct PeopleView: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     you
-                    ForEach(call.state.guests) { guest($0) }
+                    ForEach(call.guests) { guest($0) }
                     if scene.recordsSound { callWindow }
                     note
                 }
@@ -180,11 +180,13 @@ private struct PeopleView: View {
     private var you: some View {
         card("You", "person.fill") {
             if model.ownCard { line("sdcard", "Your camera records to its own card") } else {
-                line(model.cameraID == nil ? "video.slash" : "video", (model.cameraName ?? "No camera") + (model.format.map { ", \($0.width)x\($0.height), \($0.rate) fps" } ?? ""), model.cameraID == nil ? Kit.amber : Kit.quiet)
+                let off = model.cameraID != nil && !model.cameraOn
+                line(model.cameraID == nil || off ? "video.slash" : "video", off ? "\(model.cameraName ?? "Camera"), off" : (model.cameraName ?? "No camera") + (model.format.map { ", \($0.width)x\($0.height), \($0.rate) fps" } ?? ""), model.cameraID == nil || off ? Kit.amber : Kit.quiet)
             }
             line(model.muted ? "mic.slash" : "mic", model.muted ? "\(model.micName ?? "Mic"), muted" : model.micName ?? "No mic", model.muted || model.micID == nil ? Kit.amber : Kit.quiet)
             StudioMeter(meter: model.meter).apart().frame(height: 6).padding(.leading, 26)
             line("internaldrive", taking ? "Recording on this Mac" : "Records on this Mac")
+            if call.sharing { line("rectangle.on.rectangle", call.guests.isEmpty ? "Your guest will see the screen you share" : "\(call.names) can see the screen you share") }
         }
         .howTo("People panel", "You, as you are recorded: your camera's own size, and your mic.")
     }
@@ -198,6 +200,16 @@ private struct PeopleView: View {
             if g.quality == "poor" || g.quality == "lost" { line("wifi.exclamationmark", "Weak connection. Their own recording isn't affected.", Kit.amber) }
         }
         .howTo("People panel", "Your guest. What they recorded comes to this Mac while you talk.")
+        .contextMenu { guestMenu(g) }
+        .overlay(alignment: .topTrailing) {
+            PillMenu(arrow: false) { guestMenu(g) } face: { Image(systemName: "ellipsis") }
+                .buttonStyle(.pill).focusable(false).fixedSize().padding(6)
+                .howTo("End the call").accessibilityLabel("More for \(call.name(of: g.id))")
+        }
+    }
+
+    @ViewBuilder private func guestMenu(_ g: CallGuest) -> some View {
+        Button("Remove \(call.name(of: g.id))...", role: .destructive) { model.removeGuest(g.id) }
     }
 
     private var callWindow: some View {
@@ -221,8 +233,8 @@ private struct PeopleView: View {
         HStack(spacing: 8) {
             if call.isOn {
                 Button("Copy guest link") { call.copyLink() }.disabled(call.phase != .on).howTo("Invite with a link", "The link for your next guest. Each one is for one person.")
-                Button("End call") { call.end() }.disabled(call.phase != .on || model.state != .idle)
-                    .howTo("Invite with a link", model.state == .idle ? "Ends it for everyone, once the rest of their recording is here." : "Stop recording to end the call.")
+                Button("End call") { model.endCall() }.disabled(call.phase != .on || model.endCallAfter)
+                    .howTo("End the call", model.state == .idle ? "Ends it for everyone, once the rest of their recording is here." : "Stops the recording first, then ends the call for everyone.")
             }
             Spacer(minLength: 0)
             PillMenu(arrow: false) {

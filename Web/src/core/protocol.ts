@@ -156,6 +156,8 @@ export interface HelloReply {
   recording: RecordOrder | null;
   /** True once the host ended the call: the guest only sends what is left. */
   ended: boolean;
+  /** True when the host took this guest out. */
+  removed?: boolean;
 }
 
 /** What a guest tells the host, as a data message. */
@@ -166,7 +168,12 @@ export type GuestNote =
   | { t: 'progress'; chunks: number; bytes: number; sent: number };
 
 /** What the host tells a guest, as a data message. */
-export type HostNote = { t: 'ack'; keys: string[] } | { t: 'end' };
+export type HostNote =
+  | { t: 'ack'; keys: string[] }
+  /** The host ended the call for everyone. */
+  | { t: 'end' }
+  /** The host took this guest out. They still send what they have. */
+  | { t: 'removed' };
 
 /**
  * One piece of a guest's own recording. A segment is one run of the guest's recorder: normally a
@@ -239,6 +246,14 @@ export type CameraSource =
   | { kind: 'frames'; url: string; fps?: number; width?: number; height?: number }
   | { kind: 'none' };
 
+/** The screen, window or app the host shares. OpenCam serves its picture at `url`, and answers 204 while it is the same as last time. */
+export interface ScreenSource {
+  url: string;
+  width: number;
+  height: number;
+  fps: number;
+}
+
 export interface MicSource {
   /** A mic, picked by its name. The system's mic when missing or not found. */
   label?: string;
@@ -253,6 +268,12 @@ export type FromApp =
   | { type: 'mute'; mic?: boolean; camera?: boolean }
   | { type: 'volume'; value: number }
   | { type: 'fit'; fit: Fit }
+  /** What the host shares now, sent to the guests as a picture of its own. null: nothing. */
+  | { type: 'screen'; screen: ScreenSource | null }
+  /** There is a new picture of it. OpenCam says so, as a covered page's own timers are slowed down. */
+  | { type: 'picture' }
+  /** Takes one guest out. What they recorded keeps coming. */
+  | { type: 'remove'; guest: string }
   /** The call is over: guests are told, the host's camera and mic stop, and what guests still have keeps coming. */
   | { type: 'end' }
   /** Leave the call now. */

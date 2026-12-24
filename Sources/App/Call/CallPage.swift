@@ -25,12 +25,12 @@ final class CallPage: NSObject, WKUIDelegate, WKNavigationDelegate {
     }
 
     /// nil: the page isn't in the app.
-    init?(files: URL? = CallPage.folder) {
+    init?(files: URL? = CallPage.folder, screen: LiveScreen? = nil) {
         guard let folder = files else { return nil }
         let config = WKWebViewConfiguration()
         // Guests play without a click.
         config.mediaTypesRequiringUserActionForPlayback = []
-        config.setURLSchemeHandler(PageFiles(folder: folder), forURLScheme: PageFiles.scheme)
+        config.setURLSchemeHandler(PageFiles(folder: folder, screen: screen), forURLScheme: PageFiles.scheme)
         let handler = Handler()
         config.userContentController.add(handler, name: "opencam")
         web = WKWebView(frame: .zero, configuration: config)
@@ -115,12 +115,18 @@ private final class PageFiles: NSObject, WKURLSchemeHandler {
     static let host = "localhost"
     static let home = URL(string: "\(scheme)://\(host)/index.html")!
     private let folder: URL
+    /// The shared screen, which isn't a file.
+    private let screen: LiveScreen?
+    /// Asks for it that WebKit still waits for. One it gave up on may not be answered.
+    private var waiting: Set<ObjectIdentifier> = []
 
-    init(folder: URL) {
+    init(folder: URL, screen: LiveScreen?) {
+        self.screen = screen
         self.folder = folder.standardizedFileURL
     }
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
+        if let screen, task.request.url?.host == Self.host, task.request.url?.path == LiveScreen.path { return picture(screen, task) }
         guard let url = task.request.url, url.host == Self.host, let file = file(for: url), let data = try? Data(contentsOf: file) else {
             return task.didFailWithError(URLError(.fileDoesNotExist))
         }
@@ -133,8 +139,22 @@ private final class PageFiles: NSObject, WKURLSchemeHandler {
         task.didFinish()
     }
 
-    /// Each file is handed over whole, at once, so there is nothing to stop.
-    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+    /// Each file is handed over whole, at once. Only the screen's picture takes a moment.
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) { waiting.remove(ObjectIdentifier(task)) }
+
+    /// 200 with the new picture, or 204: it is still the last one.
+    private func picture(_ screen: LiveScreen, _ task: any WKURLSchemeTask) {
+        let id = ObjectIdentifier(task)
+        waiting.insert(id)
+        screen.next { [weak self] data in
+            guard let self, waiting.remove(id) != nil, let url = task.request.url else { return }
+            let headers = data.map { ["Content-Type": "image/jpeg", "Content-Length": String($0.count), "Cache-Control": "no-store"] } ?? ["Cache-Control": "no-store"]
+            guard let response = HTTPURLResponse(url: url, statusCode: data == nil ? 204 : 200, httpVersion: "HTTP/1.1", headerFields: headers) else { return }
+            task.didReceive(response)
+            if let data { task.didReceive(data) }
+            task.didFinish()
+        }
+    }
 
     private func file(for url: URL) -> URL? {
         let path = url.path.isEmpty || url.path == "/" ? "index.html" : String(url.path.drop { $0 == "/" })

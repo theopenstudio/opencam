@@ -11,6 +11,7 @@ import {
   RoomEvent,
   RpcError,
   Track,
+  type LocalTrack,
   VideoPresets,
   isBrowserSupported,
   type RemoteParticipant,
@@ -81,6 +82,7 @@ function remember(key: string, value?: string): string | null {
 function tell(title: string, text: string, action?: { label: string; run: () => void }): void {
   $('message-title').textContent = title;
   $('message-text').textContent = text;
+  $('message-text').hidden = !text;
   const button = $<HTMLButtonElement>('message-action');
   button.hidden = !action;
   if (action) {
@@ -115,6 +117,15 @@ const page = {
   },
   /** The host ended the call. */
   ended: false,
+  /** The host is gone, and didn't come back in time. */
+  gone: false,
+  /** The host took this guest out. */
+  removed: false,
+  goneTimer: null as ReturnType<typeof setTimeout> | null,
+  /** Which of their own devices are off. */
+  off: { camera: false, mic: false },
+  /** A device is being swapped. */
+  swapping: false,
   /** The guest left. */
   left: false,
   /** Joined at least once; the next joins are rejoins. */
@@ -134,6 +145,8 @@ Object.defineProperty(window, '__guest', {
         recording: page.recording ? { ...page.recording.order, segment: page.recording.segment } : null,
         progress: page.progress,
         ended: page.ended,
+        gone: page.gone,
+        removed: page.removed,
         left: page.left,
         mime: page.mime,
       };
@@ -203,8 +216,9 @@ async function start(): Promise<void> {
   $<HTMLInputElement>('headphones').checked = remember('oc.headphones') === '1';
   lobbyNote();
 
-  wireLobby();
+  wireDevices();
   wireCall();
+  wireView();
   window.addEventListener('beforeunload', (event) => {
     if (page.recording || (page.progress.chunks > 0 && !page.left)) {
       event.preventDefault();
@@ -223,60 +237,157 @@ function lobbyNote(): void {
     : 'Nothing to install. Keep this page open until the call is over.';
 }
 
-// ---------------------------------------------------------------- Lobby
+// ---------------------------------------------------------------- Camera, mic and speaker
+//
+// One set of controls, in the lobby before the call and in Settings during it.
 
-async function preview(): Promise<void> {
-  stopMeter();
-  for (const track of [page.camera, page.mic]) track?.stop();
-  page.camera = page.mic = null;
-  $('lobby-problem').hidden = true;
-  const cameraId = $<HTMLSelectElement>('camera').value || remember('oc.camera') || undefined;
-  const micId = $<HTMLSelectElement>('mic').value || remember('oc.mic') || undefined;
+/** How long the host can be away before the call counts as over. */
+const HOST_GRACE = 20_000;
+
+function wanted(kind: 'camera' | 'mic'): MediaTrackConstraints {
+  const id = $<HTMLSelectElement>(kind).value || remember(`oc.${kind}`) || undefined;
+  const device: MediaTrackConstraints = id ? { deviceId: page.joined ? { exact: id } : { ideal: id } } : {};
+  if (kind === 'camera') return { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 }, ...device };
   const headphones = $<HTMLInputElement>('headphones').checked;
-  const video: MediaTrackConstraints = {
-    width: { ideal: 1920 },
-    height: { ideal: 1080 },
-    frameRate: { ideal: 30 },
-    ...(cameraId ? { deviceId: { ideal: cameraId } } : {}),
-  };
-  const audio: MediaTrackConstraints = {
+  return {
     echoCancellation: !headphones,
     noiseSuppression: !headphones,
     autoGainControl: false,
     channelCount: { ideal: 1 },
     sampleRate: { ideal: 48000 },
-    ...(micId ? { deviceId: { ideal: micId } } : {}),
+    ...device,
   };
+}
+
+function use(kind: 'camera' | 'mic', track: MediaStreamTrack | null): void {
+  page[kind] = track;
+  if (track) track.enabled = !page.off[kind];
+  track?.addEventListener('ended', () => {
+    if (page[kind] === track) onTrackEnded(kind);
+  });
+}
+
+/** Opens both, before the call. */
+async function preview(): Promise<void> {
+  stopMeter();
+  for (const track of [page.camera, page.mic]) track?.stop();
+  page.camera = page.mic = null;
+  $('lobby-problem').hidden = true;
+  const video = wanted('camera'), audio = wanted('mic');
   let stream: MediaStream | null = null;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video, audio });
   } catch (error) {
     const name = (error as DOMException)?.name;
     if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'NotReadableError') {
-      // No camera, or it is busy: a voice alone is still a guest.
-      stream = await navigator.mediaDevices.getUserMedia({ audio }).catch(() => null);
+      // No camera, or it is busy: a voice alone is still a guest. And the other way around.
+      stream = await navigator.mediaDevices.getUserMedia({ audio }).catch(() => null) ?? await navigator.mediaDevices.getUserMedia({ video }).catch(() => null);
     }
     if (!stream) {
-      lobbyProblem(name === 'NotAllowedError' || name === 'SecurityError'
+      problem(name === 'NotAllowedError' || name === 'SecurityError'
         ? 'Your browser is blocking the camera and mic for this page. Allow them in the address bar, then try again.'
         : 'No camera or mic could be opened. Check that one is plugged in and not used by another app, then try again.');
       $<HTMLButtonElement>('join').disabled = true;
       return;
     }
   }
-  page.camera = stream.getVideoTracks()[0] ?? null;
-  page.mic = stream.getAudioTracks()[0] ?? null;
-  page.camera?.addEventListener('ended', () => onTrackEnded('camera'));
-  page.mic?.addEventListener('ended', () => onTrackEnded('mic'));
-  const video$ = $<HTMLVideoElement>('preview');
-  video$.srcObject = page.camera ? new MediaStream([page.camera]) : null;
-  $('preview-off').hidden = !!page.camera;
+  use('camera', stream.getVideoTracks()[0] ?? null);
+  use('mic', stream.getAudioTracks()[0] ?? null);
+  showPreview();
   await listDevices();
   startMeter();
   $<HTMLButtonElement>('join').disabled = !page.mic && !page.camera;
 }
 
-function lobbyProblem(text: string): void {
+function showOff(): void {
+  const none = page.off.camera || !page.camera;
+  $('self-placeholder').hidden = !none;
+  $('preview-off').hidden = !none;
+  $('preview-off').textContent = page.camera ? 'Your camera is off' : 'No camera';
+}
+
+function showPreview(): void {
+  const stream = page.camera ? new MediaStream([page.camera]) : null;
+  for (const id of ['preview', 'self-video']) {
+    const video = $<HTMLVideoElement>(id);
+    video.srcObject = stream;
+    if (stream) void video.play().catch(() => undefined);
+  }
+  showOff();
+  const { width, height, frameRate } = page.camera?.getSettings() ?? {};
+  $('quality').textContent = !page.camera ? 'Only your voice is recorded.'
+    : !width || !height ? '' : `${page.mime ? 'You are recorded at' : 'Your camera gives'} ${width} x ${height}${frameRate ? `, ${Math.round(frameRate)} frames a second` : ''}.`;
+}
+
+/** While a part is being recorded, another camera or mic would break it. One that stopped working can always be replaced. */
+function held(kind: 'camera' | 'mic'): boolean {
+  return !!page.recording && page[kind]?.readyState === 'live';
+}
+
+function showHeld(): void {
+  const on = !!page.recording, camera = held('camera'), mic = held('mic');
+  for (const [id, stop] of [['camera', camera], ['mic', mic], ['headphones', mic]] as const) {
+    const control = $<HTMLSelectElement | HTMLInputElement>(id);
+    control.disabled = stop || page.swapping || (control instanceof HTMLSelectElement && control.options.length < (page[id as 'camera' | 'mic'] ? 2 : 1));
+  }
+  $('held').hidden = !(on && (camera || mic));
+  $('held').textContent = `You are being recorded, so your camera and mic stay as they are. You can change them when ${page.invite?.host || 'the host'} pauses or stops.`;
+}
+
+/** Another camera or mic in the middle of the call. The old one goes on until the new one is there. */
+async function change(kind: 'camera' | 'mic'): Promise<void> {
+  if (!page.joined) return preview();
+  if (page.swapping || held(kind)) return void listDevices();
+  page.swapping = true;
+  showHeld();
+  $('lobby-problem').hidden = true;
+  const old = page[kind];
+  const open = async () => {
+    const stream = await navigator.mediaDevices.getUserMedia(kind === 'camera' ? { video: wanted(kind) } : { audio: wanted(kind) });
+    return stream.getTracks()[0];
+  };
+  let track: MediaStreamTrack | null = null;
+  try {
+    // Some browsers open only one at a time.
+    track = await open().catch(async (error) => {
+      if (!old || held(kind)) throw error;
+      old.stop();
+      return open();
+    });
+    if (held(kind)) {
+      // Recording started meanwhile, with the old one.
+      track.stop();
+      return;
+    }
+    const again = page.recording ? { ...page.recording.order } : null;
+    use(kind, track);
+    const source = kind === 'camera' ? Track.Source.Camera : Track.Source.Microphone;
+    const room = page.room, sent = room?.localParticipant.getTrackPublication(source)?.track as LocalTrack | undefined;
+    if (sent) await sent.replaceTrack(track, true);
+    else if (room) {
+      await room.localParticipant.publishTrack(track, { source, name: kind });
+      if (page.off[kind]) await setMuted(source, true);
+    }
+    old?.stop();
+    // The one being recorded had stopped working: the part goes on in a new file.
+    if (again && page.recording) {
+      await stopRecording(null, 'Changed the device.');
+      await startRecording(again);
+    }
+  } catch (error) {
+    log('change', kind, error);
+    problem(kind === 'camera' ? "That camera couldn't be opened. Another app may be using it." : "That mic couldn't be opened. Another app may be using it.");
+    if (!track && old?.readyState === 'ended') use(kind, null);
+  } finally {
+    page.swapping = false;
+    showPreview();
+    await listDevices();
+    stopMeter();
+    startMeter();
+  }
+}
+
+function problem(text: string): void {
   $('lobby-problem-text').textContent = text;
   $('lobby-problem').hidden = false;
 }
@@ -302,10 +413,66 @@ async function listDevices(): Promise<void> {
       option.value = '';
       select.append(option);
     }
-    select.disabled = select.options.length < 2;
   };
   fill('camera', 'videoinput', page.camera);
   fill('mic', 'audioinput', page.mic);
+  listSpeakers(devices.filter((d) => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'communications'));
+  showHeld();
+}
+
+/** Not every browser lets a page pick the speaker. Then it says so, and the test still works. */
+const picksSpeaker = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
+
+function listSpeakers(devices: MediaDeviceInfo[]): void {
+  const select = $<HTMLSelectElement>('speaker'), saved = remember('oc.speaker') ?? '';
+  const all = picksSpeaker ? devices : [];
+  const usual = { deviceId: '', label: all.length ? "Your computer's own choice" : 'Picked in your computer\'s settings' };
+  select.replaceChildren(...[usual, ...all.filter((d) => d.deviceId !== 'default')].map((d, i) => {
+    const option = document.createElement('option');
+    option.value = d.deviceId;
+    option.textContent = d.label || `Speaker ${i}`;
+    option.selected = d.deviceId === saved;
+    return option;
+  }));
+  select.disabled = select.options.length < 2;
+}
+
+async function useSpeaker(room: Room | null): Promise<void> {
+  if (!picksSpeaker || !room) return;
+  await room.switchActiveDevice('audiooutput', $<HTMLSelectElement>('speaker').value || 'default').catch((error) => log('speaker', error));
+}
+
+/** Three soft notes, through the speaker that is picked. */
+async function testSpeaker(): Promise<void> {
+  const button = $<HTMLButtonElement>('speaker-test');
+  button.disabled = true;
+  const context = new AudioContext();
+  const audio = new Audio();
+  try {
+    const out = context.createMediaStreamDestination();
+    [523, 659, 784].forEach((hz, i) => {
+      const note = context.createOscillator(), volume = context.createGain(), at = context.currentTime + 0.1 + i * 0.25;
+      note.frequency.value = hz;
+      volume.gain.setValueAtTime(0, at);
+      volume.gain.linearRampToValueAtTime(0.15, at + 0.03);
+      volume.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
+      note.connect(volume).connect(out);
+      note.start(at);
+      note.stop(at + 0.55);
+    });
+    audio.srcObject = out.stream;
+    const id = $<HTMLSelectElement>('speaker').value;
+    if (id && picksSpeaker) await (audio as HTMLAudioElement & { setSinkId(id: string): Promise<void> }).setSinkId(id);
+    await audio.play();
+    await new Promise((resolve) => setTimeout(resolve, 1400));
+  } catch (error) {
+    log('speaker test', error);
+    problem("That speaker couldn't play. Pick another one.");
+  } finally {
+    audio.srcObject = null;
+    void context.close().catch(() => undefined);
+    button.disabled = false;
+  }
 }
 
 function startMeter(): void {
@@ -339,20 +506,31 @@ function stopMeter(): void {
   page.meter = null;
 }
 
-function wireLobby(): void {
-  $<HTMLSelectElement>('camera').onchange = (e) => {
-    remember('oc.camera', (e.target as HTMLSelectElement).value);
-    void preview();
-  };
-  $<HTMLSelectElement>('mic').onchange = (e) => {
-    remember('oc.mic', (e.target as HTMLSelectElement).value);
-    void preview();
-  };
+function wireDevices(): void {
+  for (const kind of ['camera', 'mic'] as const) {
+    $<HTMLSelectElement>(kind).onchange = (e) => {
+      remember(`oc.${kind}`, (e.target as HTMLSelectElement).value);
+      void change(kind);
+    };
+  }
   $<HTMLInputElement>('headphones').onchange = (e) => {
     remember('oc.headphones', (e.target as HTMLInputElement).checked ? '1' : '0');
-    void preview();
+    void change('mic');
   };
-  $('retry').onclick = () => void preview();
+  $<HTMLSelectElement>('speaker').onchange = (e) => {
+    remember('oc.speaker', (e.target as HTMLSelectElement).value);
+    void useSpeaker(page.room);
+  };
+  $('speaker-test').onclick = () => void testSpeaker();
+  // One was plugged in or taken out.
+  navigator.mediaDevices.addEventListener?.('devicechange', () => {
+    if (!page.ended && !page.left && !page.swapping) void listDevices();
+  });
+  $('retry').onclick = () => {
+    if (!page.joined) return void preview();
+    $('lobby-problem').hidden = true;
+    void listDevices();
+  };
   $<HTMLInputElement>('name').onkeydown = (e) => {
     if (e.key === 'Enter' && !$<HTMLButtonElement>('join').disabled) void join();
   };
@@ -383,11 +561,13 @@ async function join(): Promise<void> {
     page.room = null;
     $('join').textContent = 'Join call';
     $<HTMLButtonElement>('join').disabled = false;
-    lobbyProblem(connectProblem(error));
+    problem(connectProblem(error));
+    startMeter();
     show('lobby');
     return;
   }
   page.joined = true;
+  await useSpeaker(room);
   await publish(room);
   const name = guestName();
   await room.localParticipant.setName(name).catch(() => undefined);
@@ -403,14 +583,23 @@ function connectProblem(error: unknown): string {
   return "Couldn't reach the call server. Check your internet connection, then try again.";
 }
 
+/** Computers have a chip for H.264, so a sharp picture doesn't slow down the recording next to it. */
+function sendsH264(): boolean {
+  return !!globalThis.RTCRtpSender?.getCapabilities?.('video')?.codecs.some((c) => /h264/i.test(c.mimeType));
+}
+
 function makeRoom(): Room {
+  // The host takes the biggest copy: the camera's own size, up to 1080p. The smaller ones are for a weak connection.
+  const { width = 0, height = 0 } = page.camera?.getSettings() ?? {};
+  const full = Math.min(width, height) > 720;
   const room = new Room({
-    adaptiveStream: true,
+    adaptiveStream: { pixelDensity: 'screen' },
     dynacast: true,
     publishDefaults: {
+      videoCodec: sendsH264() ? 'h264' : 'vp8',
       simulcast: true,
-      videoEncoding: { maxBitrate: 1_700_000, maxFramerate: 30 },
-      videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
+      videoEncoding: { maxBitrate: full ? 4_500_000 : 2_500_000, maxFramerate: 30 },
+      videoSimulcastLayers: full ? [VideoPresets.h360, VideoPresets.h720] : [VideoPresets.h180, VideoPresets.h360],
       red: true,
       dtx: false,
     },
@@ -445,6 +634,7 @@ function makeRoom(): Room {
     log('from host', note);
     if (note.t === 'ack' && Array.isArray(note.keys)) void page.uploader?.ack(note.keys.filter((k) => typeof k === 'string'));
     if (note.t === 'end') void callEnded();
+    if (note.t === 'removed') void takenOut();
   });
   room.on(RoomEvent.ParticipantConnected, (p) => {
     if (p.identity === HOST_IDENTITY) void hostArrived();
@@ -454,9 +644,11 @@ function makeRoom(): Room {
   });
   room.on(RoomEvent.TrackSubscribed, onTrack);
   room.on(RoomEvent.TrackUnsubscribed, (track) => {
-    track.detach().forEach((el) => el.id !== 'host-video' && el.remove());
-    showHost();
+    track.detach().forEach((el) => el.tagName === 'AUDIO' && el.remove());
+    // The track is still on its publication while this runs.
+    setTimeout(() => { showHost(); showScreen(); }, 0);
   });
+  room.on(RoomEvent.TrackUnpublished, () => setTimeout(() => { showHost(); showScreen(); }, 0));
   room.on(RoomEvent.TrackMuted, (_pub: TrackPublication, p: Participant) => p.identity === HOST_IDENTITY && showHost());
   room.on(RoomEvent.TrackUnmuted, (_pub: TrackPublication, p: Participant) => p.identity === HOST_IDENTITY && showHost());
   room.on(RoomEvent.ParticipantNameChanged, () => showHost());
@@ -479,17 +671,21 @@ async function publish(room: Room): Promise<void> {
   if (page.mic) {
     await room.localParticipant.publishTrack(page.mic, { source: Track.Source.Microphone, name: 'mic' }).catch(() => undefined);
   }
+  // What was off before a dropped connection stays off.
+  if (page.off.camera) await setMuted(Track.Source.Camera, true);
+  if (page.off.mic) await setMuted(Track.Source.Microphone, true);
 }
 
-function onTrack(track: RemoteTrack, _pub: RemoteTrackPublication, participant: RemoteParticipant): void {
+function onTrack(track: RemoteTrack, pub: RemoteTrackPublication, participant: RemoteParticipant): void {
   if (track.kind === Track.Kind.Audio) {
     const audio = track.attach();
     audio.hidden = true;
     document.body.append(audio);
   } else if (track.kind === Track.Kind.Video && participant.identity === HOST_IDENTITY) {
-    track.attach($<HTMLVideoElement>('host-video'));
+    track.attach($<HTMLVideoElement>(pub.source === Track.Source.ScreenShare ? 'screen-video' : 'host-video'));
   }
   showHost();
+  showScreen();
 }
 
 function hostParticipant(): RemoteParticipant | undefined {
@@ -509,6 +705,7 @@ function showHost(): void {
 }
 
 async function hostArrived(): Promise<void> {
+  waitForHost(false);
   showHost();
   page.uploader?.hostHere(true);
   const room = page.room;
@@ -528,7 +725,9 @@ async function hostArrived(): Promise<void> {
         payload: JSON.stringify(hello),
       });
       const reply = JSON.parse(answer) as HelloReply;
-      if (reply.ended) await callEnded();
+      if (reply.removed) await takenOut();
+      else if (reply.ended) await callEnded();
+      else if (page.gone) hostIsBack();
       else if (reply.recording && !page.left) await startRecording(reply.recording);
       return;
     } catch {
@@ -541,7 +740,44 @@ async function hostArrived(): Promise<void> {
 function hostAway(left: boolean): void {
   page.uploader?.hostHere(false);
   showHost();
-  if (left && !page.ended) banner(`${page.host} left the call. Your recording waits here until they are back.`);
+  showScreen();
+  if (!left || over()) return;
+  banner(`${page.host} lost the connection. Waiting for them to come back.`);
+  waitForHost(true);
+}
+
+/** The call is over here, one way or another. */
+function over(): boolean {
+  return page.ended || page.gone || page.left || page.removed;
+}
+
+/** A dropped connection comes back in seconds. After that, the host has closed the call without a word. */
+function waitForHost(on: boolean): void {
+  if (page.goneTimer) clearTimeout(page.goneTimer);
+  page.goneTimer = on ? setTimeout(() => void hostGone(), HOST_GRACE) : null;
+}
+
+async function hostGone(): Promise<void> {
+  if (over()) return;
+  page.gone = true;
+  await hangUp();
+  page.uploader!.rate.unlimited = true;
+  tell('The call has ended', '', { label: 'Join again', run: () => location.reload() });
+  if (page.progress.chunks === 0) await finish();
+}
+
+/** Only while something is still to be sent: else the page has left. */
+function hostIsBack(): void {
+  tell(`${page.host} is back`, '', { label: 'Join again', run: () => location.reload() });
+}
+
+async function takenOut(): Promise<void> {
+  if (page.removed) return;
+  page.removed = true;
+  await hangUp();
+  page.uploader!.rate.unlimited = true;
+  tell('You were removed from the call', '');
+  if (page.progress.chunks === 0) await finish();
 }
 
 async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<void> {
@@ -555,24 +791,23 @@ async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<vo
     return;
   }
   if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
-    await stopRecording(null, 'Removed by the host.');
-    tell('You were removed from the call', `${page.host} took you out of this call.`);
+    await takenOut();
     return;
   }
   if (reason === DisconnectReason.ROOM_DELETED) {
     await callEnded();
     return;
   }
-  if (page.left || page.ended) return;
+  if (over()) return void updateSending();
   // Gone for another reason, most often the network. The recording goes on here; join again.
   banner('Connection lost. Joining again.');
   await rejoin();
 }
 
 async function rejoin(): Promise<void> {
-  for (let attempt = 0; !page.left && !page.ended; attempt++) {
+  for (let attempt = 0; !over(); attempt++) {
     await new Promise((resolve) => setTimeout(resolve, Math.min(15_000, 2000 * (attempt + 1))));
-    if (page.left || page.ended || page.room) return;
+    if (over() || page.room) return;
     const room = makeRoom();
     page.room = room;
     try {
@@ -581,7 +816,7 @@ async function rejoin(): Promise<void> {
       await room.localParticipant.setName(guestName()).catch(() => undefined);
       banner(null);
       if (room.remoteParticipants.has(HOST_IDENTITY)) void hostArrived();
-      else hostAway(false);
+      else hostAway(true);
       return;
     } catch {
       page.room = null;
@@ -686,7 +921,9 @@ async function stopRecording(order: StopOrder | null, why = ''): Promise<void> {
 
 function onTrackEnded(kind: 'camera' | 'mic'): void {
   if (!page.joined) return;
-  banner(kind === 'camera' ? 'Your camera stopped. Check that it is still plugged in.' : 'Your mic stopped. Check that it is still plugged in.');
+  if (over()) return;
+  showHeld();
+  banner(kind === 'camera' ? 'Your camera stopped. Plug it in again, or pick another.' : 'Your mic stopped. Plug it in again, or pick another.', { label: 'Settings', run: () => { banner(null); settings(true); } });
 }
 
 // ---------------------------------------------------------------- Sending
@@ -718,7 +955,7 @@ function onProgress(progress: Progress): void {
     lastProgressNote = t;
     note({ t: 'progress', chunks: progress.chunks, bytes: progress.bytes, sent: progress.sent });
   }
-  if (progress.chunks === 0 && (page.ended || page.left) && page.room) void finish();
+  if (progress.chunks === 0 && over() && page.room) void finish();
 }
 
 function updateSending(): void {
@@ -731,13 +968,12 @@ function updateSending(): void {
     pill.hidden = sent === 0;
     $('send-text').textContent = 'All sent';
   }
-  const line = $('message-send');
-  if (page.ended || page.left) {
-    line.hidden = chunks === 0 && sent === 0;
-    line.textContent = chunks > 0
-      ? `Sending your recording to ${page.invite?.host || 'the host'}: ${size(bytes)} left. Keep this page open until it is done.`
-      : 'Everything is sent. You can close this page.';
-  }
+  if (!over()) return;
+  const line = $('message-send'), host = page.invite?.host || 'the host';
+  line.hidden = false;
+  if (chunks === 0) line.textContent = sent > 0 ? 'Your recording is sent. You can close this page.' : 'You can close this page.';
+  else if (page.room && hostParticipant()) line.textContent = `Your recording is still being sent to ${host}: ${size(bytes)} left. Keep this page open until it is done.`;
+  else line.textContent = `${size(bytes)} of your recording isn't with ${host} yet. It is kept in this browser. Keep this page open, and it is sent if they come back.`;
 }
 
 function note(message: GuestNote): void {
@@ -751,10 +987,11 @@ function note(message: GuestNote): void {
 
 function enterCall(): void {
   show('call');
-  const self = $<HTMLVideoElement>('self-video');
-  self.srcObject = page.camera ? new MediaStream([page.camera]) : null;
-  $('self-placeholder').hidden = !!page.camera;
+  // The same controls, in Settings from here on.
+  $('settings-home').append($('devices'));
+  showPreview();
   showHost();
+  showScreen();
   showRecording();
   soundBanner();
 }
@@ -763,6 +1000,7 @@ function showRecording(): void {
   const on = !!page.recording;
   $('rec').classList.toggle('on', on);
   $('rec-text').textContent = on ? 'Recording' : 'Not recording';
+  if (page.joined) showHeld();
 }
 
 let bannerTimer: ReturnType<typeof setTimeout> | null = null;
@@ -788,21 +1026,34 @@ function soundBanner(): void {
 }
 
 function wireCall(): void {
-  const micButton = $('mic-toggle'), camButton = $('cam-toggle');
-  micButton.onclick = () => {
-    const off = micButton.getAttribute('aria-pressed') !== 'true';
-    if (page.mic) page.mic.enabled = !off;
-    void setMuted(Track.Source.Microphone, off);
-    micButton.setAttribute('aria-pressed', String(off));
-    micButton.title = off ? 'Turn your mic on' : 'Mute your mic';
-  };
-  camButton.onclick = () => {
-    const off = camButton.getAttribute('aria-pressed') !== 'true';
-    if (page.camera) page.camera.enabled = !off;
-    void setMuted(Track.Source.Camera, off);
-    camButton.setAttribute('aria-pressed', String(off));
-    camButton.title = off ? 'Turn your camera on' : 'Turn your camera off';
-    $('self-placeholder').hidden = !off && !!page.camera;
+  // The same two switches are in the call's bar and on the preview, before the call too.
+  const switches = [...document.querySelectorAll<HTMLButtonElement>('[data-switch]')];
+  for (const button of switches) {
+    const kind = button.dataset.switch as 'camera' | 'mic';
+    button.onclick = () => {
+      const off = !page.off[kind];
+      page.off[kind] = off;
+      const track = page[kind];
+      if (track) track.enabled = !off;
+      void setMuted(kind === 'mic' ? Track.Source.Microphone : Track.Source.Camera, off);
+      for (const same of switches.filter((b) => b.dataset.switch === kind)) {
+        same.setAttribute('aria-pressed', String(off));
+        same.title = kind === 'mic' ? (off ? 'Turn your mic on' : 'Mute your mic') : off ? 'Turn your camera on' : 'Turn your camera off';
+      }
+      showOff();
+    };
+  }
+  $('settings-toggle').onclick = () => settings(!!$('settings').hidden);
+  $('settings-done').onclick = () => settings(false);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      settings(false);
+      views(false);
+    }
+  });
+  $('stage').onclick = () => {
+    settings(false);
+    views(false);
   };
   let sure: ReturnType<typeof setTimeout> | null = null;
   $('leave').onclick = () => {
@@ -825,6 +1076,105 @@ function wireCall(): void {
   };
 }
 
+function sheet(name: 'settings' | 'views', toggle: string, on: boolean): void {
+  $(name).hidden = !on;
+  $(toggle).setAttribute('aria-expanded', String(on));
+}
+
+function settings(on: boolean): void {
+  if (on === !$('settings').hidden) return;
+  sheet('settings', 'settings-toggle', on);
+  if (!on) return stopMeter();
+  views(false);
+  $('lobby-problem').hidden = true;
+  showPreview();
+  void listDevices();
+  startMeter();
+}
+
+function views(on: boolean): void {
+  sheet('views', 'view-toggle', on);
+  if (on) settings(false);
+}
+
+// ---------------------------------------------------------------- The shared screen, as this guest wants to see it
+
+type View = 'stage' | 'side' | 'people';
+/** Kept in this browser. It changes nothing for anybody else, and nothing in the recording. */
+const look = { view: 'stage' as View, side: 'left' as 'left' | 'right', share: 0 };
+
+function showScreen(): void {
+  const pub = hostParticipant()?.getTrackPublication(Track.Source.ScreenShare);
+  const there = !!pub?.track && !over(), stage = $('stage'), on = there && look.view !== 'people';
+  $('view-toggle').hidden = !there;
+  if (!there) views(false);
+  stage.classList.toggle('sharing', on);
+  $('shared').hidden = $('grip').hidden = !on;
+  stage.dataset.side = look.side;
+  if (look.share) stage.style.setProperty('--share', `${look.share}%`);
+  else if (look.view === 'side') stage.style.setProperty('--share', '50%');
+  else stage.style.removeProperty('--share');
+  $('grip').setAttribute('aria-valuenow', String(Math.round(look.share || (look.view === 'side' ? 50 : 78))));
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-view]')) button.setAttribute('aria-pressed', String(button.dataset.view === look.view));
+  $<HTMLButtonElement>('flip').disabled = look.view === 'people';
+}
+
+function wireView(): void {
+  const view = remember('oc.view'), side = remember('oc.side'), share = Number(remember('oc.share'));
+  if (view === 'stage' || view === 'side' || view === 'people') look.view = view;
+  if (side === 'right') look.side = side;
+  if (share >= 25 && share <= 90) look.share = share;
+  const keep = () => {
+    remember('oc.view', look.view);
+    remember('oc.side', look.side);
+    remember('oc.share', String(look.share));
+    showScreen();
+  };
+  $('view-toggle').onclick = () => views(!!$('views').hidden);
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
+    button.onclick = () => {
+      look.view = button.dataset.view as View;
+      look.share = 0;
+      keep();
+    };
+  }
+  $('flip').onclick = () => {
+    look.side = look.side === 'left' ? 'right' : 'left';
+    keep();
+  };
+  // The line between the two is dragged. A double-click puts it back.
+  const grip = $('grip'), stage = $('stage');
+  const upright = () => matchMedia('(orientation: portrait)').matches;
+  const to = (share: number) => (look.share = Math.min(90, Math.max(25, share)));
+  grip.onpointerdown = (e) => {
+    grip.setPointerCapture(e.pointerId);
+    stage.classList.add('dragging');
+    e.preventDefault();
+  };
+  grip.onpointermove = (e) => {
+    if (!grip.hasPointerCapture(e.pointerId)) return;
+    const box = stage.getBoundingClientRect();
+    const at = upright() ? (e.clientY - box.top) / box.height : (e.clientX - box.left) / box.width;
+    to((look.side === 'left' ? at : 1 - at) * 100);
+    showScreen();
+  };
+  grip.onpointerup = grip.onpointercancel = () => {
+    stage.classList.remove('dragging');
+    keep();
+  };
+  grip.ondblclick = () => {
+    look.share = 0;
+    keep();
+  };
+  grip.onkeydown = (e) => {
+    const step = { ArrowLeft: -2, ArrowUp: -2, ArrowRight: 2, ArrowDown: 2 }[e.key];
+    if (!step) return;
+    to((look.share || (look.view === 'side' ? 50 : 78)) + (look.side === 'left' ? step : -step));
+    keep();
+    e.preventDefault();
+  };
+}
+
 async function setMuted(source: Track.Source, muted: boolean): Promise<void> {
   // A muted camera records black and a muted mic records silence, here and in the call.
   const pub = page.room?.localParticipant.getTrackPublication(source);
@@ -834,6 +1184,9 @@ async function setMuted(source: Track.Source, muted: boolean): Promise<void> {
 
 /** Camera and mic off, and out of the call. What is left to send keeps going. */
 async function hangUp(): Promise<void> {
+  waitForHost(false);
+  settings(false);
+  views(false);
   await stopRecording(null, 'Left the call.');
   const room = page.room;
   if (room) {
@@ -850,16 +1203,16 @@ async function leave(): Promise<void> {
   page.left = true;
   await hangUp();
   page.uploader!.rate.unlimited = true;
-  tell('You left the call', page.progress.chunks > 0 ? '' : 'Thanks for joining.', { label: 'Join again', run: () => location.reload() });
+  tell('You left the call', '', { label: 'Join again', run: () => location.reload() });
   if (page.progress.chunks === 0) await finish();
 }
 
 async function callEnded(): Promise<void> {
-  if (page.ended) return;
+  if (page.ended || page.removed) return;
   page.ended = true;
   await hangUp();
   page.uploader!.rate.unlimited = true;
-  tell('The call has ended', `Thanks for joining ${page.invite?.host || 'the call'}.`);
+  tell('The call has ended', '');
   if (page.progress.chunks === 0) await finish();
 }
 

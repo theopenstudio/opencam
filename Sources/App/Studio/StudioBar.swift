@@ -5,6 +5,7 @@ import SwiftUI
 struct StudioMore: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
+    @ObservedObject var call: CallModel
     @State private var panel = MarkSettings.Panel.cutIn
     @State private var shown = false
 
@@ -25,6 +26,10 @@ struct StudioMore: View {
                 Divider()
                 Button("Restart  (Cmd R)") { model.cancelTake(startOver: true) }
                 Button("Cancel Recording  (Cmd Delete)", role: .destructive) { model.cancelTake() }
+            }
+            if call.isOn {
+                Divider()
+                Button("End Call...", role: .destructive) { model.endCall() }.disabled(call.phase != .on || model.endCallAfter)
             }
         } label: { ControlFace(title: "More", key: "", icon: "ellipsis") }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).focusable(false)

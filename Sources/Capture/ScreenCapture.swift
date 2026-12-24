@@ -9,6 +9,17 @@ package final class ScreenCapture: NSObject {
     /// The size of the picture, and the part of it with something in it as fractions from the top left (nil: all). No size when it stops. Main thread.
     package var onChange: ((CGSize?, CGRect?) -> Void)?
     package var onProblem: ((String) -> Void)?
+    /// Every new picture as it comes, and the part of it with something in it. Called in the background. For a call, which shows it to the guests.
+    package func watch(_ body: ((CVPixelBuffer, CGRect?) -> Void)?) {
+        queue.async { [self] in
+            onPicture = body
+            if let body, let latest { body(latest, cropNow(latest)) }
+        }
+    }
+    private var onPicture: ((CVPixelBuffer, CGRect?) -> Void)?  // queue
+    private func cropNow(_ image: CVPixelBuffer) -> CGRect? {
+        look.flatMap { $0.frame == CGSize(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image)) ? $0.crop : nil }
+    }
 
     private let queue = DispatchQueue(label: "recorder.screen", qos: .userInteractive)
     private var stream: SCStream?  // main
@@ -49,6 +60,7 @@ package final class ScreenCapture: NSObject {
 
     private func ended() {
         stream = nil
+        picked = nil
         shown = nil
         native = nil
         refit?.cancel()
@@ -105,6 +117,7 @@ package final class ScreenCapture: NSObject {
         listening = false
         if sound { listen(to: new) }
         stream = new
+        picked = filter
         new.startCapture { [weak self] error in
             DispatchQueue.main.async {
                 guard let self, self.stream === new else { return }
@@ -115,10 +128,36 @@ package final class ScreenCapture: NSObject {
                     self.size = size
                     self.asked = size
                     self.running = true
+                    if self.hidesOwnApp { self.hideOwnApp(in: filter) }
                     if self.sound != sound { self.tellSound() }
                     if self.shown == nil { self.onChange?(size, nil) }
                 }
             }
+        }
+    }
+
+    /// OpenCam's own windows stay out of a whole display that is shared. In a call they would show the guest the call inside the call.
+    /// macOS lets an app choose that only when it may record the screen. Without it the display is shared as it is.
+    package var hidesOwnApp = false {
+        didSet { if hidesOwnApp != oldValue, stream != nil, let picked { hideOwnApp(in: picked) } }
+    }
+    private var picked: SCContentFilter?  // main
+    /// A whole display is shared with OpenCam on it. Main thread.
+    package var onOwnApp: (() -> Void)?
+
+    private func hideOwnApp(in filter: SCContentFilter) {
+        guard filter.style == .display, let stream else { return }
+        guard hidesOwnApp else { return stream.updateContentFilter(filter) { _ in } }
+        guard CGPreflightScreenCaptureAccess() else { onOwnApp?(); return }
+        let rect = filter.contentRect
+        Task { @MainActor [weak self] in
+            guard let all = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) else { return }
+            var display = all.displays.first { $0.frame == rect }
+            if #available(macOS 15.2, *), let id = filter.includedDisplays.first?.displayID { display = all.displays.first { $0.displayID == id } ?? display }
+            guard let self, self.stream === stream, self.hidesOwnApp, let display = display ?? (all.displays.count == 1 ? all.displays.first : nil) else { return }
+            let mine = all.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
+            guard !mine.isEmpty else { return }
+            try? await stream.updateContentFilter(SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: []))
         }
     }
 
@@ -342,6 +381,7 @@ extension ScreenCapture: SCStreamDelegate, SCStreamOutput {
                 DispatchQueue.main.async { if self.stream === stream { self.seen(new, window: window) } }
             }
         }
+        onPicture?(image, cropNow(image))
         if let list = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: true), CFArrayGetCount(list) > 0 {
             let first = unsafeBitCast(CFArrayGetValueAtIndex(list, 0), to: CFMutableDictionary.self)
             CFDictionarySetValue(first, Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),

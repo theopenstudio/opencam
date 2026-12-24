@@ -31,9 +31,32 @@ final class CallModel: ObservableObject {
     private(set) var room: String?
     /// Each guest's picture, as their recorder said.
     private var sizes: [String: CGSize] = [:]
+    /// Guests who were taken out of this call. Their link still opens, so they stay out by name.
+    @Published private(set) var removed: Set<String> = []
+    /// Taken out for good once theirs is here.
+    private var dropping: Set<String> = []
+    /// When each was taken out. Their recorder needs a moment to stop and to say what is left, so the server doesn't let them go before that.
+    private var removedAt: [String: Double] = [:]
+    var dropAfter = 8.0
+    /// The page asked to join, so there may be a room to close.
+    private var joined = false
+    /// The room is being closed.
+    private var closing: Task<Void, Never>?
+    private(set) var closingRoom = false
+    private var giveUp: Task<Void, Never>?
+    /// What the guests see of the shared screen.
+    let live = LiveScreen()
+    @Published private(set) var sharing = false
+    private var shared: FromApp.Screen?
+    private var resharing: Task<Void, Never>?
+    /// Asks the call server. Tests put their own here, so none ever goes out.
+    var ask: (URLRequest) async -> Void = { _ = try? await URLSession.shared.data(for: $0) }
+    /// The person's call server and its secret, from Settings and the keychain. Tests put made-up ones here.
+    var place: () -> CallPlace = { CallModel.place }
+    var secret: () -> String? = { CallSecret.read() }
     /// The link waiting for its guest. Copy Guest Link gives the same one until somebody joins with it.
     private var waiting: (guest: String, link: String)?
-    private var names: [String: String] = [:]
+    private var known: [String: String] = [:]
     /// The host page's clock minus the Mac's, in milliseconds.
     private var pageOffset: Double?
     private var measuring: Task<Double?, Never>?
@@ -70,6 +93,10 @@ final class CallModel: ObservableObject {
     var onLayout: () -> Void = {}
 
     var isOn: Bool { phase != .off }
+    /// Who is in the call now, without whoever was taken out.
+    var guests: [CallGuest] { state.guests.filter { !removed.contains($0.id) } }
+    /// Their names, for a sentence.
+    var names: String { guests.isEmpty ? "your guest" : guests.map { name(of: $0.id) }.formatted(.list(type: .and)) }
 
     /// Settings, Calls.
     static var place: CallPlace {
@@ -94,7 +121,7 @@ final class CallModel: ObservableObject {
     }
 
     func name(of guest: String) -> String {
-        let name = names[guest]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let name = known[guest]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return name.isEmpty ? "Your guest" : name
     }
 
@@ -104,7 +131,7 @@ final class CallModel: ObservableObject {
     func start() {
         guard phase == .off else { return copyLink() }
         if let missing = Self.missing { return onProblem(missing) }
-        guard let page = CallPage() else { return onProblem("This copy of OpenCam has no call page. Build it with Web/build.mjs --app.") }
+        guard let page = CallPage(screen: live) else { return onProblem("This copy of OpenCam has no call page. Build it with Web/build.mjs --app.") }
         open(page)
         copyLink()
     }
@@ -116,7 +143,11 @@ final class CallModel: ObservableObject {
         room = CallNames.newRoom()
         here = [:]
         counted = []
+        removed = []
+        dropping = []
+        joined = false
         phase = .on
+        live.onPicture = { [weak self] in self?.page?.send(.picture) }
         state = CallState(room: .connecting)
         onLayout()
         onStarted()
@@ -126,12 +157,12 @@ final class CallModel: ObservableObject {
     func copyLink() {
         guard phase == .on, let room else { return }
         if waiting == nil {
-            guard let secret = CallSecret.read() else { return onProblem("The call's secret isn't in your keychain. Paste it again in Settings, Calls.") }
+            guard let secret = secret() else { return onProblem("The call's secret isn't in your keychain. Paste it again in Settings, Calls.") }
             let guest = CallNames.newGuest()
             let expires = UInt32(min(Date().addingTimeInterval(Double(CallToken.guestDays) * 86_400).timeIntervalSince1970, Double(UInt32.max)))
             do {
                 let code = try InviteCode(room: room, guest: guest, expires: expires, host: devices().name).code(secret: secret)
-                waiting = (guest, CallLink.short(site: Self.place.site, code: code))
+                waiting = (guest, CallLink.short(site: place().site, code: code))
             } catch {
                 return onProblem("Could not make a guest link: \(error.localizedDescription)")
             }
@@ -151,10 +182,79 @@ final class CallModel: ObservableObject {
         doneSending()
     }
 
+    /// Takes one guest out. They are told, and what they recorded keeps coming. Then the server lets them go.
+    func remove(_ guest: String) {
+        guard isOn, CallNames.isGuest(guest), !removed.contains(guest) else { return }
+        page?.send(.remove(guest: guest))
+        removed.insert(guest)
+        dropping.insert(guest)
+        removedAt[guest] = ProcessInfo.processInfo.systemUptime
+        if shown == guest {
+            shown = guests.first?.id
+            onShown(shown)
+            onLayout()
+        }
+        // Their page goes by itself. This is for one that doesn't.
+        Task { [weak self, dropAfter] in
+            try? await Task.sleep(for: .seconds(dropAfter + 0.05))
+            self?.dropDone()
+        }
+    }
+
+    /// Whoever was taken out and has nothing left to send.
+    private func dropDone() {
+        guard let room, joined else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        for guest in dropping where (left[guest] ?? 0) == 0 && now - (removedAt[guest] ?? 0) >= dropAfter {
+            dropping.remove(guest)
+            guard state.guests.contains(where: { $0.id == guest }), let secret = secret() else { continue }
+            let place = self.place()
+            guard let request = CallServer.remove(guest: guest, room: room, server: place.server, key: place.key, secret: secret) else { continue }
+            Task { [ask] in await ask(request) }
+        }
+    }
+
+    /// Everything of the call is over: the room is closed, and what came is in its take.
+    func settled() async {
+        await closing?.value
+        await queue?.value
+    }
+
+    // MARK: The shared screen
+
+    /// What is shared changed. nil: nothing is. `crop`: the part of it with something in it.
+    func share(_ size: CGSize?, crop: CGRect?) {
+        resharing?.cancel()
+        guard let size else {
+            shared = nil
+            sharing = false
+            live.stop()
+            page?.send(.screen(nil))
+            return
+        }
+        let fit = LiveScreen.size(of: size, crop: crop)
+        let new = FromApp.Screen(url: LiveScreen.path, width: Int(fit.width), height: Int(fit.height), fps: LiveScreen.fps)
+        guard new != shared else { return }
+        let first = shared == nil
+        sharing = true
+        // A window being resized changes many times: the last size counts. Until then the new picture goes out in the old shape.
+        resharing = Task { [weak self] in
+            if !first {
+                try? await Task.sleep(for: .seconds(0.6))
+                guard !Task.isCancelled else { return }
+            }
+            self?.shared = new
+            self?.page?.send(.screen(new))
+        }
+    }
+
     /// Leaves now. What came is kept, and what can be played goes into its take.
     func leave() {
         guard phase != .off else { return }
         page?.send(.leave)
+        giveUp?.cancel()
+        giveUp = nil
+        closeRoom()
         // A moment to say goodbye, then the camera and mic are let go.
         let closing = page
         Task { @MainActor in
@@ -167,6 +267,12 @@ final class CallModel: ObservableObject {
         room = nil
         waiting = nil
         left = [:]
+        removed = []
+        dropping = []
+        shared = nil
+        sharing = false
+        resharing?.cancel()
+        live.stop()
         measuring?.cancel()
         measuring = nil
         pageOffset = nil
@@ -178,7 +284,41 @@ final class CallModel: ObservableObject {
     }
 
     private func doneSending() {
-        if phase == .ending, state.guests.isEmpty || state.room == .disconnected { leave() }
+        dropDone()
+        guard phase == .ending else { return }
+        if state.room == .disconnected { return leave() }
+        if state.guests.isEmpty, left.isEmpty { return leave() }
+        // They are here and sending: it takes as long as it takes.
+        guard state.guests.isEmpty || left.isEmpty else {
+            giveUp?.cancel()
+            giveUp = nil
+            return
+        }
+        // Somebody dropped out with some of theirs still to come, and gets a moment to come back.
+        // Or they are here with nothing to send, and their page doesn't close by itself.
+        guard giveUp == nil else { return }
+        giveUp = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.patience))
+            guard !Task.isCancelled else { return }
+            self?.leave()
+        }
+    }
+
+    /// Seconds a guest who drops out while the call ends has to come back with the rest.
+    private static let patience = 20.0
+
+    /// Closes the room on the server, a moment after the page said goodbye. A guest whose page missed that is told by this.
+    private func closeRoom() {
+        guard joined, let room, let secret = secret() else { return }
+        joined = false
+        let place = self.place()
+        guard let request = CallServer.close(room: room, server: place.server, key: place.key, secret: secret) else { return }
+        closingRoom = true
+        closing = Task { [ask, weak self] in
+            try? await Task.sleep(for: .seconds(0.8))
+            await ask(request)
+            self?.closingRoom = false
+        }
     }
 
     // MARK: The take
@@ -253,12 +393,14 @@ final class CallModel: ObservableObject {
             connect()
         case let .state(new):
             state = new
-            for g in new.guests where !g.name.isEmpty { names[g.id] = g.name }
+            for g in new.guests where !g.name.isEmpty { known[g.id] = g.name }
             if let w = waiting, new.guests.contains(where: { $0.id == w.guest }) { waiting = nil }
-            if shown == nil, let first = new.guests.first {
+            if shown == nil, let first = guests.first {
                 shown = first.id
                 onShown(first.id)
             }
+            // Whoever was taken out and came back with their link goes again.
+            for g in new.guests where removed.contains(g.id) { dropping.insert(g.id) }
             left = left.filter { $0.value > 0 }
             onLayout()
             doneSending()
@@ -283,10 +425,14 @@ final class CallModel: ObservableObject {
 
     private func connect() {
         guard let page, let room else { return }
-        guard let secret = CallSecret.read() else { return onProblem("The call's secret isn't in your keychain. Paste it again in Settings, Calls.") }
-        let place = Self.place, d = devices()
+        guard let secret = secret() else { return onProblem("The call's secret isn't in your keychain. Paste it again in Settings, Calls.") }
+        let place = self.place(), d = devices()
         let token = CallToken.host(key: place.key, secret: secret, room: room, name: d.name)
+        joined = true
         page.send(.connect(server: place.server, token: token, camera: d.camera, mic: d.mic, fit: .cover, name: d.name))
+        if let shared { page.send(.screen(shared)) }
+        for guest in removed { page.send(.remove(guest: guest)) }
+        if phase == .ending { page.send(.end) }
         measureClock()
         // The page loaded again in the middle of a part.
         if let now { page.send(.record(take: now.take, part: now.part)) }
@@ -318,7 +464,7 @@ final class CallModel: ObservableObject {
             sizes[s.guest] = CGSize(width: s.width, height: s.height)
             onLayout()
         }
-        let store = storage(for: t.movie), name = names[s.guest] ?? "", room = room ?? ""
+        let store = storage(for: t.movie), name = known[s.guest] ?? "", room = room ?? ""
         later { [weak self] in
             guard let self else { return }
             let offset = await self.offset(), parts = self.takes[s.take]?.parts ?? [], movie = self.takes[s.take]?.movie.lastPathComponent

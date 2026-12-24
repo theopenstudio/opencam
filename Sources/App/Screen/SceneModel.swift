@@ -114,6 +114,8 @@ final class SceneModel: ObservableObject {
     }
 
     var onProblem: ((String) -> Void)?
+    /// What is shared changed, or its shape did.
+    var onShared: (() -> Void)?
     /// For the preview.
     var onLayout: (() -> Void)?
     /// Where the take is, nil when there is none.
@@ -368,6 +370,7 @@ final class SceneModel: ObservableObject {
             }
         }
         changed()
+        onShared?()
     }
 
     private func sourceChanged(_ n: Int, _ t: Double, _ new: CGRect?) {

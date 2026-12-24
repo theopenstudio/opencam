@@ -124,8 +124,11 @@ struct Sidebar: View {
         if small { Kit.line.frame(width: 28, height: 1).padding(.vertical, 5) } else { KitLabel(title).padding(.leading, 10).padding(.top, 12).padding(.bottom, 4) }
     }
 
+    /// Only a picture of the app sets it.
+    static var version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+
     private var brand: some View {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let version = Self.version
         let name = HStack(spacing: 9) {
             Image(systemName: "video").font(.system(size: 17, weight: .medium)).frame(width: 22)
             if !small {

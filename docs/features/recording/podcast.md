@@ -25,6 +25,11 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 - A guest is kept in the take's timeline: a name, a voice, and a picture if they sent one. Volume, silence, Remove Noise and Sound are theirs alone. Voice off in the take turns everybody off.
 - A guest's sound is made first and then swapped in. Yours changes while it plays, theirs takes a moment.
 - A guest's own video is copied into the project and never changed. If they were on the call, it takes the call's place where it has picture and sound.
+- The call can be ended at any time, from the People panel, More, a guest's picture, by leaving the Studio and by quitting. It asks first when a take is recording, and then stops and saves the take before the call. It waits for what guests still have to send, says so, and can be told not to wait. Then the room is closed on the server, so nobody is left in it.
+- A guest is always told when the call is over, also when OpenCam is gone without a word for 20 seconds. One guest can be taken out, and what they recorded still comes.
+- What you share goes to the guests as a picture of its own, sharp before smooth. How they see it is theirs: it changes nothing here and nothing that is recorded.
+- A guest picks camera, mic and speaker on their own page, before and during the call. Camera and mic are held during a take, as yours are.
+- Full screen is Record's. The People panel can stay beside the picture there, is as wide as it was dragged, and never takes more than half.
 - Separate Tracks lists everyone: yours first, then each guest's camera and sound by name, and the copy the call kept of them.
 - In the editor a guest's picture is moved, resized, cropped and masked by hand as yours is. A mask on a person stays on them when the layout changes.
 - No pause is cut while somebody talks, and the transcript says who said what. Each voice is listened to by itself.
@@ -51,11 +56,12 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 1. Click Studio on the left. Bring somebody in from the People panel beside the picture: Invite with a link, or Share a call's window. To share your own screen, pick it with the same tile.
 2. Click a small picture above the recording buttons, or press its number, 1 to 9. Right-click a picture for the rest. It works while recording.
 3. While recording, press D, or click Marker, to mark a moment. It shows on the bar, and later above the editor's timeline.
-4. To invite a guest with a link: click Invite with a link in the People panel, and send them the link that is copied. Record before or after they join: Space pauses and resumes for both of you. End call, at the bottom of the panel, waits for the rest of their recording. The first time, [set up guest calls](../../CALLS.md).
+4. To invite a guest with a link: click Invite with a link in the People panel, and send them the link that is copied. Record before or after they join: Space pauses and resumes for both of you. End call, at the bottom of the panel, waits for the rest of their recording. The first time, [set up guest calls](../../CALLS.md). The three dots on a guest's card take only that guest out.
 5. To record a call you are already on: click Share a call's window in the People panel, and pick its window. Wear headphones. Afterwards, Guest under the editor's picture changes their voice, and Add Guest there takes a video they recorded themselves.
 6. To take one away, right-click it and choose Hide. Right-click any other to show it again.
 7. While you share a screen, hover over the picture and click Screen to change it, pick a layout, swap sides or fill its place.
 8. While recording you can change the layout, the screen, who is shown, mute, and add marks and guests. The camera, its size and frame rate, the mic and Frame are held until you stop.
+9. Press F for full screen. Drag the People panel's edge to resize it, or hide it. Esc goes back.
 9. After recording, open the take and click a stretch on the Layout row to pick another layout. Drag an end to change when it starts or stops.
 
 ## Decisions
@@ -83,6 +89,10 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 | 2026-12-23 | A test copy closed without a word while the real OpenCam was open. | Each app has its own lock and its own folder for what Claude sends, so they can be open together. Two of the same app still can't. |
 | 2026-12-23 | Ariel asked whether there is a guide for people who download OpenCam. The only one was for developers. | They bring their own LiveKit account and guest page, and docs/CALLS.md says how, step by step. How to and Settings, Calls have the short version. |
 | 2026-12-24 | Placing by hand, masks that follow and Separate Tracks were made for you, camera 2 and the screen. | They know guests too. A mask on a guest stays on the guest, and each guest is in the list of tracks. |
+| 2026-12-24 | First real call. The guest was left in a call that was over, and Ariel had to quit OpenCam to end it: "I need to be able to deal with the call, like end the call, cancel the call, things like that" without recording. | End call works at any time, Remove takes out one guest, and leaving or quitting ends the call too. The guest is told, and the room is closed on the server. |
+| 2026-12-24 | The guest didn't see the shared screen, and had few settings. Ariel: "he should have his own settings on his side to able to move the screen around". | The screen goes to the guest as its own sharp picture. They pick the view, the side and the size, and their camera, mic and speaker. |
+| 2026-12-24 | Ariel wanted the Studio in full screen, with parts he can resize. | It uses Record's full screen, not a second one, and the People panel can be resized and hidden in it. The Script tab stays. |
+| 2026-12-24 | The camera goes off after two minutes without a key or the mouse, and a call didn't count as use. | A call keeps it on. |
 
 ## Code
 

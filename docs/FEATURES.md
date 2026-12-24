@@ -38,7 +38,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Camera look](features/recording/basics.md) | Under Picture, only what the camera can do: Center Stage for a wider view with an iPhone, and the Mac's Video Effects. No focus or exposure, which macOS does not give apps | Built |
 | [Camera and mic off when idle](features/recording/basics.md) | They only run when you need them, to save battery. Press R and recording starts when they are ready | Built |
 | [Frame and Mirror](features/recording/basics.md) | Horizontal, vertical or the camera's own shape, and a mirrored picture for new takes | Built |
-| [Full screen](features/recording/basics.md) | `F` or a button on the picture makes the live picture fill the display, idle, recording or paused. The buttons lie over it and go when the mouse rests, and a script beside it keeps its own column | Layout, keys and showing tested. Not tried on a real display or with a live camera |
+| [Full screen](features/recording/basics.md) | `F` or the Full screen button makes the live picture fill the display, idle, recording or paused. The buttons lie over it and go when the mouse rests, and a script beside it keeps its own column | Layout, keys and showing tested. Not tried on a real display or with a live camera |
 | [Video codec](features/recording/basics.md) | HEVC (about 190 MB a minute at 4K), HEVC, most detail, or ProRes if you want it. Asks once if you record ProRes | Built, checked by hand |
 | [Saved whatever happens](features/recording/basics.md) | If the app or the Mac stops, the camera freezes, the Mac sleeps or the disk goes, the take is saved up to that moment, and finished at the next start | Built, checked by hand |
 | [Levels, drops and disk space](features/recording/basics.md) | Mic level with CLIP, dropped frames, file size, and a warning when the disk is nearly full | Built |
@@ -59,6 +59,10 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Studio layouts](features/recording/podcast.md) | The same row of layouts and number keys as Record, for you, your guest, a second camera and the screen. While recording, and later on the Layout row | Built, not merged |
 | [Screen menu](features/recording/podcast.md) | The same as in Record: change the shared screen, its layouts, Swap sides and Fill. In the Studio also Record its sound | Built, not merged |
 | [Invite a guest with a link](features/recording/podcast.md) | Your guest joins from a link. Each of you is recorded on your own computer, and theirs comes in during the call, into the take. Also in the middle of a recording | Built, not merged |
+| [End the call](features/recording/podcast.md) | Ends it for everyone at any time, also while recording, on leaving the Studio and on quitting. Remove takes out one guest. Guests are told, and the rest of their recording still comes | Built, not merged |
+| [Your guest sees your screen](features/recording/podcast.md) | The screen you share goes to your guests, sharp, and each picks how they see it | Built, not merged |
+| [What your guest can set](features/recording/podcast.md) | Camera, mic and speaker, before joining and in the call, held while you record | Built, not merged |
+| [The Studio in full screen](features/recording/podcast.md) | Record's full screen, with the People panel beside it. The panel can be resized or hidden | Built, not merged |
 | [Set up guest calls](CALLS.md) | A guide for your own LiveKit account and guest page, with a short version in How to and Settings, Calls | Built, not merged |
 | [Record a call](features/recording/podcast.md) | Records a Zoom, Meet or FaceTime window with its sound as your guest's own voice track | Built, not merged |
 | [Add a guest's video](features/recording/podcast.md) | Adds the video your guest recorded, lined up by sound, as their picture and voice | Built, not merged |

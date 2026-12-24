@@ -37,7 +37,7 @@ While both talk, each guest's browser records the guest at full quality, on thei
 5. Ariel presses Record. OpenCam tells the host page `record` with the take and part; the host page tells each guest. Each guest's browser starts recording and says `started`, with when, on its clock. The host page turns that into its own clock and tells OpenCam `guestRecording`.
 6. Every two seconds the guest's recorder hands over a piece. It is stored in the browser, then sent as a LiveKit byte stream. The host page hands it to OpenCam as `full`; OpenCam writes it and answers `ack`; the host page tells the guest, which deletes it.
 7. Ariel pauses or stops. OpenCam tells `stop`; the guest's recorder stops and sends an empty last piece that marks the end of the segment.
-8. Ariel ends the call. OpenCam tells `end`: the guests are told, the host's camera and mic stop, and whatever guests still have to send keeps coming, as fast as their connection allows. The guest page says how much is left and asks them to keep the page open. Once all is sent it says so and leaves.
+8. Ariel ends the call. OpenCam tells `end`: the guests are told, the host's camera and mic stop, and whatever guests still have to send keeps coming, as fast as their connection allows. The guest page says how much is left and asks them to keep the page open. Once all is sent it says so and leaves. When they are gone, OpenCam closes the room on the server (`DeleteRoom`, with a token that lasts a minute), so nobody is left. A guest whose host is gone without a word waits 20 seconds, then is told the call has ended.
 9. OpenCam joins each guest's pieces into one MP4 per segment and lines it up with Ariel's recording.
 
 ## The link
@@ -111,6 +111,7 @@ Data messages are JSON on the topic `oc`, sent reliably and only to who they are
 | `progress` | guest to host | data | What the guest still has to send, at most every 2 s. |
 | `ack` | host to guest | data | Keys of pieces OpenCam wrote. Sent in batches (100 ms or 100 keys). |
 | `end` | host to guest | data | The call is over: send what is left, then leave. |
+| `removed` | host to guest | data | This guest was taken out: send what is left, then leave. |
 | `oc.full` | guest to host | byte stream | One piece of the guest's own recording. Its attributes are `ChunkInfo`, as text. |
 
 A **segment** is one run of the guest's recorder. A part normally has one; it has more when the guest's page was reloaded or rejoined in the middle. Its pieces, joined in order, are one MP4 file. The last piece of a segment is always empty and has `final` set: browsers can hand over more after being asked to stop, so only that marker says a segment is complete. A piece's key is `take/part/segment/seq`.
@@ -130,6 +131,9 @@ From OpenCam:
 | `mute` | `mic`, `camera` | Mutes or unmutes Ariel's mic or camera in the call. |
 | `volume` | `value` | How loud guests play, 0 to 1. |
 | `fit` | `fit` | `cover` (fill the card) or `contain` (whole picture). |
+| `screen` | `screen`: `{url, width, height, fps}` or `null` | What Ariel shares now, sent to the guests as a screen track of its own. The page gets each picture from `url`: 200 with a JPEG, or 204 when it's still the same. |
+| `picture` | | There is a new picture at that `url`. OpenCam says so because a covered page's own timers are slowed down. |
+| `remove` | `guest` | Takes one guest out. They are told, stop seeing and hearing the call, and send what is left. |
 | `end` | | Ends the call (see step 8 above). |
 | `leave` | | Leaves now. |
 
@@ -215,7 +219,7 @@ Sending is paced so the call stays smooth: it starts at 3 Mbit/s, goes up a quar
 
 ## Cost on LiveKit Cloud's free plan
 
-The free plan (as of December 2026) gives 5,000 participant minutes and 50 GB of data a month. A two person hour is 120 participant minutes. The guest's full copy at 1080p is about 2.8 GB an hour and goes through LiveKit, on top of the call video both ways, so an hour of a two person call is roughly 4 to 5 GB. Data runs out first: about 10 hours of calls a month. A lower `videoKbps` in `record` stretches it. Check the LiveKit dashboard after the first real call.
+The free plan (as of December 2026) gives 5,000 participant minutes and 50 GB of data a month. A two person hour is 120 participant minutes. The guest's full copy at 1080p is about 2.8 GB an hour and goes through LiveKit, on top of the call video both ways, so an hour of a two person call at 1080p is roughly 7 GB. A shared screen adds up to 2.7 GB an hour, and far less when it's mostly still. Data runs out first: about 7 hours of calls a month. These are worked out from the bitrates, not measured. A lower `videoKbps` in `record` stretches it. Check the LiveKit dashboard after the first real call.
 
 ## Building and testing
 
@@ -224,7 +228,7 @@ npm ci
 npm run check        # types
 npm run test:unit    # 42 tests, no browser
 npm run build        # dist/site (guest page), dist/vercel (short links) and dist/host (host page)
-npm run test:e2e     # 7 tests: real Chrome and a LiveKit server on this computer
+npm run test:e2e     # 13 tests: real Chrome and a LiveKit server on this computer
 npm run build -- --app   # also copies the host and guest pages into ../Resources/Call
 ```
 
