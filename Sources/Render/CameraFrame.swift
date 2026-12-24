@@ -15,6 +15,16 @@ extension EditMedia {
         return await cameraFrame(t, of: host, at: time, camera: camera, maxWidth: maxWidth)
     }
 
+    /// How big the picture is that `camera` has at a time of the recording `file`: the recording's own, or that of the file in place of it.
+    package func cameraSize(_ t: Timeline, file: String, at time: Double, camera: Int) -> CGSize? {
+        guard let host = ([self] + more.compactMap(\.media) + fills.values).first(where: { $0.movie.lastPathComponent == file }) else { return nil }
+        let other = ((camera == 2 ? t.angles : t.pictures)?[file] ?? []).last { time >= ($0.start ?? 0) && time < ($0.end ?? .infinity) }.flatMap { fills[$0.file] }
+        guard let from = other?.hasPicture == true ? other : camera == 2 ? nil : host, from.hasPicture else { return nil }
+        let turned = from.size.applying(from.transform), size = CGSize(width: abs(turned.width), height: abs(turned.height))
+        guard from.movie == host.movie, let ratio = t.shapeFix(file, at: time)?.ratio else { return size }
+        return SceneCompositor.unstretched(size, to: ratio)
+    }
+
     /// An upright frame of one camera at a time of the recording `host`, as it was filmed: no color, no blur, no layout. At most `maxWidth` pixels wide.
     /// The recording's own frames go through its shape fix, as playing does, so a fixed take is never seen stretched.
     private func cameraFrame(_ t: Timeline, of host: EditMedia, at time: Double, camera: Int, maxWidth: CGFloat) async -> CGImage? {

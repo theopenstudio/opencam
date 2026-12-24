@@ -167,6 +167,9 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Record every screen at its own size, also after switching or resizing a window | Automatic | Files and export tested, not with a live screen |
 | Remove the screen, or right-click it for more | The X on it | Built |
 | Change when and how the screen shows, after recording, with every layout, also when it never showed | Screen row in the editor | Changes and export tested, dragging built |
+| Move, resize and crop your face or the screen after recording, with snapping, or nudge it with the arrow keys | Click it on the editor's picture | Tested with made-up takes and a simulated mouse, horizontal, vertical and camera-shaped, editor against export |
+| Put either one in front, hide it, or put it back where the layout has it | The buttons next to it, or right-click it | Tested |
+| Pick another layout for the part at the playhead, or for the whole take, and split a part | The row under the video, and This part. In a small window, Layout next to Original | Tested |
 | Move and resize the floating rectangle while recording | Drag it, or a corner | Built |
 | Vertical screen sharing fills the frame with two panels, screen above or below the camera | Screen above me, Me above screen | Placement and compositing tested with generated images, live dragging built |
 | Resize the vertical panels, swap them and reframe their contents | Drag the divider, drag either panel, or double-click a panel and drag its picture | Placement and compositing tested, live dragging built |
@@ -522,6 +525,8 @@ To change when it shows, open the take and use the Screen row of the timeline.
 - **Remove screen**: The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on.
 - **From another app** (`Control Option 1`, `to 9`): Switches while you're in the app you're showing. Control Option Space pauses.
 - **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows. Right-click a bar for the other layouts, only you, or only the screen. Right-click an empty part of the row to show your screen there.
+- **Move your face and the screen** (`Arrows`): After recording, open the take and click your face or the screen on the picture. Drag it to move it, or drag a corner to resize it. It snaps to the edges, the middle and the margins: hold Command to turn that off. The arrow keys move it a little, and with Shift more. Crop zooms in and lets you drag what shows inside. To front, Hide and Reset are next to it, and in the right-click menu. Delete hides it. Your recordings never change.
+- **Layout for a part or the whole take**: The small pictures under the video choose what shows: only you, only the screen, or both. Click one, or press its number. It changes the part of the Screen row at the playhead. In This part, choose Use for the Whole Take to change all of it, or Split Here to change only what comes after the playhead. Reset Places puts everything back where the layout has it.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
 
 ### Editing
@@ -890,6 +895,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.23**: Move, resize and crop your face and the screen after recording. Open a take and click either one on the picture. Pick another layout under the video, for one part or the whole take.
 - **Version 1.99.21**: Save the camera, the screen, the mic and the transcript of any take as separate files. Right-click the take, or click Export, and choose Separate Tracks.
 - **Version 1.99.20**: Press F and the live picture fills your display, also while you record. Move the mouse to see the buttons, and press F or Esc to leave.
 - **Version 1.99.19**: Show yourself and your screen side by side. While you share a screen, click a small picture above the recording buttons, or press 1 to 9. Swap sides, or pick another layout after recording.
@@ -986,6 +992,7 @@ Good to know:
 - A room costs about 25 cents, up to 50 if a picture has to be made again. One still of you, with your blurs on it, and the room's words go to KIE to make it.
 - While a room is on, the picture is 3840 by 2160, and the camera in it is a little smaller than recorded.
 - Blurs on a take framed horizontal or vertical move when a room goes on or comes off, and the app says so.
-- A blur stays at its place in the frame. If you change the frame or the layout, check it still covers things.
+- A blur stays at its place in the frame. If you change the frame or the layout, or move your face or the screen, check it still covers things.
+- With a frame expansion, you can move the screen but not your face.
 - A blur over a part added from another recording covers that whole part, if it covers the spot where the part was added.
 - Not built: titles and effects, joining old takes, more than two cameras, streaming, cloud upload.

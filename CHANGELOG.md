@@ -6,6 +6,14 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.23 (2026-12-23)
+
+- Place your face and the screen after recording (ARI-1005). In the editor, click either one on the picture, drag it, or drag a corner. It snaps to the edges, the middle and the margins with a guide line, and Command turns that off. Works for every take with a screen, old ones too.
+- Crop zooms into either one. All of the picture shows faintly around the crop while you choose the part.
+- To front, To back, Hide and Reset are next to what you selected and in its right-click menu. The arrow keys nudge it, Shift makes the steps bigger, and Delete hides it. One drag is one undo.
+- The row of layout pictures from Record is under the video. A click or a number key changes the part of the Screen row at the playhead. This part has Use for the Whole Take, Split Here and Reset Places.
+- The recordings are never changed, and takes you don't touch look exactly as before. An older OpenCam shows a take you changed in its layout's own places, and drops the changes if it saves.
+
 ## 1.99.21 (2026-12-23)
 
 - Separate Tracks: everything a take is made of in one list, each with its own Save, and Save All (ARI-1003). Everyone together, the camera, camera 2, the screen, the mic and the transcript, with a picture or waveform, the length and the size. It is in a take's right-click menu and under Export in the editor, and works for old takes.

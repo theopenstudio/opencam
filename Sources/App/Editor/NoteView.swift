@@ -160,7 +160,7 @@ struct NoteClicks: View {
                     if Date().timeIntervalSince(first.when) > NSEvent.doubleClickInterval { first = (Date(), edit.playing, edit.head.inside == 0 ? edit.head.time : nil) }
                     guard Date().timeIntervalSince(edit.notedAt) > 0.4 else { return }
                     switch edit.selection {
-                    case .blur?, .note?, .layer?: edit.clearSelection()
+                    case .blur?, .note?, .layer?, .card?: edit.clearSelection()
                     default: edit.togglePlay()
                     }
                 })

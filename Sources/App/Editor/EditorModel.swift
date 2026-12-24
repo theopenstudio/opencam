@@ -29,7 +29,7 @@ final class Playhead: ObservableObject {
 /// One take, open in the editor.
 @MainActor
 final class EditorModel: ObservableObject {
-    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID), note(UUID), layer(String) }
+    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID), note(UUID), layer(String), card(CardSource) }
 
     @Published private(set) var take: TakeItem
     /// The only thing in the app that makes sound. Tests must never be heard.
@@ -155,6 +155,10 @@ final class EditorModel: ObservableObject {
     private(set) var pruning: Task<Void, Never>?
     @Published var problem: String?
     @Published var selection: Selection? { didSet { selected() } }
+    /// Dragging inside the selected card changes what shows in it, not where it is.
+    @Published var cropping = false
+    /// Arrow keys on a card that are still one step. See EditorModel+Cards.
+    var nudging: (name: String, by: CGSize, end: Task<Void, Never>)?
     /// What the Items panel shows, and what is selected in it.
     @Published private(set) var kind = ItemKind(rawValue: UserDefaults.standard.string(forKey: "itemKind") ?? "").flatMap { $0 == .parts ? nil : $0 } ?? .repeats {
         didSet { UserDefaults.standard.set(kind.rawValue, forKey: "itemKind") }
@@ -272,6 +276,7 @@ final class EditorModel: ObservableObject {
     }
 
     func close() {
+        endNudge()
         endGeneral()
         stopPlacing()
         if let quitting { NotificationCenter.default.removeObserver(quitting) }
@@ -349,6 +354,7 @@ final class EditorModel: ObservableObject {
     }
 
     var hasScreen: Bool { !screens.isEmpty }
+    var filesWithScreen: [String] { screens.map { $0.media.movie.lastPathComponent } }
 
     var screenParts: [ScreenPart] {
         screens.flatMap { s in s.media.layouts(timeline).shown(in: s.length).map { .init(file: s.media.movie.lastPathComponent, offset: s.offset, length: s.length, shown: $0) } }
@@ -383,12 +389,13 @@ final class EditorModel: ObservableObject {
     func layoutChoices(at t: Double) -> [LayoutChoice] { screen(at: t).map { LayoutChoices.row($0.scene, has: [.me, .screen(0)], frame) } ?? [] }
 
     /// The layout of the recording at `t`.
-    private func screen(at t: Double) -> (media: EditMedia, offset: Double, length: Double, scene: SceneLayout)? {
+    func screen(at t: Double) -> (media: EditMedia, offset: Double, length: Double, scene: SceneLayout)? {
         screens.first { t >= $0.offset && t < $0.offset + $0.length }.map { ($0.media, $0.offset, $0.length, $0.media.layouts(timeline).scene(at: t - $0.offset)) }
     }
 
     /// The stretch at `t` becomes `scene`. Where the screen doesn't show, it shows from `t` until the next stretch, or for 5 seconds. One undo step.
-    func lay(_ scene: SceneLayout, at t: Double, faces: [CardSource: CGRect] = [:]) {
+    /// `all`: where only you show, that whole stretch, not 5 seconds of it.
+    func lay(_ scene: SceneLayout, at t: Double, faces: [CardSource: CGRect] = [:], all: Bool = false) {
         guard let s = screen(at: t) else { return }
         let part = screenParts.first { $0.range.contains(t) }
         if part == nil, scene.isJustMe { return }
@@ -404,7 +411,9 @@ final class EditorModel: ObservableObject {
         }
         change(scene.isJustMe ? "Hide Screen" : part == nil ? "Show Screen" : "Screen Layout") { new in
             relayout(&new, s.media.movie.lastPathComponent) { file in
-                if let part { file.change(part.shown, placed) } else {
+                if let part { file.change(part.shown, placed) } else if all {
+                    file.change(in: file.stretch(at: t - s.offset, in: s.length).range, placed)
+                } else {
                     file.put(placed(file.scene(at: t - s.offset)), from: t - s.offset, to: min(t + 5, s.offset + s.length, next) - s.offset)
                 }
             }
@@ -412,13 +421,13 @@ final class EditorModel: ObservableObject {
     }
 
     /// The same, after looking where your face is, so it isn't cut off.
-    func lay(_ choice: LayoutChoice, at t: Double) {
-        guard choice.scene.arrangement != nil, let media, let s = screen(at: t) else { return lay(choice.scene, at: t) }
+    func lay(_ choice: LayoutChoice, at t: Double, all: Bool = false) {
+        guard choice.scene.arrangement != nil, let media, let s = screen(at: t) else { return lay(choice.scene, at: t, all: all) }
         let file = s.media.movie.lastPathComponent, start = screenParts.first { $0.range.contains(t) }?.range.start ?? t, before = timeline
         Task {
             let faces = await media.faces(before, file: file, at: max(0, start - s.offset) + 0.1)
             guard !closed, timeline == before else { return }
-            lay(choice.scene, at: t, faces: faces)
+            lay(choice.scene, at: t, faces: faces, all: all)
         }
     }
 
@@ -433,10 +442,10 @@ final class EditorModel: ObservableObject {
     func canSwap(at t: Double) -> Bool { screen(at: t)?.scene.screenPlace(tall: isTall) != nil }
     func swapSides(at t: Double) {
         guard let part = screenParts.first(where: { $0.range.contains(t) }), let new = screen(at: t)?.scene.swapped(tall: isTall) else { return }
-        change("Swap Sides") { relayout(&$0, part.file) { $0.change(part.shown) { var one = $0; one.screenSide = new.screenSide; return one } } }
+        change("Swap Sides") { relayout(&$0, part.file) { $0.change(part.shown) { var one = $0.unplaced; one.screenSide = new.screenSide; return one } } }
     }
 
-    private func relayout(_ t: inout Timeline, _ name: String, _ body: (inout SceneFile) -> Void) {
+    func relayout(_ t: inout Timeline, _ name: String, _ body: (inout SceneFile) -> Void) {
         guard let s = screens.first(where: { $0.media.movie.lastPathComponent == name }) else { return }
         var file = s.media.layouts(t)
         body(&file)
@@ -958,6 +967,9 @@ final class EditorModel: ObservableObject {
         await loadPartPictures()
     }
 
+    /// Something that isn't this recording plays where the playhead is.
+    var inOtherPart: Bool { spot.flatMap { s in timeline.cuts.first { $0.id == s.id }?.fill }.map { !$0.isHere } ?? false }
+
     /// The part that was put in where the playhead is, and how far into it.
     private var spot: (id: UUID, seconds: Double)? {
         var left = place
@@ -1123,6 +1135,7 @@ final class EditorModel: ObservableObject {
 
     /// Every edit comes through here. `name` is what undo calls it.
     func change(_ name: String, _ body: (inout Timeline) -> Void) {
+        endNudge()
         var new = timeline
         body(&new)
         commit(name, from: timeline, to: new)
@@ -1215,6 +1228,7 @@ final class EditorModel: ObservableObject {
 
     /// Everything that was typed or changed, as it goes into a version. nil: it can't be read or saved now, and `problem` says why.
     func settled() -> Edit? {
+        endNudge()
         endGeneral()
         return save() ? try? Edit.load(for: take.movie) : nil
     }
@@ -1231,6 +1245,7 @@ final class EditorModel: ObservableObject {
     @discardableResult func redo() -> String? { travel { $0.redo() } }
 
     private func travel(_ body: (inout Edit) -> String?) -> String? {
+        endNudge()
         guard dragStart == nil else { return nil }
         endGeneral()
         var edit = Edit(timeline: timeline, more: more.isEmpty ? nil : more, history: history)
@@ -1305,6 +1320,7 @@ final class EditorModel: ObservableObject {
         case let .blur(id)?: change("Remove Masking") { $0.removeBlur(id) }
         case let .note(id)?: endNote(id)
         case let .layer(id)?: deleteLayer(id)
+        case let .card(source)?: hideCard(source)
         case nil: break
         }
     }
@@ -1322,6 +1338,7 @@ final class EditorModel: ObservableObject {
 
     var selectedSection: Timeline.Section? {
         switch selection {
+        case .card?: return nil
         case let .clip(r)?: return .clip(r)
         case let .cut(id)?: return timeline.cuts.contains { $0.id == id && $0.fill != nil } ? .part(id) : nil
         case .blur?, .note?, .layer?, nil: return nil
@@ -1405,9 +1422,13 @@ final class EditorModel: ObservableObject {
     /// Something was selected on the timeline or the picture: the Items panel follows.
     private func selected() {
         if let id = linkNote, selection != .note(id) { linkNote = nil }
+        endNudge()
+        var card = false
+        if case .card? = selection { card = true }
+        if !card, cropping { cropping = false }
         guard !picking else { return }
         pickedTries = []
-        if case .layer? = selection { inspector = .layers } else if selection == nil, inspector == .layers, Self.footageStays { inspector = .footage }
+        if case .layer? = selection { inspector = .layers } else if selection == nil || card, inspector == .layers, Self.footageStays { inspector = .footage }
         switch selection {
         case let .cut(id)?:
             guard let cut = timeline.cuts.first(where: { $0.id == id }) ?? finds?.cuts?.first(where: { $0.id == id }) else { return picked = [] }
@@ -1418,7 +1439,7 @@ final class EditorModel: ObservableObject {
             kind = .blurs
             picked = [.blur(id)]
             lastPick = .blur(id)
-        case .clip?, .note?, .layer?, nil: if !picked.isEmpty { picked = [] }
+        case .clip?, .note?, .layer?, .card?, nil: if !picked.isEmpty { picked = [] }
         }
     }
 
@@ -1938,13 +1959,14 @@ final class EditorModel: ObservableObject {
     var sceneAtHead: (scene: SceneLayout, screen: CGSize?) {
         let t = head.recorded
         guard let s = screens.first(where: { t >= $0.offset && t < $0.offset + $0.length }) else { return (SceneLayout(), nil) }
-        return (s.media.layouts(timeline).scene(at: t - s.offset), s.media.screens.compactMap { $0 }.first?.size)
+        let scene = s.media.layouts(timeline).scene(at: t - s.offset), at = scene.source ?? 0
+        return (scene, (s.media.screens.indices.contains(at) ? s.media.screens[at] : nil)?.size ?? s.media.screens.compactMap { $0 }.first?.size)
     }
 
     /// Where camera 1's whole picture is in a frame of `frame` at the playhead.
     func cameraPlace(in frame: CGSize, camera: CGSize) -> CGRect {
         let here = sceneAtHead
-        guard here.scene.arrangement != nil else { return here.scene.place(in: frame, camera: camera, screen: here.screen).camera }
+        guard here.scene.arrangement != nil || here.scene.isPlaced else { return here.scene.place(in: frame, camera: camera, screen: here.screen).camera }
         let places = here.scene.places(in: frame, mirrored: timeline.flipped == true ? [.me] : []) { $0 == .me ? camera : $0.isScreen ? here.screen : nil }
         // Not in the picture: nothing drawn there is on it.
         return places.first { $0.source == .me }?.picture ?? CGRect(x: -frame.width * 2, y: 0, width: frame.width, height: frame.height)

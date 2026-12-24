@@ -46,7 +46,10 @@ struct EditorView: View {
     private var video: some View {
         VStack(spacing: 8) {
             picture.tourStop(.editorPicture)
-            PlayBar(edit: edit)
+            // In a small window the row would take the video's room, so it's a menu next to Original.
+            let folds = fit < 0.8 && Self.kind(edit) == .wide
+            if edit.hasScreen, !edit.original, !folds { EditorLayoutBar(edit: edit, head: edit.head) }
+            PlayBar(edit: edit, layouts: edit.hasScreen && !edit.original && folds)
         }
     }
 
@@ -68,6 +71,7 @@ struct EditorView: View {
         }
         .contentShape(Rectangle())
         .overlay { NoteClicks(edit: edit) }
+        .overlay { CardLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
         .overlay { BlurLayer(edit: edit, watched: edit.playing ? .still : edit.head) }
         .overlay { LayerOnPicture(edit: edit, watched: edit.playing ? .still : edit.head) }
         .overlay { NoteLayer(edit: edit) }
@@ -93,6 +97,8 @@ struct EditorView: View {
 /// Play, the time, and how the picture shows, right under it.
 private struct PlayBar: View {
     @ObservedObject var edit: EditorModel
+    /// The layouts are in here, as a menu.
+    var layouts = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -133,6 +139,7 @@ private struct PlayBar: View {
     }
 
     @ViewBuilder private var looks: some View {
+        if layouts { EditorLayoutMenu(edit: edit, head: edit.head) }
         Button("Original") { edit.toggleOriginal() }.buttonStyle(.pill(on: edit.original)).fixedSize().focusable(false)
             .howTo("Show original").accessibilityAddTraits(edit.original ? .isSelected : [])
         Button("Show cuts") { edit.toggleCuts() }.buttonStyle(.pill(on: !edit.hidesCuts)).fixedSize().focusable(false)
@@ -457,6 +464,7 @@ struct EditTimeline: View {
                     switch over {
                     case let .screen(part)?, let .screenEnd(part, _)?:
                         LayoutChoicesMenu(edit: edit, time: (part.range.start + part.range.end) / 2)
+                        if edit.canJoinScreen(at: part.range.start) { Divider(); Button("Join with the Part Before") { edit.joinScreen(at: part.range.start) } }
                     case let .screenRow(t)?:
                         LayoutChoicesMenu(edit: edit, time: t)
                     case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
@@ -969,6 +977,7 @@ struct EditTimeline: View {
         }
         var selected: Timeline.Range?
         switch edit.selection {
+        case .card?: break
         case let .clip(r)?: selected = r
         case let .cut(id)?: selected = (t.cuts.first { $0.id == id } ?? edit.finds?.cuts?.first { $0.id == id }).map { .init(start: $0.start, end: $0.end) }
         case .blur?, .note?, .layer?, nil: break
@@ -1008,6 +1017,8 @@ struct EditTimeline: View {
         if edit.hasScreen {
             for part in edit.screenParts { for r in spans(part.range.start, part.range.end, screenTop, Self.blurRow - 2) {
                 c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color((part.shown.scene.arrangement != nil ? Color.blue : part.shown.scene.mode == .overlay ? .teal : .indigo).opacity(0.8)))
+                // The part that a change on the picture is for.
+                if edit.pickedCard != nil, part.range.contains(edit.head.recorded) { c.stroke(Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4), with: .color(.white), lineWidth: 2) }
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
                 if seen.width > 100 {
                     let label = part.shown.scene.label(tall: edit.frame == .tall)
@@ -1269,7 +1280,7 @@ struct EditorBar: View {
                     ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
                     ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
                     ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
-                    ControlButton(isCut ? "Don't cut" : edit.selectedBlur != nil ? "Unmask" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut") { edit.deleteSelection() }
+                    ControlButton(isCut ? "Don't cut" : edit.pickedCard != nil ? "Hide" : edit.selectedBlur != nil ? "Unmask" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : edit.pickedCard != nil ? "eye.slash" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut") { edit.deleteSelection() }
                         .disabled(edit.selection == nil && edit.picked.isEmpty)
                     ControlButton("Record over", "N", "record.circle", help: "Record over", tint: Kit.warn) { model.recordOver() }
                     ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: Kit.warn) { model.insertHere() }
