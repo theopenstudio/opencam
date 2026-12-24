@@ -1,8 +1,9 @@
 import AppKit
 import Call
+import Editing
 import SwiftUI
 
-/// Beside the picture in the Studio: who is here and how each of you is recorded, or the script. It can be hidden for a bigger picture.
+/// The Side panel, beside the Stage in the Studio: People, Chat, Script and Show. It can be made narrow, or hidden for a bigger picture.
 struct StudioPanel: View {
     enum Tab: String { case people, chat, script, show, settings }
 
@@ -22,19 +23,19 @@ struct StudioPanel: View {
     /// Chat is there with a call, and stays for what was written.
     private var talks: Bool { call.isOn || !chat.lines.isEmpty }
     private var tab: Tab { picked == .chat && !talks ? .people : picked }
-    private var tabs: [(tag: Tab, name: String)] {
-        [(.people, "People")] + (talks ? [(.chat, chat.unread > 0 ? "Chat \(chat.unread)" : "Chat")] : []) + [(.script, "Script"), (.show, "Show")]
+    private var tabs: [(tag: Tab, name: String, icon: String)] {
+        [(.people, "People", "person.2")] + (talks ? [(.chat, chat.unread > 0 ? "Chat \(chat.unread)" : "Chat", chat.unread > 0 ? "bubble.left.fill" : "bubble.left")] : []) + [(.script, "Script", "text.alignleft"), (.show, "Show", "star.square.on.square")]
     }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                KitTabs(tabs: tabs, picked: Binding(get: { tab }, set: pick)).howTo("People panel")
+                KitTabs(tabs: tabs, picked: Binding(get: { tab }, set: pick)).howTo("Side panel")
                 Spacer(minLength: 0)
                 Button { pick(tab == .settings ? .people : .settings) } label: { Image(systemName: "gearshape") }
                     .buttonStyle(.round).overlay { if tab == .settings { Circle().strokeBorder(.white.opacity(0.7)).allowsHitTesting(false) } }.accessibilityAddTraits(tab == .settings ? .isSelected : []).focusable(false).howTo("Studio settings").accessibilityLabel("Studio settings")
                 Button { hidden = true } label: { Image(systemName: "sidebar.right") }
-                    .buttonStyle(.round).focusable(false).howTo("People panel", "Hides this panel, for a bigger picture. People, above the picture, brings it back.").accessibilityLabel("Hide this panel")
+                    .buttonStyle(.round).focusable(false).howTo("Side panel", "Hides this panel, for a bigger picture. People, above the picture, brings it back.").accessibilityLabel("Hide this panel")
             }
             .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
             if tab == .script {
@@ -54,11 +55,17 @@ struct StudioPanel: View {
         .glass()
     }
 
-    private func pick(_ new: Tab) {
+    private func pick(_ new: Tab) { if new != tab { Self.show(new, model) } }
+
+    /// Opens the panel at a tab. `section`: which part of the settings.
+    static func show(_ new: Tab, section: String? = nil, _ model: AppModel) {
         // Words being typed are saved first.
-        guard new != tab, model.endScriptEdit(keep: true) else { return }
-        picked = new
-        if new == .script, prompter.layout != .side { prompter.layout = .side }
+        guard model.endScriptEdit(keep: true) else { return }
+        let d = UserDefaults.standard
+        d.set(section, forKey: StudioSettings.atKey)
+        d.set(new.rawValue, forKey: tabKey)
+        d.set(false, forKey: hiddenKey)
+        if new == .script, model.prompter.layout != .side { model.prompter.layout = .side }
     }
 
     /// The script was opened, or T was pressed: the panel shows what the person asked for.
@@ -79,8 +86,10 @@ struct PeoplePill: View {
     @ObservedObject var chat: ChatModel
     @AppStorage(StudioPanel.hiddenKey) private var hidden = false
     @AppStorage(StudioPanel.tabKey) private var tab = StudioPanel.Tab.people
+    /// Off where there is no room for them.
+    let words: Bool
 
-    init(call: CallModel) { (self.call, chat) = (call, call.chat) }
+    init(call: CallModel, words: Bool = true) { (self.call, chat, self.words) = (call, call.chat, words) }
 
     /// Somebody wrote while the panel is hidden.
     private var news: Bool { hidden && call.isOn && chat.unread > 0 }
@@ -89,9 +98,9 @@ struct PeoplePill: View {
         Button {
             if news, tab != .script { tab = .chat }
             hidden.toggle()
-        } label: { Label(news ? chat.unread == 1 ? "1 new message" : "\(chat.unread) new messages" : hidden && call.isOn ? call.short : "People", systemImage: news ? "bubble.left" : call.isOn ? "person.2.wave.2" : "person.2") }
+        } label: { ShortLabel(name: news ? chat.unread == 1 ? "1 new message" : "\(chat.unread) new messages" : hidden && call.isOn ? call.short : "People", icon: news ? "bubble.left" : call.isOn ? "person.2.wave.2" : "person.2", words: words) }
             .buttonStyle(.pill(on: !hidden)).focusable(false)
-            .howTo("People panel", hidden ? "Shows who is in the studio, and your script." : "Hides the panel, for a bigger picture.")
+            .howTo("Side panel", hidden ? "Shows who is in the studio, and your script." : "Hides the Side panel, for a bigger picture.")
     }
 }
 
@@ -141,17 +150,17 @@ private struct PeopleView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 8) {
-                        KitLabel("In the studio")
-                        CountPill(1 + call.guests.count + (scene.recordsSound ? 1 : 0))
-                        Spacer(minLength: 0)
-                        if call.isOn { Text(call.status).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1) }
+                    // On one line where it fits, else the call's words are under it.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { heading; Spacer(minLength: 8); status }
+                        VStack(alignment: .leading, spacing: 3) { heading; status }
                     }
-                    HStack(spacing: 10) {
-                        tile("Invite with a link", "Copies a link to send", "link", help: "Invite with a link") { call.start() }.disabled(call.phase == .ending)
-                        tile(scene.screenSize == nil ? "Share a call's window" : "Change the screen", "Or any window or screen", "macwindow.on.rectangle", help: "Record a call") { scene.chooseScreen() }
+                    ViewThatFits(in: .horizontal) {
+                        invites(0)
+                        invites(1)
+                        invites(2)
                     }
-                    .fixedSize(horizontal: false, vertical: true)
+                    if !scene.choices.isEmpty { layouts }
                     you
                     ForEach(call.guests) { guest($0) }
                     if scene.recordsSound { callWindow }
@@ -166,20 +175,48 @@ private struct PeopleView: View {
 
     // MARK: Bringing somebody in
 
-    private func tile(_ title: String, _ under: String, _ icon: String, help: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 4) {
-                Image(systemName: icon).font(.system(size: 17, weight: .medium)).frame(height: 22)
-                Text(title).font(.kit(.row)).fixedSize(horizontal: false, vertical: true)
-                Text(under).font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-            }
-            .multilineTextAlignment(.leading)
-            .padding(12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .plate(Kit.Corner.card)
-            .contentShape(Rectangle())
+    private var heading: some View {
+        HStack(spacing: 8) {
+            KitLabel("In the studio")
+            CountPill(1 + call.guests.count + (scene.recordsSound ? 1 : 0))
         }
-        .buttonStyle(PressStyle()).focusable(false).howTo(help)
+        .fixedSize()
+    }
+
+    @ViewBuilder private var status: some View {
+        if call.isOn { Text(call.status).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1).fixedSize() }
+    }
+
+    /// Small: `short` 0 has all the words, 1 has fewer, 2 is only the icons.
+    private func invites(_ short: Int) -> some View {
+        let shares = scene.screenSize == nil
+        return HStack(spacing: 6) {
+            Button { call.start() } label: { ShortLabel(name: short == 0 ? "Invite with a link" : "Invite", icon: "link", words: short < 2) }
+                .disabled(call.phase == .ending).howTo("Invite with a link", "Invite with a link. Copies a link to send.")
+            Button { scene.chooseScreen() } label: { ShortLabel(name: shares ? short == 0 ? "Share a call's window" : "Share a window" : short == 0 ? "Change the screen" : "Screen", icon: "macwindow.on.rectangle", words: short < 2) }
+                .howTo("Record a call", shares ? "Share a call's window, or any window or screen." : "Change the screen you share.")
+        }
+        .buttonStyle(.pill).controlSize(.small).focusable(false)
+    }
+
+    // MARK: How the Stage is laid out
+
+    private var layouts: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                KitLabel("Layout")
+                Spacer(minLength: 0)
+                if scene.canSwap || scene.scene.canGap || LayoutChoices.canFill(scene.scene) {
+                    PillMenu(arrow: false) {
+                        if scene.canSwap { Button("Swap Sides") { scene.swapSides() } }
+                        if LayoutChoices.canFill(scene.scene) { Toggle("Fill", isOn: $scene.fill) }
+                        if scene.scene.canGap { Toggle("Margins", isOn: $scene.gaps) }
+                    } face: { Image(systemName: "ellipsis") }
+                        .fixedSize().focusable(false).howTo("Layouts", "Swap sides, and the space between the tiles.").accessibilityLabel("More for the layout")
+                }
+            }
+            LiveLayoutRow(scene: scene, wraps: true)
+        }
     }
 
     // MARK: Who is here
@@ -219,7 +256,7 @@ private struct PeopleView: View {
             line("internaldrive", taking ? "Recording on this Mac" : "Records on this Mac")
             if call.sharing { line("rectangle.on.rectangle", call.guests.isEmpty ? "Your guest will see the screen you share" : "\(call.names) can see the screen you share") }
         }
-        .howTo("People panel", "You, as you are recorded: your camera's own size, and your mic.")
+        .howTo("Side panel", "You, as you are recorded: your camera's own size, and your mic.")
     }
 
     private func guest(_ g: CallGuest) -> some View {
@@ -236,7 +273,7 @@ private struct PeopleView: View {
             if let came = CallModel.came(here: call.here[g.id] ?? 0, left: call.left[g.id] ?? 0) { line("arrow.down.circle", came).monospacedDigit() }
             if g.quality == "poor" || g.quality == "lost" { line("wifi.exclamationmark", "Weak connection. Their own recording isn't affected.", Kit.amber) }
         }
-        .howTo("People panel", "Your guest. What they recorded comes to this Mac while you talk.")
+        .howTo("Side panel", "Your guest. What they recorded comes to this Mac while you talk.")
         .contextMenu { guestMenu(g) }
         .overlay(alignment: .topTrailing) {
             PillMenu(arrow: false) { guestMenu(g) } face: { Image(systemName: "ellipsis") }
@@ -267,12 +304,23 @@ private struct PeopleView: View {
 
     // MARK: The call
 
+    private func ends(words: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button { call.copyLink() } label: { ShortLabel(name: "Copy guest link", icon: "link", words: words) }
+                .disabled(call.phase != .on).howTo("Invite with a link", "Copy guest link. The link for your next guest. Each one is for one person.")
+            Button { model.endCall() } label: { ShortLabel(name: "End call", icon: "phone.down", words: words) }
+                .disabled(call.phase != .on || model.endCallAfter)
+                .howTo("End the call", model.state == .idle ? "End call. Ends it for everyone, once the rest of their recording is here." : "End call. Stops the recording first, then ends the call for everyone.")
+        }
+    }
+
     private var footer: some View {
         HStack(spacing: 8) {
             if call.isOn {
-                Button("Copy guest link") { call.copyLink() }.disabled(call.phase != .on).howTo("Invite with a link", "The link for your next guest. Each one is for one person.")
-                Button("End call") { model.endCall() }.disabled(call.phase != .on || model.endCallAfter)
-                    .howTo("End the call", model.state == .idle ? "Ends it for everyone, once the rest of their recording is here." : "Stops the recording first, then ends the call for everyone.")
+                ViewThatFits(in: .horizontal) {
+                    ends(words: true)
+                    ends(words: false)
+                }
             }
             Spacer(minLength: 0)
             PillMenu(arrow: false) {

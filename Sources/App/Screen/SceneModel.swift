@@ -71,6 +71,14 @@ final class SceneModel: ObservableObject {
             if !restoring { changed() }
         }
     }
+    /// Space between the tiles, where a layout can have it.
+    @Published var gaps = UserDefaults.standard.object(forKey: "tileGaps") as? Bool ?? true {
+        willSet { if newValue != gaps, !restoring { willChange?(false) } }
+        didSet {
+            UserDefaults.standard.set(gaps, forKey: "tileGaps")
+            if !restoring { changed() }
+        }
+    }
     /// Which end the shared screen is at, in a layout where it can be at either. nil: the layout's own way.
     @Published private(set) var screenSide: ScreenSide?
     private var restoring = false
@@ -87,8 +95,8 @@ final class SceneModel: ObservableObject {
     /// Before something changes. true: something is being dragged.
     var willChange: ((Bool) -> Void)?
 
-    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, screenSide: ScreenSide?, file: SceneFile }
-    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, screenSide: screenSide, file: file) }
+    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, gaps: Bool, screenSide: ScreenSide?, file: SceneFile }
+    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, gaps: gaps, screenSide: screenSide, file: file) }
 
     /// Back to how it was, as if it never changed.
     func restore(_ old: Saved) {
@@ -99,6 +107,7 @@ final class SceneModel: ObservableObject {
         screenSide = old.screenSide
         restoring = true
         if fill != old.fill { fill = old.fill }
+        if gaps != old.gaps { gaps = old.gaps }
         restoring = false
         boxes = old.boxes
         stack = old.stack
@@ -135,7 +144,7 @@ final class SceneModel: ObservableObject {
     var scene: SceneLayout {
         SceneLayout(mode: mode, box: box, crop: crop, fill: (arrangement != nil || mode == .background) && fill ? true : nil, source: source,
                     zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil,
-                    stack: stacked ? stack : nil, arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide)
+                    stack: stacked ? stack : nil, arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide, gaps: arrangement == nil ? nil : gaps)
     }
     var stacked: Bool { frame == .tall && arrangement == nil && mode != .camera }
     func isMode(_ one: SceneLayout.Mode) -> Bool { arrangement == nil && mode == one }
@@ -157,7 +166,7 @@ final class SceneModel: ObservableObject {
     /// The layout now, and the side the screen would go to in the next one.
     var rowScene: SceneLayout {
         var now = scene
-        now.screenSide = screenSide
+        (now.screenSide, now.gaps) = (screenSide, gaps)
         return now
     }
 
@@ -413,9 +422,10 @@ struct ScreenMenu: View {
             if scene.podcast { Toggle("Record its sound", isOn: Binding(get: { scene.wantsSound }, set: { _ in scene.toggleSound() })) }
             Divider()
             ForEach(scene.choices) { choice in Toggle(choice.title, isOn: Binding(get: { choice.on }, set: { _ in scene.use(choice.scene) })) }
-            if scene.canSwap || fills { Divider() }
+            if scene.canSwap || fills || scene.scene.canGap { Divider() }
             if scene.canSwap { Button("Swap sides") { scene.swapSides() } }
             if fills { Toggle("Fill", isOn: Binding(get: { scene.fill }, set: { scene.fill = $0 })) }
+            if scene.scene.canGap { Toggle("Margins", isOn: $scene.gaps) }
             if let size = scene.recorded { Text("Screen \(Int(size.width))x\(Int(size.height))") }
         } face: {
             Image(systemName: "display")

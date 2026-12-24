@@ -10,11 +10,16 @@ struct LayoutRow: View {
     var frame = CGSize(width: 16, height: 9), camera = CGSize(width: 16, height: 9), screen = CGSize(width: 16, height: 9)
     /// The number keys pick them here too.
     var keys = true
+    /// On as many lines as it takes, for a place that is narrow and tall.
+    var wraps = false
     let pick: (SceneLayout) -> Void
 
     var body: some View {
         let choices = LayoutChoices.row(current, has: sources, shape)
-        if !choices.isEmpty {
+        if wraps, !choices.isEmpty {
+            Flow(spacing: 5, line: 5) { pictures(choices, 24, 5) }
+                .accessibilityElement(children: .contain).accessibilityLabel("Layout")
+        } else if !choices.isEmpty {
             // The pictures get smaller first, then the row scrolls. It never gets taller.
             ViewThatFits(in: .horizontal) {
                 row(choices, 30, 10)
@@ -30,9 +35,12 @@ struct LayoutRow: View {
     }
 
     private func row(_ choices: [LayoutChoice], _ height: Double, _ side: Double) -> some View {
+        HStack(spacing: side / 2) { pictures(choices, height, side) }
+    }
+
+    private func pictures(_ choices: [LayoutChoice], _ height: Double, _ side: Double) -> some View {
         let ratio = frame.width > 0 && frame.height > 0 ? frame.width / frame.height : 16.0 / 9
-        return HStack(spacing: side / 2) {
-            ForEach(Array(choices.enumerated()), id: \.element.id) { i, choice in
+        return ForEach(Array(choices.enumerated()), id: \.element.id) { i, choice in
                 Button { pick(choice.scene) } label: {
                     HStack(spacing: 5) {
                         LayoutSketch(scene: choice.scene, has: sources, frame: CGSize(width: ratio, height: 1), camera: camera, screen: screen)
@@ -48,17 +56,17 @@ struct LayoutRow: View {
                 .howTo("Layouts", keys ? "\(choice.title). Press \(i + 1)." : "\(choice.title).")
                 .accessibilityLabel(keys ? "\(choice.title), key \(i + 1)" : choice.title).accessibilityAddTraits(choice.on ? .isSelected : [])
             }
-        }
     }
 }
 
 /// The row for what is live. Nothing at all while there is only you.
 struct LiveLayoutRow: View {
     @ObservedObject var scene: SceneModel
+    var wraps = false
 
     var body: some View {
         let frame = scene.picture?.size ?? (scene.frame == .tall ? CGSize(width: 9, height: 16) : CGSize(width: 16, height: 9))
         LayoutRow(sources: scene.sources, current: scene.rowScene, shape: scene.frame, frame: frame,
-                  camera: scene.frame == .native ? frame : CGSize(width: 16, height: 9), screen: scene.screenSize ?? CGSize(width: 16, height: 9)) { scene.use($0) }
+                  camera: scene.frame == .native ? frame : CGSize(width: 16, height: 9), screen: scene.screenSize ?? CGSize(width: 16, height: 9), wraps: wraps) { scene.use($0) }
     }
 }

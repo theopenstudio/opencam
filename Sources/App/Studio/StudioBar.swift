@@ -33,7 +33,7 @@ struct StudioMore: View {
             }
         } label: { ControlFace(title: "More", key: "", icon: "ellipsis") }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).focusable(false)
-            .howTo("The bottom row in the Studio")
+            .howTo("The Control bar in the Studio")
             .popover(isPresented: $shown, arrowEdge: .top) { MarkSettingsView(settings: model.markSettings, panel: panel).kitSheet() }
     }
 

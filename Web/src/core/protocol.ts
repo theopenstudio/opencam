@@ -328,7 +328,7 @@ export interface GuestState {
   mic: boolean;
   /** Whether the guest's browser makes the full quality copy. */
   canRecord: boolean;
-  /** LiveKit's view of the guest's connection: excellent, good, poor, lost or unknown. */
+  /** `poor` once their connection has been weak for a while (quality.ts), else `good`. */
   quality: string;
 }
 

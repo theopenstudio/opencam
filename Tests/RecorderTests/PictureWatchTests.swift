@@ -54,6 +54,14 @@ final class PictureWatchTests: XCTestCase {
         XCTAssertEqual(w.update(size: (1280, 720), now: 31), [.changed(w: 1280, h: 720, smaller: true)])
     }
 
+    /// Between takes it is told the size that was asked for, not the one that arrives: a browser tab can have changed it already.
+    func testSmallerThanAskedFromTheStart() {
+        var w = PictureWatch(native: (3840, 2160))
+        let events = run(&w, (1920, 1080), from: 0, to: 2)
+        XCTAssertEqual(events, [.changed(w: 1920, h: 1080, smaller: true), .retry(number: 1)])
+        XCTAssertEqual(run(&w, (3840, 2160), from: 2.5, to: 3), [.back(w: 3840, h: 2160)])
+    }
+
     func testSilentWhenTheAppAskedForIt() {
         var w = PictureWatch(native: (1920, 1440))
         XCTAssertEqual(run(&w, (1280, 720), from: 0, to: 0).count, 0)

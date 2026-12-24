@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Ending a call from anywhere: the People panel, More, a right-click, leaving the Studio and quitting. A take that is recording is stopped and closed first.
+/// Ending a call from anywhere: the Side panel, More, a right-click, leaving the Studio and quitting. A take that is recording is stopped and closed first.
 extension AppModel {
     /// Ends the call for everyone. While a take is recording it asks, then stops the take first.
     func endCall() {

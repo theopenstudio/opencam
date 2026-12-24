@@ -47,6 +47,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     /// Formats turned away from because of black bands, so a camera that bands both ways is not turned back and forth.
     private var turnedFrom: Set<String> = []  // main
     private var watch: PictureWatch?  // main, only in a take
+    /// The same between takes, so the next one starts at the camera's own size. For which format.
+    private var idleWatch: (format: String, attempt: Int, watch: PictureWatch)?  // main
     private var pictureNotes: [PictureNote] = []  // main
     private var chosen: Choice?  // main: the format the person chose, set again when another app changes it
     private var second: SecondCapture?  // main, only once a second camera is chosen
@@ -257,7 +259,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         if isTaking { watchPicture(live ? size : (0, 0)) }
         if state == .idle, isOn, lensWatch.tick(live: live && usedCamera?.isSuspended != true,  // paused on the iPhone
                                          now: ProcessInfo.processInfo.systemUptime) { sayLensAgain() }
-        if state == .idle, live { turnIfBanded(size) }
+        if state == .idle, live { turnIfBanded(size); keepPicture(size) }
         if state == .recording, let w = writer, !w.hasStarted, Date().timeIntervalSince(startedAt) > 5 {
             end(problem: "No video arrived from the camera")
         }
@@ -287,6 +289,22 @@ package final class CaptureEngine: NSObject, CaptureControlling {
                 CameraReport.note("Picture is back at \(width)x\(height)")
                 pictureNotes.append(PictureNote(at: at, text: PictureWatch.backText(w: width, h: height)))
                 onPictureChange?(nil)
+            }
+        }
+    }
+
+    /// Between takes: a browser tab with the same camera sets it to its own size for everybody. Back to the chosen one, a few times each time it happens.
+    private func keepPicture(_ size: (w: Int, h: Int)) {
+        guard isOn, !ownCard, standIn == nil, let now = activeFormat else { idleWatch = nil; return }
+        if idleWatch?.format != now.id || idleWatch?.attempt != cameraAttempt { idleWatch = (now.id, cameraAttempt, PictureWatch(native: (now.width, now.height))) }
+        for event in idleWatch?.watch.update(size: size, now: ProcessInfo.processInfo.systemUptime) ?? [] {
+            switch event {
+            case let .changed(width, height, _): CameraReport.note("Picture changed to \(width)x\(height) with no take, \(now.label) was asked for")
+            case let .retry(number): putPictureBack(number)
+            case let .back(width, height):
+                CameraReport.note("Picture is back at \(width)x\(height)")
+                // The next time counts from the start.
+                idleWatch = nil
             }
         }
     }

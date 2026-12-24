@@ -29,6 +29,16 @@ enum TakeStage: String {
 enum WorkflowScope: String, CaseIterable {
     case current = "Current", editing = "Editing", edited = "Edited", done = "Done", all = "All stages"
 
+    var icon: String {
+        switch self {
+        case .current: "tray"
+        case .editing: "scissors"
+        case .edited: "film"
+        case .done: "checkmark.circle"
+        case .all: "square.stack"
+        }
+    }
+
     /// Unassociated camera footage remains available in Current and All.
     func keeps(_ stage: TakeStage?) -> Bool {
         switch self {
@@ -47,7 +57,7 @@ struct WorkflowTabs: View {
 
     var body: some View {
         let scopes: [WorkflowScope] = finishedOnly ? [.current, .done, .all] : WorkflowScope.allCases
-        KitTabs(tabs: scopes.map { ($0, $0.rawValue) }, picked: $scope)
+        KitTabs(tabs: scopes.map { ($0, $0.rawValue, $0.icon) }, picked: $scope)
             .fixedSize(horizontal: false, vertical: true)
             .howTo("Track posted videos")
     }

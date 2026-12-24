@@ -188,11 +188,11 @@ struct MainView: View {
                 } else {
                     EditTimeline(edit: edit, recorder: model).allowsHitTesting(false).glass().stage(.lane)
                 }
-            } else { panels.stage(.lane) }
+            } else if model.inPodcast { StudioBottom(model: model, prompter: prompter, gap: Kit.gap * max(fit, 0.7)).stage(.lane) } else { panels.stage(.lane) }
             if edit == nil, model.inPodcast {
                 if !panelHidden {
                     StudioPanel(model: model, prompter: prompter)
-                        .modifier(ColumnGrip(StudioPanel.widthKey, edge: .leading, gap: filled ? StageLayout.Kind.over.edge : Kit.gap * max(fit, 0.7), help: "People panel"))
+                        .modifier(ColumnGrip(StudioPanel.widthKey, edge: .leading, gap: filled ? StageLayout.Kind.over.edge : Kit.gap * max(fit, 0.7), help: "Side panel"))
                         .stage(.side)
                 }
             } else if scriptBeside {
@@ -253,13 +253,23 @@ private struct RecordBar: View {
     init(model: AppModel) { self.model = model; self.library = model.library }
 
     var body: some View {
+        // The buttons are icons before a word is cut off.
+        ViewThatFits(in: .horizontal) {
+            row(words: true)
+            row(words: false)
+        }
+        .padding(.horizontal, 14).padding(.vertical, fit < 0.8 ? 6 : 9)
+        .frame(maxWidth: .infinity, alignment: .leading).glass()
+    }
+
+    private func row(words: Bool) -> some View {
         HStack(spacing: 8) {
             if let over = model.over {
                 Text(over.take.title).font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
             } else if model.state == .idle && !model.warming {
                 TextField(model.suggestedTakeTitle, text: $model.nextTakeTitle)
                     .textFieldStyle(.plain).font(.kit(.body)).fontWeight(.semibold)
-                    .lineLimit(1).accessibilityLabel("Recording name").howTo("Projects", "Name the next recording before pressing Record.")
+                    .lineLimit(1).frame(minWidth: 90, idealWidth: 150, maxWidth: .infinity).accessibilityLabel("Recording name").howTo("Projects", "Name the next recording before pressing Record.")
             } else {
                 Text(model.recordingTitle).font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
             }
@@ -269,13 +279,11 @@ private struct RecordBar: View {
                     .font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1)
                     .help("This part is saved in the same project as the take.")
             } else {
-                ProjectPill(model: model, library: library)
+                ProjectPill(model: model, library: library, words: words)
             }
-            if model.over == nil, model.inPodcast { PeoplePill(call: model.call) }
+            if model.over == nil, model.inPodcast { PeoplePill(call: model.call, words: words) }
             TopTime(state: model.state, clock: model.clock, base: model.before)
         }
-        .padding(.horizontal, 14).padding(.vertical, fit < 0.8 ? 6 : 9)
-        .frame(maxWidth: .infinity, alignment: .leading).glass()
     }
 }
 
@@ -514,7 +522,8 @@ struct ControlBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if scene.choices.isEmpty { extras } else {
+            // The Studio has the layouts in the Side panel, under People.
+            if scene.choices.isEmpty || model.inPodcast { extras } else {
                 // On one line with the small buttons, so the picture keeps its size when recording starts.
                 HStack(spacing: 12) {
                     extras.fixedSize()

@@ -167,7 +167,7 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            KitTabs(tabs: [(.general, "General"), (.cameras, "Cameras"), (.sound, "Sound"), (.storage, "Storage"), (.look, "Look"), (.ai, "AI"), (.notes, "Notes"), (.content, "Content"), (.calls, "Calls")], picked: $tab)
+            KitTabs(tabs: [(.general, "General", "gearshape"), (.cameras, "Cameras", "video"), (.sound, "Sound", "waveform"), (.storage, "Storage", "externaldrive"), (.look, "Look", "paintbrush"), (.ai, "AI", "sparkles"), (.notes, "Notes", "note.text"), (.content, "Content", "folder"), (.calls, "Calls", "phone")], picked: $tab)
             Group {
                 switch tab {
                 case .general: general.settingsPanel()

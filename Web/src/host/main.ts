@@ -18,6 +18,7 @@ import {
   type RemoteTrackPublication,
 } from 'livekit-client';
 import { ClockEstimate } from '../core/clock.ts';
+import { Quality } from '../core/quality.ts';
 import {
   HOST_IDENTITY,
   MAX_CHUNK_BYTES,
@@ -89,6 +90,8 @@ interface Guest {
   audio?: HTMLMediaElement;
   /** How loud the host hears them, on top of `page.volume`. */
   volume: number;
+  /** Whether their connection has been weak long enough to say so. */
+  line: Quality;
   /** When they wrote lately. */
   wrote: number[];
   /** When they sent reactions lately. */
@@ -277,7 +280,6 @@ function wire(room: Room): void {
   room.on(RoomEvent.TrackMuted, (_pub, p) => refresh(p.identity));
   room.on(RoomEvent.TrackUnmuted, (_pub, p) => refresh(p.identity));
   room.on(RoomEvent.ParticipantNameChanged, (_name, p) => refresh(p.identity));
-  room.on(RoomEvent.ConnectionQualityChanged, () => report());
   room.on(RoomEvent.ConnectionStateChanged, () => report());
   room.on(RoomEvent.Reconnected, () => {
     // Guests may have missed a part starting while this page was away.
@@ -353,6 +355,7 @@ function addGuest(participant: RemoteParticipant): Guest {
     queue: Promise.resolve(),
     removed: page.removed.has(participant.identity),
     volume: 1,
+    line: new Quality(),
     wrote: [],
     reacted: [],
   };
@@ -442,6 +445,30 @@ void (async () => {
     await new Promise((done) => setTimeout(done, 150));
   }
 })();
+
+/** What came and what went missing on the way from a guest, and how many pictures a second. */
+async function checkLine(guest: Guest): Promise<boolean> {
+  let received = 0;
+  let lost = 0;
+  let fps: number | null = null;
+  for (const source of [Track.Source.Microphone, Track.Source.Camera]) {
+    const pub = guest.participant.getTrackPublication(source);
+    const receiver = (pub?.track as RemoteTrack | undefined)?.receiver;
+    if (!receiver || pub?.isMuted) continue;
+    (await receiver.getStats()).forEach((one) => {
+      if (one.type !== 'inbound-rtp') return;
+      received += Number(one.packetsReceived) || 0;
+      lost += Math.max(0, Number(one.packetsLost) || 0);
+      if (source === Track.Source.Camera && typeof one.framesPerSecond === 'number') fps = one.framesPerSecond;
+    });
+  }
+  return guest.line.add(now(), { word: String(guest.participant.connectionQuality), received, lost, fps });
+}
+setInterval(() => {
+  for (const guest of page.guests.values()) {
+    if (!guest.removed) void checkLine(guest).then((changed) => changed && report()).catch(() => undefined);
+  }
+}, 2000);
 
 function guestName(guest: Guest): string {
   return guest.participant.name || guest.hello?.name || 'Guest';
@@ -889,7 +916,7 @@ function report(): void {
       camera: showsPicture(g),
       mic: !!g.participant.getTrackPublication(Track.Source.Microphone)?.track && !g.participant.getTrackPublication(Track.Source.Microphone)?.isMuted,
       canRecord: g.hello?.canRecord ?? false,
-      quality: String(g.participant.connectionQuality),
+      quality: g.line.weak ? 'poor' : 'good',
     }));
     toApp({
       type: 'state',

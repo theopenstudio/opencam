@@ -125,7 +125,7 @@ final class RoomShotsTests: XCTestCase {
         guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
         _ = NSApplication.shared
         let model = AppModel.shared, d = UserDefaults.standard, folder = FileManager.default.temporaryDirectory.appendingPathComponent("page-\(UUID().uuidString)")
-        let was = [StudioPanel.tabKey, StudioPanel.hiddenKey].map { ($0, d.object(forKey: $0)) }, layout = model.prompter.layout
+        let was = [StudioPanel.tabKey, StudioPanel.hiddenKey, StudioPanel.widthKey, "studioBottom"].map { ($0, d.object(forKey: $0)) }, layout = model.prompter.layout
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("<!doctype html><body style='background:#345'>".utf8).write(to: folder.appendingPathComponent("index.html"))
         defer {
@@ -138,12 +138,14 @@ final class RoomShotsTests: XCTestCase {
         }
         model.room = .podcast
         let guests = [CallGuest(id: "a", name: "Dana Levi", quality: "poor"), CallGuest(id: "b", name: "Sam", camera: false, mic: false, canRecord: false)]
-        for name in ["alone", "waiting", "guest", "script", "hidden"] {
+        for name in ["alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded"] {
             if name == "waiting" { model.call.open(try XCTUnwrap(CallPage(files: folder))) }
             if name == "waiting" || name == "guest" { model.call.page?.onMessage?(.state(CallState(room: .connected, guests: name == "guest" ? guests : []))) }
             if name == "guest" { model.scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil) }
             d.set(name == "script" ? "script" : "people", forKey: StudioPanel.tabKey)
             d.set(name == "hidden", forKey: StudioPanel.hiddenKey)
+            d.set(name == "narrow" ? EditorColumns.least : 0, forKey: StudioPanel.widthKey)
+            d.set(["words": 1, "folded": 2][name] ?? 0, forKey: "studioBottom")
             for size in [Fit.smallest, CGSize(width: 1440, height: 900)] {
                 let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
                 let needs = NSHostingController(rootView: view).sizeThatFits(in: size)

@@ -11,6 +11,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
 - The row only offers what looks right in the frame, and only what fits what is there. It knows what there is to lay out, never which room it is in.
 - A layout never changes what is recorded: the camera and the screen are each saved whole, whichever layout is on.
 - In the layouts where the two share the picture, all of the screen shows unless Fill is on, and a camera that is cut to its place keeps the face in it. Side by side layouts have no overlap.
+- Side by side, Stacked and Side by side with the screen wider have the same space around the pictures as between them, and the same round corners on all of them. What is behind them is the dark backdrop, never anything that tints a picture. One picture alone fills the frame. The space can be turned off, and a take from before it was there stays edge to edge.
 - The row, the Screen menu, the right-click menu and the editor use the same list, names and order.
 - A frame expansion is only drawn around Just me and Screen over me.
 - The screen is recorded at every pixel it has, as its own video, and a new size gets its own file.
@@ -35,10 +36,10 @@ Show your screen while you talk. Everything about the shared screen is here, als
    - `8` Me on the edge: you are upright over the side of the screen.
    - `9` Only screen.
    - A vertical frame has five: Just me, Screen above me, Me above screen, Round me in the corner, Only screen.
-   - Swap sides, in the Screen menu or with a right-click on the picture, puts you on the other side in 4 to 8. Fill lets the screen cover its place.
+   - Swap sides, in the Screen menu or with a right-click on the picture, puts you on the other side in 4 to 8. Fill lets the screen cover its place. Margins, in the same menus, is the space between the pictures in 5 and 6.
 3. In a vertical frame, choose Screen above me or Me above screen. Drag the shared edge up or down to resize both panels. Drag either panel across the divider to swap their positions. Double-click either panel, then drag its contents to choose what shows. Click outside the panel to finish. Right-click and choose Reset Size to return to the starting sizes and centers. In other frames, drag the floating rectangle to move it, or a corner to resize it.
 4. Click the X on it to remove it. You can do all of this while recording.
-5. After recording, open the take and use the Screen row of the timeline to change when and how it shows. Right-click a bar for every layout, Swap Sides and Fill. Right-click an empty part of the row to start one there, also in a take where you never switched. It goes on until the next bar, or for 5 seconds. Drag its ends.
+5. After recording, open the take and use the Screen row of the timeline to change when and how it shows. Right-click a bar for every layout, Swap Sides, Fill and Margins. Right-click an empty part of the row to start one there, also in a take where you never switched. It goes on until the next bar, or for 5 seconds. Drag its ends.
 6. To place things yourself, click your face or the screen on the editor's picture.
    - Drag it to move it, or a corner to resize it. Hold Command to stop it from snapping. The arrow keys move it a little, with Shift more.
    - Crop: drag the picture inside its place, and use the slider to zoom. Done, Return or Escape finishes.
@@ -59,6 +60,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
 | 2026-12-23 | Ariel wanted you and the screen side by side, in Record and in the Studio, with a click on a small picture of each layout. Only a floating box was possible. After recording, he wanted to choose what shows: him, the screen, or both. | Five layouts with both side by side or cut to a shape, and Only screen, on keys 4 to 9. A row of pictures of all of them while a screen is shared, Swap sides, and the same list in the editor. It uses the arrangements made for the Studio, so both save the same words. |
 | 2026-12-23 | In the narrow layouts a face near the side of the camera's picture sat against the edge of its place. | There the face goes to the middle. |
 | 2026-12-23 | Ariel recorded with a screen and wanted to say afterwards where the face and the screen go, and what shows, as in a studio on the screen. Only the layouts could be picked, from a right-click menu. | Click either one on the picture to move, resize, crop, hide or put it in front, and the row of layouts under the video. Kept with each card of the layout, so there is one kind of layout and one row. Older versions show the layout's own places. |
+| 2026-12-24 | The pictures of the side by side layouts touched each other and the edges, with square corners. Ariel: "make the cubes rounded with margins from bounds and each other, symmetric". | Even space and round corners, on for new recordings, in the live picture and the export. It is a mark saved with the layout, so masks and cards placed by hand in older takes stay where they were. The two panels of a vertical frame still fill it edge to edge, as he asked on 2026-12-17. |
 | 2026-12-23 | In a small window the row of layouts left almost no room for the video. | There it is one menu next to Original. |
 
 ## Code

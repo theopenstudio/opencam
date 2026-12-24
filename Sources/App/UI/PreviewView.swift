@@ -372,6 +372,7 @@ final class PreviewNSView: NSView {
                 add("Add Note Here") { [weak self] in self?.model.addTakeNote(x: at.x, y: at.y) }
             }
         } else if LayoutChoices.canFill(scene.scene) { add("Fill", on: scene.fill) { scene.fill.toggle() } }
+        if scene.scene.canGap { add("Margins", on: scene.gaps) { scene.gaps.toggle() } }
         if scene.arrangement == nil { add("Reset Size") { scene.resetSize() } }
         return menu
     }
@@ -410,9 +411,10 @@ final class PreviewNSView: NSView {
             for choice in group { add(choice.title, on: choice.on) { scene.use(choice.scene) } }
         }
         let fills = LayoutChoices.canFill(scene.scene)
-        if fills || scene.canSwap || front != nil { menu.addItem(.separator()) }
+        if fills || scene.canSwap || scene.scene.canGap || front != nil { menu.addItem(.separator()) }
         if fills { add("Fill", on: scene.fill) { scene.fill.toggle() } }
         if scene.canSwap { add("Swap Sides") { scene.swapSides() } }
+        if scene.scene.canGap { add("Margins", on: scene.gaps) { scene.gaps.toggle() } }
         if front != nil { add("Reset Size") { scene.resetSize() } }
         return menu
     }

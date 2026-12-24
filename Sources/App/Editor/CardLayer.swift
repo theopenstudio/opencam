@@ -77,6 +77,7 @@ private struct LayoutPartMenu: View {
         Divider()
         if edit.canSwap(at: t) { Button("Swap Sides") { edit.swapSides(at: t) } }
         if let on = edit.fills(at: t) { Toggle("Fill", isOn: Binding(get: { on }, set: { _ in edit.toggleFill(at: t) })) }
+        if let gaps = edit.gaps(at: t) { Toggle("Margins", isOn: Binding(get: { gaps }, set: { _ in edit.toggleGaps(at: t) })) }
         Button("Reset Places") { edit.changeCards(done: "Reset Places") { $0.reset() } }.disabled(!scene.isPlaced)
     }
 }

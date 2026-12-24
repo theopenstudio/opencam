@@ -23,12 +23,12 @@ Open **Settings**, then **Calls**:
 - **API secret**: paste it and click **Save**. It's kept in your Mac's keychain and never goes in a link.
 - **Guest page**: leave it empty. Your guests open OpenCam's own page.
 
-Now open the **Studio**, click **Invite with a link** in the People panel, and send your guest the link that's copied. Press Record when you're both in. You can also invite someone after you've started recording, and they're recorded from when they join.
+Now open the **Studio**, click **Invite with a link** in the Side panel, and send your guest the link that's copied. Press Record when you're both in. You can also invite someone after you've started recording, and they're recorded from when they join.
 
 ## During the call
 
 - **Your guest's side**: they pick their camera, mic and speaker before joining, and again with the settings button in the call. While you record, camera and mic are held. When you share a screen they see it too, and pick how it's laid out on their page.
-- **Ending it**: click **End call** in the People panel at any time, or quit OpenCam. Your guest's page says the call has ended. If some of their recording is still on its way, it says how much, and asks them to keep the page open until it's done.
+- **Ending it**: click **End call** in the Side panel at any time, or quit OpenCam. Your guest's page says the call has ended. If some of their recording is still on its way, it says how much, and asks them to keep the page open until it's done.
 - **One guest out**: the three dots on their card, then **Remove**.
 
 If you share a screen, it uses more of LiveKit's free data. If you put your guest page online before December 24, 2026, put it online again (see below) to get all of this.

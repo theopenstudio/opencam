@@ -4,6 +4,8 @@ import SwiftUI
 struct ProjectPill: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
+    /// Off where there is no room for them.
+    var words = true
     @State private var asking: Ask?
     @State private var text = ""
     /// The project to go to, after being asked about unused parts in this one.
@@ -25,7 +27,7 @@ struct ProjectPill: View {
         } face: {
             Image(systemName: "folder")
             let name = library.current ?? "Project"
-            Text(name.count > 24 ? name.prefix(23) + "\u{2026}" : name)
+            if words { Text(name.count > 24 ? name.prefix(23) + "\u{2026}" : name) }
         }
         .fixedSize().focusable(false)
         .disabled(model.state != .idle)

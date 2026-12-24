@@ -18,10 +18,11 @@ struct LayoutChoicesMenu: View {
         let more = edit.moreLayouts(at: time)
         if !more.isEmpty { Divider() }
         ForEach(more) { item($0) }
-        let on = edit.fills(at: time), swaps = edit.canSwap(at: time)
-        if swaps || on != nil { Divider() }
+        let on = edit.fills(at: time), gaps = edit.gaps(at: time), swaps = edit.canSwap(at: time)
+        if swaps || on != nil || gaps != nil { Divider() }
         if swaps { Button("Swap Sides") { edit.swapSides(at: time) } }
         if let on { Toggle("Fill", isOn: Binding(get: { on }, set: { _ in edit.toggleFill(at: time) })) }
+        if let gaps { Toggle("Margins", isOn: Binding(get: { gaps }, set: { _ in edit.toggleGaps(at: time) })) }
     }
 
     private func item(_ choice: LayoutChoice) -> some View {
@@ -57,6 +58,7 @@ struct LayoutPicker: View {
                 ForEach(edit.moreLayouts(at: time)) { choice in Button(choice.title) { edit.lay(choice, at: time) }.buttonStyle(.pill(on: choice.on)) }
                 if edit.canSwap(at: time) { Button("Swap sides") { edit.swapSides(at: time) }.buttonStyle(.pill).howTo("Swap sides") }
                 if let on = edit.fills(at: time) { Button("Fill") { edit.toggleFill(at: time) }.buttonStyle(.pill(on: on)).howTo("Fill") }
+                if let gaps = edit.gaps(at: time) { Button("Margins") { edit.toggleGaps(at: time) }.buttonStyle(.pill(on: gaps)).howTo("Margins") }
             }
         }
         .focusable(false)
