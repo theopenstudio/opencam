@@ -528,7 +528,7 @@ To change when it shows, open the take and use the Screen row of the timeline.
 - **Layouts** (`1 to 9`): While you share a screen, each small picture above the recording buttons is a layout. Click one, or press its number. After the first three come Screen beside me, Side by side, Side by side with the screen wider, Round me in the corner, Me on the edge, and Only screen. A vertical frame has five. Your camera and screen are always saved whole, so you can pick another layout later.
 - **Swap sides**: In the Screen menu, or right-click the picture. Puts you on the other side when you and your screen share the picture.
 - **Fill**: Your screen covers its whole place and its edges may be cut off. Off shows all of it. It's there when you are over the screen or next to it.
-- **Margins**: Even space around and between the pictures in Side by side, Stacked, and Side by side with the screen wider, with round corners. It's on for new recordings. To turn it off, right-click the picture, or use the Screen menu. After recording, right-click a bar on the Screen row, or use This part under the video. The other layouts have their own space, and one picture alone fills the frame. Older takes stay edge to edge until you turn it on.
+- **Margins**: Even space around and between the pictures in Side by side, Stacked, and Side by side with the screen wider, with round corners. It's on for new recordings. To turn it off, right-click the picture, or use the Screen menu. After recording, right-click a bar on the Screen row, or use This part under the video. The other layouts have their own space, and one picture alone fills the frame. Older takes stay edge to edge until you turn it on or pick one of these layouts again.
 - **Move it**: Drag the floating rectangle to move it, or a corner to resize it. In a vertical frame, drag the dividing edge to change the sizes, or drag either panel across it to swap them. Double-click a panel, drag the picture inside it to reframe, then click outside the panel to finish. Right-click and choose Reset Size to fit the screen again. Moves you make while recording are in the video.
 - **Remove screen**: The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on.
 - **From another app** (`Control Option 1`, `to 9`): Switches while you're in the app you're showing. Control Option Space pauses.
@@ -918,6 +918,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.32**: The side by side layouts have round corners and even space around and between the pictures. Margins turns it off, while you record or later. Older takes look as they did.
 - **Version 1.99.31**: Add-ons, in Settings: add Transcripts or Clear voice when you want them, and remove them to free up space. Clear voice comes along if you had it.
 - **Version 1.99.30**: Full screen has a big button next to Record and the others, or press F. The buttons never cover the picture any more: it gets a little smaller while they show.
 - **Version 1.99.29**: Clear voice takes the noise out from under your words, not only between them. Turn it on in the Sound tab, or for every new take in the new Sound page in Settings.
