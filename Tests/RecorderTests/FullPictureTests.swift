@@ -245,11 +245,23 @@ final class FullPictureTests: XCTestCase {
             d.arrive(model.full)
             try await settle(window)
             XCTAssertTrue(model.preview === preview && preview.superview === host, "the same view, in the same place")
-            XCTAssertEqual(preview.bounds.size, size)
+            // With the buttons there, it is between the bars. Without them it fills the display, but for the strip with the time.
+            let between = preview.bounds.height, bars = try XCTUnwrap(window.contentView)
+            XCTAssertEqual(preview.bounds.width, size.width)
+            XCTAssertLessThan(between, size.height - StageLayout.Kind.over.bar - 150)
+            let at = bars.convert(preview.bounds, from: preview)
+            // Lower with a warning above it.
+            XCTAssertGreaterThanOrEqual(bars.isFlipped ? at.minY : size.height - at.maxY, StageLayout.Kind.over.bar - 1)
+            model.full.look(Date() + 60)
+            try await settle(window)
+            // Paused, the tip about it goes with the buttons, and leaves its room.
+            if state == .paused { XCTAssertGreaterThanOrEqual(preview.bounds.height, between) } else {
+                XCTAssertEqual(preview.bounds.height, state == .idle ? size.height : between, accuracy: 0.5, "still while recording")
+            }
             // All of the frame shows, in its own shape.
             let picture = try XCTUnwrap(model.scene.picture)
             XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -0.5, dy: -0.5).contains(picture))
-            XCTAssertEqual(picture.width, size.width, accuracy: 0.5)
+            if state == .idle { XCTAssertEqual(picture.width, size.width, accuracy: 0.5) } else { XCTAssertEqual(picture.height, preview.bounds.height, accuracy: 0.5) }
             XCTAssertEqual(picture.width / picture.height, 16.0 / 9, accuracy: 0.01)
             XCTAssertEqual(model.state, state)
             XCTAssertEqual(model.scene.scene, scene)
@@ -261,6 +273,21 @@ final class FullPictureTests: XCTestCase {
             XCTAssertEqual(preview.bounds.size.width, small.width, accuracy: 1)
             XCTAssertEqual(model.state, state)
         }
+    }
+
+    func testNothingLiesOverAFullPicture() {
+        let bar = StageLayout.Kind.over.bar, strip = StageLayout.Kind.Clear.strip
+        func clear(_ shown: Bool, _ marks: Bool, _ notices: Double, still: Bool = false) -> [Double] {
+            let c = StageLayout.Kind.Clear(shown: shown, still: still, marks: marks, notices: notices, buttons: 200)
+            XCTAssertEqual(c.marks, marks && !shown, "REC shows once")
+            return [c.top, c.bottom]
+        }
+        XCTAssertEqual(clear(true, true, bar), [bar, 200])
+        XCTAssertEqual(clear(true, false, bar + 50), [bar + 50, 200], "a warning is above it")
+        XCTAssertEqual(clear(false, false, bar), [0, 0], "the whole display")
+        XCTAssertEqual(clear(false, true, bar), [0, strip])
+        XCTAssertEqual(clear(false, true, bar + 50), [bar + 50, strip])
+        XCTAssertEqual(clear(false, true, bar, still: true), clear(true, true, bar, still: true), "recording: it doesn't move")
     }
 
     func testEscLeavesLast() throws {
@@ -332,7 +359,7 @@ final class FullPictureTests: XCTestCase {
             (model.room, model.prompter.layout, scene.frame, model.cameras) = had
         }
         model.room = .record
-        struct Shot { var name: String, state = EngineState.idle, buttons = true, screen = false, script: PrompterLayout? = nil, frame = FrameShape.wide, panel = false }
+        struct Shot { var name: String, state = EngineState.idle, buttons = true, screen = false, script: PrompterLayout? = nil, frame = FrameShape.wide, panel = false, notice = false }
         let shots = [
             Shot(name: "1-idle"), Shot(name: "2-recording-buttons", state: .recording), Shot(name: "3-recording", state: .recording, buttons: false),
             Shot(name: "4-screen-buttons", state: .recording, screen: true), Shot(name: "5-screen", state: .recording, buttons: false, screen: true),
@@ -340,8 +367,9 @@ final class FullPictureTests: XCTestCase {
             Shot(name: "8-script-box", state: .recording, buttons: false, script: .overlay),
             Shot(name: "9-tall-buttons", state: .recording, frame: .tall), Shot(name: "10-tall-screen", state: .recording, buttons: false, screen: true, frame: .tall),
             Shot(name: "11-paused-buttons", state: .paused), Shot(name: "12-picture-panel", panel: true),
+            Shot(name: "13-notice-buttons", state: .recording, screen: true, notice: true),
         ]
-        for size in [CGSize(width: 1512, height: 982), CGSize(width: 2560, height: 1440)] {
+        for size in [CGSize(width: 1512, height: 982), CGSize(width: 2560, height: 1440), Fit.smallest] {
             for shot in shots {
                 scene.screen.onChange?(nil, nil)
                 scene.frame = shot.frame
@@ -350,6 +378,7 @@ final class FullPictureTests: XCTestCase {
                 model.engine(didChangeState: shot.state)
                 model.clock.time = shot.state == .idle ? 0 : 83
                 model.showCamera = shot.panel
+                model.problem = shot.notice ? "The microphone stopped. Plug it in again." : nil
                 let window = open(size)
                 try await settle(window)
                 model.full.enter()
@@ -366,6 +395,7 @@ final class FullPictureTests: XCTestCase {
                 XCTAssertFalse(window.isVisible)
                 model.full.leave()
                 model.showCamera = false
+                model.problem = nil
                 window.contentView = nil
                 window.close()
             }

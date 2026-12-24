@@ -49,8 +49,10 @@ struct MainView: View {
     @Environment(\.fit) private var fit
     /// The whole window, for the wallpaper and the glass.
     @State private var size = CGSize.zero
-    /// How high the buttons over a full picture reach.
-    @State private var barHeight = 0.0
+    /// The parts that lie on a full display: the big buttons, the recording's name, and the notices with the bar above them.
+    @State private var buttonsHeight = 0.0
+    @State private var nameHeight = 0.0
+    @State private var noticesHeight = 0.0
 
     init(model: AppModel, prompter: PrompterModel) {
         self.model = model
@@ -61,6 +63,13 @@ struct MainView: View {
     /// Nothing but the picture. Only while the recorder is on screen.
     private var filled: Bool { full.on && model.recording }
     private var scriptBeside: Bool { prompter.layout == .side && (filled ? prompter.script != nil || prompter.draft != nil : model.fullRecorder || prompter.script != nil) }
+
+    /// The picture is never under the bars. When they go, it is as big as the display, but not while recording: there it stays still.
+    private var clear: StageLayout.Kind.Clear? {
+        guard filled else { return nil }
+        let marks = model.isTaking || model.state == .finishing || model.muted || model.ownCard && model.cameraID != nil
+        return .init(shown: full.shown, still: model.isTaking || model.state == .finishing, marks: marks, notices: noticesHeight, buttons: StageLayout.Kind.over.below + buttonsHeight + nameHeight + 2 * Kit.gap * max(fit, 0.7))
+    }
 
     /// The sidebar has no room for names.
     private var tight: Bool { fit < 0.84 }
@@ -76,13 +85,14 @@ struct MainView: View {
                     WindowStatus(model: model, library: model.footageRoom, recordings: model.library, jobs: model.jobs)
                         .zIndex(1)
                 }
-                // Over a full picture they take no room from it, and only what went wrong stays when the buttons go.
+                // On a full display they lie above the picture, and only what went wrong stays when the buttons go.
                 Notices(model: model)
                     .onHover { full.pointer("notices", over: $0) }
                     .environment(\.onlyProblems, filled && !full.shown)
                     .frame(maxWidth: filled ? 760 : nil)
-                    .padding(.top, filled ? 52 : 0).padding(.horizontal, filled ? Kit.edge : 0)
+                    .padding(.top, filled ? StageLayout.Kind.over.bar : 0).padding(.horizontal, filled ? Kit.edge : 0)
                     .padding(.trailing, filled && scriptBeside ? StageLayout.Kind.script(size.width) : 0)
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: { noticesHeight = $0 }
                     .frame(height: filled ? 0 : nil, alignment: .top)
                     .zIndex(filled ? 2 : 0)
                 if !filled { ArrivalLine(model: model, library: model.footageRoom) }
@@ -148,10 +158,14 @@ struct MainView: View {
         let kind = filled ? StageLayout.Kind.full : fullRecorder ? .record : edit.map { EditorView.kind($0) } ?? .record
         return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: fullRecorder ? max(230, 400 * fit) : EditorView.column(kind, fit),
                            picked: fullRecorder ? nil : EditorColumns.picked(EditorColumns.key(kind))) {
-            if let edit, !fullRecorder, !filled { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else { RecordBar(model: model).overPicture(full, "name").stage(.top) }
-            PreviewArea(model: model, prompter: prompter, lift: filled && full.shown ? barHeight : 0)
+            if let edit, !fullRecorder, !filled { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else {
+                RecordBar(model: model)
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: { nameHeight = $0 }
+                    .overPicture(full, "name").stage(.top)
+            }
+            PreviewArea(model: model, prompter: prompter, clear: clear)
                 .tourStop(.picture)
-                .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count).padding(.top, filled ? 44 : 0) } }
+                .overlay(alignment: .top) { if let over = model.over { OverBadge(over: over, count: model.count).padding(.top, filled ? StageLayout.Kind.over.bar : 0) } }
                 .stage(.picture)
             if filled {
                 // The recording bar and the levels would hide the picture.
@@ -180,7 +194,7 @@ struct MainView: View {
                 ItemsPanel(model: model, edit: edit).disabled(true).stage(.side)
             }
             ControlBar(model: model, prompter: prompter).tourStop(.controls)
-                .onGeometryChange(for: Double.self) { $0.size.height } action: { barHeight = $0 + StageLayout.Kind.over.below + 52 }
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { buttonsHeight = $0 }
                 .overPicture(full, "buttons").stage(.tools)
         }
         .onContinuousHover { if case .active = $0 { full.moved(to: NSEvent.mouseLocation) } }
@@ -478,7 +492,10 @@ struct ControlBar: View {
             HStack(spacing: 20 * fit * fit) {
                 HStack(spacing: 8 * fit * fit) { transport }
                 HStack(spacing: 8 * fit * fit) { marks }.disabled(!model.isTaking)
-                HStack(spacing: 8 * fit * fit) { script }
+                HStack(spacing: 8 * fit * fit) {
+                    script
+                    FullPictureButton(model: model, full: model.full).frame(maxWidth: 300 * fit - 80)  // 220, and 100 in the smallest window
+                }
             }
         }
         .padding(12)

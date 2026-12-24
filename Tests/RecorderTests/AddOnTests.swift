@@ -538,6 +538,43 @@ final class AddOnTests: XCTestCase {
         guard case .ready = edit.words else { return XCTFail("\(edit.words)") }
     }
 
+    /// By hand, with REAL_DOWNLOAD set: the published Transcripts, 436 MB, through what the page's buttons call. Into this test's own folder, which goes after.
+    @MainActor func testTheRealDownloadOfTranscripts() async throws {
+        guard ProcessInfo.processInfo.environment["REAL_DOWNLOAD"] != nil else { throw XCTSkip("no REAL_DOWNLOAD") }
+        let store = AddOnStore()
+        AddOnStore.shared = store
+        let edit = try await SoundFixture.editor(in: dir)
+        defer { edit.close() }
+        try await wait("the offer") { edit.words == .ask }
+
+        let first = store.add(.transcripts)
+        for _ in 0..<3000 { if store.adding[.transcripts, default: 0] > 0.1 { break }; try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertGreaterThan(store.adding[.transcripts, default: 0], 0.1)
+        let at = Date()
+        store.cancel(.transcripts)
+        let cancelled = await first.value
+        print("REAL cancel took \(Date().timeIntervalSince(at)) s, left \(left())")
+        XCTAssertFalse(cancelled)
+        XCTAssertNil(store.problems[.transcripts])
+        XCTAssertNil(store.adding[.transcripts])
+        XCTAssertFalse(Bark.isHere)
+        XCTAssertEqual(left(), [])
+
+        let start = Date()
+        let added = await store.add(.transcripts).value
+        print("REAL add took \(Date().timeIntervalSince(start)) s, space \(AddOns.space(.transcripts)), left \(left())")
+        XCTAssertTrue(added, store.problems[.transcripts] ?? "")
+        XCTAssertTrue(store.isHere(.transcripts))
+        for _ in 0..<1800 { if case .ready = edit.words { break }; try await Task.sleep(for: .milliseconds(100)) }
+        guard case .ready = edit.words else { return XCTFail("\(edit.words)") }
+
+        try await wait("it to be free") { !AddOns.inUse(.transcripts) }
+        store.remove(.transcripts)
+        XCTAssertNil(store.problems[.transcripts])
+        XCTAssertFalse(store.isHere(.transcripts))
+        XCTAssertEqual(left(), [])
+    }
+
     // MARK: Pictures
 
     /// With RECORDER_SHOTS set, pictures of the page in each state, and of every place that offers an add-on.
