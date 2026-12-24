@@ -406,6 +406,7 @@ private struct Notices: View {
                     }
                 }
             }
+            if model.state == .idle, model.room == .podcast, let movie = model.studioTake { StudioTakeNotice(model: model, library: model.library, movie: movie) }
             if model.state == .paused, model.over == nil {
                 notice("Paused. Space keeps recording. E lets you go back and edit, then keep recording.", .careful) {
                     Button("Edit now (E)") { model.editNow() }.focusable(false).howTo("2. Messed up? Mark it")
@@ -467,6 +468,21 @@ private struct Notices: View {
     private func notice<Extra: View>(_ message: String, _ kind: NoticeKind, identity: AnyHashable? = nil,
                                      visible: Bool = true, onDismiss: @escaping () -> Void = {}, @ViewBuilder extra: () -> Extra) -> some View {
         NoticeRow(message: message, kind: kind, identity: identity, visible: visible, onDismiss: onDismiss, extra: extra())
+    }
+}
+
+/// After a recording in the Studio: it is saved, and each person's files are one click away.
+private struct StudioTakeNotice: View {
+    @ObservedObject var model: AppModel
+    /// The take gets into its list a moment after Stop.
+    @ObservedObject var library: TakeLibrary
+    let movie: URL
+
+    var body: some View {
+        if let take = library.takes.first(where: { $0.movie.standardizedFileURL == movie.standardizedFileURL }) {
+            NoticeRow(message: "Saved \(take.title)." + (model.call.isOn ? " Your guest's part goes on coming in." : ""), kind: .plain, identity: movie, visible: true, onDismiss: { model.studioTake = nil },
+                      extra: Button("Separate tracks...") { model.showTracks(take) }.focusable(false).howTo("Separate tracks", "Each person's video and sound, the screen and the words, as files of their own."))
+        }
     }
 }
 

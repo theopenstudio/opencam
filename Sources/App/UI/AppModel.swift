@@ -121,6 +121,8 @@ final class AppModel: ObservableObject {
     let markSettings = MarkSettings()
     let reactions = ReactionModel()
     let onScreen = OnScreenModel()
+    /// The take that was just recorded in the Studio, until the next one or until it is put away.
+    @Published var studioTake: URL?
     let scene = SceneModel()
     /// A call with guests who came by link, in the Studio.
     let call = CallModel()
@@ -986,6 +988,7 @@ final class AppModel: ObservableObject {
                     camera: cameraName ?? "Camera", mic: micName ?? "Mic", sampleRate: 48000),
                 script: script, line: prompter.currentLine, muted: engine.isMuted)
             session.podcast = inPodcast
+            studioTake = nil
             livePast = []
             liveFuture = []
             liveNotes = []
@@ -1250,6 +1253,7 @@ final class AppModel: ObservableObject {
             if over == nil { prompter.rewind() }
         } else if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             sendAfter(result.files.movie, json: json)
+            if over == nil, inPodcast { studioTake = result.files.movie }
         } else {
             handoffChanged(id, .failed("No video was recorded."))
         }

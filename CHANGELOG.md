@@ -18,6 +18,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Remove, on a guest's card, takes one guest out. What they recorded still comes.
 - Your guest is told when the call has ended, also when OpenCam quits or stops without a word. If some of their recording is still on its way, their page says how much.
 - Show: banners, your logo, an overlay and pictures over the live picture. Each is a layer on the take afterwards, never in a recording.
+- After a recording in the Studio, Separate tracks is one click away.
 - Music and sounds in Show: play them while recording, and they are on the take's sounds row afterwards.
 - The Studio has its own settings, behind the gear beside the tabs: picture, codec, Clear voice, and full screen when recording starts.
 - Each guest has a sound meter, a volume for your ears, and Mute. Mute All Guests and Email a Guest Link are in the People panel.
