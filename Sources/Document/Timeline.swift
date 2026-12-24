@@ -225,6 +225,8 @@ package struct Timeline: Codable, Equatable {
     package var grade2: Grade?
     /// How the voice sounds. nil: as recorded. New in 1.38.
     package var sound: Sound?
+    /// The noise is taken out from under the words too. It counts only while `clean` is on. nil: no. New in 1.99.29.
+    package var clearVoice: Bool?
     /// Finds the person said no to, so they are not found again. `why` is the kind, as in a cut's `why`. In undo, like any edit. New in 1.35.
     package var declined: [Declined]?
     /// Parts with a color of their own, for each recording's file, in its time. New in 1.29.

@@ -19,6 +19,7 @@ Play a take, cut it, undo.
 3. Drag a red edge to adjust a cut. To keep the part after all, click Don't cut.
 4. Press `M` to silence the voice and keep the picture.
 5. `Cmd+Z` undoes, `Shift+Cmd+Z` does it again. Zoom with `Cmd++` and `Cmd+-`. Drag the white frame in the overview to move along a long take. Zoom all the way out and drag there to move the playhead.
+6. Turn on Remove noise, beside the timeline, for a voice with less room in it. If the noise is under your words too, turn on Clear voice in the [Sound](sound.md) tab.
 
 ## Decisions
 
@@ -28,6 +29,7 @@ Play a take, cut it, undo.
 | 2026-12-07 | It was not clear what could be dragged. | Edges light up. |
 | 2026-12-08 | The top bar had Continue recording, which the + at the end of the timeline does, and Blur, which is a tool. Zoomed in, it was slow to get far. | Continue recording left the top bar, Blur is Masking at the bottom, and Send to Footage is at the far right. An overview strip, and `Cmd` scroll to zoom. Clean, beside the timeline, is Remove noise. |
 | 2026-12-17 | Scrolling and playback repeatedly rebuilt the same timeline and measured the whole waveform. | Reuse the timeline layout until the edit, media or cut visibility changes. Keep the waveform height with its peaks. |
+| 2026-12-24 | Remove noise left the noise under the words. | Clear voice, in the [Sound](sound.md) tab, takes that out first. Remove noise is as it was. |
 
 ## Code
 

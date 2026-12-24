@@ -18,7 +18,14 @@ extension EditorModel {
     var liveOn: Bool { !original && !soundPeeking && take.wav != nil && askedSound != nil && player.currentItem != nil }
 
     /// The whole voice is being made with a sound, for the small Updating mark.
-    var soundUpdating: Bool { cleaning && makingVoice?.sound != nil }
+    var soundUpdating: Bool { cleaning && makingVoice?.sound != nil && !clearUpdating }
+
+    /// Clear voice was turned on and its voice is being made, for the mark at its switch.
+    var clearUpdating: Bool { cleaning && makingVoice?.clear == true && itemVoice?.clear != true }
+
+    /// The voice that plays has its noise taken out, or not, as asked. While it hasn't, no stretch goes over it: that would be
+    /// heard come and go. The whole voice takes over as soon as it is made.
+    var clearMatches: Bool { itemVoice.map { $0.clear == timeline.voiceChoice.clear } ?? true }
 
     /// How long a stretch is: the next 10 seconds.
     static let stretchSeconds = 10.0
@@ -46,7 +53,7 @@ extension EditorModel {
         let on = liveOn, asked = askedSound, made = itemVoice?.sound, tone = takeTone
         // The voice file plays as it was made until the whole voice is ready. Nothing on top when it has no sound yet.
         let fileDelta = on ? asked.flatMap { a in made.flatMap { LiveVoice.delta(asked: a, made: $0, tone: tone) } } : nil
-        let use = on && stretchSound != nil && stretchSound != made
+        let use = on && clearMatches && stretchSound != nil && stretchSound != made
         let stretchDelta = use ? asked.flatMap { a in stretchSound.flatMap { LiveVoice.delta(asked: a, made: $0, tone: tone) } } : nil
         liveVoice.publish(on: on, segments: voiceMap, stretches: use ? stretches : [], stretchDelta: stretchDelta, fileDelta: fileDelta)
     }
@@ -55,14 +62,20 @@ extension EditorModel {
     /// is finished first and the newest is made after it, so they never pile up.
     func soundChanged(dragging: Bool = false) {
         updateLive()
-        guard liveOn, let sound = askedSound, sound != itemVoice?.sound else { return stopStretches() }
+        if toneMeasured, toneClear != timeline.voiceChoice.clear {
+            toneMeasured = false
+            warmSound()
+            prepareClean()
+            Task { await measureTone() }
+        }
+        guard liveOn, clearMatches, let sound = askedSound, sound != itemVoice?.sound else { return stopStretches() }
         if dragging, stretchWork != nil { stretchAgain = true; return }
         makeStretches(from: here)
     }
 
     /// While it plays, the stretches keep 5 seconds or more ahead of the playhead.
     func aheadIfNeeded() {
-        guard playing, stretchWork == nil, liveOn, let sound = askedSound, sound != itemVoice?.sound, stretchSound == sound else { return }
+        guard playing, stretchWork == nil, liveOn, clearMatches, let sound = askedSound, sound != itemVoice?.sound, stretchSound == sound else { return }
         let o = Int(here * LiveVoice.rate), want = o + Int(5 * LiveVoice.rate)
         if liveVoice.covered(from: o, limit: want) < want { makeStretches(from: here) }
     }
@@ -70,23 +83,24 @@ extension EditorModel {
     /// Makes the voice with the sound asked for, for the next 10 seconds from `output`, off the main thread.
     /// A newer one stops it at once.
     func makeStretches(from output: Double) {
-        guard liveOn, let sound = askedSound, sound != itemVoice?.sound else { return }
+        guard liveOn, clearMatches, let sound = askedSound, sound != itemVoice?.sound else { return }
         let o = Int(output * LiveVoice.rate), count = Int(Self.stretchSeconds * LiveVoice.rate)
         var parts = LiveVoice.sources(voiceMap, out: o, count: count)
         if stretchSound == sound { parts = parts.compactMap { uncovered($0) } }
         guard !parts.isEmpty else { return }
         stretchStop?.stop()
         stretchTicket &+= 1
-        let stop = VoiceSound.Stop(), ticket = stretchTicket, wavs = liveWavs, takes = takes, main = take.wav
+        let stop = VoiceSound.Stop(), ticket = stretchTicket, wavs = liveWavs, takes = takes, main = take.wav, clear = timeline.voiceChoice.clear, clearing = clearStop
         stretchStop = stop
         stretchWork = Task {
             let made = await Task.detached(priority: .userInitiated) { () -> [LiveVoice.Stretch]? in
                 var out: [LiveVoice.Stretch] = []
+                func from(_ wav: URL) -> URL? { try? Self.source(for: wav, clear: clear, stop: stop, clearing: clearing) }
                 for p in parts {
-                    guard wavs.indices.contains(p.wav), let take = try? takes.take(wavs[p.wav], stop: stop), take.rate == LiveVoice.rate else { continue }
+                    guard wavs.indices.contains(p.wav), let source = from(wavs[p.wav]), let take = try? takes.take(source, stop: stop), take.rate == LiveVoice.rate else { continue }
                     let r = max(0, p.range.lowerBound)..<min(take.count, p.range.upperBound)
                     guard !r.isEmpty else { continue }
-                    let tone = Self.soundTone(for: wavs[p.wav], main: main)
+                    let tone = Self.soundTone(for: source, main: main.flatMap(from))
                     guard let samples = try? take.stretch(r, sound: sound, tone: tone, stop: stop) else { return nil }
                     out.append(.init(wav: p.wav, start: r.lowerBound, samples: samples))
                 }
@@ -151,12 +165,12 @@ extension EditorModel {
             return s
         }
         soundWarmStop?.stop()
-        let stop = VoiceSound.Stop(), takes = takes, before = soundWarm
+        let stop = VoiceSound.Stop(), takes = takes, before = soundWarm, clear = timeline.voiceChoice.clear, clearing = clearStop
         soundWarmStop = stop
         soundWarm = Task.detached(priority: .utility) {
             await before?.value
-            guard let take = try? takes.take(wav, stop: stop), take.rate == LiveVoice.rate else { return }
-            let tone = Self.soundTone(for: wav, main: wav)
+            guard let source = try? Self.source(for: wav, clear: clear, stop: stop, clearing: clearing), let take = try? takes.take(source, stop: stop), take.rate == LiveVoice.rate else { return }
+            let tone = Self.soundTone(for: source, main: source)
             for sound in sounds {
                 guard !stop.isStopped else { return }
                 try? take.prepare(sound, tone: tone, stop: stop)

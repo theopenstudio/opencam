@@ -118,6 +118,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Show or hide cuts](features/editing/arrange.md) | Press H to hide the red cuts and scrub through what stays | Built |
 | [Silence](features/editing/basics.md) | Silence the voice and keep the picture | Built |
 | [Remove noise and set the voice](features/editing/basics.md) | Takes out rumble and room noise. Turn picture or voice off, and set the volume | Built |
+| [Clear voice](features/editing/sound.md) | Takes the noise out from under your words, on this Mac. One switch in the Sound tab | Built |
 | [Frame expansion](features/editing/rooms.md) | Each run appears in Jobs. Expand the Frame: one click widens a take, with a bigger scene made by AI around the frame. The image model (GPT Image 2.6 or Nano Banana 3, on KIE) is picked in Settings, AI, Frame expansion. Rooms are kept as settings for any take, made again to fit a take framed differently. Only the area around your frame is made new. Your frame sets the perspective and scale. The reference guides style, the laptop can close or stay out of shot, and the mic can be partly visible. You can see and change the prompt. Give feedback keeps what is off with a room on this Mac, with the room's pictures, for the next round of fixes. A take framed vertical gets a vertical expansion: the video stays 9:16 (2160 by 3840) with the AI scene above and below the camera | Built |
 | [Masking](features/editing/blur.md) | Hide part of the picture with a box, oval or your own shape, still or moving, in the export only. It stays on what it covers when your face or the screen is moved | Built, tested |
 | [Flip the picture](features/editing/replace-picture.md) | Turn a take's camera picture around, left to right. Undo takes it back | Built |
@@ -181,6 +182,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Advanced sound](features/editing/sound.md) | Six tone sliders, Evenness, Loudness, Save as preset, Reset, rename and delete | Built |
 | [Hear sound changes at once](features/editing/sound.md) | A preview while a slider moves, the next 10 seconds made exactly from the playhead on any change (tiles, Reset, undo, the first pick from None), presets measured ahead, Updating while the whole voice is made | Built |
 | [Use for new takes](features/editing/sound.md) | Every new or imported take starts with the sound you picked | Built |
+| [Sound settings](features/editing/sound.md) | A page in Settings: Clear voice on new takes, the sound they start with, and a sound made from your own takes | Built |
 | [Hear without the sound](features/editing/sound.md) | Hold `\` to hear the voice as recorded | Built |
 
 ## Two angles

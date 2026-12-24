@@ -280,6 +280,9 @@ enum HelpCatalog {
         ]),
         .init(title: "Sound", group: "Editing", note: "Change how your voice sounds. Only the sound changes, in the editor and in every export. Your recording never does, and Cmd Z takes any change back.", entries: [
             .init(name: "Sound", text: "Opens Sound at the right. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes."),
+            .init(name: "Clear voice", text: "The switch at the top of the Sound tab. Takes the noise out from under your words, not only between them. It turns Remove noise on, and turning Remove noise off turns it off too. The first time takes a moment, and Updating shows until it is done. Your recording never changes, and nothing leaves this Mac."),
+            .init(name: "Clear voice on new takes", text: "In Settings, Sound. Every new take and import starts with Clear voice on. Off at first. Takes you already have are not changed, and you can turn it off on any take."),
+            .init(name: "Make a sound from my takes", text: "In Settings, Sound. Measures up to three of your newest takes recorded with the mic you chose, each with 30 seconds of talking or more, and saves how they sound as a preset with the mic's name. Your takes are only read. Pick the preset under New takes sound like, or in the Sound tab."),
             .init(name: "Sounds", text: "None, Bright and even, Lean and Warm come with the app, and each tile shows the shape of its sound. Click one to use it. Click None to take it off. Choosing a sound turns Remove noise on, and turning Remove noise off turns the sound off too."),
             .init(name: "Your presets", text: "Sounds you made, as presets. They are kept on this Mac for every take. Right-click one to rename it or delete it. Delete puts it in the Trash, takes that use it keep their sound, and an Undo link stays until you close the tab. Rename the preset the open take uses and the take follows."),
             .init(name: "From a recording", text: "Drop a recording of a voice you like here, or click to choose one. It needs 30 seconds of clear talking, from one voice. Only the first 20 minutes are read. Your voice gets that voice's sound, and it is kept as one of your presets. The recording is not kept."),
@@ -288,7 +291,7 @@ enum HelpCatalog {
             .init(name: "Advanced sound", text: "Rumble, Body, Box, Clarity, Presence and Air, each from minus 6 to 6 dB. Evenness and Loudness. Save as preset, Reset, and Use for new takes. Closed until you open it, and it stays as you leave it."),
             .init(name: "Loudness", text: "How loud your voice ends up. Minus 14 is what most sites play at. The loudest moments always stay under minus 1 dB. Double-click to put it back."),
             .init(name: "Save as preset", text: "Gives the sound you made a name, and puts it with your presets for every take."),
-            .init(name: "Use for new takes", text: "Every new recording and every import starts with this sound, as its own copy. Takes you already have are not changed, and a take with no voice gets none. Stop using for new takes ends it. Deleting that preset ends it too, and renaming it does not."),
+            .init(name: "Use for new takes", text: "Every new recording and every import starts with this sound, as its own copy. You can also pick it in Settings, Sound. Takes you already have are not changed, and a take with no voice gets none. Stop using for new takes ends it. Deleting that preset ends it too, and renaming it does not."),
             .init(name: "Reset sound", text: "Takes the changes you made off, back to the sound as you picked it."),
             .init(name: "Hear changes at once", text: "Move a slider, click a sound, Reset or undo while the take plays and you hear the change right away, even on the first pick from None. The next 10 seconds from the playhead are made exactly within a moment, and more as it plays. Updating, with a small spinner, shows while the whole voice is made, which takes over at the next pause or jump. Exports wait for it."),
         ]),
@@ -430,6 +433,7 @@ enum HelpCatalog {
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.99.29", text: "Clear voice takes the noise out from under your words, not only between them. Turn it on in the Sound tab, or for every new take in the new Sound page in Settings.", go: "Clear voice"),
             .init(name: "Version 1.99.28", text: "A separate mic, like a USB mic, now comes before a camera's own mic, such as an Osmo's. A message tells you when the mic you chose is not connected, and which mic records your voice instead.", go: "Which mic records"),
             .init(name: "Version 1.99.27", text: "Pick the size of your video under Export: same as your camera, 1080p or 4K. 4K keeps the text on a shared screen sharp, also with a 1080p camera.", go: "Size of the video"),
             .init(name: "Version 1.99.25", text: "Masks stay on what they hide when you move, resize or crop your face or the screen, or pick another layout.", go: "Stays on what it hides"),

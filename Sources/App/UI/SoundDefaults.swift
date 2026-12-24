@@ -5,7 +5,7 @@ import Render
 /// The sound every new or imported take starts with, chosen in the Sound tab with "Use for new takes".
 /// Each take gets a copy of its own, so changing or deleting the preset later leaves the takes as they were.
 enum SoundDefaults {
-    static let key = "soundForNewTakes"
+    static let key = "soundForNewTakes", clearKey = "clearVoiceForNewTakes"
     /// Where the choice is kept. Tests swap it so the real settings are never touched.
     static var store: UserDefaults = .standard
 
@@ -25,23 +25,37 @@ enum SoundDefaults {
         }
     }
 
+    /// New takes start with Clear voice. Never when this copy of OpenCam doesn't have it.
+    static var clear: Bool {
+        get { VoiceClear.isHere && store.bool(forKey: clearKey) }
+        set { store.set(newValue, forKey: clearKey) }
+    }
+
     private static func builtIn(_ name: String) -> Bool { Sound.builtIn.contains { $0.name == name } }
 
     private static func sound(named name: String) -> Sound? {
         Sound.builtIn.first { $0.name == name } ?? Sounds.load(name)
     }
 
-    /// Gives the take at `movie` the default sound as a copy, unless it has a sound already or no voice of its own
+    /// Gives the take at `movie` the default sound as a copy, and Clear voice if new takes get it, unless it has either already or no voice of its own
     /// (a video with no sound, a recording with no mic file), which a sound could not be heard on. Nothing else about the take changes.
     static func apply(to movie: URL, marks: [Mark], splits: [Double] = [], removed: [Mark] = []) {
-        guard EditMedia.wav(of: movie) != nil, let name, var sound = sound(named: name) else { return }
-        sound.name = name
+        guard EditMedia.wav(of: movie) != nil else { return }
+        let sound = name.flatMap { name in
+            sound(named: name).map { s in
+                var s = s
+                s.name = name
+                return s
+            }
+        }
+        guard sound != nil || clear else { return }
         do {
             var edit = try Edit.load(for: movie)
             var timeline = edit.timeline ?? Timeline(marks: marks, splits: splits, removed: removed)
-            guard timeline.sound == nil else { return }
+            guard timeline.sound == nil, timeline.clearVoice == nil else { return }
             timeline.sound = sound
-            timeline.clean = true  // a sound needs Remove noise
+            timeline.clearVoice = clear ? true : nil
+            timeline.clean = true  // both need Remove noise
             edit.timeline = timeline
             try edit.save(for: movie)
         } catch {
