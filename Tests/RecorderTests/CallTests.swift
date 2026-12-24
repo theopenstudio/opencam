@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SwiftUI
 import XCTest
 @testable import Recorder
 @testable import Call
@@ -140,6 +141,50 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(CallLink.long(page: "http://127.0.0.1:9000/#old", server: "ws://127.0.0.1:7880", token: "x.y.z", host: ""),
                        "http://127.0.0.1:9000/#v=1&u=ws%3A%2F%2F127.0.0.1%3A7880&t=x.y.z")
         XCTAssertEqual(CallLink.short(site: "https://opencam-studio.vercel.app//", code: "abc"), "https://opencam-studio.vercel.app/j/abc")
+    }
+
+    /// What a guest writes to everyone goes on to the others, and what is only for you goes nowhere.
+    @MainActor func testChatGoesWhereItShould() throws {
+        let chat = ChatModel()
+        var sent: [FromApp] = []
+        chat.send = { sent.append($0) }
+        chat.got("Hello", from: "guest-a", name: "Sam", only: false)
+        chat.got("Just you", from: "guest-a", name: "Sam", only: true)
+        XCTAssertEqual(sent, [.chat(to: nil, but: "guest-a", name: "Sam", text: "Hello")])
+        XCTAssertEqual(chat.unread, 2)
+        chat.isShown = true
+        XCTAssertEqual(chat.unread, 0)
+        XCTAssertTrue(chat.say(" Hi\u{202E} ", to: "guest-b", as: "Ariel"))
+        XCTAssertFalse(chat.say(" \n ", as: "Ariel"))
+        XCTAssertEqual(sent.last, .chat(to: "guest-b", but: nil, name: "Ariel", text: "Hi"))
+        XCTAssertEqual(chat.lines.map(\.only), [false, true, true])
+        // From the page: it is checked again, and private unless it says everyone.
+        func read(_ s: String) -> ToApp? { ToApp.read(json: Data(s.utf8)) }
+        XCTAssertEqual(read(#"{"type":"chat","guest":"guest-a","to":"all","text":"Hi"}"#), .chat(guest: "guest-a", text: "Hi", only: false))
+        XCTAssertEqual(read(#"{"type":"chat","guest":"guest-a","text":"Hi"}"#), .chat(guest: "guest-a", text: "Hi", only: true))
+        XCTAssertNil(read(#"{"type":"chat","guest":"host","to":"all","text":"Hi"}"#))
+        XCTAssertNil(read(#"{"type":"chat","guest":"guest-a","to":"all","text":"  "}"#))
+    }
+
+    /// A picture of the chat, when RECORDER_SHOTS names a folder.
+    @MainActor func testChatPicture() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        let call = CallModel(), chat = call.chat, size = CGSize(width: 420, height: 520)
+        chat.got("Can you hear the fan?", from: "guest-a", name: "Sam", only: true)
+        _ = chat.say("No, you sound great. Two more questions, then we stop for a break.", as: "Ariel")
+        chat.got("Perfect", from: "guest-a", name: "Sam", only: false)
+        _ = chat.say("Look at the camera", to: "guest-a", as: "Ariel")
+        let host = NSHostingView(rootView: ChatView(call: call, chat: chat).glass().padding(10).frame(width: size.width, height: size.height).background(Color(red: 0.05, green: 0.37, blue: 0.58)).environment(\.colorScheme, .dark).foregroundStyle(.white))
+        host.frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(400))
+        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: out).appendingPathComponent("chat.png"))
     }
 
     /// With no guest page of their own, the link itself is the pass, and says nothing to the site.

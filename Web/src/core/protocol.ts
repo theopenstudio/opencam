@@ -158,6 +158,8 @@ export interface HelloReply {
   ended: boolean;
   /** True when the host took this guest out. */
   removed?: boolean;
+  /** True when this OpenCam has a chat. An older one doesn't say. */
+  chat?: boolean;
 }
 
 /** What a guest tells the host, as a data message. */
@@ -165,7 +167,22 @@ export type GuestNote =
   | { t: 'started'; take: string; part: number; segment: number; at: number; mime: string; width: number; height: number }
   | { t: 'stopped'; take: string; part: number; segment: number; at: number; chunks: number; bytes: number; why: string }
   | { t: 'failed'; take: string; part: number; why: string }
-  | { t: 'progress'; chunks: number; bytes: number; sent: number };
+  | { t: 'progress'; chunks: number; bytes: number; sent: number }
+  /** Something they wrote. Guests write only to the host, and OpenCam passes on what is for everyone. */
+  | { t: 'chat'; to: ChatTo; text: string };
+
+/** Everyone in the call, or only the host. */
+export type ChatTo = 'all' | 'host';
+
+export const CHAT_MOST = 1000;
+
+/** What somebody wrote, as plain text. null: nothing worth sending. */
+export function chatText(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  // No control characters, and none that turn the writing direction around.
+  const text = value.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim();
+  return text ? [...text].slice(0, CHAT_MOST).join('') : null;
+}
 
 /** What the host tells a guest, as a data message. */
 export type HostNote =
@@ -173,7 +190,9 @@ export type HostNote =
   /** The host ended the call for everyone. */
   | { t: 'end' }
   /** The host took this guest out. They still send what they have. */
-  | { t: 'removed' };
+  | { t: 'removed' }
+  /** Somebody wrote this. `only`: just for you. */
+  | { t: 'chat'; name: string; text: string; only: boolean };
 
 /**
  * One piece of a guest's own recording. A segment is one run of the guest's recorder: normally a
@@ -274,6 +293,8 @@ export type FromApp =
   | { type: 'screen'; screen: ScreenSource | null }
   /** There is a new picture of it. OpenCam says so, as a covered page's own timers are slowed down. */
   | { type: 'picture' }
+  /** Passes on what somebody wrote. `to`: one guest, or everyone when null. `but`: whoever wrote it has it already. */
+  | { type: 'chat'; to: string | null; but?: string; name: string; text: string }
   /** Takes one guest out. What they recorded keeps coming. */
   | { type: 'remove'; guest: string }
   /** The call is over: guests are told, the host's camera and mic stop, and what guests still have keeps coming. */
@@ -311,5 +332,7 @@ export type ToApp =
   | { type: 'backup'; guest: string; take: string; part: number; segment: number; seq: number; final: boolean; mime: string; at: number; width: number; height: number; data: string }
   /** What a guest still has to send. */
   | { type: 'upload'; guest: string; chunks: number; bytes: number; sent: number }
+  /** A guest wrote something. */
+  | { type: 'chat'; guest: string; to: ChatTo; text: string }
   | { type: 'error'; code: string; message: string; guest?: string }
   | { type: 'log'; message: string };

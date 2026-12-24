@@ -17,6 +17,9 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - End call works at any time, with or without a recording: in the People panel, in More and on your guest's picture. While you record it asks first, then stops and saves the recording. Leaving the Studio or quitting OpenCam ends the call the same way, and OpenCam says what it waits for. The call is also closed on the server, so nobody is left in it.
 - Remove, on a guest's card, takes one guest out. What they recorded still comes.
 - Your guest is told when the call has ended, also when OpenCam quits or stops without a word. If some of their recording is still on its way, their page says how much.
+- Chat, beside People: write to everyone or to one guest while you record. It makes no sound and is in no recording.
+- The call goes on when other windows cover OpenCam. Mute, and a camera picked during the call, reach your guests too.
+- In full screen, the picture stays still while you record.
 - Your guest sees the screen you share, at up to 1920 by 1200. They pick how they see it: screen big, side by side or only people, on either side, and drag the line between.
 - Your guest picks their camera, mic and speaker before joining and during the call, with a speaker test, a mic level and the size they're recorded at. They can join with camera or mic off. Camera and mic are held while you record.
 - Your guest's camera comes through the call at up to 1080p, when their connection can carry it. Their own recording is full quality either way.

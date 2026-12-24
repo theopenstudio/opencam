@@ -4,19 +4,32 @@ import SwiftUI
 
 /// Beside the picture in the Studio: who is here and how each of you is recorded, or the script. It can be hidden for a bigger picture.
 struct StudioPanel: View {
-    enum Tab: String { case people, script }
+    enum Tab: String { case people, chat, script }
 
     static let hiddenKey = "studioPanelHidden", widthKey = "studioPanelWidth", tabKey = "studioTab"
 
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
-    @AppStorage(StudioPanel.tabKey) private var tab = Tab.people
+    @ObservedObject var call: CallModel
+    @ObservedObject var chat: ChatModel
+    @AppStorage(StudioPanel.tabKey) private var picked = Tab.people
     @AppStorage(StudioPanel.hiddenKey) private var hidden = false
+
+    init(model: AppModel, prompter: PrompterModel) {
+        (self.model, self.prompter, call, chat) = (model, prompter, model.call, model.call.chat)
+    }
+
+    /// Chat is there with a call, and stays for what was written.
+    private var talks: Bool { call.isOn || !chat.lines.isEmpty }
+    private var tab: Tab { picked == .chat && !talks ? .people : picked }
+    private var tabs: [(tag: Tab, name: String)] {
+        [(.people, "People")] + (talks ? [(.chat, chat.unread > 0 ? "Chat \(chat.unread)" : "Chat")] : []) + [(.script, "Script")]
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                KitTabs(tabs: [(Tab.people, "People"), (Tab.script, "Script")], picked: Binding(get: { tab }, set: pick)).howTo("People panel")
+                KitTabs(tabs: tabs, picked: Binding(get: { tab }, set: pick)).howTo("People panel")
                 Spacer(minLength: 0)
                 Button { hidden = true } label: { Image(systemName: "sidebar.right") }
                     .buttonStyle(.round).focusable(false).howTo("People panel", "Hides this panel, for a bigger picture. People, above the picture, brings it back.").accessibilityLabel("Hide this panel")
@@ -25,6 +38,8 @@ struct StudioPanel: View {
             if tab == .script {
                 PrompterHeader(model: model)
                 PrompterView(model: prompter, overlay: false)
+            } else if tab == .chat {
+                ChatView(call: call, chat: chat)
             } else {
                 PeopleView(model: model, call: model.call, scene: model.scene)
             }
@@ -36,7 +51,7 @@ struct StudioPanel: View {
     private func pick(_ new: Tab) {
         // Words being typed are saved first.
         guard new != tab, model.endScriptEdit(keep: true) else { return }
-        tab = new
+        picked = new
         if new == .script, prompter.layout != .side { prompter.layout = .side }
     }
 
@@ -55,10 +70,20 @@ struct StudioPanel: View {
 /// Shows and hides the panel. While it's hidden, it says how the call is.
 struct PeoplePill: View {
     @ObservedObject var call: CallModel
+    @ObservedObject var chat: ChatModel
     @AppStorage(StudioPanel.hiddenKey) private var hidden = false
+    @AppStorage(StudioPanel.tabKey) private var tab = StudioPanel.Tab.people
+
+    init(call: CallModel) { (self.call, chat) = (call, call.chat) }
+
+    /// Somebody wrote while the panel is hidden.
+    private var news: Bool { hidden && call.isOn && chat.unread > 0 }
 
     var body: some View {
-        Button { hidden.toggle() } label: { Label(hidden && call.isOn ? call.short : "People", systemImage: call.isOn ? "person.2.wave.2" : "person.2") }
+        Button {
+            if news, tab != .script { tab = .chat }
+            hidden.toggle()
+        } label: { Label(news ? chat.unread == 1 ? "1 new message" : "\(chat.unread) new messages" : hidden && call.isOn ? call.short : "People", systemImage: news ? "bubble.left" : call.isOn ? "person.2.wave.2" : "person.2") }
             .buttonStyle(.pill(on: !hidden)).focusable(false)
             .howTo("People panel", hidden ? "Shows who is in the studio, and your script." : "Hides the panel, for a bigger picture.")
     }

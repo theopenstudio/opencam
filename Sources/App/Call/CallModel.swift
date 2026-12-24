@@ -46,6 +46,8 @@ final class CallModel: ObservableObject {
     private var giveUp: Task<Void, Never>?
     /// What the guests see of the shared screen.
     let live = LiveScreen()
+    /// What you and the guests write to each other.
+    let chat = ChatModel()
     @Published private(set) var sharing = false
     private var shared: FromApp.Screen?
     private var resharing: Task<Void, Never>?
@@ -152,6 +154,8 @@ final class CallModel: ObservableObject {
         removed = []
         dropping = []
         joined = false
+        chat.clear()
+        chat.send = { [weak self] in self?.page?.send($0) }
         phase = .on
         live.onPicture = { [weak self] in self?.page?.send(.picture) }
         state = CallState(room: .connecting)
@@ -246,6 +250,12 @@ final class CallModel: ObservableObject {
     func settled() async {
         await closing?.value
         await queue?.value
+    }
+
+    /// You wrote something in the chat. `to`: one guest, or everyone.
+    func say(_ text: String, to guest: String?) -> Bool {
+        guard phase == .on, state.room == .connected else { return false }
+        return chat.say(text, to: guest, as: devices().name)
     }
 
     // MARK: The shared screen
@@ -443,6 +453,9 @@ final class CallModel: ObservableObject {
         case let .upload(guest, _, bytes, _):
             left[guest] = bytes > 0 ? bytes : nil
             doneSending()
+        case let .chat(guest, text, only):
+            guard !removed.contains(guest) else { return }
+            chat.got(text, from: guest, name: name(of: guest), only: only)
         case let .error(code, text, guest):
             let who = guest.map { name(of: $0) + ": " } ?? ""
             onProblem(code == "connect" ? "Could not join the call: \(text) Check the address, key and secret in Settings, Calls." : "The call: \(who)\(text)")

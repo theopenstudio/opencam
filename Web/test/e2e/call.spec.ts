@@ -114,6 +114,37 @@ function complete(seqs: number[]): boolean {
   return seqs.every((s, i) => s === i);
 }
 
+test('chat goes to everyone, or to one', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const sam = await openGuest(browser, room, 'guest-sam');
+  const lee = await openGuest(browser, room, 'guest-lee');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.length).toBe(2);
+  const said = async (page: Page) => (await page.locator('#chat-list li').allInnerTexts()).map((t) => t.replace(/\n+/g, '\n'));
+
+  await sam.page.click('#chat-toggle');
+  await sam.page.fill('#chat-text', '<b>Two</b> minutes left');
+  await sam.page.keyboard.press('Enter');
+  await sam.page.click('#chat-host');
+  await sam.page.fill('#chat-text', 'Just for you');
+  await sam.page.click('#chat-form button');
+  await expect.poll(() => messages(host.page, 'chat')).toEqual([
+    { type: 'chat', guest: 'guest-sam', to: 'all', text: '<b>Two</b> minutes left' },
+    { type: 'chat', guest: 'guest-sam', to: 'host', text: 'Just for you' },
+  ]);
+  expect(await said(sam.page)).toEqual(['You\n<b>Two</b> minutes left', 'You, only to Ariel\nJust for you']);
+  // OpenCam passes it on, not to whoever wrote it.
+  await toPage(host.page, { type: 'chat', to: null, but: 'guest-sam', name: 'Sam', text: '<b>Two</b> minutes left' });
+  await toPage(host.page, { type: 'chat', to: 'guest-lee', name: 'Ariel', text: 'Your turn' });
+  await expect(lee.page.locator('#chat-count')).toHaveText('2');
+  expect(await said(sam.page)).toHaveLength(2);
+  await lee.page.click('#chat-toggle');
+  await expect(lee.page.locator('#chat-count')).toBeHidden();
+  expect(await said(lee.page)).toEqual(['Sam\n<b>Two</b> minutes left', 'Ariel, only to you\nYour turn']);
+  if (process.env.SHOTS) await lee.page.screenshot({ path: `${process.env.SHOTS}/guest-chat.png` });
+  await Promise.all([host, sam, lee].map((p) => p.context.close()));
+});
+
 test('the guest and the host see each other', async ({ browser }) => {
   const room = roomName();
   const host = await openHost(browser, room);

@@ -37,6 +37,8 @@ import {
   takeAllowed,
   type GuestNote,
   type Hello,
+  chatText,
+  type ChatTo,
   type HelloReply,
   type HostNote,
   type Invite,
@@ -635,6 +637,7 @@ function makeRoom(): Room {
     if (note.t === 'ack' && Array.isArray(note.keys)) void page.uploader?.ack(note.keys.filter((k) => typeof k === 'string'));
     if (note.t === 'end') void callEnded();
     if (note.t === 'removed') void takenOut();
+    if (note.t === 'chat') heard(note);
   });
   room.on(RoomEvent.ParticipantConnected, (p) => {
     if (p.identity === HOST_IDENTITY) void hostArrived();
@@ -725,6 +728,7 @@ async function hostArrived(): Promise<void> {
         payload: JSON.stringify(hello),
       });
       const reply = JSON.parse(answer) as HelloReply;
+      $('chat-toggle').hidden = reply.chat !== true;
       if (reply.removed) await takenOut();
       else if (reply.ended) await callEnded();
       else if (page.gone) hostIsBack();
@@ -976,11 +980,13 @@ function updateSending(): void {
   else line.textContent = `${size(bytes)} of your recording isn't with ${host} yet. It is kept in this browser. Keep this page open, and it is sent if they come back.`;
 }
 
-function note(message: GuestNote): void {
+/** false: the host isn't there, so it wasn't sent. */
+function note(message: GuestNote): boolean {
   const room = page.room;
-  if (!room || room.state !== ConnectionState.Connected || !room.remoteParticipants.has(HOST_IDENTITY)) return;
+  if (!room || room.state !== ConnectionState.Connected || !room.remoteParticipants.has(HOST_IDENTITY)) return false;
   const data = new TextEncoder().encode(JSON.stringify(message));
   void room.localParticipant.publishData(data, { reliable: true, topic: TOPIC, destinationIdentities: [HOST_IDENTITY] }).catch(() => undefined);
+  return true;
 }
 
 // ---------------------------------------------------------------- In the call
@@ -1045,10 +1051,12 @@ function wireCall(): void {
   }
   $('settings-toggle').onclick = () => settings(!!$('settings').hidden);
   $('settings-done').onclick = () => settings(false);
+  wireChat();
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       settings(false);
       views(false);
+      chat(false);
     }
   });
   $('stage').onclick = () => {
@@ -1076,7 +1084,7 @@ function wireCall(): void {
   };
 }
 
-function sheet(name: 'settings' | 'views', toggle: string, on: boolean): void {
+function sheet(name: 'settings' | 'views' | 'chat', toggle: string, on: boolean): void {
   $(name).hidden = !on;
   $(toggle).setAttribute('aria-expanded', String(on));
 }
@@ -1086,6 +1094,7 @@ function settings(on: boolean): void {
   sheet('settings', 'settings-toggle', on);
   if (!on) return stopMeter();
   views(false);
+  chat(false);
   $('lobby-problem').hidden = true;
   showPreview();
   void listDevices();
@@ -1094,7 +1103,78 @@ function settings(on: boolean): void {
 
 function views(on: boolean): void {
   sheet('views', 'view-toggle', on);
-  if (on) settings(false);
+  if (on) {
+    settings(false);
+    chat(false);
+  }
+}
+
+// ---------------------------------------------------------------- Chat. It goes through the host, and is on no recording.
+
+const talk = { to: 'all' as ChatTo, unread: 0 };
+
+function chat(on: boolean): void {
+  if (on === !$('chat').hidden) return;
+  sheet('chat', 'chat-toggle', on);
+  if (!on) return;
+  settings(false);
+  views(false);
+  talk.unread = 0;
+  showUnread();
+  const list = $('chat-list');
+  list.scrollTop = list.scrollHeight;
+  $('chat-text').focus();
+}
+
+function showUnread(): void {
+  $('chat-count').hidden = talk.unread === 0;
+  $('chat-count').textContent = talk.unread > 9 ? '9+' : String(talk.unread);
+  $('chat-toggle').setAttribute('aria-label', talk.unread ? `Chat, ${talk.unread} new` : 'Chat');
+}
+
+function line(who: string, text: string, only: string | null, own: boolean): void {
+  const list = $('chat-list'), row = document.createElement('li'), head = document.createElement('small'), body = document.createElement('p');
+  row.classList.toggle('own', own);
+  head.textContent = only ? `${who}, ${only}` : who;
+  body.textContent = text;
+  row.append(head, body);
+  list.append(row);
+  while (list.children.length > 300) list.firstElementChild!.remove();
+  $('chat-none').hidden = true;
+  list.scrollTop = list.scrollHeight;
+}
+
+function heard(note: { name: unknown; text: unknown; only: unknown }): void {
+  const text = chatText(note.text);
+  if (!text) return;
+  line(String(note.name || page.host).slice(0, 80), text, note.only === true ? 'only to you' : null, false);
+  if (!$('chat').hidden) return;
+  talk.unread += 1;
+  showUnread();
+}
+
+function wireChat(): void {
+  const host = page.host, box = $<HTMLInputElement>('chat-text');
+  $('chat-toggle').onclick = () => chat(!!$('chat').hidden);
+  $('chat-done').onclick = () => chat(false);
+  $('chat-host').textContent = `Only ${host}`;
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-to]')) {
+    button.onclick = () => {
+      talk.to = button.dataset.to as ChatTo;
+      for (const b of document.querySelectorAll('[data-to]')) b.setAttribute('aria-pressed', String(b === button));
+      box.focus();
+    };
+  }
+  $<HTMLFormElement>('chat-form').onsubmit = (e) => {
+    e.preventDefault();
+    const text = chatText(box.value);
+    if (!text) return;
+    // What wasn't sent stays in the box.
+    if (!note({ t: 'chat', to: talk.to, text })) return void ($('chat-problem').hidden = false);
+    $('chat-problem').hidden = true;
+    line('You', text, talk.to === 'host' ? `only to ${host}` : null, true);
+    box.value = '';
+  };
 }
 
 // ---------------------------------------------------------------- The shared screen, as this guest wants to see it

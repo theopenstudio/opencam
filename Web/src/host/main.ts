@@ -37,6 +37,7 @@ import {
   type GuestState,
   type Hello,
   type HelloReply,
+  chatText,
   type HostNote,
   type MicSource,
   type RecordOrder,
@@ -83,6 +84,8 @@ interface Guest {
   queue: Promise<void>;
   /** The host took them out: not seen or heard any more, and what they recorded keeps coming. */
   removed: boolean;
+  /** When they wrote lately. */
+  wrote: number[];
 }
 
 const page = {
@@ -136,6 +139,8 @@ listen(async (message: FromApp) => {
       return share();
     case 'picture':
       return page.screen?.next();
+    case 'chat':
+      return chat(message.to, message.but, message.name, message.text);
     case 'remove':
       return remove(message.guest);
     case 'end':
@@ -196,12 +201,12 @@ function wire(room: Room): void {
   room.registerRpcMethod(RPC.hello, async (data) => {
     const participant = room.remoteParticipants.get(data.callerIdentity);
     if (!participant || !guestAllowed(participant.identity)) {
-      return JSON.stringify({ version: VERSION, recording: null, ended: page.ended } satisfies HelloReply);
+      return JSON.stringify({ version: VERSION, recording: null, ended: page.ended, chat: true } satisfies HelloReply);
     }
     const guest = addGuest(participant);
     guest.hello = readHello(data.payload);
     report();
-    const reply: HelloReply = { version: VERSION, recording: page.ended || guest.removed ? null : page.recording, ended: page.ended, removed: guest.removed };
+    const reply: HelloReply = { version: VERSION, recording: page.ended || guest.removed ? null : page.recording, ended: page.ended, removed: guest.removed, chat: true };
     return JSON.stringify(reply);
   });
 
@@ -329,6 +334,7 @@ function addGuest(participant: RemoteParticipant): Guest {
     ackTimer: null,
     queue: Promise.resolve(),
     removed: page.removed.has(participant.identity),
+    wrote: [],
   };
   tile.hidden = guest.removed;
   guest.copy = new CallCopy(video, () => guestName(guest), () => showsPicture(guest), {
@@ -567,6 +573,22 @@ async function onNote(guest: Guest, note: GuestNote): Promise<void> {
     case 'progress':
       toApp({ type: 'upload', guest: guest.identity, chunks: number(note.chunks), bytes: number(note.bytes), sent: number(note.sent) });
       return;
+    case 'chat': {
+      const text = chatText(note.text), at = now();
+      guest.wrote = guest.wrote.filter((t) => at - t < 10_000);
+      // Nobody types this fast.
+      if (!text || guest.removed || guest.wrote.length >= 20) return;
+      guest.wrote.push(at);
+      toApp({ type: 'chat', guest: guest.identity, to: note.to === 'host' ? 'host' : 'all', text });
+      return;
+    }
+  }
+}
+
+function chat(to: string | null, but: string | undefined, name: string, text: string): void {
+  for (const guest of page.guests.values()) {
+    if (guest.removed || guest.identity === but || (to !== null && guest.identity !== to)) continue;
+    void tellGuest(guest.identity, { t: 'chat', name, text, only: to !== null });
   }
 }
 

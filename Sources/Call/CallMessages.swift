@@ -19,6 +19,8 @@ package enum FromApp: Equatable {
     case screen(Screen?)
     /// There is a new picture of it.
     case picture
+    /// Passes on what somebody wrote. `to`: one guest, or everyone. `but`: whoever wrote it.
+    case chat(to: String?, but: String?, name: String, text: String)
     /// Takes one guest out. What they recorded keeps coming.
     case remove(guest: String)
     /// The call is over: guests send what they still have, then leave.
@@ -81,6 +83,10 @@ package enum FromApp: Equatable {
         case let .fit(fit): return ["type": "fit", "fit": fit.rawValue]
         case let .screen(s): return ["type": "screen", "screen": s.map { ["url": $0.url, "width": $0.width, "height": $0.height, "fps": $0.fps] as [String: Any] } ?? NSNull()]
         case .picture: return ["type": "picture"]
+        case let .chat(to, but, name, text):
+            var out: [String: Any] = ["type": "chat", "to": to ?? NSNull(), "name": name, "text": text]
+            if let but { out["but"] = but }
+            return out
         case let .remove(guest): return ["type": "remove", "guest": guest]
         case .end: return ["type": "end"]
         case .leave: return ["type": "leave"]
@@ -101,6 +107,8 @@ package enum ToApp: Equatable {
     case piece(Piece)
     /// What a guest still has to send.
     case upload(guest: String, chunks: Int, bytes: Int, sent: Int)
+    /// A guest wrote something. `only`: just for the host.
+    case chat(guest: String, text: String, only: Bool)
     case error(code: String, message: String, guest: String?)
     case log(String)
 
@@ -204,7 +212,7 @@ private struct Wire: Decodable {
 
     private enum K: String, CodingKey {
         case type, version, room, guests, mic, camera, why, guest, offset, error, take, part, segment, at, mime, width, height
-        case chunks, bytes, sent, key, seq, final, data, code, message
+        case chunks, bytes, sent, key, seq, final, data, code, message, to, text
     }
 
     private struct GuestWire: Decodable {
@@ -263,6 +271,10 @@ private struct Wire: Decodable {
             guard let guest = guest() else { message = nil; return }
             message = .upload(guest: guest, chunks: count(.chunks, most: 10_000_000) ?? 0, bytes: count(.bytes, most: Int.max / 2) ?? 0,
                               sent: count(.sent, most: Int.max / 2) ?? 0)
+        case "chat":
+            guard let guest = guest(), let words = text(.text, most: ChatLine.most).flatMap(ChatLine.clean) else { message = nil; return }
+            // Anything unclear is private.
+            message = .chat(guest: guest, text: words, only: text(.to) != "all")
         case "error":
             message = .error(code: text(.code, most: 40) ?? "", message: text(.message) ?? "", guest: guest())
         case "log":
