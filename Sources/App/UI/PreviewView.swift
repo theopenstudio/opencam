@@ -504,7 +504,7 @@ struct PreviewArea: View {
                 }
             }
             .padding(.top, clear?.top ?? 0).padding(.bottom, clear?.bottom ?? 0)
-            .overlay(alignment: .bottom) { if clear?.marks == true { marks } }
+            .overlay(alignment: .bottom) { if let clear, clear.marks { marks.padding(.bottom, max(clear.bottom - StageLayout.Kind.Clear.strip, 0)) } }
         }
     }
 

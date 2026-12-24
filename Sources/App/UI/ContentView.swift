@@ -70,11 +70,11 @@ struct MainView: View {
     private var panelBeside: Bool { model.over == nil && model.inPodcast && !panelHidden }
     private var panelPicked: Double? { panelBeside && panelWidth > 0 ? panelWidth : nil }
 
-    /// The picture is never under the bars. When they go, it is as big as the display.
+    /// The picture is never under the bars. When they go, it is as big as the display, but not while recording: there it stays still.
     private var clear: StageLayout.Kind.Clear? {
         guard filled else { return nil }
         let marks = model.isTaking || model.state == .finishing || model.muted || model.ownCard && model.cameraID != nil
-        return .init(shown: full.shown, marks: marks, notices: noticesHeight, buttons: StageLayout.Kind.over.below + buttonsHeight + nameHeight + 2 * Kit.gap * max(fit, 0.7))
+        return .init(shown: full.shown, still: model.isTaking || model.state == .finishing, marks: marks, notices: noticesHeight, buttons: StageLayout.Kind.over.below + buttonsHeight + nameHeight + 2 * Kit.gap * max(fit, 0.7))
     }
 
     /// The sidebar has no room for names.

@@ -254,11 +254,14 @@ final class FullPictureTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(bars.isFlipped ? at.minY : size.height - at.maxY, StageLayout.Kind.over.bar - 1)
             model.full.look(Date() + 60)
             try await settle(window)
-            XCTAssertEqual(preview.bounds.height, size.height - (state == .idle ? 0 : StageLayout.Kind.Clear.strip), accuracy: 0.5)
+            // Paused, the tip about it goes with the buttons, and leaves its room.
+            if state == .paused { XCTAssertGreaterThanOrEqual(preview.bounds.height, between) } else {
+                XCTAssertEqual(preview.bounds.height, state == .idle ? size.height : between, accuracy: 0.5, "still while recording")
+            }
             // All of the frame shows, in its own shape.
             let picture = try XCTUnwrap(model.scene.picture)
             XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -0.5, dy: -0.5).contains(picture))
-            XCTAssertEqual(picture.width, size.width, accuracy: 0.5)
+            if state == .idle { XCTAssertEqual(picture.width, size.width, accuracy: 0.5) } else { XCTAssertEqual(picture.height, preview.bounds.height, accuracy: 0.5) }
             XCTAssertEqual(picture.width / picture.height, 16.0 / 9, accuracy: 0.01)
             XCTAssertEqual(model.state, state)
             XCTAssertEqual(model.scene.scene, scene)
@@ -274,8 +277,8 @@ final class FullPictureTests: XCTestCase {
 
     func testNothingLiesOverAFullPicture() {
         let bar = StageLayout.Kind.over.bar, strip = StageLayout.Kind.Clear.strip
-        func clear(_ shown: Bool, _ marks: Bool, _ notices: Double) -> [Double] {
-            let c = StageLayout.Kind.Clear(shown: shown, marks: marks, notices: notices, buttons: 200)
+        func clear(_ shown: Bool, _ marks: Bool, _ notices: Double, still: Bool = false) -> [Double] {
+            let c = StageLayout.Kind.Clear(shown: shown, still: still, marks: marks, notices: notices, buttons: 200)
             XCTAssertEqual(c.marks, marks && !shown, "REC shows once")
             return [c.top, c.bottom]
         }
@@ -284,6 +287,7 @@ final class FullPictureTests: XCTestCase {
         XCTAssertEqual(clear(false, false, bar), [0, 0], "the whole display")
         XCTAssertEqual(clear(false, true, bar), [0, strip])
         XCTAssertEqual(clear(false, true, bar + 50), [bar + 50, strip])
+        XCTAssertEqual(clear(false, true, bar, still: true), clear(true, true, bar, still: true), "recording: it doesn't move")
     }
 
     func testEscLeavesLast() throws {

@@ -23,10 +23,11 @@ struct StageLayout: Layout {
             var marks = false
             static let strip = 48.0
 
+            /// `still`: a recording is on, so the picture keeps its place when the bars go.
             /// `notices`: where they end. With none, that is where the bar at the top ends. `buttons`: how high the bars at the bottom reach.
-            init(shown: Bool, marks: Bool, notices: Double, buttons: Double) {
-                top = shown || notices > over.bar + 1 ? max(notices, over.bar) : 0
-                bottom = shown ? buttons : marks ? Self.strip : 0
+            init(shown: Bool, still: Bool, marks: Bool, notices: Double, buttons: Double) {
+                top = shown || still || notices > over.bar + 1 ? max(notices, over.bar) : 0
+                bottom = shown || still ? buttons : marks ? Self.strip : 0
                 self.marks = marks && !shown
             }
         }
