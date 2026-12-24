@@ -245,7 +245,16 @@ final class FullPictureTests: XCTestCase {
             d.arrive(model.full)
             try await settle(window)
             XCTAssertTrue(model.preview === preview && preview.superview === host, "the same view, in the same place")
-            XCTAssertEqual(preview.bounds.size, size)
+            // With the buttons there, it is between the bars. Without them it fills the display, but for the strip with the time.
+            let between = preview.bounds.height, bars = try XCTUnwrap(window.contentView)
+            XCTAssertEqual(preview.bounds.width, size.width)
+            XCTAssertLessThan(between, size.height - StageLayout.Kind.over.bar - 150)
+            let at = bars.convert(preview.bounds, from: preview)
+            // Lower with a warning above it.
+            XCTAssertGreaterThanOrEqual(bars.isFlipped ? at.minY : size.height - at.maxY, StageLayout.Kind.over.bar - 1)
+            model.full.look(Date() + 60)
+            try await settle(window)
+            XCTAssertEqual(preview.bounds.height, size.height - (state == .idle ? 0 : StageLayout.Kind.Clear.strip), accuracy: 0.5)
             // All of the frame shows, in its own shape.
             let picture = try XCTUnwrap(model.scene.picture)
             XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -0.5, dy: -0.5).contains(picture))
@@ -261,6 +270,20 @@ final class FullPictureTests: XCTestCase {
             XCTAssertEqual(preview.bounds.size.width, small.width, accuracy: 1)
             XCTAssertEqual(model.state, state)
         }
+    }
+
+    func testNothingLiesOverAFullPicture() {
+        let bar = StageLayout.Kind.over.bar, strip = StageLayout.Kind.Clear.strip
+        func clear(_ shown: Bool, _ marks: Bool, _ notices: Double) -> [Double] {
+            let c = StageLayout.Kind.Clear(shown: shown, marks: marks, notices: notices, buttons: 200)
+            XCTAssertEqual(c.marks, marks && !shown, "REC shows once")
+            return [c.top, c.bottom]
+        }
+        XCTAssertEqual(clear(true, true, bar), [bar, 200])
+        XCTAssertEqual(clear(true, false, bar + 50), [bar + 50, 200], "a warning is above it")
+        XCTAssertEqual(clear(false, false, bar), [0, 0], "the whole display")
+        XCTAssertEqual(clear(false, true, bar), [0, strip])
+        XCTAssertEqual(clear(false, true, bar + 50), [bar + 50, strip])
     }
 
     func testEscLeavesLast() throws {

@@ -450,8 +450,8 @@ struct PreviewArea: View {
     var home = false
     /// Camera 2 is in the picture itself.
     @State private var second = false
-    /// How far up the words at the bottom go, to clear buttons that lie over the picture.
-    var lift = 0.0
+    /// In full screen, the room it leaves for the bars. nil: anywhere else.
+    var clear: StageLayout.Kind.Clear?
 
     var body: some View {
         CameraSurface(model: model, full: model.full, home: home, active: home || model.recording) {
@@ -479,18 +479,18 @@ struct PreviewArea: View {
                                 .background(.black.opacity(0.75), in: Capsule())
                         }
                         HStack(spacing: 12) {
-                            RecBadge(state: model.state, clock: model.clock, base: model.before)
-                            if model.cutting { Badge("Cutting...", color: .orange) }
+                            if clear == nil { RecBadge(state: model.state, clock: model.clock, base: model.before) }
+                            if clear == nil, model.cutting { Badge("Cutting...", color: .orange) }
                             Spacer()
-                            if model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
+                            if clear == nil, model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
                             // Only to look at. It is not recorded here.
                             if model.cameraOn, !second, let image = model.secondPicture {
                                 secondPreview(image)
                             }
                         }
                         .padding(.horizontal, 16)
-                        .padding(.bottom, model.muted ? 0 : 16)
-                        if model.muted {
+                        .padding(.bottom, model.muted && clear == nil ? 0 : 16)
+                        if model.muted, clear == nil {
                             Text("MUTED")
                                 .font(.system(size: 34, weight: .black))
                                 .foregroundStyle(.white)
@@ -499,11 +499,12 @@ struct PreviewArea: View {
                                 .background(Color.red.opacity(0.9))
                         }
                     }
-                    .padding(.bottom, lift)
                     .allowsHitTesting(false)
                     TakeNoteLayer(model: model, scene: model.scene)
                 }
             }
+            .padding(.top, clear?.top ?? 0).padding(.bottom, clear?.bottom ?? 0)
+            .overlay(alignment: .bottom) { if clear?.marks == true { marks } }
         }
     }
 
@@ -511,6 +512,19 @@ struct PreviewArea: View {
         Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 90)
             .clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
             .accessibilityLabel("Camera 2, live")
+    }
+
+    /// Under a full picture, never on it.
+    private var marks: some View {
+        HStack(spacing: 12) {
+            RecBadge(state: model.state, clock: model.clock, base: model.before)
+            if model.cutting { Badge("Cutting...", color: .orange) }
+            if model.muted { Badge("MUTED", color: Kit.red) }
+            Spacer()
+            if model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
+        }
+        .padding(.horizontal, 16).frame(height: StageLayout.Kind.Clear.strip)
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder private var emptyMessage: some View {

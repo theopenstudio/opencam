@@ -10,11 +10,26 @@ struct StageLayout: Layout {
         case wide
         /// A tall picture the full height on the right. The words, the timeline and the tools on the left.
         case tall
-        /// The picture is all there is. The buttons lie over it, and only a script takes room beside it.
+        /// The picture is all there is. It makes room for the buttons while they show, and only a script takes room beside it.
         case full
 
         /// `bar`: where the bar at the top ends, with a gap under it.
         static let over = (widest: 1120.0, below: 24.0, edge: 12.0, bar: 74.0)
+
+        /// What a full picture leaves free above and below it, so nothing lies over it.
+        struct Clear: Equatable {
+            var top = 0.0, bottom = 0.0
+            /// The strip under the picture has the time and what is wrong. With the buttons there, they say it.
+            var marks = false
+            static let strip = 48.0
+
+            /// `notices`: where they end. With none, that is where the bar at the top ends. `buttons`: how high the bars at the bottom reach.
+            init(shown: Bool, marks: Bool, notices: Double, buttons: Double) {
+                top = shown || notices > over.bar + 1 ? max(notices, over.bar) : 0
+                bottom = shown ? buttons : marks ? Self.strip : 0
+                self.marks = marks && !shown
+            }
+        }
         /// What a script takes of a full picture's width, so it never covers what is recorded.
         /// `picked`: how wide the person dragged what is beside it.
         static func script(_ width: Double, picked: Double? = nil) -> Double {
