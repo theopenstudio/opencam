@@ -60,6 +60,10 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Screen menu](features/recording/podcast.md) | The same as in Record: change the shared screen, its layouts, Swap sides and Fill. In the Studio also Record its sound | Built, not merged |
 | [Invite a guest with a link](features/recording/podcast.md) | Your guest joins from a link. Each of you is recorded on your own computer, and theirs comes in during the call, into the take. Also in the middle of a recording | Built, not merged |
 | [End the call](features/recording/podcast.md) | Ends it for everyone at any time, also while recording, on leaving the Studio and on quitting. Remove takes out one guest. Guests are told, and the rest of their recording still comes | Built, not merged |
+| [Chat](features/recording/podcast.md) | Write to every guest, or to one, while you talk. They write back from their page. It is in no recording | Built, not merged |
+| [Reactions](features/recording/podcast.md) | You and your guests send an emoji that shows for a moment. On the take each one is a picture layer, to move or delete | Built, not merged |
+| [Hear and mute your guests](features/recording/podcast.md) | A sound meter and a volume for each guest, Mute for one or for all | Built, not merged |
+| [Email a guest link](features/recording/podcast.md) | Opens a message in your mail app with the link in it. You pick who it's for and send it | Built, not merged |
 | [Your guest sees your screen](features/recording/podcast.md) | The screen you share goes to your guests, sharp, and each picks how they see it | Built, not merged |
 | [What your guest can set](features/recording/podcast.md) | Camera, mic and speaker, before joining and in the call, held while you record | Built, not merged |
 | [The Studio in full screen](features/recording/podcast.md) | Record's full screen, with the People panel beside it. The panel can be resized or hidden | Built, not merged |

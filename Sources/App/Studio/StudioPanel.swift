@@ -189,7 +189,7 @@ private struct PeopleView: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .plate(Kit.Corner.card)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain).accessibilityLabel(name)
     }
 
     private func line(_ icon: String, _ text: String, _ color: Color = Kit.quiet) -> some View {
@@ -221,6 +221,12 @@ private struct PeopleView: View {
             line(g.camera ? "video" : "video.slash", g.camera ? "Camera on" : "Camera off")
             line(g.mic ? "mic" : "mic.slash", g.mic ? "Mic on" : "Mic off")
             line(g.canRecord ? "desktopcomputer" : "exclamationmark.triangle", CallModel.place(g, taking: taking), g.canRecord ? Kit.quiet : Kit.amber)
+            StudioMeter(meter: call.meter(of: g.id)).apart().frame(height: 6).padding(.leading, 26)
+            HStack(spacing: 8) {
+                Image(systemName: "speaker.wave.2").font(.system(size: 11, weight: .medium)).frame(width: 18).foregroundStyle(.quiet)
+                Slider(value: Binding(get: { call.volumes[g.id] ?? 1 }, set: { call.setVolume($0, of: g.id) }), in: 0...1).controlSize(.mini).accessibilityLabel("How loud you hear \(call.name(of: g.id))")
+            }
+            .howTo("Hear and mute your guests", "How loud you hear them. Their recording stays as it is.")
             if let came = CallModel.came(here: call.here[g.id] ?? 0, left: call.left[g.id] ?? 0) { line("arrow.down.circle", came).monospacedDigit() }
             if g.quality == "poor" || g.quality == "lost" { line("wifi.exclamationmark", "Weak connection. Their own recording isn't affected.", Kit.amber) }
         }
@@ -234,6 +240,7 @@ private struct PeopleView: View {
     }
 
     @ViewBuilder private func guestMenu(_ g: CallGuest) -> some View {
+        Button("Mute \(call.name(of: g.id))") { call.hush(g.id) }.disabled(!g.mic || call.phase != .on)
         Button("Remove \(call.name(of: g.id))...", role: .destructive) { model.removeGuest(g.id) }
     }
 
@@ -264,6 +271,9 @@ private struct PeopleView: View {
             Spacer(minLength: 0)
             PillMenu(arrow: false) {
                 if call.isOn {
+                    Button("Email a Guest Link...") { call.mailLink() }.disabled(call.phase != .on)
+                    Button("Mute All Guests") { call.hush() }.disabled(call.phase != .on || !call.guests.contains(where: \.mic))
+                    Divider()
                     Button("Leave Now") { call.leave() }
                     Divider()
                 }

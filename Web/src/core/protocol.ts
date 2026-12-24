@@ -200,6 +200,8 @@ export type HostNote =
   | { t: 'removed' }
   /** Somebody wrote this. `only`: just for you. */
   | { t: 'chat'; name: string; text: string; only: boolean }
+  /** The host turned this guest's mic off. They can turn it on again. */
+  | { t: 'mute' }
   | { t: 'react'; emoji: string };
 
 /**
@@ -295,7 +297,10 @@ export type FromApp =
   | { type: 'mute'; mic?: boolean; camera?: boolean }
   /** The host's camera or mic changed, came on or went off during the call. */
   | { type: 'devices'; camera: CameraSource; mic: MicSource | null }
-  | { type: 'volume'; value: number }
+  /** How loud the host hears one guest, or everyone when `guest` is missing. It changes no recording. */
+  | { type: 'volume'; value: number; guest?: string }
+  /** Turns the mic off for one guest, or for everyone when null. */
+  | { type: 'hush'; guest: string | null }
   | { type: 'fit'; fit: Fit }
   /** What the host shares now, sent to the guests as a picture of its own. null: nothing. */
   | { type: 'screen'; screen: ScreenSource | null }
@@ -344,6 +349,8 @@ export type ToApp =
   | { type: 'upload'; guest: string; chunks: number; bytes: number; sent: number }
   /** A guest wrote something. */
   | { type: 'chat'; guest: string; to: ChatTo; text: string }
+  /** How loud each guest is now, 0 to 1. Sent a few times a second while somebody can be heard. */
+  | { type: 'levels'; levels: Record<string, number> }
   /** A guest sent a reaction. */
   | { type: 'react'; guest: string; emoji: string }
   | { type: 'error'; code: string; message: string; guest?: string }

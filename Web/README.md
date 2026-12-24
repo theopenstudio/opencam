@@ -112,6 +112,9 @@ Data messages are JSON on the topic `oc`, sent reliably and only to who they are
 | `ack` | host to guest | data | Keys of pieces OpenCam wrote. Sent in batches (100 ms or 100 keys). |
 | `end` | host to guest | data | The call is over: send what is left, then leave. |
 | `removed` | host to guest | data | This guest was taken out: send what is left, then leave. |
+| `react` | both ways | data | `emoji`, one of `REACTIONS`. Anything else is ignored. |
+| `mute` | host to guest | data | The host turned this guest's mic off. They are told, and can turn it on again. |
+| `chat` | both ways | data | A message, up to 1,000 characters. From a guest: `to` is `all` or `host`. From the host: `name`, `text`, and `only` when it's for this guest alone. |
 | `oc.full` | guest to host | byte stream | One piece of the guest's own recording. Its attributes are `ChunkInfo`, as text. |
 
 A **segment** is one run of the guest's recorder. A part normally has one; it has more when the guest's page was reloaded or rejoined in the middle. Its pieces, joined in order, are one MP4 file. The last piece of a segment is always empty and has `final` set: browsers can hand over more after being asked to stop, so only that marker says a segment is complete. A piece's key is `take/part/segment/seq`.
@@ -130,11 +133,14 @@ From OpenCam:
 | `ack` | `guest`, `key` | OpenCam wrote this piece. |
 | `mute` | `mic`, `camera` | Mutes or unmutes Ariel's mic or camera in the call. |
 | `devices` | `camera`, `mic` | The camera or mic changed, came on or went off during the call. Same shapes as in `connect`. |
-| `volume` | `value` | How loud guests play, 0 to 1. |
+| `volume` | `value`, `guest` | How loud guests play, 0 to 1. With `guest`, only that one, on top of the volume for all. |
 | `fit` | `fit` | `cover` (fill the card) or `contain` (whole picture). |
 | `screen` | `screen`: `{url, width, height, fps}` or `null` | What Ariel shares now, sent to the guests as a screen track of its own. The page gets each picture from `url`: 200 with a JPEG, or 204 when it's still the same. |
 | `picture` | | There is a new picture at that `url`. OpenCam says so because a covered page's own timers are slowed down. |
 | `remove` | `guest` | Takes one guest out. They are told, stop seeing and hearing the call, and send what is left. |
+| `react` | `emoji`, `but` | Shows a reaction to every guest but `but`. |
+| `hush` | `guest` or `null` | Turns the mic off for one guest, or for all. |
+| `chat` | `to`, `but`, `name`, `text` | Writes to one guest, or to all but `but`. |
 | `end` | | Ends the call (see step 8 above). |
 | `leave` | | Leaves now. |
 
@@ -149,6 +155,9 @@ To OpenCam:
 | `guestStopped` | A guest's segment stopped: pieces, bytes, why. |
 | `full` | One piece of a guest's own recording: `guest`, `key`, the `ChunkInfo` fields, and `data` in base64. Write it, then `ack` it. |
 | `backup` | One piece of the call quality copy this page records of a guest: take, part, segment, seq, final, mime, `at` (host page clock), width, height, `data` in base64. No ack. |
+| `react` | A guest sent a reaction: `guest`, `emoji`. |
+| `levels` | How loud each guest is, 0 to 1, a few times a second while somebody can be heard. |
+| `chat` | A guest wrote: `guest`, `to`, `text`. |
 | `upload` | What a guest still has to send: pieces, bytes, and bytes sent so far. |
 | `error` | `code` (`connect`, `camera`, `mic`, `record`, `guest-record`, `page`), a message, and the guest when it is about one. |
 

@@ -48,6 +48,10 @@ final class CallModel: ObservableObject {
     let live = LiveScreen()
     /// What you and the guests write to each other.
     let chat = ChatModel()
+    /// Each guest's sound meter.
+    private var meters: [String: MeterModel] = [:]
+    /// How loud you hear each guest, in this call. 1 when it isn't here.
+    @Published private(set) var volumes: [String: Double] = [:]
     @Published private(set) var sharing = false
     private var shared: FromApp.Screen?
     private var resharing: Task<Void, Never>?
@@ -157,6 +161,7 @@ final class CallModel: ObservableObject {
         dropping = []
         joined = false
         chat.clear()
+        (meters, volumes) = ([:], [:])
         chat.send = { [weak self] in self?.page?.send($0) }
         phase = .on
         live.onPicture = { [weak self] in self?.page?.send(.picture) }
@@ -252,6 +257,37 @@ final class CallModel: ObservableObject {
     func settled() async {
         await closing?.value
         await queue?.value
+    }
+
+    func meter(of guest: String) -> MeterModel {
+        if let one = meters[guest] { return one }
+        let new = MeterModel()
+        meters[guest] = new
+        return new
+    }
+
+    /// Only for your ears: their recording stays as it is.
+    func setVolume(_ v: Double, of guest: String) {
+        volumes[guest] = v
+        page?.send(.guestVolume(guest: guest, v))
+    }
+
+    /// Turns the mic off for one guest, or everyone but you.
+    func hush(_ guest: String? = nil) { if phase == .on { page?.send(.hush(guest: guest)) } }
+
+    /// A new message in your mail app, with the link in it. You pick who it's for and send it.
+    func mailLink() {
+        guard let link = guestLink(), let url = Self.mail(link, host: devices().name) else { return }
+        if !NSWorkspace.shared.open(url) { onProblem("No mail app opened. Copy the guest link and paste it in a message.") }
+    }
+
+    static func mail(_ link: String, host: String) -> URL? {
+        // A + or & in the link must arrive as it is.
+        let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        func safe(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: plain) ?? "" }
+        let who = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = "Here is your link to record with \(who.isEmpty ? "me" : who):\n\n\(link)\n\nOpen it in Chrome on a computer, and wear headphones. The link is only for you."
+        return URL(string: "mailto:?subject=\(safe("Your link to record with \(who.isEmpty ? "me" : who)"))&body=\(safe(body))")
     }
 
     /// You sent a reaction.
@@ -461,6 +497,11 @@ final class CallModel: ObservableObject {
         case let .chat(guest, text, only):
             guard !removed.contains(guest) else { return }
             chat.got(text, from: guest, name: name(of: guest), only: only)
+        case let .levels(all):
+            for (guest, level) in all {
+                let db = level > 0 ? Float(20 * log10(level)) : -100
+                meter(of: guest).update(peak: db, rms: db)
+            }
         case let .react(guest, emoji):
             guard !removed.contains(guest), Reaction.all.contains(emoji) else { return }
             page?.send(.react(emoji: emoji, but: guest))

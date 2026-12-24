@@ -21,6 +21,10 @@ package enum FromApp: Equatable {
     case picture
     /// Passes on what somebody wrote. `to`: one guest, or everyone. `but`: whoever wrote it.
     case chat(to: String?, but: String?, name: String, text: String)
+    /// How loud you hear one guest. No recording changes.
+    case guestVolume(guest: String, Double)
+    /// Turns the mic off for one guest, or everyone. They can turn it on again.
+    case hush(guest: String?)
     /// Shows a reaction to the guests. `but`: whoever sent it.
     case react(emoji: String, but: String?)
     /// Takes one guest out. What they recorded keeps coming.
@@ -89,6 +93,8 @@ package enum FromApp: Equatable {
             var out: [String: Any] = ["type": "chat", "to": to ?? NSNull(), "name": name, "text": text]
             if let but { out["but"] = but }
             return out
+        case let .guestVolume(guest, v): return ["type": "volume", "guest": guest, "value": v.isFinite ? min(max(v, 0), 1) : 1]
+        case let .hush(guest): return ["type": "hush", "guest": guest ?? NSNull()]
         case let .react(emoji, but):
             var out: [String: Any] = ["type": "react", "emoji": emoji]
             if let but { out["but"] = but }
@@ -115,6 +121,8 @@ package enum ToApp: Equatable {
     case upload(guest: String, chunks: Int, bytes: Int, sent: Int)
     /// A guest wrote something. `only`: just for the host.
     case chat(guest: String, text: String, only: Bool)
+    /// How loud each guest is, 0 to 1.
+    case levels([String: Double])
     /// A guest sent a reaction.
     case react(guest: String, emoji: String)
     case error(code: String, message: String, guest: String?)
@@ -220,7 +228,7 @@ private struct Wire: Decodable {
 
     private enum K: String, CodingKey {
         case type, version, room, guests, mic, camera, why, guest, offset, error, take, part, segment, at, mime, width, height
-        case chunks, bytes, sent, key, seq, final, data, code, message, to, text, emoji
+        case chunks, bytes, sent, key, seq, final, data, code, message, to, text, emoji, levels
     }
 
     private struct GuestWire: Decodable {
@@ -283,6 +291,9 @@ private struct Wire: Decodable {
             guard let guest = guest(), let words = text(.text, most: ChatLine.most).flatMap(ChatLine.clean) else { message = nil; return }
             // Anything unclear is private.
             message = .chat(guest: guest, text: words, only: text(.to) != "all")
+        case "levels":
+            let all = (try? c.decode([String: Double].self, forKey: .levels)) ?? [:]
+            message = .levels(all.filter { CallNames.isGuest($0.key) && $0.value.isFinite }.mapValues { min(max($0, 0), 1) })
         case "react":
             guard let guest = guest(), let emoji = text(.emoji, most: 8) else { message = nil; return }
             message = .react(guest: guest, emoji: emoji)

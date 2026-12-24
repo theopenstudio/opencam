@@ -167,6 +167,20 @@ final class CallTests: XCTestCase {
         XCTAssertNil(read(#"{"type":"chat","guest":"guest-a","to":"all","text":"  "}"#))
     }
 
+    /// The mail has the whole link, also with signs a web address uses itself, and nobody it's for.
+    @MainActor func testMailHasTheLink() throws {
+        let link = "https://a.example/j/index.html#t=a+b&h=Sam%20B", url = try XCTUnwrap(CallModel.mail(link, host: "Ariel"))
+        let parts = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(parts.scheme, "mailto")
+        XCTAssertEqual(parts.path, "")
+        XCTAssertTrue(try XCTUnwrap(parts.queryItems?.first { $0.name == "body" }?.value).contains("\n\(link)\n"))
+        XCTAssertFalse(url.absoluteString.contains("+"), "Some mail apps read it as a space")
+    }
+
+    func testLevelsAreChecked() {
+        XCTAssertEqual(ToApp.read(json: Data(#"{"type":"levels","levels":{"guest-a":0.5,"guest-b":7,"host":1}}"#.utf8)), .levels(["guest-a": 0.5, "guest-b": 1]))
+    }
+
     /// Saved with the take, then one picture layer each, in place and in time. The recording isn't touched, and a second go adds nothing.
     @MainActor func testReactionsBecomeLayers() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("react-" + UUID().uuidString).resolvingSymlinksInPath()
@@ -216,6 +230,31 @@ final class CallTests: XCTestCase {
         let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: rep)
         try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: out).appendingPathComponent("chat.png"))
+    }
+
+    @MainActor func testPeoplePicture() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        let model = AppModel.shared, call = model.call, page = try quietPage(), size = CGSize(width: 340, height: 760), before = (call.place, call.secret, call.ask, call.devices)
+        defer { call.leave(); (call.place, call.secret, call.ask, call.devices) = before }
+        call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: "https://guests.example.com") }
+        call.secret = { "hush" }
+        call.ask = { _ in }
+        call.devices = { (nil, nil, "You") }
+        call.open(page)
+        page.onMessage?(.state(.init(room: .connected, guests: [.init(id: "guest-a", name: "Sam", camera: true, mic: true, canRecord: true, quality: "good"), .init(id: "guest-b", name: "Dana", camera: true, mic: false, canRecord: true, quality: "good")])))
+        page.onMessage?(.levels(["guest-a": 0.3, "guest-b": 0]))
+        call.setVolume(0.6, of: "guest-b")
+        let host = NSHostingView(rootView: StudioPanel(model: model, prompter: PrompterModel()).frame(width: size.width, height: size.height).background(Color(red: 0.05, green: 0.37, blue: 0.58)).environment(\.colorScheme, .dark).foregroundStyle(.white))
+        host.frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(400))
+        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: out).appendingPathComponent("people.png"))
     }
 
     /// With no guest page of their own, the link itself is the pass, and says nothing to the site.

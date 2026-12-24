@@ -640,6 +640,10 @@ function makeRoom(): Room {
     if (note.t === 'removed') void takenOut();
     if (note.t === 'chat') heard(note);
     if (note.t === 'react') rise(note.emoji);
+    if (note.t === 'mute' && !page.off.mic) {
+      document.querySelector<HTMLButtonElement>('[data-switch="mic"]')?.click();
+      banner(`${page.host} turned your mic off.`, { label: 'Turn it on', run: () => { banner(null); if (page.off.mic) document.querySelector<HTMLButtonElement>('[data-switch="mic"]')?.click(); } });
+    }
   });
   room.on(RoomEvent.ParticipantConnected, (p) => {
     if (p.identity === HOST_IDENTITY) void hostArrived();

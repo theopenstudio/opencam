@@ -164,6 +164,34 @@ test('a reaction shows to everyone, and only known ones do', async ({ browser })
   await Promise.all([host, sam, lee].map((p) => p.context.close()));
 });
 
+test("the host turns one guest down, and everyone's mic off", async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const sam = await openGuest(browser, room, 'guest-sam');
+  const lee = await openGuest(browser, room, 'guest-lee');
+  // The pretend mics beep, each at its own moment.
+  for (const id of ['guest-sam', 'guest-lee']) {
+    await expect.poll(async () => Math.max(0, ...(await messages(host.page, 'levels')).map((m: any) => m.levels[id] ?? 0)), { timeout: 15_000 }).toBeGreaterThan(0.01);
+  }
+  await expect.poll(() => host.page.locator('audio').count()).toBe(2);
+  const volumes = () => host.page.evaluate(() => [...document.querySelectorAll('audio')].map((a) => a.volume).sort());
+  await toPage(host.page, { type: 'volume', value: 0.25, guest: 'guest-sam' });
+  await expect.poll(volumes).toEqual([0.25, 1]);
+  await toPage(host.page, { type: 'volume', value: 0.5 });
+  await expect.poll(volumes).toEqual([0.125, 0.5]);
+  await toPage(host.page, { type: 'hush', guest: null });
+  for (const one of [sam, lee]) await expect(one.page.locator('#mic-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.map((g: any) => g.mic)).toEqual([false, false]);
+  await expect(sam.page.locator('#banner-text')).toContainText('turned your mic off');
+  await sam.page.click('#banner-action');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.find((g: any) => g.identity === 'guest-sam')?.mic).toBe(true);
+  // Off already stays off.
+  await toPage(host.page, { type: 'hush', guest: 'guest-lee' });
+  await lee.page.waitForTimeout(500);
+  await expect(lee.page.locator('#mic-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await Promise.all([host, sam, lee].map((p) => p.context.close()));
+});
+
 test('the guest and the host see each other', async ({ browser }) => {
   const room = roomName();
   const host = await openHost(browser, room);

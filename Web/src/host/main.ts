@@ -85,6 +85,10 @@ interface Guest {
   queue: Promise<void>;
   /** The host took them out: not seen or heard any more, and what they recorded keeps coming. */
   removed: boolean;
+  /** Plays their sound. */
+  audio?: HTMLMediaElement;
+  /** How loud the host hears them, on top of `page.volume`. */
+  volume: number;
   /** When they wrote lately. */
   wrote: number[];
   /** When they sent reactions lately. */
@@ -131,9 +135,18 @@ listen(async (message: FromApp) => {
     case 'devices':
       page.wants = { camera: message.camera, mic: message.mic };
       return own();
-    case 'volume':
-      page.volume = Math.min(Math.max(Number(message.value) || 0, 0), 1);
-      for (const audio of document.querySelectorAll('audio')) audio.volume = page.volume;
+    case 'volume': {
+      const value = Math.min(Math.max(Number(message.value) || 0, 0), 1), one = message.guest ? page.guests.get(message.guest) : undefined;
+      if (one) one.volume = value;
+      else if (message.guest) return;
+      else page.volume = value;
+      for (const guest of page.guests.values()) loud(guest);
+      return;
+    }
+    case 'hush':
+      for (const guest of page.guests.values()) {
+        if (!guest.removed && (message.guest === null || guest.identity === message.guest)) void tellGuest(guest.identity, { t: 'mute' });
+      }
       return;
     case 'fit':
       return setFit(message.fit);
@@ -339,6 +352,7 @@ function addGuest(participant: RemoteParticipant): Guest {
     ackTimer: null,
     queue: Promise.resolve(),
     removed: page.removed.has(participant.identity),
+    volume: 1,
     wrote: [],
     reacted: [],
   };
@@ -383,9 +397,10 @@ function onTrack(track: RemoteTrack, pub: RemoteTrackPublication, participant: R
     track.attach(guest.video);
   } else if (track.kind === Track.Kind.Audio) {
     const audio = track.attach();
-    audio.volume = page.volume;
     audio.hidden = true;
     document.body.append(audio);
+    guest.audio = audio;
+    loud(guest);
     guest.audioTrack = track.mediaStreamTrack;
     if (guest.copy.running) void guest.copy.restart(guest.audioTrack);
   }
@@ -395,6 +410,38 @@ function onTrack(track: RemoteTrack, pub: RemoteTrackPublication, participant: R
   layout();
   report();
 }
+
+function loud(guest: Guest): void {
+  if (guest.audio) guest.audio.volume = page.volume * guest.volume;
+}
+
+/** Each guest's level, as it comes in: before the host's own volume for them. From the sound's statistics, as browsers leave the quicker reading empty. */
+async function level(guest: Guest): Promise<number> {
+  const mic = guest.participant.getTrackPublication(Track.Source.Microphone);
+  const receiver = (mic?.track as RemoteTrack | undefined)?.receiver;
+  if (!receiver || mic?.isMuted) return 0;
+  let loudest = 0;
+  (await receiver.getStats()).forEach((one) => {
+    if (one.type === 'inbound-rtp') loudest = Math.max(loudest, Number(one.audioLevel) || 0);
+  });
+  return Math.round(Math.min(loudest, 1) * 1000) / 1000;
+}
+
+let wasHeard = false;
+async function levels(): Promise<void> {
+  const here = [...page.guests.values()].filter((g) => !g.removed);
+  const all = Object.fromEntries(await Promise.all(here.map(async (g) => [g.identity, await level(g).catch(() => 0)] as const)));
+  // Silence is said once.
+  const heard = Object.values(all).some((v) => v > 0);
+  if (heard || wasHeard) toApp({ type: 'levels', levels: all });
+  wasHeard = heard;
+}
+void (async () => {
+  for (;;) {
+    await levels();
+    await new Promise((done) => setTimeout(done, 150));
+  }
+})();
 
 function guestName(guest: Guest): string {
   return guest.participant.name || guest.hello?.name || 'Guest';
