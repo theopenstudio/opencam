@@ -1,5 +1,6 @@
 import AppKit
 import Assist
+import Capture
 import Combine
 import Interop
 import Network
@@ -164,6 +165,7 @@ struct WindowStatus: View {
         if model.mics.isEmpty { return "No microphone connected" }
         if model.noSound { return "Microphone unavailable: \(model.micName ?? "No sound")" }
         var lines = ["Microphone connected: \(model.micName ?? model.mics.map(\.name).joined(separator: ", "))"]
+        if let advice = model.micAdvice { lines.append(advice.text) } else if model.micLikeCamera { lines.append("This is the camera's own mic") }
         if model.muted { lines.append("Muted") }
         let others = model.mics.filter { $0.id != model.micID }.map(\.name)
         if !others.isEmpty, model.micName != nil { lines.append("Also available: \(others.joined(separator: ", "))") }
@@ -172,7 +174,7 @@ struct WindowStatus: View {
 
     @ViewBuilder private var microphoneStatus: some View {
         let icon = !model.muted && (micConnected || !model.prepared) ? "mic" : "mic.slash"
-        let tint = model.muted ? Kit.amber : micConnected ? Kit.green : model.prepared ? Kit.amber : Kit.quiet
+        let tint = model.muted || model.micAdvice != nil ? Kit.amber : micConnected ? Kit.green : model.prepared ? Kit.amber : Kit.quiet
         if model.micAllowed {
             Menu {
                 if !model.mics.isEmpty { MicrophonePicker(model: model); Divider() }

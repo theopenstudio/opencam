@@ -204,7 +204,7 @@ struct MainView: View {
             let small = fit < 0.8, layout = small ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
             layout {
                 VideoPanel(clock: model.clock, lowDisk: model.lowDisk).apart()
-                AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted).apart()
+                AudioPanel(meter: model.meter, mic: model.micName, muted: model.muted, ofCamera: model.micLikeCamera).apart()
             }
             .frame(height: small ? 110 : 78)
         }
@@ -386,6 +386,15 @@ private struct Notices: View {
             }
             if model.prepared, model.micAllowed, model.mics.isEmpty {
                 notice("No mic found. Plug one in, then pick it at the top.", .careful) { EmptyView() }
+            }
+            // Only where the camera shows: that is where a take starts.
+            if let advice = model.micAdvice {
+                notice(advice.text, .careful, visible: !model.cameraUnseen, onDismiss: { if advice.offer != nil { model.keepMic() } }) {
+                    if let better = advice.offer {
+                        Button("Use \(better.name)") { model.selectMic(better.id) }.focusable(false).disabled(model.state != .idle)
+                            .howTo("Which mic records", "Records your voice with \(better.name) from now on.")
+                    }
+                }
             }
             if model.lowDisk {
                 notice("Less than 10 GB free. Recording stops at 2 GB.", .careful) { EmptyView() }

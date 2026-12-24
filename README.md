@@ -44,7 +44,7 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 - **Full screen.** Press `F` and your picture fills the display, also while you record. Move the mouse for the buttons.
 - **Two cameras.** Record both at once and choose later which one shows.
 - **Dismiss notifications.** Click the x on any notification banner. The 4K reminder stays dismissed for the current camera and picture size.
-- **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit.
+- **Your camera's full picture.** It records at the camera's own size, with your mic in its own file, so nothing is lost before the edit. A separate mic comes before a camera's own mic, and a message tells you if the mic you chose isn't the one recording.
 
 ### Cut it without hunting for mistakes
 

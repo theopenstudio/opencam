@@ -146,6 +146,10 @@ final class AppModel: ObservableObject {
     @Published var reminded = false
     let updater = Updater()
     @Published private(set) var micID: String?
+    /// Something to say about the mic that records: the one chosen is away, or a better one is connected.
+    @Published private(set) var micAdvice: MicAdvice?
+    /// The mic in use is a camera's own, under the camera's name.
+    @Published private(set) var micLikeCamera = false
     @Published private(set) var formats: [FormatInfo] = []
     @Published private(set) var format: FormatInfo?
     @Published private(set) var prepared = false
@@ -738,6 +742,10 @@ final class AppModel: ObservableObject {
         if secondID != second || !engine.isOn || !cameras.contains(where: { $0.id == second }) { secondPicture = nil }
         secondID = second
         micID = engine.selectedAudioID
+        let advice = (engine as? CaptureEngine)?.micAdvice
+        if micAdvice != advice { micAdvice = advice }
+        let like = (engine as? CaptureEngine)?.micLikeCamera ?? false
+        if micLikeCamera != like { micLikeCamera = like }
         formats = engine.formats
         if format != engine.activeFormat { lastFrame = Date() }
         format = engine.activeFormat
@@ -821,6 +829,8 @@ final class AppModel: ObservableObject {
     /// "" is none.
     func selectReference(_ id: String) { engine.setOwnCard(true, camera: id); turnOn() }
     func selectMic(_ id: String) { engine.selectAudio(id) }
+    /// The notice about a better mic was closed: the mic in use stays, and nothing more is said about it.
+    func keepMic() { (engine as? CaptureEngine)?.keepMic() }
     func selectFormat(_ id: String?) { engine.selectFormat(id) }
 
     /// nil means Auto.

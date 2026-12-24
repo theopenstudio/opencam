@@ -4,11 +4,17 @@ import Foundation
 /// Command-line checks: `Recorder --selftest synthetic <dir>` (no camera needed), add `hold` to record until killed
 /// and `--selftest recover <dir>` to finish what that left, as the app does when it opens,
 /// or `Recorder --selftest live <dir>` (real camera and mic: record 20, pause 5, record 20 with a 5 s mute).
+/// `Recorder --selftest mics` lists the mics, what each is, and the one OpenCam would record with. It opens none.
 package enum SelfTest {
     package static func run(_ args: [String]) -> Never {
         let i = args.firstIndex(of: "--selftest")!
         let rest = Array(args[(i + 1)...])
         let mode = rest.first ?? "synthetic"
+        if mode == "mics" {
+            // The app's own choices, which a command line doesn't read by itself.
+            say(CaptureEngine.micReport(Bundle.main.bundleIdentifier == "local.recorder" ? UserDefaults.standard : UserDefaults(suiteName: "local.recorder") ?? .standard))
+            exit(0)
+        }
         let root = URL(fileURLWithPath: rest.count > 1 ? rest[1] : NSTemporaryDirectory())
         if mode == "live" { live(root) }
         if mode == "recover" { recover(root) }
