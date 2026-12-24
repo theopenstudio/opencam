@@ -127,7 +127,7 @@ final class ClearVoiceTests: XCTestCase {
     }
 
     /// Tones with the pitch and steps of a voice, on for 1.2 s and off for 0.4 s, and the same with white noise over all of it.
-    private func voiceInNoise(_ seconds: Int) -> (clean: [Float], noisy: [Float]) {
+    private func voiceInNoise(_ seconds: Int, noise: Float = 0.02) -> (clean: [Float], noisy: [Float]) {
         var seed: UInt32 = 7
         let clean = (0..<48000 * seconds).map { n -> Float in
             let t = Double(n) / 48000, on = n % 76800 < 57600
@@ -137,7 +137,7 @@ final class ClearVoiceTests: XCTestCase {
         }
         let noisy = clean.map { v -> Float in
             seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5
-            return v + Float(Double(seed) / Double(UInt32.max) * 2 - 1) * 0.02
+            return v + Float(Double(seed) / Double(UInt32.max) * 2 - 1) * noise
         }
         return (clean, noisy)
     }
@@ -167,7 +167,8 @@ final class ClearVoiceTests: XCTestCase {
     func testTheRealProgramsPiecesMeet() throws {
         VoiceClear.programForTests = nil
         guard VoiceClear.isHere else { throw XCTSkip("deep-filter isn't in .build/tools. scripts/get-deep-filter.sh gets it.") }
-        let noisy = voiceInNoise(125).noisy, wav = try SoundFixture.wav(noisy, in: dir)
+        // Little noise: in more, the program takes much of these plain tones for noise too, and what is left of them wavers.
+        let noisy = voiceInNoise(125, noise: 0.002).noisy, wav = try SoundFixture.wav(noisy, in: dir)
         XCTAssertEqual(VoiceClear.pieces(noisy.count).count, 2)
         XCTAssertEqual(VoiceClear.pieces(noisy.count, seconds: 1000).count, 1)
         let cut = dir.appendingPathComponent("cut.wav"), whole = dir.appendingPathComponent("whole.wav")
@@ -180,6 +181,51 @@ final class ClearVoiceTests: XCTestCase {
         let join = 60 * 48000, blocks = stride(from: join - 96000, to: join + 96000, by: 4800).filter { $0 % 76800 + 4800 <= 57600 }
         XCTAssertGreaterThan(blocks.count, 20)
         for t in blocks { XCTAssertEqual(level(a[t..<t + 4800]), level(b[t..<t + 4800]), accuracy: 1, "\(Double(t - join) / 48000) s from the join") }
+    }
+
+    /// Silent, on a copy of a real take named by CLEAR_TAKE: what each choice does to it, with a sound made from the recordings in
+    /// CLEAR_LIKE (paths with ":" between them, newest first), and how a take made in pieces compares with one made whole.
+    func testARealTake() throws {
+        VoiceClear.programForTests = nil
+        let env = ProcessInfo.processInfo.environment
+        guard let path = env["CLEAR_TAKE"], VoiceClear.isHere else { throw XCTSkip("set CLEAR_TAKE to a copy of a recording's WAV") }
+        let wav = URL(fileURLWithPath: path), raw = try VoiceClear.mono(wav).samples, rate = 48000.0
+        /// Each 20 ms in dB, without the rumble.
+        func levels(_ x: [Float]) -> [Double] {
+            var cut = VoiceCleaner.Biquad.highPass(80, rate), y = x
+            for i in y.indices { y[i] = cut.run(y[i]) }
+            return stride(from: 0, to: y.count - 959, by: 960).map { t in 10 * log10(y[t..<t + 960].reduce(0.0) { $0 + Double($1 * $1) } / 960 + 1e-12) }
+        }
+        func report(_ name: String, _ x: [Float]) {
+            let l = levels(x).sorted(), tone = VoiceTone.tone(x, rate: rate) ?? [], high = Sound.bands.indices.filter { (5000...10000).contains(Sound.bands[$0]) }
+            // The best match with the recording, on the loudest 2 s.
+            let at = stride(from: 4800, to: raw.count - 100_800, by: 48000).max { a, b in raw[a..<a + 96000].reduce(0) { $0 + $1 * $1 } < raw[b..<b + 96000].reduce(0) { $0 + $1 * $1 } }!
+            let probe = Array(raw[at..<at + 96000])
+            func match(_ shift: Int) -> Float { var sum: Float = 0; for i in 0..<96000 { sum += probe[i] * x[at + shift + i] }; return abs(sum) }
+            let lag = (-960...960).max { match($0) < match($1) }!
+            print(String(format: "CLEAR %@: over pauses %.1f dB, 5-10 kHz %@, %.1f LUFS, true peak %.1f dB, %d samples (%+d), lag %d",
+                         name, l[l.count * 9 / 10] - l[l.count / 10], high.map { tone.isEmpty ? "?" : String(format: "%.1f", tone[$0]) }.joined(separator: " "),
+                         VoiceCleaner.loudness(x, rate) ?? -99, SoundFixture.truePeakDB(x), x.count, x.count - raw.count, lag))
+        }
+        let quick = dir.appendingPathComponent("clear.wav"), whole = dir.appendingPathComponent("whole.wav")
+        var started = Date()
+        try VoiceClear.clear(wav, to: quick)
+        let took = Date().timeIntervalSince(started)
+        started = Date()
+        try VoiceClear.clear(wav, to: whole, pieceSeconds: 100_000)
+        print(String(format: "CLEAR %.0f s of sound took %.1f s in %d pieces, %.1f s whole", Double(raw.count) / rate, took, VoiceClear.pieces(raw.count).count, Date().timeIntervalSince(started)))
+        let a = levels(try VoiceClear.mono(quick).samples), b = levels(try VoiceClear.mono(whole).samples), loud = b.sorted()[b.count / 2]
+        for p in VoiceClear.pieces(raw.count).dropFirst() {
+            let join = p.use.lowerBound / 960, near = (max(0, join - 25)..<min(a.count, join + 100))
+            func worst(_ talking: Bool) -> Double { near.filter { (b[$0] > loud) == talking }.map { abs(a[$0] - b[$0]) }.max() ?? 0 }
+            print(String(format: "CLEAR join at %d s: off by up to %.2f dB talking, %.2f dB quiet", p.use.lowerBound / 48000, worst(true), worst(false)))
+        }
+        let liked = (env["CLEAR_LIKE"] ?? "").split(separator: ":").compactMap { try? Sounds.fromRecording(URL(fileURLWithPath: String($0))) }.prefix(TakeSound.most)
+        print("CLEAR sound made from \(liked.count) takes")
+        report("recording", raw)
+        var choices: [(String, VoiceChoice)] = [("Remove noise", .init(clean: true, sound: nil)), ("Clear voice", .init(clean: true, sound: nil, clear: true))]
+        if let sound = TakeSound.average(Array(liked)) { choices.append(("Clear voice and the sound", .init(clean: true, sound: sound, clear: true))) }
+        for (name, choice) in choices { report(name, try VoiceClear.mono(XCTUnwrap(EditorModel.cleaned(wav, voice: choice, main: wav))).samples) }
     }
 
     // MARK: Names, saving, settings
