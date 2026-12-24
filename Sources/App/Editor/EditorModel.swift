@@ -722,7 +722,7 @@ final class EditorModel: ObservableObject {
                 guard !closed, !(error is CancellationError) else { return }
                 guard generation == voiceGeneration else { return switchVoice() }
                 if error is VoiceClear.Failure {
-                    problem = "Could not make Clear voice, so this take has plain Remove noise: \(error.localizedDescription)"
+                    problem = "Could not make Clear voice, so it is off for this take: \(error.localizedDescription)"
                     timeline.clearVoice = nil
                 } else if choice.sound != nil, !soundPeeking {
                     problem = "Could not make the voice's sound: \(error.localizedDescription)"
