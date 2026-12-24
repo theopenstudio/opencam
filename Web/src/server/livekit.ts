@@ -12,6 +12,8 @@ export interface GuestTokenOptions {
   expires: number;
   /** Seconds since 1970. */
   now: number;
+  /** The link is for one email: until the host lets them in, they only show their camera, and see and hear nothing. */
+  waits?: boolean;
 }
 
 export function guestToken(o: GuestTokenOptions): string {
@@ -25,10 +27,10 @@ export function guestToken(o: GuestTokenOptions): string {
       room: o.room,
       roomJoin: true,
       canPublish: true,
-      canSubscribe: true,
-      canPublishData: true,
+      canSubscribe: !o.waits,
+      canPublishData: !o.waits,
       canUpdateOwnMetadata: true,
-      canPublishSources: ['camera', 'microphone'],
+      canPublishSources: o.waits ? ['camera'] : ['camera', 'microphone'],
     },
   };
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');

@@ -30,15 +30,17 @@ struct StudioPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                KitTabs(tabs: tabs, picked: Binding(get: { tab }, set: pick)).howTo("Side panel")
+                if model.inLobby { Text("Rooms").font(.kit(.title)).accessibilityAddTraits(.isHeader) } else { KitTabs(tabs: tabs, picked: Binding(get: { tab }, set: pick)).howTo("Side panel") }
                 Spacer(minLength: 0)
                 Button { pick(tab == .settings ? .people : .settings) } label: { Image(systemName: "gearshape") }
                     .buttonStyle(.round).overlay { if tab == .settings { Circle().strokeBorder(.white.opacity(0.7)).allowsHitTesting(false) } }.accessibilityAddTraits(tab == .settings ? .isSelected : []).focusable(false).howTo("Studio settings").accessibilityLabel("Studio settings")
-                Button { hidden = true } label: { Image(systemName: "sidebar.right") }
-                    .buttonStyle(.round).focusable(false).howTo("Side panel", "Hides this panel, for a bigger picture. People, above the picture, brings it back.").accessibilityLabel("Hide this panel")
+                if !model.inLobby { Button { hidden = true } label: { Image(systemName: "sidebar.right") }
+                    .buttonStyle(.round).focusable(false).howTo("Side panel", "Hides this panel, for a bigger picture. People, above the picture, brings it back.").accessibilityLabel("Hide this panel") }
             }
             .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
-            if tab == .script {
+            if model.inLobby, tab != .settings {
+                LobbyView(model: model, rooms: model.rooms, call: call)
+            } else if tab == .script {
                 PrompterHeader(model: model)
                 PrompterView(model: prompter, overlay: false)
             } else if tab == .chat {
@@ -48,7 +50,7 @@ struct StudioPanel: View {
             } else if tab == .settings {
                 StudioSettings(model: model)
             } else {
-                PeopleView(model: model, call: model.call, scene: model.scene)
+                PeopleView(model: model, call: model.call, rooms: model.rooms, scene: model.scene)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
@@ -84,22 +86,31 @@ struct StudioPanel: View {
 struct PeoplePill: View {
     @ObservedObject var call: CallModel
     @ObservedObject var chat: ChatModel
+    @ObservedObject var rooms: RoomsModel
     @AppStorage(StudioPanel.hiddenKey) private var hidden = false
     @AppStorage(StudioPanel.tabKey) private var tab = StudioPanel.Tab.people
     /// Off where there is no room for them.
     let words: Bool
 
-    init(call: CallModel, words: Bool = true) { (self.call, chat, self.words) = (call, call.chat, words) }
+    init(call: CallModel, rooms: RoomsModel, words: Bool = true) { (self.call, chat, self.rooms, self.words) = (call, call.chat, rooms, words) }
+
+    /// Somebody is at the door while the panel is hidden.
+    private var knocking: String? { hidden ? rooms.waiting.first.map { $0.name.isEmpty ? "Your guest" : $0.name } : nil }
+    private var said: String {
+        if let knocking { return rooms.waiting.count == 1 ? "\(knocking) is waiting" : "\(rooms.waiting.count) are waiting" }
+        if news { return chat.unread == 1 ? "1 new message" : "\(chat.unread) new messages" }
+        return hidden && call.isOn ? call.short : "People"
+    }
 
     /// Somebody wrote while the panel is hidden.
     private var news: Bool { hidden && call.isOn && chat.unread > 0 }
 
     var body: some View {
         Button {
-            if news, tab != .script { tab = .chat }
+            if knocking != nil { tab = .people } else if news, tab != .script { tab = .chat }
             hidden.toggle()
-        } label: { ShortLabel(name: news ? chat.unread == 1 ? "1 new message" : "\(chat.unread) new messages" : hidden && call.isOn ? call.short : "People", icon: news ? "bubble.left" : call.isOn ? "person.2.wave.2" : "person.2", words: words) }
-            .buttonStyle(.pill(on: !hidden)).focusable(false)
+        } label: { ShortLabel(name: said, icon: knocking != nil ? "hand.raised" : news ? "bubble.left" : call.isOn ? "person.2.wave.2" : "person.2", words: words) }
+            .buttonStyle(.pill(on: !hidden || knocking != nil)).focusable(false)
             .howTo("Side panel", hidden ? "Shows who is in the studio, and your script." : "Hides the Side panel, for a bigger picture.")
     }
 }
@@ -143,6 +154,7 @@ extension CallModel {
 private struct PeopleView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var call: CallModel
+    @ObservedObject var rooms: RoomsModel
     @ObservedObject var scene: SceneModel
     @Environment(\.openSettings) private var openSettings
 
@@ -160,9 +172,12 @@ private struct PeopleView: View {
                         invites(1)
                         invites(2)
                     }
+                    if let now = rooms.now, rooms.form == .invite(now.id) { RoomForm(model: model, rooms: rooms, id: now.id) }
+                    ForEach(rooms.waiting) { KnockCard(rooms: rooms, knock: $0) }
                     if !scene.choices.isEmpty { layouts }
                     you
                     ForEach(call.guests) { guest($0) }
+                    if let now = rooms.now { InviteRows(rooms: rooms, one: now, without: Set(call.guests.map(\.id) + rooms.waiting.map(\.id))) }
                     if scene.recordsSound { callWindow }
                     note
                 }
@@ -177,7 +192,7 @@ private struct PeopleView: View {
 
     private var heading: some View {
         HStack(spacing: 8) {
-            KitLabel("In the studio")
+            KitLabel("In the room")
             CountPill(1 + call.guests.count + (scene.recordsSound ? 1 : 0))
         }
         .fixedSize()
@@ -191,8 +206,8 @@ private struct PeopleView: View {
     private func invites(_ short: Int) -> some View {
         let shares = scene.screenSize == nil
         return HStack(spacing: 6) {
-            Button { call.start() } label: { ShortLabel(name: short == 0 ? "Invite with a link" : "Invite", icon: "link", words: short < 2) }
-                .disabled(call.phase == .ending).howTo("Invite with a link", "Invite with a link. Copies a link to send.")
+            Button { rooms.form = rooms.form == nil ? rooms.here.map { .invite($0) } : nil } label: { ShortLabel(name: "Invite", icon: "envelope", words: short < 2) }
+                .howTo("Invite with a link", "Invite. Makes a link for one person, and opens your mail app.")
             Button { scene.chooseScreen() } label: { ShortLabel(name: shares ? short == 0 ? "Share a call's window" : "Share a window" : short == 0 ? "Change the screen" : "Screen", icon: "macwindow.on.rectangle", words: short < 2) }
                 .howTo("Record a call", shares ? "Share a call's window, or any window or screen." : "Change the screen you share.")
         }
@@ -278,7 +293,7 @@ private struct PeopleView: View {
         .overlay(alignment: .topTrailing) {
             PillMenu(arrow: false) { guestMenu(g) } face: { Image(systemName: "ellipsis") }
                 .buttonStyle(.pill).focusable(false).fixedSize().padding(6)
-                .howTo("End the call").accessibilityLabel("More for \(call.name(of: g.id))")
+                .howTo("Leave a room", "Mute them, or take them out.").accessibilityLabel("More for \(call.name(of: g.id))")
         }
     }
 
@@ -304,31 +319,27 @@ private struct PeopleView: View {
 
     // MARK: The call
 
-    private func ends(words: Bool) -> some View {
-        HStack(spacing: 8) {
-            Button { call.copyLink() } label: { ShortLabel(name: "Copy guest link", icon: "link", words: words) }
-                .disabled(call.phase != .on).howTo("Invite with a link", "Copy guest link. The link for your next guest. Each one is for one person.")
-            Button { model.endCall() } label: { ShortLabel(name: "End call", icon: "phone.down", words: words) }
-                .disabled(call.phase != .on || model.endCallAfter)
-                .howTo("End the call", model.state == .idle ? "End call. Ends it for everyone, once the rest of their recording is here." : "End call. Stops the recording first, then ends the call for everyone.")
-        }
+    private func leave(words: Bool) -> some View {
+        Button { model.leaveRoom() } label: { ShortLabel(name: "Leave room", icon: "rectangle.portrait.and.arrow.right", words: words) }
+            .disabled(model.leaving != nil || model.state == .finishing)
+            .howTo("Leave a room", model.state == .idle ? "Leave room. Back to the lobby. The room and its links stay." : "Leave room. Stops the recording first.")
     }
 
     private var footer: some View {
         HStack(spacing: 8) {
-            if call.isOn {
+            if rooms.here != nil {
                 ViewThatFits(in: .horizontal) {
-                    ends(words: true)
-                    ends(words: false)
+                    leave(words: true)
+                    leave(words: false)
                 }
             }
             Spacer(minLength: 0)
             PillMenu(arrow: false) {
-                if call.isOn {
-                    Button("Email a Guest Link...") { call.mailLink() }.disabled(call.phase != .on)
+                if let now = rooms.now {
                     Button("Mute All Guests") { call.hush() }.disabled(call.phase != .on || !call.guests.contains(where: \.mic))
+                    CopyLinks(rooms: rooms, one: now)
                     Divider()
-                    Button("Leave Now") { call.leave() }
+                    Button("Close Room...") { model.askClose(now) }
                     Divider()
                 }
                 Button("Calls Settings...") {
@@ -338,7 +349,7 @@ private struct PeopleView: View {
                 }
                 Button("How to Invite a Guest...") { model.openHowTo("Invite with a link") }
             } face: { Image(systemName: "ellipsis") }
-                .fixedSize().howTo("Invite with a link", "Leave now, the settings for calls, and how to invite a guest.").accessibilityLabel("More for calls")
+                .fixedSize().howTo("Invite with a link", "Mute everyone, copy a link, close the room, and the settings for calls.").accessibilityLabel("More for calls")
         }
         .buttonStyle(.pill).focusable(false)
         .padding(.horizontal, 14).padding(.vertical, 12)

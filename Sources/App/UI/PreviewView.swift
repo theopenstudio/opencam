@@ -401,9 +401,9 @@ final class PreviewNSView: NSView {
         }
         if case .guest = card, model.call.isOn {
             let call = model.call
-            add("Copy Guest Link", enabled: call.phase == .on) { call.copyLink() }
+            add("Invite...", enabled: call.phase == .on) { [model] in if let id = model.rooms.here { StudioPanel.show(.people, model); model.rooms.form = .invite(id) } }
             if case .guest = card, let id = call.shown { add("Remove \(call.name(of: id))...") { [model] in model.removeGuest(id) } }
-            add("End Call", enabled: call.phase == .on) { [model] in model.endCall() }
+            add("Leave Room", enabled: call.phase == .on && model.leaving == nil) { [model] in model.leaveRoom() }
             menu.addItem(.separator())
         }
         for (i, group) in LayoutChoices.all(scene.scene, has: scene.sources, about: card, scene.frame).enumerated() {

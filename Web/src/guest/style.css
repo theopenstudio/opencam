@@ -16,7 +16,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #0b5f95; }
-body { overflow: hidden; }
+body { overflow: hidden; display: flex; flex-direction: column; }
 [hidden] { display: none !important; }
 
 /* The sky: Dusk, with soft clouds. */
@@ -31,9 +31,9 @@ body { overflow: hidden; }
 .sky i:nth-child(4) { left: -10%; top: 74%; width: 70vw; height: 34vh; background: #c96d5c; }
 .sky i:nth-child(5) { left: 30%; top: 58%; width: 36vw; height: 28vh; background: #7a5f8f; }
 
-main { position: relative; z-index: 1; height: 100%; }
+main { position: relative; z-index: 1; flex: 1; min-height: 0; }
 .screen { position: absolute; inset: 0; }
-.screen.center { display: grid; place-items: center; padding: 24px 16px 56px; overflow-y: auto; }
+.screen.center { display: grid; place-items: center; padding: 24px 16px 16px; overflow-y: auto; }
 
 .glass {
   background: rgba(20, 40, 60, 0.28);
@@ -78,7 +78,15 @@ h1 { margin: 0; font-size: 26px; font-weight: 300; letter-spacing: -0.02em; }
 .field select { padding-right: 30px; background-image: linear-gradient(45deg, transparent 50%, #fff 50%), linear-gradient(135deg, #fff 50%, transparent 50%); background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%; background-size: 5px 5px; background-repeat: no-repeat; text-overflow: ellipsis; }
 .field select option { color: #000; }
 .field input:focus, .field select:focus { border-color: rgba(255, 255, 255, 0.6); }
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.who, #waiting { display: grid; gap: 14px; }
+@media (min-width: 560px) {
+  .who { grid-template-columns: 1fr 1fr; }
+  .who .field:has(+ [hidden]), .who .pill { grid-column: 1 / -1; }
+}
+.wait { margin: 0; display: flex; gap: 10px; align-items: center; justify-content: center; font-size: 15px; }
+.wait i { width: 9px; height: 9px; border-radius: 50%; background: #ffc46b; animation: wait 1.6s ease-in-out infinite; }
+@keyframes wait { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .wait i { animation: none; } }
 
 .meter { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .meter div { height: 100%; width: 0; background: #7ee0a0; border-radius: 2px; transition: width 80ms linear; }
@@ -213,7 +221,7 @@ h2 { margin: 0; font-size: 17px; font-weight: 500; }
 .round[aria-expanded="true"] { background: var(--on); }
 :is(button, input, select):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-.made { position: fixed; left: 0; right: 0; bottom: 12px; text-align: center; z-index: 1; font-size: 11.5px; }
+.made { padding: 6px 0 12px; text-align: center; position: relative; z-index: 1; font-size: 11.5px; }
 .made a { color: rgba(255, 255, 255, 0.7); text-decoration: none; }
 .made a:hover { color: #fff; }
 body.in-call .made { display: none; }

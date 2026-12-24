@@ -41,12 +41,15 @@ import {
   REACTIONS,
   type ChatTo,
   type HelloReply,
+  PROOF,
+  roomClosed,
   type HostNote,
   type Invite,
   type InviteProblem,
   type RecordOrder,
   type StopOrder,
 } from '../core/protocol.ts';
+import { cleanEmail, emailCheck, emailProof } from '../core/email.ts';
 import { PieceRecorder, pickMime, videoBitrate } from '../core/recorder.ts';
 import { openStore, type Store, type Stored } from '../core/store.ts';
 import { Uploader, type Progress } from '../core/uploader.ts';
@@ -120,6 +123,14 @@ const page = {
   },
   /** The host ended the call. */
   ended: false,
+  /** The room was closed for good, and not only left. */
+  closed: false,
+  /** In the room, and not let in yet: the host sees them, and they see and hear nothing. */
+  waiting: false,
+  /** Was let in once. */
+  inside: false,
+  /** What they show OpenCam: the email they typed is the one the link is for. */
+  proof: '',
   /** The host is gone, and didn't come back in time. */
   gone: false,
   /** The host took this guest out. */
@@ -151,6 +162,8 @@ Object.defineProperty(window, '__guest', {
         gone: page.gone,
         removed: page.removed,
         left: page.left,
+        waiting: page.waiting,
+        closed: page.closed,
         mime: page.mime,
       };
     },
@@ -173,7 +186,7 @@ const problems: Record<InviteProblem, [string, string]> = {
 async function readInvite(): Promise<Invite | { problem: InviteProblem }> {
   const code = shortCode(location.pathname);
   if (!code) return parseInvite(location.hash);
-  let reply: { url?: unknown; token?: unknown; host?: unknown; problem?: unknown };
+  let reply: { url?: unknown; token?: unknown; host?: unknown; check?: unknown; problem?: unknown };
   try {
     const response = await fetch(`/api/join?c=${encodeURIComponent(code)}`, { cache: 'no-store', credentials: 'omit' });
     reply = await response.json();
@@ -181,7 +194,7 @@ async function readInvite(): Promise<Invite | { problem: InviteProblem }> {
     return { problem: 'offline' };
   }
   if (typeof reply?.url === 'string' && typeof reply.token === 'string') {
-    return parseInvite('#' + inviteFragment({ url: reply.url, token: reply.token, host: typeof reply.host === 'string' ? reply.host : '' }));
+    return parseInvite('#' + inviteFragment({ url: reply.url, token: reply.token, host: typeof reply.host === 'string' ? reply.host : '', check: typeof reply.check === 'string' ? reply.check : undefined }));
   }
   return { problem: reply?.problem === 'expired' ? 'expired' : reply?.problem === 'setup' ? 'setup' : 'token' };
 }
@@ -216,6 +229,11 @@ async function start(): Promise<void> {
     ? `${page.host} records this call with OpenCam. Your camera and mic are recorded on this device at full quality and sent to ${invite.host || 'the host'} while you talk.`
     : `${page.host} records this call with OpenCam. This browser can join, but it can't make the full quality copy of you. Chrome or Safari can.`;
   $<HTMLInputElement>('name').value = remember('oc.name') ?? '';
+  $('email-field').hidden = !invite.check;
+  if (invite.check) {
+    $<HTMLInputElement>('email').value = remember('oc.email') ?? '';
+    $('join').textContent = 'Ask to join';
+  }
   $<HTMLInputElement>('headphones').checked = remember('oc.headphones') === '1';
   lobbyNote();
 
@@ -367,7 +385,7 @@ async function change(kind: 'camera' | 'mic'): Promise<void> {
     const source = kind === 'camera' ? Track.Source.Camera : Track.Source.Microphone;
     const room = page.room, sent = room?.localParticipant.getTrackPublication(source)?.track as LocalTrack | undefined;
     if (sent) await sent.replaceTrack(track, true);
-    else if (room) {
+    else if (room && !(page.waiting && kind === 'mic')) {
       await room.localParticipant.publishTrack(track, { source, name: kind });
       if (page.off[kind]) await setMuted(source, true);
     }
@@ -390,7 +408,9 @@ async function change(kind: 'camera' | 'mic'): Promise<void> {
   }
 }
 
-function problem(text: string): void {
+/** `retry`: opening the camera and mic again may help. Otherwise the page's own button is the way on. */
+function problem(text: string, retry = true): void {
+  $('retry').hidden = !retry;
   $('lobby-problem-text').textContent = text;
   $('lobby-problem').hidden = false;
 }
@@ -534,10 +554,13 @@ function wireDevices(): void {
     $('lobby-problem').hidden = true;
     void listDevices();
   };
-  $<HTMLInputElement>('name').onkeydown = (e) => {
-    if (e.key === 'Enter' && !$<HTMLButtonElement>('join').disabled) void join();
-  };
+  for (const id of ['name', 'email']) {
+    $<HTMLInputElement>(id).onkeydown = (e) => {
+      if (e.key === 'Enter' && !$<HTMLButtonElement>('join').disabled) void join();
+    };
+  }
   $('join').onclick = () => void join();
+  $('wait-stop').onclick = () => void leave();
 }
 
 // ---------------------------------------------------------------- Joining
@@ -548,8 +571,29 @@ function guestName(): string {
   return name || 'Guest';
 }
 
+/** The link is for one email. true: it's the one they typed. */
+async function emailFits(invite: Invite): Promise<boolean> {
+  if (!invite.check) return true;
+  const email = cleanEmail($<HTMLInputElement>('email').value);
+  if (!email) {
+    problem('Type the email your invite was sent to.', false);
+    $('email').focus();
+    return false;
+  }
+  if (await emailCheck(email, page.identity) !== invite.check) {
+    problem(`This link is for someone else. Use the email your invite was sent to, or ask ${page.invite?.host || 'the host'} for a link of your own.`, false);
+    $('email').focus();
+    return false;
+  }
+  remember('oc.email', email);
+  page.proof = await emailProof(email, page.identity);
+  return true;
+}
+
 async function join(): Promise<void> {
   const invite = page.invite!;
+  if (!await emailFits(invite)) return;
+  $('lobby-problem').hidden = true;
   $<HTMLButtonElement>('join').disabled = true;
   $('join').textContent = 'Joining';
   stopMeter();
@@ -562,22 +606,66 @@ async function join(): Promise<void> {
     await room.connect(invite.url, invite.token);
   } catch (error) {
     page.room = null;
-    $('join').textContent = 'Join call';
+    $('join').textContent = invite.check ? 'Ask to join' : 'Join call';
     $<HTMLButtonElement>('join').disabled = false;
-    problem(connectProblem(error));
+    problem(connectProblem(error), false);
     startMeter();
     show('lobby');
     return;
   }
   page.joined = true;
   await useSpeaker(room);
+  await arrive(room);
+  if (page.waiting) showWaiting();
+  void keepAwake();
+}
+
+/** Connected: says who they are, and sends what they may. Whoever waits shows only their camera, and only to the host. */
+async function arrive(room: Room): Promise<void> {
+  page.waiting = room.localParticipant.permissions?.canSubscribe === false;
+  if (page.waiting) room.localParticipant.setTrackSubscriptionPermissions(false, [{ participantIdentity: HOST_IDENTITY, allowAll: true }]);
+  await room.localParticipant.setName(guestName()).catch(() => undefined);
+  if (page.proof) await room.localParticipant.setAttributes({ [PROOF]: page.proof }).catch(() => undefined);
   await publish(room);
-  const name = guestName();
-  await room.localParticipant.setName(name).catch(() => undefined);
-  enterCall();
+  if (page.room !== room) return;
+  if (roomClosed(room.metadata)) return void callEnded(false);
+  // Let in while the camera was on its way.
+  if (page.waiting && room.localParticipant.permissions?.canSubscribe) return letIn(room);
+  if (!page.waiting) here(room);
+}
+
+/** In the call, for the first time or again. */
+function here(room: Room): void {
+  if (!page.inside) {
+    page.inside = true;
+    stopMeter();
+    enterCall();
+  }
   if (room.remoteParticipants.has(HOST_IDENTITY)) void hostArrived();
   else hostAway(false);
-  void keepAwake();
+}
+
+let letting = false;
+async function letIn(room: Room): Promise<void> {
+  if (!page.waiting || letting || page.room !== room) return;
+  letting = true;
+  page.waiting = false;
+  room.localParticipant.setTrackSubscriptionPermissions(true);
+  await publish(room);
+  letting = false;
+  if (page.room !== room || over()) return;
+  banner(null);
+  here(room);
+}
+
+/** The same camera and mic controls stay, with word on who they wait for. */
+function showWaiting(): void {
+  if (page.inside) return banner(`Waiting for ${page.invite?.host || 'the host'} to let you in again.`);
+  $('lobby-title').textContent = `Waiting for ${page.invite?.host || 'the host'} to let you in`;
+  $('lobby-lead').textContent = `You can't see or hear the room yet. Only ${page.invite?.host || 'the host'} can see you. Keep this page open.`;
+  $('who').hidden = true;
+  $('waiting').hidden = false;
+  startMeter();
 }
 
 function connectProblem(error: unknown): string {
@@ -636,7 +724,7 @@ function makeRoom(): Room {
     }
     log('from host', note);
     if (note.t === 'ack' && Array.isArray(note.keys)) void page.uploader?.ack(note.keys.filter((k) => typeof k === 'string'));
-    if (note.t === 'end') void callEnded();
+    if (note.t === 'end') void callEnded(note.open === true);
     if (note.t === 'removed') void takenOut();
     if (note.t === 'chat') heard(note);
     if (note.t === 'react') rise(note.emoji);
@@ -645,11 +733,18 @@ function makeRoom(): Room {
       banner(`${page.host} turned your mic off.`, { label: 'Turn it on', run: () => { banner(null); if (page.off.mic) document.querySelector<HTMLButtonElement>('[data-switch="mic"]')?.click(); } });
     }
   });
+  room.on(RoomEvent.ParticipantPermissionsChanged, (_before, p) => {
+    if (p === room.localParticipant && room.localParticipant.permissions?.canSubscribe) void letIn(room);
+  });
+  room.on(RoomEvent.RoomMetadataChanged, (metadata) => {
+    if (page.waiting && roomClosed(metadata)) void callEnded(false);
+    else if (roomClosed(metadata)) page.closed = true;
+  });
   room.on(RoomEvent.ParticipantConnected, (p) => {
-    if (p.identity === HOST_IDENTITY) void hostArrived();
+    if (p.identity === HOST_IDENTITY && !page.waiting) void hostArrived();
   });
   room.on(RoomEvent.ParticipantDisconnected, (p) => {
-    if (p.identity === HOST_IDENTITY) hostAway(true);
+    if (p.identity === HOST_IDENTITY && !page.waiting) hostAway(true);
   });
   room.on(RoomEvent.TrackSubscribed, onTrack);
   room.on(RoomEvent.TrackUnsubscribed, (track) => {
@@ -665,19 +760,20 @@ function makeRoom(): Room {
   room.on(RoomEvent.Reconnecting, () => banner('Connection lost. Trying again.'));
   room.on(RoomEvent.Reconnected, () => {
     banner(null);
-    if (room.remoteParticipants.has(HOST_IDENTITY)) void hostArrived();
+    if (!page.waiting && room.remoteParticipants.has(HOST_IDENTITY)) void hostArrived();
   });
   room.on(RoomEvent.Disconnected, (reason) => void onDisconnected(room, reason));
   return room;
 }
 
 async function publish(room: Room): Promise<void> {
+  const sent = (source: Track.Source) => !!room.localParticipant.getTrackPublication(source);
   // The camera goes out as it is. LiveKit sends smaller copies to whoever needs them; the full
   // size stays for the recording here.
-  if (page.camera) {
+  if (page.camera && !sent(Track.Source.Camera)) {
     await room.localParticipant.publishTrack(page.camera, { source: Track.Source.Camera, name: 'camera' }).catch(() => undefined);
   }
-  if (page.mic) {
+  if (page.mic && !page.waiting && !sent(Track.Source.Microphone)) {
     await room.localParticipant.publishTrack(page.mic, { source: Track.Source.Microphone, name: 'mic' }).catch(() => undefined);
   }
   // What was off before a dropped connection stays off.
@@ -737,7 +833,7 @@ async function hostArrived(): Promise<void> {
       $('chat-toggle').hidden = reply.chat !== true;
       $('react-toggle').hidden = reply.react !== true;
       if (reply.removed) await takenOut();
-      else if (reply.ended) await callEnded();
+      else if (reply.ended) await callEnded(true);
       else if (page.gone) hostIsBack();
       else if (reply.recording && !page.left) await startRecording(reply.recording);
       return;
@@ -801,17 +897,25 @@ async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<vo
     tell('This call is open somewhere else', 'This link was opened in another tab or on another device. Use that one.');
     return;
   }
+  if (page.waiting && reason === DisconnectReason.PARTICIPANT_REMOVED) {
+    page.removed = true;
+    await hangUp();
+    tell(`${page.host} didn't let you in`, '', { label: 'Ask again', run: () => location.reload() });
+    return;
+  }
+  // The host left while they waited: the room is there again as soon as they are.
+  if (page.waiting && reason === DisconnectReason.ROOM_DELETED && !roomClosed(room.metadata)) return rejoin();
   if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
     await takenOut();
     return;
   }
   if (reason === DisconnectReason.ROOM_DELETED) {
-    await callEnded();
+    await callEnded(!page.closed && !!page.invite?.check);
     return;
   }
   if (over()) return void updateSending();
   // Gone for another reason, most often the network. The recording goes on here; join again.
-  banner('Connection lost. Joining again.');
+  if (page.inside) banner('Connection lost. Joining again.');
   await rejoin();
 }
 
@@ -823,11 +927,10 @@ async function rejoin(): Promise<void> {
     page.room = room;
     try {
       await room.connect(page.invite!.url, page.invite!.token);
-      await publish(room);
-      await room.localParticipant.setName(guestName()).catch(() => undefined);
       banner(null);
-      if (room.remoteParticipants.has(HOST_IDENTITY)) void hostArrived();
-      else hostAway(true);
+      await arrive(room);
+      if (page.waiting) showWaiting();
+      else if (!room.remoteParticipants.has(HOST_IDENTITY)) hostAway(true);
       return;
     } catch {
       page.room = null;
@@ -1333,12 +1436,16 @@ async function leave(): Promise<void> {
   if (page.progress.chunks === 0) await finish();
 }
 
-async function callEnded(): Promise<void> {
+/** `open`: the host left, and this link works again next time. */
+async function callEnded(open: boolean): Promise<void> {
   if (page.ended || page.removed) return;
   page.ended = true;
   await hangUp();
   page.uploader!.rate.unlimited = true;
-  tell('The call has ended', '');
+  const link = !!page.invite?.check;
+  if (link && open) tell(`${page.host} left the room`, 'Your link still works. You can wait for them here.', { label: 'Wait in the room', run: () => location.reload() });
+  else if (link) tell('This room is closed', `Ask ${page.invite?.host || 'the host'} for a new link to talk again.`);
+  else tell('The call has ended', '');
   if (page.progress.chunks === 0) await finish();
 }
 

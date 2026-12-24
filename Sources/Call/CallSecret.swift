@@ -13,11 +13,23 @@ package enum CallSecret {
         return String(data: data, encoding: .utf8)
     }
 
+    nonisolated(unsafe) private static var kept: String?
+    private static let lock = NSLock()
+
+    /// The same, asked of the Keychain once: macOS can ask for a password each time.
+    package static func held() -> String? {
+        lock.withLock {
+            if kept == nil { kept = read() }
+            return kept
+        }
+    }
+
     /// Whether there is one, without asking to see it.
     package static var there: Bool { SecItemCopyMatching(what as CFDictionary, nil) == errSecSuccess }
 
     /// Keeps `secret`, or with only spaces takes it out. One already there is changed in place, so a save that fails never loses it.
     @discardableResult package static func save(_ secret: String) -> Bool {
+        lock.withLock { kept = nil }
         let clean = secret.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else {
             SecItemDelete(what as CFDictionary)

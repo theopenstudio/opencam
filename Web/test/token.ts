@@ -13,6 +13,10 @@ export interface TokenOptions {
   /** Guests set their own name. */
   canUpdateOwnMetadata?: boolean;
   canPublishSources?: string[];
+  /** Has to be let in, as with a link for one email. */
+  waits?: boolean;
+  /** Runs the room, as OpenCam does from the Mac. */
+  admin?: boolean;
 }
 
 export function token(o: TokenOptions): string {
@@ -28,9 +32,11 @@ export function token(o: TokenOptions): string {
       room: o.room,
       roomJoin: true,
       canPublish: true,
-      canSubscribe: true,
-      canPublishData: true,
+      canSubscribe: !o.waits,
+      canPublishData: !o.waits,
       ...(o.canUpdateOwnMetadata ? { canUpdateOwnMetadata: true } : {}),
+      ...(o.waits ? { canPublishSources: ['camera'] } : {}),
+      ...(o.admin ? { roomAdmin: true, roomCreate: true, roomList: true } : {}),
       ...(o.canPublishSources ? { canPublishSources: o.canPublishSources } : {}),
     },
   };

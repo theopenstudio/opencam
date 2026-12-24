@@ -56,11 +56,21 @@
           </div>
         </div>
       </div>
-      <label class="field">
-        <span>Your name</span>
-        <input id="name" maxlength="40" autocomplete="name" placeholder="Your name" spellcheck="false">
-      </label>
-      <button id="join" class="pill main wide" type="button" disabled>Join call</button>
+      <div id="who" class="who">
+        <label class="field">
+          <span>Your name</span>
+          <input id="name" maxlength="40" autocomplete="name" placeholder="Your name" spellcheck="false">
+        </label>
+        <label class="field" id="email-field" hidden>
+          <span>Your email</span>
+          <input id="email" type="email" maxlength="254" autocomplete="email" placeholder="The one your invite was sent to" spellcheck="false">
+        </label>
+        <button id="join" class="pill main wide" type="button" disabled>Join call</button>
+      </div>
+      <div id="waiting" hidden>
+        <p class="wait" role="status"><i></i>Asked to join</p>
+        <button id="wait-stop" class="pill wide" type="button">Stop waiting</button>
+      </div>
       <p id="lobby-note" class="note"></p>
     </div>
   </section>
@@ -157,7 +167,7 @@
   </section>
 </main>
 
-<footer class="made"><a href="https://github.com/theopencam/opencam" target="_blank" rel="noopener noreferrer">Made with OpenCam</a></footer>
+<footer class="made"><a href="https://github.com/theopenstudio/opencam" target="_blank" rel="noopener noreferrer">Made with OpenCam</a></footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>

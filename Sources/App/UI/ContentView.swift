@@ -67,7 +67,7 @@ struct MainView: View {
     private var scriptBeside: Bool { prompter.layout == .side && (filled ? prompter.script != nil || prompter.draft != nil : model.fullRecorder || prompter.script != nil) }
 
     /// The Studio's panel is beside the picture, and as wide as it was dragged.
-    private var panelBeside: Bool { model.over == nil && model.inPodcast && !panelHidden }
+    private var panelBeside: Bool { model.over == nil && model.inPodcast && (!panelHidden || model.inLobby) }
     private var panelPicked: Double? { panelBeside && panelWidth > 0 ? panelWidth : nil }
 
     /// The picture is never under the bars. When they go, it is as big as the display, but not while recording: there it stays still.
@@ -190,7 +190,7 @@ struct MainView: View {
                 }
             } else if model.inPodcast { StudioBottom(model: model, prompter: prompter, gap: Kit.gap * max(fit, 0.7)).stage(.lane) } else { panels.stage(.lane) }
             if edit == nil, model.inPodcast {
-                if !panelHidden {
+                if !panelHidden || model.inLobby {
                     StudioPanel(model: model, prompter: prompter)
                         .modifier(ColumnGrip(StudioPanel.widthKey, edge: .leading, gap: filled ? StageLayout.Kind.over.edge : Kit.gap * max(fit, 0.7), help: "Side panel"))
                         .stage(.side)
@@ -266,6 +266,8 @@ private struct RecordBar: View {
         HStack(spacing: 8) {
             if let over = model.over {
                 Text(over.take.title).font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
+            } else if model.inLobby {
+                Text("Lobby").font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
             } else if model.state == .idle && !model.warming {
                 TextField(model.suggestedTakeTitle, text: $model.nextTakeTitle)
                     .textFieldStyle(.plain).font(.kit(.body)).fontWeight(.semibold)
@@ -278,10 +280,13 @@ private struct RecordBar: View {
                 Label(over.take.project ?? TakeLibrary.unsorted, systemImage: "folder")
                     .font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1)
                     .help("This part is saved in the same project as the take.")
+            } else if model.inPodcast {
+                // A room's takes go in the room's project.
+                RoomPill(model: model, rooms: model.rooms, words: words)
+                if !model.inLobby { PeoplePill(call: model.call, rooms: model.rooms, words: words) }
             } else {
                 ProjectPill(model: model, library: library, words: words)
             }
-            if model.over == nil, model.inPodcast { PeoplePill(call: model.call, words: words) }
             TopTime(state: model.state, clock: model.clock, base: model.before)
         }
     }
@@ -545,8 +550,12 @@ struct ControlBar: View {
         .glass()
     }
 
+    @ViewBuilder private var studio: some View {
+        if model.inLobby { LobbyBar(model: model, rooms: model.rooms) } else { inRoom }
+    }
+
     /// The Studio's: only what is pressed in the middle of a talk, centered. The rest has its keys, and is in More.
-    private var studio: some View {
+    private var inRoom: some View {
         HStack(spacing: 8 * fit) {
             Group {
                 transport
@@ -707,6 +716,7 @@ struct ControlFace: View {
     @Environment(\.fit) private var fit
     @Environment(\.stackedControls) private var stacked
     @Environment(\.tallControls) private var tall
+    @Environment(\.keylessControls) private var keyless
     @Environment(\.isEnabled) private var enabled
     @State private var over = false
 
@@ -732,7 +742,7 @@ struct ControlFace: View {
                     }
                 }
             }
-            if key.isEmpty { KeyCap("M").hidden() } else { KeyCap(key) }
+            if !key.isEmpty { KeyCap(key) } else if !keyless { KeyCap("M").hidden() }
         }
         .foregroundStyle(textColor)
         .padding(.horizontal, 3)

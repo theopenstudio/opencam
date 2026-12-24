@@ -29,9 +29,9 @@ package enum FromApp: Equatable {
     case react(emoji: String, but: String?)
     /// Takes one guest out. What they recorded keeps coming.
     case remove(guest: String)
-    /// The call is over: guests send what they still have, then leave.
-    case end
-    case leave
+    /// The call is over: guests send what they still have, then leave. `open`: the room stays, and their links work again next time.
+    case end(open: Bool)
+    case leave(open: Bool)
 
     package struct Camera: Equatable {
         package var label: String?, width: Int?, height: Int?, fps: Double?
@@ -100,8 +100,8 @@ package enum FromApp: Equatable {
             if let but { out["but"] = but }
             return out
         case let .remove(guest): return ["type": "remove", "guest": guest]
-        case .end: return ["type": "end"]
-        case .leave: return ["type": "leave"]
+        case let .end(open): return ["type": "end", "open": open]
+        case let .leave(open): return ["type": "leave", "open": open]
         }
     }
 }
@@ -125,6 +125,8 @@ package enum ToApp: Equatable {
     case levels([String: Double])
     /// A guest sent a reaction.
     case react(guest: String, emoji: String)
+    /// How somebody who waits looks now: a small JPEG.
+    case knock(guest: String, picture: Data)
     case error(code: String, message: String, guest: String?)
     case log(String)
 
@@ -147,16 +149,33 @@ package struct CallState: Equatable {
     package enum Room: String { case idle, connecting, connected, reconnecting, disconnected }
     package var room: Room
     package var guests: [CallGuest]
+    /// Who asks to come in. They see and hear nothing yet.
+    package var waiting: [CallKnock]
     /// Whether the host's own mic and camera go out to the call.
     package var mic: Bool, camera: Bool
     package var why: String?
 
-    package init(room: Room, guests: [CallGuest] = [], mic: Bool = false, camera: Bool = false, why: String? = nil) {
+    package init(room: Room, guests: [CallGuest] = [], waiting: [CallKnock] = [], mic: Bool = false, camera: Bool = false, why: String? = nil) {
         self.room = room
         self.guests = guests
+        self.waiting = waiting
         self.mic = mic
         self.camera = camera
         self.why = why
+    }
+}
+
+/// Somebody who opened their link and asks to come in.
+package struct CallKnock: Equatable, Identifiable {
+    package var id: String
+    package var name: String
+    /// Made from the email they typed (`GuestEmail.proof`). Empty until their page has said it.
+    package var proof: String
+
+    package init(id: String, name: String, proof: String) {
+        self.id = id
+        self.name = name
+        self.proof = proof
     }
 }
 
@@ -228,13 +247,15 @@ private struct Wire: Decodable {
 
     private enum K: String, CodingKey {
         case type, version, room, guests, mic, camera, why, guest, offset, error, take, part, segment, at, mime, width, height
-        case chunks, bytes, sent, key, seq, final, data, code, message, to, text, emoji, levels
+        case chunks, bytes, sent, key, seq, final, data, code, message, to, text, emoji, levels, waiting, picture
     }
 
     private struct GuestWire: Decodable {
         let identity: String, name: String?
         let camera: Bool?, mic: Bool?, canRecord: Bool?, quality: String?
     }
+
+    private struct KnockWire: Decodable { let identity: String, name: String?, proof: String? }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
@@ -258,7 +279,9 @@ private struct Wire: Decodable {
                 return CallGuest(id: g.identity, name: String((g.name ?? "").prefix(80)), camera: g.camera ?? false, mic: g.mic ?? false,
                                  canRecord: g.canRecord ?? false, quality: String((g.quality ?? "unknown").prefix(20)))
             }
-            message = .state(.init(room: room, guests: guests, mic: (try? c.decode(Bool.self, forKey: .mic)) ?? false,
+            let waiting = ((try? c.decode([KnockWire].self, forKey: .waiting)) ?? []).filter { CallNames.isGuest($0.identity) }
+                .map { CallKnock(id: $0.identity, name: String(($0.name ?? "").prefix(80)), proof: String(($0.proof ?? "").prefix(80))) }
+            message = .state(.init(room: room, guests: guests, waiting: waiting, mic: (try? c.decode(Bool.self, forKey: .mic)) ?? false,
                                    camera: (try? c.decode(Bool.self, forKey: .camera)) ?? false, why: text(.why)))
         case "clock":
             guard let guest = guest(), let offset = number(.offset), let error = number(.error), error >= 0 else { message = nil; return }
@@ -297,6 +320,9 @@ private struct Wire: Decodable {
         case "react":
             guard let guest = guest(), let emoji = text(.emoji, most: 8) else { message = nil; return }
             message = .react(guest: guest, emoji: emoji)
+        case "knock":
+            guard let guest = guest(), let base64 = try? c.decode(String.self, forKey: .picture), base64.utf8.count < 400_000, let picture = Data(base64Encoded: base64) else { message = nil; return }
+            message = .knock(guest: guest, picture: picture)
         case "error":
             message = .error(code: text(.code, most: 40) ?? "", message: text(.message) ?? "", guest: guest())
         case "log":

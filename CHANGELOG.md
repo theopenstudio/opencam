@@ -11,17 +11,20 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - A new room, Studio, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).
 - In it, you, your guest, a second camera and your screen can share the picture. The layouts are the ones Record has, as the same small pictures, for whoever is there. It can change at any time, also while recording.
+- The Studio opens in a lobby, where only you see your camera. In it are your rooms. A room keeps the same links, its guests, its chat and everything recorded in it, in a project of its own, until you close it. Five can be open at once, and closed ones stay in a list.
+- Each guest has a link of their own that works only with their email. They wait until you click Let in, and see and hear nothing before that.
+- Takes whose files were moved or thrown away outside OpenCam go from the list when you come back to it.
 - Invite a guest with a link (ARI-503). They join in their browser, with nothing to install. Each of you is recorded on your own computer at full quality, so your camera, your mic, theirs and theirs are four separate files. Theirs comes to this Mac while you talk, and after Stop it goes into the take by itself, lined up with yours. Set up once in Settings, Calls (LiveKit Cloud, and the guest page's site).
 - A guide for setting up guest calls with your own LiveKit account: docs/CALLS.md. A guest page of your own is a choice: without one, links open the page everyone can use. Set up guest calls, in How to and in Settings, Calls, has the short version.
 - The parts of the Studio have names: the Stage and its tiles, the Side panel, the Bottom panel, the Control bar and the Take bar.
 - The Bottom panel folds in steps when you drag it down: first the numbers go, then the words, and a thin handle stays. Small icons under your words open Mic and sound, People and Script. Each person's meter is on their card, so the big one is gone here. Record is as before.
-- The layouts are in the Side panel, under People. Invite with a link and Share a call's window are small buttons.
+- The layouts are in the Side panel, under People. Invite and Share a call's window are small buttons.
 - Names that don't fit turn into icons, in tabs and buttons, in every room.
 - Weak connection shows only when a guest's sound or picture is really missing pieces.
 - A browser tab with the same camera can no longer leave it at a smaller size between takes. OpenCam puts it back.
 - A Side panel beside the picture: invite with a link or share a call's window, you and each guest, how each is recorded, and how much of theirs is here. Script is its other tab. It can be hidden, and then People above the picture says how the call is.
 - A guest can be invited while you record. They are recorded from the moment they join, and pausing and resuming keeps everybody lined up.
-- End call works at any time, with or without a recording: in the Side panel, in More and on your guest's picture. While you record it asks first, then stops and saves the recording. Leaving the Studio or quitting OpenCam ends the call the same way, and OpenCam says what it waits for. The call is also closed on the server, so nobody is left in it.
+- Leave room works at any time, with or without a recording: in the Side panel, in More, on your guest's picture and in the room's menu. While you record it asks first, then stops and saves the recording. Leaving the Studio or quitting OpenCam does the same, and OpenCam says what it waits for. The call is also closed on the server, so nobody is left in it. Close room ends its links for good.
 - Remove, on a guest's card, takes one guest out. What they recorded still comes.
 - Your guest is told when the call has ended, also when OpenCam quits or stops without a word. If some of their recording is still on its way, their page says how much.
 - Show: banners, your logo, an overlay and pictures over the live picture. Each is a layer on the take afterwards, never in a recording.

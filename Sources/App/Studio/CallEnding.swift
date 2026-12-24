@@ -1,35 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Ending a call from anywhere: the Side panel, More, a right-click, leaving the Studio and quitting. A take that is recording is stopped and closed first.
+/// Quitting while in a room. A take that is recording is stopped and closed first. Leaving it any other way is in RoomActions.
 extension AppModel {
-    /// Ends the call for everyone. While a take is recording it asks, then stops the take first.
-    func endCall() {
-        guard call.phase == .on else { return }
-        guard state != .idle else { return call.end() }
-        guard isTaking else { endCallAfter = true; return }
-        confirm("Stop recording and end the call?", "The recording is stopped and saved first. Then the call ends for \(call.names), once the rest of their recording is here.", "Keep Recording", "Stop and End the Call") { [weak self] in
-            guard let self else { return }
-            guard isTaking else { return call.end() }
-            endCallAfter = true
-            stop()
-        }
-    }
-
-    /// Takes one guest out of the call. The others stay.
-    func removeGuest(_ id: String) {
-        let name = call.name(of: id)
-        confirm("Remove \(name)?", "They leave the call now, and their link stops working. What they recorded still comes to this Mac.", "Cancel", "Remove \(name)") { [weak self] in self?.call.remove(id) }
-    }
-
-    /// Going to another room ends the call. `go` is what the person wanted.
-    func leaveStudio(_ go: @escaping () -> Void) {
-        confirm("End the call and leave the Studio?", call.guests.isEmpty ? "The link you copied stops working." : "The call ends for \(call.names). The rest of their recording still comes to this Mac.", "Stay", "End the Call") { [weak self] in
-            self?.call.end()
-            go()
-        }
-    }
-
     /// Quitting with a call on: it is ended first, the same way, and the window says what it waits for. false: there is nothing to wait for.
     func holdQuit() -> Bool {
         guard !callClosed, call.isOn || closingCall else { return false }
@@ -37,7 +10,7 @@ extension AppModel {
         if call.phase == .on, isTaking || !call.guests.isEmpty {
             let alert = NSAlert()
             alert.messageText = call.guests.isEmpty ? "You are recording in the Studio" : "You are in a call with \(call.names)"
-            alert.informativeText = isTaking ? "Quitting stops the recording, saves it, and ends the call." : "Quitting ends the call."
+            alert.informativeText = isTaking ? "Quitting stops the recording, saves it, and ends the call. The room stays open for next time." : "Quitting ends the call. The room stays open for next time."
             alert.addButton(withTitle: "Stay")
             alert.addButton(withTitle: "End the Call and Quit")
             if alert.runModal() == .alertFirstButtonReturn { return true }
@@ -54,9 +27,10 @@ extension AppModel {
 
     /// Stops the take, ends the call and waits for what is still on its way, or until the person won't wait.
     func closeCall() async {
-        endCallAfter = false
+        leaving = nil
         if isTaking { stop() }
         await wait(10) { !mustFinish }
+        rooms.leave()
         call.end()
         await wait { !call.isOn || quitNow }
         call.leave()

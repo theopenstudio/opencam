@@ -40,6 +40,15 @@ test('a good code gets the call and a guest token signed with the secret', () =>
   assert.deepEqual(readToken(reply.token), { identity: 'guest-abcdEFGH', room: 'oc-00112233445566ff', name: undefined, expires: 1_790_086_400_000 });
 });
 
+test('a link for one email makes a pass that only waits', () => {
+  const { status, reply } = join(makeCode({ room: 'oc-00112233445566ff', guest: 'guest-abcdEFGH', expires: 1_790_086_400, host: 'Ariel', check: 'a1b2' }, settings.LIVEKIT_API_SECRET), settings, now);
+  assert.equal(status, 200);
+  assert.ok('token' in reply);
+  assert.equal(reply.check, 'a1b2');
+  const { video } = payload(reply.token);
+  assert.deepEqual([video.canPublish, video.canSubscribe, video.canPublishData, video.canPublishSources], [true, false, false, ['camera']]);
+});
+
 test('missing or wrong settings say the site is not set up', () => {
   for (const broken of [{}, { ...settings, LIVEKIT_API_SECRET: ' ' }, { ...settings, LIVEKIT_API_KEY: '' }, { ...settings, LIVEKIT_URL: 'ws://example.com' }, { ...settings, LIVEKIT_URL: 'https://test.livekit.cloud' }]) {
     assert.deepEqual(join(code, broken, now), { status: 503, reply: { problem: 'setup' } });

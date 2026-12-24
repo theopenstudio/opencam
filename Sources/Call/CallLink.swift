@@ -61,10 +61,12 @@ package enum CallLink {
 
     /// `<page>#v=1&u=<server>&t=<token>&h=<name>`: what follows `#` never reaches a server. For whoever has no guest page of their own.
     /// Written as the page's `inviteFragment` writes it.
-    package static func long(page: String, server: String, token: String, host: String) -> String {
+    /// `check`: the link is for one email, and the page asks for it (`GuestEmail.check`).
+    package static func long(page: String, server: String, token: String, host: String, check: String? = nil) -> String {
         let name = String(String.UnicodeScalarView(host.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.prefix(40)))
-        var pairs = [("v", "1"), ("u", server), ("t", token)]
+        var pairs = [("v", check == nil ? "1" : "2"), ("u", server), ("t", token)]
         if !name.isEmpty { pairs.append(("h", name)) }
+        if let check { pairs.append(("c", check)) }
         let fragment = pairs.map { formEncode($0.0) + "=" + formEncode($0.1) }.joined(separator: "&")
         return String(page.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)[0]) + "#" + fragment
     }

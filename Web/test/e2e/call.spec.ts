@@ -9,6 +9,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { makeCode } from '../../src/server/invite.ts';
+import { emailCheck, emailProof } from '../../src/core/email.ts';
 import { token } from '../token.ts';
 
 const SERVER = 'ws://127.0.0.1:7880';
@@ -598,4 +599,124 @@ test('a guest can come in with camera and mic off, and turn them on in the call'
   await expect.poll(seen).toEqual([true, true]);
   await context.close();
   await host.context.close();
+});
+
+// ---------------------------------------------------------------- Rooms: a link for one email
+
+/** What OpenCam asks the call server from the Mac. */
+async function serverAsks(what: string, room: string, body: object): Promise<any> {
+  const answer = await fetch(`http://127.0.0.1:7880/twirp/livekit.RoomService/${what}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token({ identity: 'opencam', room, admin: true })}` },
+    body: JSON.stringify({ room, ...body }),
+  });
+  return answer.json();
+}
+
+function admit(room: string, identity: string): Promise<any> {
+  return serverAsks('UpdateParticipant', room, {
+    identity,
+    permission: { canSubscribe: true, canPublish: true, canPublishData: true, canUpdateMetadata: true, canPublishSources: ['CAMERA', 'MICROPHONE'] },
+  });
+}
+
+async function openInvited(browser: Browser, room: string, identity: string, email: string): Promise<{ page: Page; context: BrowserContext }> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const params = new URLSearchParams({ v: '2', u: SERVER, t: token({ identity, room, canUpdateOwnMetadata: true, waits: true }), h: 'Ariel', c: await emailCheck(email, identity) });
+  await page.goto(`${BASE}/guest/#${params}`);
+  await expect(page.locator('#lobby')).toBeVisible();
+  await page.fill('#name', 'Sam');
+  return { page, context };
+}
+
+async function ask(page: Page, email: string): Promise<void> {
+  await page.fill('#email', email);
+  await expect(page.locator('#join')).toBeEnabled();
+  await page.click('#join');
+}
+
+const waiting = async (host: Page) => (await lastState(host))?.waiting ?? [];
+
+test('a link is for one email, and its guest waits until the host lets them in', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const sam = await openInvited(browser, room, 'guest-sam', 'sam@example.com');
+  await ask(sam.page, 'someone@example.com');
+  await expect(sam.page.locator('#lobby-problem-text')).toContainText('This link is for someone else');
+  if (process.env.SHOTS) await sam.page.screenshot({ path: `${process.env.SHOTS}/guest-email.png` });
+  expect(await waiting(host.page)).toEqual([]);
+
+  await ask(sam.page, ' Sam@Example.com ');
+  await expect(sam.page.locator('#waiting')).toBeVisible();
+  if (process.env.SHOTS) await sam.page.screenshot({ path: `${process.env.SHOTS}/guest-waiting.png` });
+  const proof = await emailProof('sam@example.com', 'guest-sam');
+  await expect.poll(() => waiting(host.page)).toEqual([{ identity: 'guest-sam', name: 'Sam', proof }]);
+  // OpenCam sees them, and they get nothing of the room.
+  await expect.poll(async () => (await messages(host.page, 'knock')).length).toBeGreaterThan(0);
+  expect((await lastState(host.page))?.guests).toEqual([]);
+  expect(await sam.page.evaluate(() => [...document.querySelectorAll('#host-video, #screen-video, audio')].filter((v) => (v as HTMLMediaElement).srcObject).length)).toBe(0);
+  await expect(sam.page.locator('#call')).toBeHidden();
+  const seenByServer = (await serverAsks('ListParticipants', room, {})).participants.find((p: any) => p.identity === 'guest-sam');
+  expect([!!seenByServer.permission.can_subscribe, !!seenByServer.permission.can_publish_data, seenByServer.attributes.proof]).toEqual([false, false, proof]);
+
+  await admit(room, 'guest-sam');
+  await expect(sam.page.locator('#call')).toBeVisible();
+  await expect.poll(() => waiting(host.page)).toEqual([]);
+  await expect.poll(async () => (await lastState(host.page))?.guests?.map((g: any) => [g.identity, g.camera, g.mic])).toEqual([['guest-sam', true, true]]);
+  await expect.poll(() => sam.page.evaluate(() => document.querySelector<HTMLVideoElement>('#host-video')!.videoWidth)).toBeGreaterThan(0);
+  await expect.poll(async () => Math.max(0, ...(await messages(host.page, 'levels')).map((m: any) => m.levels['guest-sam'] ?? 0)), { timeout: 15_000 }).toBeGreaterThan(0.01);
+  await Promise.all([host, sam].map((p) => p.context.close()));
+});
+
+test('somebody who was let in is recorded like any guest', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const sam = await openInvited(browser, room, 'guest-sam', 'sam@example.com');
+  await ask(sam.page, 'sam@example.com');
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  await admit(room, 'guest-sam');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.canRecord).toBe(true);
+  await toPage(host.page, { type: 'record', take: 'REC_20261224_120000', part: 0 });
+  await expect.poll(async () => (await messages(host.page, 'full')).length, { timeout: 20_000 }).toBeGreaterThan(1);
+  await toPage(host.page, { type: 'stop', take: 'REC_20261224_120000', part: 0 });
+  await expect.poll(async () => (await messages(host.page, 'full')).some((m) => m.final), { timeout: 20_000 }).toBe(true);
+  await Promise.all([host, sam].map((p) => p.context.close()));
+});
+
+test('a guest who is not let in is told, and can ask again', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const sam = await openInvited(browser, room, 'guest-sam', 'sam@example.com');
+  await ask(sam.page, 'sam@example.com');
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  await serverAsks('RemoveParticipant', room, { identity: 'guest-sam' });
+  await expect(sam.page.locator('#message-title')).toContainText("didn't let you in");
+  await expect.poll(() => waiting(host.page)).toEqual([]);
+  await sam.page.click('#message-action');
+  await expect(sam.page.locator('#lobby')).toBeVisible();
+  await ask(sam.page, 'sam@example.com');
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  await Promise.all([host, sam].map((p) => p.context.close()));
+});
+
+test('leaving keeps the link, closing the room ends it', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const sam = await openInvited(browser, room, 'guest-sam', 'sam@example.com');
+  await ask(sam.page, 'sam@example.com');
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  await admit(room, 'guest-sam');
+  await expect(sam.page.locator('#call')).toBeVisible();
+  await toPage(host.page, { type: 'end', open: true });
+  await expect(sam.page.locator('#message-title')).toContainText('left the room');
+  if (process.env.SHOTS) await sam.page.screenshot({ path: `${process.env.SHOTS}/guest-left.png` });
+  await host.context.close();
+  await sam.page.click('#message-action');
+  await ask(sam.page, 'sam@example.com');
+  await expect(sam.page.locator('#waiting')).toBeVisible();
+  // Closed from the lobby, while they wait.
+  await serverAsks('UpdateRoomMetadata', room, { metadata: '{"closed":true}' });
+  await expect(sam.page.locator('#message-title')).toHaveText('This room is closed');
+  await sam.context.close();
 });

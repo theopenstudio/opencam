@@ -5,19 +5,20 @@
 //
 // The bytes, then base64url without padding:
 //
-//   0       1   version, 1
+//   0       1   version: 1, or 2 when the link is for one email
 //   1       8   the room: the 16 hex digits after `oc-`
 //   9       6   the guest: what follows `guest-`, as base64url (8 letters)
 //   15      4   when the link stops working: seconds since 1970, big-endian
 //   19      1   n: how long the host's first name is, in UTF-8 bytes, at most 40
 //   20      n   the host's first name
-//   20+n   12   the first 12 bytes of HMAC-SHA256(inviteKey(secret), bytes 0 to 20+n)
+//   20+n    2   version 2: the email's check (../core/email.ts)
+//   then   12   the first 12 bytes of HMAC-SHA256(inviteKey(secret), every byte before)
 //
 // OpenCam's Swift code makes the same bytes. test/unit/invite.test.ts has a fixed example both must match.
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export const CODE_VERSION = 1;
+export const CODE_VERSION = 1, CODE_FOR_EMAIL = 2;
 const MAC_BYTES = 12;
 const NAME_MAX = 40;
 const HEAD = 20;
@@ -31,6 +32,8 @@ export interface InviteCode {
   expires: number;
   /** The host's first name, shown to the guest. Can be empty. */
   host: string;
+  /** The check of the email it is for, 4 hex digits. Missing: whoever has the link comes in. */
+  check?: string;
 }
 
 const ROOM = /^oc-[0-9a-f]{16}$/;
@@ -58,14 +61,16 @@ export function makeCode(invite: InviteCode, secret: string): string {
   const guest = Buffer.from(invite.guest.slice('guest-'.length), 'base64url');
   if (guest.length !== 6 || guest.toString('base64url') !== invite.guest.slice('guest-'.length)) throw new Error('Not a guest: ' + invite.guest);
   if (!Number.isInteger(invite.expires) || invite.expires < 0 || invite.expires > 0xffff_ffff) throw new Error('Not a time: ' + invite.expires);
-  const name = nameBytes(invite.host);
-  const body = Buffer.alloc(HEAD + name.length);
-  body[0] = CODE_VERSION;
+  if (invite.check !== undefined && !/^[0-9a-f]{4}$/.test(invite.check)) throw new Error('Not a check: ' + invite.check);
+  const name = nameBytes(invite.host), check = Buffer.from(invite.check ?? '', 'hex');
+  const body = Buffer.alloc(HEAD + name.length + check.length);
+  body[0] = invite.check ? CODE_FOR_EMAIL : CODE_VERSION;
   Buffer.from(invite.room.slice(3), 'hex').copy(body, 1);
   guest.copy(body, 9);
   body.writeUInt32BE(invite.expires, 15);
   body[19] = name.length;
   name.copy(body, HEAD);
+  check.copy(body, HEAD + name.length);
   const mac = createHmac('sha256', inviteKey(secret)).update(body).digest().subarray(0, MAC_BYTES);
   return Buffer.concat([body, mac]).toString('base64url');
 }
@@ -75,16 +80,17 @@ export function readCode(code: string, secret: string): InviteCode | null {
   if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{20,200}$/.test(code)) return null;
   const bytes = Buffer.from(code, 'base64url');
   if (bytes.toString('base64url') !== code || bytes.length < HEAD + MAC_BYTES) return null;
-  const n = bytes[19];
-  if (bytes[0] !== CODE_VERSION || n > NAME_MAX || bytes.length !== HEAD + n + MAC_BYTES) return null;
-  const body = bytes.subarray(0, HEAD + n);
+  const n = bytes[19], marked = bytes[0] === CODE_FOR_EMAIL, end = HEAD + n + (marked ? 2 : 0);
+  if ((!marked && bytes[0] !== CODE_VERSION) || n > NAME_MAX || bytes.length !== end + MAC_BYTES) return null;
+  const body = bytes.subarray(0, end);
   const mac = createHmac('sha256', inviteKey(secret)).update(body).digest().subarray(0, MAC_BYTES);
-  if (!timingSafeEqual(mac, bytes.subarray(HEAD + n))) return null;
-  const host = new TextDecoder('utf-8', { fatal: false }).decode(body.subarray(HEAD));
+  if (!timingSafeEqual(mac, bytes.subarray(end))) return null;
+  const host = new TextDecoder('utf-8', { fatal: false }).decode(body.subarray(HEAD, HEAD + n));
   return {
     room: 'oc-' + body.subarray(1, 9).toString('hex'),
     guest: 'guest-' + body.subarray(9, 15).toString('base64url'),
     expires: body.readUInt32BE(15),
     host,
+    ...(marked ? { check: body.subarray(HEAD + n).toString('hex') } : {}),
   };
 }

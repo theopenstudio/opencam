@@ -38,6 +38,7 @@ import {
   type GuestState,
   type Hello,
   type HelloReply,
+  PROOF,
   chatText,
   REACTIONS,
   type HostNote,
@@ -98,6 +99,13 @@ interface Guest {
   reacted: number[];
 }
 
+/** Somebody who waits. Their camera is small and hidden here, and goes to OpenCam as a picture now and then. */
+interface Knock {
+  participant: RemoteParticipant;
+  video: HTMLVideoElement;
+  timer: ReturnType<typeof setInterval>;
+}
+
 const page = {
   room: null as Room | null,
   camera: null as Feed | null,
@@ -116,6 +124,8 @@ const page = {
   recording: null as RecordOrder | null,
   ended: false,
   guests: new Map<string, Guest>(),
+  /** Who opened their link and isn't let in yet: only OpenCam sees them. */
+  knocks: new Map<string, Knock>(),
   why: '' as string,
 };
 
@@ -165,9 +175,9 @@ listen(async (message: FromApp) => {
     case 'remove':
       return remove(message.guest);
     case 'end':
-      return end();
+      return end(message.open === true);
     case 'leave':
-      return leave();
+      return leave(message.open === true);
   }
 });
 
@@ -210,7 +220,7 @@ async function connect(url: string, token: string, camera: CameraSource, mic: Mi
     return;
   }
   void room.startAudio().catch(() => undefined);
-  for (const participant of room.remoteParticipants.values()) if (guestAllowed(participant.identity)) addGuest(participant);
+  for (const participant of room.remoteParticipants.values()) arrived(participant);
   layout();
   report();
   await own();
@@ -224,7 +234,7 @@ function wire(room: Room): void {
     if (!participant || !guestAllowed(participant.identity)) {
       return JSON.stringify({ version: VERSION, recording: null, ended: page.ended, chat: true, react: true } satisfies HelloReply);
     }
-    const guest = addGuest(participant);
+    const guest = came(participant);
     guest.hello = readHello(data.payload);
     report();
     const reply: HelloReply = { version: VERSION, recording: page.ended || guest.removed ? null : page.recording, ended: page.ended, removed: guest.removed, chat: true, react: true };
@@ -262,13 +272,16 @@ function wire(room: Room): void {
   });
 
   room.on(RoomEvent.ParticipantConnected, (p) => {
-    if (!guestAllowed(p.identity)) return;
-    addGuest(p);
-    letSee();
+    arrived(p);
     layout();
     report();
   });
-  room.on(RoomEvent.ParticipantDisconnected, (p) => void removeGuest(p.identity));
+  room.on(RoomEvent.ParticipantAttributesChanged, (_changed, p) => page.knocks.has(p.identity) && report());
+  room.on(RoomEvent.ParticipantDisconnected, (p) => {
+    noKnock(p.identity);
+    void removeGuest(p.identity);
+    report();
+  });
   room.on(RoomEvent.TrackSubscribed, (track, pub, p) => onTrack(track, pub, p));
   room.on(RoomEvent.TrackUnsubscribed, (track, _pub, p) => {
     track.detach().forEach((el) => el.tagName === 'AUDIO' && el.remove());
@@ -289,6 +302,7 @@ function wire(room: Room): void {
     if (page.room !== room) return;
     page.why = reason === undefined ? '' : DisconnectReason[reason] ?? String(reason);
     page.room = null;
+    for (const identity of [...page.knocks.keys()]) noKnock(identity);
     for (const identity of [...page.guests.keys()]) void removeGuest(identity);
     closeOwn();
     emptyText('The call has ended');
@@ -312,6 +326,60 @@ function readHello(payload: string): Hello | null {
 }
 
 // ---------------------------------------------------------------- Guests
+
+/**
+ * Somebody opened their link. They wait until they say hello or send their mic: the call server lets nobody
+ * do either before OpenCam has let them in. It doesn't tell this page what each of them may do.
+ */
+function arrived(participant: RemoteParticipant): void {
+  if (guestAllowed(participant.identity) && !page.guests.has(participant.identity)) knock(participant);
+}
+
+/** They are in. */
+function came(participant: RemoteParticipant): Guest {
+  const known = page.guests.get(participant.identity);
+  noKnock(participant.identity);
+  const guest = addGuest(participant);
+  if (known) return guest;
+  letSee();
+  // What they sent while they waited is here already.
+  for (const pub of participant.trackPublications.values()) {
+    if (pub.track) onTrack(pub.track as RemoteTrack, pub as RemoteTrackPublication, participant);
+  }
+  layout();
+  return guest;
+}
+
+function knock(participant: RemoteParticipant): void {
+  const known = page.knocks.get(participant.identity);
+  if (known) return void (known.participant = participant);
+  const video = document.createElement('video');
+  video.muted = video.playsInline = video.autoplay = true;
+  video.className = 'knock';
+  document.body.append(video);
+  const canvas = document.createElement('canvas');
+  const timer = setInterval(() => {
+    const { videoWidth: w, videoHeight: h } = video;
+    if (!w || !h || video.readyState < 2) return;
+    canvas.width = 320;
+    canvas.height = Math.round((320 * h) / w);
+    canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height);
+    toApp({ type: 'knock', guest: participant.identity, picture: canvas.toDataURL('image/jpeg', 0.7).split(',')[1] ?? '' });
+  }, 1000);
+  page.knocks.set(participant.identity, { participant, video, timer });
+  for (const pub of participant.trackPublications.values()) {
+    if (pub.track) onTrack(pub.track as RemoteTrack, pub as RemoteTrackPublication, participant);
+  }
+}
+
+function noKnock(identity: string): void {
+  const one = page.knocks.get(identity);
+  if (!one) return;
+  clearInterval(one.timer);
+  one.video.srcObject = null;
+  one.video.remove();
+  page.knocks.delete(identity);
+}
 
 function addGuest(participant: RemoteParticipant): Guest {
   const known = page.guests.get(participant.identity);
@@ -393,7 +461,14 @@ async function removeGuest(identity: string): Promise<void> {
 
 function onTrack(track: RemoteTrack, pub: RemoteTrackPublication, participant: RemoteParticipant): void {
   if (!guestAllowed(participant.identity)) return;
-  const guest = page.guests.get(participant.identity) ?? addGuest(participant);
+  if (!page.guests.has(participant.identity)) {
+    if (track.kind !== Track.Kind.Video) return void came(participant);
+    knock(participant);
+    pub.setVideoQuality(VideoQuality.LOW);
+    track.attach(page.knocks.get(participant.identity)!.video);
+    return;
+  }
+  const guest = page.guests.get(participant.identity)!;
   if (guest.removed) return pub.setSubscribed(false);
   if (track.kind === Track.Kind.Video) {
     pub.setVideoQuality(VideoQuality.HIGH);
@@ -705,9 +780,12 @@ function flushAcks(guest: Guest): void {
 async function tellGuest(identity: string | null, note: HostNote): Promise<void> {
   const room = page.room;
   if (!room || room.state !== ConnectionState.Connected) return;
+  // Never to somebody who waits.
+  const to = identity ? [identity] : [...page.guests.keys()];
+  if (!to.length) return;
   const data = new TextEncoder().encode(JSON.stringify(note));
   await room.localParticipant
-    .publishData(data, { reliable: true, topic: TOPIC, ...(identity ? { destinationIdentities: [identity] } : {}) })
+    .publishData(data, { reliable: true, topic: TOPIC, destinationIdentities: to })
     .catch(() => undefined);
 }
 
@@ -857,11 +935,11 @@ async function remove(identity: string): Promise<void> {
   report();
 }
 
-async function end(): Promise<void> {
+async function end(open: boolean): Promise<void> {
   const room = page.room;
   if (page.recording) await stop(page.recording.take, page.recording.part);
   page.ended = true;
-  await tellGuest(null, { t: 'end' });
+  await tellGuest(null, { t: 'end', open });
   if (room) {
     for (const track of [page.camera?.track, page.mic, page.screen?.track]) if (track) await room.localParticipant.unpublishTrack(track, false).catch(() => undefined);
   }
@@ -870,17 +948,18 @@ async function end(): Promise<void> {
   report();
 }
 
-async function leave(): Promise<void> {
+async function leave(open = false): Promise<void> {
   const room = page.room;
   if (page.recording) await stop(page.recording.take, page.recording.part);
   for (const guest of page.guests.values()) flushAcks(guest);
   // Whoever is still here is told, and the word needs a moment to go out.
   if (room && !page.ended) {
     page.ended = true;
-    await tellGuest(null, { t: 'end' });
+    await tellGuest(null, { t: 'end', open });
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   page.room = null;
+  for (const identity of [...page.knocks.keys()]) noKnock(identity);
   for (const identity of [...page.guests.keys()]) await removeGuest(identity);
   closeOwn();
   await room?.disconnect(true).catch(() => undefined);
@@ -922,6 +1001,7 @@ function report(): void {
       type: 'state',
       room: roomState(),
       guests,
+      waiting: [...page.knocks.values()].map(({ participant: p }) => ({ identity: p.identity, name: p.name ?? '', proof: p.attributes[PROOF] ?? '' })),
       mic: !!page.mic && !page.micMuted,
       camera: !!page.camera && !page.cameraMuted,
       ...(page.why ? { why: page.why } : {}),

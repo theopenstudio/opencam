@@ -27,9 +27,9 @@ struct StudioMore: View {
                 Button("Restart  (Cmd R)") { model.cancelTake(startOver: true) }
                 Button("Cancel Recording  (Cmd Delete)", role: .destructive) { model.cancelTake() }
             }
-            if call.isOn {
+            if model.rooms.here != nil {
                 Divider()
-                Button("End Call...", role: .destructive) { model.endCall() }.disabled(call.phase != .on || model.endCallAfter)
+                Button("Leave Room") { model.leaveRoom() }.disabled(model.leaving != nil || model.state == .finishing)
             }
         } label: { ControlFace(title: "More", key: "", icon: "ellipsis") }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).focusable(false)

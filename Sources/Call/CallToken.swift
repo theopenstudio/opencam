@@ -19,14 +19,23 @@ package enum CallToken {
                            video: .init(room: room, canUpdateOwnMetadata: true, canPublishSources: ["camera", "microphone"])), secret: secret)
     }
 
+    /// For an invite to a room: until you let them in, they can only show their camera, and see and hear nothing. OpenCam gives the rest (`CallServer.admit`).
+    /// Made again from the invite's own dates, so the link stays the same.
+    package static func waiting(key: String, secret: String, room: String, identity: String, from: Date, until: Date) -> String {
+        sign(Claims(iss: key, sub: identity, nbf: Int(from.timeIntervalSince1970) - 10, exp: Int(until.timeIntervalSince1970),
+                    video: .init(room: room, canSubscribe: false, canPublishData: false, canUpdateOwnMetadata: true, canPublishSources: ["camera"])), secret: secret)
+    }
+
     /// OpenCam's own, for one ask of the call server: close this room, or take somebody out of it. It can't join, and lasts a minute.
     package static func admin(key: String, secret: String, room: String, now: Date = Date()) -> String {
         let at = Int(now.timeIntervalSince1970)
         return sign(Claims(iss: key, sub: CallNames.host, nbf: at - 10, exp: at + 60,
-                           video: .init(room: room, roomJoin: false, canPublish: false, canSubscribe: false, canPublishData: false, roomAdmin: true, roomCreate: true)), secret: secret)
+                           video: .init(room: room, roomJoin: false, canPublish: false, canSubscribe: false, canPublishData: false, roomAdmin: true, roomCreate: true, roomList: true)), secret: secret)
     }
 
     package static let guestDays = 14
+    /// How long a room's invites work. Closing the room ends them sooner.
+    package static let inviteDays = 365
 
     struct Claims: Codable, Equatable {
         var iss: String
@@ -45,7 +54,7 @@ package enum CallToken {
         var canPublishData = true
         var canUpdateOwnMetadata: Bool?
         var canPublishSources: [String]?
-        var roomAdmin: Bool?, roomCreate: Bool?
+        var roomAdmin: Bool?, roomCreate: Bool?, roomList: Bool?
     }
 
     static func sign(_ claims: Claims, secret: String) -> String {

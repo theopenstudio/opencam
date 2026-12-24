@@ -13,7 +13,52 @@ package enum CallServer {
         ask("RemoveParticipant", ["room": room, "identity": guest], server: server, token: CallToken.admin(key: key, secret: secret, room: room, now: now))
     }
 
-    private static func ask(_ what: String, _ body: [String: String], server: String, token: String) -> URLRequest? {
+    /// Gives somebody who waits the call: they see, hear, talk and send their recording.
+    package static func admit(guest: String, room: String, server: String, key: String, secret: String, now: Date = Date()) -> URLRequest? {
+        ask("UpdateParticipant", ["room": room, "identity": guest, "permission": [
+            "canSubscribe": true, "canPublish": true, "canPublishData": true, "canUpdateMetadata": true, "canPublishSources": ["CAMERA", "MICROPHONE"],
+        ] as [String: Any]], server: server, token: CallToken.admin(key: key, secret: secret, room: room, now: now))
+    }
+
+    /// Whoever is in the room, or comes before it goes, is told that it's closed for good and not only empty.
+    package static func markClosed(room: String, server: String, key: String, secret: String, now: Date = Date()) -> URLRequest? {
+        ask("UpdateRoomMetadata", ["room": room, "metadata": #"{"closed":true}"#], server: server, token: CallToken.admin(key: key, secret: secret, room: room, now: now))
+    }
+
+    /// Which of these rooms somebody is in now.
+    package static func rooms(_ names: [String], server: String, key: String, secret: String, now: Date = Date()) -> URLRequest? {
+        ask("ListRooms", ["names": names], server: server, token: CallToken.admin(key: key, secret: secret, room: "", now: now))
+    }
+
+    package static func people(in room: String, server: String, key: String, secret: String, now: Date = Date()) -> URLRequest? {
+        ask("ListParticipants", ["room": room], server: server, token: CallToken.admin(key: key, secret: secret, room: room, now: now))
+    }
+
+    /// The answer to `rooms`: their names.
+    package static func readRooms(_ data: Data) -> [String]? {
+        struct Answer: Decodable { struct Room: Decodable { var name: String }; var rooms: [Room]? }
+        return (try? JSONDecoder().decode(Answer.self, from: data)).map { ($0.rooms ?? []).map(\.name).filter(CallNames.isRoom) }
+    }
+
+    /// The answer to `people`: who is in, without you, and who waits.
+    package static func readPeople(_ data: Data) -> (inside: [CallKnock], waiting: [CallKnock])? {
+        struct Answer: Decodable {
+            struct Person: Decodable {
+                struct Permission: Decodable { var canSubscribe: Bool?, can_subscribe: Bool? }
+                var identity: String, name: String?, attributes: [String: String]?, permission: Permission?
+            }
+            var participants: [Person]?
+        }
+        guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return nil }
+        var inside: [CallKnock] = [], waiting: [CallKnock] = []
+        for p in answer.participants ?? [] where CallNames.isGuest(p.identity) {
+            let one = CallKnock(id: p.identity, name: String((p.name ?? "").prefix(80)), proof: String((p.attributes?["proof"] ?? "").prefix(80)))
+            if p.permission?.canSubscribe ?? p.permission?.can_subscribe ?? false { inside.append(one) } else { waiting.append(one) }
+        }
+        return (inside, waiting)
+    }
+
+    private static func ask(_ what: String, _ body: [String: Any], server: String, token: String) -> URLRequest? {
         guard var parts = URLComponents(string: server), let host = parts.host, !host.isEmpty else { return nil }
         // The secret's own work goes only over a safe line, or to this Mac.
         switch parts.scheme {
@@ -26,7 +71,7 @@ package enum CallServer {
         parts.path = "/twirp/livekit.RoomService/\(what)"
         parts.query = nil
         parts.fragment = nil
-        guard let url = parts.url, let data = try? JSONEncoder().encode(body) else { return nil }
+        guard let url = parts.url, let data = try? JSONSerialization.data(withJSONObject: body, options: .sortedKeys) else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

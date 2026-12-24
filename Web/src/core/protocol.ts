@@ -10,6 +10,8 @@
 
 /** Bump when a message changes in a way an older page can't read. */
 export const VERSION = 1;
+/** The newest link this page reads. 2: it is for one email, and whoever opens it waits until the host lets them in. */
+export const LINK_VERSION = 2;
 
 /** Milliseconds since 1970, from the page's steady clock, with fractions. */
 export function now(): number {
@@ -25,6 +27,8 @@ export interface Invite {
   token: string;
   /** The host's first name, shown to the guest. Can be empty. */
   host: string;
+  /** The check of the email the link is for (email.ts). Missing: whoever has the link comes straight in. */
+  check?: string;
 }
 
 /** `setup`: the site's call settings are missing. `offline`: the site couldn't be asked about a short link. */
@@ -35,24 +39,27 @@ export function shortCode(path: string): string | null {
   return /\/j\/([A-Za-z0-9_-]{20,200})\/?$/.exec(path)?.[1] ?? null;
 }
 
-/** Reads `#v=1&u=…&t=…&h=…`. */
+/** Reads `#v=1&u=…&t=…&h=…`, or `v=2` with `&c=…`. */
 export function parseInvite(fragment: string, at = Date.now()): Invite | { problem: InviteProblem } {
   const params = new URLSearchParams(fragment.replace(/^#/, ''));
   const url = params.get('u') ?? '', token = params.get('t') ?? '';
   if (!url || !token) return { problem: 'missing' };
   const version = Number(params.get('v') ?? '1');
-  if (!Number.isInteger(version) || version > VERSION) return { problem: 'version' };
+  if (!Number.isInteger(version) || version > LINK_VERSION) return { problem: 'version' };
   if (!serverAllowed(url)) return { problem: 'server' };
   const claims = readToken(token);
   if (!claims) return { problem: 'token' };
   if (claims.expires !== undefined && claims.expires < at) return { problem: 'expired' };
-  return { url, token, host: (params.get('h') ?? '').trim().slice(0, 40) };
+  const host = (params.get('h') ?? '').trim().slice(0, 40), check = params.get('c') ?? '';
+  if (version < 2) return { url, token, host };
+  return /^[0-9a-f]{4}$/.test(check) ? { url, token, host, check } : { problem: 'token' };
 }
 
 /** What goes after `#` in a guest link. The app makes these; this is here for tests and for reading. */
 export function inviteFragment(invite: Invite): string {
-  const params = new URLSearchParams({ v: String(VERSION), u: invite.url, t: invite.token });
+  const params = new URLSearchParams({ v: invite.check ? '2' : '1', u: invite.url, t: invite.token });
   if (invite.host) params.set('h', invite.host);
+  if (invite.check) params.set('c', invite.check);
   return params.toString();
 }
 
@@ -194,8 +201,8 @@ export function chatText(value: unknown): string | null {
 /** What the host tells a guest, as a data message. */
 export type HostNote =
   | { t: 'ack'; keys: string[] }
-  /** The host ended the call for everyone. */
-  | { t: 'end' }
+  /** The host ended the call for everyone. `open`: they left, and the room and its links stay. */
+  | { t: 'end'; open?: boolean }
   /** The host took this guest out. They still send what they have. */
   | { t: 'removed' }
   /** Somebody wrote this. `only`: just for you. */
@@ -313,9 +320,9 @@ export type FromApp =
   /** Takes one guest out. What they recorded keeps coming. */
   | { type: 'remove'; guest: string }
   /** The call is over: guests are told, the host's camera and mic stop, and what guests still have keeps coming. */
-  | { type: 'end' }
+  | { type: 'end'; open?: boolean }
   /** Leave the call now. */
-  | { type: 'leave' };
+  | { type: 'leave'; open?: boolean };
 
 export type Fit = 'cover' | 'contain';
 
@@ -332,10 +339,30 @@ export interface GuestState {
   quality: string;
 }
 
+/** Somebody who opened their link and asks to come in. */
+export interface KnockState {
+  identity: string;
+  name: string;
+  /** Made from the email they typed (email.ts). Empty until their page has said it. */
+  proof: string;
+}
+
+/** Where a waiting guest's page puts its proof: a LiveKit attribute of theirs. */
+export const PROOF = 'proof';
+
+/** The room's LiveKit metadata once the host closed it for good. */
+export function roomClosed(metadata: string | undefined): boolean {
+  try {
+    return JSON.parse(metadata || '{}')?.closed === true;
+  } catch {
+    return false;
+  }
+}
+
 /** What the host page tells OpenCam, through `window.webkit.messageHandlers.opencam`. */
 export type ToApp =
   | { type: 'ready'; version: number }
-  | { type: 'state'; room: RoomState; guests: GuestState[]; mic: boolean; camera: boolean; why?: string }
+  | { type: 'state'; room: RoomState; guests: GuestState[]; waiting: KnockState[]; mic: boolean; camera: boolean; why?: string }
   /** How the guest's clock relates to this page's: host time = guest time + offset, give or take error. */
   | { type: 'clock'; guest: string; offset: number; error: number }
   /** A guest's recorder started a segment. `at` is on this page's clock. */
@@ -351,6 +378,8 @@ export type ToApp =
   | { type: 'chat'; guest: string; to: ChatTo; text: string }
   /** How loud each guest is now, 0 to 1. Sent a few times a second while somebody can be heard. */
   | { type: 'levels'; levels: Record<string, number> }
+  /** How somebody who waits looks now: a small JPEG, base64. */
+  | { type: 'knock'; guest: string; picture: string }
   /** A guest sent a reaction. */
   | { type: 'react'; guest: string; emoji: string }
   | { type: 'error'; code: string; message: string; guest?: string }

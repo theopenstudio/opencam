@@ -7,6 +7,7 @@ Everything is plain files: JSON, QuickTime video and WAV sound. Other programs a
 ```
 Course.ftc/
   project.json            the project's id and name
+  room.json               only for a room in the Studio: its links, guests and chat
   media/                  recordings, never changed
     REC_20261206_171430.mov          camera
     REC_20261206_171430.WAV          mic, 48 kHz, 24-bit
@@ -27,6 +28,20 @@ While a take is being recorded, a hidden `.recording_<take>.json` is in the reco
 ## project.json
 
 `schema` is `freethecam.project/1`. Also `id`, `name` and `created_at`.
+
+## room.json
+
+A project with this file is a room in the Studio. `schema` is `freethecam.room/1`. Times are ISO 8601.
+
+| Key | What it is |
+|---|---|
+| `id` | The call server's name for the room, `oc-` and 16 hex digits |
+| `made`, `last`, `closed` | When it was made, when you were last in it, and when you closed it |
+| `state` | `active`, `closed`, or `deleted`: off the list, with its recordings still in the project |
+| `invites` | One for each link: `guest` (who they are in the call), `email`, `name`, `sent`, `until`, `joined` (first let in) and `ended` (you ended their link). The link itself isn't saved: it is made again from this and the secret in the keychain |
+| `chat` | What was written: `at`, `from` and `to` (a guest, or missing for you and for everyone), `name`, `text` and `only` (between the two of you) |
+
+It has your guests' email addresses in it. Take it out before you give the project to somebody else. A `room.json` that can't be read is left as it is.
 
 ## The take document
 

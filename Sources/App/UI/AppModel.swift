@@ -127,11 +127,13 @@ final class AppModel: ObservableObject {
     let scene = SceneModel()
     /// A call with guests who came by link, in the Studio.
     let call = CallModel()
+    /// The Studio's rooms, and the one you are in.
+    private(set) lazy var rooms = RoomsModel(call: call, library: library)
     private var callWatch: AnyCancellable?
     private var callDevices: AnyCancellable?
     private var callMute: AnyCancellable?
     /// The take is stopping, and the call ends when it's closed.
-    var endCallAfter = false
+    var leaving: Leaving?
     /// OpenCam waits for the call to end, and then quits.
     @Published var closingCall = false
     /// The person won't wait for the rest of their guest's recording.
@@ -283,6 +285,8 @@ final class AppModel: ObservableObject {
             if oldValue == .home, room != .home, !room.films { restCamera() }
             // Their Stop button went with the Studio.
             if room != .podcast, !isTaking { onScreen.stopSounds() }
+            if room == .podcast, oldValue != .podcast { rooms.reload() }
+            rooms.watch(room == .podcast)
         }
     }
     /// The room with the camera that was used last: Record or Podcast.
@@ -426,6 +430,8 @@ final class AppModel: ObservableObject {
     var describing = false
     var describeAgain = false
     private var active: Active?
+    /// A take is open: recording, paused or being closed.
+    var hasTake: Bool { active != nil }
     /// Being typed on the live picture.
     @Published private(set) var typingNote: TakeNoteDraft?
     /// Written on the picture of the take being recorded, in its time. One without an end is still on.
@@ -562,7 +568,12 @@ final class AppModel: ObservableObject {
         finishCutShort()
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkFootage(); self?.checkCameraFiles() }
+            MainActor.assumeIsolated {
+                // Takes that were moved or thrown away in Finder go from the list.
+                self?.library.reload()
+                self?.checkFootage()
+                self?.checkCameraFiles()
+            }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkCameraFiles(); self?.finishCutShort() }
@@ -923,6 +934,7 @@ final class AppModel: ObservableObject {
             return
         }
         if over == nil { room = studio }
+        if inLobby { return show("Enter a room first") }
         if over == nil, !engine.isReady {
             closeEditor()
             warming = true
@@ -1229,10 +1241,8 @@ final class AppModel: ObservableObject {
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
         call.takeFinished(result.files.baseName, length: result.durationSeconds, thrown: thrown || result.durationSeconds <= 0)
-        if endCallAfter {
-            endCallAfter = false
-            call.end()
-        }
+        let out = leaving
+        leaving = nil
         throwAway = false
         recordAfter = false
         takeProblems[id] = result.problem
@@ -1312,7 +1322,10 @@ final class AppModel: ObservableObject {
         editAfter = false
         if !placing { tellFinished() }
         // The engine is still telling everyone it is done.
-        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { if again { self?.record() } else { self?.restCamera() } } }
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated {
+            if let out { self?.carryOut(out) }
+            if again, out == nil { self?.record() } else { self?.restCamera() }
+        } }
     }
 
     /// Does what Settings says happens after each take.
@@ -1367,6 +1380,8 @@ final class AppModel: ObservableObject {
         }
     }
 
+    private var roomWatch: AnyCancellable?
+
     private func wireCall() {
         call.devices = { [weak self] in
             guard let self else { return (nil, nil, "") }
@@ -1376,6 +1391,16 @@ final class AppModel: ObservableObject {
             return (camera, micID == nil ? nil : FromApp.Mic(label: micName), CallSettingsView.hostName)
         }
         call.onProblem = { [weak self] in self?.problem = $0 }
+        rooms.onProblem = { [weak self] in self?.problem = $0 }
+        rooms.onShow = { [weak self] in self?.show($0) }
+        // Going in or out changes the whole window: the lobby, the Take bar and the Control bar.
+        roomWatch = rooms.$here.removeDuplicates().dropFirst().sink { [weak self] _ in MainActor.assumeIsolated { self?.objectWillChange.send() } }
+        call.findTake = { [weak self] take in
+            guard let self, let room = call.room, let name = rooms.find(room)?.name else { return nil }
+            let movie = Package.url(name, in: library.root).appendingPathComponent("media/\(take).mov")
+            return FileManager.default.fileExists(atPath: movie.path) ? movie : nil
+        }
+        if room == .podcast { rooms.reload(); rooms.watch(true) }
         onScreen.onProblem = { [weak self] in self?.problem = $0 }
         onScreen.onChange = { [weak self] in self?.noteShown($0, $1) }
         call.onReact = { [weak self] in self?.react($0, from: $1) }
@@ -1554,6 +1579,11 @@ final class AppModel: ObservableObject {
     func openEditor(_ take: TakeItem) {
         guard state == .idle, active == nil, !placing, !warming else { return show("Stop the take first") }
         guard edit?.take.id != take.id else { return }
+        // Its files were moved or thrown away outside OpenCam.
+        guard FileManager.default.fileExists(atPath: take.movie.path) else {
+            library.reload()
+            return show("\(take.title) is no longer on this Mac")
+        }
         interruptedMovie = nil
         over = nil
         closeEditor()
@@ -1592,7 +1622,7 @@ final class AppModel: ObservableObject {
         if new == room, edit == nil { return footageRoom.closeClip() }
         guard state == .idle, over == nil, !warming, !placing, asked == nil else { return show("Stop the take first") }
         guard new.content.map(content.shows) ?? true else { return }
-        if new != .podcast, call.phase == .on { return leaveStudio { [weak self] in self?.go(new) } }
+        if new != .podcast, rooms.here != nil { return leaveStudio { [weak self] in self?.go(new) } }
         guard new.films || prompter.draft == nil || endScriptEdit(keep: true) else { return }
         closeEditor()
         if !new.films { interruptedMovie = nil }
@@ -1934,6 +1964,7 @@ final class AppModel: ObservableObject {
     func renameProject(_ old: String, to name: String) throws {
         if let why = jobs.busy(project: Package.url(old, in: library.root)) { throw TakeLibrary.Problem(why) }
         try release(library.takes.filter { $0.project == old })
+        if let one = rooms.all.first(where: { $0.name == old }), rooms.here == one.id || call.room == one.id { throw TakeLibrary.Problem("Leave the room \(old) first. Then you can rename it.") }
         try library.renameProject(old, to: name)
     }
 

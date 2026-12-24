@@ -128,8 +128,18 @@ final class RoomShotsTests: XCTestCase {
         let was = [StudioPanel.tabKey, StudioPanel.hiddenKey, StudioPanel.widthKey, "studioBottom"].map { ($0, d.object(forKey: $0)) }, layout = model.prompter.layout
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("<!doctype html><body style='background:#345'>".utf8).write(to: folder.appendingPathComponent("index.html"))
+        let call = model.call, page = try XCTUnwrap(CallPage(files: folder)), root = folder.appendingPathComponent("takes"), before = (call.place, call.secret, call.hasSecret, call.ask, call.makePage), old = model.library.root
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: "https://guests.example.com") }
+        (call.secret, call.hasSecret, call.ask, call.makePage) = ({ "hush" }, { true }, { _ in }, { _ in page })
+        model.rooms.read = { _ in nil }
+        model.library.use(root)
         defer {
-            model.call.leave()
+            model.rooms.leave()
+            call.leave()
+            (call.place, call.secret, call.hasSecret, call.ask, call.makePage) = before
+            model.library.use(old)
+            d.removeObject(forKey: "recordingsFolder")
             model.scene.screen.onChange?(nil, nil)
             model.prompter.layout = layout
             for (key, value) in was { d.set(value, forKey: key) }
@@ -138,8 +148,18 @@ final class RoomShotsTests: XCTestCase {
         }
         model.room = .podcast
         let guests = [CallGuest(id: "a", name: "Dana Levi", quality: "poor"), CallGuest(id: "b", name: "Sam", camera: false, mic: false, canRecord: false)]
-        for name in ["alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded"] {
-            if name == "waiting" { model.call.open(try XCTUnwrap(CallPage(files: folder))) }
+        for name in ["empty", "lobby", "new", "alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded"] {
+            if name == "lobby" {
+                for (n, one) in ["Dana Levi", "Weekly show", "A very long name for a room with two guests", "Old room"].enumerated() {
+                    let id = try model.rooms.create(one)
+                    if n < 2 { _ = try model.rooms.add(email: "dana@example.com", name: "Dana Levi", to: id); _ = try model.rooms.add(email: "sam.with.a.long.address@example.com", name: "", to: id) }
+                    if n == 3 { model.rooms.close(id) }
+                }
+                d.set(true, forKey: "closedRoomsShown")
+                model.rooms.picked = model.rooms.all.first { $0.name == "Dana Levi" }?.id
+            }
+            model.rooms.form = name == "new" ? .room : nil
+            if name == "alone" { model.rooms.enter(try XCTUnwrap(model.rooms.picked)) }
             if name == "waiting" || name == "guest" { model.call.page?.onMessage?(.state(CallState(room: .connected, guests: name == "guest" ? guests : []))) }
             if name == "guest" { model.scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil) }
             d.set(name == "script" ? "script" : "people", forKey: StudioPanel.tabKey)

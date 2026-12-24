@@ -19,7 +19,7 @@ export interface JoinSettings {
 }
 
 /** What the guest page gets: what a long link carries, or what is wrong. */
-export type JoinReply = { url: string; token: string; host: string } | { problem: 'setup' | 'link' | 'expired' };
+export type JoinReply = { url: string; token: string; host: string; check?: string } | { problem: 'setup' | 'link' | 'expired' };
 
 export function join(code: string, settings: JoinSettings, now = Date.now()): { status: number; reply: JoinReply } {
   const url = (settings.LIVEKIT_URL ?? '').trim(), key = (settings.LIVEKIT_API_KEY ?? '').trim(), secret = (settings.LIVEKIT_API_SECRET ?? '').trim();
@@ -28,8 +28,8 @@ export function join(code: string, settings: JoinSettings, now = Date.now()): { 
   if (!invite) return { status: 404, reply: { problem: 'link' } };
   const seconds = Math.floor(now / 1000);
   if (invite.expires <= seconds) return { status: 410, reply: { problem: 'expired' } };
-  const token = guestToken({ key, secret, room: invite.room, identity: invite.guest, expires: invite.expires, now: seconds });
-  return { status: 200, reply: { url, token, host: invite.host } };
+  const token = guestToken({ key, secret, room: invite.room, identity: invite.guest, expires: invite.expires, now: seconds, waits: !!invite.check });
+  return { status: 200, reply: { url, token, host: invite.host, ...(invite.check ? { check: invite.check } : {}) } };
 }
 
 export default {

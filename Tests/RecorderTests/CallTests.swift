@@ -167,12 +167,12 @@ final class CallTests: XCTestCase {
         XCTAssertNil(read(#"{"type":"chat","guest":"guest-a","to":"all","text":"  "}"#))
     }
 
-    /// The mail has the whole link, also with signs a web address uses itself, and nobody it's for.
+    /// The mail has the whole link and address, also with signs a web address uses itself.
     @MainActor func testMailHasTheLink() throws {
-        let link = "https://a.example/j/index.html#t=a+b&h=Sam%20B", url = try XCTUnwrap(CallModel.mail(link, host: "Ariel"))
+        let link = "https://a.example/j/index.html#t=a+b&h=Sam%20B", url = try XCTUnwrap(CallModel.mail(link, to: "sam+b@example.com", host: "Ariel"))
         let parts = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
         XCTAssertEqual(parts.scheme, "mailto")
-        XCTAssertEqual(parts.path, "")
+        XCTAssertEqual(parts.path, "sam+b@example.com")
         XCTAssertTrue(try XCTUnwrap(parts.queryItems?.first { $0.name == "body" }?.value).contains("\n\(link)\n"))
         XCTAssertFalse(url.absoluteString.contains("+"), "Some mail apps read it as a space")
     }
@@ -240,8 +240,17 @@ final class CallTests: XCTestCase {
         call.secret = { "hush" }
         call.ask = { _ in }
         call.devices = { (nil, nil, "You") }
-        call.open(page)
-        page.onMessage?(.state(.init(room: .connected, guests: [.init(id: "guest-a", name: "Sam", camera: true, mic: true, canRecord: true, quality: "good"), .init(id: "guest-b", name: "Dana", camera: true, mic: false, canRecord: true, quality: "good")])))
+        call.hasSecret = { true }
+        call.makePage = { _ in page }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("people-\(UUID().uuidString)"), was = model.library.root
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        model.library.use(root)
+        model.room = .podcast
+        defer { model.rooms.leave(); model.library.use(was); UserDefaults.standard.removeObject(forKey: "recordingsFolder"); model.room = .record; try? FileManager.default.removeItem(at: root) }
+        let room = try model.rooms.create("Sam and Dana"), lee = try model.rooms.add(email: "lee@example.com", name: "Lee", to: room)
+        _ = try model.rooms.add(email: "robin@example.com", name: "", to: room)
+        model.rooms.enter(room)
+        page.onMessage?(.state(.init(room: .connected, guests: [.init(id: "guest-a", name: "Sam", camera: true, mic: true, canRecord: true, quality: "good"), .init(id: "guest-b", name: "Dana", camera: true, mic: false, canRecord: true, quality: "good")], waiting: [.init(id: lee.guest, name: "Lee", proof: GuestEmail.proof("lee@example.com", guest: lee.guest))])))
         page.onMessage?(.levels(["guest-a": 0.3, "guest-b": 0]))
         call.setVolume(0.6, of: "guest-b")
         let d = UserDefaults.standard, tab = d.object(forKey: StudioPanel.tabKey)
@@ -262,27 +271,37 @@ final class CallTests: XCTestCase {
         }
     }
 
-    /// With no guest page of their own, the link itself is the pass, and says nothing to the site.
+    /// With no guest page of their own, the link itself is the pass, and says nothing to the site. It's the same one every time.
     @MainActor func testWithoutAPageOfYourOwnTheLinkIsLong() throws {
+        let one = CallRoom.Invite(email: "sam@example.com", name: "Sam"), room = CallNames.newRoom()
         for site in ["", "https://guests.example.com"] {
-            let call = CallModel(), page = try quietPage()
+            let call = CallModel()
             call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: site) }
             call.secret = { "hush" }
-            call.ask = { _ in }
+            call.hasSecret = { true }
             call.devices = { (nil, nil, "Ariel") }
-            call.open(page)
-            let link = try XCTUnwrap(call.guestLink())
-            XCTAssertEqual(call.guestLink(), link, "the same one until somebody joins")
+            let link = try XCTUnwrap(call.link(for: one, in: room))
+            XCTAssertEqual(call.link(for: one, in: room), link)
             XCTAssertFalse(link.contains("hush"))
-            guard site.isEmpty else { XCTAssertTrue(link.hasPrefix(site + "/j/")); continue }
+            XCTAssertFalse(link.contains("sam"), "the address is never in it")
+            guard site.isEmpty else {
+                XCTAssertTrue(link.hasPrefix(site + "/j/"))
+                XCTAssertEqual(InviteCode(code: String(link.split(separator: "/").last!), secret: "hush")?.check, GuestEmail.check("sam@example.com", guest: one.guest))
+                continue
+            }
             let url = try XCTUnwrap(URLComponents(string: link)), said = URLComponents(string: "x:?" + (url.percentEncodedFragment ?? ""))?.queryItems ?? []
             XCTAssertEqual(url.scheme! + "://" + url.host! + url.path, CallLink.publicPage)
             XCTAssertNil(url.query, "a query would reach the site")
+            XCTAssertEqual(said.first { $0.name == "v" }?.value, "2")
             XCTAssertEqual(said.first { $0.name == "u" }?.value, "wss://calls.example.com")
             let token = try XCTUnwrap(said.first { $0.name == "t" }?.value), pass = try XCTUnwrap(CallToken.read(token))
             XCTAssertTrue(CallToken.isSigned(token, secret: "hush"))
-            XCTAssertTrue(pass.identity.hasPrefix("guest-"))
-            XCTAssertEqual(pass.expires.timeIntervalSinceNow, 14 * 86_400, accuracy: 60)
+            XCTAssertEqual(pass.identity, one.guest)
+            XCTAssertEqual(pass.room, room)
+            XCTAssertEqual(pass.expires, one.until)
+            let video = (try JSONSerialization.jsonObject(with: Base64URL.decode(String(token.split(separator: ".")[1]))!) as! [String: Any])["video"] as! [String: Any]
+            XCTAssertEqual(video["canSubscribe"] as? Bool, false, "They see and hear nothing until they are let in")
+            XCTAssertEqual(video["canPublishData"] as? Bool, false)
         }
     }
 
@@ -305,7 +324,7 @@ final class CallTests: XCTestCase {
             .connect(server: "ws://127.0.0.1:7880", token: "t", camera: .init(label: "FaceTime HD Camera", width: 1920, height: 1080, fps: 30), mic: .init(label: "MacBook Pro Microphone"), fit: .cover, name: "Ariel"),
             .connect(server: "ws://127.0.0.1:7880", token: "t", camera: nil, mic: nil, fit: .contain, name: ""),
             .record(take: "REC_1", part: 2), .stop(take: "REC_1", part: 2), .ack(guest: "guest-a", key: "REC_1/2/0/7"),
-            .mute(mic: true, camera: nil), .volume(3), .volume(.nan), .fit(.cover), .end, .leave,
+            .mute(mic: true, camera: nil), .volume(3), .volume(.nan), .fit(.cover), .end(open: true), .leave(open: false),
             .screen(.init(url: "/screen.jpg", width: 1920, height: 1080, fps: 24)), .screen(nil), .picture, .remove(guest: "guest-a"),
             .devices(camera: .init(label: "Desk", width: 3840, height: 2160, fps: 30), mic: .init(label: "Desk mic")), .devices(camera: nil, mic: nil),
         ]
@@ -364,6 +383,20 @@ final class CallTests: XCTestCase {
         call.open(page)
         page.onMessage?(.ready(version: ToApp.version))
         return (call, page, { asked.paths })
+    }
+
+    /// Leaving a room keeps its links. Closing it says so on the call server before it goes.
+    @MainActor func testClosingForGoodIsMarkedFirst() async throws {
+        let (call, page, asked) = try madeUpCall()
+        call.hasSecret = { true }
+        page.onMessage?(.state(.init(room: .connected)))
+        call.end(open: false)
+        await call.settled()
+        XCTAssertEqual(asked(), ["UpdateRoomMetadata", "DeleteRoom"])
+        // From the lobby, with nobody in the call.
+        call.closeForGood("oc-0123456789abcdef")
+        for _ in 0..<100 where asked().count < 4 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(asked().suffix(2), ["UpdateRoomMetadata", "DeleteRoom"])
     }
 
     /// Slides over OpenCam must not stop the guest's picture of you.

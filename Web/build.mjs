@@ -15,7 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, 'dist');
 const app = process.argv.includes('--app');
 const version = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version;
-const note = `/* OpenCam call ${version}. Built from Web/ in https://github.com/theopencam/opencam with build.mjs. Do not edit. */`;
+const note = `/* OpenCam call ${version}. Built from Web/ in https://github.com/theopenstudio/opencam with build.mjs. Do not edit. */`;
 
 rmSync(dist, { recursive: true, force: true });
 const site = join(dist, 'site'), guest = join(site, 'guest'), host = join(dist, 'host');
@@ -38,7 +38,7 @@ cpSync(join(here, '../Resources/Icon/AppIcon.svg'), join(guest, 'icon.svg'));
 // The site's front page only points to the app.
 writeFileSync(
   join(site, 'index.html'),
-  '<!doctype html><meta charset="utf-8"><title>OpenCam</title><meta http-equiv="refresh" content="0; url=https://github.com/theopencam/opencam"><a href="https://github.com/theopencam/opencam">OpenCam</a>\n',
+  '<!doctype html><meta charset="utf-8"><title>OpenCam</title><meta http-equiv="refresh" content="0; url=https://github.com/theopenstudio/opencam"><a href="https://github.com/theopenstudio/opencam">OpenCam</a>\n',
 );
 writeFileSync(join(site, '.nojekyll'), '');
 
