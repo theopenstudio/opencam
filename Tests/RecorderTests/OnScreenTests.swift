@@ -91,13 +91,29 @@ import XCTest
         now = 5; made[0].onEnd()
         XCTAssertEqual(model.up, [a], "It repeats")
         XCTAssertEqual(made.count, 3)
-        now = 6; model.hide(a)
+        now = 6; model.stopSounds()
+        XCTAssertEqual(model.up, [])
         XCTAssertTrue(made[2].stopped)
         let shown = s.take(at: 9).shown
         XCTAssertEqual(shown.map(\.kind), Array(repeating: .sound, count: 4))
         XCTAssertEqual(shown.map { [$0.start, $0.end, $0.from, $0.volume] }, [[1, 3, 0, 1], [2, 4, 0, 1], [3, 5, 2, 0.4], [5, 6, 0, 0.4]])
         XCTAssertNotNil(Layer.find(try XCTUnwrap(shown[0].asset), near: movie))
         XCTAssertEqual(ProjectAssets.list(for: movie).count, 0, "Not among the pictures and videos")
+    }
+
+    func testLeavingTheStudioStopsSounds() throws {
+        let app = AppModel.shared, model = app.onScreen, was = app.room
+        let mine = OnScreenModel(folder: try temp()), song = try temp().appendingPathComponent("Song.wav")
+        try Data([1]).write(to: song)
+        mine.player = { _ in Silent() }
+        mine.add(.sound, file: song)
+        app.onScreen = mine
+        defer { app.onScreen = model; app.room = was }
+        app.room = .podcast
+        mine.show(mine.kit.items[0].id)
+        XCTAssertEqual(mine.up.count, 1)
+        app.room = .cutting
+        XCTAssertEqual(mine.up, [])
     }
 
     func testTheListIsKept() throws {

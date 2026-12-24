@@ -83,6 +83,9 @@ final class OnScreenModel: ObservableObject {
         if let item = kit.items.first(where: { $0.id == id }) { onChange(item, false) }
     }
 
+    /// Nobody can see the list any more, so nothing goes on playing.
+    func stopSounds() { for item in showing where item.kind == .sound { hide(item.id) } }
+
     // MARK: Changing
 
     /// What shows and changed by this is taken off and put back, so the take has both.

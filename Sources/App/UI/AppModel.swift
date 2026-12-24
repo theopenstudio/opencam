@@ -120,7 +120,8 @@ final class AppModel: ObservableObject {
     let jobs = JobCenter()
     let markSettings = MarkSettings()
     let reactions = ReactionModel()
-    let onScreen = OnScreenModel()
+    /// Tests swap it, so your own list is never touched.
+    var onScreen = OnScreenModel()
     /// The take that was just recorded in the Studio, until the next one or until it is put away.
     @Published var studioTake: URL?
     let scene = SceneModel()
@@ -280,6 +281,8 @@ final class AppModel: ObservableObject {
             if room.films { studio = room } else if room == .home { studio = .record }
             if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() }
             if oldValue == .home, room != .home, !room.films { restCamera() }
+            // Their Stop button went with the Studio.
+            if room != .podcast, !isTaking { onScreen.stopSounds() }
         }
     }
     /// The room with the camera that was used last: Record or Podcast.
