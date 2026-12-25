@@ -20,6 +20,14 @@ package enum CallServer {
         ] as [String: Any]], server: server, token: CallToken.admin(key: key, secret: secret, room: room, now: now))
     }
 
+    /// Exactly what the pass in a link gives (`CallToken.waiting`): they show their camera, and see and hear nobody.
+    /// Somebody who kept a better pass from another time and only says that they wait has no more than that either.
+    package static func wait(guest: String, room: String, server: String, key: String, secret: String, now: Date = Date()) -> URLRequest? {
+        ask("UpdateParticipant", ["room": room, "identity": guest, "permission": [
+            "canSubscribe": false, "canPublish": true, "canPublishData": false, "canUpdateMetadata": true, "canPublishSources": ["CAMERA"],
+        ] as [String: Any]], server: server, token: CallToken.admin(key: key, secret: secret, room: room, now: now))
+    }
+
     /// Gives somebody who waits the call: they see, hear, talk and send their recording.
     package static func admit(guest: String, room: String, server: String, key: String, secret: String, now: Date = Date()) -> URLRequest? {
         ask("UpdateParticipant", ["room": room, "identity": guest, "permission": [

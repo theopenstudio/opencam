@@ -13,7 +13,28 @@ import Foundation
 package actor GuestStore {
     package let root: URL
 
-    package init(root: URL) { self.root = root }
+    /// How much of the disk guests may use. Your own recording comes first.
+    package struct Limits: Sendable {
+        /// What one guest may put in one take, both copies together, in bytes. Only the size counts, never how many pieces there are:
+        /// a phone starts a new one after every lock or turn.
+        package var most: Int
+        /// Nothing more is saved with less than this free.
+        package var free: Int64
+        /// How much is free on the disk of a folder. nil: it can't be measured, and then it isn't a reason to stop.
+        package var measure: @Sendable (URL) -> Int64?
+
+        package init(most: Int, free: Int64, measure: @escaping @Sendable (URL) -> Int64?) { (self.most, self.free, self.measure) = (most, free, measure) }
+    }
+
+    /// Why a piece wasn't saved. The guest isn't told that it was, so their page keeps it.
+    package enum Full: Error, Equatable { case guest, disk }
+
+    private let limits: Limits?
+    /// What each guest has on this disk of each take.
+    private var used: [URL: Int] = [:]
+    private var measured: (at: Double, free: Int64)?
+
+    package init(root: URL, limits: Limits? = nil) { (self.root, self.limits) = (root, limits) }
 
     /// `<project>.ftc/guests`, or `guests` beside the take in an ordinary folder.
     package static func root(for movie: URL) -> URL {
@@ -60,12 +81,45 @@ package actor GuestStore {
         guard CallNames.isGuest(p.guest), CallNames.isTake(p.take), p.part >= 0, p.segment >= 0, p.seq >= 0, p.data.count <= Piece.most else {
             throw RecorderError("A piece of a guest's recording had a name that can't be a file")
         }
-        let id = SegmentID(kind: p.kind, take: p.take, guest: p.guest, part: p.part, segment: p.segment), dir = folder(id)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let id = SegmentID(kind: p.kind, take: p.take, guest: p.guest, part: p.part, segment: p.segment), dir = folder(id), fm = FileManager.default
+        let part = !p.data.isEmpty && !fm.fileExists(atPath: dir.appendingPathComponent("\(p.seq).part").path)
+        let end = p.final && !fm.fileExists(atPath: dir.appendingPathComponent("\(p.seq).end").path)
+        // It is here already, so the guest can let it go, however full the disk is.
+        guard part || end else { return .again }
+        // The least a file takes on the disk.
+        let size = max(p.data.count, 4096), whose = folder(take: p.take, guest: p.guest)
+        try fits(size, whose)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         var saved = Saved.again
         if !p.data.isEmpty, try place(p.data, at: dir.appendingPathComponent("\(p.seq).part")) { saved = .new }
         if p.final, try place(Data(), at: dir.appendingPathComponent("\(p.seq).end")) { saved = .new }
+        if saved == .new {
+            used[whose, default: 0] += size
+            measured?.free -= Int64(size)
+        }
         return saved
+    }
+
+    private func fits(_ size: Int, _ whose: URL) throws {
+        guard let limits else { return }
+        let have = used[whose] ?? onDisk(whose)
+        used[whose] = have
+        guard have + size <= limits.most else { throw Full.guest }
+        let now = ProcessInfo.processInfo.systemUptime
+        if measured == nil || now - measured!.at >= 1 { measured = limits.measure(root).map { (now, $0) } }
+        if let free = measured?.free, free - Int64(size) < limits.free { throw Full.disk }
+    }
+
+    /// From before OpenCam was opened: the pieces of both copies.
+    private func onDisk(_ whose: URL) -> Int {
+        var total = 0
+        for kind in [Piece.Kind.full, .backup] {
+            let all = FileManager.default.enumerator(at: whose.appendingPathComponent(kind.rawValue), includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey])
+            for case let url as URL in all ?? .init() {
+                if let v = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]), v.isRegularFile == true { total += max(v.fileSize ?? 0, 4096) }
+            }
+        }
+        return total
     }
 
     /// Writes beside it and renames, which never replaces a file that is there. false: it was there.

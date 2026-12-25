@@ -27,6 +27,8 @@ package enum FromApp: Equatable {
     case hush(guest: String?)
     /// Shows a reaction to the guests. `but`: whoever sent it.
     case react(emoji: String, but: String?)
+    /// Everybody you let in, in this call. The page sends your picture, sound and screen to nobody else, and takes nothing from them.
+    case letIn([String])
     /// Takes one guest out. What they recorded keeps coming.
     case remove(guest: String)
     /// The call is over: guests send what they still have, then leave. `open`: the room stays, and their links work again next time.
@@ -99,6 +101,7 @@ package enum FromApp: Equatable {
             var out: [String: Any] = ["type": "react", "emoji": emoji]
             if let but { out["but"] = but }
             return out
+        case let .letIn(guests): return ["type": "let", "guests": guests]
         case let .remove(guest): return ["type": "remove", "guest": guest]
         case let .end(open): return ["type": "end", "open": open]
         case let .leave(open): return ["type": "leave", "open": open]
@@ -190,17 +193,20 @@ package struct CallGuest: Equatable, Identifiable {
     package var canRecord: Bool
     /// excellent, good, poor, lost or unknown.
     package var quality: String
+    /// The call server's own name for this time they came, as in `CallKnock`.
+    package var visit: String
 
     /// Pieces of their sound or picture are really missing.
     package var isWeak: Bool { quality == "poor" || quality == "lost" }
 
-    package init(id: String, name: String, camera: Bool = true, mic: Bool = true, canRecord: Bool = true, quality: String = "unknown") {
+    package init(id: String, name: String, camera: Bool = true, mic: Bool = true, canRecord: Bool = true, quality: String = "unknown", visit: String = "") {
         self.id = id
         self.name = name
         self.camera = camera
         self.mic = mic
         self.canRecord = canRecord
         self.quality = quality
+        self.visit = visit
     }
 }
 
@@ -258,7 +264,7 @@ private struct Wire: Decodable {
 
     private struct GuestWire: Decodable {
         let identity: String, name: String?
-        let camera: Bool?, mic: Bool?, canRecord: Bool?, quality: String?
+        let camera: Bool?, mic: Bool?, canRecord: Bool?, quality: String?, visit: String?
     }
 
     private struct KnockWire: Decodable { let identity: String, name: String?, proof: String?, visit: String? }
@@ -283,7 +289,7 @@ private struct Wire: Decodable {
             let guests = ((try? c.decode([GuestWire].self, forKey: .guests)) ?? []).compactMap { g -> CallGuest? in
                 guard CallNames.isGuest(g.identity) else { return nil }
                 return CallGuest(id: g.identity, name: String((g.name ?? "").prefix(80)), camera: g.camera ?? false, mic: g.mic ?? false,
-                                 canRecord: g.canRecord ?? false, quality: String((g.quality ?? "unknown").prefix(20)))
+                                 canRecord: g.canRecord ?? false, quality: String((g.quality ?? "unknown").prefix(20)), visit: String((g.visit ?? "").prefix(80)))
             }
             let waiting = ((try? c.decode([KnockWire].self, forKey: .waiting)) ?? []).filter { CallNames.isGuest($0.identity) }
                 .map { CallKnock(id: $0.identity, name: String(($0.name ?? "").prefix(80)), proof: String(($0.proof ?? "").prefix(80)), visit: String(($0.visit ?? "").prefix(80))) }
