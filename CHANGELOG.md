@@ -2,9 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.102
+## Unreleased
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
+
+## 1.102 (2026-12-24)
+
 - The first time OpenCam opens on a Mac that never had it, one page shows the add-ons, each with its size and what it does. All are off. Add what you want, or Skip. Nothing is downloaded without a click. It shows once, after the question about the studio folder and after macOS has asked about the camera and the mic. Whoever already uses OpenCam never sees it.
 - Guest calls are an add-on, with nothing to download. They stay on for everyone who used OpenCam before, also without call settings, and are off only where OpenCam is new. When they are off, the Studio records you alone, and Invite offers to turn them on. Turning them off keeps your call settings, keys, rooms and recordings, and takes with a guest still open and export.
 - Invite has a button to the call settings when they aren't filled in yet.
