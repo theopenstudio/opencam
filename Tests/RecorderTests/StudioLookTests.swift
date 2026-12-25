@@ -40,4 +40,10 @@ final class StudioLookTests: XCTestCase {
         XCTAssertEqual(widths, widths.sorted())
         XCTAssertGreaterThan(widths[3], widths[0] + 60, "Words where they fit")
     }
+
+    /// A long address breaks where it reads well, and is still the same address.
+    func testAnAddressBreaksAtItsParts() {
+        XCTAssertEqual(EmailText.breaks("dana@example.com").split(separator: "\u{200B}"), ["dana@", "example", ".com"])
+        XCTAssertEqual(EmailText.breaks("Dr. Dana Levi"), "Dr. Dana Levi")
+    }
 }

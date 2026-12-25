@@ -14,14 +14,13 @@ struct LobbyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Only you see this. Nothing is sent or recorded until you enter a room.")
+                YouCard(model: model, call: call)
+                Text("Only you see and hear this. Nothing is sent or recorded until you enter a room.")
                     .font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     KitLabel("Active")
                     CountPill(rooms.active.count)
                     Spacer(minLength: 0)
-                    Button { rooms.form = rooms.form == .room ? nil : .room } label: { ShortLabel(name: "New room", icon: "plus", words: true) }
-                        .buttonStyle(.pill(on: rooms.form == .room)).controlSize(.small).focusable(false).howTo("Rooms", "Makes a room. Up to five can be open.")
                 }
                 if rooms.form == .room { RoomForm(model: model, rooms: rooms, id: nil) }
                 if rooms.active.isEmpty, rooms.form != .room {
@@ -63,9 +62,9 @@ struct LobbyView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Button { rooms.picked = one.id } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Image(systemName: open ? "door.left.hand.open" : "door.left.hand.closed").font(.system(size: 13, weight: .medium)).frame(width: 18)
-                        Text(one.name).font(.kit(.title)).lineLimit(1)
+                        Text(one.name).font(.kit(.title)).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
                     if let people, people.inside + people.waiting.count > 0 { RoomPeople(inside: people.inside, waiting: people.waiting).padding(.leading, 26) }
@@ -156,6 +155,18 @@ struct CopyLinks: View {
     }
 }
 
+/// An address, or a name. An address too long for one line breaks after its @ or a dot, not in the middle of a word.
+struct EmailText: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    static func breaks(_ text: String) -> String {
+        text.contains("@") ? text.replacingOccurrences(of: "@", with: "@\u{200B}").replacingOccurrences(of: ".", with: "\u{200B}.") : text
+    }
+
+    var body: some View { Text(Self.breaks(text)).lineLimit(4).fixedSize(horizontal: false, vertical: true).accessibilityLabel(text) }
+}
+
 /// Everyone who was invited, and what became of it.
 struct InviteRows: View {
     @ObservedObject var rooms: RoomsModel
@@ -176,8 +187,8 @@ struct InviteRows: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: !i.works() ? "envelope.badge.shield.half.filled" : i.joined == nil ? "envelope" : "checkmark.circle").font(.system(size: 11, weight: .medium)).frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
-                Text(i.label).font(.kit(.body)).foregroundStyle(.white).lineLimit(2)
-                if !i.name.isEmpty { Text(i.email).lineLimit(2).truncationMode(.middle) }
+                EmailText(i.label).font(.kit(.body)).foregroundStyle(.white)
+                if !i.name.isEmpty { EmailText(i.email) }
                 Text(Self.status(i)).fixedSize(horizontal: false, vertical: true)
             }
             .layoutPriority(1)
@@ -276,8 +287,8 @@ struct KnockCard: View {
                 }
                 .frame(width: 88, height: 56).clipShape(RoundedRectangle(cornerRadius: Kit.Corner.small, style: .continuous)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.kit(.title)).lineLimit(1)
-                    if let email = invite?.email { Text(email).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1).truncationMode(.middle) }
+                    Text(name).font(.kit(.title)).fixedSize(horizontal: false, vertical: true)
+                    if let email = invite?.email { EmailText(email).font(.kit(.small)).foregroundStyle(.quiet) }
                     Text("Waiting to come in").font(.kit(.small)).foregroundStyle(Kit.amber)
                 }
             }
@@ -342,7 +353,8 @@ struct LobbyBar: View {
     var body: some View {
         HStack(spacing: 8 * fit) {
             if let picked {
-                ControlButton("Enter \(picked.name.count > 22 ? picked.name.prefix(21) + "\u{2026}" : picked.name)", "", "arrow.right.circle.fill", help: "Rooms", tip: "Enter room. Your camera and mic go live there.", tint: .green, filled: true) { model.enterRoom(picked.id) }
+                // A name too long for the button is on the list, and marked there.
+                ControlButton(picked.name.count > 22 ? "Enter room" : "Enter \(picked.name)", "", "arrow.right.circle.fill", help: "Rooms", tip: "Enter room. Your camera and mic go live there.", tint: .green, filled: true) { model.enterRoom(picked.id) }
                     .frame(maxWidth: 320 * max(fit, 0.8))
             }
             ControlButton("New room", "", "plus", help: "Rooms", tip: "Makes a room. Up to five can be open.", filled: picked == nil) { StudioPanel.show(.people, model); rooms.form = .room }

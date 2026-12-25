@@ -188,7 +188,10 @@ struct MainView: View {
                 } else {
                     EditTimeline(edit: edit, recorder: model).allowsHitTesting(false).glass().stage(.lane)
                 }
-            } else if model.inPodcast { StudioBottom(model: model, prompter: prompter, gap: Kit.gap * max(fit, 0.7)).stage(.lane) } else { panels.stage(.lane) }
+            } else if model.inPodcast {
+                // Nothing records in the lobby, so there are no words or numbers yet.
+                if !model.inLobby { StudioBottom(model: model, prompter: prompter, gap: Kit.gap * max(fit, 0.7)).stage(.lane) }
+            } else { panels.stage(.lane) }
             if edit == nil, model.inPodcast {
                 if !panelHidden || model.inLobby {
                     StudioPanel(model: model, prompter: prompter)

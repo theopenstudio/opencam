@@ -175,7 +175,7 @@ private struct PeopleView: View {
                     if let now = rooms.now, rooms.form == .invite(now.id) { RoomForm(model: model, rooms: rooms, id: now.id) }
                     ForEach(rooms.waiting) { KnockCard(rooms: rooms, knock: $0) }
                     if !scene.choices.isEmpty { layouts }
-                    you
+                    YouCard(model: model, call: call)
                     ForEach(call.guests) { guest($0) }
                     if let now = rooms.now { InviteRows(rooms: rooms, one: now, without: Set(call.guests.map(\.id) + rooms.waiting.map(\.id))) }
                     if scene.recordsSound { callWindow }
@@ -236,57 +236,21 @@ private struct PeopleView: View {
 
     // MARK: Who is here
 
-    private func card<Content: View>(_ name: String, _ icon: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 13, weight: .medium)).frame(width: 18)
-                Text(name).font(.kit(.title)).lineLimit(1)
-            }
-            content()
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .plate(Kit.Corner.card)
-        .accessibilityElement(children: .contain).accessibilityLabel(name)
-    }
-
-    private func line(_ icon: String, _ text: String, _ color: Color = Kit.quiet) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: icon).font(.system(size: 11, weight: .medium)).frame(width: 18)
-            Text(text).font(.kit(.small)).fixedSize(horizontal: false, vertical: true)
-        }
-        .foregroundStyle(color)
-    }
-
     private var taking: Bool { model.state == .recording }
 
-    private var you: some View {
-        card("You", "person.fill") {
-            if model.ownCard { line("sdcard", "Your camera records to its own card") } else {
-                let off = model.cameraID != nil && !model.cameraOn
-                line(model.cameraID == nil || off ? "video.slash" : "video", off ? "\(model.cameraName ?? "Camera"), off" : (model.cameraName ?? "No camera") + (model.format.map { ", \($0.width)x\($0.height), \($0.rate) fps" } ?? ""), model.cameraID == nil || off ? Kit.amber : Kit.quiet)
-            }
-            line(model.muted ? "mic.slash" : "mic", model.muted ? "\(model.micName ?? "Mic"), muted" : model.micName ?? "No mic", model.muted || model.micID == nil ? Kit.amber : Kit.quiet)
-            StudioMeter(meter: model.meter).apart().frame(height: 6).padding(.leading, 26)
-            line("internaldrive", taking ? "Recording on this Mac" : "Records on this Mac")
-            if call.sharing { line("rectangle.on.rectangle", call.guests.isEmpty ? "Your guest will see the screen you share" : "\(call.names) can see the screen you share") }
-        }
-        .howTo("Side panel", "You, as you are recorded: your camera's own size, and your mic.")
-    }
-
     private func guest(_ g: CallGuest) -> some View {
-        card(call.name(of: g.id), "person.fill") {
-            line(g.camera ? "video" : "video.slash", g.camera ? "Camera on" : "Camera off")
-            line(g.mic ? "mic" : "mic.slash", g.mic ? "Mic on" : "Mic off")
-            line(g.canRecord ? "desktopcomputer" : "exclamationmark.triangle", CallModel.place(g, taking: taking), g.canRecord ? Kit.quiet : Kit.amber)
+        personCard(call.name(of: g.id), "person.fill") {
+            personLine(g.camera ? "video" : "video.slash", g.camera ? "Camera on" : "Camera off")
+            personLine(g.mic ? "mic" : "mic.slash", g.mic ? "Mic on" : "Mic off")
+            personLine(g.canRecord ? "desktopcomputer" : "exclamationmark.triangle", CallModel.place(g, taking: taking), g.canRecord ? Kit.quiet : Kit.amber)
             StudioMeter(meter: call.meter(of: g.id)).apart().frame(height: 6).padding(.leading, 26)
             HStack(spacing: 8) {
                 Image(systemName: "speaker.wave.2").font(.system(size: 11, weight: .medium)).frame(width: 18).foregroundStyle(.quiet)
                 Slider(value: Binding(get: { call.volumes[g.id] ?? 1 }, set: { call.setVolume($0, of: g.id) }), in: 0...1).controlSize(.mini).accessibilityLabel("How loud you hear \(call.name(of: g.id))")
             }
             .howTo("Hear and mute your guests", "How loud you hear them. Their recording stays as it is.")
-            if let came = CallModel.came(here: call.here[g.id] ?? 0, left: call.left[g.id] ?? 0) { line("arrow.down.circle", came).monospacedDigit() }
-            if g.quality == "poor" || g.quality == "lost" { line("wifi.exclamationmark", "Weak connection. Their own recording isn't affected.", Kit.amber) }
+            if let came = CallModel.came(here: call.here[g.id] ?? 0, left: call.left[g.id] ?? 0) { personLine("arrow.down.circle", came).monospacedDigit() }
+            if g.quality == "poor" || g.quality == "lost" { personLine("wifi.exclamationmark", "Weak connection. Their own recording isn't affected.", Kit.amber) }
         }
         .howTo("Side panel", "Your guest. What they recorded comes to this Mac while you talk.")
         .contextMenu { guestMenu(g) }
@@ -303,7 +267,7 @@ private struct PeopleView: View {
     }
 
     private var callWindow: some View {
-        card("The call's window", "macwindow") { line("waveform", taking ? "Recording its sound as your guest's voice" : "Its sound is recorded as your guest's voice") }.howTo("Record a call")
+        personCard("The call's window", "macwindow") { personLine("waveform", taking ? "Recording its sound as your guest's voice" : "Its sound is recorded as your guest's voice") }.howTo("Record a call")
     }
 
     private var note: some View {
@@ -353,6 +317,50 @@ private struct PeopleView: View {
         }
         .buttonStyle(.pill).focusable(false)
         .padding(.horizontal, 14).padding(.vertical, 12)
+    }
+}
+
+private func personCard<Content: View>(_ name: String, _ icon: String, @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 13, weight: .medium)).frame(width: 18)
+            Text(name).font(.kit(.title)).fixedSize(horizontal: false, vertical: true)
+        }
+        content()
+    }
+    .padding(12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .plate(Kit.Corner.card)
+    .accessibilityElement(children: .contain).accessibilityLabel(name)
+}
+
+private func personLine(_ icon: String, _ text: String, _ color: Color = Kit.quiet) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Image(systemName: icon).font(.system(size: 11, weight: .medium)).frame(width: 18)
+        Text(text).font(.kit(.small)).fixedSize(horizontal: false, vertical: true)
+    }
+    .foregroundStyle(color)
+}
+
+/// You, as you are recorded. In the lobby it says how you look and sound before anybody is there.
+struct YouCard: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var call: CallModel
+
+    var body: some View {
+        personCard("You", "person.fill") {
+            if model.ownCard { personLine("sdcard", "Your camera records to its own card") } else {
+                let off = model.cameraID != nil && !model.cameraOn
+                personLine(model.cameraID == nil || off ? "video.slash" : "video", off ? "\(model.cameraName ?? "Camera"), off" : (model.cameraName ?? "No camera") + (model.format.map { ", \($0.width)x\($0.height), \($0.rate) fps" } ?? ""), model.cameraID == nil || off ? Kit.amber : Kit.quiet)
+            }
+            personLine(model.muted ? "mic.slash" : "mic", model.muted ? "\(model.micName ?? "Mic"), muted" : model.micName ?? "No mic", model.muted || model.micID == nil ? Kit.amber : Kit.quiet)
+            StudioMeter(meter: model.meter).apart().frame(height: 6).padding(.leading, 26)
+            if !model.inLobby {
+                personLine("internaldrive", model.state == .recording ? "Recording on this Mac" : "Records on this Mac")
+                if call.sharing { personLine("rectangle.on.rectangle", call.guests.isEmpty ? "Your guest will see the screen you share" : "\(call.names) can see the screen you share") }
+            }
+        }
+        .howTo("Side panel", model.inLobby ? "Try your camera and mic. The bar moves when you talk. Only you see and hear this." : "You, as you are recorded: your camera's own size, and your mic.")
     }
 }
 

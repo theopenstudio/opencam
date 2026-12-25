@@ -81,11 +81,8 @@ struct StudioBottom: View {
     private var icons: some View {
         HStack(spacing: 8) {
             icon(model.muted ? "mic.slash" : "mic", "Mic and sound", .settings, section: StudioSettings.sound)
-            // In the lobby the Side panel has the rooms.
-            if !model.inLobby {
-                icon("person.2", "People", .people)
-                icon("text.alignleft", "Script", .script)
-            }
+            icon("person.2", "People", .people)
+            icon("text.alignleft", "Script", .script)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 14).padding(.bottom, 8)
