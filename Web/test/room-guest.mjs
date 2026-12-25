@@ -11,6 +11,10 @@ const text = async (id) => (await page.waitForSelector(id, { state: 'visible' })
 const does = {
   open: async (link) => { await page.goto('about:blank'); await page.goto(link); await page.waitForSelector('#lobby', { state: 'visible' }); },
   ask: async (email) => { await page.fill('#name', 'Sam'); await page.fill('#email', email); await page.click('#join:enabled'); },
+  // With a room's own link: only a name, or none.
+  knock: async (name) => { await page.fill('#name', name ?? ''); await page.click('#join:enabled'); },
+  reload: async () => { page.once('dialog', (d) => void d.accept()); await page.reload(); await page.waitForSelector('#lobby', { state: 'visible' }); },
+  state: () => page.evaluate(() => JSON.stringify(window.__guest?.state ?? null)),
   problem: () => text('#lobby-problem-text'),
   waits: () => text('#waiting'),
   inside: async () => { await page.waitForSelector('#call', { state: 'visible' }); return 'yes'; },

@@ -126,4 +126,100 @@ import XCTest
         XCTAssertEqual(said, "ok This room is closed")
         XCTAssertEqual(problems, [])
     }
+
+    /// One link, sent to two people. Each is somebody of their own, waits without a trace in the call, and is recorded apart.
+    func testOneLinkForTwo() async throws { try await oneLink(site: "http://127.0.0.1:4173") }
+
+    private func oneLink(site: String) async throws {
+        guard ProcessInfo.processInfo.environment["ROOM_LIVE"] != nil else { throw XCTSkip("no ROOM_LIVE") }
+        _ = NSApplication.shared
+        let d = UserDefaults.standard, keys = ["project", "projectBeforeRoom", "recordingsFolder"], was = keys.map { d.object(forKey: $0) }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("live-" + UUID().uuidString).resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { for (key, value) in zip(keys, was) { d.set(value, forKey: key) }; try? FileManager.default.removeItem(at: root) }
+        let call = CallModel(), rooms = RoomsModel(call: call, library: TakeLibrary(root: root))
+        call.place = { CallPlace(server: "ws://127.0.0.1:7880", key: "devkey", site: site) }
+        (call.secret, call.hasSecret) = ({ "secret" }, { true })
+        call.devices = { (nil, nil, "Ariel") }
+        var problems: [String] = [], copied: [String] = []
+        (call.onProblem, rooms.onProblem) = ({ problems.append($0) }, { problems.append($0) })
+        rooms.copyText = { copied.append($0) }
+        let id = try rooms.create("One link")
+        rooms.copyLink(in: id)
+        rooms.copyLink(in: id)
+        let link = try XCTUnwrap(copied.first)
+        XCTAssertEqual(copied, [link, link], "The same link every time")
+
+        let one = try Guest(), two = try Guest()
+        defer { rooms.leave(); call.leave(); one.quit(); two.quit() }
+        func ok(_ guest: Guest, _ line: String, _ at: UInt = #line) async throws -> String { let said = try await guest.say(line); XCTAssertTrue(said.hasPrefix("ok"), said, line: at); return said }
+        try await one.ready()
+        try await two.ready()
+        _ = try await ok(one, "open \(link)")
+        _ = try await ok(one, "knock Sam")
+        _ = try await ok(one, "waits")
+
+        // From the lobby.
+        for _ in 0..<40 where rooms.others[id]?.waiting.first?.name != "Sam" { await rooms.look(); try await Task.sleep(for: .milliseconds(250)) }
+        XCTAssertEqual(rooms.others[id]?.waiting.map(\.name), ["Sam"])
+
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 360), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        rooms.enter(id)
+        try window.contentView?.addSubview(XCTUnwrap(call.page?.view))
+        call.page?.view.frame = window.contentLayoutRect
+        // The same name, and the same link, at the same time.
+        _ = try await ok(two, "open \(link)")
+        _ = try await ok(two, "knock Sam")
+        try await soon("Both are at the door") { Set(rooms.waiting.map(\.id)).count == 2 }
+        XCTAssertEqual(rooms.waiting.map(\.name), ["Sam", "Sam"])
+        XCTAssertTrue(call.guests.isEmpty && call.state.waiting.isEmpty, "Nobody who waits is in the call's own room")
+        try await soon("You see how they look") { rooms.waiting.allSatisfy { rooms.faces[$0.id] != nil } }
+
+        let first = rooms.waiting[0], second = rooms.waiting[1]
+        rooms.letIn(first.id, visit: first.visit)
+        try await soon("The first is in") { call.guests.map(\.id) == [first.id] }
+        XCTAssertEqual(rooms.waiting.map(\.id), [second.id], "The other one still waits")
+        rooms.letIn(second.id, visit: second.visit)
+        try await soon("Both are in") { Set(call.guests.map(\.id)) == [first.id, second.id] }
+        for guest in [one, two] { let said = try await ok(guest, "inside"); XCTAssertEqual(said, "ok yes") }
+
+        // Recorded apart.
+        let movie = root.appendingPathComponent("REC_20261225_030303.mov")
+        try Data("x".utf8).write(to: movie)
+        call.takeStarted("REC_20261225_030303", movie: movie)
+        call.partStarted("REC_20261225_030303", at: 0)
+        func pieces(_ guest: String, _ ext: String) -> Int {
+            let at = GuestStore.root(for: movie).appendingPathComponent("REC_20261225_030303/\(guest)/full")
+            return (FileManager.default.enumerator(at: at, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == ext }.count
+        }
+        try await soon("Both send their own recording") { pieces(first.id, "part") >= 3 && pieces(second.id, "part") >= 3 }
+
+        // A reload: the same guest, at the door again, and still recorded with the other one once let in.
+        _ = try await ok(one, "reload")
+        _ = try await ok(one, "knock Sam")
+        _ = try await ok(one, "waits")
+        try await soon("The one who reloaded waits") { rooms.waiting.count == 1 }
+        let back = rooms.waiting[0]
+        XCTAssertTrue([first.id, second.id].contains(back.id), "The same guest as before")
+        XCTAssertFalse([first.visit, second.visit].contains(back.visit))
+        XCTAssertTrue(rooms.isBack(back.id))
+        rooms.letIn(back.id, visit: back.visit)
+        try await soon("Both are in again") { Set(call.guests.map(\.id)) == [first.id, second.id] }
+        let had = pieces(back.id, "part")
+        try await soon("Their recording goes on") { pieces(back.id, "part") >= had + 2 }
+        call.partEnded(at: 10)
+        call.takeFinished("REC_20261225_030303", length: 10, thrown: false)
+        try await soon("Everything came") { pieces(first.id, "end") >= 1 && pieces(second.id, "end") >= 1 && pieces(back.id, "end") >= 2 }
+
+        // A new link: the old one is over, and nobody in the call notices.
+        rooms.newLink(in: id)
+        XCTAssertEqual(copied.count, 3)
+        XCTAssertNotEqual(copied[2], link)
+        XCTAssertEqual(Set(call.guests.map(\.id)), [first.id, second.id])
+        rooms.call.remove(first.id)
+        try await soon("One is out") { call.guests.map(\.id) == [second.id] }
+        XCTAssertEqual(problems, [])
+    }
 }
