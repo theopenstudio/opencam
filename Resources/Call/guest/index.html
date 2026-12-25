@@ -38,7 +38,8 @@
             <button id="retry" class="pill" type="button">Try again</button>
           </div>
           </div>
-          <div class="picks">
+          <button id="picks-toggle" class="pill" type="button" aria-expanded="false" aria-controls="picks">Camera, mic and speaker</button>
+          <div class="picks" id="picks">
           <label class="field"><span>Camera</span><select id="camera"></select></label>
           <label class="field"><span>Mic</span><select id="mic"></select></label>
           <div class="meter" role="img" aria-label="How loud your mic is"><div id="level"></div></div>
@@ -79,6 +80,7 @@
     <div class="stage" id="stage">
       <div class="tile shared" id="shared" hidden>
         <video id="screen-video" playsinline muted autoplay></video>
+        <button id="whole" class="pill small" type="button" hidden>Whole screen</button>
       </div>
       <div class="grip" id="grip" role="separator" tabindex="0" aria-label="Size of the shared screen" hidden></div>
       <div class="tile host">
@@ -109,6 +111,11 @@
         <button class="choice" type="button" data-view="people"><svg viewBox="0 0 48 30" aria-hidden="true"><rect x="1" y="1" width="46" height="28" rx="3"/><rect x="34" y="18" width="11" height="9" rx="2"/></svg>Only people</button>
       </div>
       <button class="pill" id="flip" type="button">Swap sides</button>
+      <div class="seen-tiles">
+        <button class="pill" id="see-host" type="button" aria-pressed="true"></button>
+        <button class="pill" id="see-self" type="button" aria-pressed="true">You</button>
+      </div>
+      <button class="pill" id="fill" type="button" hidden>Full screen</button>
     </div>
     <div id="settings" class="sheet settings glass" role="dialog" aria-label="Camera, mic and speaker" hidden>
       <div class="sheet-head"><h2>Settings</h2><button class="pill small" id="settings-done" type="button">Done</button></div>
