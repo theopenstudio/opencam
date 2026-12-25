@@ -11,10 +11,11 @@ struct LayoutChoicesMenu: View {
         ForEach(edit.layoutChoices(at: time)) { choice in
             Toggle(choice.menuTitle, isOn: Binding(get: { choice.on }, set: { _ in if !choice.on { edit.lay(choice, at: time) } }))
         }
-        let on = edit.fills(at: time), swaps = edit.canSwap(at: time)
-        if swaps || on != nil { Divider() }
+        let on = edit.fills(at: time), gaps = edit.gaps(at: time), swaps = edit.canSwap(at: time)
+        if swaps || on != nil || gaps != nil { Divider() }
         if swaps { Button("Swap Sides") { edit.swapSides(at: time) } }
         if let on { Toggle("Fill", isOn: Binding(get: { on }, set: { _ in edit.toggleFill(at: time) })) }
+        if let gaps { Toggle("Margins", isOn: Binding(get: { gaps }, set: { _ in edit.toggleGaps(at: time) })) }
     }
 }
 

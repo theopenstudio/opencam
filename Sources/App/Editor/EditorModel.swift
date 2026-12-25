@@ -415,7 +415,7 @@ final class EditorModel: ObservableObject {
         func placed(_ was: SceneLayout) -> SceneLayout {
             // Its own crop, file and zoom, as they were at that moment.
             var new = was
-            (new.mode, new.box, new.arrangement, new.cards, new.stack) = (scene.mode, scene.box, scene.arrangement, scene.cards, scene.stack)
+            (new.mode, new.box, new.arrangement, new.cards, new.stack, new.gaps) = (scene.mode, scene.box, scene.arrangement, scene.cards, scene.stack, scene.gaps)
             if new.arrangement == nil { new.screenSide = nil }
             if new.arrangement == nil, new.mode != .background { new.fill = nil }
             for (source, face) in faces { new = new.knowing(face, in: source) }
@@ -448,6 +448,13 @@ final class EditorModel: ObservableObject {
     func toggleFill(at t: Double) {
         guard let on = fills(at: t), let part = screenParts.first(where: { $0.range.contains(t) }) else { return }
         change("Fill") { relayout(&$0, part.file) { $0.change(part.shown) { var new = $0; new.fill = on ? nil : true; return new } } }
+    }
+
+    /// Whether there is space between the tiles there. nil: that layout has no such choice.
+    func gaps(at t: Double) -> Bool? { screen(at: t).flatMap { $0.scene.canGap ? $0.scene.gaps == true : nil } }
+    func toggleGaps(at t: Double) {
+        guard let on = gaps(at: t), let part = screenParts.first(where: { $0.range.contains(t) }) else { return }
+        change("Margins") { relayout(&$0, part.file) { $0.change(part.shown) { var new = $0; new.gaps = !on; return new } } }
     }
 
     private var isTall: Bool { frameSize.height > frameSize.width }

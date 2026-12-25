@@ -6,6 +6,12 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.99.32 (2026-12-24)
+
+- Side by side, Stacked and Side by side with the screen wider have even space around and between the pictures, and round corners, in new recordings and their exports (ARI-1053).
+- Margins, next to Fill, turns it off, while you record or later in the editor.
+- Older takes look exactly as before until you turn Margins on or pick one of these layouts again. One picture alone, and the two panels of a vertical frame, still go edge to edge.
+
 ## 1.99.31 (2026-12-24)
 
 - Add-ons (ARI-1041). Settings has an Add-ons page, with parts of OpenCam you download only if you want them: Transcripts (436 MB) and Clear voice (28 MB). Each shows what it does, its size, its license, and Add or Remove.

@@ -181,6 +181,27 @@ final class MasksFollowTests: XCTestCase {
         }
     }
 
+    /// Turned on for a take from before there was space between the tiles, and off again: a mask stays on what it covers.
+    func testMarginsOnAndOff() async throws {
+        var flat = SceneLayout().arranged(.side, has: [.me, .screen(0)], .wide)
+        flat.gaps = nil
+        let item = try await take(changes: [.init(at: 0, scene: flat)]), e = try await open(item)
+        defer { e.close() }
+        e.seek(3)
+        _ = mask(e, try over(.screen(0), e)); _ = mask(e, try over(.me, e))
+        let masked = e.timeline
+        XCTAssertEqual(e.gaps(at: 3), false)
+        e.toggleGaps(at: 3)
+        XCTAssertEqual(e.gaps(at: 3), true)
+        try await check(e, item, "margins-on", [(3, true, true)])
+        e.toggleGaps(at: 3)
+        XCTAssertEqual(e.gaps(at: 3), false)
+        try await check(e, item, "margins-off", [(3, true, true)])
+        XCTAssertEqual(e.undo(), "Margins")
+        XCTAssertEqual(e.undo(), "Margins")
+        XCTAssertEqual(e.timeline, masked)
+    }
+
     /// One mask over a bit of both. Each part goes with its own.
     func testOneMaskOverBoth() async throws {
         let item = try await take(changes: [.init(at: 0, scene: Self.overlay(.wide))]), e = try await open(item)

@@ -318,6 +318,7 @@ final class PreviewNSView: NSView {
                 add("Add Note Here") { [weak self] in self?.model.addTakeNote(x: at.x, y: at.y) }
             }
         } else if LayoutChoices.canFill(scene.scene) { add("Fill", on: scene.fill) { scene.fill.toggle() } }
+        if scene.scene.canGap { add("Margins", on: scene.gaps) { scene.gaps.toggle() } }
         if scene.arrangement == nil { add("Reset Size") { scene.resetSize() } }
         return menu
     }
