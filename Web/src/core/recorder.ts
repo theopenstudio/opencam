@@ -39,6 +39,8 @@ export function videoBitrate(width: number, height: number, kbps?: number): numb
 
 export const AUDIO_BITRATE = 160_000;
 export const TIMESLICE = 2000;
+/** A recorder that hasn't answered this long after it was asked to stop never will. */
+export const LAST_WORD = 5000;
 
 export interface Piece {
   seq: number;
@@ -75,6 +77,7 @@ export class PieceRecorder {
   private done: Promise<void>;
   private finish!: () => void;
   private stopping = false;
+  private over = false;
   private readonly stream: MediaStream;
   private readonly options: RecorderOptions;
   private readonly on: RecorderEvents;
@@ -115,19 +118,25 @@ export class PieceRecorder {
     };
     recorder.ondataavailable = (event) => {
       tellStarted();
-      if (event.data.size > 0) this.on.piece({ seq: this.seq++, data: event.data, final: false });
+      if (event.data.size > 0 && !this.over) this.on.piece({ seq: this.seq++, data: event.data, final: false });
     };
     recorder.onerror = (event) => {
       const error = (event as unknown as { error?: DOMException }).error;
       this.why = error?.name ? `${error.name}: ${error.message}` : 'The recorder failed.';
     };
     recorder.onstop = () => {
+      if (this.over) return;
       tellStarted();
-      this.on.piece({ seq: this.seq++, data: new Blob([], { type: this.options.mime }), final: true });
-      this.on.stopped(this.why);
-      this.finish();
+      this.close();
     };
     recorder.start(slice);
+  }
+
+  private close(): void {
+    this.over = true;
+    this.on.piece({ seq: this.seq++, data: new Blob([], { type: this.options.mime }), final: true });
+    this.on.stopped(this.why);
+    this.finish();
   }
 
   /** Resolves once the last piece is out. */
@@ -138,6 +147,12 @@ export class PieceRecorder {
     }
     this.stopping = true;
     this.recorder.stop();
+    // Safari's never answers when the mic gave it nothing. Whoever waits for this has to go on all the same.
+    setTimeout(() => {
+      if (this.over) return;
+      this.why ||= "The recorder didn't answer.";
+      this.close();
+    }, LAST_WORD);
     return this.done;
   }
 }

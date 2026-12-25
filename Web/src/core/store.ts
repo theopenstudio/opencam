@@ -41,6 +41,11 @@ export async function openStore(): Promise<Store> {
     });
     // Ask the browser not to clear this when the disk gets full. It may say no; that's fine.
     navigator.storage?.persist?.().catch(() => undefined);
+    // Safari's private windows open one, and then refuse every movie.
+    const tx = db.transaction(DATA, 'readwrite');
+    tx.objectStore(DATA).put(new Blob(['x']), 'try');
+    tx.objectStore(DATA).delete('try');
+    await done(tx);
     return new IdbStore(db);
   } catch {
     return new MemoryStore();

@@ -11,7 +11,9 @@ import {
   RoomEvent,
   RpcError,
   Track,
+  LocalAudioTrack,
   type LocalTrack,
+  LocalVideoTrack,
   VideoPresets,
   isBrowserSupported,
   type RemoteParticipant,
@@ -69,6 +71,9 @@ type Screen = 'lobby' | 'call' | 'message';
 function show(screen: Screen): void {
   for (const s of ['lobby', 'call', 'message'] as Screen[]) $(s).hidden = s !== screen;
   document.body.classList.toggle('in-call', screen === 'call');
+  // Safari's own bars take their colour from the page.
+  document.documentElement.classList.toggle('dark', screen === 'call');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'call' ? '#0b0d12' : '#0b5f95');
 }
 
 function size(bytes: number): string {
@@ -121,8 +126,10 @@ const page = {
     mime: string;
     chunks: number;
     bytes: number;
-    /** The camera lay on its side when it began. */
-    wide: boolean;
+    /** When it last handed over something. */
+    heard: number;
+    /** The camera lay on its side when it began. null: its picture isn't there yet. */
+    wide: boolean | null;
   },
   /** The part the host records, also while this page can't: after a phone was locked it goes on in a new piece. */
   due: null as RecordOrder | null,
@@ -143,6 +150,12 @@ const page = {
   goneTimer: null as ReturnType<typeof setTimeout> | null,
   /** Which of their own devices are off. */
   off: { camera: false, mic: false },
+  /** Which of their devices stopped, and didn't open again. */
+  lost: { camera: false, mic: false },
+  /** How often in a row a recorder gave nothing. */
+  mute: 0,
+  /** This link was opened on another device, and the call is there now. */
+  elsewhere: false,
   /** A device is being swapped. */
   swapping: false,
   /** The guest left. */
@@ -389,30 +402,30 @@ async function change(kind: 'camera' | 'mic', broken = false): Promise<void> {
       old.stop();
       return open();
     });
-    if (stays()) {
-      // Recording started meanwhile, with the old one.
+    // Recording started meanwhile, with the old one. Or they left, and nothing goes on again after that.
+    if (stays() || over()) {
       track.stop();
       return;
     }
-    const again = page.recording ? { ...page.recording.order } : broken ? page.due : null;
+    const was = page.recording;
+    page.lost[kind] = false;
     use(kind, track);
     const source = kind === 'camera' ? Track.Source.Camera : Track.Source.Microphone;
     const room = page.room, sent = room?.localParticipant.getTrackPublication(source)?.track as LocalTrack | undefined;
-    if (sent) await sent.replaceTrack(track, true);
-    else if (room && !(page.waiting && kind === 'mic')) {
-      await room.localParticipant.publishTrack(track, { source, name: kind });
-      if (page.off[kind]) await setMuted(source, true);
-    }
+    if (sent) {
+      await sent.replaceTrack(track, true);
+      // The call turned it off by itself when the old one stopped.
+      if (!page.off[kind]) await setMuted(source, false);
+    } else if (room && !(page.waiting && kind === 'mic')) await send(room, kind, track);
     old?.stop();
+    if (over()) return void track.stop();
     // The one being recorded had stopped working: the part goes on in a new file.
-    if (again && page.due) {
-      await stopRecording(null, 'Changed the device.');
-      if (page.due) await startRecording(again);
-    }
+    if (was && !coming && page.recording === was) await goOn();
   } catch (error) {
     log('change', kind, error);
     problem(kind === 'camera' ? "That camera couldn't be opened. Another app may be using it." : "That mic couldn't be opened. Another app may be using it.");
     if (!track && old?.readyState === 'ended') use(kind, null);
+    if (broken) page.lost[kind] = true;
   } finally {
     page.swapping = false;
     showPreview();
@@ -420,6 +433,12 @@ async function change(kind: 'camera' | 'mic', broken = false): Promise<void> {
     stopMeter();
     startMeter();
   }
+}
+
+/** The part goes on in a new file, if the host still records it. */
+async function goOn(): Promise<void> {
+  await stopRecording(null, 'Goes on in a new file.');
+  if (page.due && !over()) await startRecording(page.due);
 }
 
 /** `retry`: opening the camera and mic again may help. Otherwise the page's own button is the way on. */
@@ -785,14 +804,22 @@ async function publish(room: Room): Promise<void> {
   // The camera goes out as it is. LiveKit sends smaller copies to whoever needs them; the full
   // size stays for the recording here.
   if (page.camera && !sent(Track.Source.Camera)) {
-    await room.localParticipant.publishTrack(page.camera, { source: Track.Source.Camera, name: 'camera' }).catch(() => undefined);
+    await send(room, 'camera', page.camera).catch(() => undefined);
   }
   if (page.mic && !page.waiting && !sent(Track.Source.Microphone)) {
-    await room.localParticipant.publishTrack(page.mic, { source: Track.Source.Microphone, name: 'mic' }).catch(() => undefined);
+    await send(room, 'mic', page.mic).catch(() => undefined);
   }
-  // What was off before a dropped connection stays off.
+  // Turned off, or on, while it went out.
   if (page.off.camera) await setMuted(Track.Source.Camera, true);
   if (page.off.mic) await setMuted(Track.Source.Microphone, true);
+}
+
+/** Into the call. What is off goes in already off: turned off afterwards, it would be on for a moment. */
+async function send(room: Room, kind: 'camera' | 'mic', media: MediaStreamTrack): Promise<void> {
+  const off = page.off[kind];
+  const track = kind === 'camera' ? new LocalVideoTrack(media, undefined, true) : new LocalAudioTrack(media, undefined, true);
+  if (off) await track.mute();
+  await room.localParticipant.publishTrack(track, { source: kind === 'camera' ? Track.Source.Camera : Track.Source.Microphone, name: kind });
 }
 
 function onTrack(track: RemoteTrack, pub: RemoteTrackPublication, participant: RemoteParticipant): void {
@@ -823,7 +850,8 @@ function showHost(): void {
     : camera?.isMuted ? `${name}'s camera is off.` : name;
 }
 
-async function hostArrived(): Promise<void> {
+/** Says hello, and does what the host answers. `sure`: they said once before that nothing is recorded. */
+async function hostArrived(sure = false): Promise<void> {
   waitForHost(false);
   showHost();
   page.uploader?.hostHere(true);
@@ -837,6 +865,7 @@ async function hostArrived(): Promise<void> {
     pending: { chunks: page.progress.chunks, bytes: page.progress.bytes },
   };
   for (let attempt = 0; attempt < 5; attempt++) {
+    const due = page.due;
     try {
       const answer = await room.localParticipant.performRpc({
         destinationIdentity: HOST_IDENTITY,
@@ -849,7 +878,17 @@ async function hostArrived(): Promise<void> {
       if (reply.removed) await takenOut();
       else if (reply.ended) await callEnded(true);
       else if (page.gone) hostIsBack();
-      else if (reply.recording && !page.left) await startRecording(reply.recording);
+      else if (over()) return;
+      else if (reply.recording) await startRecording(reply.recording);
+      else if (page.due === due) {
+        // They stopped while this page couldn't hear it. Or OpenCam's window was opened again, and is about to say
+        // that the part goes on: whoever is still recording asks once more before stopping.
+        if (page.recording && !sure) setTimeout(() => page.room === room && page.recording && page.due === due && void hostArrived(true), 5000);
+        else {
+          page.due = null;
+          await stopRecording(null, 'The host had stopped.');
+        }
+      }
       return;
     } catch {
       if (!room.remoteParticipants.has(HOST_IDENTITY) || page.room !== room) return;
@@ -869,7 +908,7 @@ function hostAway(left: boolean): void {
 
 /** The call is over here, one way or another. */
 function over(): boolean {
-  return page.ended || page.gone || page.left || page.removed;
+  return page.ended || page.gone || page.left || page.removed || page.elsewhere;
 }
 
 /** A dropped connection comes back in seconds. After that, the host has closed the call without a word. */
@@ -907,7 +946,8 @@ async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<vo
   page.room = null;
   if (reason === DisconnectReason.CLIENT_INITIATED) return;
   if (reason === DisconnectReason.DUPLICATE_IDENTITY) {
-    await stopRecording(null, 'Opened somewhere else.');
+    page.elsewhere = true;
+    await hangUp();
     tell('This call is open somewhere else', 'This link was opened in another tab or on another device. Use that one.');
     return;
   }
@@ -987,7 +1027,8 @@ async function startRecording(order: RecordOrder): Promise<number> {
     mime: page.mime,
     chunks: 0,
     bytes: 0,
-    wide: $<HTMLVideoElement>('self-video').videoWidth > $<HTMLVideoElement>('self-video').videoHeight,
+    heard: now(),
+    wide: lying(),
   };
   recording.recorder = new PieceRecorder(
     new MediaStream(tracks),
@@ -1001,6 +1042,12 @@ async function startRecording(order: RecordOrder): Promise<number> {
       piece(piece) {
         log('piece', segment, piece.seq, piece.data.size, piece.final ? 'final' : '');
         if (piece.data.size > MAX_CHUNK_BYTES) return;
+        if (!piece.final) {
+          recording.heard = now();
+          const silent = page.mute > 1;
+          page.mute = 0;
+          if (silent) showRecording();
+        }
         recording.chunks++;
         recording.bytes += piece.data.size;
         const item: Stored = {
@@ -1038,6 +1085,12 @@ async function startRecording(order: RecordOrder): Promise<number> {
   return segment;
 }
 
+/** Whether the camera's picture lies on its side. null: there is none yet. */
+function lying(): boolean | null {
+  const { videoWidth, videoHeight } = $<HTMLVideoElement>('self-video');
+  return videoWidth ? videoWidth > videoHeight : null;
+}
+
 /** Stops the part being recorded. With an order, only if it is that part. */
 async function stopRecording(order: StopOrder | null, why = ''): Promise<void> {
   if (order && page.due?.take === order.take && page.due.part === order.part) page.due = null;
@@ -1064,29 +1117,76 @@ function onTrackEnded(kind: 'camera' | 'mic'): void {
 // It takes the camera away meanwhile, and often the mic, and no page can stop that. So once the page is
 // back, whatever didn't come back by itself is opened again, and the recording goes on in a new piece.
 
-let coming = false;
+let coming = false, sooner = false;
 
 async function comeBack(): Promise<void> {
-  if (coming || document.hidden || !page.joined || over()) return;
+  if (document.hidden || !page.joined || over()) return;
+  // Locked again before it was done: once more after this.
+  if (coming) return void (sooner = true);
   coming = true;
   try {
     // Most come back by themselves in a moment.
     await new Promise((resolve) => setTimeout(resolve, 1200));
-    for (const kind of ['camera', 'mic'] as const) {
+    const kinds = ['camera', 'mic'] as const;
+    let opened = false;
+    for (const kind of kinds) {
       const track = page[kind];
       if (document.hidden || over()) return;
-      if (track && (track.readyState === 'ended' || track.muted)) await change(kind, true);
+      if (page.lost[kind] || (track && (track.readyState === 'ended' || track.muted))) {
+        await change(kind, true);
+        opened ||= !page.lost[kind];
+      }
     }
-    const dead = (['camera', 'mic'] as const).find((kind) => page[kind] ? page[kind]!.readyState === 'ended' : false);
-    if (dead) banner(dead === 'camera' ? 'Your camera is still off. Tap to turn it on again.' : 'Your mic is still off. Tap to turn it on again.', { label: 'Turn on', run: () => { banner(null); void change(dead, true); } });
-    // Both were taken, so the recorder stopped by itself.
-    else if (page.due && !page.recording && !over()) await startRecording(page.due);
+    if (over()) return;
+    const dead = kinds.find((kind) => page.lost[kind]);
+    if (dead) banner(dead === 'camera' ? 'Your camera is still off. Tap to turn it on again.' : 'Your mic is still off. Tap to turn it on again.', { label: 'Turn on', run: () => { banner(null); void comeBack(); } });
+    if (page.waiting || !page.room) return;
+    if (opened) await stopRecording(null, 'Goes on in a new file.');
+    // The host may have stopped meanwhile, and this page didn't hear it. So it asks, and records only what it is told to.
+    // Without a connection it asks once there is one again.
+    if (page.room?.state === ConnectionState.Connected && hostParticipant()) await hostArrived();
   } finally {
     coming = false;
+    if (sooner) {
+      sooner = false;
+      void comeBack();
+    } else turned();
   }
 }
 
+/** Turned while it records: a movie has one shape, so the other one gets a new piece. */
+function turned(): void {
+  const now = page.recording, wide = lying();
+  if (!now || !isPhone() || wide === null || now.wide === wide || page.swapping || coming) return;
+  if (now.wide === null) now.wide = wide;
+  else void goOn();
+}
+
+/** A piece comes every two seconds. Without one, nothing is being recorded, whatever the recorder says. */
+const NOTHING = 9000;
+
+/** iPhone Safari's recorder can start and give nothing: it waits for a mic that never says a word. */
+function listenToRecorder(): void {
+  const current = page.recording;
+  if (!current || !isPhone() || coming || page.swapping) return;
+  // Time away doesn't count.
+  if (document.hidden) return void (current.heard = now());
+  if (now() - current.heard < NOTHING) return;
+  current.heard = now();
+  page.mute++;
+  if (page.mute === 1) return void goOn();
+  showRecording();
+  banner(`Your phone isn't recording you. ${page.host} still sees and hears you. Tap to try again.`, { label: 'Try again', run: () => { banner(null); void again(); } });
+}
+
+/** The camera and mic opened anew, and then the recorder. */
+async function again(): Promise<void> {
+  for (const kind of ['camera', 'mic'] as const) if (page[kind]) page.lost[kind] = true;
+  await comeBack();
+}
+
 function wireAway(): void {
+  setInterval(listenToRecorder, 1000);
   let recorded = false;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -1101,14 +1201,7 @@ function wireAway(): void {
     recorded = false;
     void comeBack();
   });
-  // Turned while it records: a movie has one shape, so the other one gets a new piece.
-  const video = $<HTMLVideoElement>('self-video');
-  video.addEventListener('resize', () => {
-    const now = page.recording, wide = video.videoWidth > video.videoHeight;
-    if (!now || !isPhone() || !video.videoWidth || now.wide === wide || page.swapping) return;
-    const order = { ...now.order };
-    void stopRecording(null, 'Turned the phone.').then(() => (page.due ? startRecording(order) : undefined));
-  });
+  $('self-video').addEventListener('resize', turned);
 }
 
 // ---------------------------------------------------------------- Sending
@@ -1184,7 +1277,8 @@ function enterCall(): void {
 }
 
 function showRecording(): void {
-  const on = !!page.recording;
+  // Never says so when nothing comes out of the recorder.
+  const on = !!page.recording && page.mute < 2;
   $('rec').classList.toggle('on', on);
   $('rec-text').textContent = on ? 'Recording' : 'Not recording';
   if (page.joined) showHeld();

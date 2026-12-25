@@ -54,7 +54,8 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 - Chat is a tab of the Side panel, and is there with a call. It goes through OpenCam: a guest's private line reaches only the host. It makes no sound and is in no recording. It is saved with the room, and is there again the next time.
 - A guest picks camera, mic and speaker on their own page, before and during the call. Camera and mic are held during a take, as yours are.
 - A guest on a phone has the same page with a layout of its own. Sideways, the shared screen has the whole display and the buttons leave after 4 seconds, but whether they are recorded always shows. Zooming, moving and hiding change only what that guest sees: never the recording, the host, or what is sent.
-- A phone takes the camera away when it is locked or another app is in front, and no page can stop that. The page asks the phone to stay awake, says plainly what happened, and goes on in a new piece. A mic or camera the guest turned off stays off.
+- A phone takes the camera away when it is locked or another app is in front, and no page can stop that. The page asks the phone to stay awake, says plainly what happened, and goes on in a new piece. A mic or camera the guest turned off stays off. It asks the host first, and records only what the host still records.
+- The guest's page never says Recording when nothing comes out of the recorder. On a phone it tries once more by itself, then says so and has a button.
 - Full screen is Record's. The Side panel can stay beside the picture there, is as wide as it was dragged, and never takes more than half.
 - Separate Tracks lists everyone: yours first, then each guest's camera and sound by name, and the copy the call kept of them.
 - In the editor a guest's picture is moved, resized, cropped and masked by hand as yours is. A mask on a person stays on them when the layout changes.

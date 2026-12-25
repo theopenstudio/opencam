@@ -7,7 +7,7 @@ import { complete, guestLink, guestState, join, joinPieces, lastState, messages,
 
 const PHONES = ['iPhone 15 Pro', 'Pixel 7'];
 
-async function openPhone(browser: Browser, name: string, room: string, before?: (page: Page) => Promise<void>): Promise<{ page: Page; context: BrowserContext; touch: CDPSession; turn(sideways: boolean): Promise<void> }> {
+async function openPhone(browser: Browser, name: string, room: string, before?: (page: Page) => Promise<unknown>): Promise<{ page: Page; context: BrowserContext; touch: CDPSession; turn(sideways: boolean): Promise<void> }> {
   const { defaultBrowserType: _, ...phone } = devices[name]!;
   const context = await browser.newContext(phone), page = await context.newPage();
   await before?.(page);
@@ -300,4 +300,196 @@ test('a phone that was locked opens its camera and mic again and goes on recordi
   expect((await guestState(page)).recording).toBe(null);
   await context.close();
   await host.context.close();
+});
+
+/** All the phone's tracks are taken away, and the page is told, as a real phone does. */
+const take = (page: Page) => page.evaluate(() => {
+  for (const t of (window as any).__taken as MediaStreamTrack[]) {
+    if (t.readyState === 'ended') continue;
+    t.stop();
+    t.dispatchEvent(new Event('ended'));
+  }
+});
+const live = (page: Page) => page.evaluate(() => ((window as any).__taken as MediaStreamTrack[]).filter((t) => t.readyState === 'live').map((t) => [t.kind, t.enabled]).sort());
+
+async function recordedPhone(browser: Browser, before?: (page: Page) => Promise<unknown>) {
+  const room = roomName(), host = await openHost(browser, room);
+  const { page, context } = await openPhone(browser, PHONES[0]!, room, before);
+  await join(page);
+  await expect.poll(async () => (await lastState(host.page))?.guests?.length).toBe(1);
+  await toPage(host.page, { type: 'record', take: 'BACK', part: 0 });
+  await expect.poll(async () => (await guestState(page)).recording?.segment).toBe(0);
+  await page.waitForTimeout(1500);
+  return { room, host, page, close: async () => { await context.close(); await host.context.close(); } };
+}
+
+test('after a lock the camera and mic are seen and heard again, in one new piece', async ({ browser }) => {
+  const { host, page, close } = await recordedPhone(browser);
+  await away(page, true);
+  await take(page);
+  await page.waitForTimeout(500);
+  await away(page, false);
+  await expect.poll(async () => (await guestState(page)).recording?.segment, { timeout: 10_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(2500);
+  expect(await live(page)).toEqual([['audio', true], ['video', true]]);
+  expect((await guestState(page)).recording.segment).toBe(1);
+  await expect.poll(async () => { const g = (await lastState(host.page))?.guests?.[0]; return [g?.camera, g?.mic]; }).toEqual([true, true]);
+  await close();
+});
+
+test('a phone that was replaced by another device never records or films again', async ({ browser }) => {
+  const { room, page, close } = await recordedPhone(browser);
+  const other = await browser.newContext(), laptop = await other.newPage();
+  await laptop.goto(guestLink(room, 'guest-1'));
+  await join(laptop);
+  await expect(page.locator('#message-title')).toHaveText('This call is open somewhere else');
+  await expect.poll(() => live(page)).toEqual([]);
+  await away(page, true);
+  await take(page);
+  await away(page, false);
+  await page.waitForTimeout(4000);
+  expect((await guestState(page)).recording).toBe(null);
+  expect(await live(page)).toEqual([]);
+  await other.close();
+  await close();
+});
+
+/** While it is deaf, nothing the host says arrives. */
+const deaf = (page: Page) => page.addInitScript(() => {
+  const real = Object.getOwnPropertyDescriptor(RTCDataChannel.prototype, 'onmessage')!;
+  Object.defineProperty(RTCDataChannel.prototype, 'onmessage', {
+    configurable: true, get() { return real.get!.call(this); },
+    set(heard) { real.set!.call(this, heard && ((e: MessageEvent) => { if (!(window as any).__deaf) heard.call(this, e); })); },
+  });
+});
+
+test('a phone still recording after the host stopped finds out when it is back', async ({ browser }) => {
+  const { host, page, close } = await recordedPhone(browser, deaf);
+  await away(page, true);
+  await page.evaluate(() => ((window as any).__deaf = true));
+  await toPage(host.page, { type: 'stop', take: 'BACK', part: 0 });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => ((window as any).__deaf = false));
+  expect((await guestState(page)).recording).not.toBe(null);
+  await away(page, false);
+  await expect.poll(async () => (await guestState(page)).recording, { timeout: 12_000 }).toBe(null);
+  await close();
+});
+
+test('a phone that missed the host stopping asks before it records again', async ({ browser }) => {
+  const { host, page, close } = await recordedPhone(browser, deaf);
+  await away(page, true);
+  await page.evaluate(() => ((window as any).__deaf = true));
+  await take(page);
+  await toPage(host.page, { type: 'stop', take: 'BACK', part: 0 });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => ((window as any).__deaf = false));
+  await away(page, false);
+  let ever = false;
+  for (let i = 0; i < 30; i++) {
+    ever ||= !!(await guestState(page)).recording;
+    await page.waitForTimeout(150);
+  }
+  expect(ever).toBe(false);
+  // The next part is recorded as always.
+  await toPage(host.page, { type: 'record', take: 'BACK', part: 1 });
+  await expect.poll(async () => (await guestState(page)).recording?.part).toBe(1);
+  await close();
+});
+
+const slowCamera = (page: Page) => page.addInitScript(() => {
+  const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  (window as any).__asked = 0;
+  navigator.mediaDevices.getUserMedia = async (want) => {
+    (window as any).__asked++;
+    if ((window as any).__slow) await new Promise((resolve) => setTimeout(resolve, 2500));
+    if ((window as any).__refuse && want?.audio) throw new DOMException('In use', 'NotReadableError');
+    return real(want);
+  };
+});
+
+test('leaving while the camera is being opened again leaves it off', async ({ browser }) => {
+  const { page, close } = await recordedPhone(browser, slowCamera);
+  await away(page, true);
+  await take(page);
+  const asked = await page.evaluate(() => { (window as any).__slow = true; return (window as any).__asked as number; });
+  await away(page, false);
+  await expect.poll(() => page.evaluate(() => (window as any).__asked)).toBeGreaterThan(asked);
+  await page.tap('#leave');
+  await expect(page.locator('#message-title')).toHaveText('You left the call');
+  await page.waitForTimeout(6500);
+  expect(await live(page)).toEqual([]);
+  await close();
+});
+
+test('a mic that will not open again is said so, and a tap opens it', async ({ browser }) => {
+  const { page, close } = await recordedPhone(browser, slowCamera);
+  await away(page, true);
+  await take(page);
+  await page.evaluate(() => ((window as any).__refuse = true));
+  await away(page, false);
+  await expect(page.locator('#banner-text')).toHaveText('Your mic is still off. Tap to turn it on again.', { timeout: 10_000 });
+  // The camera is recorded meanwhile.
+  await expect.poll(async () => (await guestState(page)).recording?.segment).toBeGreaterThan(0);
+  await page.evaluate(() => ((window as any).__refuse = false));
+  await page.tap('#banner-action');
+  await expect.poll(() => live(page)).toEqual([['audio', true], ['video', true]]);
+  await expect.poll(async () => (await guestState(page)).recording?.segment).toBeGreaterThan(1);
+  await close();
+});
+
+test('a camera and mic turned off before joining are never on in the call, not for a moment', async ({ browser }) => {
+  const room = roomName(), host = await openHost(browser, room);
+  const { page, context } = await openPhone(browser, PHONES[1]!, room);
+  for (const kind of ['mic', 'camera']) await page.locator(`#lobby [data-switch="${kind}"]`).click();
+  await page.evaluate(() => {
+    const real = Object.getOwnPropertyDescriptor(MediaStreamTrack.prototype, 'enabled')!;
+    (window as any).__on = [];
+    Object.defineProperty(MediaStreamTrack.prototype, 'enabled', {
+      configurable: true, get() { return real.get!.call(this); },
+      set(on) {
+        real.set!.call(this, on);
+        // LiveKit turns it on and off again within one step, before it sends anything. Longer than that counts.
+        if (on && ((window as any).__taken as MediaStreamTrack[]).includes(this)) setTimeout(() => real.get!.call(this) && (window as any).__on.push(this.kind), 0);
+      },
+    });
+  });
+  await join(page);
+  await expect.poll(async () => { const g = (await lastState(host.page))?.guests?.[0]; return [g?.camera, g?.mic]; }).toEqual([false, false]);
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => (window as any).__on)).toEqual([]);
+  expect(await live(page)).toEqual([['audio', false], ['video', false]]);
+  await context.close();
+  await host.context.close();
+});
+
+test('a recorder that gives nothing is noticed, tried again, and never keeps the page waiting', async ({ browser }) => {
+  const { host, page, close } = await recordedPhone(browser, (page) => page.addInitScript(() => {
+    // As in iPhone Safari with a mic that says nothing: it starts, hands over nothing, and doesn't answer a stop.
+    const Real = MediaRecorder;
+    (window as any).MediaRecorder = class extends EventTarget {
+      static isTypeSupported = (type: string) => Real.isTypeSupported(type);
+      onstart: any; ondataavailable: any; onstop: any; onerror: any; state = 'inactive'; mimeType = '';
+      real: MediaRecorder | null = null;
+      constructor(stream: MediaStream, options: MediaRecorderOptions) {
+        super();
+        if (!(window as any).__silent) return new Real(stream, options) as any;
+      }
+      start() { this.state = 'recording'; setTimeout(() => this.onstart?.(), 0); }
+      stop() { this.state = 'inactive'; }
+    };
+    (window as any).__silent = true;
+  }));
+  await expect(page.locator('#banner-text')).toContainText("Your phone isn't recording you", { timeout: 40_000 });
+  expect((await guestState(page)).recording.segment).toBe(1);
+  await expect(page.locator('#rec-text')).toHaveText('Not recording');
+  await page.evaluate(() => ((window as any).__silent = false));
+  await page.tap('#banner-action');
+  await expect.poll(async () => (await guestState(page)).progress.sent, { timeout: 20_000 }).toBeGreaterThan(10_000);
+  await expect(page.locator('#rec')).toHaveClass(/on/);
+  const last = (await guestState(page)).recording.segment as number;
+  await toPage(host.page, { type: 'stop', take: 'BACK', part: 0 });
+  await whole(host.page, last);
+  await expect(page.locator('#rec')).not.toHaveClass(/on/);
+  await close();
 });
