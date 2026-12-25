@@ -25,10 +25,10 @@ struct TranscriptPanel: View {
                 ListeningState(listening: edit.listening)
             case .ask:
                 hint("Read your take as text, and cut it by deleting words. It happens on this Mac. " + (Transcriber.Ear.picked == .bark
-                    ? "The first time, it downloads Bark, a free English speech model that keeps your ums. It's 420 MB. To use Apple's instead, click the gear."
+                    ? "It needs an add-on, a free English speech model that keeps your ums: \(AddOn.transcripts.size), once. It asks before it downloads. To use Apple's instead, click the gear."
                     : "The first time, the Mac downloads Apple's English speech model."))
                 Flow {
-                    Button("Make transcript") { edit.transcribe() }.howTo("Make transcript")
+                    Button("Make transcript...") { edit.transcribe() }.howTo("Make transcript")
                     AISettingsButton.gear(.transcripts)
                 }
                 .focusable(false)
@@ -109,7 +109,10 @@ private struct ListeningState: View {
 
     var body: some View {
         if case let .downloading(done) = listening.step {
-            ProgressView(value: min(max(done, 0), 1)) { Text("Downloading the speech model. This happens once.").font(.callout).foregroundStyle(.quiet) }
+            VStack(alignment: .leading, spacing: 8) {
+                ProgressView(value: min(max(done, 0), 1)) { Text(done >= 1 ? "Checking the speech model." : "Adding Transcripts, \(Int(done * 100))% of \(AddOn.transcripts.size). This happens once.").font(.callout).foregroundStyle(.quiet) }
+                Button("Cancel") { AddOnStore.shared.cancel(.transcripts) }.focusable(false).help("Stops the download. Nothing is kept.")
+            }
         } else {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -122,6 +125,7 @@ private struct ListeningState: View {
 /// In Settings.
 struct TranscriptSettings: View {
     @AppStorage(Transcriber.Ear.key) private var ear = Transcriber.Ear.bark
+    @ObservedObject private var addOns = AddOnStore.shared
     @Environment(\.stubbed) private var stubbed
 
     var body: some View {
@@ -131,8 +135,10 @@ struct TranscriptSettings: View {
                 Text("Apple's").tag(Transcriber.Ear.apple)
             }
             .help("What turns your voice into text.")
-            Text(ear == .bark ? "Keeps your ums and repeats, so you can cut them. Free, in English, and nothing you say leaves this Mac.\(stubbed != nil || Bark.isHere ? "" : " It downloads 420 MB the first time.")" : "Built into macOS 26. It leaves out most ums and repeats. Nothing you say leaves this Mac.")
+            Text(ear == .bark ? "Keeps your ums and repeats, so you can cut them. Free, in English, and nothing you say leaves this Mac." : "Built into macOS 26. It leaves out most ums and repeats. Nothing you say leaves this Mac.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            if ear == .bark, stubbed == nil, !addOns.isHere(.transcripts) { AddOnOffer(id: .transcripts) }
+            Button("Open Add-ons") { SettingsTab.addOns.pick() }.howTo("Add-ons", "Add or remove Transcripts.")
         }
     }
 }

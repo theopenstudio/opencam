@@ -12,7 +12,7 @@ import Render
 /// When the whole voice is made it plays instead, and both go. Exports and saved files never have either.
 extension EditorModel {
     /// The sound asked for now, as the slider stands, during a drag too.
-    var askedSound: Sound? { timeline.voiceOn ? timeline.voiceChoice.sound : nil }
+    var askedSound: Sound? { timeline.voiceOn ? voiceChoice.sound : nil }
 
     /// Playback changes the voice now: a sound is asked for, and the edited take plays (not the original, not a peek).
     var liveOn: Bool { !original && !soundPeeking && take.wav != nil && askedSound != nil && player.currentItem != nil }
@@ -25,7 +25,7 @@ extension EditorModel {
 
     /// The voice that plays has its noise taken out, or not, as asked. While it hasn't, no stretch goes over it: that would be
     /// heard come and go. The whole voice takes over as soon as it is made.
-    var clearMatches: Bool { itemVoice.map { $0.clear == timeline.voiceChoice.clear } ?? true }
+    var clearMatches: Bool { itemVoice.map { $0.clear == voiceChoice.clear } ?? true }
 
     /// How long a stretch is: the next 10 seconds.
     static let stretchSeconds = 10.0
@@ -41,7 +41,7 @@ extension EditorModel {
             }
             return s
         }
-        let candidates = [madeVoice, wantedVoice, timeline.voiceChoice].compactMap { $0 }
+        let candidates = [madeVoice, wantedVoice, voiceChoice].compactMap { $0 }
         itemVoice = original ? nil : candidates.first { Self.same(media.voiceFiles, Self.voiceFiles(media, $0)) }
         // The voice file has that sound now: the stretches made with it add nothing.
         if let sound = stretchSound, sound == itemVoice?.sound { stopStretches(publish: false) }
@@ -62,7 +62,7 @@ extension EditorModel {
     /// is finished first and the newest is made after it, so they never pile up.
     func soundChanged(dragging: Bool = false) {
         updateLive()
-        if toneMeasured, toneClear != timeline.voiceChoice.clear {
+        if toneMeasured, toneClear != voiceChoice.clear {
             toneMeasured = false
             warmSound()
             prepareClean()
@@ -90,7 +90,7 @@ extension EditorModel {
         guard !parts.isEmpty else { return }
         stretchStop?.stop()
         stretchTicket &+= 1
-        let stop = VoiceSound.Stop(), ticket = stretchTicket, wavs = liveWavs, takes = takes, main = take.wav, clear = timeline.voiceChoice.clear, clearing = clearStop
+        let stop = VoiceSound.Stop(), ticket = stretchTicket, wavs = liveWavs, takes = takes, main = take.wav, clear = voiceChoice.clear, clearing = clearStop
         stretchStop = stop
         stretchWork = Task {
             let made = await Task.detached(priority: .userInitiated) { () -> [LiveVoice.Stretch]? in
@@ -165,7 +165,7 @@ extension EditorModel {
             return s
         }
         soundWarmStop?.stop()
-        let stop = VoiceSound.Stop(), takes = takes, before = soundWarm, clear = timeline.voiceChoice.clear, clearing = clearStop
+        let stop = VoiceSound.Stop(), takes = takes, before = soundWarm, clear = voiceChoice.clear, clearing = clearStop
         soundWarmStop = stop
         soundWarm = Task.detached(priority: .utility) {
             await before?.value

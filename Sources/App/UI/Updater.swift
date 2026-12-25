@@ -1,4 +1,5 @@
 import AppKit
+import Document
 import Security
 import SwiftUI
 
@@ -93,6 +94,8 @@ final class Updater: ObservableObject {
     /// Only moves, so it's done at once or not at all.
     @discardableResult nonisolated static func install(from folder: URL, over app: URL) -> Bool {
         let fm = FileManager.default, new = staged(folder), past = folder.appendingPathComponent("Old"), old = past.appendingPathComponent(UUID().uuidString + ".app")
+        // An app with an add-on inside leaves it to the one that takes its place.
+        AddOns.carryOver(from: app)
         do {
             let before = (try? fm.contentsOfDirectory(at: past, includingPropertiesForKeys: nil)) ?? []
             try fm.createDirectory(at: past, withIntermediateDirectories: true)

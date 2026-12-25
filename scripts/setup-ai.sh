@@ -66,7 +66,7 @@ line "faster-whisper" "$(check whisper_python)" "runs Whisper on your Mac" "abou
 line "Whisper $MODEL" "$(check has_model)" "writes down what is said in your footage" "about 480 MB"
 line "Claude Code" "$(check has claude)" "Claude, with your own plan: titles, clean up, scripts" "from Homebrew"
 echo
-echo "Bark, which makes the transcripts of your takes, is downloaded by the app the first time it's used."
+echo "Bark, which makes the transcripts of your takes, is an add-on: add it in the app, in Settings, Add-ons. So is Clear voice."
 echo
 
 if [ ${#MISSING[@]} -gt 0 ]; then

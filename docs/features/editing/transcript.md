@@ -4,7 +4,7 @@ Cut the video by deleting words.
 
 ## Rules
 
-- It is made on the Mac, by Bark unless Apple's was picked in Settings. Bark is downloaded the first time someone asks for a transcript, never by itself, and after that nothing goes over the internet. Without macOS 15 and an Apple chip it's Apple's, which needs macOS 26.
+- It is made on the Mac, by Bark unless Apple's was picked in Settings. Bark is the Transcripts [add-on](../add-ons.md). The first time someone asks for a transcript, OpenCam asks before it downloads it and shows the size, and after that nothing goes over the internet. Without macOS 15 and an Apple chip it's Apple's, which needs macOS 26.
 - Make it again replaces a transcript. Cuts are times, so they stay. If it fails, the old one stays.
 - The words on the recording bar are Apple's, which hears as you talk.
 - Cut words stay, crossed out. Clicking one puts it back.
@@ -25,7 +25,7 @@ Cut the video by deleting words.
 
 Choose Transcript in Jobs to see the speech tool and rate the pass. Live words has its own session record.
 
-1. Open a take and click Transcript, then Make transcript. The first time, it downloads a speech model.
+1. Open a take and click Transcript, then Make transcript. The first time, it asks to download a speech model. Or add Transcripts ahead of time in Settings, Add-ons.
 2. Drag over words and press `Delete` to cut them. Click a crossed-out word to put it back, or select several crossed-out words and press `Delete` to restore them together.
 3. To fix a name it gets wrong, open Settings, AI, Transcripts, and add it under Words to get right. The gear beside Make transcript opens that page.
 
@@ -41,6 +41,7 @@ Choose Transcript in Jobs to see the speech tool and rate the pass. Live words h
 | 2026-12-13 | Transcript settings were in the middle of one long AI tab. | Transcripts has its own page: Bark or Apple's, and Words to get right. Its gears open it. |
 | 2026-12-17 | Speech runs were missing from Jobs. | Track runs without logging spoken words. |
 | 2026-12-17 | On long takes the editor checked every word against every cut after each edit. | Look up cuts by time and added parts by ID. Keep pause cuts out of the words as before. |
+| 2026-12-24 | Make transcript started a big download by itself. | It asks first, with the size, and can be cancelled. The speech model is an [add-on](../add-ons.md). |
 
 ## Code
 

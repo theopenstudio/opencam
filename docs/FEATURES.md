@@ -118,7 +118,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Show or hide cuts](features/editing/arrange.md) | Press H to hide the red cuts and scrub through what stays | Built |
 | [Silence](features/editing/basics.md) | Silence the voice and keep the picture | Built |
 | [Remove noise and set the voice](features/editing/basics.md) | Takes out rumble and room noise. Turn picture or voice off, and set the volume | Built |
-| [Clear voice](features/editing/sound.md) | Takes the noise out from under your words, on this Mac. One switch in the Sound tab | Built |
+| [Clear voice](features/editing/sound.md) | Takes the noise out from under your words, on this Mac. One switch in the Sound tab. An add-on | Built |
 | [Frame expansion](features/editing/rooms.md) | Each run appears in Jobs. Expand the Frame: one click widens a take, with a bigger scene made by AI around the frame. The image model (GPT Image 2.6 or Nano Banana 3, on KIE) is picked in Settings, AI, Frame expansion. Rooms are kept as settings for any take, made again to fit a take framed differently. Only the area around your frame is made new. Your frame sets the perspective and scale. The reference guides style, the laptop can close or stay out of shot, and the mic can be partly visible. You can see and change the prompt. Give feedback keeps what is off with a room on this Mac, with the room's pictures, for the next round of fixes. A take framed vertical gets a vertical expansion: the video stays 9:16 (2160 by 3840) with the AI scene above and below the camera | Built |
 | [Masking](features/editing/blur.md) | Hide part of the picture with a box, oval or your own shape, still or moving, in the export only. It stays on what it covers when your face or the screen is moved | Built, tested |
 | [Flip the picture](features/editing/replace-picture.md) | Turn a take's camera picture around, left to right. Undo takes it back | Built |
@@ -160,7 +160,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | Feature | What it does | Status |
 |---|---|---|
 | [Transcript](features/editing/transcript.md) | Your take as text, made on your Mac. Delete words to cut them, click a crossed-out word to put it back, jump to a word or search | Built |
-| [Speech models](features/editing/transcript.md) | Bark 3 keeps your ums and repeats. Apple's is built into macOS 26. Make it again to redo a transcript | Built |
+| [Speech models](features/editing/transcript.md) | Bark 3 keeps your ums and repeats, and is an add-on. Apple's is built into macOS 26. Make it again to redo a transcript | Built |
 | [Words to get right](features/editing/transcript.md) | List names the transcript gets wrong. They are fixed in every take, and your script helps too | Built |
 
 ## Color
@@ -184,6 +184,12 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Use for new takes](features/editing/sound.md) | Every new or imported take starts with the sound you picked | Built |
 | [Sound settings](features/editing/sound.md) | A page in Settings: Clear voice on new takes, the sound they start with, and a sound made from your own takes | Built |
 | [Hear without the sound](features/editing/sound.md) | Hold `\` to hear the voice as recorded | Built |
+
+## Add-ons
+
+| Feature | What it does | Status |
+|---|---|---|
+| [Add-ons](features/add-ons.md) | A page in Settings to download Transcripts and Clear voice, with sizes, progress, Cancel and Remove. A first transcript and an export ask before they download or leave something out | Built, tested |
 
 ## Two angles
 

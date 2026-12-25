@@ -3,8 +3,8 @@ import Document
 
 /// Clear voice: takes the noise out from under the words, not only between them. Clean and the sounds then start from its copy.
 ///
-/// The work is done by `deep-filter`, the command line program of DeepFilterNet (MIT or Apache 2.0), which `scripts/get-deep-filter.sh`
-/// gets and the build puts beside OpenCam's own program. It reads a file and writes a file, on this Mac, and uses no network.
+/// The work is done by `deep-filter`, the command line program of DeepFilterNet (MIT or Apache 2.0). It is the Clear voice add-on: see
+/// `AddOn.clearVoice`. From the source folder, the copy `scripts/get-deep-filter.sh` gets works too. It reads a file and writes a file, on this Mac, and uses no network.
 package enum VoiceClear {
     /// Why no copy could be made, so the caller can tell it from a fault in what comes after.
     package struct Failure: LocalizedError {
@@ -12,20 +12,20 @@ package enum VoiceClear {
         package var errorDescription: String? { message }
     }
 
-    package static let missing = "This copy of OpenCam was built without Clear voice."
+    package static let missing = "Clear voice isn't added. Add it in Settings, Add-ons."
 
     /// For tests: another program, or `.some(nil)` for none.
     package nonisolated(unsafe) static var programForTests: URL??
 
-    private static let found: URL? = {
-        let beside = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent().appendingPathComponent("deep-filter")
-        // `swift run` and `swift test` from the source folder.
-        let tools = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".build/tools/deep-filter")
-        return [beside, tools].compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    /// For `swift run` and `swift test` from the source folder.
+    package nonisolated(unsafe) static var tools: URL? = {
+        let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".build/tools/deep-filter")
+        return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
     }()
 
-    package static var program: URL? { programForTests ?? found }
-    /// This copy of OpenCam has the program.
+    /// Looked up each time: it can be added and removed while OpenCam is open.
+    package static var program: URL? { programForTests ?? AddOns.program(AddOn.deepFilterPath, of: .clearVoice) ?? tools }
+    /// This Mac has the program.
     package static var isHere: Bool { program != nil }
 
     /// What the program works at.
@@ -43,6 +43,9 @@ package enum VoiceClear {
     /// Makes `target`: the voice in `source` without its noise, one channel, 24 bit, at the same rate and exactly as long.
     /// `source` is only read. Once stopped, the program ends at once and nothing is left.
     package static func clear(_ source: URL, to target: URL, stop: VoiceSound.Stop? = nil, pieceSeconds: Double = pieceSeconds) throws {
+        // Before it is looked up, so it isn't removed in between.
+        let done = AddOns.use(.clearVoice)
+        defer { done() }
         guard let program else { throw Failure(message: missing) }
         // With a `stop`, only that ends it: the work may be shared with someone whose own task was cancelled.
         let stopped = { stop?.isStopped ?? Task.isCancelled }

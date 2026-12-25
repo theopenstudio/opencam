@@ -306,7 +306,8 @@ struct LeftOutQuestion: View {
         Color.clear.confirmationDialog(
             model.leavingOut?.title ?? "", isPresented: Binding(get: { model.leavingOut != nil && (model.tracksOf != nil) == inSheet }, set: { if !$0 { model.leavingOut = nil } }), presenting: model.leavingOut
         ) { what in
-            Button("Export Anyway") { what.go() }
+            if let more = what.more { Button(more.name) { more.go() } }
+            Button(what.yes) { what.go() }
             Button("Cancel", role: .cancel) {}
         } message: { Text($0.details) }
     }
@@ -323,6 +324,7 @@ private struct Notices: View {
             if let problem = model.problem {
                 notice(problem, .bad, onDismiss: { model.problem = nil }) {}
             }
+            LostClearVoiceNotice()
             if let text = model.pictureNotice {
                 notice(text, .careful) { EmptyView() }
             }
