@@ -1,6 +1,7 @@
 import AVFoundation
 import Agents
 import AppKit
+import Call
 import Capture
 import Combine
 import Document
@@ -118,7 +119,29 @@ final class AppModel: ObservableObject {
     var contentFeeds: [AnyObject] = []
     let jobs = JobCenter()
     let markSettings = MarkSettings()
+    let reactions = ReactionModel()
+    /// Tests swap it, so your own list is never touched.
+    var onScreen = OnScreenModel()
+    /// The take that was just recorded in the Studio, until the next one or until it is put away.
+    @Published var studioTake: URL?
     let scene = SceneModel()
+    /// A call with guests who came by link, in the Studio.
+    let call = CallModel()
+    /// The Studio's rooms, and the one you are in.
+    private(set) lazy var rooms = RoomsModel(call: call, library: library)
+    private var callWatch: AnyCancellable?
+    private var callDevices: AnyCancellable?
+    private var callMute: AnyCancellable?
+    /// The take is stopping, and the call ends when it's closed.
+    var leaving: Leaving?
+    /// OpenCam waits for the call to end, and then quits.
+    @Published var closingCall = false
+    /// The person won't wait for the rest of their guest's recording.
+    var quitNow = false
+    /// The call was ended for quitting.
+    var callClosed = false
+    /// Asks before something that can't be taken back. Tests answer it themselves. The words: the question, what it means, no, yes.
+    lazy var confirm: (String, String, String, String, @escaping () -> Void) -> Void = { [weak self] in self?.askInWindow($0, $1, $2, $3, $4) }
 
     @Published private(set) var state: EngineState = .idle {
         didSet {
@@ -256,19 +279,29 @@ final class AppModel: ObservableObject {
     @Published var room = AppRoom.record {
         // However a room is left, by a take, the editor or the sidebar, the Library stops playing.
         didSet {
+            // From Home, recording is on your own.
+            if room.films { studio = room } else if room == .home { studio = .record }
             if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() }
-            if oldValue == .home, room != .home, room != .record { restCamera() }
+            if oldValue == .home, room != .home, !room.films { restCamera() }
+            // Their Stop button went with the Studio.
+            if room != .podcast, !isTaking { onScreen.stopSounds() }
+            if room == .podcast, oldValue != .podcast { rooms.reload() }
+            rooms.watch(room == .podcast)
         }
     }
+    /// The room with the camera that was used last: Record or Podcast.
+    private(set) var studio = AppRoom.record { didSet { scene.podcast = inPodcast } }
+    /// What is recorded now is for two people: the Studio, or a part that goes into a podcast.
+    var inPodcast: Bool { over.map { $0.take.podcast } ?? (studio == .podcast) }
     /// The Cutting room's takes are on screen.
     var showTakes: Bool {
         get { room == .cutting && edit == nil && over == nil }
         set {
-            if !newValue { room = .record } else if edit == nil, over == nil, !isTaking, !warming { go(.cutting) }
+            if !newValue { room = studio } else if edit == nil, over == nil, !isTaking, !warming { go(.cutting) }
         }
     }
     /// A room without the camera is on screen, and no take is open.
-    private var elsewhere: Bool { room != .record && edit == nil && over == nil }
+    private var elsewhere: Bool { !room.films && edit == nil && over == nil }
     @Published var codec = VideoCodecChoice(rawValue: UserDefaults.standard.string(forKey: "codec") ?? "") ?? .hevc {
         didSet { UserDefaults.standard.set(codec.rawValue, forKey: "codec") }
     }
@@ -327,6 +360,7 @@ final class AppModel: ObservableObject {
                     room = .cutting
                 }
             }
+            scene.podcast = inPodcast
         }
     }
     /// 3, 2, 1 before recording into a take.
@@ -396,6 +430,8 @@ final class AppModel: ObservableObject {
     var describing = false
     var describeAgain = false
     private var active: Active?
+    /// A take is open: recording, paused or being closed.
+    var hasTake: Bool { active != nil }
     /// Being typed on the live picture.
     @Published private(set) var typingNote: TakeNoteDraft?
     /// Written on the picture of the take being recorded, in its time. One without an end is still on.
@@ -480,8 +516,12 @@ final class AppModel: ObservableObject {
             camera.onPictureChange = { [weak self] text in DispatchQueue.main.async { MainActor.assumeIsolated { self?.pictureNotice = text } } }
             camera.onTurned = { [weak self] text in DispatchQueue.main.async { MainActor.assumeIsolated { self?.show(text) } } }
             camera.onSecondProblem = { [weak self] why in DispatchQueue.main.async { MainActor.assumeIsolated { self?.problem = why } } }
-            camera.secondPicture = { [weak self] image in
-                DispatchQueue.main.async { MainActor.assumeIsolated { if let self, self.cameraOn, !self.cameraUnseen, let id = self.secondID, self.cameras.contains(where: { $0.id == id }) { self.secondPicture = image } } }
+            camera.secondPicture = { [weak self, weak camera] image in
+                DispatchQueue.main.async { MainActor.assumeIsolated {
+                    guard let self, self.cameraOn, !self.cameraUnseen, let id = self.secondID, self.cameras.contains(where: { $0.id == id }) else { return }
+                    self.secondPicture = image
+                    if camera?.secondOn == true { self.scene.secondChanged(CGSize(width: image.width, height: image.height)) }
+                } }
             }
         }
         prompter.onMove = { [weak self] from, to, how in self?.prompterMoved(from, to, how) }
@@ -490,8 +530,9 @@ final class AppModel: ObservableObject {
         scene.onProblem = { [weak self] in self?.problem = $0 }
         scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
         scene.willChange = { [weak self] in self?.sceneWillChange($0) }
-        scene.onArranged = { [weak self] in self?.findFace() }
+        scene.onArranged = { [weak self] in self?.findFaces() }
         scene.onPauseKey = { [weak self] in self?.togglePause() }
+        wireCall()
         handoff.onStatus = { [weak self] id, status in self?.handoffChanged(id, status) }
         lister.onStatus = { [weak self] _, status in self?.listingChanged(status) }
         describer.onStatus = { [weak self] _, status in self?.describingChanged(status) }
@@ -527,7 +568,12 @@ final class AppModel: ObservableObject {
         finishCutShort()
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkFootage(); self?.checkCameraFiles() }
+            MainActor.assumeIsolated {
+                // Takes that were moved or thrown away in Finder go from the list.
+                self?.library.reload()
+                self?.checkFootage()
+                self?.checkCameraFiles()
+            }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkCameraFiles(); self?.finishCutShort() }
@@ -548,7 +594,7 @@ final class AppModel: ObservableObject {
             return event
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.goingToSleep(); self?.restCamera() }
+            MainActor.assumeIsolated { self?.goingToSleep(); self?.restCamera(asked: true) }
         }
         checkDisk()
         updater.begin()
@@ -559,6 +605,8 @@ final class AppModel: ObservableObject {
                 self.micAllowed = mic
                 self.prepared = true
                 self.refreshDevices()
+                // The Studio was opened before the cameras were found.
+                if self.room == .podcast { self.wakeForStudio() }
                 self.voice.requestPermission()
             }
         }
@@ -635,8 +683,12 @@ final class AppModel: ObservableObject {
     /// The person chose to keep the camera off in this session.
     @Published private(set) var previewDeclined = false
 
+    /// The camera and mic were turned off, and not on again.
+    private var rested = false
+
     func turnOn() {
         previewDeclined = false
+        rested = false
         lastUse = Date()
         lastFrame = Date()
         engine.turnOn()
@@ -646,14 +698,15 @@ final class AppModel: ObservableObject {
     func declinePreview() {
         guard state == .idle, !warming, !placing, countdown == nil else { return }
         previewDeclined = true
-        restCamera()
+        restCamera(asked: true)
     }
 
-    /// Turns the camera and mic off, unless a take needs them.
-    func restCamera() {
-        guard engine.isOn, engine.state == .idle, active == nil, !warming, !recordAfter, !placing,
+    /// Turns the camera and mic off, unless a take needs them, or guests who see you. `asked`: you turned it off yourself, or the Mac sleeps.
+    func restCamera(asked: Bool = false) {
+        guard asked || !call.isLive, engine.isOn, engine.state == .idle, active == nil, !warming, !recordAfter, !placing,
               over == nil || (over?.kind == .more && countdown == nil) else { return }
         engine.turnOff()
+        rested = true
         secondPicture = nil
         meter.update(peak: -100, rms: -100)
         refreshDevices()
@@ -666,7 +719,7 @@ final class AppModel: ObservableObject {
         guard engine.isOn else { return }
         let hidden = NSApp.isHidden || window.map { $0.isMiniaturized || !$0.isVisible } ?? false
         let now = Date()
-        if Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn, idle: now.timeIntervalSince(lastUse)) {
+        if !call.isLive, Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn || call.isOn, idle: now.timeIntervalSince(lastUse)) {
             restCamera()
             return
         }
@@ -711,7 +764,9 @@ final class AppModel: ObservableObject {
         attempt {
             var edit = try Edit.load(for: take.movie)
             var new = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
-            let screen = !SceneFile.screenURLs(for: take.movie).isEmpty
+            let layouts = new.scenes?[take.movie.lastPathComponent] ?? SceneFile.load(for: take.movie)?.changes ?? []
+            // Cards stay where they are when their pictures are flipped.
+            let screen = !SceneFile.screenURLs(for: take.movie).isEmpty || layouts.contains { $0.scene.arrangement != nil }
             new.flip(blurs: !screen)
             edit.step("Flip Picture")
             edit.timeline = new
@@ -725,8 +780,20 @@ final class AppModel: ObservableObject {
     // MARK: Devices
 
     var isTaking: Bool { state == .recording || state == .paused }
+    /// Why the camera, its size, the mic and the frame can't be changed now. nil: they can.
+    var held: String? { state == .idle ? nil : "Stop recording to change." }
     var cameraName: String? { cameras.first { $0.id == cameraID }?.name }
     var micName: String? { mics.first { $0.id == micID }?.name }
+
+    #if DEBUG
+    /// For pictures of the app in tests: a made-up camera and mic, that nothing opens. nil: back to what is there.
+    func pretend(_ made: (camera: DeviceInfo, format: FormatInfo, mic: DeviceInfo)?) {
+        prepared = made != nil
+        guard let made else { return refreshDevices() }
+        (cameras, cameraID, cameraOn, noPicture, cameraAllowed) = ([made.camera], made.camera.id, true, false, true)
+        (mics, micID, format, formats) = ([made.mic], made.mic.id, made.format, [made.format])
+    }
+    #endif
 
     private func refreshDevices() {
         if cameraOn != engine.isOn { cameraOn = engine.isOn }
@@ -743,6 +810,9 @@ final class AppModel: ObservableObject {
         let second = (engine as? CaptureEngine)?.secondID
         if secondID != second || !engine.isOn || !cameras.contains(where: { $0.id == second }) { secondPicture = nil }
         secondID = second
+        if let camera = engine as? CaptureEngine {
+            if camera.secondID == nil { scene.secondRemoved() } else if !camera.secondOn { scene.secondChanged(nil) }
+        }
         micID = engine.selectedAudioID
         let advice = (engine as? CaptureEngine)?.micAdvice
         if micAdvice != advice { micAdvice = advice }
@@ -753,15 +823,20 @@ final class AppModel: ObservableObject {
         format = engine.activeFormat
     }
 
-    /// Where your face is in the camera's picture now, so a layout that cuts its sides off keeps it.
-    private func findFace() {
-        (engine as? CaptureEngine)?.nextFrame { [weak self] pixels in
-            nonisolated(unsafe) let frame = pixels
-            DispatchQueue.global(qos: .userInitiated).async {
-                guard let face = Faces.find(frame) else { return }
-                DispatchQueue.main.async { MainActor.assumeIsolated { self?.scene.knows(face, in: .me) } }
+    /// So what is cut off a camera's picture to fit its place is never the face. Looked for once, when a layout is picked.
+    private func findFaces() {
+        guard let camera = engine as? CaptureEngine else { return }
+        func found(_ source: CardSource) -> (CVPixelBuffer) -> Void {
+            { [weak self] pixels in
+                nonisolated(unsafe) let frame = pixels
+                DispatchQueue.global(qos: .userInitiated).async {
+                    guard let face = Faces.find(frame) else { return }
+                    DispatchQueue.main.async { MainActor.assumeIsolated { self?.scene.knows(face, in: source) } }
+                }
             }
         }
+        camera.nextFrame(found(.me))
+        if camera.secondOn { camera.nextSecondFrame(found(.camera2)) }
     }
 
     /// Zoom is kept for each camera, like Mirror.
@@ -865,7 +940,8 @@ final class AppModel: ObservableObject {
             countDown(into: over, edit: edit)
             return
         }
-        if over == nil { room = .record }
+        if over == nil { room = studio }
+        if inLobby { return show("Enter a room first") }
         if over == nil, !engine.isReady {
             closeEditor()
             warming = true
@@ -922,7 +998,8 @@ final class AppModel: ObservableObject {
             if over == nil { askedTitle = recordingTitle }
             library.live = files.baseName
             scene.begin()
-            scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }) { [engine] in engine.fileTime }
+            let voice = inPodcast ? (engine as? CaptureEngine)?.voiceWriter(to: Guest.voiceURL(for: files.movie)) : nil
+            scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }, voice: voice) { [engine] in engine.fileTime }
             let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
             let session = TakeSession(
                 info: .init(
@@ -932,6 +1009,8 @@ final class AppModel: ObservableObject {
                     fps: format?.fps ?? 0, codec: codec.jsonName, droppedFrames: 0,
                     camera: cameraName ?? "Camera", mic: micName ?? "Mic", sampleRate: 48000),
                 script: script, line: prompter.currentLine, muted: engine.isMuted)
+            session.podcast = inPodcast
+            studioTake = nil
             livePast = []
             liveFuture = []
             liveNotes = []
@@ -942,6 +1021,16 @@ final class AppModel: ObservableObject {
             facts.into = over?.take.title
             facts.host = (over?.take.movie).map { LiveNote.path($0, in: library.root) }
             active = Active(files: files, session: session, writer: TakeFileWriter(files), note: try? LiveNote(facts, movie: files.movie, in: library.root))
+            // Guests on a call record each part of a new take. A recording that goes into an older take has none of theirs.
+            if over == nil, inPodcast {
+                call.takeStarted(files.baseName, movie: files.movie)
+                // The engine said it was recording before this take was known here: the first part starts now.
+                if engine.state == .recording { call.partStarted(files.baseName, at: 0) }
+                // What is up already is there from the start.
+                for item in onScreen.showing { attempt { session.show(item.id, try onScreen.layer(item, for: files.movie), at: 0) } }
+                if StudioSettings.fullWhenRecording, !full.on { toggleFull() }
+            }
+            if engine.state == .recording { rooms.rolls(over?.take.name ?? files.baseName) }
         } catch {
             if over?.kind != .more { over = nil }
             problem = error.localizedDescription
@@ -1006,6 +1095,7 @@ final class AppModel: ObservableObject {
 
     private func tick() {
         guard let active, isTaking else { return }
+        if call.isOn { call.tick((engine as? CaptureEngine)?.clockPair) }
         let t = engine.currentTime
         clock.time = t
         clock.take = active.session.take(at: t)
@@ -1027,7 +1117,7 @@ final class AppModel: ObservableObject {
         guard let current = active else { return }
         active?.lastSave = Date()
         saveScene(current.files.movie)
-        let files = [current.files.movie, current.files.wav] + SceneFile.screenURLs(for: current.files.movie) + [(engine as? CaptureEngine)?.secondFile?.file, current.note?.url].compactMap { $0 }
+        let files = [current.files.movie, current.files.wav] + SceneFile.screenURLs(for: current.files.movie) + Guest.voiceURLs(for: current.files.movie) + [(engine as? CaptureEngine)?.secondFile?.file, current.note?.url].compactMap { $0 }
         current.writer.saveSoon(current.session.take(at: engine.currentTime))
         Disk.flushSoon(files)
     }
@@ -1073,8 +1163,14 @@ final class AppModel: ObservableObject {
                 try second.attach(to: one.movie, marks: take.marks, splits: take.splits, removed: take.removed)
             }
         }
+        attempt { try Guest.attach(to: one.movie, length: take.duration, marks: take.marks, splits: take.splits, removed: take.removed) }
+        if facts.into == nil {
+            attempt { try ReactionModel.attach(to: one.movie, take) }
+            attempt { try OnScreenModel.attach(to: one.movie, take) }
+        }
         let missing = problem
         takeProblems[one.name] = "Cut short. Saved up to here."
+        hearTurns(one.movie)
         sendAfter(one.movie, json: one.json)
         one.note.done()
         return missing
@@ -1130,6 +1226,11 @@ final class AppModel: ObservableObject {
         if isMirrored(cameraID), over == nil, !throwAway, result.durationSeconds > 0 { mirror(result.files.movie, take.marks, splits: take.splits, removed: take.removed) }
         if over == nil, !throwAway, result.durationSeconds > 0 { SoundDefaults.apply(to: result.files.movie, marks: take.marks, splits: take.splits, removed: take.removed) }
         if over == nil, !throwAway, result.durationSeconds > 0, !result.pictureNotes.isEmpty { notePictureChanges(result, marks: take.marks, splits: take.splits, removed: take.removed) }
+        if over == nil, !throwAway, result.durationSeconds > 0 {
+            attempt { try Guest.attach(to: result.files.movie, length: result.durationSeconds, marks: take.marks, splits: take.splits, removed: take.removed) }
+            attempt { try ReactionModel.attach(to: result.files.movie, take) }
+            attempt { try OnScreenModel.attach(to: result.files.movie, take) }
+        }
         var notesKept = true
         if over == nil, !throwAway, result.durationSeconds > 0 {
             do { try Edit.keep(notes, in: result.files.movie, of: take) } catch {
@@ -1137,6 +1238,7 @@ final class AppModel: ObservableObject {
                 problem = "Could not save your notes: \(error.localizedDescription) They are tried again the next time OpenCam opens."
             }
         }
+        if over == nil, !throwAway, result.durationSeconds > 0 { hearTurns(result.files.movie) }
         if waits, over == nil { wait(for: result.files.movie, result.durationSeconds) }
         if let title = askedTitle, over == nil, !throwAway, result.durationSeconds > 0 {
             name(result.files.movie, title)
@@ -1147,6 +1249,9 @@ final class AppModel: ObservableObject {
         if over == nil, !throwAway, result.durationSeconds > 0 { content.recorded(id, reading: prompter.script) }
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
+        call.takeFinished(result.files.baseName, length: result.durationSeconds, thrown: thrown || result.durationSeconds <= 0)
+        let out = leaving
+        leaving = nil
         throwAway = false
         recordAfter = false
         takeProblems[id] = result.problem
@@ -1170,6 +1275,7 @@ final class AppModel: ObservableObject {
             if over == nil { prompter.rewind() }
         } else if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             sendAfter(result.files.movie, json: json)
+            if over == nil, inPodcast { studioTake = result.files.movie }
         } else {
             handoffChanged(id, .failed("No video was recorded."))
         }
@@ -1202,7 +1308,7 @@ final class AppModel: ObservableObject {
                 } catch {
                     self.over = nil
                     problem = "Could not add the new part: \(error.localizedDescription) Your new recording is in the Takes list."
-                    attempt { try Edit.keep(notes, in: movie, of: take) }
+                    attempt { try Edit.keep(notes, in: movie, of: take); try Guest.attach(to: movie, length: length, marks: marks) }
                     if let second { attempt { try second.keep(partOf: id, startedAt: result.startedAt, camera: "Second camera"); try second.attach(to: movie, marks: marks) } }
                 }
             }
@@ -1225,7 +1331,10 @@ final class AppModel: ObservableObject {
         editAfter = false
         if !placing { tellFinished() }
         // The engine is still telling everyone it is done.
-        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { if again { self?.record() } else { self?.restCamera() } } }
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated {
+            if let out { self?.carryOut(out) }
+            if again, out == nil { self?.record() } else { self?.restCamera() }
+        } }
     }
 
     /// Does what Settings says happens after each take.
@@ -1236,7 +1345,7 @@ final class AppModel: ObservableObject {
         let words = afterTake.words(
             movie: movie, wav: sound, take: json, project: TakeLibrary.project(of: movie),
             folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool(),
-            extras: ([TakeStore.url(for: movie) ?? SceneFile.url(for: movie)] + SceneFile.screenURLs(for: movie)).filter { fm.fileExists(atPath: $0.path) })
+            extras: ([TakeStore.url(for: movie) ?? SceneFile.url(for: movie)] + SceneFile.screenURLs(for: movie) + Guest.voiceURLs(for: movie)).filter { fm.fileExists(atPath: $0.path) })
         if let words {
             takeAfter[id] = afterTake
             handoff.enqueue(.init(id: id, movie: movie, wav: sound, take: json, words: words))
@@ -1277,6 +1386,96 @@ final class AppModel: ObservableObject {
             }
             edit.timeline = timeline
             try edit.save(for: result.files.movie)
+        }
+    }
+
+    private var roomWatch: AnyCancellable?
+
+    private func wireCall() {
+        call.devices = { [weak self] in
+            guard let self else { return (nil, nil, "") }
+            let w = clock.width > 0 ? clock.width : format?.width ?? 0, h = clock.height > 0 ? clock.height : format?.height ?? 0
+            // Off here is off for them too. And it is opened there only once its size is known, or it would change it.
+            let camera = !cameraOn || cameraID == nil || w == 0 ? nil : FromApp.Camera(label: cameraName, width: w > 0 ? w : nil, height: h > 0 ? h : nil, fps: format?.fps)
+            return (camera, micID == nil ? nil : FromApp.Mic(label: micName), CallSettingsView.hostName)
+        }
+        call.onProblem = { [weak self] in self?.problem = $0 }
+        rooms.onProblem = { [weak self] in self?.problem = $0 }
+        rooms.onShow = { [weak self] in self?.show($0) }
+        rooms.sharesScreen = { [weak self] in self?.scene.screenSize != nil }
+        // Going in or out changes the whole window: the lobby, the Take bar and the Control bar.
+        roomWatch = rooms.$here.removeDuplicates().dropFirst().sink { [weak self] _ in MainActor.assumeIsolated { self?.objectWillChange.send() } }
+        call.findTake = { [weak self] take in
+            guard let self, let room = call.room, let name = rooms.find(room)?.name else { return nil }
+            let movie = Package.url(name, in: library.root).appendingPathComponent("media/\(take).mov")
+            return FileManager.default.fileExists(atPath: movie.path) ? movie : nil
+        }
+        if room == .podcast { rooms.reload(); rooms.watch(true) }
+        onScreen.onProblem = { [weak self] in self?.problem = $0 }
+        onScreen.onChange = { [weak self] in self?.noteShown($0, $1) }
+        call.onReact = { [weak self] in self?.react($0, from: $1) }
+        // Published values are sent just before they change, and a camera that starts changes several at once.
+        callDevices = Publishers.CombineLatest4($cameraOn, $cameraID, $micID, $format).map { _ in () }.merge(with: $cameras.map { _ in () }, $mics.map { _ in () }, clock.$width.map { _ in () })
+            .debounce(for: .seconds(0.4), scheduler: DispatchQueue.main).sink { [weak self] in MainActor.assumeIsolated { self?.call.devicesChanged() } }
+        callMute = $muted.sink { [weak self] on in MainActor.assumeIsolated { self?.call.muted = on } }
+        scene.screen.onOwnApp = { [weak self] in
+            MainActor.assumeIsolated { self?.problem = "You are sharing a whole display. If OpenCam is on it, your guest sees OpenCam too. Share a window, or put OpenCam on another display." }
+        }
+        scene.onShared = { [weak self] in
+            guard let self else { return }
+            shareScreen(call.isOn)
+            rooms.screenChanged()
+        }
+        callWatch = call.$phase.map { $0 != .off }.removeDuplicates().dropFirst().sink { [weak self] on in MainActor.assumeIsolated { self?.shareScreen(on) } }
+        // Opened in the middle of a take: whoever comes is recorded from here, or from Resume when it's paused.
+        call.onStarted = { [weak self] in
+            guard let self, let active, over == nil, inPodcast else { return }
+            call.join(active.files.baseName, movie: active.files.movie, recordingAt: engine.state == .recording ? engine.currentTime : nil)
+        }
+        call.onShow = { [weak self] in self?.show($0) }
+        call.onShots = { [weak self] movie, id, name, shots in self?.addLinkGuest(movie, id, name, shots) ?? false }
+        call.onShown = { [weak self] in self?.scene.linkedChanged($0) }
+        call.onLayout = { [weak self] in self?.preview.needsLayout = true }
+    }
+
+    /// What you share goes to the guests too, while there is a call.
+    private func shareScreen(_ on: Bool) {
+        scene.screen.hidesOwnApp = on
+        guard on, let size = scene.screenSize else {
+            scene.screen.watch(nil)
+            return call.share(nil, crop: nil)
+        }
+        call.share(size, crop: scene.crop)
+        let live = call.live
+        scene.screen.watch { live.got($0, crop: $1) }
+    }
+
+    /// A guest's own recording from a call link goes into their take: through the editor when it's open, so its next save keeps it.
+    private func addLinkGuest(_ movie: URL, _ id: String, _ name: String, _ shots: [Timeline.Picture]) -> Bool {
+        if let edit, edit.take.movie.standardizedFileURL == movie.standardizedFileURL {
+            edit.addLinkGuest(id, name: name, in: movie, shots)
+            return true
+        }
+        do {
+            try Guest.attachLink(to: movie, id: id, name: name, shots)
+        } catch {
+            problem = "\(name)'s own recording could not go into the take: \(error.localizedDescription)"
+            return false
+        }
+        hearTurns(movie)
+        return true
+    }
+
+    /// Who talked when, saved with a take of two people for editing later. Nothing is cut by it.
+    private func hearTurns(_ movie: URL) {
+        guard let heard = try? Edit.load(for: movie), heard.timeline?.guests?.isEmpty == false else { return }
+        Task {
+            guard let turns = await Task.detached(priority: .utility, operation: { Turns.hear(heard, movie) }).value else { return }
+            // Opened meanwhile: the editor saves them, or its next save would drop them.
+            if let edit, edit.take.movie == movie { return edit.keep(turns: turns) }
+            guard FileManager.default.fileExists(atPath: movie.path), var now = try? Edit.load(for: movie), now.timeline?.guests == heard.timeline?.guests else { return }
+            now.turns = turns
+            attempt { try now.save(for: movie) }
         }
     }
 
@@ -1391,6 +1590,11 @@ final class AppModel: ObservableObject {
     func openEditor(_ take: TakeItem) {
         guard state == .idle, active == nil, !placing, !warming else { return show("Stop the take first") }
         guard edit?.take.id != take.id else { return }
+        // Its files were moved or thrown away outside OpenCam.
+        guard FileManager.default.fileExists(atPath: take.movie.path) else {
+            library.reload()
+            return show("\(take.title) is no longer on this Mac")
+        }
         interruptedMovie = nil
         over = nil
         closeEditor()
@@ -1429,13 +1633,15 @@ final class AppModel: ObservableObject {
         if new == room, edit == nil { return footageRoom.closeClip() }
         guard state == .idle, over == nil, !warming, !placing, asked == nil else { return show("Stop the take first") }
         guard new.content.map(content.shows) ?? true else { return }
-        guard new == .record || prompter.draft == nil || endScriptEdit(keep: true) else { return }
+        if new != .podcast, rooms.here != nil { return leaveStudio { [weak self] in self?.go(new) } }
+        guard new.films || prompter.draft == nil || endScriptEdit(keep: true) else { return }
         closeEditor()
-        if new != .record { interruptedMovie = nil }
-        if new != .record, room == .record, voice.isOn { voice.toggle() }
+        if !new.films { interruptedMovie = nil }
+        if !new.films, room.films, voice.isOn { voice.toggle() }
         showCamera = false
         room = new
-        if new != .home, new != .record { restCamera() }
+        if new != .home, !new.films { restCamera() }
+        if new == .podcast { wakeForStudio() }
         if new != .cutting { pickNone() }
         if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
         if new == .cutting || new == .all || new == .finished { library.reload() }
@@ -1510,16 +1716,16 @@ final class AppModel: ObservableObject {
         ask(Over(take: edit.take, start: edit.head.time, place: edit.here, shown: edit.shownHere))
     }
 
-    /// The take is already saved. Leave the two recovery actions in Record.
+    /// The take is already saved. Leave the two recovery actions in the room it was recorded in.
     func showInterruptedTake(_ movie: URL) {
         if edit != nil { closeEditor() }
-        room = .record
+        room = studio
         interruptedMovie = movie
     }
 
-    /// The saved part of a take that stopped early is still available in Record.
+    /// The saved part of a take that stopped early is still available where it was recorded.
     var canRecoverTake: Bool {
-        interruptedMovie != nil && room == .record && edit == nil && over == nil &&
+        interruptedMovie != nil && room.films && edit == nil && over == nil &&
             state == .idle && active == nil && !placing && !warming && asked == nil
     }
 
@@ -1563,7 +1769,7 @@ final class AppModel: ObservableObject {
     }
 
     /// The recorder is on screen, also when it records into the take that is open.
-    var recording: Bool { over != nil || edit == nil && room == .record }
+    var recording: Bool { over != nil || edit == nil && room.films }
     func toggleFull() {
         if full.on { return full.leave() }
         guard recording else { return }
@@ -1590,7 +1796,7 @@ final class AppModel: ObservableObject {
         guard over == nil, state == .idle, active == nil, let edit, edit.take.id == new.take.id, !placing, !warming else { return }
         let take = new.take
         over = new
-        if new.kind == .more { room = .record }
+        if new.kind == .more { room = new.take.podcast ? .podcast : .record }
         edit.pause()
         turnOn()
         // The script goes to where that part was read, if it is still the same script.
@@ -1771,6 +1977,7 @@ final class AppModel: ObservableObject {
     func renameProject(_ old: String, to name: String) throws {
         if let why = jobs.busy(project: Package.url(old, in: library.root)) { throw TakeLibrary.Problem(why) }
         try release(library.takes.filter { $0.project == old })
+        if let one = rooms.all.first(where: { $0.name == old }), rooms.here == one.id || call.room == one.id { throw TakeLibrary.Problem("Leave the room \(old) first. Then you can rename it.") }
         try library.renameProject(old, to: name)
     }
 
@@ -1901,6 +2108,7 @@ final class AppModel: ObservableObject {
     }
 
     func willQuit() {
+        rooms.leave()
         jobs.quit()
         handoff.detachPending()
     }
@@ -2138,6 +2346,25 @@ final class AppModel: ObservableObject {
             return s.markOut(at: end > (s.cutIn ?? 0) ? end : t) ? "Cut marked" : nil
         }
     }
+    /// In the Studio: a moment to come back to when it's edited.
+    func marker() {
+        guard scene.podcast else { return }
+        mark { s, t in s.marker(at: t) ? "Marker" : nil }
+    }
+    /// Everybody sees it for a moment. While recording it is saved with the take too.
+    func react(_ emoji: String, from: String? = nil) {
+        reactions.show(emoji)
+        if from == nil { call.react(emoji) }
+        if isTaking, over == nil, let active { active.session.react(emoji, from: from, at: engine.currentTime) }
+    }
+    /// A banner, logo or picture came on or went away: the take says when, and it's a layer after Stop.
+    private func noteShown(_ item: OnScreenItem, _ on: Bool) {
+        guard isTaking, over == nil, inPodcast, let active else { return }
+        let t = engine.currentTime
+        if !on { return active.session.hide(item.id, at: t) }
+        attempt { active.session.show(item.id, try onScreen.layer(item, for: active.files.movie), at: t) }
+    }
+
     func keeper() { addMark { s, t in s.keeper(at: t); return "Starred" } }
     /// While typing, Cmd+Z is the usual text undo.
     private var text: NSTextView? { window?.firstResponder as? NSTextView }
@@ -2816,19 +3043,20 @@ final class AppModel: ObservableObject {
         case "r": action = record
         case " ": action = togglePause
         case "m": action = toggleMute
-        case "1": action = { self.scene.set(.camera) }
-        case "2": action = { self.scene.set(.overlay) }
-        case "3": action = { self.scene.set(.background) }
-        case "4", "5", "6", "7", "8", "9":
-            // The rest of the row of layouts. Nothing without a screen, or past the end of the row.
-            guard let n = Int(key), scene.choices.count >= n else { return false }
-            action = { self.scene.quick(n) }
+        case "1", "2", "3", "4", "5", "6", "7", "8", "9":
+            // The row of layouts, in its order. With only you there is no row: 1 to 3 are still just you, and the two that ask for a screen.
+            guard let n = Int(key) else { return false }
+            if scene.choices.count >= n { action = { self.scene.quick(n) } } else {
+                guard scene.choices.isEmpty, n <= 3 else { return false }
+                action = { self.scene.set([.camera, .overlay, .background][n - 1]) }
+            }
         case "x": action = scrap
         case "i": action = markIn
         case "o": action = markOut
         case "b": action = back
         case "e": action = over == nil ? editNow : stop
         case "k": action = keeper
+        case "d" where scene.podcast: action = marker
         case "t": action = nextLayout
         case "v": action = voice.toggle
         case "f": action = toggleFull
@@ -2941,9 +3169,9 @@ extension AppModel {
         case "w": action = { edit.addNote() }
         case "x": action = edit.cutPick
         case "b": action = { edit.startBlur(.box) }
-        case "1" where edit.hasSecondCamera: action = { edit.switchCamera(1) }
-        case "2" where edit.hasSecondCamera: action = { edit.switchCamera(2) }
-        case _ where !edit.hasSecondCamera && edit.cardStage != nil && Int(key).map({ $0 > 0 }) == true:
+        case "1" where edit.hasSecondCamera && !edit.podcast: action = { edit.switchCamera(1) }
+        case "2" where edit.hasSecondCamera && !edit.podcast: action = { edit.switchCamera(2) }
+        case _ where (edit.podcast || !edit.hasSecondCamera) && edit.cardStage != nil && Int(key).map({ $0 > 0 }) == true:
             let row = edit.layoutChoices(at: edit.head.recorded), at = Int(key)! - 1
             guard row.indices.contains(at) else { return false }
             action = { edit.pickLayout(row[at]) }
@@ -2961,8 +3189,8 @@ extension AppModel: CaptureEngineDelegate {
     nonisolated func engine(didUpdateAudioLevel peakDB: Float, rmsDB: Float) {
         MainActor.assumeIsolated {
             lastSound = Date()
-            // Nothing shows the level while the editor is up.
-            if !cameraUnseen { meter.update(peak: peakDB, rms: rmsDB) }
+            // Nothing shows the level while the editor is up. The last one can come after the mic went off.
+            if !cameraUnseen, !rested { meter.update(peak: peakDB, rms: rmsDB) }
             if state == .recording { active?.session.addLevel(rmsDB, at: engine.currentTime) }
         }
     }
@@ -2994,11 +3222,22 @@ extension AppModel: CaptureEngineDelegate {
             case .recording:
                 endPlayback()
                 active?.session.resume(at: engine.currentTime)
+                // Sounds went on during the pause: from here they are further in.
+                for item in onScreen.items(.sound) where onScreen.up.contains(item.id) { noteShown(item, true) }
+                if let take = active?.files.baseName {
+                    call.partStarted(take, at: engine.currentTime)
+                    rooms.rolls(over?.take.name ?? take)
+                }
             case .paused:
+                for item in onScreen.items(.sound) where onScreen.up.contains(item.id) { noteShown(item, false) }
                 active?.session.pause(at: engine.currentTime)
+                call.partEnded(at: engine.currentTime)
+                rooms.paused()
                 autosave()
                 loadPlayback()
             case .finishing, .idle:
+                if new == .finishing { call.partEnded(at: engine.currentTime) }
+                rooms.stopped(thrown: throwAway)
                 endPlayback()
             }
         }
@@ -3010,9 +3249,10 @@ extension AppModel: CaptureEngineDelegate {
 
     nonisolated func engine(didFinishTake result: TakeResult) {
         MainActor.assumeIsolated {
-            scene.screen.finish(at: result.durationSeconds) { [self] why in
+            scene.screen.finish(at: result.durationSeconds) { [self] why, unheard in
                 MainActor.assumeIsolated {
                     finished(result)
+                    if let unheard { problem = unheard + " Your own voice and video are fine." }
                     if let why { problem = "The screen was not saved: \(why) The camera video is fine." }
                 }
             }

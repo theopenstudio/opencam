@@ -140,12 +140,12 @@ struct ItemsPanel: View {
 
     /// Room is there only while the take has a room, or once Frame: room opened it.
     private var showsRoom: Bool { edit.timeline.room != nil || panel == "room" }
-    private var tabs: [(tag: String, name: String)] {
-        var all = [("transcript", "Transcript"), ("cuts", "Items"), ("color", "Color")]
-        if edit.take.wav != nil { all.append(("sound", "Sound")) }
-        if showsRoom { all.append(("room", "Expansion")) }
-        all.append(("overlays", "Overlays"))
-        return all.map { (tag: $0.0, name: $0.1) }
+    private var tabs: [(tag: String, name: String, icon: String)] {
+        var all = [("transcript", "Transcript", "text.alignleft"), ("cuts", "Items", "list.bullet"), ("color", "Color", "paintpalette")]
+        if edit.take.wav != nil { all.append(("sound", "Sound", "waveform")) }
+        if showsRoom { all.append(("room", "Expansion", "arrow.up.left.and.arrow.down.right")) }
+        all.append(("overlays", "Overlays", "square.3.layers.3d"))
+        return all.map { (tag: $0.0, name: $0.1, icon: $0.2) }
     }
 
     @ViewBuilder private var section: some View {

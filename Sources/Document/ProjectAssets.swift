@@ -35,10 +35,22 @@ package enum ProjectAssets {
 
     /// Copies a file in. One that is there already is given back as it is. The original stays, and nothing is ever replaced.
     package static func add(_ source: URL, for movie: URL) throws -> Item {
+        guard let kind = kind(source.resolvingSymlinksInPath()) else { throw CocoaError(.fileReadUnsupportedScheme) }
+        return Item(url: try copy(source, for: movie), kind: kind)
+    }
+
+    package static func isSound(_ url: URL) -> Bool { ["mp3", "m4a", "wav", "aif", "aiff"].contains(url.pathExtension.lowercased()) }
+
+    /// A sound isn't in `list`: it is only for its layer.
+    package static func addSound(_ source: URL, for movie: URL) throws -> Layer.Asset {
+        guard isSound(source.resolvingSymlinksInPath()) else { throw CocoaError(.fileReadUnsupportedScheme) }
+        return .init(job: Layer.you, file: try copy(source, for: movie).lastPathComponent)
+    }
+
+    private static func copy(_ source: URL, for movie: URL) throws -> URL {
         let fm = FileManager.default, source = source.resolvingSymlinksInPath(), folder = folder(for: movie)
-        guard let kind = kind(source) else { throw CocoaError(.fileReadUnsupportedScheme) }
         let mark = "-\(try letters(source)).", there = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
-        if let same = there.first(where: { $0.contains(mark) && !$0.hasPrefix(".") }) { return Item(url: folder.appendingPathComponent(same), kind: kind) }
+        if let same = there.first(where: { $0.contains(mark) && !$0.hasPrefix(".") }) { return folder.appendingPathComponent(same) }
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         // Copied under a hidden name first, so a copy that was cut off is never taken for the file.
         let half = folder.appendingPathComponent(".\(UUID().uuidString).part")
@@ -47,7 +59,7 @@ package enum ProjectAssets {
         let stem = String(source.deletingPathExtension().lastPathComponent.prefix(60)).trimmingCharacters(in: CharacterSet(charactersIn: ". ~"))
         let url = folder.appendingPathComponent((stem.isEmpty ? "File" : stem) + mark + source.pathExtension.lowercased())
         try fm.moveItem(at: half, to: url)
-        return Item(url: url, kind: kind)
+        return url
     }
 
     static func name(_ file: String) -> String {

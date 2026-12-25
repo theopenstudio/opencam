@@ -47,6 +47,8 @@ struct MainView: View {
     @ObservedObject var prompter: PrompterModel
     @ObservedObject var full: FullPicture
     @Environment(\.fit) private var fit
+    @AppStorage(StudioPanel.hiddenKey) private var panelHidden = false
+    @AppStorage(StudioPanel.widthKey) private var panelWidth = 0.0
     /// The whole window, for the wallpaper and the glass.
     @State private var size = CGSize.zero
     /// The parts that lie on a full display: the big buttons, the recording's name, and the notices with the bar above them.
@@ -63,6 +65,10 @@ struct MainView: View {
     /// Nothing but the picture. Only while the recorder is on screen.
     private var filled: Bool { full.on && model.recording }
     private var scriptBeside: Bool { prompter.layout == .side && (filled ? prompter.script != nil || prompter.draft != nil : model.fullRecorder || prompter.script != nil) }
+
+    /// The Studio's panel is beside the picture, and as wide as it was dragged.
+    private var panelBeside: Bool { model.over == nil && model.inPodcast && (!panelHidden || model.inLobby) }
+    private var panelPicked: Double? { panelBeside && panelWidth > 0 ? panelWidth : nil }
 
     /// The picture is never under the bars. When they go, it is as big as the display, but not while recording: there it stays still.
     private var clear: StageLayout.Kind.Clear? {
@@ -91,7 +97,7 @@ struct MainView: View {
                     .environment(\.onlyProblems, filled && !full.shown)
                     .frame(maxWidth: filled ? 760 : nil)
                     .padding(.top, filled ? StageLayout.Kind.over.bar : 0).padding(.horizontal, filled ? Kit.edge : 0)
-                    .padding(.trailing, filled && scriptBeside ? StageLayout.Kind.script(size.width) : 0)
+                    .padding(.trailing, filled && (scriptBeside || panelBeside) ? StageLayout.Kind.script(size.width, picked: panelPicked) : 0)
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { noticesHeight = $0 }
                     .frame(height: filled ? 0 : nil, alignment: .top)
                     .zIndex(filled ? 2 : 0)
@@ -137,6 +143,7 @@ struct MainView: View {
             LeftOutQuestion(model: model)
             OverlaySheets(model: model)
             TracksSheets(model: model)
+            SessionLogSheets(model: model, rooms: model.rooms)
         }
         .background {
             ImportSheets(model: model)
@@ -148,6 +155,7 @@ struct MainView: View {
     /// The How to card and the What's new guide. On their own, or the body is too much for the compiler.
     @ViewBuilder private var guides: some View {
         if model.showHelp { HowToOverlay(model: model).environment(\.windowSize, size) }
+        if model.closingCall { ClosingCall(model: model, call: model.call) }
         if model.showWhatsNew { WhatsNewOverlay(model: model).environment(\.windowSize, size) }
     }
 
@@ -157,7 +165,7 @@ struct MainView: View {
         let fullRecorder = model.fullRecorder
         let kind = filled ? StageLayout.Kind.full : fullRecorder ? .record : edit.map { EditorView.kind($0) } ?? .record
         return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: fullRecorder ? max(230, 400 * fit) : EditorView.column(kind, fit),
-                           picked: fullRecorder ? nil : EditorColumns.picked(EditorColumns.key(kind))) {
+                           picked: fullRecorder || filled ? panelPicked : EditorColumns.picked(EditorColumns.key(kind))) {
             if let edit, !fullRecorder, !filled { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else {
                 RecordBar(model: model)
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { nameHeight = $0 }
@@ -181,8 +189,17 @@ struct MainView: View {
                 } else {
                     EditTimeline(edit: edit, recorder: model).allowsHitTesting(false).glass().stage(.lane)
                 }
+            } else if model.inPodcast {
+                // Nothing records in the lobby, so there are no words or numbers yet.
+                if !model.inLobby { StudioBottom(model: model, prompter: prompter, gap: Kit.gap * max(fit, 0.7)).stage(.lane) }
             } else { panels.stage(.lane) }
-            if scriptBeside {
+            if edit == nil, model.inPodcast {
+                if !panelHidden || model.inLobby {
+                    StudioPanel(model: model, prompter: prompter)
+                        .modifier(ColumnGrip(StudioPanel.widthKey, edge: .leading, gap: filled ? StageLayout.Kind.over.edge : Kit.gap * max(fit, 0.7), help: "Side panel"))
+                        .stage(.side)
+                }
+            } else if scriptBeside {
                 VStack(spacing: 0) {
                     PrompterHeader(model: model)
                     PrompterView(model: prompter, overlay: false)
@@ -200,6 +217,10 @@ struct MainView: View {
         .onContinuousHover { if case .active = $0 { full.moved(to: NSEvent.mouseLocation) } }
         .allowsHitTesting(model.recording)
         .accessibilityHidden(!model.recording)
+        // In the Studio the script has a tab of the panel.
+        .onChange(of: prompter.layout) { _, now in if model.inPodcast { StudioPanel.follow(now) } }
+        .onChange(of: prompter.script?.title) { _, now in if model.inPodcast, now != nil { StudioPanel.follow(prompter.layout, opened: true) } }
+        .onChange(of: prompter.draft != nil) { _, on in if model.inPodcast, on { StudioPanel.follow(prompter.layout, opened: true) } }
     }
 
     /// What is recorded so far, and the picture and sound arriving.
@@ -236,13 +257,25 @@ private struct RecordBar: View {
     init(model: AppModel) { self.model = model; self.library = model.library }
 
     var body: some View {
+        // The buttons are icons before a word is cut off.
+        ViewThatFits(in: .horizontal) {
+            row(words: true)
+            row(words: false)
+        }
+        .padding(.horizontal, 14).padding(.vertical, fit < 0.8 ? 6 : 9)
+        .frame(maxWidth: .infinity, alignment: .leading).glass()
+    }
+
+    private func row(words: Bool) -> some View {
         HStack(spacing: 8) {
             if let over = model.over {
                 Text(over.take.title).font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
+            } else if model.inLobby {
+                Text("Lobby").font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
             } else if model.state == .idle && !model.warming {
                 TextField(model.suggestedTakeTitle, text: $model.nextTakeTitle)
                     .textFieldStyle(.plain).font(.kit(.body)).fontWeight(.semibold)
-                    .lineLimit(1).accessibilityLabel("Recording name").howTo("Projects", "Name the next recording before pressing Record.")
+                    .lineLimit(1).frame(minWidth: 90, idealWidth: 150, maxWidth: .infinity).accessibilityLabel("Recording name").howTo("Projects", "Name the next recording before pressing Record.")
             } else {
                 Text(model.recordingTitle).font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
             }
@@ -251,13 +284,15 @@ private struct RecordBar: View {
                 Label(over.take.project ?? TakeLibrary.unsorted, systemImage: "folder")
                     .font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1)
                     .help("This part is saved in the same project as the take.")
+            } else if model.inPodcast {
+                // A room's takes go in the room's project.
+                RoomPill(model: model, rooms: model.rooms, words: words)
+                if !model.inLobby { PeoplePill(call: model.call, rooms: model.rooms, words: words) }
             } else {
-                ProjectPill(model: model, library: library)
+                ProjectPill(model: model, library: library, words: words)
             }
             TopTime(state: model.state, clock: model.clock, base: model.before)
         }
-        .padding(.horizontal, 14).padding(.vertical, fit < 0.8 ? 6 : 9)
-        .frame(maxWidth: .infinity, alignment: .leading).glass()
     }
 }
 
@@ -390,6 +425,7 @@ private struct Notices: View {
                     }
                 }
             }
+            if model.state == .idle, model.room == .podcast, let movie = model.studioTake { StudioTakeNotice(model: model, library: model.library, movie: movie) }
             if model.state == .paused, model.over == nil {
                 notice("Paused. Space keeps recording. E lets you go back and edit, then keep recording.", .careful) {
                     Button("Edit now (E)") { model.editNow() }.focusable(false).howTo("2. Messed up? Mark it")
@@ -441,7 +477,7 @@ private struct Notices: View {
             // Only where something can be done about it: the camera has 4K, and you are at the camera.
             if let format = model.format, format.width < 3840, !model.ownCard, model.formats.contains(where: { $0.width >= 3840 }) {
                 notice("Recording at \(format.width)x\(format.height). Your camera also has 4K.", .careful,
-                       identity: "\(model.cameraID ?? ""):\(format.size)", visible: model.room == .record && model.over == nil) {
+                       identity: "\(model.cameraID ?? ""):\(format.size)", visible: model.room.films && model.over == nil) {
                     Button("Camera settings") { model.showCamera = true }.focusable(false).disabled(model.state != .idle).howTo("Camera settings")
                 }
             }
@@ -451,6 +487,21 @@ private struct Notices: View {
     private func notice<Extra: View>(_ message: String, _ kind: NoticeKind, identity: AnyHashable? = nil,
                                      visible: Bool = true, onDismiss: @escaping () -> Void = {}, @ViewBuilder extra: () -> Extra) -> some View {
         NoticeRow(message: message, kind: kind, identity: identity, visible: visible, onDismiss: onDismiss, extra: extra())
+    }
+}
+
+/// After a recording in the Studio: it is saved, and each person's files are one click away.
+private struct StudioTakeNotice: View {
+    @ObservedObject var model: AppModel
+    /// The take gets into its list a moment after Stop.
+    @ObservedObject var library: TakeLibrary
+    let movie: URL
+
+    var body: some View {
+        if let take = library.takes.first(where: { $0.movie.standardizedFileURL == movie.standardizedFileURL }) {
+            NoticeRow(message: "Saved \(take.title)." + (model.call.isOn ? " Your guest's part goes on coming in." : ""), kind: .plain, identity: movie, visible: true, onDismiss: { model.studioTake = nil },
+                      extra: Button("Separate tracks...") { model.showTracks(take) }.focusable(false).howTo("Separate tracks", "Each person's video and sound, the screen and the words, as files of their own."))
+        }
     }
 }
 
@@ -482,24 +533,59 @@ struct ControlBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if scene.screenSize == nil { extras } else {
+            // The Studio has the layouts in the Side panel, under People.
+            if scene.choices.isEmpty || model.inPodcast { extras } else {
                 // On one line with the small buttons, so the picture keeps its size when recording starts.
                 HStack(spacing: 12) {
                     extras.fixedSize()
                     LiveLayoutRow(scene: scene).frame(maxWidth: .infinity)
                 }
             }
-            HStack(spacing: 20 * fit * fit) {
-                HStack(spacing: 8 * fit * fit) { transport }
-                HStack(spacing: 8 * fit * fit) { marks }.disabled(!model.isTaking)
-                HStack(spacing: 8 * fit * fit) {
-                    script
-                    FullPictureButton(model: model, full: model.full).frame(maxWidth: 300 * fit - 80)  // 220, and 100 in the smallest window
+            if model.inPodcast { studio } else {
+                HStack(spacing: 20 * fit * fit) {
+                    HStack(spacing: 8 * fit * fit) { transport }
+                    HStack(spacing: 8 * fit * fit) { marks }.disabled(!model.isTaking)
+                    HStack(spacing: 8 * fit * fit) {
+                        script
+                        FullPictureButton(model: model, full: model.full).frame(maxWidth: 300 * fit - 80)  // 220, and 100 in the smallest window
+                    }
                 }
             }
         }
         .padding(12)
         .glass()
+    }
+
+    @ViewBuilder private var studio: some View {
+        if model.inLobby { LobbyBar(model: model, rooms: model.rooms) } else { inRoom }
+    }
+
+    /// The Studio's: only what is pressed in the middle of a talk, centered. The rest has its keys, and is in More.
+    private var inRoom: some View {
+        HStack(spacing: 8 * fit) {
+            Group {
+                transport
+                Group {
+                    ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() }
+                    ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { model.keeper() }
+                    scrap
+                    ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo") { model.undo() }
+                }
+                .disabled(!model.isTaking)
+                CallOnly(call: model.call) { ReactButton(model: model) }
+                StudioMore(model: model, prompter: prompter, call: model.call)
+            }
+            .frame(maxWidth: 128 * max(fit, 0.8))
+            // Its name fits next to its picture.
+            FullPictureButton(model: model, full: model.full).frame(minWidth: 172 * fit * fit, maxWidth: 190)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var scrap: some View {
+        ControlButton("Scrap", "X", "scissors", help: "Scrap") { model.scrap() }
+            .settings(.scrap, model.markSettings)
+            .onHover { model.clock.aiming = $0 }
     }
 
     @ViewBuilder private var extras: some View {
@@ -511,7 +597,8 @@ struct ControlBar: View {
                 small("Go to Cut", "", "scissors", help: "If something goes wrong") { model.recoverTake(continueRecording: false) }
                 small("New Recording", "", "record.circle", help: "Record") { model.recordNew() }
             }
-        } else if model.isTaking {
+        } else if model.isTaking, !model.inPodcast {
+            // The Studio has these in More.
             HStack(spacing: 8) {
                 small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
                 small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
@@ -557,9 +644,7 @@ struct ControlBar: View {
     }
 
     @ViewBuilder private var marks: some View {
-        ControlButton("Scrap", "X", "scissors", help: "Scrap") { model.scrap() }
-            .settings(.scrap, model.markSettings)
-            .onHover { model.clock.aiming = $0 }
+        scrap
         ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in", tint: .orange, filled: model.cutting) { model.markIn() }
             .settings(.cutIn, model.markSettings)
         ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut out") { model.markOut() }
@@ -623,6 +708,13 @@ struct ControlButton: View {
     }
 }
 
+/// Only there with a call.
+private struct CallOnly<Content: View>: View {
+    @ObservedObject var call: CallModel
+    @ViewBuilder let content: Content
+    var body: some View { if call.isLive { content } }
+}
+
 struct ControlFace: View {
     let title: String, key: String, icon: String
     var tint = Color.white
@@ -630,6 +722,7 @@ struct ControlFace: View {
     @Environment(\.fit) private var fit
     @Environment(\.stackedControls) private var stacked
     @Environment(\.tallControls) private var tall
+    @Environment(\.keylessControls) private var keyless
     @Environment(\.isEnabled) private var enabled
     @State private var over = false
 
@@ -655,7 +748,7 @@ struct ControlFace: View {
                     }
                 }
             }
-            if key.isEmpty { KeyCap("M").hidden() } else { KeyCap(key) }
+            if !key.isEmpty { KeyCap(key) } else if !keyless { KeyCap("M").hidden() }
         }
         .foregroundStyle(textColor)
         .padding(.horizontal, 3)

@@ -317,6 +317,16 @@ package struct SceneFile: Codable, Equatable {
         return out
     }
 
+    /// The same, each going on for `after` longer, so what leaves is still there while it goes.
+    package func ranges(with source: CardSource, in r: Timeline.Range, after: Double) -> [Timeline.Range] {
+        guard after > 0 else { return ranges(with: source, in: r) }
+        return ranges(with: source, in: .init(start: max(0, r.start - after), end: r.end)).reduce(into: [Timeline.Range]()) { out, one in
+            let a = max(one.start, r.start), b = min(one.end + after, r.end)
+            guard b > a else { return }
+            if let last = out.last, last.end >= a { out[out.count - 1].end = max(last.end, b) } else { out.append(.init(start: a, end: b)) }
+        }
+    }
+
     /// One stretch with one layout.
     package struct Shown: Equatable {
         package var range: Timeline.Range

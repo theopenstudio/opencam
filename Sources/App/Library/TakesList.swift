@@ -261,6 +261,7 @@ struct TakesList: View {
                 Button("Flip Picture") { model.flip(take) }.help(HelpCatalog.tip("Flip the picture"))
                 Button("Replace Picture with Camera File...") { model.startLineUp(take) }.help(HelpCatalog.tip("Replace the picture"))
                 Button("Add Second Camera...") { model.startLineUp(take, second: true) }.help(HelpCatalog.tip("Second camera"))
+                if take.podcast { Button("Add Guest...") { model.startLineUp(take, guest: true) }.help(HelpCatalog.tip("Add a guest")) }
             }
             if !take.waiting.isEmpty { Button("Stop Waiting for a Camera File") { model.stopWaiting(take) }.help("Keeps the picture it has.") }
             Divider()

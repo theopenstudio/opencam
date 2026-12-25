@@ -50,7 +50,7 @@ struct FootagePanel: View {
                         .offset(y: 30).allowsHitTesting(false)
                 }
             }
-            KitTabs(tabs: [(.all, "All footage"), (.assets, "Assets \(edit.assets.count)"), (.mine, "In this video \(used.count)")], picked: $tab)
+            KitTabs(tabs: [(.all, "All footage", "film.stack"), (.assets, "Assets \(edit.assets.count)", "photo.on.rectangle"), (.mine, "In this video \(used.count)", "play.rectangle")], picked: $tab)
             switch tab {
             case .all: all
             case .assets: assets

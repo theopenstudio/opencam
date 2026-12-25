@@ -47,6 +47,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     /// Formats turned away from because of black bands, so a camera that bands both ways is not turned back and forth.
     private var turnedFrom: Set<String> = []  // main
     private var watch: PictureWatch?  // main, only in a take
+    /// The same between takes, so the next one starts at the camera's own size. For which format.
+    private var idleWatch: (format: String, attempt: Int, watch: PictureWatch)?  // main
     private var pictureNotes: [PictureNote] = []  // main
     private var chosen: Choice?  // main: the format the person chose, set again when another app changes it
     private var second: SecondCapture?  // main, only once a second camera is chosen
@@ -57,6 +59,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     var root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Recordings/Recorder")
 
     private let sessionQueue = DispatchQueue(label: "recorder.session")
+    private let hold = CameraHold()  // sessionQueue
     private let work = DispatchQueue(label: "recorder.work", qos: .userInteractive)
     private let videoOut = AVCaptureVideoDataOutput()
     private let audioOut = AVCaptureAudioDataOutput()
@@ -100,6 +103,12 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     /// The camera's next frame, once, in the background.
     package func nextFrame(_ done: @escaping (CVPixelBuffer) -> Void) { lock.withLock { wantsFrame = done } }
+    /// Camera 2's next frame, once, in the background.
+    package func nextSecondFrame(_ done: @escaping (CVPixelBuffer) -> Void) { second?.nextFrame(done) }
+    /// Shows camera 2, while something asks for it.
+    package let secondDisplay = AVSampleBufferDisplayLayer()
+    /// Main thread.
+    package var showsSecond = false { didSet { if showsSecond != oldValue { syncSecondDisplay() } } }
 
     package var pictureTap: ((CGImage, Double) -> Void)? {
         get { lock.withLock { _pictures } }
@@ -110,6 +119,15 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package var fileTime: CMTime? { lock.withLock { liveWriter }?.map(now) }
     package var report: String { lock.withLock { camera }.text }
     package var currentTime: Double { writer?.seconds(at: now) ?? 0 }
+    /// The Mac's own clock (`CMClockGetHostTimeClock`) and the take's time at one moment, in seconds. Their difference stays
+    /// the same while a part records, so what others record of the same moments can be lined up with it. nil before the first
+    /// frame and while paused. Any thread.
+    package var clockPair: (host: Double, file: Double)? {
+        let main = session.synchronizationClock ?? CMClockGetHostTimeClock()
+        let t = main.time
+        guard let file = lock.withLock({ liveWriter })?.map(t), file.isValid else { return nil }
+        return (CMSyncConvertTime(t, from: main, to: CMClockGetHostTimeClock()).seconds, file.seconds)
+    }
 
     // MARK: setup
 
@@ -241,7 +259,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         if isTaking { watchPicture(live ? size : (0, 0)) }
         if state == .idle, isOn, lensWatch.tick(live: live && usedCamera?.isSuspended != true,  // paused on the iPhone
                                          now: ProcessInfo.processInfo.systemUptime) { sayLensAgain() }
-        if state == .idle, live { turnIfBanded(size) }
+        if state == .idle, live { turnIfBanded(size); keepPicture(size) }
         if state == .recording, let w = writer, !w.hasStarted, Date().timeIntervalSince(startedAt) > 5 {
             end(problem: "No video arrived from the camera")
         }
@@ -275,19 +293,35 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         }
     }
 
+    /// Between takes: a browser tab with the same camera sets it to its own size for everybody. Back to the chosen one, a few times each time it happens.
+    private func keepPicture(_ size: (w: Int, h: Int)) {
+        guard isOn, !ownCard, standIn == nil, let now = activeFormat else { idleWatch = nil; return }
+        if idleWatch?.format != now.id || idleWatch?.attempt != cameraAttempt { idleWatch = (now.id, cameraAttempt, PictureWatch(native: (now.width, now.height))) }
+        for event in idleWatch?.watch.update(size: size, now: ProcessInfo.processInfo.systemUptime) ?? [] {
+            switch event {
+            case let .changed(width, height, _): CameraReport.note("Picture changed to \(width)x\(height) with no take, \(now.label) was asked for")
+            case let .retry(number): putPictureBack(number)
+            case let .back(width, height):
+                CameraReport.note("Picture is back at \(width)x\(height)")
+                // The next time counts from the start.
+                idleWatch = nil
+            }
+        }
+    }
+
     /// Sets the chosen format again under the device lock. The session is not reconfigured, so no frame is lost; if it fails, the take goes on.
     private func putPictureBack(_ number: Int) {
         guard let choice = chosen else { return }
         CameraReport.note("Setting \(choice.info.label) again (try \(number) of \(PictureWatch.maxTries))")
         sessionQueue.async { [self] in
             guard let device = videoInput?.device else { return }
-            do { try device.lockForConfiguration() } catch {
-                return CameraReport.note("Could not set it again: \(error.localizedDescription)")
-            }
-            defer { device.unlockForConfiguration() }
-            if device.activeFormat != choice.format { device.activeFormat = choice.format }
-            device.activeVideoMinFrameDuration = choice.duration
-            device.activeVideoMaxFrameDuration = choice.duration
+            do {
+                try hold.with(device) {
+                    if device.activeFormat != choice.format { device.activeFormat = choice.format }
+                    device.activeVideoMinFrameDuration = choice.duration
+                    device.activeVideoMaxFrameDuration = choice.duration
+                }
+            } catch { CameraReport.note("Could not set it again: \(error.localizedDescription)") }
         }
     }
 
@@ -695,6 +729,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         guard isOn else { return }
         sessionQueue.async { [self] in
             lock.withLock { arriving = (0, 0); camera = CameraReport() }
+            hold.release()
             // Holding the device lock until the session runs stops macOS swapping the format back to a preset.
             let locked = device.map { (try? $0.lockForConfiguration()) != nil } ?? false
             defer { if locked { device?.unlockForConfiguration() } }
@@ -743,7 +778,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         guard isOn else { return }
         sessionQueue.async { [self] in
             lock.withLock { micChannels = 0 }
-            let camera = videoInput?.device
+            let camera = hold.isHeld ? nil : videoInput?.device  // a take holds it already
             let locked = camera.map { (try? $0.lockForConfiguration()) != nil } ?? false
             defer { if locked { camera?.unlockForConfiguration() } }
             session.beginConfiguration()
@@ -794,6 +829,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         currentFiles = files
         lock.withLock { liveWriter = take }
         beginSecond(for: files, main: take)
+        // Until the take ends, through pauses: a call that opens this camera can't change its picture.
+        sessionQueue.async { [self] in if let said = hold.take(videoInput?.device) { CameraReport.note(said) } }
         state = .recording
         return files
     }
@@ -837,6 +874,13 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     package func stop() { end(problem: nil) }
 
+    /// Writes someone else's voice on the timeline of the take in progress. nil: there is none.
+    package func voiceWriter(to url: URL) -> VoiceWriter? {
+        guard let take = lock.withLock({ liveWriter }) else { return nil }
+        let main = session.synchronizationClock ?? CMClockGetHostTimeClock()
+        return VoiceWriter(url: url, take: take) { CMSyncConvertTime($0, from: CMClockGetHostTimeClock(), to: main) }
+    }
+
     /// The second camera's file in the take in progress, once it has a picture.
     package var secondFile: (file: URL, offset: Double)? {
         guard let two = lock.withLock({ liveSecond }), let offset = two.offset else { return nil }
@@ -850,6 +894,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private func end(problem: String?) {
         guard isTaking, let take = writer, let files = currentFiles else { return }
         take.pause(at: now)  // nothing after this moment is kept
+        sessionQueue.async { [self] in hold.release() }
         watch = nil
         onPictureChange?(nil)
         endingProblem = problem
@@ -1004,10 +1049,16 @@ extension CaptureEngine {
                 second = s
             }
             second?.start(want)
+            syncSecondDisplay()
         } else if let second, second.isRunning {
             second.stop()
             if isTaking, isOn, !ownCard, secondID != nil, secondID != selectedVideoID { secondFailed("The second camera was unplugged.") }
         }
+    }
+
+    fileprivate func syncSecondDisplay() {
+        second?.display = showsSecond ? secondDisplay : nil
+        if !showsSecond { secondDisplay.flushAndRemoveImage() }
     }
 
     private func secondFailed(_ why: String) {

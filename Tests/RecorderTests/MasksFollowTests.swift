@@ -210,6 +210,88 @@ final class MasksFollowTests: XCTestCase {
         }
     }
 
+    /// Guests glide like you do. One who leaves still plays while they fade, one who comes back fades in, and what is masked on them stays masked.
+    func testGuestsInSmoothMoves() async throws {
+        let movie = try await DrawnTakes.make(dir, 1, title: "", wide: true, seconds: 6) { c, s, _ in Self.plain(c, s, 0.75) }
+        var files: [URL] = []
+        for n in [2, 3] { files.append(try await DrawnTakes.make(dir, n, title: "", wide: true, seconds: 6) { c, s, _ in
+            Self.plain(c, s, 0.95)
+            Self.checks(c, s, Self.onScreen, CGColor(red: 1, green: 0, blue: 1, alpha: 1), CGColor(red: 0, green: 1, blue: 0, alpha: 1))
+        }) }
+        let a = CardSource.guest("a"), b = CardSource.guest("b"), has: [CardSource] = [.me, a, b], file = movie.lastPathComponent
+        let ways = [SceneLayout().arranged(.stage, has: has, .wide), SceneLayout().arranged(.speaker, has: has, main: a, .wide), SceneLayout().arranged(.side, has: [.me, a], .wide), SceneLayout().arranged(.stage, has: has, .wide)]
+        try TakeStore.update(movie) { $0.scene = SceneFile(frame: .wide, changes: zip([0, 2, 3, 4], ways).map { .init(at: $0, scene: $1) }, smooth: true) }
+        var edit = try Edit.load(for: movie), t = Timeline()
+        t.guests = zip(["a", "b"], files).map { id, f in Guest(id: id, name: id, pictures: [file: [.init(file: f.lastPathComponent, offset: 0, length: 6)]]) }
+        edit.timeline = t
+        try edit.save(for: movie)
+        var item = await TakeLibrary.item(movie)
+        item.podcast = true
+        let e = try await open(item)
+        defer { e.close() }
+        XCTAssertTrue(e.smooth)
+        // Without a mask: the guest who leaves at 3 is there until they are gone.
+        try await Task.sleep(for: .milliseconds(150))
+        var shows: [Int] = []
+        for t in [2.9, 3.1, 3.2, 3.45, 4.3] { let one = try await picture(e, t); try write(one, "guests-\(t)"); shows.append(seen(one).screen) }
+        let one = try await picture(e, 3.1)
+        XCTAssertGreaterThan(shows[1], 150); XCTAssertNotEqual(shows[1], shows[3]); XCTAssertGreaterThan(shows[4], 150)
+        e.setSmooth(false)
+        try await Task.sleep(for: .milliseconds(150))
+        let still = try await picture(e, 3.1)
+        try write(one, "guests-3.1-smooth"); try write(still, "guests-3.1-cut")
+        e.setSmooth(true)
+        for (t, start, end) in [(1.0, 0.0, 2.0), (2.6, 2, 3), (3.6, 3, 4), (5, 4, 6)] {
+            e.seek(t)
+            for source in [a, b] where e.cardStage?.places.contains(where: { $0.source == source }) == true { _ = mask(e, try over(source, e), start, end) }
+        }
+        XCTAssertEqual(e.timeline.hidden.count, 7)
+        let moments: [(t: Double, screen: Bool?, me: Bool?)] = [1.0, 1.96, 2.04, 2.1, 2.2, 2.3, 2.38, 2.96, 3.0, 3.04, 3.1, 3.2, 3.3, 3.38, 3.5, 4.04, 4.1, 4.2, 4.3, 4.5].map { ($0, true, nil) }
+        try await check(e, item, "guests", moments)
+        // Laid out another way after that: the masks go along.
+        for at in [2.6, 3.6, 5] { e.seek(at); e.changeCards(done: "Move") { $0.with(a) { $0.box = .init(x: 0.4, y: 0.45, width: 0.5) } } }
+        try await check(e, item, "guests-moved", moments.map { ($0.t, nil, nil) })
+    }
+
+    /// A guest's picture is a card like any other: moved, resized, cropped, hidden, and what is masked on it stays masked, in the editor and the export.
+    func testAGuestsCard() async throws {
+        let movie = try await DrawnTakes.make(dir, 1, title: "", wide: true, seconds: 6) { c, s, _ in
+            Self.plain(c, s, 0.75)
+            Self.checks(c, s, Self.onMe, CGColor(red: 1, green: 1, blue: 0, alpha: 1), CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        }
+        let theirs = try await DrawnTakes.make(dir, 2, title: "", wide: true, seconds: 6) { c, s, _ in
+            Self.plain(c, s, 0.95)
+            Self.checks(c, s, Self.onScreen, CGColor(red: 1, green: 0, blue: 1, alpha: 1), CGColor(red: 0, green: 1, blue: 0, alpha: 1))
+        }
+        let guest = CardSource.guest("g"), has: [CardSource] = [.me, guest], start = SceneLayout().arranged(.side, has: has, .wide), file = movie.lastPathComponent
+        try TakeStore.update(movie) { $0.scene = SceneFile(frame: .wide, changes: [.init(at: 0, scene: start)]) }
+        var edit = try Edit.load(for: movie), t = Timeline()
+        t.guests = [Guest(id: "g", name: "Sam", pictures: [file: [.init(file: theirs.lastPathComponent, offset: 0, length: 6)]])]
+        edit.timeline = t
+        try edit.save(for: movie)
+        var item = await TakeLibrary.item(movie)
+        item.podcast = true
+        let e = try await open(item)
+        defer { e.close() }
+        e.seek(3)
+        let stage = try XCTUnwrap(e.cardStage)
+        XCTAssertEqual(Set(stage.places.map(\.source)), Set(has))
+        XCTAssertEqual(stage.sizes[guest], CGSize(width: 1280, height: 720))
+        let whole = await e.cardPicture(guest)
+        XCTAssertGreaterThan(seen(try XCTUnwrap(whole)).screen, 150, "a crop shows all of the guest, not you")
+        _ = mask(e, try over(guest, e)); _ = mask(e, try over(.me, e))
+        for (name, way) in [("guest-moved", { self.moved(guest, 0.6, 0.6, 0.45)(self.moved(.me, 0.25, 0.3, 0.4)($0)) }), ("guest-bigger", moved(guest, 0.5, 0.5, 1.0)),
+                            ("guest-closer", { $0.with(guest) { $0.crop = .init(x: 0.62, y: 0.38, zoom: 3) } }), ("guest-speaker", { $0.arranged(.speaker, has: has, main: guest, .wide) }),
+                            ("guest-stacked", { $0.arranged(.stack, has: has, .wide) })] as [(String, (SceneLayout) -> SceneLayout)] {
+            e.changeCards(done: "Layout", way)
+            try await check(e, item, name, [(3, true, nil)])
+            XCTAssertEqual(e.undo(), "Layout")
+        }
+        e.hideCard(guest)
+        XCTAssertEqual(e.cardStage?.places.map(\.source), [.me])
+        try await check(e, item, "guest-hidden", [(3, false, true)])
+    }
+
     /// Turned on for a take from before there was space between the tiles, and off again: a mask stays on what it covers.
     func testMarginsOnAndOff() async throws {
         var flat = SceneLayout().arranged(.side, has: [.me, .screen(0)], .wide)
@@ -357,7 +439,7 @@ final class MasksFollowTests: XCTestCase {
                 let box = Blur.Box(x: wide.minX, y: wide.minY, width: wide.width, height: wide.height)
                 $0.blurs = [shape == .drawn ? Blur(drawn: [.init(x: wide.minX, y: wide.minY), .init(x: wide.maxX, y: wide.minY), .init(x: wide.maxX, y: wide.maxY), .init(x: wide.minX, y: wide.maxY)], from: 0, to: 6) : Blur(shape, box: box, from: 0, to: 6)]
             }
-            e.dragScreen(try XCTUnwrap(e.screenParts.first), start: false, to: 5); e.endDrag("Row")
+            e.dragLayout(try XCTUnwrap(e.layoutParts.first), start: false, to: 5); e.endDrag("Row")
             try await check(e, item, "row-\(shape.rawValue)", [(1, true, nil), (4, true, nil)])
             e.seek(4); e.changeCards(done: "Move", moved(.screen(0), 0.4, 0.5, 1.2)); e.seek(1)
             try await check(e, item, "shape-\(shape.rawValue)", [(1, true, nil), (4, true, nil)])

@@ -3,7 +3,7 @@ import AVFoundation
 import Document
 import Render
 
-/// `--selftest layouts <folder>`: makes a take with a camera and a screen, exports it in every layout and frame, and looks at the pixels.
+/// `--selftest layouts <folder>`: makes a take with two cameras and a screen, exports it in every layout and frame, and looks at the pixels.
 /// Leaves a picture of each layout in the folder. No camera, no window and no sound.
 enum LayoutCheck {
     static func run(_ args: [String]) -> Never {
@@ -22,15 +22,15 @@ enum LayoutCheck {
         exit(1)
     }
 
-    static let colors: [CardSource: (CGFloat, CGFloat, CGFloat)] = [.me: (0.85, 0.2, 0.2), .screen(0): (0.2, 0.35, 0.9)]
-    static let sizes: [CardSource: CGSize] = [.me: CGSize(width: 1280, height: 720), .screen(0): CGSize(width: 1440, height: 900)]
+    static let colors: [CardSource: (CGFloat, CGFloat, CGFloat)] = [.me: (0.85, 0.2, 0.2), .camera2: (0.2, 0.7, 0.25), .screen(0): (0.2, 0.35, 0.9)]
+    static let sizes: [CardSource: CGSize] = [.me: CGSize(width: 1280, height: 720), .camera2: CGSize(width: 960, height: 720), .screen(0): CGSize(width: 1440, height: 900)]
 
     static func check(_ folder: URL) async throws -> [String] {
         let fm = FileManager.default, work = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: work) }
-        let movie = work.appendingPathComponent("REC_1.mov"), has: [CardSource] = [.me, .screen(0)]
+        let movie = work.appendingPathComponent("REC_1.mov"), has: [CardSource] = [.me, .screen(0)], all: [CardSource] = [.me, .camera2, .screen(0)]
         func one(_ arrangement: Arrangement, side: ScreenSide? = nil, fill: Bool? = nil) -> (FrameShape) -> SceneLayout {
             { var s = SceneLayout().arranged(arrangement, has: has, $0); (s.screenSide, s.fill) = (side, fill); return s }
         }
@@ -39,16 +39,25 @@ enum LayoutCheck {
             ("4-beside", one(.beside)), ("4-beside-swapped", one(.beside, side: .last)), ("5-side", one(.side)), ("5-side-swapped", one(.side, side: .first)), ("5-side-fill", one(.side, fill: true)),
             ("6-wider", one(.wider)), ("6-wider-swapped", one(.wider, side: .last)), ("7-round", one(.round)), ("7-round-swapped", one(.round, side: .last)), ("7-round-fill", one(.round, fill: true)),
             ("8-edge", one(.edge)), ("8-edge-swapped", one(.edge, side: .last)), ("9-only-screen", { SceneLayout().arranged(.solo, has: has, main: .screen(0), $0) }), ("stack", one(.stack)), ("stage", one(.stage)), ("speaker", one(.speaker)),
+            // With a second person.
+            ("two-only-camera-2", { SceneLayout().arranged(.solo, has: all, main: .camera2, $0) }), ("two-side", { SceneLayout().arranged(.side, has: all, main: .camera2, $0) }),
+            ("two-stacked", { SceneLayout().arranged(.stack, has: all, main: .camera2, $0) }), ("two-speaker", { SceneLayout().arranged(.speaker, has: all, $0) }),
+            ("two-speaker-screen", { SceneLayout().arranged(.speaker, has: all, main: .screen(0), $0) }), ("two-stage", { SceneLayout().arranged(.stage, has: all, $0) }),
+            ("two-stage-swapped", { var s = SceneLayout().arranged(.stage, has: all, $0); s.screenSide = .first; return s }),
+            ("two-beside", { SceneLayout().arranged(.beside, has: all, $0) }), ("two-beside-swapped", { var s = SceneLayout().arranged(.beside, has: all, $0); s.screenSide = .last; return s }),
         ]
         let length = Double(layouts.count)
         try await write(movie, .me, seconds: length)
+        try await write(work.appendingPathComponent("REC_2.mov"), .camera2, seconds: length)
         try await write(SceneFile.screenURL(for: movie), .screen(0), seconds: length)
-        let media = try await EditMedia.open(movie: movie, wav: nil)
+        var media = try await EditMedia.open(movie: movie, wav: nil)
+        media.fills["REC_2.mov"] = try await EditMedia.open(movie: work.appendingPathComponent("REC_2.mov"), wav: nil)
 
         var wrong: [String] = []
         for shape in FrameShape.allCases {
             var t = Timeline()
             t.frame = shape
+            t.angles = ["REC_1.mov": [.init(file: "REC_2.mov", offset: 0)]]
             t.scenes = ["REC_1.mov": layouts.enumerated().map { .init(at: Double($0.offset), scene: $0.element.make(shape)) }]
             let session = try ExportKind.mp4.session(media, t)
             await session.export()

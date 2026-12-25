@@ -135,7 +135,9 @@ extension Blur {
     private func ties(at t: Double, was: SceneLayout, all: [SceneFile.Change], _ space: (SceneLayout) -> MaskSpace) -> [Tie] {
         let home = space(was), skip = follows?.skip ?? []
         var more: [(at: Double, space: MaskSpace)]?
-        return [CardSource.me, .screen(0)].filter { !skip.contains($0) }.flatMap { source -> [Tie] in
+        // You and the screen, and anyone else who was in the picture then.
+        let sources = ([.me, .screen(0)] + was.shownCards + all.flatMap(\.scene.shownCards)).reduce(into: [CardSource]()) { if !$0.contains($1) { $0.append($1) } }
+        return sources.filter { !skip.contains($0) }.flatMap { source -> [Tie] in
             switch cover(source, box(at: t), in: home) {
             case .clear: return []
             case let .covered(path, place): return [(source, nil, path, place, home)]
@@ -191,7 +193,7 @@ extension Blur {
             if !path.boundingBoxOfPath.isNull { out.append(part) }
         }
         // It covered no card there: only what is behind them.
-        if follows?.skip == nil, ![CardSource.me, .screen(0)].contains(where: { if case .covered = cover($0, box(at: t), in: home) { true } else { false } }) {
+        if follows?.skip == nil, !home.places.contains(where: { if case .covered = cover($0.source, box(at: t), in: home) { true } else { false } }) {
             out.append(.init(source: nil, path: fraction(path(box(at: t), in: here.size)), box: box(at: t), grown: 1, x: (1, 0), y: (1, 0), from: nil))
         }
         return out

@@ -336,7 +336,7 @@ final class CardTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let wrong = try await LayoutCheck.check(dir)
         XCTAssertEqual(wrong, [])
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 57)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 84)
     }
 
     // MARK: In the editor and the live picture
@@ -357,18 +357,247 @@ final class CardTests: XCTestCase {
 
     /// 8 seconds with a screen from 1 to 3, open in the editor.
     @MainActor private func open(shown: Bool = true, saved: Bool = true) async throws -> (EditorModel, URL) {
+        try await open { url in
+            try await self.movie(SceneFile.screenURL(for: url), .blue)
+            if saved { try SceneFile(changes: shown ? [.init(at: 0, scene: SceneLayout()), .init(at: 1, scene: SceneLayout(mode: .overlay)), .init(at: 3, scene: SceneLayout())] : [.init(at: 0, scene: SceneLayout())]).save(for: url) }
+            return await TakeLibrary.item(url)
+        }
+    }
+
+    /// The same with a camera 2, and a screen or not.
+    @MainActor private func openTwo(screen: Bool = false, podcast: Bool = true) async throws -> (EditorModel, URL) {
+        try await open { url in
+            try await self.movie(url.deletingLastPathComponent().appendingPathComponent("REC_2.mov"), .green)
+            if screen {
+                try await self.movie(SceneFile.screenURL(for: url), .blue)
+                try SceneFile(changes: [.init(at: 0, scene: SceneLayout()), .init(at: 1, scene: SceneLayout(mode: .overlay)), .init(at: 3, scene: SceneLayout())]).save(for: url)
+            }
+            var file = try Edit.load(for: url), t = Timeline()
+            t.angles = ["REC_1.mov": [.init(file: "REC_2.mov", offset: 0)]]
+            file.timeline = t
+            try file.save(for: url)
+            var item = await TakeLibrary.item(url)
+            item.podcast = podcast
+            return item
+        }
+    }
+
+    @MainActor private func open(_ fill: (URL) async throws -> TakeItem) async throws -> (EditorModel, URL) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let url = dir.appendingPathComponent("Test.ftc/media/REC_1.mov")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Package.create(dir.appendingPathComponent("Test.ftc"))
         try await movie(url, .red)
-        try await movie(SceneFile.screenURL(for: url), .blue)
-        if saved { try SceneFile(changes: shown ? [.init(at: 0, scene: SceneLayout()), .init(at: 1, scene: SceneLayout(mode: .overlay)), .init(at: 3, scene: SceneLayout())] : [.init(at: 0, scene: SceneLayout())]).save(for: url) }
-        let edit = EditorModel(await TakeLibrary.item(url))
+        let edit = EditorModel(try await fill(url))
         XCTAssertTrue(edit.player.isMuted, "tests make no sound")
         for _ in 0..<100 where edit.media == nil { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertNotNil(edit.media)
         return (edit, dir)
+    }
+
+    @MainActor private func pick(_ edit: EditorModel, _ title: String, at t: Double) throws {
+        edit.lay(try XCTUnwrap((edit.layoutChoices(at: t) + edit.moreLayouts(at: t)).first { $0.title == title }, title).scene, at: t)
+    }
+
+    @MainActor func testLayoutRow() async throws {
+        let (edit, dir) = try await openTwo()
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        XCTAssertFalse(edit.hasScreen)
+        XCTAssertTrue(edit.hasLayouts, "Two cameras are enough for the row")
+        XCTAssertEqual(edit.layoutParts, [])
+
+        try pick(edit, "Side by side", at: 1)
+        XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 1, end: 6)], "For 5 seconds")
+        try pick(edit, "Stacked", at: 3)
+        XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 1, end: 6)], "All of the stretch changes")
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.arrangement, .stack)
+        edit.undo()
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.arrangement, .side, "One step each")
+        let part = try XCTUnwrap(edit.layoutParts.first)
+        edit.dragLayout(part, start: false, to: 4)
+        edit.endDrag("Move Layout")
+        XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 1, end: 4)])
+        edit.undo()
+        edit.undo()
+        XCTAssertEqual(edit.layoutParts, [])
+        edit.redo()
+        XCTAssertEqual(edit.layoutParts.count, 1)
+
+        edit.removeSecondCamera()
+        XCTAssertFalse(edit.hasLayouts)
+        XCTAssertTrue(edit.timeline.scenes?["REC_1.mov"]?.allSatisfy { $0.scene.isJustMe } ?? true, "Its card goes with it")
+        edit.undo()
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.arrangement, .side)
+        try pick(edit, "Just me", at: 2)
+        XCTAssertEqual(edit.layoutParts, [])
+    }
+
+    /// Nothing next to it is written over, and Fill only changes a screen.
+    @MainActor func testLayoutRowWithScreen() async throws {
+        let (edit, dir) = try await openTwo(screen: true)
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 1, end: 3)])
+        try pick(edit, "Screen stage", at: 0)
+        XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 0, end: 1), .init(start: 1, end: 3)], "Until the next one")
+        XCTAssertEqual(edit.fills(at: 0.5), false)
+        edit.toggleFill(at: 0.5)
+        XCTAssertEqual(edit.fills(at: 0.5), true)
+        XCTAssertNil(edit.fills(at: 2), "Floating")
+        try pick(edit, "Hide Camera 2", at: 0.5)
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.shownCards, [.me, .screen(0)])
+        for (name, view, size) in [("layout-picker", AnyView(LayoutPicker(edit: edit, time: 0.5)), CGSize(width: 500, height: 440)), ("layout-row", AnyView(EditTimeline(edit: edit)), CGSize(width: 1000, height: 300))] {
+            let host = NSHostingView(rootView: view.foregroundStyle(.white).background(Color(white: 0.15)).environment(\.colorScheme, .dark))
+            if name == "layout-picker" { XCTAssertLessThan(host.fittingSize.height, size.height) }
+            guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { continue }
+            host.frame = NSRect(origin: .zero, size: size)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.contentView = host
+            try await Task.sleep(for: .seconds(0.6))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("\(name).png"))
+        }
+    }
+
+    @MainActor func testLiveSecondCamera() {
+        let scene = SceneModel()
+        scene.podcast = true
+        var at: Double? = 0, steps = 0
+        scene.time = { at }
+        scene.willChange = { _ in steps += 1 }
+        XCTAssertEqual(scene.sources, [.me])
+        scene.secondChanged(CGSize(width: 1280, height: 720))
+        scene.begin()
+        at = 2
+        scene.use(scene.scene.arranged(.side, has: scene.sources, .wide))
+        XCTAssertTrue(scene.showsSecond)
+        XCTAssertFalse(scene.isMode(.camera))
+        at = 3
+        scene.knows(CGRect(x: 0, y: 0.2, width: 0.2, height: 0.3), in: .me)
+        XCTAssertEqual(steps, 1, "Finding a face isn't a step")
+        XCTAssertEqual(scene.file.shown(in: 9).map(\.range), [.init(start: 2, end: 9)])
+        scene.secondChanged(nil)
+        XCTAssertFalse(scene.showsSecond, "Unplugged")
+        scene.secondChanged(CGSize(width: 1280, height: 720))
+        XCTAssertTrue(scene.showsSecond, "And back")
+        at = 5
+        scene.set(.camera)
+        XCTAssertTrue(scene.isMode(.camera))
+        XCTAssertEqual(scene.file.shown(in: 9).map(\.range), [.init(start: 2, end: 5)])
+        scene.use(scene.scene.arranged(.stack, has: scene.sources, .wide))
+        scene.secondRemoved()
+        XCTAssertTrue(scene.scene.isJustMe)
+    }
+
+    /// The Studio's live controls: the same row on the numbers, the screen's side and Fill. Each is one step, and undone whole.
+    @MainActor func testLiveScreenControls() {
+        let scene = SceneModel(), was = UserDefaults.standard.object(forKey: "screenFill")
+        defer { UserDefaults.standard.set(was, forKey: "screenFill"); scene.screen.onChange?(nil, nil) }
+        scene.podcast = true
+        scene.fill = false
+        var at: Double? = 0, steps: [SceneModel.Saved] = []
+        scene.time = { at }
+        scene.begin()
+        XCTAssertFalse(scene.quick(7), "No screen to put beside anybody")
+        scene.linkedChanged("a")
+        XCTAssertEqual(scene.arrangement, .side)
+        at = 2
+        scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
+        XCTAssertEqual(scene.arrangement, .beside, "Two people and a screen: the screen is big")
+        XCTAssertEqual(Set(scene.scene.shownCards), [.me, .guest("a"), .screen(0)])
+        scene.willChange = { _ in steps.append(scene.saved) }
+        at = 4
+        XCTAssertTrue(scene.canSwap)
+        scene.swapSides()
+        XCTAssertEqual(steps.count, 1)
+        XCTAssertEqual(scene.file.scene(at: 5).screenSide, .last)
+        XCTAssertNil(scene.file.scene(at: 3).screenSide)
+        at = 6
+        scene.fill = true
+        XCTAssertEqual(scene.file.scene(at: 7).fill, true)
+        XCTAssertEqual(steps.count, 2)
+        scene.restore(steps[1])
+        XCTAssertFalse(scene.fill, "Undo takes Fill back, live too")
+        XCTAssertEqual(scene.screenSide, .last)
+        XCTAssertEqual(steps.count, 2, "Undoing isn't a step")
+        at = 8
+        XCTAssertEqual(scene.choices.map(\.title), ["Just me", "Screen over me", "Me over screen", "Screen beside", "Side by side", "Stacked", "Speaker, guest big", "Screen stage", "Only screen"])
+        XCTAssertTrue(scene.quick(8))
+        XCTAssertEqual(scene.file.scene(at: 9).arrangement, .stage)
+        XCTAssertTrue(scene.quick(1))
+        XCTAssertTrue(scene.scene.isJustMe)
+        XCTAssertFalse(scene.canSwap)
+        scene.swapSides()
+        XCTAssertEqual(steps.count, 4, "Only you: the screen has no side")
+    }
+
+    /// A guest who comes while a screen shows joins it. The screen stays.
+    @MainActor func testAGuestJoinsAScreen() {
+        let scene = SceneModel()
+        defer { scene.screen.onChange?(nil, nil) }
+        scene.podcast = true
+        scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
+        scene.set(.overlay)
+        scene.linkedChanged("a")
+        XCTAssertEqual(scene.arrangement, .beside)
+        XCTAssertEqual(Set(scene.scene.shownCards), [.me, .guest("a"), .screen(0)])
+    }
+
+    @MainActor func testLivePicture() {
+        let model = AppModel.shared, scene = model.scene
+        let view = PreviewNSView(model: model)
+        view.frame = NSRect(x: 0, y: 0, width: 800, height: 450)
+        model.room = .podcast
+        defer { scene.secondRemoved(); scene.set(.camera); model.room = .record }
+        view.layout()
+        XCTAssertNil(view.menu(at: CGPoint(x: 400, y: 225)), "Only you")
+        scene.secondChanged(CGSize(width: 1280, height: 720))
+        scene.use(scene.scene.arranged(.side, has: scene.sources, .native))
+        view.layout()
+        let me = view.menu(at: CGPoint(x: 100, y: 225))?.items.map(\.title) ?? [], two = view.menu(at: CGPoint(x: 700, y: 225))?.items.map(\.title) ?? []
+        XCTAssertTrue(me.contains("Just Me") && me.contains("Hide Me") && !me.contains("Remove Camera 2"), "\(me)")
+        XCTAssertTrue(two.contains("Full Screen") && two.contains("Hide Camera 2") && two.contains("Remove Camera 2"), "\(two)")
+
+        // The Record room is as it was: only you, and no menu. Back in the Podcast room, both are there again.
+        model.room = .record
+        view.layout()
+        XCTAssertNil(scene.arrangement)
+        XCTAssertEqual(scene.sources, [.me])
+        XCTAssertFalse(scene.showsSecond)
+        XCTAssertNil(view.menu(at: CGPoint(x: 400, y: 225)))
+        model.room = .cutting
+        XCTAssertFalse(model.inPodcast, "Another room keeps the last one with the camera")
+        model.room = .podcast
+        XCTAssertEqual(scene.arrangement, .side)
+        XCTAssertTrue(scene.showsSecond)
+    }
+
+    /// Markers and the room are saved in the take. A take from the Record room is saved as before.
+    func testMarkers() throws {
+        let info = TakeSession.Info(startedAt: Date(timeIntervalSince1970: 0), movieFile: "a.mov", wavFile: "a.wav", width: 1920, height: 1080, fps: 30, codec: "hevc", droppedFrames: 0, camera: "C", mic: "M", sampleRate: 48000)
+        let s = TakeSession(info: info, script: nil)
+        let plain = try XCTUnwrap(String(data: s.take(at: 9).jsonData(), encoding: .utf8))
+        XCTAssertFalse(plain.contains("markers") || plain.contains("studio"))
+        s.podcast = true
+        XCTAssertTrue(s.marker(at: 5))
+        let before = s.saved
+        XCTAssertTrue(s.marker(at: 2))
+        XCTAssertFalse(s.marker(at: 2.1), "Pressed twice")
+        let back = try JSONDecoder().decode(Take.self, from: s.take(at: 9).jsonData())
+        XCTAssertTrue(back.podcast)
+        XCTAssertEqual(back.markers, [2, 5])
+        s.saved = before
+        XCTAssertEqual(s.markers, [5], "Undone")
+    }
+
+    /// A take from the Record room with a second camera has no Layout row, as before.
+    @MainActor func testRecordTakeIsAsBefore() async throws {
+        let (edit, dir) = try await openTwo(screen: true, podcast: false)
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        XCTAssertTrue(edit.hasScreen)
+        XCTAssertFalse(edit.layoutChoices(at: 2).contains { $0.title.contains("Camera 2") })
+        XCTAssertEqual(edit.moreLayouts(at: 2), [])
+        XCTAssertEqual(edit.layoutChoices(at: 2).count, 9, "The same as with one camera")
     }
 
     /// Every layout after recording, on the Screen row. Nothing next to it is written over, and each is one step.
@@ -376,32 +605,32 @@ final class CardTests: XCTestCase {
         let (edit, dir) = try await open()
         defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
         func pick(_ title: String, _ t: Double) throws { edit.lay(try XCTUnwrap(edit.layoutChoices(at: t).first { $0.title == title }, title).scene, at: t) }
-        XCTAssertEqual(edit.screenParts.map(\.range), [.init(start: 1, end: 3)])
+        XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 1, end: 3)])
         XCTAssertFalse(edit.canSwap(at: 2), "Floating")
         for title in ["Screen beside me", "Side by side", "Side by side, screen wider", "Round me in the corner", "Me on the edge", "Only screen", "Me over screen"] {
             try pick(title, 2)
-            XCTAssertEqual(edit.screenParts.map(\.range), [.init(start: 1, end: 3)], "All of the stretch changes")
-            XCTAssertEqual(edit.screenParts.first?.shown.scene.label(), title)
+            XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 1, end: 3)], "All of the stretch changes")
+            XCTAssertEqual(edit.layoutParts.first?.shown.scene.label(), title)
         }
         edit.undo()
-        XCTAssertEqual(edit.screenParts.first?.shown.scene.shownCards, [.screen(0)])
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.shownCards, [.screen(0)])
         XCTAssertFalse(edit.canSwap(at: 2), "Only one there")
         edit.undo()
-        XCTAssertEqual(edit.screenParts.first?.shown.scene.arrangement, .edge, "One step each")
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.arrangement, .edge, "One step each")
         XCTAssertTrue(edit.canSwap(at: 2))
         edit.swapSides(at: 2)
-        XCTAssertEqual(edit.screenParts.first?.shown.scene.screenSide, .last)
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.screenSide, .last)
         edit.swapSides(at: 2)
-        XCTAssertEqual(edit.screenParts.first?.shown.scene.screenSide, .first)
+        XCTAssertEqual(edit.layoutParts.first?.shown.scene.screenSide, .first)
         XCTAssertEqual(edit.fills(at: 2), false)
         edit.toggleFill(at: 2)
         XCTAssertEqual(edit.fills(at: 2), true)
         try pick("Screen beside me", 0)
-        XCTAssertEqual(edit.screenParts.map(\.range), [.init(start: 0, end: 1), .init(start: 1, end: 3)], "Until the next one")
+        XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 0, end: 1), .init(start: 1, end: 3)], "Until the next one")
         try pick("Side by side", 5)
-        XCTAssertEqual(edit.screenParts.last?.range.start, 5)
+        XCTAssertEqual(edit.layoutParts.last?.range.start, 5)
         try pick("Just me", 0.5)
-        XCTAssertEqual(edit.screenParts.first?.range, .init(start: 1, end: 3))
+        XCTAssertEqual(edit.layoutParts.first?.range, .init(start: 1, end: 3))
         XCTAssertEqual(try XCTUnwrap(edit.media).layouts(edit.timeline).scene(at: 5.5).arrangement, .side)
     }
 
@@ -411,19 +640,19 @@ final class CardTests: XCTestCase {
             let (edit, dir) = try await open(shown: false, saved: saved)
             defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
             XCTAssertTrue(edit.hasScreen)
-            XCTAssertEqual(edit.screenParts, [])
+            XCTAssertEqual(edit.layoutParts, [])
             XCTAssertEqual(edit.layoutChoices(at: 2).count, 9)
             for choice in edit.layoutChoices(at: 2).dropFirst() {
                 edit.lay(choice.scene, at: 2)
-                XCTAssertEqual(edit.screenParts.map(\.range), [.init(start: 2, end: 7)], choice.title)
-                XCTAssertEqual(edit.screenParts.first?.shown.scene.label(), choice.title)
+                XCTAssertEqual(edit.layoutParts.map(\.range), [.init(start: 2, end: 7)], choice.title)
+                XCTAssertEqual(edit.layoutParts.first?.shown.scene.label(), choice.title)
                 edit.undo()
-                XCTAssertEqual(edit.screenParts, [])
+                XCTAssertEqual(edit.layoutParts, [])
             }
             // The one that looks for the face first does the same.
             edit.lay(try XCTUnwrap(edit.layoutChoices(at: 2).last), at: 2)
-            for _ in 0..<100 where edit.screenParts.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
-            XCTAssertEqual(edit.screenParts.first?.shown.scene.shownCards, [.screen(0)])
+            for _ in 0..<100 where edit.layoutParts.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(edit.layoutParts.first?.shown.scene.shownCards, [.screen(0)])
         }
     }
 
@@ -547,7 +776,7 @@ final class CardTests: XCTestCase {
             view.layoutSubtreeIfNeeded()
             let clips = try XCTUnwrap(view.layer?.sublayers?.first?.sublayers), me = clips[0], screen = clips[1]
             XCTAssertEqual(screen.isHidden, n == 1)
-            guard scene.arrangement != nil else { XCTAssertEqual(me.cornerRadius, 0); continue }
+            guard scene.arrangement != nil else { XCTAssertEqual(me.cornerRadius > 0, n == 3, "Only where you float"); continue }
             let places = scene.scene.places(in: CGSize(width: 800, height: 450)) { $0 == .me ? CGSize(width: 1600, height: 900) : CGSize(width: 1600, height: 1000) }
             XCTAssertEqual(me.isHidden, n == 9)
             for (layer, place) in [(me, places.first { $0.source == .me }), (screen, places.first { $0.source.isScreen })] where !layer.isHidden {
@@ -591,6 +820,35 @@ final class CardTests: XCTestCase {
         XCTAssertFalse(try press(6))
         XCTAssertTrue(try press(5))
         XCTAssertEqual(scene.scene.shownCards, [.screen(0)])
+    }
+
+    /// The same keys in the Studio, for whoever is there, also with no screen. D is still Marker.
+    @MainActor func testKeysInTheStudio() throws {
+        let model = AppModel.shared, scene = model.scene, frame = scene.frame, room = model.room
+        defer { scene.linkedChanged(nil); scene.screen.onChange?(nil, nil); scene.set(.camera); scene.frame = frame; model.room = room }
+        model.room = .podcast
+        scene.frame = .wide
+        func press(_ n: Int) throws -> Bool {
+            model.act(try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "\(n)", charactersIgnoringModifiers: "\(n)", isARepeat: false, keyCode: 0)))
+        }
+        scene.linkedChanged("a")
+        XCTAssertEqual(scene.choices.map(\.title), ["Just me", "Side by side", "Stacked", "Speaker, guest big"])
+        for n in 1...4 {
+            XCTAssertTrue(try press(n))
+            XCTAssertEqual(scene.choices.map(\.on).firstIndex(of: true), n - 1)
+        }
+        XCTAssertFalse(try press(5), "Past the end of the row")
+        scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
+        XCTAssertEqual(scene.choices.count, 9)
+        for n in 1...9 {
+            XCTAssertTrue(try press(n))
+            XCTAssertEqual(scene.choices.map(\.on).firstIndex(of: true), n - 1)
+        }
+        scene.linkedChanged(nil)
+        XCTAssertEqual(scene.choices.map(\.title), LayoutChoices.row(SceneLayout(), has: [.me, .screen(0)], .wide).map(\.title), "You and a screen: just as in Record")
+        XCTAssertTrue(try press(7))
+        model.room = .record
+        XCTAssertEqual(scene.arrangement, .round, "The same layout in both rooms")
     }
 
     /// The row fits the smallest window, with the names and keys, and isn't there without a screen.

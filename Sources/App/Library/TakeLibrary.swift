@@ -40,6 +40,9 @@ struct TakeItem: Identifiable, Equatable {
     /// Split while recording, and the marks taken away then (kept, switched off).
     var splits: [Double] = []
     var removed: [Mark] = []
+    /// Recorded in the Studio, or with a guest added, and the moments marked while recording.
+    var podcast = false
+    var markers: [Double] = []
 
     var progress = TakeProgress()
     var hasFinishedVideo = false
@@ -198,7 +201,7 @@ final class TakeLibrary: ObservableObject {
         let wav = files.first { $0.lastPathComponent == name + ".WAV" }
         let take = Take.load(for: movie)
         let edit = try? Edit.load(for: movie), versions = try? FilmVersions.load(for: movie)
-        let bytes = ([movie, wav].compactMap { $0 } + SceneFile.screenURLs(for: movie)).reduce(Int64(0)) {
+        let bytes = ([movie, wav].compactMap { $0 } + SceneFile.screenURLs(for: movie) + Guest.voiceURLs(for: movie)).reduce(Int64(0)) {
             $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
         var length = take?.duration ?? 0
@@ -213,7 +216,7 @@ final class TakeLibrary: ObservableObject {
             date: date, length: length.isFinite ? length : 0, bytes: bytes,
             width: take?.video.width ?? 0, height: take?.video.height ?? 0, marks: take?.marks ?? [],
             cuts: timeline.cuts.filter { $0.on && $0.gone != true }.count, stars: timeline.stars.count,
-            parts: Set((edit?.more ?? []).map(\.file) + timeline.files).subtracting([movie.lastPathComponent]),
+            parts: Set((edit?.more ?? []).map(\.file) + timeline.files + timeline.guestFiles).subtracting([movie.lastPathComponent]),
             // A saved version needs its recordings as much as the edit does.
             needs: edit.flatMap { e in versions.map { e.files.union($0.files) } }, partOf: edit?.partOf,
             waiting: edit?.missing(movie.lastPathComponent) ?? [], cameraFiles: cameras,
@@ -225,6 +228,8 @@ final class TakeLibrary: ObservableObject {
         item.more = edit?.more ?? []
         item.splits = take?.splits ?? []
         item.removed = take?.removed ?? []
+        item.podcast = take?.podcast == true
+        item.markers = take?.markers ?? []
         return item
     }
 
@@ -447,7 +452,7 @@ final class TakeLibrary: ObservableObject {
     /// The cleaned voice and the transcript, kept so they are only made once.
     nonisolated static func cached(_ movie: URL, in cache: URL) -> [URL] {
         let name = movie.deletingPathExtension().lastPathComponent
-        return ((try? FileManager.default.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil)) ?? []).filter { $0.lastPathComponent.hasPrefix(name + "-") }
+        return ((try? FileManager.default.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil)) ?? []).filter { $0.lastPathComponent.hasPrefix(name + "-") || $0.lastPathComponent.hasPrefix(name + ".guest-") }
     }
 
     /// Parts that were recorded into a take and that no other take plays. They go when it goes.

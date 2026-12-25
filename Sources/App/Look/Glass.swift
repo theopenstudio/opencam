@@ -302,34 +302,61 @@ extension ButtonStyle where Self == RoundStyle {
     static func round(_ size: Double) -> RoundStyle { RoundStyle(size: size) }
 }
 
-/// A few choices, one picked, in a capsule.
+/// A few choices, one picked, in a capsule. Too narrow for the words, they are icons, and each says its name under the mouse.
 struct KitTabs<Tag: Hashable>: View {
-    let tabs: [(tag: Tag, name: String)]
+    let tabs: [(tag: Tag, name: String, icon: String)]
     @Binding var picked: Tag
 
     var body: some View {
-        // The longest lists get smaller words first, then scroll.
+        // Smaller words first, then icons with the picked one's name, then only icons. Nothing is ever cut off.
         ViewThatFits(in: .horizontal) {
             row(12, 11)
             row(11.5, 7)
-            ScrollView(.horizontal, showsIndicators: false) { row(11.5, 8) }
+            row(11.5, 8, words: { $0 == picked })
+            row(11.5, 8, words: { _ in false })
+            row(11.5, 4, words: { _ in false })
         }
     }
 
-    private func row(_ size: Double, _ side: Double) -> some View {
+    private func row(_ size: Double, _ side: Double, words: ((Tag) -> Bool)? = nil) -> some View {
         HStack(spacing: 1) {
             ForEach(tabs, id: \.tag) { tab in
                 let on = tab.tag == picked
                 Button { picked = tab.tag } label: {
-                    Text(tab.name).font(.system(size: size, weight: .medium)).lineLimit(1).fixedSize()
+                    HStack(spacing: 5) {
+                        if words != nil { Image(systemName: tab.icon).frame(minWidth: 16) }
+                        if words?(tab.tag) != false { Text(tab.name).lineLimit(1) }
+                    }
+                        .font(.system(size: size, weight: .medium)).fixedSize()
                         .padding(.horizontal, side).frame(height: 26)
                         .background(.white.opacity(on ? 0.26 : 0), in: Capsule()).contentShape(Capsule())
                 }
-                .buttonStyle(.plain).focusable(false)
-                .accessibilityAddTraits(on ? .isSelected : [])
+                .buttonStyle(.plain).focusable(false).modifier(TabName(name: words?(tab.tag) == false ? tab.name : nil))
+                .accessibilityLabel(tab.name).accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .padding(2).background(.black.opacity(0.18), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.16)).allowsHitTesting(false))
+    }
+}
+
+/// A tab's name under the mouse, where the tab doesn't show it.
+private struct TabName: ViewModifier {
+    let name: String?
+
+    func body(content: Content) -> some View { if let name { content.help(name) } else { content } }
+}
+
+/// A small button that keeps its words while they fit, and is its icon when they don't. Put a few in a `ViewThatFits`, or one `ShortRow`.
+struct ShortLabel: View {
+    let name: String, icon: String
+    var words = true
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+            if words { Text(name) }
+        }
+        .fixedSize().accessibilityLabel(name)
     }
 }
 

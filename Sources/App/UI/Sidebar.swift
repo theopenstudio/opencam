@@ -3,12 +3,14 @@ import SwiftUI
 /// A place in the app, with a row in the sidebar. Only rooms that work have one: nothing says "coming soon".
 /// A new room is a case here, its words and icon below, and a view in `MainView`.
 enum AppRoom: String, CaseIterable, Identifiable {
-    case home, ideas, record, cutting, jobs, all, broll, finished, photos, skills, styles
+    case home, ideas, record, podcast, cutting, jobs, all, broll, finished, photos, skills, styles
 
     var id: String { rawValue }
     /// Home and the rooms that come from the person's own folders. They are only there with something in them.
     var content: ContentRoom? { ContentRoom(rawValue: rawValue) }
     init(_ room: ContentRoom) { self = AppRoom(rawValue: room.rawValue)! }
+    /// The rooms with the camera.
+    var films: Bool { self == .record || self == .podcast }
     /// The rooms of the Library.
     var place: LibraryPlace? { LibraryPlace(rawValue: rawValue) }
     var label: String { content?.label ?? place?.label ?? own.label }
@@ -17,6 +19,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
     private var own: (label: String, icon: String) {
         switch self {
         case .record: return ("Record", "record.circle")
+        case .podcast: return ("Studio", "person.2")
         case .cutting: return ("Cutting room", "scissors")
         case .jobs: return ("Jobs", "list.bullet.indent")
         default: return (rawValue, "film")
@@ -29,6 +32,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
         case .skills: return ("Skills folder", "What Claude knows how to do with your videos.")
         case .styles: return ("Styles folder", "Looks for a finished video.")
         case .record: return ("1. Record", "Your camera, your script and the record button.")
+        case .podcast: return ("Studio", "Record two people: you, and a guest on a call.")
         case .cutting: return ("Open a take", "Everything you recorded. Click a take to cut it.")
         case .jobs: return ("Jobs", "All AI work, its steps, tools and feedback.")
         case .all: return ("The Library", "Everything you filmed. Click a clip to play it.")
@@ -109,7 +113,7 @@ struct Sidebar: View {
 
     private func count(_ room: AppRoom) -> Int? {
         switch room {
-        case .record: return nil
+        case .record, .podcast: return nil
         case .cutting: return library.takes.filter { $0.partOf == nil }.count
         case .jobs: return jobs.active
         default: return room.content.map(content.count) ?? room.place.map(footage.count)
@@ -120,8 +124,11 @@ struct Sidebar: View {
         if small { Kit.line.frame(width: 28, height: 1).padding(.vertical, 5) } else { KitLabel(title).padding(.leading, 10).padding(.top, 12).padding(.bottom, 4) }
     }
 
+    /// Only a picture of the app sets it.
+    static var version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+
     private var brand: some View {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let version = Self.version
         let name = HStack(spacing: 9) {
             Image(systemName: "video").font(.system(size: 17, weight: .medium)).frame(width: 22)
             if !small {

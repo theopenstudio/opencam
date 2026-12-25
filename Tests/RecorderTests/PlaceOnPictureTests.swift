@@ -268,11 +268,11 @@ final class PlaceOnPictureTests: XCTestCase {
         e.seek(1); e.splitScreen(); e.seek(1.5)
         e.changeCards(done: "Move Screen", moved(.screen(0), 0.8, 0.8, 0.2))
         XCTAssertEqual(try scene(e, 0.5).card(.screen(0))?.box?.x ?? 0, 0.3, accuracy: 0.0001); XCTAssertEqual(try scene(e, 1.5).card(.screen(0))?.box?.x, 0.8)
-        XCTAssertEqual(e.screenParts.map(\.range), [.init(start: 0, end: 1), .init(start: 1, end: 2), .init(start: 4, end: 6)])
+        XCTAssertEqual(e.layoutParts.map(\.range), [.init(start: 0, end: 1), .init(start: 1, end: 2), .init(start: 4, end: 6)])
         // The whole take.
         e.layoutForAll()
         for t in [0.5, 1.5, 3, 5] { XCTAssertEqual(try scene(e, t).card(.screen(0))?.box?.x, 0.8); XCTAssertEqual(try scene(e, t).mode, .overlay) }
-        XCTAssertEqual(e.screenParts.map(\.range), [.init(start: 0, end: 6)])
+        XCTAssertEqual(e.layoutParts.map(\.range), [.init(start: 0, end: 6)])
         e.undo()
         XCTAssertEqual(try scene(e, 5).mode, .background)
         // Saved, and there when it's opened again. And in a version of the film.

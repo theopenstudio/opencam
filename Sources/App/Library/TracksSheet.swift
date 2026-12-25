@@ -131,12 +131,13 @@ enum TrackWords {
         case .transcript: return "What is said in the finished video, with times. A text file."
         case .camera:
             if t.origin == .card { out.append("From the camera's own card.") }
+            if t.origin == .call { out.append("How they came through the call, in call quality. A spare.") }
             out.append(t.ready.allSatisfy(\.hasSound) ? "Has the sound in it too." : t.ready.contains(where: \.hasSound) ? "Some of it has sound." : "No sound in it.")
         case .screen: break
         case .sound:
             if t.ready.contains(where: \.inside) { out.append("There is no separate sound file. This is the sound inside the video, taken out as it is.") }
             else if t.origin != .recorded { out.append("The sound of the video that was brought in.") }
-            else { out.append((t.device.flatMap { $0.isEmpty ? nil : "\($0). " } ?? "") + "The mic's own file.") }
+            else { out.append((t.device.flatMap { $0.isEmpty ? nil : "\($0). " } ?? "") + (t.person == nil ? "The mic's own file." : "Their voice, in its own file.")) }
         }
         if t.pieces.count > 1 { out.append("\(t.pieces.count) pieces, saved as numbered files in a folder.") }
         return out.isEmpty ? nil : out.joined(separator: " ")
@@ -220,7 +221,7 @@ private struct TrackResult: View {
 }
 
 /// Opens the how-to over the window, so the sheet closes first.
-private struct HelpLink: View {
+struct HelpLink: View {
     let entry: String
     let model: AppModel
 

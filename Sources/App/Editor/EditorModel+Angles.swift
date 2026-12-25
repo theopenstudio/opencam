@@ -7,7 +7,10 @@ extension EditorModel {
     var hasSecondCamera: Bool { timeline.hasSecondCamera }
 
     func removeSecondCamera() {
-        change("Remove Second Camera") { $0.removeSecondCamera() }
+        change("Remove Second Camera") {
+            layOutWithoutSecondCamera(&$0)
+            $0.removeSecondCamera()
+        }
         Task { await loadPictures() }
     }
 

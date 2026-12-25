@@ -406,6 +406,9 @@ struct TimelineStrip: View {
         for case let .keeper(at) in take.marks where axis.shown(at) > from {
             context.draw(Text(Image(systemName: "star.fill")).font(.system(size: 14)).foregroundColor(.yellow), at: CGPoint(x: max(9, x(at)), y: body.minY + 9))
         }
+        for at in take.markers where axis.shown(at) > from {
+            context.draw(Text(Image(systemName: "bookmark.fill")).font(.system(size: 13)).foregroundColor(.teal), at: CGPoint(x: max(9, x(at)), y: body.minY + 9))
+        }
         if let picked = clock.bar.picked {
             let path = Path(roundedRect: box(picked.lowerBound, picked.upperBound, inset: 1), cornerRadius: 5)
             context.fill(path, with: .color(.white.opacity(0.15)))
@@ -452,6 +455,7 @@ struct TimelineStrip: View {
         for m in take.mutes { block(m.start, m.end, Color(white: 0.5)) }
         if !axis.closed { for mark in take.marks { if case let .cut(a, b, _, _) = mark { block(a, b, .red) } } }
         for case let .keeper(at) in take.marks { block(at, at, .yellow) }
+        for at in take.markers { block(at, at + 0.001, .teal) }
         if let at = clock.bar.playhead, model.state == .paused { block(at, at, .white) }
         // The part shown large.
         if from > 0 || to < axis.length {

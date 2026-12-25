@@ -68,6 +68,12 @@ package final class TakeSession {
     /// Cuts and keepers taken away: kept, switched off, never thrown away.
     package private(set) var removed: [Mark] = []
     package private(set) var removedSplits: [Double] = []
+    /// Recorded in the Studio, and the moments marked there, sorted.
+    package var podcast = false
+    package private(set) var markers: [Double] = []
+    package private(set) var reactions: [Reaction] = []
+    /// Shown over the picture and taken away again, and what is there now, by its item.
+    private var layers: [Layer] = [], up: [String: Layer] = [:]
     private(set) var lineTimes: [Take.LineTime] = []
     package private(set) var cutIn: Double?
 
@@ -262,19 +268,48 @@ package final class TakeSession {
         return addCut(from: first.at, to: now, .retake, lines: [first.line, numbers[line].last ?? line])
     }
 
+    /// A moment to come back to. False right beside another one.
+    package func marker(at t: Double) -> Bool {
+        guard t.isFinite, t >= 0, !markers.contains(where: { abs($0 - t) < 0.3 }) else { return false }
+        markers.append(t)
+        markers.sort()
+        return true
+    }
+
+    /// Not a step to undo: guests send them too. It is taken away in the editor.
+    package func react(_ emoji: String, from: String?, at t: Double) {
+        guard t.isFinite, t >= 0, Reaction.all.contains(emoji), reactions.count < 500 else { return }
+        reactions.append(.init(at: t, emoji: emoji, from: from))
+    }
+
+    /// Something came on over the picture.
+    package func show(_ item: String, _ layer: Layer, at t: Double) {
+        guard t.isFinite, t >= 0 else { return }
+        hide(item, at: t)
+        var l = layer
+        l.start = t
+        up[item] = l
+    }
+
+    package func hide(_ item: String, at t: Double) {
+        guard var l = up.removeValue(forKey: item) else { return }
+        l.end = t
+        layers.append(l)
+    }
+
     package func keeper(at t: Double) { marks.append(.keeper(at: t)) }
 
     /// Everything undo can change.
     package struct Marks: Equatable {
         var marks: [Mark], cutIn: Double?, count: Int
-        var splits: [Double] = [], removed: [Mark] = [], removedSplits: [Double] = []
+        var splits: [Double] = [], removed: [Mark] = [], removedSplits: [Double] = [], markers: [Double] = []
     }
 
     package var saved: Marks {
-        get { .init(marks: marks, cutIn: cutIn, count: marksWhenCutOpened, splits: splits, removed: removed, removedSplits: removedSplits) }
+        get { .init(marks: marks, cutIn: cutIn, count: marksWhenCutOpened, splits: splits, removed: removed, removedSplits: removedSplits, markers: markers) }
         set {
             marks = newValue.marks; cutIn = newValue.cutIn; marksWhenCutOpened = newValue.count
-            splits = newValue.splits; removed = newValue.removed; removedSplits = newValue.removedSplits
+            splits = newValue.splits; removed = newValue.removed; removedSplits = newValue.removedSplits; markers = newValue.markers
         }
     }
 
@@ -442,7 +477,7 @@ package final class TakeSession {
         var all = marks
         if let start = cutIn { all.append(.cut(start: start, end: now, reason: .manual, lines: nil)) }
 
-        return Take(
+        var take = Take(
             id: nil, startedAt: info.startedAt, duration: r(now),
             video: .init(
                 file: info.movieFile, width: info.width, height: info.height,
@@ -470,6 +505,12 @@ package final class TakeSession {
                 }
             },
             removedSplits: removedSplits.map(r))
+        take.podcast = podcast
+        take.markers = markers.map(r)
+        take.shown = (layers + up.values.map { var l = $0; l.end = now; return l }).map { var l = $0; (l.start, l.end) = (r(l.start), r(l.end)); return l }
+            .filter { $0.length >= Layer.shortest }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+        take.reactions = reactions.map { .init(at: r($0.at), emoji: $0.emoji, from: $0.from) }
+        return take
     }
 }
 

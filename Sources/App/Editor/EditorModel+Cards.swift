@@ -4,7 +4,7 @@ import Editing
 import Render
 import SwiftUI
 
-/// Your face and the screen on the picture: moved, resized, cropped and put in front after recording.
+/// Everyone and the screen on the picture: moved, resized, cropped and put in front after recording.
 /// What changes is the layout saved with the edit, for the stretch of the Screen row where the playhead is. The recordings stay as they are.
 extension EditorModel {
     /// What the picture is made of where the playhead is.
@@ -22,15 +22,16 @@ extension EditorModel {
         var places: [SceneLayout.Place] { scene.places(in: frame, mirrored: mirrored) { sizes[$0] } }
     }
 
-    /// nil: no screen was recorded there, or what plays there isn't this recording.
+    /// nil: only the camera was recorded there, or what plays there isn't this recording.
     var cardStage: CardStage? {
         guard let media, !original, timeline.pictureOn, frameSize.width > 0, !inOtherPart else { return nil }
         let t = head.recorded
-        guard let s = screen(at: t) else { return nil }
+        guard let s = layout(at: t) else { return nil }
         let file = s.media.movie.lastPathComponent, local = t - s.offset, at = s.scene.source ?? 0
         var sizes: [CardSource: CGSize] = [:]
         sizes[.me] = media.cameraSize(timeline, file: file, at: local, camera: cameraAtHead)
         if s.media.screens.indices.contains(at), let screen = s.media.screens[at], screen.range.containsTime(EditMedia.time(local)) { sizes[.screen(0)] = screen.size }
+        sizes.merge(otherSizes(at: t)) { $1 }
         var frame = frameSize, area = CGRect(x: 0, y: 0, width: 1, height: 1), fixed: Set<CardSource> = []
         if blursInRoom, let look = media.room(timeline), let camera = sizes[.me] {
             // The take's own picture sits in the expansion's camera box, cut in from its sides in a vertical one.
@@ -40,7 +41,23 @@ extension EditorModel {
                           width: camera.width / seen.width * box.width, height: camera.height / seen.height * box.height)
             fixed = [.me]
         }
-        return CardStage(scene: s.scene, frame: frame, area: area, sizes: sizes, mirrored: timeline.flipped == true ? [.me] : [], fixed: fixed)
+        return CardStage(scene: s.scene, frame: frame, area: area, sizes: sizes, mirrored: timeline.flipped == true ? [.me, .camera2] : [], fixed: fixed)
+    }
+
+    /// How big the pictures of camera 2 and the guests are at `t`, of those there are.
+    func otherSizes(at t: Double) -> [CardSource: CGSize] {
+        guard podcast, let s = layout(at: t) else { return [:] }
+        return media?.cardSizes(timeline, file: s.media.movie.lastPathComponent, from: t - s.offset, to: t - s.offset + 0.01) ?? [:]
+    }
+
+    /// The file with the picture of camera 2 or a guest at a time of a recording, and how far ahead of the recording it is.
+    private func otherFile(_ source: CardSource, in file: String, at local: Double) -> (media: EditMedia, shift: Double)? {
+        func at(_ all: [Timeline.Picture]?) -> Timeline.Picture? { (all ?? []).last { local >= ($0.start ?? 0) && local < ($0.end ?? .infinity) } }
+        switch source {
+        case .camera2: return at(timeline.angles?[file]).flatMap { p in media?.fills[p.file].map { ($0, p.offset) } }
+        case let .guest(id): return at(timeline.guest(id)?.pictures?[file]).flatMap { p in media?.guests[p.file].map { ($0, p.offset) } }
+        case .me, .screen: return nil
+        }
     }
 
     /// The one selected, if it shows where the playhead is.
@@ -59,7 +76,7 @@ extension EditorModel {
 
     /// The stretch a change goes to, in the take's time.
     var cardStretch: Timeline.Range? {
-        guard let s = screen(at: head.recorded) else { return nil }
+        guard let s = layout(at: head.recorded) else { return nil }
         let r = s.media.layouts(timeline).stretch(at: head.recorded - s.offset, in: s.length).range
         return .init(start: r.start + s.offset, end: r.end + s.offset)
     }
@@ -75,7 +92,7 @@ extension EditorModel {
     }
 
     private func dragCards(_ body: (SceneLayout) -> SceneLayout) {
-        guard let s = screen(at: head.recorded) else { return }
+        guard let s = layout(at: head.recorded) else { return }
         let t = head.recorded - s.offset, file = s.media.movie.lastPathComponent, length = s.length
         drag { new in relayout(&new, file) { $0.change(in: $0.stretch(at: t, in: length).range, body) } }
         showLayers()
@@ -115,9 +132,9 @@ extension EditorModel {
     }
 
     func hideCard(_ source: CardSource) {
-        guard let s = screen(at: head.recorded), s.scene.shows(source), s.scene.shownCards.count > 1 else { return }
+        guard let s = layout(at: head.recorded), s.scene.shows(source), s.scene.shownCards.count > 1 else { return }
         selection = nil
-        lay(s.scene.hiding(source, has: [.me, .screen(0)], frame), at: head.recorded)
+        lay(s.scene.hiding(source, has: cards(s.media), frame), at: head.recorded)
     }
 
     /// A click on the row of layouts. Each has everything in its own place.
@@ -153,26 +170,26 @@ extension EditorModel {
 
     // MARK: The stretch
 
-    var canSplitScreen: Bool { screen(at: head.recorded).map { $0.media.layouts(timeline).canSplit(at: head.recorded - $0.offset, in: $0.length) } ?? false }
+    var canSplitScreen: Bool { layout(at: head.recorded).map { $0.media.layouts(timeline).canSplit(at: head.recorded - $0.offset, in: $0.length) } ?? false }
 
     /// What is after the playhead can then be laid out on its own.
     func splitScreen() {
-        guard canSplitScreen, let s = screen(at: head.recorded) else { return }
+        guard canSplitScreen, let s = layout(at: head.recorded) else { return }
         let t = head.recorded - s.offset
         change("Split Screen") { relayout(&$0, s.media.movie.lastPathComponent) { $0.split(at: t, in: s.length) } }
     }
 
-    func canJoinScreen(at t: Double) -> Bool { screen(at: t).map { $0.media.layouts(timeline).isSplit(at: t - $0.offset, in: $0.length) } ?? false }
+    func canJoinScreen(at t: Double) -> Bool { layout(at: t).map { $0.media.layouts(timeline).isSplit(at: t - $0.offset, in: $0.length) } ?? false }
     func joinScreen(at t: Double) {
-        guard let s = screen(at: t) else { return }
+        guard let s = layout(at: t) else { return }
         change("Join Screen") { relayout(&$0, s.media.movie.lastPathComponent) { $0.join(at: t - s.offset, in: s.length) } }
     }
 
     /// Every stretch of the take is laid out as it is here.
     func layoutForAll() {
-        guard let now = screen(at: head.recorded)?.scene else { return }
+        guard let now = layout(at: head.recorded)?.scene else { return }
         change("Layout for the Whole Take") { new in
-            for file in filesWithScreen { relayout(&new, file) { f in
+            for file in laidFiles { relayout(&new, file) { f in
                 if f.changes.isEmpty { f.changes = [.init(at: 0, scene: SceneLayout())] }
                 for i in f.changes.indices { f.changes[i].scene = f.changes[i].scene.laidOut(as: now); f.changes[i].starts = nil }
             } }
@@ -183,9 +200,15 @@ extension EditorModel {
 
     /// The whole picture of a card where the playhead is, for cropping. As recorded, mirrored if the take is.
     func cardPicture(_ source: CardSource) async -> CGImage? {
-        guard let media, let s = screen(at: head.recorded) else { return nil }
+        guard let media, let s = layout(at: head.recorded) else { return nil }
         let t = head.recorded - s.offset
-        guard source.isScreen else { return await media.cameraFrame(timeline, file: s.media.movie.lastPathComponent, at: t, camera: cameraAtHead, maxWidth: 1280) }
+        if let other = otherFile(source, in: s.media.movie.lastPathComponent, at: t) {
+            let maker = AVAssetImageGenerator(asset: AVURLAsset(url: other.media.movie))
+            maker.appliesPreferredTrackTransform = true
+            maker.maximumSize = CGSize(width: 1280, height: 1280)
+            return try? await maker.image(at: EditMedia.time(max(0, t + other.shift))).image
+        }
+        guard source.isScreen else { return source != .me ? nil : await media.cameraFrame(timeline, file: s.media.movie.lastPathComponent, at: t, camera: cameraAtHead, maxWidth: 1280) }
         let at = s.scene.source ?? 0
         guard s.media.screens.indices.contains(at), let screen = s.media.screens[at] else { return nil }
         let maker = AVAssetImageGenerator(asset: AVURLAsset(url: screen.url))

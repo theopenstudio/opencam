@@ -199,7 +199,7 @@ final class StoreTests: XCTestCase {
     func testNoInterfaceInTheCore() throws {
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources")
-        for path in ["Document", "Editing", "Capture", "Transcription", "Render", "Interop", "Assist", "Agents", "Jobs", "App/Prompter/LineMatcher.swift", "App/Prompter/PrompterScript.swift", "App/Prompter/ScriptFile.swift"] {
+        for path in ["Document", "Editing", "Capture", "Call", "Transcription", "Render", "Interop", "Assist", "Agents", "Jobs", "App/Prompter/LineMatcher.swift", "App/Prompter/PrompterScript.swift", "App/Prompter/ScriptFile.swift"] {
             let url = source.appendingPathComponent(path)
             let files = path.hasSuffix(".swift") ? [url] : try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
             XCTAssertFalse(files.isEmpty)

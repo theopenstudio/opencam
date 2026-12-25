@@ -1,0 +1,24 @@
+{
+  "name": "opencam-call",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The guest link page and the call engine OpenCam runs inside its window.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "test:unit": "node --experimental-strip-types --no-warnings --test test/unit/*.test.ts",
+    "test:e2e": "playwright test",
+    "test": "npm run check && npm run test:unit && npm run build && npm run test:e2e"
+  },
+  "dependencies": {
+    "livekit-client": "^2.26.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

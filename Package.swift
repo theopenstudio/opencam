@@ -7,6 +7,7 @@ let core: [String: [String]] = [
     "Ideas": [],
     "Editing": ["Document"],
     "Capture": ["Document"],
+    "Call": ["Document"],
     "Transcription": ["Document"],
     "Render": ["Document"],
     "Assist": ["Document", "Editing"],

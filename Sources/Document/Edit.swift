@@ -16,6 +16,8 @@ package struct Edit: Codable, Equatable {
     package var waiting: [More]?
     /// What was looked for in the transcript already, so it is not asked twice. Not part of undo. New in 1.35.
     package var finds: Finds?
+    /// Who talks when, for each recording's file, in its own time. Worked out again when a guest comes or goes. Not part of undo. New in 1.100.
+    package var turns: [String: [Turn]]?
 
     /// Which transcript each look was made on, as a fingerprint of its words. A look made on other words is out of date.
     package struct Finds: Codable, Equatable {
@@ -144,7 +146,7 @@ package struct History: Codable, Equatable {
     package struct State: Codable, Equatable {
         package var timeline: Timeline?
         var more: [Edit.More]?
-        var files: [String] { (more ?? []).map(\.file) + (timeline?.files ?? []) }
+        var files: [String] { (more ?? []).map(\.file) + (timeline?.files ?? []) + (timeline?.guestFiles ?? []) }
 
         package init(timeline: Timeline? = nil, more: [Edit.More]? = nil) {
             self.timeline = timeline

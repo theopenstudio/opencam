@@ -144,8 +144,12 @@ package struct AgentNote: Codable, Equatable {
 
     // MARK: The folder
 
-    package static var folder: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Free the Cam/Agents")
+    package static var folder: URL { folder(for: Bundle.main.bundleIdentifier) }
+
+    /// A test copy of the app has a folder of its own. Whoever reads a request first answers it, so with one folder it could answer for the real app.
+    package static func folder(for id: String?) -> URL {
+        let copy = id.flatMap { $0.hasPrefix("local.recorder.") ? String($0.dropFirst("local.recorder.".count)) : nil }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Free the Cam/Agents" + (copy.map { "-" + $0 } ?? ""))
     }
 
     /// Where it is, to see if it's been picked up.

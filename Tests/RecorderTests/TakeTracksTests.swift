@@ -128,6 +128,34 @@ final class TakeTracksTests: XCTestCase {
         XCTAssertEqual(Set(t.tracks.map(\.id)).count, t.tracks.count)
     }
 
+    /// Someone who came by a link has their own recording and the call's copy of it. A call's sound is a guest with only a voice.
+    func testEachGuest() async throws {
+        let movie = try await take(1), sam = try await take(2, partOf: "REC_1"), file = movie.lastPathComponent
+        try finish(sam, seconds: 3, partOf: movie.deletingPathExtension().lastPathComponent, mic: "")
+        let voice = Guest.voiceURL(for: movie)
+        try fm.copyItem(at: movie.deletingPathExtension().appendingPathExtension("WAV"), to: voice)
+        var edit = try Edit.load(for: movie), t = Timeline()
+        t.guests = [Guest(id: "guest-ab", name: "Sam", voices: [file: [.init(file: sam.lastPathComponent, offset: -1, length: 3)]], pictures: [file: [.init(file: sam.lastPathComponent, offset: -1, length: 3)]]),
+                    Guest(id: "two", name: "Sam", voices: [file: [.init(file: voice.lastPathComponent, offset: 0, length: 3)]])]
+        edit.timeline = t
+        try edit.save(for: movie)
+        let folder = dir.appendingPathComponent("Inbox.ftc/guests/take-1/guest-ab")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try fm.copyItem(at: sam, to: folder.appendingPathComponent("backup-p1-s0.mp4"))
+        let note = #"{"guest":"guest-ab","name":"Sam","room":"r","take":"take-1","movie":"\#(file)","parts":[{"part":1,"start":0.5,"clock":10}],"segments":[{"part":1,"segment":0,"backup":"backup-p1-s0.mp4"},{"part":1,"segment":1,"backup":"../guest.json"}]}"#
+        try Data(note.utf8).write(to: folder.appendingPathComponent("guest.json"))
+        let all = try await tracks(movie)
+        XCTAssertEqual(Array(names(all).prefix(3)), ["Everyone together", "Camera", "Microphone"], "yours first")
+        XCTAssertEqual(try track("Sam, camera", all).pieces.map(\.url.lastPathComponent), [sam.lastPathComponent])
+        XCTAssertEqual(try track("Sam, camera", all).pieces[0].start, 1)
+        let copy = try track("Sam, call copy", all)
+        XCTAssertEqual(copy.pieces.map(\.url.lastPathComponent), ["backup-p1-s0.mp4"], "nothing outside the guest's own folder")
+        XCTAssertEqual(copy.pieces[0].start, 0.5)
+        XCTAssertTrue(copy.canSave)
+        XCTAssertTrue(all.tracks.contains { $0.who == "two" && $0.kind == .sound && $0.pieces.map(\.url.lastPathComponent) == [voice.lastPathComponent] })
+        XCTAssertEqual(Set(all.tracks.map(\.id)).count, all.tracks.count, "two with the same name stay two")
+    }
+
     /// Continued twice, and a part recorded over.
     private func pieces(_ n: Int = 1) async throws -> (URL, [URL]) {
         let movie = try await take(n), host = movie.deletingPathExtension().lastPathComponent

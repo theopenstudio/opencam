@@ -10,7 +10,7 @@ Filmed with two cameras? Keep the second camera's file, and say which camera sho
 - With a camera 2, an Angle lane is the last row of the timeline. Orange marks where camera 2 plays.
 - Click a part of the timeline and press 1 or 2 to choose its camera. With nothing selected, 1 or 2 switches from the playhead until the next switch. Parts have Use Camera 1 and Use Camera 2 in their right-click menu.
 - 1 and 2 are only taken in the editor when the take has a camera 2. Recording still uses them for layouts.
-- The voice is always the take's own mic, in the preview, the export and the raw package.
+- Your voice is always the take's own mic, in the preview, the export and the raw package. Camera 2 never brings a sound. Only a guest in a podcast take adds a voice, on a track of its own.
 - The preview, the export and the raw package, with its FCPXML, follow the angle.
 - A part that was moved, copied or put in plays the same moment of the same recording, so it shows the same camera there.
 - Where camera 2's file doesn't reach, or can't be found, camera 1 shows.
