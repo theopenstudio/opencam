@@ -4,12 +4,14 @@
 
 import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { emailCheck } from '../../src/core/email.ts';
+import { makeDoorCode } from '../../src/server/invite.ts';
+import { doorPass } from '../../src/server/livekit.ts';
 import { token } from '../token.ts';
-
 
 export const SERVER = 'ws://127.0.0.1:7880';
 export const BASE = 'http://127.0.0.1:4173';
@@ -184,3 +186,75 @@ export const waiting = async (host: Page) => (await lastState(host))?.waiting ??
 /** The list OpenCam gives its page: who was let in, and which visit of theirs. */
 export const letIn = (host: Page, guests: { guest: string; visit: string }[]) => toPage(host, { type: 'let', guests });
 export const inCall = async (host: Page, identity: string): Promise<string | undefined> => (await lastState(host))?.guests?.find((g: any) => g.identity === identity)?.visit;
+
+// ---------------------------------------------------------------- The one link of a room
+
+/** Somebody at the door, as the call server lists them for OpenCam. */
+export type AtDoor = { identity: string; name: string; sid: string; attributes: Record<string, string>; metadata: string; tracks: unknown[] };
+
+let visitors = 0;
+
+/** A room with one link, and OpenCam's part in it: it asks the call server who waits, and answers in their metadata. */
+export class OneLink {
+  readonly room = 'oc-' + randomBytes(8).toString('hex');
+  readonly link = randomBytes(6).toString('base64url');
+  readonly door = `${this.room}-${this.link}`;
+  readonly url: string;
+  /** Who was let in, and which visit. */
+  private readonly allowed = new Map<string, string>();
+
+  constructor(options: { long?: boolean } = {}) {
+    const expires = Math.floor(Date.now() / 1000) + 7200;
+    this.url = options.long
+      ? `${BASE}/guest/#${new URLSearchParams({ v: '3', u: SERVER, t: this.pass('guest-door', expires), h: 'Ariel', r: this.room })}`
+      : `${BASE}/j/${makeDoorCode({ room: this.room, link: this.link, expires, host: 'Ariel' }, 'secret')}`;
+  }
+
+  pass(identity: string, expires = Math.floor(Date.now() / 1000) + 3600): string {
+    return doorPass({ key: 'devkey', secret: 'secret', door: this.door, identity, expires, now: Math.floor(Date.now() / 1000) });
+  }
+
+  callPass(identity: string, name = 'Guest'): string {
+    return token({ identity, room: this.room, name, ttl: 120, canUpdateOwnMetadata: true, canPublishSources: ['camera', 'microphone'] });
+  }
+
+  async waiting(): Promise<AtDoor[]> {
+    return ((await serverAsks('ListParticipants', this.door, {})).participants ?? []).map((p: any) => ({ name: '', attributes: {}, metadata: '', tracks: [], ...p }));
+  }
+
+  /** The one who waits, once there is one and no more. */
+  async one(like: (p: AtDoor) => boolean = () => true): Promise<AtDoor> {
+    let found: AtDoor[] = [];
+    await expect.poll(async () => (found = (await this.waiting()).filter(like)).length).toBe(1);
+    return found[0]!;
+  }
+
+  say(to: { identity: string }, what: object): Promise<any> {
+    return serverAsks('UpdateParticipant', this.door, { identity: to.identity, metadata: JSON.stringify(what) });
+  }
+
+  /** Let in: a pass at the door, and then their first visit in the call goes on the host page's list. */
+  async letIn(host: Page, who: AtDoor, name = who.name || 'Guest 2'): Promise<void> {
+    const before = await inCall(host, who.identity);
+    await this.say(who, { visit: who.sid, pass: this.callPass(who.identity, name) });
+    let visit: string | undefined;
+    await expect.poll(async () => (visit = await inCall(host, who.identity)) && visit !== before).toBeTruthy();
+    this.allowed.set(who.identity, visit!);
+    await letIn(host, [...this.allowed].map(([guest, visit]) => ({ guest, visit })));
+  }
+}
+
+/** Another browser, with an address of its own as the site sees it. */
+export async function visitor(browser: Browser, like: BrowserContextOptions = {}): Promise<BrowserContext> {
+  const context = await browser.newContext(like), from = `visitor-${process.pid}-${visitors++}`;
+  await context.route('**/api/join*', (route) => route.continue({ headers: { ...route.request().headers(), 'x-real-ip': from } }));
+  return context;
+}
+
+export async function askIn(page: Page, url: string, name = ''): Promise<void> {
+  await page.goto(url);
+  await expect(page.locator('#lobby')).toBeVisible();
+  await page.fill('#name', name);
+  await expect(page.locator('#join')).toBeEnabled();
+  await page.click('#join');
+}
