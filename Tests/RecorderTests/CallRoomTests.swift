@@ -323,6 +323,33 @@ import XCTest
         XCTAssertEqual(kinds(rooms, id).suffix(3), ["entered", "closed", "exited"])
     }
 
+    func testTheLogDoesNotSayWhatDidNotHappen() async throws {
+        let (rooms, call, _, page, _) = try made()
+        let id = try rooms.create("Dana"), sam = try rooms.add(email: "sam@example.com", name: "Sam", to: id), lee = try rooms.add(email: "lee@example.com", name: "Lee", to: id)
+        rooms.holdFor = 0.3
+        rooms.sharesScreen = { true }
+        rooms.enter(id)
+        page().onMessage?(.ready(version: ToApp.version))
+        let two: [CallGuest] = [.init(id: sam.guest, name: "Sam"), .init(id: lee.guest, name: "Lee")]
+        page().onMessage?(.state(.init(room: .connected, guests: two)))
+        // The page starts over: nobody is on its list at first, Sam is there again soon, and Lee is not.
+        page().onMessage?(.state(.init(room: .connecting)))
+        page().onMessage?(.state(.init(room: .connected)))
+        page().onMessage?(.state(.init(room: .connected, guests: [two[0]])))
+        XCTAssertEqual(kinds(rooms, id), ["entered", "screen_on", "joined", "joined", "reconnected"])
+        try await soon { self.kinds(rooms, id).last == "left" }
+        XCTAssertEqual(rooms.find(id)?.room.events?.last?.who, lee.guest)
+        // Lee is back at the door, twice, and then the link is ended.
+        page().onMessage?(.state(.init(room: .connected, guests: [two[0]], waiting: [knock(lee, visit: "PA_1")])))
+        page().onMessage?(.state(.init(room: .connected, guests: [two[0]], waiting: [knock(lee, visit: "PA_2")])))
+        rooms.end(lee.guest, in: id)
+        page().onMessage?(.state(.init(room: .connected, guests: [two[0]], waiting: [knock(lee, visit: "PA_2")])))
+        rooms.leave()
+        call.leave()
+        XCTAssertEqual(kinds(rooms, id), ["entered", "screen_on", "joined", "joined", "reconnected", "left", "asked", "turned_away", "screen_off", "exited", "left"])
+        XCTAssertEqual(rooms.find(id)?.room.events?.first { $0.kind == "turned_away" }?.why, "link")
+    }
+
     func testARoomFromBeforeTheLogIsReadAndANewerKindIsKept() throws {
         var room = CallRoom()
         try room.write(in: root)

@@ -2107,6 +2107,7 @@ final class AppModel: ObservableObject {
     }
 
     func willQuit() {
+        rooms.leave()
         jobs.quit()
         handoff.detachPending()
     }

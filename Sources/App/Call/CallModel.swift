@@ -395,10 +395,9 @@ final class CallModel: ObservableObject {
         onLayout()
         let all = Array(takes.keys)
         later { [weak self] in
-            for take in all {
-                await self?.bringAll(take, anyway: true)
-                await self?.checkArrived(take, room: was, unsent: unsent, over: true)
-            }
+            // What the log says first: putting a long recording in a take can be cut short by quitting.
+            for take in all { await self?.checkArrived(take, room: was, unsent: unsent, over: true) }
+            for take in all { await self?.bringAll(take, anyway: true) }
         }
     }
 

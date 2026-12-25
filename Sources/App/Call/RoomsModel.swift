@@ -42,9 +42,13 @@ final class RoomsModel: ObservableObject {
     /// The visits you said no to, and who you took out.
     private var denied: [String: String] = [:], out: Set<String> = []
     /// For the session log: who is in the call, who has been in it since you came, whose connection is weak, and who is known to have asked.
-    private var inside: Set<String> = [], seen: Set<String> = [], weak: Set<String> = [], asked: Set<String> = []
+    private var inside: Set<String> = [], seen: Set<String> = [], weak: Set<String> = [], asked: Set<String> = [], refused: Set<String> = []
     /// Your own connection dropped.
     private var dropped = false
+    /// Who was in the call when your connection dropped. They get a moment to show up again before the log says they left.
+    private var held: Set<String> = []
+    private var holding: Task<Void, Never>?
+    var holdFor = 10.0
     /// The take that is being recorded, and whether it runs now.
     private var take: String?, rolling = false
     private var screenOn = false
@@ -190,6 +194,7 @@ final class RoomsModel: ObservableObject {
     func end(_ guest: String, in id: String) {
         attempt { try change(id) { r in if let i = r.invites.firstIndex(where: { $0.guest == guest }) { r.invites[i].ended = Date() } } }
         admitted.remove(guest)
+        if let room = find(id)?.room, let one = (id == here ? call.state.waiting : others[id]?.waiting ?? []).first(where: { $0.id == guest }) { turnedAway(one, room) }
         if id == here {
             if call.state.waiting.contains(where: { $0.id == guest }) { call.drop(guest) } else if call.guests.contains(where: { $0.id == guest }) { call.remove(guest) }
         }
@@ -221,6 +226,7 @@ final class RoomsModel: ObservableObject {
 
     private func go(open: Bool) {
         guard let id = here else { return }
+        if screenOn { note(.screenOff) }
         attempt { try change(id) { $0.last = Date(); $0.add(.init(.exited)) } }
         here = nil
         visit()
@@ -354,18 +360,21 @@ final class RoomsModel: ObservableObject {
     /// Once for each time they come. A page that doesn't say which time it is counts again once it was gone.
     private func hasAsked(_ one: CallKnock, in id: String) {
         guard asked.insert(mark(one, id)).inserted else { return }
+        // Their page comes to the door again by itself when you go in and out. They asked once.
+        if let last = find(id)?.room.events?.last(where: { $0.who == one.id }), last.kind == CallRoom.Event.Kind.asked.rawValue, -last.at.timeIntervalSinceNow < 600 { return }
         note(.asked, who: one.id, name: one.name, in: id)
     }
 
     private func turnedAway(_ one: CallKnock, _ room: CallRoom) {
-        guard asked.insert(mark(one, room.id)).inserted else { return }
+        guard refused.insert(mark(one, room.id)).inserted else { return }
         // Only somebody who was invited is written down: anybody else has no link of this room.
         guard let invite = room.invite(one.id) else { return }
         note(.turnedAway, who: one.id, name: one.name, why: invite.works() ? .email : .link, in: room.id)
     }
 
     private func forget(_ waiting: [CallKnock], in id: String) {
-        asked = asked.filter { m in !(m.hasPrefix(id + "/") && m.hasSuffix("/")) || waiting.contains { mark($0, id) == m } }
+        let still = { (m: String) in !(m.hasPrefix(id + "/") && m.hasSuffix("/")) || waiting.contains { self.mark($0, id) == m } }
+        (asked, refused) = (asked.filter(still), refused.filter(still))
     }
 
     private func takenOut(_ guest: String) {
@@ -379,13 +388,22 @@ final class RoomsModel: ObservableObject {
     private func changed(_ id: String, _ new: CallState) {
         switch new.room {
         case .reconnecting: dropped = true; return
-        case .connecting: return
-        case .connected: if dropped { dropped = false; note(.reconnected, in: id) }
-        case .idle, .disconnected: dropped = false
+        // The page started over in the middle of a call.
+        case .connecting: if !inside.isEmpty { dropped = true }; return
+        case .connected:
+            if dropped {
+                dropped = false
+                note(.reconnected, in: id)
+                hold(id)
+            }
+        case .idle, .disconnected:
+            (dropped, held) = (false, [])
+            holding?.cancel()
         }
         // Whoever was taken out is on the list until the server let them go.
         let on = new.room == .connected ? new.guests.filter { !call.removed.contains($0.id) } : []
-        for guest in inside.subtracting(on.map(\.id)).sorted() {
+        held.subtract(on.map(\.id))
+        for guest in inside.subtracting(on.map(\.id)).subtracting(held).sorted() {
             inside.remove(guest)
             weak.remove(guest)
             note(.left, who: guest, name: call.typed(guest), in: id)
@@ -393,6 +411,17 @@ final class RoomsModel: ObservableObject {
         for one in on {
             if inside.insert(one.id).inserted { note(seen.insert(one.id).inserted ? .joined : .reconnected, who: one.id, name: one.name, in: id) }
             if !one.isWeak { weak.remove(one.id) } else if weak.insert(one.id).inserted { note(.weak, who: one.id, name: one.name, in: id) }
+        }
+    }
+
+    private func hold(_ id: String) {
+        held = inside
+        holding?.cancel()
+        holding = Task { [weak self, holdFor] in
+            try? await Task.sleep(for: .seconds(holdFor))
+            guard !Task.isCancelled, let self, !held.isEmpty else { return }
+            held = []
+            if call.room == id { changed(id, call.state) }
         }
     }
 
