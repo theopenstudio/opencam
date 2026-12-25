@@ -140,6 +140,8 @@ const page = {
   closed: false,
   /** In the room, and not let in yet: the host sees them, and they see and hear nothing. */
   waiting: false,
+  /** This visit came with the pass from before, and waits since OpenCam took that away. */
+  wasPutBack: false,
   /** Was let in once. */
   inside: false,
   /** What they show OpenCam: the email they typed is the one the link is for. */
@@ -656,6 +658,7 @@ async function join(): Promise<void> {
 
 /** Connected: says who they are, and sends what they may. Whoever waits shows only their camera, and only to the host. */
 async function arrive(room: Room): Promise<void> {
+  page.wasPutBack = false;
   page.waiting = room.localParticipant.permissions?.canSubscribe === false;
   if (page.waiting) room.localParticipant.setTrackSubscriptionPermissions(false, [{ participantIdentity: HOST_IDENTITY, allowAll: true }]);
   await room.localParticipant.setName(guestName()).catch(() => undefined);
@@ -677,6 +680,19 @@ function here(room: Room): void {
   }
   if (room.remoteParticipants.has(HOST_IDENTITY)) void hostArrived();
   else hostAway(false);
+}
+
+/**
+ * LiveKit joined again by itself, with the pass from before, and that is a new visit nobody let in. OpenCam takes away all but the
+ * camera, as for anybody at the door. Somebody who is taken out can still send, and hears that in another way.
+ */
+function putBack(room: Room): void {
+  const now = room.localParticipant.permissions;
+  if (page.room !== room || !page.inside || page.waiting || over() || !now || now.canSubscribe || now.canPublishData) return;
+  page.waiting = page.wasPutBack = true;
+  page.uploader?.hostHere(false);
+  room.localParticipant.setTrackSubscriptionPermissions(false, [{ participantIdentity: HOST_IDENTITY, allowAll: true }]);
+  showWaiting();
 }
 
 let letting = false;
@@ -771,7 +787,9 @@ function makeRoom(): Room {
     }
   });
   room.on(RoomEvent.ParticipantPermissionsChanged, (_before, p) => {
-    if (p === room.localParticipant && room.localParticipant.permissions?.canSubscribe) void letIn(room);
+    if (p !== room.localParticipant) return;
+    if (room.localParticipant.permissions?.canSubscribe) void letIn(room);
+    else putBack(room);
   });
   room.on(RoomEvent.RoomMetadataChanged, (metadata) => {
     if (page.waiting && roomClosed(metadata)) void callEnded(false);
@@ -797,10 +815,17 @@ function makeRoom(): Room {
   room.on(RoomEvent.TrackUnmuted, (_pub: TrackPublication, p: Participant) => p.identity === HOST_IDENTITY && showHost());
   room.on(RoomEvent.ParticipantNameChanged, () => showHost());
   room.on(RoomEvent.AudioPlaybackStatusChanged, () => soundBanner());
-  room.on(RoomEvent.Reconnecting, () => banner('Connection lost. Trying again.'));
+  room.on(RoomEvent.Reconnecting, () => {
+    // LiveKit says that everybody left when it joins again. It's this page that is away, and the host may be there.
+    waitForHost(false);
+    banner('Connection lost. Trying again.');
+  });
   room.on(RoomEvent.Reconnected, () => {
     banner(null);
-    if (!page.waiting && room.remoteParticipants.has(HOST_IDENTITY)) void hostArrived();
+    const here = room.remoteParticipants.has(HOST_IDENTITY);
+    if (!here && (!page.waiting || page.inside)) hostAway(true);
+    else if (!page.waiting) void hostArrived();
+    else if (page.inside) showWaiting();
   });
   room.on(RoomEvent.Disconnected, (reason) => void onDisconnected(room, reason));
   return room;
@@ -959,6 +984,7 @@ async function takenOut(): Promise<void> {
 async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<void> {
   if (page.room !== room) return;
   page.uploader?.hostHere(false);
+  waitForHost(false);
   page.room = null;
   if (reason === DisconnectReason.CLIENT_INITIATED) return;
   if (reason === DisconnectReason.DUPLICATE_IDENTITY) {
@@ -967,7 +993,7 @@ async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<vo
     tell('This call is open somewhere else', 'This link was opened in another tab or on another device. Use that one.');
     return;
   }
-  if (page.waiting && reason === DisconnectReason.PARTICIPANT_REMOVED) {
+  if (page.waiting && !page.wasPutBack && reason === DisconnectReason.PARTICIPANT_REMOVED) {
     page.removed = true;
     await hangUp();
     tell(`${page.host} didn't let you in`, '', { label: 'Ask again', run: () => location.reload() });

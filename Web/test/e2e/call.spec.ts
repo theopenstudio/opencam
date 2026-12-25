@@ -591,6 +591,39 @@ test('the same guest in a second tab is another visit, and gets nothing before a
   await Promise.all([host, lee, first, second].map((p) => p.context.close()));
 });
 
+test('a guest whose page came back with the pass from before is put at the door, and is in again after a click', async ({ browser }) => {
+  const room = roomName(), take = 'REC_20261224_150000';
+  const host = await openHost(browser, room, { lets: [] });
+  const sam = await openInvited(browser, room, 'guest-sam', 'sam@example.com');
+  await ask(sam.page, 'sam@example.com');
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  await letIn(host.page, [{ guest: 'guest-sam', visit: (await waiting(host.page))[0].visit }]);
+  await admit(room, 'guest-sam');
+  await toPage(host.page, { type: 'record', take, part: 0 });
+  await expect.poll(async () => (await messages(host.page, 'full')).length, { timeout: 20_000 }).toBeGreaterThan(1);
+  // What `CallServer.wait` asks, when OpenCam sees them at the door.
+  await serverAsks('UpdateParticipant', room, { identity: 'guest-sam', permission: { canSubscribe: false, canPublish: true, canPublishData: false, canUpdateMetadata: true, canPublishSources: ['CAMERA'] } });
+  await expect.poll(async () => (await guestState(sam.page)).waiting).toBe(true);
+  await expect(sam.page.locator('#call')).toBeVisible();
+  await expect(sam.page.getByText('to let you in again')).toBeVisible();
+  expect((await guestState(sam.page)).recording).toBeTruthy();
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.mic).toBe(false);
+
+  await admit(room, 'guest-sam');
+  await expect.poll(async () => (await guestState(sam.page)).waiting).toBe(false);
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.mic).toBe(true);
+  await expect.poll(() => seesHost(sam.page)).toBe(true);
+  const had = (await messages(host.page, 'full')).length;
+  await expect.poll(async () => (await messages(host.page, 'full')).length, { timeout: 30_000 }).toBeGreaterThan(had + 1);
+  // Let go while at the door like this, they go back to it, and still record.
+  await serverAsks('UpdateParticipant', room, { identity: 'guest-sam', permission: { canSubscribe: false, canPublish: true, canPublishData: false, canUpdateMetadata: true, canPublishSources: ['CAMERA'] } });
+  await expect.poll(async () => (await guestState(sam.page)).waiting).toBe(true);
+  await serverAsks('RemoveParticipant', room, { identity: 'guest-sam' });
+  await expect.poll(async () => (await waiting(host.page)).length, { timeout: 20_000 }).toBe(1);
+  expect((await guestState(sam.page)).recording).toBeTruthy();
+  await Promise.all([host, sam].map((p) => p.context.close()));
+});
+
 test('the link opened on a second device asks at the door, and the first one is out', async ({ browser }) => {
   const room = roomName();
   const host = await openHost(browser, room, { lets: [] });
