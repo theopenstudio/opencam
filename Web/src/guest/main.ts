@@ -274,6 +274,8 @@ async function start(): Promise<void> {
   });
   // Really going, so the host sees it at once.
   window.addEventListener('pagehide', () => void page.room?.disconnect().catch(() => undefined));
+  // The Back button can bring this page back as it was, with a call and a camera that are gone.
+  window.addEventListener('pageshow', (event) => event.persisted && location.reload());
 
   show('lobby');
   await preview();
@@ -431,7 +433,10 @@ async function change(kind: 'camera' | 'mic', broken = false): Promise<void> {
     // A browser never answers when the connection closes in the middle of this. The recording doesn't wait for it.
     // And a call that is just connecting again may refuse it. That says nothing about the camera: it goes out once there is a call.
     if (room) unanswered = !(await within(SWAP, swap()).catch((error) => {
-      if (page.room === room && room.state === ConnectionState.Connected) throw error;
+      if (page.room === room && room.state === ConnectionState.Connected) {
+        old?.stop();
+        throw error;
+      }
       return false;
     }));
     old?.stop();
@@ -1107,7 +1112,13 @@ async function startRecording(order: RecordOrder): Promise<number> {
   page.due = order;
   const current = page.recording;
   if (current && current.order.take === order.take && current.order.part === order.part) return current.segment;
-  if (current) await stopRecording(null, 'A new part started.');
+  if (current) {
+    await stopRecording(null, 'A new part started.');
+    // Meanwhile the host stopped this one, they left, or it was asked for twice and is running.
+    if (over() || page.due?.take !== order.take || page.due.part !== order.part) return -1;
+    const now = page.recording as typeof current | null;
+    if (now) return now.segment;
+  }
   if (!page.mime) {
     note({ t: 'failed', take: order.take, part: order.part, why: "This browser can't make MP4." });
     return -1;

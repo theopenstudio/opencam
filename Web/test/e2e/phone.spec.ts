@@ -701,6 +701,19 @@ test('somebody who left at the door and kept the page open sends the rest after 
   await close();
 });
 
+test('a part the host stopped while the last one was still closing is not recorded', async ({ browser }) => {
+  const { host, page, close } = await recordedPhone(browser, (page) => page.addInitScript(() => {
+    const real = MediaRecorder.prototype.stop;
+    MediaRecorder.prototype.stop = function () { setTimeout(() => real.call(this), 1500); };
+  }));
+  await toPage(host.page, { type: 'record', take: 'BACK', part: 1 });
+  await page.waitForTimeout(300);
+  await toPage(host.page, { type: 'stop', take: 'BACK', part: 1 });
+  await page.waitForTimeout(3500);
+  expect((await guestState(page)).recording).toBe(null);
+  await close();
+});
+
 test('staying after "Leave site?" keeps the call, and really going is seen at once', async ({ browser }) => {
   const { host, page, close } = await invitedPhone(browser, devices['Desktop Chrome']);
   await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
