@@ -15,7 +15,14 @@ final class JobChangeTests: XCTestCase {
         root = fm.temporaryDirectory.appendingPathComponent("change-" + UUID().uuidString).resolvingSymlinksInPath()
         try Package.create(root.appendingPathComponent("Inbox.ftc"))
     }
-    override func tearDown() { try? fm.removeItem(at: root) }
+    /// The jobs belong to the whole app. One left to review keeps Home there, for every test after this one.
+    override func tearDown() async throws {
+        try? fm.removeItem(at: root)
+        let jobs = AppModel.shared.jobs
+        jobs.refresh()
+        for _ in 0..<100 where !jobs.all.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(jobs.all.isEmpty, "The job is still in the app after its folder is gone")
+    }
 
     private func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
 
