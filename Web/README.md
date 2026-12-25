@@ -269,6 +269,10 @@ npm run build -- --app   # also copies the host and guest pages into ../Resource
 
 The end to end tests need Google Chrome and `livekit-server` (from [LiveKit's releases](https://github.com/livekit/livekit/releases)) on the PATH, or `LIVEKIT_SERVER` set to it. They start both themselves. Chrome runs headless, with a fake camera and mic, and muted: nothing plays out loud.
 
+Six tests run at a time, in rooms of their own on the same two servers. A test that depends on real time is tagged `@alone` and runs by itself after the others; to run it without the others: `npx playwright test --project alone --no-deps`. If another test fails first, it is listed as "did not run".
+
+The page server is on port 4173 and LiveKit on 7880 to 7882. A server already on those ports is used as it is, even one from another copy of this folder. To run beside another run, pick free ports: `TEST_PAGE_PORT=4273 TEST_CALL_PORT=7990 npm run test:e2e` (LiveKit takes the port you give and the two after it).
+
 After changing anything in `src/host` or `src/core`, run `npm run build -- --app` and commit `Resources/Call` with it, so the app builds without Node.
 
 ## Publishing the guest page
