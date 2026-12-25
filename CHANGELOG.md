@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.104 (2026-12-25)
+
+- Studio: several watermarks (ARI-1104). The logo is now called Watermark, and the ones you added are in a strip in the Show tab: click one to show it, again to take it off. It goes in a corner, the top middle or the bottom middle, right at the edges whatever its shape, and is on again the next time.
+- Studio: a background picture behind the people and the screen (ARI-1104). It shows in the margins, between the pictures and beside a screen that doesn't fill its place. Change it while you record, or for any part in the editor. It is in nobody's recording, and takes without one look as before.
+
 ## 1.103 (2026-12-24)
 
 - Guests on a phone: the guest page has a phone view (ARI-1099). Sideways, the shared screen fills the display, two fingers zoom into it, and the buttons leave by themselves. The people are small pictures to move to a corner or hide. Upright, the people are above the screen. It changes only what that guest sees.

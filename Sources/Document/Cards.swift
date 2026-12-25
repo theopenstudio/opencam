@@ -309,6 +309,17 @@ extension SceneLayout {
         has.first { if case .guest = $0 { true } else { false } } ?? has.first(where: \.isScreen) ?? has.first { $0 != .me } ?? .me
     }
 
+    /// Somewhere in the frame no tile covers what is behind them. Corners don't count. `size`: as for `places`.
+    package func showsBehind(in frame: CGSize, size: (CardSource) -> CGSize?) -> Bool {
+        let whole = CGRect(origin: .zero, size: frame), boxes = places(in: frame, size: size).map { $0.box.intersection(whole) }.filter { !$0.isNull }
+        func lines(_ all: [CGFloat], to end: CGFloat) -> [CGFloat] { ([0, end] + all).sorted() }
+        let xs = lines(boxes.flatMap { [$0.minX, $0.maxX] }, to: frame.width), ys = lines(boxes.flatMap { [$0.minY, $0.maxY] }, to: frame.height), least = min(frame.width, frame.height) * 0.002
+        for (a, b) in zip(xs, xs.dropFirst()) where b - a > least {
+            for (c, d) in zip(ys, ys.dropFirst()) where d - c > least && !boxes.contains(where: { $0.contains(CGPoint(x: (a + b) / 2, y: (c + d) / 2)) }) { return true }
+        }
+        return false
+    }
+
     // MARK: Where they go
 
     /// Where each card is, back to front. `size`: how big a source's picture is, nil when there is none there, which counts as hidden.
