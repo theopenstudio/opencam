@@ -282,7 +282,7 @@ struct KnockCard: View {
                 }
             }
             HStack(spacing: 6) {
-                Button(rooms.letting.contains(knock.id) ? "Letting in" : "Let in") { rooms.letIn(knock.id) }.buttonStyle(.pillMain).disabled(rooms.letting.contains(knock.id))
+                Button(rooms.letting[knock.id] != nil ? "Letting in" : "Let in") { rooms.letIn(knock.id) }.buttonStyle(.pillMain).disabled(rooms.letting[knock.id] != nil)
                 Button("Deny") { rooms.deny(knock.id) }.buttonStyle(.pill)
             }
             .controlSize(.small).focusable(false)

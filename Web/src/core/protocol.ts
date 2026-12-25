@@ -345,6 +345,8 @@ export interface KnockState {
   name: string;
   /** Made from the email they typed (email.ts). Empty until their page has said it. */
   proof: string;
+  /** The call server's own name for this time they came: a quick return is a new visit. */
+  visit: string;
 }
 
 /** Where a waiting guest's page puts its proof: a LiveKit attribute of theirs. */

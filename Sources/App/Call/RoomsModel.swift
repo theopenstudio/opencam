@@ -34,12 +34,13 @@ final class RoomsModel: ObservableObject {
     /// What is being filled in, in the Side panel.
     enum Form: Equatable { case room, invite(String) }
     @Published var form: Form?
-    /// Pressed Let in, and not inside yet.
-    @Published private(set) var letting: Set<String> = []
+    /// Pressed Let in, and not inside yet: the guest, and which visit of theirs.
+    @Published private(set) var letting: [String: String] = [:]
 
     /// Let in during this visit: they come back by themselves after a dropped connection.
     private var admitted: Set<String> = []
-    private var denied: Set<String> = []
+    /// The visits you said no to, and who you took out.
+    private var denied: [String: String] = [:], out: Set<String> = []
     /// Where new takes went before this room.
     private static let beforeKey = "projectBeforeRoom"
     private var polling: Task<Void, Never>?
@@ -66,7 +67,7 @@ final class RoomsModel: ObservableObject {
         }
         call.onKnock = { [weak self] in self?.knocked($0) }
         call.onFace = { [weak self] in self?.faces[$0] = $1 }
-        call.onRemoved = { [weak self] in self?.admitted.remove($0); self?.denied.insert($0) }
+        call.onRemoved = { [weak self] in self?.admitted.remove($0); self?.out.insert($0) }
         call.chat.onLine = { [weak self] in self?.said($0) }
         library.$projects.removeDuplicates().dropFirst().sink { [weak self] _ in
             Task { @MainActor in self?.reload() }
@@ -195,7 +196,7 @@ final class RoomsModel: ObservableObject {
         call.enter(id, chat: room.room.chat.map { ChatLine(from: $0.from, to: $0.to, name: $0.name, text: $0.text, only: $0.only) })
     }
 
-    private func visit() { (admitted, denied, letting, faces) = ([], [], [], [:]) }
+    private func visit() { (admitted, denied, out, letting, faces) = ([], [:], [], [:], [:]) }
 
     /// Back to the lobby. The room stays, and its links work again when you are back.
     func leave() { go(open: true) }
@@ -230,25 +231,26 @@ final class RoomsModel: ObservableObject {
     /// Who may come in with the email they typed, and isn't in yet.
     var waiting: [CallKnock] {
         guard let room = now?.room else { return [] }
-        return call.state.waiting.filter { room.knows($0.id, proof: $0.proof) && !denied.contains($0.id) }
+        return call.state.waiting.filter { room.knows($0.id, proof: $0.proof) && denied[$0.id] != $0.visit && !out.contains($0.id) }
     }
 
     /// The people at the door changed. A wrong email, or an ended link, never gets as far as you.
     private func knocked(_ all: [CallKnock]) {
         guard let room = now?.room else { return }
-        letting = letting.filter { id in all.contains { $0.id == id } }
+        // Gone, or here again as a new visit: asked about again.
+        letting = letting.filter { one in all.contains { $0.id == one.key && $0.visit == one.value } }
         faces = faces.filter { one in all.contains { $0.id == one.key } }
         for one in all where !one.proof.isEmpty {
-            if !room.knows(one.id, proof: one.proof) { call.drop(one.id) } else if admitted.contains(one.id), !letting.contains(one.id) { letIn(one.id) }
+            if !room.knows(one.id, proof: one.proof) { call.drop(one.id) } else if admitted.contains(one.id), letting[one.id] == nil { letIn(one.id) }
         }
-        denied = denied.filter { id in all.contains { $0.id == id } || call.removed.contains(id) }
+        denied = denied.filter { one in all.contains { $0.id == one.key && $0.visit == one.value } }
         objectWillChange.send()
     }
 
     func letIn(_ guest: String) {
         guard let id = here, let room = now?.room, let one = call.state.waiting.first(where: { $0.id == guest }), room.knows(guest, proof: one.proof) else { return }
         admitted.insert(guest)
-        letting.insert(guest)
+        letting[guest] = one.visit
         call.admit(guest)
         attempt {
             try change(id) { r in
@@ -260,14 +262,14 @@ final class RoomsModel: ObservableObject {
         // The call server didn't answer: the button is there again.
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))
-            self?.letting.remove(guest)
+            if self?.letting[guest] == one.visit { self?.letting[guest] = nil }
         }
     }
 
     /// Not now. Their link still works, so they can ask again.
     func deny(_ guest: String) {
         admitted.remove(guest)
-        denied.insert(guest)
+        denied[guest] = call.state.waiting.first { $0.id == guest }?.visit
         call.drop(guest)
     }
 

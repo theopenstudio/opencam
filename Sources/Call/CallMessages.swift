@@ -171,11 +171,14 @@ package struct CallKnock: Equatable, Identifiable {
     package var name: String
     /// Made from the email they typed (`GuestEmail.proof`). Empty until their page has said it.
     package var proof: String
+    /// The call server's own name for this time they came. Somebody who leaves and is back at once is a new visit.
+    package var visit: String
 
-    package init(id: String, name: String, proof: String) {
+    package init(id: String, name: String, proof: String, visit: String = "") {
         self.id = id
         self.name = name
         self.proof = proof
+        self.visit = visit
     }
 }
 
@@ -255,7 +258,7 @@ private struct Wire: Decodable {
         let camera: Bool?, mic: Bool?, canRecord: Bool?, quality: String?
     }
 
-    private struct KnockWire: Decodable { let identity: String, name: String?, proof: String? }
+    private struct KnockWire: Decodable { let identity: String, name: String?, proof: String?, visit: String? }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
@@ -280,7 +283,7 @@ private struct Wire: Decodable {
                                  canRecord: g.canRecord ?? false, quality: String((g.quality ?? "unknown").prefix(20)))
             }
             let waiting = ((try? c.decode([KnockWire].self, forKey: .waiting)) ?? []).filter { CallNames.isGuest($0.identity) }
-                .map { CallKnock(id: $0.identity, name: String(($0.name ?? "").prefix(80)), proof: String(($0.proof ?? "").prefix(80))) }
+                .map { CallKnock(id: $0.identity, name: String(($0.name ?? "").prefix(80)), proof: String(($0.proof ?? "").prefix(80)), visit: String(($0.visit ?? "").prefix(80))) }
             message = .state(.init(room: room, guests: guests, waiting: waiting, mic: (try? c.decode(Bool.self, forKey: .mic)) ?? false,
                                    camera: (try? c.decode(Bool.self, forKey: .camera)) ?? false, why: text(.why)))
         case "clock":

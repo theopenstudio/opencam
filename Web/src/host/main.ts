@@ -75,6 +75,8 @@ interface Guest {
   pingTimer: ReturnType<typeof setTimeout> | null;
   told: { offset: number; error: number } | null;
   hello: Hello | null;
+  /** Chat for them from before their hello: until then their page may not hear anything yet. */
+  later: HostNote[];
   copy: CallCopy;
   /** What each segment of the call copy belongs to. */
   copyRuns: Map<number, CopyRun>;
@@ -238,6 +240,8 @@ function wire(room: Room): void {
     guest.hello = readHello(data.payload);
     report();
     const reply: HelloReply = { version: VERSION, recording: page.ended || guest.removed ? null : page.recording, ended: page.ended, removed: guest.removed, chat: true, react: true };
+    // After the answer, on the same line.
+    setTimeout(() => guest.later.splice(0).forEach((note) => void tellGuest(guest.identity, note)), 0);
     return JSON.stringify(reply);
   });
 
@@ -415,6 +419,7 @@ function addGuest(participant: RemoteParticipant): Guest {
     pingTimer: null,
     told: null,
     hello: null,
+    later: [],
     copy: null as unknown as CallCopy,
     copyRuns: new Map(),
     copyPart: null,
@@ -756,7 +761,9 @@ function react(emoji: string, but?: string): void {
 function chat(to: string | null, but: string | undefined, name: string, text: string): void {
   for (const guest of page.guests.values()) {
     if (guest.removed || guest.identity === but || (to !== null && guest.identity !== to)) continue;
-    void tellGuest(guest.identity, { t: 'chat', name, text, only: to !== null });
+    const note: HostNote = { t: 'chat', name, text, only: to !== null };
+    if (guest.hello) void tellGuest(guest.identity, note);
+    else guest.later.push(note);
   }
 }
 
@@ -1001,7 +1008,7 @@ function report(): void {
       type: 'state',
       room: roomState(),
       guests,
-      waiting: [...page.knocks.values()].map(({ participant: p }) => ({ identity: p.identity, name: p.name ?? '', proof: p.attributes[PROOF] ?? '' })),
+      waiting: [...page.knocks.values()].map(({ participant: p }) => ({ identity: p.identity, name: p.name ?? '', proof: p.attributes[PROOF] ?? '', visit: p.sid })),
       mic: !!page.mic && !page.micMuted,
       camera: !!page.camera && !page.cameraMuted,
       ...(page.why ? { why: page.why } : {}),

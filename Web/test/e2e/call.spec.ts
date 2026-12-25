@@ -651,7 +651,7 @@ test('a link is for one email, and its guest waits until the host lets them in',
   await expect(sam.page.locator('#waiting')).toBeVisible();
   if (process.env.SHOTS) await sam.page.screenshot({ path: `${process.env.SHOTS}/guest-waiting.png` });
   const proof = await emailProof('sam@example.com', 'guest-sam');
-  await expect.poll(() => waiting(host.page)).toEqual([{ identity: 'guest-sam', name: 'Sam', proof }]);
+  await expect.poll(() => waiting(host.page)).toEqual([{ identity: 'guest-sam', name: 'Sam', proof, visit: expect.stringMatching(/^PA_/) }]);
   // OpenCam sees them, and they get nothing of the room.
   await expect.poll(async () => (await messages(host.page, 'knock')).length).toBeGreaterThan(0);
   expect((await lastState(host.page))?.guests).toEqual([]);

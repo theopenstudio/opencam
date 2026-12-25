@@ -37,8 +37,8 @@ import XCTest
         return (rooms, call, library, { page! }, asked)
     }
 
-    private func knock(_ one: CallRoom.Invite, email: String? = nil) -> CallKnock {
-        CallKnock(id: one.guest, name: "Sam", proof: GuestEmail.proof(email ?? one.email, guest: one.guest))
+    private func knock(_ one: CallRoom.Invite, email: String? = nil, visit: String = "") -> CallKnock {
+        CallKnock(id: one.guest, name: "Sam", proof: GuestEmail.proof(email ?? one.email, guest: one.guest), visit: visit)
     }
 
     private func soon(_ what: () -> Bool) async throws { for _ in 0..<150 where !what() { try await Task.sleep(for: .milliseconds(20)) } }
@@ -220,6 +220,12 @@ import XCTest
         page().onMessage?(.state(.init(room: .connected)))
         page().onMessage?(.state(.init(room: .connected, waiting: [knock(lee)])))
         XCTAssertEqual(rooms.waiting.count, 1, "They can ask again")
+        // Back so fast that nothing says they were gone.
+        page().onMessage?(.state(.init(room: .connected, waiting: [knock(lee, visit: "PA_1")])))
+        rooms.deny(lee.guest)
+        XCTAssertTrue(rooms.waiting.isEmpty)
+        page().onMessage?(.state(.init(room: .connected, waiting: [knock(lee, visit: "PA_2")])))
+        XCTAssertEqual(rooms.waiting.count, 1)
         rooms.leave()
     }
 
