@@ -447,6 +447,9 @@ final class RoomsModel: ObservableObject {
     /// They were in the room since you came, and are at the door again.
     func isBack(_ guest: String) -> Bool { seen.contains(guest) }
 
+    /// You let them in before, now or another day, and it is the same browser. A name says nothing about that, as anybody can type it.
+    func wasHere(_ guest: String) -> Bool { isBack(guest) || now?.room.guest(guest) != nil }
+
     /// Lets in the one who is asking now. `visit`: which time they came. A click that comes late never lets in a newer one, who has to be asked about again.
     func letIn(_ guest: String, visit: String) {
         if CallNames.isVisitor(guest) { return letInByLink(guest, visit) }

@@ -39,8 +39,8 @@ A project with this file is a room in the Studio. `schema` is `freethecam.room/1
 | `made`, `last`, `closed` | When it was made, when you were last in it, and when you closed it |
 | `state` | `active`, `closed`, or `deleted`: off the list, with its recordings still in the project |
 | `link` | The room's one link: `id` (8 letters, a part of the link), `made` and `until`. The link itself isn't saved: it is made again from this and the secret in the keychain. Missing until the first Copy Link |
-| `replaced` | The `id` of each link that was replaced, with its `until`, so its waiting room can be closed |
-| `guests` | Whoever was let in by the room's link: `guest` (who they are in the call), `name`, `number` (the 2 of Guest 2) and `joined` (first let in) |
+| `oldLinks` | The `id` of each link that New Link replaced, so whoever still comes with one is told |
+| `guests` | Whoever was let in by the room's link: `identity` (who they are in the call), `name`, `number` (the 2 of Guest 2) and `joined` (first let in) |
 | `invites` | Personal links from before rooms had one link: `guest`, `email`, `name`, `sent`, `until`, `joined` (first let in) and `ended` (you ended their link). Nothing adds to it any more |
 | `chat` | What was written: `at`, `from` and `to` (a guest, or missing for you and for everyone), `name`, `text` and `only` (between the two of you) |
 | `events` | The session log, oldest first. It is only ever added to. Missing in a room from before it was kept |

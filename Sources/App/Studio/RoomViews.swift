@@ -250,7 +250,10 @@ struct WaitingList: View {
             if let face = rooms.faces[one.id] { Image(nsImage: face).resizable().scaledToFill() } else { Image(systemName: "person.fill").font(.system(size: 11)).foregroundStyle(.quiet) }
         }
         .frame(width: 40, height: 28).clipShape(RoundedRectangle(cornerRadius: Kit.Corner.small, style: .continuous)).accessibilityHidden(true)
-        let who = Text(name).font(.kit(.body)).lineLimit(2)
+        let who = VStack(alignment: .leading, spacing: 1) {
+            Text(name).font(.kit(.body)).lineLimit(2)
+            if rooms.wasHere(one.id) { Text(rooms.isBack(one.id) ? "Dropped out" : "Was here before").font(.kit(.small)).foregroundStyle(Kit.amber) }
+        }
         let choice = HStack(spacing: 6) {
             Button(going ? "Letting in" : "Let in") { rooms.letIn(one.id, visit: one.visit) }.buttonStyle(.pillMain).disabled(going).accessibilityLabel("Let \(name) in")
             Button("Deny") { rooms.deny(one.id) }.buttonStyle(.pill).accessibilityLabel("Deny \(name)")
