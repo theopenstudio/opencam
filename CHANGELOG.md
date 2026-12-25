@@ -14,6 +14,10 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Guest calls: the host's pass is never written to the log.
 - Guest calls: nobody comes in or comes back without your click. Let in is now for one visit: after a longer drop, a reload, or the link opened in another tab, the card says that they ask to come back in. Before, they came back by themselves while you were in the room. A short drop still needs no click. Their page goes on recording while they wait. A guest's page could also keep the pass it had once and come back past the door, for as long as the link works: that is cut off at once.
 - Guest calls: a guest whose connection is lost for longer goes on recording, in the same file. Before, their camera and mic went off with the connection, and the recording ended there.
+- Guests on a phone: after a lock so long that they need Let in again, their recording goes on while they wait. Before, it stopped until your click, and that time was lost (ARI-1099).
+- Guest calls: a guest who taps Leave while they wait to come back in is told that the rest of their recording is kept in their browser, and it is sent once you let them in again. Before, it said it was being sent, and it never was.
+- Guest calls: a guest who presses reload or close and then chooses to stay is still in the call. Before, they were out of it, without a word.
+- Guest calls: a phone that comes back just as its connection closes no longer goes on recording a dead picture.
 - Guest calls: your picture, sound and screen go only to who you let in, from the first moment of the call.
 - Guest calls: somebody you took out who comes back is cut off again at once.
 - Guest calls: a guest can put 100 GB in one take, and with less than 10 GB free nothing of theirs is saved. It stays on their computer until there is room, and OpenCam says so once.

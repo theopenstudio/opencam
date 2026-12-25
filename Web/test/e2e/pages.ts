@@ -2,11 +2,12 @@
 // this computer. The host page's bridge to OpenCam is played by the test: it keeps every message and answers
 // each piece of the guest's recording at once, as OpenCam does once the piece is on its disk.
 
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
+import { emailCheck } from '../../src/core/email.ts';
 import { token } from '../token.ts';
 
 
@@ -143,3 +144,43 @@ export async function shareScreen(host: Page): Promise<void> {
     (window as any).__pictures = setInterval(() => (window as any).opencam.receive({ type: 'picture' }), 60);
   });
 }
+
+/** What OpenCam asks the call server from the Mac. */
+export async function serverAsks(what: string, room: string, body: object): Promise<any> {
+  const answer = await fetch(`http://127.0.0.1:7880/twirp/livekit.RoomService/${what}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token({ identity: 'opencam', room, admin: true })}` },
+    body: JSON.stringify({ room, ...body }),
+  });
+  return answer.json();
+}
+
+export function admit(room: string, identity: string): Promise<any> {
+  return serverAsks('UpdateParticipant', room, {
+    identity,
+    permission: { canSubscribe: true, canPublish: true, canPublishData: true, canUpdateMetadata: true, canPublishSources: ['CAMERA', 'MICROPHONE'] },
+  });
+}
+
+export async function openInvited(browser: Browser, room: string, identity: string, email: string, like: BrowserContextOptions = {}, before?: (page: Page) => Promise<unknown>): Promise<{ page: Page; context: BrowserContext }> {
+  const context = await browser.newContext(like);
+  const page = await context.newPage();
+  await before?.(page);
+  const params = new URLSearchParams({ v: '2', u: SERVER, t: token({ identity, room, canUpdateOwnMetadata: true, waits: true }), h: 'Ariel', c: await emailCheck(email, identity) });
+  await page.goto(`${BASE}/guest/#${params}`);
+  await expect(page.locator('#lobby')).toBeVisible();
+  await page.fill('#name', 'Sam');
+  return { page, context };
+}
+
+export async function ask(page: Page, email: string): Promise<void> {
+  await page.fill('#email', email);
+  await expect(page.locator('#join')).toBeEnabled();
+  await page.click('#join');
+}
+
+export const waiting = async (host: Page) => (await lastState(host))?.waiting ?? [];
+
+/** The list OpenCam gives its page: who was let in, and which visit of theirs. */
+export const letIn = (host: Page, guests: { guest: string; visit: string }[]) => toPage(host, { type: 'let', guests });
+export const inCall = async (host: Page, identity: string): Promise<string | undefined> => (await lastState(host))?.guests?.find((g: any) => g.identity === identity)?.visit;
