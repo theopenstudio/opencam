@@ -169,6 +169,8 @@ export interface HelloReply {
   chat?: boolean;
   /** True when it takes reactions. */
   react?: boolean;
+  /** True when the host didn't let this visit in: the call server ends it in a moment, and the guest asks at the door. */
+  waits?: boolean;
 }
 
 /** What a guest tells the host, as a data message. */
@@ -317,8 +319,8 @@ export type FromApp =
   | { type: 'chat'; to: string | null; but?: string; name: string; text: string }
   /** Shows a reaction to every guest. `but`: whoever sent it shows it already. */
   | { type: 'react'; emoji: string; but?: string }
-  /** Everybody the host let in, in this call, as one list each time. Nobody else gets anything of the host, and nothing is taken from them. */
-  | { type: 'let'; guests: string[] }
+  /** Everybody the host let in, and which visit of theirs (`GuestState.visit`), as one list each time. Nobody else gets anything of the host, and nothing is taken from them. */
+  | { type: 'let'; guests: Visit[] }
   /** Takes one guest out. What they recorded keeps coming. */
   | { type: 'remove'; guest: string }
   /** The call is over: guests are told, the host's camera and mic stop, and what guests still have keeps coming. */
@@ -343,9 +345,26 @@ export interface GuestState {
   visit: string;
 }
 
-/** Who gets the host's picture, sound and screen: whoever was let in, without who was taken out. For LiveKit's track permissions. */
-export function whoSees(allowed: Iterable<string>, removed: ReadonlySet<string>): { participantIdentity: string; allowAll: true }[] {
-  return [...new Set(allowed)].filter((g) => guestAllowed(g) && !removed.has(g)).map((g) => ({ participantIdentity: g, allowAll: true }));
+/** One time a guest came. The call server's name for it stays through a short drop, and is new after a reload, in another tab or after a longer drop. */
+export interface Visit {
+  guest: string;
+  visit: string;
+}
+
+/** OpenCam's list, checked. */
+export function readVisits(list: unknown): Map<string, string> {
+  const all = Array.isArray(list) ? (list as Partial<Visit>[]) : [];
+  return new Map(all.filter((v) => guestAllowed(v?.guest) && typeof v.visit === 'string').map((v) => [v.guest!, v.visit!]));
+}
+
+/**
+ * Who gets the host's picture, sound and screen: whoever is here in the visit that was let in, without who was taken out.
+ * LiveKit's track permissions go by name, so a name is only on the list while that visit is here.
+ */
+export function whoSees(allowed: ReadonlyMap<string, string>, removed: ReadonlySet<string>, here: Iterable<Visit>): { participantIdentity: string; allowAll: true }[] {
+  return [...here]
+    .filter((v) => guestAllowed(v.guest) && allowed.get(v.guest) === v.visit && !removed.has(v.guest))
+    .map((v) => ({ participantIdentity: v.guest, allowAll: true }));
 }
 
 /** Somebody who opened their link and asks to come in. */

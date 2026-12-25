@@ -39,7 +39,17 @@ export async function openHost(browser: Browser, room: string, options: { ack?: 
   }, options.ack ?? true);
   await page.goto(`${BASE}/host/`);
   await page.waitForFunction(() => (window as any).__toApp.some((m: Message) => m.type === 'ready'));
-  await toPage(page, { type: 'let', guests: options.lets ?? ['guest-1', 'guest-2', 'guest-sam', 'guest-lee'] });
+  // OpenCam's part: a click on Let in for each visit of these guests.
+  await page.evaluate((names) => {
+    let last = '';
+    setInterval(() => {
+      const state = (window as any).__toApp.filter((m: any) => m.type === 'state').at(-1);
+      const guests = [...(state?.guests ?? []), ...(state?.waiting ?? [])].filter((g: any) => names.includes(g.identity)).map((g: any) => ({ guest: g.identity, visit: g.visit }));
+      if (JSON.stringify(guests) === last) return;
+      last = JSON.stringify(guests);
+      (window as any).opencam.receive({ type: 'let', guests });
+    }, 50);
+  }, options.lets ?? ['guest-1', 'guest-2', 'guest-sam', 'guest-lee']);
   await toPage(page, {
     type: 'connect',
     url: SERVER,

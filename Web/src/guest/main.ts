@@ -140,6 +140,8 @@ const page = {
   closed: false,
   /** In the room, and not let in yet: the host sees them, and they see and hear nothing. */
   waiting: false,
+  /** This visit came with the pass from before, and waits since OpenCam took that away. */
+  wasPutBack: false,
   /** Was let in once. */
   inside: false,
   /** What they show OpenCam: the email they typed is the one the link is for. */
@@ -656,6 +658,7 @@ async function join(): Promise<void> {
 
 /** Connected: says who they are, and sends what they may. Whoever waits shows only their camera, and only to the host. */
 async function arrive(room: Room): Promise<void> {
+  page.wasPutBack = false;
   page.waiting = room.localParticipant.permissions?.canSubscribe === false;
   if (page.waiting) room.localParticipant.setTrackSubscriptionPermissions(false, [{ participantIdentity: HOST_IDENTITY, allowAll: true }]);
   await room.localParticipant.setName(guestName()).catch(() => undefined);
@@ -677,6 +680,19 @@ function here(room: Room): void {
   }
   if (room.remoteParticipants.has(HOST_IDENTITY)) void hostArrived();
   else hostAway(false);
+}
+
+/**
+ * LiveKit joined again by itself, with the pass from before, and that is a new visit nobody let in. OpenCam takes away all but the
+ * camera, as for anybody at the door. Somebody who is taken out can still send, and hears that in another way.
+ */
+function putBack(room: Room): void {
+  const now = room.localParticipant.permissions;
+  if (page.room !== room || !page.inside || page.waiting || over() || !now || now.canSubscribe || now.canPublishData) return;
+  page.waiting = page.wasPutBack = true;
+  page.uploader?.hostHere(false);
+  room.localParticipant.setTrackSubscriptionPermissions(false, [{ participantIdentity: HOST_IDENTITY, allowAll: true }]);
+  showWaiting();
 }
 
 let letting = false;
@@ -720,6 +736,9 @@ function makeRoom(): Room {
   const room = new Room({
     adaptiveStream: { pixelDensity: 'screen' },
     dynacast: true,
+    // Else a lost connection, or being let go, turns the camera and mic off, and the recording here ends with them. `hangUp` does
+    // that itself for whoever leaves or is taken out.
+    stopLocalTrackOnUnpublish: false,
     publishDefaults: {
       videoCodec: sendsH264() ? 'h264' : 'vp8',
       simulcast: true,
@@ -768,17 +787,22 @@ function makeRoom(): Room {
     }
   });
   room.on(RoomEvent.ParticipantPermissionsChanged, (_before, p) => {
-    if (p === room.localParticipant && room.localParticipant.permissions?.canSubscribe) void letIn(room);
+    if (p !== room.localParticipant) return;
+    if (room.localParticipant.permissions?.canSubscribe) void letIn(room);
+    else putBack(room);
   });
   room.on(RoomEvent.RoomMetadataChanged, (metadata) => {
     if (page.waiting && roomClosed(metadata)) void callEnded(false);
     else if (roomClosed(metadata)) page.closed = true;
   });
   room.on(RoomEvent.ParticipantConnected, (p) => {
-    if (p.identity === HOST_IDENTITY && !page.waiting) void hostArrived();
+    if (p.identity !== HOST_IDENTITY) return;
+    if (!page.waiting) void hostArrived();
+    else waitForHost(false);
   });
   room.on(RoomEvent.ParticipantDisconnected, (p) => {
-    if (p.identity === HOST_IDENTITY && !page.waiting) hostAway(true);
+    // Also for somebody who was in the call and waits to come back: a host who is gone for good ends it.
+    if (p.identity === HOST_IDENTITY && (!page.waiting || page.inside)) hostAway(true);
   });
   room.on(RoomEvent.TrackSubscribed, onTrack);
   room.on(RoomEvent.TrackUnsubscribed, (track) => {
@@ -791,10 +815,17 @@ function makeRoom(): Room {
   room.on(RoomEvent.TrackUnmuted, (_pub: TrackPublication, p: Participant) => p.identity === HOST_IDENTITY && showHost());
   room.on(RoomEvent.ParticipantNameChanged, () => showHost());
   room.on(RoomEvent.AudioPlaybackStatusChanged, () => soundBanner());
-  room.on(RoomEvent.Reconnecting, () => banner('Connection lost. Trying again.'));
+  room.on(RoomEvent.Reconnecting, () => {
+    // LiveKit says that everybody left when it joins again. It's this page that is away, and the host may be there.
+    waitForHost(false);
+    banner('Connection lost. Trying again.');
+  });
   room.on(RoomEvent.Reconnected, () => {
     banner(null);
-    if (!page.waiting && room.remoteParticipants.has(HOST_IDENTITY)) void hostArrived();
+    const here = room.remoteParticipants.has(HOST_IDENTITY);
+    if (!here && (!page.waiting || page.inside)) hostAway(true);
+    else if (!page.waiting) void hostArrived();
+    else if (page.inside) showWaiting();
   });
   room.on(RoomEvent.Disconnected, (reason) => void onDisconnected(room, reason));
   return room;
@@ -877,6 +908,12 @@ async function hostArrived(sure = false): Promise<void> {
         payload: JSON.stringify(hello),
       });
       const reply = JSON.parse(answer) as HelloReply;
+      // Not let in this time: the call server ends this in a moment, and the page goes to the door. The recording goes on.
+      if (reply.waits) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        if (page.room !== room) return;
+        continue;
+      }
       $('chat-toggle').hidden = reply.chat !== true;
       $('react-toggle').hidden = reply.react !== true;
       if (reply.removed) await takenOut();
@@ -947,6 +984,7 @@ async function takenOut(): Promise<void> {
 async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<void> {
   if (page.room !== room) return;
   page.uploader?.hostHere(false);
+  waitForHost(false);
   page.room = null;
   if (reason === DisconnectReason.CLIENT_INITIATED) return;
   if (reason === DisconnectReason.DUPLICATE_IDENTITY) {
@@ -955,17 +993,17 @@ async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<vo
     tell('This call is open somewhere else', 'This link was opened in another tab or on another device. Use that one.');
     return;
   }
-  if (page.waiting && reason === DisconnectReason.PARTICIPANT_REMOVED) {
+  if (page.waiting && !page.wasPutBack && reason === DisconnectReason.PARTICIPANT_REMOVED) {
     page.removed = true;
     await hangUp();
     tell(`${page.host} didn't let you in`, '', { label: 'Ask again', run: () => location.reload() });
     return;
   }
   // The host left while they waited: the room is there again as soon as they are.
-  if (page.waiting && reason === DisconnectReason.ROOM_DELETED && !roomClosed(room.metadata)) return rejoin();
+  if (page.waiting && !page.inside && reason === DisconnectReason.ROOM_DELETED && !roomClosed(room.metadata)) return rejoin();
   if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
-    // The host's word comes first when they take somebody out. Without it, OpenCam was opened again in the middle of the call
-    // and doesn't know who it let in: back to the door, and the recording goes on here.
+    // The host's word comes first when they take somebody out. Without it, this is a new visit that nobody let in yet, after a
+    // dropped connection or because OpenCam was opened again: back to the door, and the recording goes on here.
     if (!page.removed && page.invite?.check) return rejoin();
     await takenOut();
     return;
@@ -990,8 +1028,11 @@ async function rejoin(): Promise<void> {
       await room.connect(page.invite!.url, page.invite!.token);
       banner(null);
       await arrive(room);
-      if (page.waiting) showWaiting();
-      else if (!room.remoteParticipants.has(HOST_IDENTITY)) hostAway(true);
+      if (page.waiting) {
+        if (room.remoteParticipants.has(HOST_IDENTITY)) waitForHost(false);
+        else if (page.inside) hostAway(true);
+        showWaiting();
+      } else if (!room.remoteParticipants.has(HOST_IDENTITY)) hostAway(true);
       return;
     } catch {
       page.room = null;

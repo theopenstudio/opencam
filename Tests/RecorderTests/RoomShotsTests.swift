@@ -148,7 +148,7 @@ final class RoomShotsTests: XCTestCase {
         }
         model.room = .podcast
         let guests = [CallGuest(id: "a", name: "Dana Levi", quality: "poor"), CallGuest(id: "b", name: "Sam", camera: false, mic: false, canRecord: false)]
-        for name in ["empty", "lobby", "new", "alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded"] {
+        for name in ["empty", "lobby", "new", "alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded", "asks", "back"] {
             if name == "lobby" {
                 for (n, one) in ["Dana Levi", "Weekly show", "A very long name for a room with two guests", "Old room"].enumerated() {
                     let id = try model.rooms.create(one)
@@ -176,9 +176,18 @@ final class RoomShotsTests: XCTestCase {
             }
             model.rooms.form = name == "new" ? .room : nil
             if name == "alone" { model.rooms.enter(try XCTUnwrap(model.rooms.picked)) }
+            if name == "guest" { guests.forEach { model.call.admit($0.id) } }
             if name == "waiting" || name == "guest" { model.call.page?.onMessage?(.state(CallState(room: .connected, guests: name == "guest" ? guests : []))) }
+            if name == "asks", let here = model.rooms.now {
+                // Dana is in, then drops out and is at the door again. Sam stays.
+                let dana = here.room.invites[0], sam = here.room.invites[1], inside = CallGuest(id: sam.guest, name: "Sam", canRecord: true)
+                for one in [dana, sam] { model.call.admit(one.guest) }
+                model.call.page?.onMessage?(.state(CallState(room: .connected, guests: [CallGuest(id: dana.guest, name: "Dana Levi", canRecord: true), inside])))
+                model.call.page?.onMessage?(.state(CallState(room: .connected, guests: [inside], waiting: [CallKnock(id: dana.guest, name: "Dana Levi", proof: GuestEmail.proof(dana.email, guest: dana.guest), visit: "PA_2")])))
+                XCTAssertEqual(model.rooms.waiting.count, 1)
+            }
             if name == "guest" { model.scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil) }
-            d.set(name == "script" ? "script" : "people", forKey: StudioPanel.tabKey)
+            d.set(name == "script" || name == "asks" ? "script" : "people", forKey: StudioPanel.tabKey)
             d.set(name == "hidden", forKey: StudioPanel.hiddenKey)
             d.set(name == "narrow" ? EditorColumns.least : 0, forKey: StudioPanel.widthKey)
             d.set(["words": 1, "folded": 2][name] ?? 0, forKey: "studioBottom")

@@ -299,11 +299,11 @@ struct KnockCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).font(.kit(.title)).fixedSize(horizontal: false, vertical: true)
                     if let email = invite?.email { EmailText(email).font(.kit(.small)).foregroundStyle(.quiet) }
-                    Text("Waiting to come in").font(.kit(.small)).foregroundStyle(Kit.amber)
+                    Text(rooms.isBack(knock.id) ? "Dropped out, and asks to come back in" : "Waiting to come in").font(.kit(.small)).foregroundStyle(Kit.amber)
                 }
             }
             HStack(spacing: 6) {
-                Button(rooms.letting[knock.id] != nil ? "Letting in" : "Let in") { rooms.letIn(knock.id) }.buttonStyle(.pillMain).disabled(rooms.letting[knock.id] != nil)
+                Button(rooms.letting[knock.id] == knock.visit ? "Letting in" : "Let in") { rooms.letIn(knock.id, visit: knock.visit) }.buttonStyle(.pillMain).disabled(rooms.letting[knock.id] == knock.visit)
                 Button("Deny") { rooms.deny(knock.id) }.buttonStyle(.pill)
             }
             .controlSize(.small).focusable(false)
@@ -312,7 +312,7 @@ struct KnockCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .plate(Kit.Corner.card, on: true)
         .howTo("Let a guest in")
-        .accessibilityElement(children: .contain).accessibilityLabel("\(name) is waiting")
+        .accessibilityElement(children: .contain).accessibilityLabel(rooms.isBack(knock.id) ? "\(name) is back and waiting" : "\(name) is waiting")
     }
 }
 

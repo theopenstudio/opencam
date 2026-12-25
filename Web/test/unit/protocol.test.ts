@@ -7,6 +7,7 @@ import {
   inviteFragment,
   parseInvite,
   readChunkAttributes,
+  readVisits,
   whoSees,
   readToken,
   serverAllowed,
@@ -85,11 +86,17 @@ test('pieces with odd names or numbers are dropped, since they become file names
 });
 
 test('the host goes to whoever was let in and to nobody else', () => {
-  const ids = (allowed: string[], removed: string[] = []) => whoSees(allowed, new Set(removed)).map((g) => g.participantIdentity);
-  assert.deepEqual(whoSees([], new Set()), [], 'nobody before the first one is let in');
-  assert.deepEqual(whoSees(['guest-sam'], new Set()), [{ participantIdentity: 'guest-sam', allowAll: true }]);
-  assert.deepEqual(ids(['guest-sam', 'guest-lee', 'guest-sam'], ['guest-sam']), ['guest-lee']);
-  assert.deepEqual(ids(['', 'host', 'guest-../x', 'guest-lee']), ['guest-lee'], 'an empty name would mean somebody else to LiveKit');
+  const sam = { guest: 'guest-sam', visit: 'PA_1' }, lee = { guest: 'guest-lee', visit: 'PA_2' };
+  const ids = (list: unknown, here: { guest: string; visit: string }[], removed: string[] = []) => whoSees(readVisits(list), new Set(removed), here).map((g) => g.participantIdentity);
+  assert.deepEqual(ids([], [sam, lee]), [], 'nobody before the first one is let in');
+  assert.deepEqual(whoSees(readVisits([sam]), new Set(), [sam, lee]), [{ participantIdentity: 'guest-sam', allowAll: true }]);
+  assert.deepEqual(ids([sam, lee], [sam, lee], ['guest-sam']), ['guest-lee']);
+  assert.deepEqual(ids([sam, lee], [lee]), ['guest-lee'], 'gone: the name is off the list before anybody else can come under it');
+  assert.deepEqual(ids([sam, lee], [{ guest: 'guest-sam', visit: 'PA_3' }, lee]), ['guest-lee'], 'the same name, another visit');
+  assert.deepEqual(ids([{ guest: 'guest-sam', visit: 'PA_3' }, lee], [{ guest: 'guest-sam', visit: 'PA_3' }, lee]), ['guest-sam', 'guest-lee'], 'let in again');
+  for (const odd of [null, 'guest-sam', [null], ['guest-sam'], [{ guest: 'guest-sam' }], [{ guest: 'host', visit: 'PA_1' }], [{ guest: '', visit: '' }]]) {
+    assert.deepEqual(ids(odd, [sam, { guest: 'host', visit: 'PA_1' }, { guest: '', visit: '' }]), [], JSON.stringify(odd));
+  }
 });
 
 test('take names', () => {
