@@ -166,7 +166,7 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | The screen's box takes the window's own shape, also when you resize it | Add screen | Shape tested, live windows not |
 | Let the screen cover the whole picture behind you, or its place next to you | Fill | Tested |
 | Even space and round corners between the pictures in the side by side layouts, on or off, also after recording. Takes from before stay edge to edge | Margins | Tested, with masks on both, and pictures of every old layout compared pixel for pixel |
-| You and the screen glide to their new places when the layout changes, in 0.4 seconds, and what comes or goes fades, in the editor and the export. One choice for the whole take. Takes from before cut, as they did | Layout Changes: Cut or Smooth, right-click the Screen row, or This part | Built |
+| You, your guests and the screen glide to their new places when the layout changes, in 0.4 seconds, and what comes or goes fades, in the editor and the export. One choice for the whole take. Takes from before cut, as they did | Layout Changes: Cut or Smooth, right-click the Screen row, or This part | Tested with made-up takes, wide and tall, guests included. Old takes compared frame by frame. Not yet with a real recording |
 | Record every screen at its own size, also after switching or resizing a window | Automatic | Files and export tested, not with a live screen |
 | Remove the screen, or right-click it for more | The X on it | Built |
 | Change when and how the screen shows, after recording, with every layout, also when it never showed | Screen row in the editor | Changes and export tested, dragging built |
