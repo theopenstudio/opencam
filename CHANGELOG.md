@@ -8,7 +8,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - A guest whose phone was locked, or who opened another app, is told so. Their camera and mic are opened again and their recording goes on in a new piece. Turning the phone while it records starts a new piece too, so no part of it lies on its side.
 - A guest's camera and mic stay off once they left, were taken out, or opened the link on another device, also when a phone was just opening them again. A phone that was away asks the host before it records again.
 - A camera or mic turned off before joining goes into the call already off. It used to be on for a moment.
-- A guest whose connection dropped while the host stopped no longer goes on recording. A phone whose recorder gives nothing says "Not recording", with a button to try again.
+- A guest whose connection dropped while the host stopped no longer goes on recording. A phone whose recorder gives nothing says "Not recording", with a button to try again. A camera goes off the moment a guest leaves, and a full browser still sends what an earlier visit left in it.
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
 ## 1.101 (2026-12-24)

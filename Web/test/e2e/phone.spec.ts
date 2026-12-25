@@ -493,3 +493,92 @@ test('a recorder that gives nothing is noticed, tried again, and never keeps the
   await expect(page.locator('#rec')).not.toHaveClass(/on/);
   await close();
 });
+
+test('a camera turned on while the call takes it in is on in the call', async ({ browser }) => {
+  const room = roomName(), host = await openHost(browser, room);
+  const { page, context } = await openPhone(browser, PHONES[1]!, room, (page) => page.addInitScript(() => {
+    // Turned on as it goes out, which takes a while here.
+    const add = RTCPeerConnection.prototype.addTransceiver, set = RTCPeerConnection.prototype.setLocalDescription;
+    RTCPeerConnection.prototype.addTransceiver = function (what: any, ...rest: any[]) {
+      if (what?.kind === 'video' && !(window as any).__switched) {
+        (window as any).__switched = true;
+        setTimeout(() => document.querySelector<HTMLButtonElement>('#lobby [data-switch="camera"]')!.click(), 200);
+      }
+      return (add as any).call(this, what, ...rest);
+    };
+    RTCPeerConnection.prototype.setLocalDescription = async function (...args: any[]) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      return (set as any).apply(this, args);
+    };
+  }));
+  await page.locator('#lobby [data-switch="camera"]').click();
+  await join(page);
+  await expect(page.locator('#cam-toggle')).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.camera).toBe(true);
+  await context.close();
+  await host.context.close();
+});
+
+test('a phone back without a connection records in a new piece once it is in the call again', async ({ browser }) => {
+  const { host, page, close } = await recordedPhone(browser, (page) => page.addInitScript(() => {
+    const later = window.setTimeout.bind(window);
+    const Real = WebSocket, open: WebSocket[] = [], calls: RTCPeerConnection[] = [], Call = RTCPeerConnection;
+    (window as any).WebSocket = class extends Real { constructor(url: string, protocols?: string[]) { super((window as any).__cut ? 'ws://127.0.0.1:9' : url, protocols); open.push(this); } };
+    (window as any).RTCPeerConnection = class extends Call { constructor(...args: any[]) { super(...args); calls.push(this); } };
+    (window as any).__drop = () => { (window as any).__cut = (window as any).__fast = true; later(() => ((window as any).__fast = false), 4000); open.forEach((s) => s.close()); calls.forEach((c) => c.close()); };
+    // Giving up on a connection takes the better part of a minute. Not here.
+    (window as any).setTimeout = (run: any, ms = 0, ...rest: any[]) => later(run, (window as any).__fast ? Math.min(ms, 100) : ms, ...rest);
+  }));
+  await away(page, true);
+  // Only the camera is taken, and the call drops.
+  await page.evaluate(() => {
+    const t = ((window as any).__taken as MediaStreamTrack[]).find((t) => t.kind === 'video' && t.readyState === 'live')!;
+    t.stop();
+    t.dispatchEvent(new Event('ended'));
+  });
+  await page.evaluate(() => (window as any).__drop());
+  await page.waitForTimeout(4500);
+  await away(page, false);
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => ((window as any).__cut = false));
+  await expect.poll(async () => (await guestState(page)).recording?.segment, { timeout: 40_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(2500);
+  const last = (await guestState(page)).recording.segment as number;
+  await toPage(host.page, { type: 'stop', take: 'BACK', part: 0 });
+  await whole(host.page, last);
+  expect(probe(joinPieces(await pieces(host.page, last), 'after-drop.mp4').file)).toMatchObject({ video: 'h264', audio: 'aac' });
+  await close();
+});
+
+/** `full`: only what is new is refused. Otherwise a private window of Safari, which keeps no movie at all. */
+const noRoom = (page: Page, full: boolean) => page.addInitScript((full: boolean) => {
+  const real = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (value: any, key?: IDBValidKey) {
+    const request = real.call(this, value, key);
+    if (value instanceof Blob && (!full || localStorage.getItem('full'))) request.addEventListener('success', () => this.transaction.abort());
+    return request;
+  };
+}, full);
+
+test('a private window that keeps nothing still records, and does not blame the space', async ({ browser }) => {
+  const { host, page, close } = await recordedPhone(browser, (page) => noRoom(page, false));
+  await expect.poll(async () => (await guestState(page)).progress.sent).toBeGreaterThan(10_000);
+  await expect(page.locator('#banner')).toBeHidden();
+  await toPage(host.page, { type: 'stop', take: 'BACK', part: 0 });
+  await whole(host.page, 0);
+  await close();
+});
+
+test('a full browser still sends what an earlier visit left in it', async ({ browser }) => {
+  const { room, host, page, close } = await recordedPhone(browser, (page) => noRoom(page, true));
+  await host.context.close();
+  await expect.poll(async () => (await guestState(page)).progress.chunks, { timeout: 30_000 }).toBeGreaterThan(1);
+  await page.evaluate(() => localStorage.setItem('full', '1'));
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.reload();
+  const back = await openHost(browser, room);
+  await join(page);
+  await expect.poll(async () => (await messages(back.page, 'full')).length, { timeout: 30_000 }).toBeGreaterThan(1);
+  await back.context.close();
+  await close().catch(() => undefined);
+});

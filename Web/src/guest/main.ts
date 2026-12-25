@@ -819,7 +819,10 @@ async function send(room: Room, kind: 'camera' | 'mic', media: MediaStreamTrack)
   const off = page.off[kind];
   const track = kind === 'camera' ? new LocalVideoTrack(media, undefined, true) : new LocalAudioTrack(media, undefined, true);
   if (off) await track.mute();
-  await room.localParticipant.publishTrack(track, { source: kind === 'camera' ? Track.Source.Camera : Track.Source.Microphone, name: kind });
+  const source = kind === 'camera' ? Track.Source.Camera : Track.Source.Microphone;
+  await room.localParticipant.publishTrack(track, { source, name: kind });
+  // Switched while it went out.
+  if (page.off[kind] !== off) await setMuted(source, page.off[kind]);
 }
 
 function onTrack(track: RemoteTrack, pub: RemoteTrackPublication, participant: RemoteParticipant): void {
@@ -1003,6 +1006,7 @@ function nextSegment(take: string, part: number): number {
 }
 
 async function startRecording(order: RecordOrder): Promise<number> {
+  if (over()) return -1;
   page.due = order;
   const current = page.recording;
   if (current && current.order.take === order.take && current.order.part === order.part) return current.segment;
@@ -1140,8 +1144,8 @@ async function comeBack(): Promise<void> {
     if (over()) return;
     const dead = kinds.find((kind) => page.lost[kind]);
     if (dead) banner(dead === 'camera' ? 'Your camera is still off. Tap to turn it on again.' : 'Your mic is still off. Tap to turn it on again.', { label: 'Turn on', run: () => { banner(null); void comeBack(); } });
-    if (page.waiting || !page.room) return;
     if (opened) await stopRecording(null, 'Goes on in a new file.');
+    if (page.waiting || !page.room) return;
     // The host may have stopped meanwhile, and this page didn't hear it. So it asks, and records only what it is told to.
     // Without a connection it asks once there is one again.
     if (page.room?.state === ConnectionState.Connected && hostParticipant()) await hostArrived();
@@ -1618,13 +1622,13 @@ async function hangUp(): Promise<void> {
   settings(false);
   views(false);
   page.due = null;
-  await stopRecording(null, 'Left the call.');
-  const room = page.room;
-  if (room) {
-    for (const track of [page.camera, page.mic]) if (track) await room.localParticipant.unpublishTrack(track, false).catch(() => undefined);
-  }
-  for (const track of [page.camera, page.mic]) track?.stop();
+  const last = stopRecording(null, 'Left the call.');
+  // Off at once: the recorder may take a moment to hand over the end.
+  const room = page.room, tracks = [page.camera, page.mic].filter((t) => t !== null);
+  for (const track of tracks) track.stop();
   page.camera = page.mic = null;
+  await last;
+  if (room) for (const track of tracks) await room.localParticipant.unpublishTrack(track, false).catch(() => undefined);
   for (const el of document.querySelectorAll('audio')) el.remove();
   void page.wakeLock?.release().catch(() => undefined);
   page.wakeLock = null;

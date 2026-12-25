@@ -45,7 +45,9 @@ export async function openStore(): Promise<Store> {
     const tx = db.transaction(DATA, 'readwrite');
     tx.objectStore(DATA).put(new Blob(['x']), 'try');
     tx.objectStore(DATA).delete('try');
-    await done(tx);
+    const works = await done(tx).then(() => true, () => false);
+    // Full, with pieces of an earlier visit in it: those still have to be sent.
+    if (!works && !(await result(db.transaction(META, 'readonly').objectStore(META).count()))) return new MemoryStore();
     return new IdbStore(db);
   } catch {
     return new MemoryStore();
