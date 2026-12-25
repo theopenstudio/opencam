@@ -179,7 +179,9 @@ test('a recorded part arrives at full quality and as a spare copy', async ({ bro
   await host.context.close();
 });
 
-test('a guest who reloads in the middle loses only a moment, and sends the rest', async ({ browser }) => {
+// Alone: how much is recorded before the reload is up to how often Chrome makes a key frame, and with other
+// calls beside it that is sometimes less than the length checked at the end.
+test('a guest who reloads in the middle loses only a moment, and sends the rest', { tag: '@alone' }, async ({ browser }) => {
   const room = roomName();
   const host = await openHost(browser, room);
   const guest = await openGuest(browser, room);
