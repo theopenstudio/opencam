@@ -23,6 +23,8 @@ struct LayoutChoicesMenu: View {
         if swaps { Button("Swap Sides") { edit.swapSides(at: time) } }
         if let on { Toggle("Fill", isOn: Binding(get: { on }, set: { _ in edit.toggleFill(at: time) })) }
         if let gaps { Toggle("Margins", isOn: Binding(get: { gaps }, set: { _ in edit.toggleGaps(at: time) })) }
+        Divider()
+        LayoutChangesPicker(edit: edit)
     }
 
     private func item(_ choice: LayoutChoice) -> some View {

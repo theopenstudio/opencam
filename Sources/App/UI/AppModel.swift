@@ -1185,7 +1185,8 @@ final class AppModel: ObservableObject {
     }
 
     private func saveScene(_ movie: URL) {
-        guard !scene.file.isPlain else { return }
+        // With a screen beside it, also when only you showed: the layouts can come later.
+        guard !scene.file.isPlain || FileManager.default.fileExists(atPath: SceneFile.screenURL(for: movie).path) else { return }
         do { try scene.file.save(for: movie) } catch { problem = "Could not save the layout: \(error.localizedDescription)" }
     }
 

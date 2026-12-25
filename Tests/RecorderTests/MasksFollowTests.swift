@@ -181,6 +181,78 @@ final class MasksFollowTests: XCTestCase {
         }
     }
 
+    /// While one layout glides into the next, nothing a mask hides shows for a moment: drawn before or after the layouts were changed, or one for each layout.
+    func testSmoothMovesWide() async throws { try await smoothMoves(11, .wide) }
+    func testSmoothMovesTall() async throws { try await smoothMoves(12, .tall) }
+    private func smoothMoves(_ n: Int, _ frame: FrameShape) async throws {
+        let has: [CardSource] = [.me, .screen(0)], moments = [2.96, 3.0, 3.04, 3.1, 3.2, 3.3, 3.38, 3.5]
+        do {
+            func lay(_ a: Arrangement) -> SceneLayout { SceneLayout().arranged(a, has: has, main: .screen(0), frame) }
+            let ways: [(String, SceneLayout, SceneLayout)] = [
+                ("side-beside", lay(.side), lay(.beside)), ("over-side", Self.overlay(frame), lay(.stack)), ("behind-over", SceneLayout().inMode(.background, frame), Self.overlay(frame)),
+                ("side-me", lay(.side), SceneLayout()), ("round-screen", lay(.round), lay(.solo)), ("me-wider", SceneLayout(), lay(.wider)),
+            ]
+            for (i, (name, a, b)) in ways.enumerated() {
+                let item = try await take(n * 10 + i, frame: frame, changes: [.init(at: 0, scene: a), .init(at: 3, scene: b)]), e = try await open(item)
+                defer { e.close() }
+                e.setSmooth(true)
+                // One for each layout, on whatever shows in it.
+                for (t, start, end) in [(1.0, 0.0, 3.0), (5, 3, 6)] {
+                    e.seek(t)
+                    for source in has where e.cardStage?.places.contains(where: { $0.source == source }) == true { _ = mask(e, try over(source, e), start, end) }
+                }
+                try await check(e, item, "\(n)-\(name)", moments.map { ($0, name == "side-beside" ? true : nil, nil) })
+                // Laid out another way after that: the masks go along.
+                e.seek(5)
+                e.changeCards(done: "Move") { $0.with(b.shows(.screen(0)) ? .screen(0) : .me) { $0.box = .init(x: 0.4, y: 0.45, width: 0.5) } }
+                try await check(e, item, "\(n)-\(name)-moved", moments.map { ($0, nil, nil) })
+            }
+        }
+    }
+
+    /// Guests glide like you do. One who leaves still plays while they fade, one who comes back fades in, and what is masked on them stays masked.
+    func testGuestsInSmoothMoves() async throws {
+        let movie = try await DrawnTakes.make(dir, 1, title: "", wide: true, seconds: 6) { c, s, _ in Self.plain(c, s, 0.75) }
+        var files: [URL] = []
+        for n in [2, 3] { files.append(try await DrawnTakes.make(dir, n, title: "", wide: true, seconds: 6) { c, s, _ in
+            Self.plain(c, s, 0.95)
+            Self.checks(c, s, Self.onScreen, CGColor(red: 1, green: 0, blue: 1, alpha: 1), CGColor(red: 0, green: 1, blue: 0, alpha: 1))
+        }) }
+        let a = CardSource.guest("a"), b = CardSource.guest("b"), has: [CardSource] = [.me, a, b], file = movie.lastPathComponent
+        let ways = [SceneLayout().arranged(.stage, has: has, .wide), SceneLayout().arranged(.speaker, has: has, main: a, .wide), SceneLayout().arranged(.side, has: [.me, a], .wide), SceneLayout().arranged(.stage, has: has, .wide)]
+        try TakeStore.update(movie) { $0.scene = SceneFile(frame: .wide, changes: zip([0, 2, 3, 4], ways).map { .init(at: $0, scene: $1) }, smooth: true) }
+        var edit = try Edit.load(for: movie), t = Timeline()
+        t.guests = zip(["a", "b"], files).map { id, f in Guest(id: id, name: id, pictures: [file: [.init(file: f.lastPathComponent, offset: 0, length: 6)]]) }
+        edit.timeline = t
+        try edit.save(for: movie)
+        var item = await TakeLibrary.item(movie)
+        item.podcast = true
+        let e = try await open(item)
+        defer { e.close() }
+        XCTAssertTrue(e.smooth)
+        // Without a mask: the guest who leaves at 3 is there until they are gone.
+        try await Task.sleep(for: .milliseconds(150))
+        var shows: [Int] = []
+        for t in [2.9, 3.1, 3.2, 3.45, 4.3] { let one = try await picture(e, t); try write(one, "guests-\(t)"); shows.append(seen(one).screen) }
+        let one = try await picture(e, 3.1)
+        XCTAssertGreaterThan(shows[1], 150); XCTAssertNotEqual(shows[1], shows[3]); XCTAssertGreaterThan(shows[4], 150)
+        e.setSmooth(false)
+        try await Task.sleep(for: .milliseconds(150))
+        let still = try await picture(e, 3.1)
+        try write(one, "guests-3.1-smooth"); try write(still, "guests-3.1-cut")
+        e.setSmooth(true)
+        for (t, start, end) in [(1.0, 0.0, 2.0), (2.6, 2, 3), (3.6, 3, 4), (5, 4, 6)] {
+            e.seek(t)
+            for source in [a, b] where e.cardStage?.places.contains(where: { $0.source == source }) == true { _ = mask(e, try over(source, e), start, end) }
+        }
+        XCTAssertEqual(e.timeline.hidden.count, 7)
+        let moments: [(t: Double, screen: Bool?, me: Bool?)] = [1.0, 1.96, 2.04, 2.1, 2.2, 2.3, 2.38, 2.96, 3.0, 3.04, 3.1, 3.2, 3.3, 3.38, 3.5, 4.04, 4.1, 4.2, 4.3, 4.5].map { ($0, true, nil) }
+        try await check(e, item, "guests", moments)
+        // Laid out another way after that: the masks go along.
+        for at in [2.6, 3.6, 5] { e.seek(at); e.changeCards(done: "Move") { $0.with(a) { $0.box = .init(x: 0.4, y: 0.45, width: 0.5) } } }
+        try await check(e, item, "guests-moved", moments.map { ($0.t, nil, nil) })
+    }
+
     /// A guest's picture is a card like any other: moved, resized, cropped, hidden, and what is masked on it stays masked, in the editor and the export.
     func testAGuestsCard() async throws {
         let movie = try await DrawnTakes.make(dir, 1, title: "", wide: true, seconds: 6) { c, s, _ in

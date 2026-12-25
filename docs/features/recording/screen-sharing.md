@@ -12,6 +12,9 @@ Show your screen while you talk. Everything about the shared screen is here, als
 - A layout never changes what is recorded: the camera and the screen are each saved whole, whichever layout is on.
 - In the layouts where the two share the picture, all of the screen shows unless Fill is on, and a camera that is cut to its place keeps the face in it. Side by side layouts have no overlap.
 - Side by side, Stacked and Side by side with the screen wider have the same space around the pictures as between them, and the same round corners on all of them. What is behind them is the dark backdrop, never anything that tints a picture. One picture alone fills the frame. The space can be turned off, and a take from before it was there stays edge to edge.
+- With Layout Changes on Smooth, a new layout in the finished video is a move of 0.4 seconds, slow at both ends: place, size, round corners and space go together, and what comes or goes fades. What goes is a still of its last picture from before the change, so nothing filmed after you hid it shows. One whose recording had already ended was gone before, so nothing changes for it. Guests and camera 2 move the same way. Into or out of a frame expansion, one picture fades into the other. It is one choice for the whole take. The live picture always switches at once.
+- A place that was cut away makes no move, and a box dragged while recording plays as it was dragged. A mask stays on what it covers during a move.
+- New recordings start on Smooth. A take from before it was there cuts, and looks exactly as it did.
 - The row, the Screen menu, the right-click menu and the editor use the same list, names and order.
 - A frame expansion is only drawn around Just me and Screen over me.
 - The screen is recorded at every pixel it has, as its own video, and a new size gets its own file.
@@ -40,11 +43,13 @@ Show your screen while you talk. Everything about the shared screen is here, als
 3. In a vertical frame, choose Screen above me or Me above screen. Drag the shared edge up or down to resize both panels. Drag either panel across the divider to swap their positions. Double-click either panel, then drag its contents to choose what shows. Click outside the panel to finish. Right-click and choose Reset Size to return to the starting sizes and centers. In other frames, drag the floating rectangle to move it, or a corner to resize it.
 4. Click the X on it to remove it. You can do all of this while recording.
 5. After recording, open the take and use the Screen row of the timeline to change when and how it shows. Right-click a bar for every layout, Swap Sides, Fill and Margins. Right-click an empty part of the row to start one there, also in a take where you never switched. It goes on until the next bar, or for 5 seconds. Drag its ends.
+   - Layout Changes, in the same menu, is how one layout becomes the next in the whole take: Smooth glides, Cut switches at once.
 6. To place things yourself, click your face or the screen on the editor's picture.
    - Drag it to move it, or a corner to resize it. Hold Command to stop it from snapping. The arrow keys move it a little, with Shift more.
    - Crop: drag the picture inside its place, and use the slider to zoom. Done, Return or Escape finishes.
    - To front, To back, Hide and Reset are next to it, or right-click it. Delete hides it too.
-7. The row under the video changes the layout at the playhead. In This part: Use for the Whole Take, Split Here to change only what comes after, Join with the Part Before, and Reset Places. In a small window, all of it is in the Layout menu next to Original.
+   - In the middle of a smooth move, the playhead first goes to where the move ends.
+7. The row under the video changes the layout at the playhead. In This part: Use for the Whole Take, Split Here to change only what comes after, Join with the Part Before, Swap Sides, Fill, Margins, Reset Places, and Layout Changes for the whole take. In a small window, all of it is in the Layout menu next to Original.
 
 ## Decisions
 
@@ -61,8 +66,10 @@ Show your screen while you talk. Everything about the shared screen is here, als
 | 2026-12-23 | In the narrow layouts a face near the side of the camera's picture sat against the edge of its place. | There the face goes to the middle. |
 | 2026-12-23 | Ariel recorded with a screen and wanted to say afterwards where the face and the screen go, and what shows, as in a studio on the screen. Only the layouts could be picked, from a right-click menu. | Click either one on the picture to move, resize, crop, hide or put it in front, and the row of layouts under the video. Kept with each card of the layout, so there is one kind of layout and one row. Older versions show the layout's own places. |
 | 2026-12-24 | The pictures of the side by side layouts touched each other and the edges, with square corners. Ariel: "make the cubes rounded with margins from bounds and each other, symmetric". | Even space and round corners, on for new recordings, in the live picture and the export. It is a mark saved with the layout, so masks and cards placed by hand in older takes stay where they were. The two panels of a vertical frame still fill it edge to edge, as he asked on 2026-12-17. |
+| 2026-12-24 | In the finished video, one layout jumped to the next. | Smooth moves (ARI-1081), on for new recordings, with one choice for the whole take: Cut or Smooth. Only the finished video moves: the live picture and what is recorded are as before. It is a mark saved with the take, so older takes look the same. |
+| 2026-12-24 | A hidden screen kept playing while it faded, so something private opened right after could show for a moment. | What leaves is a still from right before it left, in the editor and the export. The same for you, a guest and camera 2. |
 | 2026-12-23 | In a small window the row of layouts left almost no room for the video. | There it is one menu next to Original. |
 
 ## Code
 
-`ScreenCapture` and `ScreenWriter` record. `SceneModel` holds the layout. `Cards.swift` says where each picture goes, for the live picture, the export and the small pictures alike. `LayoutChoices.row` is the list, `LayoutRow` the row. `SceneCompositor` draws it. The Screen row is in `EditTimeline`. `CardPlaces.swift` has what is changed by hand and its sums. `CardsOnPicture` is the view to select and drag with: it gets a layout, the sizes and a callback, and never knows which room it is in, so Record and the Studio can use it. `CardLayer` puts it on the editor's picture, and `EditorModel+Cards` makes the changes.
+`ScreenCapture` and `ScreenWriter` record. `SceneModel` holds the layout. `Cards.swift` says where each picture goes, for the live picture, the export and the small pictures alike. `LayoutChoices.row` is the list, `LayoutRow` the row. `SceneCompositor` draws it. `Glide` has the sums for a smooth move and `GlideDrawing` draws it. The Screen row is in `EditTimeline`. `CardPlaces.swift` has what is changed by hand and its sums. `CardsOnPicture` is the view to select and drag with: it gets a layout, the sizes and a callback, and never knows which room it is in, so Record and the Studio can use it. `CardLayer` puts it on the editor's picture, and `EditorModel+Cards` makes the changes.

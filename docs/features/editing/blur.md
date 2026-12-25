@@ -18,7 +18,7 @@ Hide something in the picture.
 2. Drag it, or its dots, to change it. Drag the ends of its purple bar to change when it shows.
 3. Click it, or choose Blur Settings under Masking, to set how strong it is.
 4. To follow something that moves, turn on It moves, go to another moment, and drag it to where the thing is now.
-5. Move your face or the screen, or pick another layout. The mask stays on what it hides. If it hid something on both, drag one of its outlines to change only that one.
+5. Move your face or the screen, or pick another layout. The mask stays on what it hides, also while one layout glides into the next. If it hid something on both, drag one of its outlines to change only that one. Draw or pick a mask in the middle of such a move, and the playhead first goes to where the move ends.
 
 ## Decisions
 
