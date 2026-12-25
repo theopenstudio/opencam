@@ -40,7 +40,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 - A guest's sound is made first and then swapped in. Yours changes while it plays, theirs takes a moment.
 - A guest's own video is copied into the project and never changed. If they were on the call, it takes the call's place where it has picture and sound.
 - A room can be left at any time, from the Side panel, More, a guest's picture, the room's menu, by going to another part of OpenCam and by quitting. It asks first when a take is recording, and then stops and saves the take before the call. It waits for what guests still have to send, says so, and can be told not to wait. Then the call is closed on the server, so nobody is left in it.
-- A guest is always told when the call is over, also when OpenCam is gone without a word for 20 seconds. One guest can be taken out, and what they recorded still comes.
+- A guest is always told when the call is over, also when OpenCam is gone without a word for 20 seconds. One guest can be taken out, and what they recorded still comes. From that moment they see and hear nobody: the call server stops it, whatever their page does. They are let go when their recording is here, when nothing came for a minute, or after 30 minutes. An ended link also ends the pass their page may have kept from being let in.
 - What you share goes to the guests as a picture of its own, sharp before smooth. How they see it is theirs: it changes nothing here and nothing that is recorded.
 - In a call, guests see the camera you see and hear the mic you use, also when you change them. Your camera stays on between takes. Turn it off, or press Mute, and they don't see or hear you.
 - After Stop, a line says the take is saved, with Separate tracks: each person's own files. It goes with the next recording, or when it is closed.
@@ -136,6 +136,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 | 2026-12-24 | A take whose files were gone stayed in the list and could be clicked. | The list is read again when you come back to OpenCam, and a take without its file says so and goes. |
 | 2026-12-24 | The lobby had no mic meter, and the camera and mic stayed off until a camera was clicked. Ariel: "when I'm just selecting the room, it should just be testing my mic in my face", and in the room "my mic activated, my camera activated". | Your card with the meter is in the lobby, and the Studio turns on the camera and mic you used last. The Bottom panel is only in a room. Record keeps waiting for a choice. |
 | 2026-12-24 | After a session, nothing said who came, when they left or whether their recording was all here. Ariel: "I hope we have logging, separate recordings." | A session log in the room's own file, with Session Log in the room's menu. It is written as things happen, so a crash loses nothing that was in it. |
+| 2026-12-24 | A safety review: somebody taken out could stay and go on seeing and hearing the other guests, by a changed page that says some of its recording is still left. An ended link could be passed with the pass the call server gives whoever was let in. | The call server cuts their picture and sound both ways at once, and only their recording still comes, with a limit. Whoever comes in with an ended link is taken out. |
 
 ## Code
 

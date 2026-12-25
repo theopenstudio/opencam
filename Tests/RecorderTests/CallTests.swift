@@ -370,6 +370,12 @@ final class CallTests: XCTestCase {
         let out = try XCTUnwrap(CallServer.remove(guest: "guest-a", room: room, server: "ws://127.0.0.1:7880", key: "k", secret: "hush"))
         XCTAssertEqual(out.url?.absoluteString, "http://127.0.0.1:7880/twirp/livekit.RoomService/RemoveParticipant")
         XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(out.httpBody)), ["room": room, "identity": "guest-a"])
+        // Taken out: no tracks either way, and what is left of their recording still comes.
+        let quiet = try XCTUnwrap(CallServer.quiet(guest: "guest-a", room: room, server: "wss://calls.example.com", key: "k", secret: "hush"))
+        XCTAssertEqual(quiet.url?.lastPathComponent, "UpdateParticipant")
+        let cut = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(quiet.httpBody)) as? [String: Any])
+        XCTAssertEqual(cut["identity"] as? String, "guest-a")
+        XCTAssertEqual(cut["permission"] as? [String: Bool], ["canSubscribe": false, "canPublish": false, "canPublishData": true, "canUpdateMetadata": false])
         for server in ["ws://calls.example.com", "", "file:///tmp", "wss://"] { XCTAssertNil(CallServer.close(room: room, server: server, key: "k", secret: "hush"), server) }
     }
 
@@ -473,19 +479,55 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(call.shown, sam.id)
         page.onMessage?(.state(.init(room: .connected, guests: [dana, sam])))
         try await Task.sleep(for: .milliseconds(450))
-        XCTAssertEqual(asked(), [], "Theirs is still coming")
+        XCTAssertEqual(asked(), ["UpdateParticipant"], "They see and hear nobody at once. Theirs is still coming")
         page.onMessage?(.upload(guest: dana.id, chunks: 0, bytes: 0, sent: 1))
-        for _ in 0..<50 where asked().isEmpty { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertEqual(asked(), ["RemoveParticipant"])
+        for _ in 0..<50 where asked().count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(asked(), ["UpdateParticipant", "RemoveParticipant"])
         XCTAssertEqual(call.phase, .on)
         // Nothing is known to be left yet, but their recorder has only just been told to stop.
         call.remove(sam.id)
         page.onMessage?(.state(.init(room: .connected, guests: [sam])))
         try await Task.sleep(for: .milliseconds(50))
-        XCTAssertEqual(asked(), ["RemoveParticipant"])
+        XCTAssertEqual(asked(), ["UpdateParticipant", "RemoveParticipant", "UpdateParticipant"])
         call.leave()
         await call.settled()
-        XCTAssertEqual(asked(), ["RemoveParticipant", "DeleteRoom"])
+        XCTAssertEqual(asked(), ["UpdateParticipant", "RemoveParticipant", "UpdateParticipant", "DeleteRoom"])
+    }
+
+    /// A changed page can say for ever that some of its recording is left.
+    @MainActor func testAGuestWhoIsRemovedCannotStayBySayingSomethingIsLeft() async throws {
+        let (call, page, asked) = try madeUpCall()
+        (call.dropAfter, call.dropStalled) = (0.1, 0.5)
+        let dana = CallGuest(id: "guest-dana", name: "Dana"), sam = CallGuest(id: "guest-sam", name: "Sam")
+        page.onMessage?(.state(.init(room: .connected, guests: [dana, sam])))
+        call.remove(dana.id)
+        for _ in 0..<150 where !asked().contains("RemoveParticipant") {
+            page.onMessage?(.upload(guest: dana.id, chunks: 1, bytes: 1_000_000, sent: 0))
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(asked(), ["UpdateParticipant", "RemoveParticipant"])
+        XCTAssertEqual(call.guests.map(\.id), [sam.id])
+    }
+
+    /// Real pieces keep them while they come, but not past the last moment.
+    @MainActor func testWhatStillComesIsWaitedForUpToALimit() async throws {
+        let (call, page, asked) = try madeUpCall()
+        (call.dropAfter, call.dropStalled, call.dropLatest) = (0.1, 0.5, 2)
+        let dir = try temp(), dana = CallGuest(id: "guest-dana", name: "Dana")
+        call.takeStarted("REC_1", movie: dir.appendingPathComponent("REC_1.mov"))
+        page.onMessage?(.state(.init(room: .connected, guests: [dana])))
+        call.remove(dana.id)
+        let began = Date()
+        var seq = 0, gone: Double?
+        while gone == nil, -began.timeIntervalSinceNow < 6 {
+            page.onMessage?(.upload(guest: dana.id, chunks: 1, bytes: 1_000_000, sent: 0))
+            page.onMessage?(.piece(.init(kind: .full, guest: dana.id, take: "REC_1", part: 0, segment: 0, seq: seq, final: false, at: 5, data: Data("piece".utf8))))
+            seq += 1
+            try await Task.sleep(for: .milliseconds(50))
+            if asked().contains("RemoveParticipant") { gone = -began.timeIntervalSinceNow }
+        }
+        XCTAssertGreaterThan(try XCTUnwrap(gone), 1.5, "They were still sending")
+        XCTAssertLessThan(try XCTUnwrap(gone), 4)
     }
 
     // MARK: The shared screen

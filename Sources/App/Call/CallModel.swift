@@ -38,6 +38,10 @@ final class CallModel: ObservableObject {
     /// When each was taken out. Their recorder needs a moment to stop and to say what is left, so the server doesn't let them go before that.
     private var removedAt: [String: Double] = [:]
     var dropAfter = 8.0
+    /// How much is left is only what their page says. The server lets them go when nothing came for this long, or after `dropLatest`, whatever it says.
+    var dropStalled = 60.0, dropLatest = 1800.0
+    /// When the last new piece of each guest's own recording was saved.
+    private var cameAt: [String: Double] = [:]
     /// The page asked to join, so there may be a room to close.
     private var joined = false
     /// The room is being closed.
@@ -262,7 +266,7 @@ final class CallModel: ObservableObject {
         doneSending()
     }
 
-    /// Takes one guest out. They are told, and what they recorded keeps coming. Then the server lets them go.
+    /// Takes one guest out. They are told, they see and hear nobody from now on, and what they recorded keeps coming. Then the server lets them go.
     func remove(_ guest: String) {
         guard isOn, CallNames.isGuest(guest), !removed.contains(guest) else { return }
         page?.send(.remove(guest: guest))
@@ -270,6 +274,8 @@ final class CallModel: ObservableObject {
         onRemoved(guest)
         dropping.insert(guest)
         removedAt[guest] = ProcessInfo.processInfo.systemUptime
+        // The server does it, so it holds whatever their page does.
+        tell { CallServer.quiet(guest: guest, room: $0, server: $1.server, key: $1.key, secret: $2) }
         if shown == guest {
             shown = guests.first?.id
             onShown(shown)
@@ -277,16 +283,20 @@ final class CallModel: ObservableObject {
         }
         // Their page goes by itself. This is for one that doesn't.
         Task { [weak self, dropAfter] in
-            try? await Task.sleep(for: .seconds(dropAfter + 0.05))
-            self?.dropDone()
+            repeat {
+                try? await Task.sleep(for: .seconds(dropAfter + 0.05))
+                self?.dropDone()
+            } while self?.dropping.contains(guest) == true
         }
     }
 
-    /// Whoever was taken out and has nothing left to send.
+    /// Whoever was taken out and has nothing left to send, or says so but sends nothing.
     private func dropDone() {
         guard let room, joined else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        for guest in dropping where (left[guest] ?? 0) == 0 && now - (removedAt[guest] ?? 0) >= dropAfter {
+        for guest in dropping {
+            let out = removedAt[guest] ?? 0, quiet = now - max(out, cameAt[guest] ?? 0)
+            guard now - out >= dropAfter, (left[guest] ?? 0) == 0 || quiet >= dropStalled || now - out >= dropLatest else { continue }
             dropping.remove(guest)
             guard state.guests.contains(where: { $0.id == guest }), let secret = secret() else { continue }
             let place = self.place()
@@ -661,8 +671,9 @@ final class CallModel: ObservableObject {
         let started = p.kind == .full && p.seq == 0 ? guestClocks[p.guest].map { p.at + $0 } : nil
         Task { [weak self] in
             do {
-                try await store.save(p)
+                let saved = try await store.save(p)
                 guard let self else { return }
+                if p.kind == .full, saved == .new { self.cameAt[p.guest] = ProcessInfo.processInfo.systemUptime }
                 if p.kind == .full, self.counted.insert(p.guest + "/" + p.key).inserted { self.here[p.guest, default: 0] += p.data.count }
                 if p.kind == .full { self.page?.send(.ack(guest: p.guest, key: p.key)) }
                 if let started { self.noteStart(id, hostPage: started, of: movie) }

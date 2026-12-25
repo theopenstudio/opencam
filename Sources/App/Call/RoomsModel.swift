@@ -409,7 +409,10 @@ final class RoomsModel: ObservableObject {
             holding?.cancel()
         }
         // Whoever was taken out is on the list until the server let them go.
-        let on = new.room == .connected ? new.guests.filter { !call.removed.contains($0.id) } : []
+        var on = new.room == .connected ? new.guests.filter { !call.removed.contains($0.id) } : []
+        // A page can keep the pass it had once it was let in, and come back with it past the door. An ended link ends that too.
+        for one in on where find(id)?.room.invite(one.id)?.ended != nil { call.remove(one.id) }
+        on.removeAll { call.removed.contains($0.id) }
         held.subtract(on.map(\.id))
         for guest in inside.subtracting(on.map(\.id)).subtracting(held).sorted() {
             inside.remove(guest)

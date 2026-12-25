@@ -51,6 +51,22 @@ import XCTest
 
     private func soon(_ what: () -> Bool) async throws { for _ in 0..<150 where !what() { try await Task.sleep(for: .milliseconds(20)) } }
 
+    /// The call server hands whoever is let in a new pass. A changed page can keep it, and come past the door with it.
+    func testAnEndedLinkDoesNotGetPastTheDoorWithAnOldPass() async throws {
+        let (rooms, call, _, page, asked) = try made()
+        let id = try rooms.create("Podcast"), one = try rooms.add(email: "sam@example.com", name: "Sam", to: id), two = try rooms.add(email: "lee@example.com", name: "Lee", to: id)
+        rooms.end(one.guest, in: id)
+        rooms.enter(id)
+        page().onMessage?(.ready(version: ToApp.version))
+        page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: one.guest, name: "Sam"), CallGuest(id: two.guest, name: "Lee")])))
+        XCTAssertEqual(call.removed, [one.guest])
+        XCTAssertEqual(call.guests.map(\.id), [two.guest])
+        try await soon { asked.paths.contains("UpdateParticipant") }
+        XCTAssertEqual(asked.paths, ["UpdateParticipant"])
+        rooms.leave()
+        await call.settled()
+    }
+
     // MARK: Emails
 
     func testTheEmailIsComparedTheWayThePageDoes() {
