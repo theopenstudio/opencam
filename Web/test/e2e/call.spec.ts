@@ -591,6 +591,62 @@ test('the same guest in a second tab is another visit, and gets nothing before a
   await Promise.all([host, lee, first, second].map((p) => p.context.close()));
 });
 
+test('the link opened on a second device asks at the door, and the first one is out', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room, { lets: [] });
+  const first = await openInvited(browser, room, 'guest-sam', 'sam@example.com');
+  await ask(first.page, 'sam@example.com');
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  const before = (await waiting(host.page))[0].visit;
+  await letIn(host.page, [{ guest: 'guest-sam', visit: before }]);
+  await admit(room, 'guest-sam');
+  await expect.poll(() => inCall(host.page, 'guest-sam')).toBe(before);
+
+  const second = await openInvited(browser, room, 'guest-sam', 'sam@example.com');
+  await ask(second.page, 'sam@example.com');
+  // What OpenCam's card is made from: the new visit, at the door.
+  await expect.poll(async () => (await waiting(host.page)).map((w: any) => w.visit !== before)).toEqual([true]);
+  expect(await inCall(host.page, 'guest-sam')).toBeUndefined();
+  await expect(first.page.locator('#message-title')).toHaveText('This call is open somewhere else');
+  await expect(second.page.locator('#waiting')).toBeVisible();
+  expect(await seesHost(second.page)).toBe(false);
+
+  await letIn(host.page, [{ guest: 'guest-sam', visit: (await waiting(host.page))[0].visit }]);
+  await admit(room, 'guest-sam');
+  await expect.poll(() => seesHost(second.page)).toBe(true);
+  await Promise.all([host, first, second].map((p) => p.context.close()));
+});
+
+test('a piece that does not say its size is not taken, and an empty last one is', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  // A page somebody changed: LiveKit's own library and a pass, with nothing of the guest page.
+  const context = await browser.newContext({ bypassCSP: true });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/guest/`);
+  await page.addScriptTag({ path: 'node_modules/livekit-client/dist/livekit-client.umd.js' });
+  await page.evaluate(async ([url, pass]) => {
+    const own = new (window as any).LivekitClient.Room();
+    (window as any).__own = own;
+    await own.connect(url, pass);
+    for (let i = 0; i < 50 && !own.remoteParticipants.has('host'); i++) await new Promise((r) => setTimeout(r, 100));
+    const hello = () => own.localParticipant.performRpc({ destinationIdentity: 'host', method: 'oc.hello', payload: JSON.stringify({ version: 1, name: 'Sam', canRecord: true, mime: 'video/mp4', pending: { chunks: 0, bytes: 0 } }) });
+    while (JSON.parse(await hello()).waits) await new Promise((r) => setTimeout(r, 600));
+  }, [SERVER, token({ identity: 'guest-sam', room })]);
+  await expect.poll(() => inCall(host.page, 'guest-sam')).toBeTruthy();
+  await page.evaluate(async () => {
+    const me = (window as any).__own.localParticipant;
+    const about = (seq: number, final: boolean) => ({ topic: 'oc.full', destinationIdentities: ['host'], attributes: { take: 'REC_1', part: '0', segment: '0', seq: String(seq), final: final ? '1' : '0', mime: 'video/mp4', at: '1' } });
+    const open = await me.streamBytes({ ...about(0, false), name: 'no size' });
+    await open.write(new Uint8Array(50_000));
+    await open.close();
+    await me.sendBytes(new Uint8Array(1000), { ...about(1, false), name: 'with a size' });
+    await me.sendBytes(new Uint8Array(0), { ...about(2, true), name: 'the last one' });
+  });
+  await expect.poll(async () => (await messages(host.page, 'full')).map((m) => [m.seq, m.final]).sort()).toEqual([[1, false], [2, true]]);
+  await Promise.all([host.context, context].map((c) => c.close()));
+});
+
 test('a guest who has to ask again goes on recording, and the rest comes after they are let in', async ({ browser }) => {
   const room = roomName(), take = 'REC_20261224_130000';
   const host = await openHost(browser, room, { lets: [] });

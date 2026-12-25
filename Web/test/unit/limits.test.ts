@@ -28,4 +28,6 @@ test('a piece that is more than it said is read to its end and not kept', async 
   read = 0;
   assert.equal(await readUpTo(parts(500), 30), null);
   assert.equal(read, 500, 'to the end, or the next one waits behind it');
+  assert.deepEqual(await readUpTo(parts(0), 0), [], 'the last piece of a recording has nothing in it, and is one');
+  assert.equal(await readUpTo(parts(1), 0), null);
 });

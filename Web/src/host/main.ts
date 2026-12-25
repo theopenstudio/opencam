@@ -261,6 +261,8 @@ function wire(room: Room): void {
     page.hellos.set(data.callerIdentity, hellos);
     if (!hellos.ok(now())) throw new RpcError(1, 'Too often.');
     const participant = room.remoteParticipants.get(data.callerIdentity);
+    // LiveKit may tell this page about them a few seconds later than it lets them ask.
+    if (!participant && guestAllowed(data.callerIdentity)) return JSON.stringify({ version: VERSION, recording: null, ended: page.ended, waits: true } satisfies HelloReply);
     if (!participant || !guestAllowed(participant.identity)) {
       return JSON.stringify({ version: VERSION, recording: null, ended: page.ended, chat: true, react: true } satisfies HelloReply);
     }
@@ -277,9 +279,11 @@ function wire(room: Room): void {
   room.registerByteStreamHandler(TOPIC_FULL, async (reader, sender) => {
     const info = readChunkAttributes(reader.info.attributes);
     sameVisits();
-    const guest = page.guests.get(sender.identity), size = reader.info.size;
-    // A page always says how big a piece is. Too much at a time is dropped, and comes again.
-    if (!guest || !info || size === undefined || size > MAX_CHUNK_BYTES || !guest.intake.take(size)) {
+    // LiveKit says nothing about the size of a piece of 0 bytes, and the last one of every recording is that. So whoever says
+    // no size may send nothing.
+    const guest = page.guests.get(sender.identity), size = reader.info.size ?? 0;
+    // Too much at a time is dropped, and comes again.
+    if (!guest || !info || size > MAX_CHUNK_BYTES || !guest.intake.take(size)) {
       await readUpTo(reader, 0);
       return;
     }

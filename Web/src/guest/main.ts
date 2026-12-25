@@ -720,6 +720,9 @@ function makeRoom(): Room {
   const room = new Room({
     adaptiveStream: { pixelDensity: 'screen' },
     dynacast: true,
+    // Else a lost connection, or being let go, turns the camera and mic off, and the recording here ends with them. `hangUp` does
+    // that itself for whoever leaves or is taken out.
+    stopLocalTrackOnUnpublish: false,
     publishDefaults: {
       videoCodec: sendsH264() ? 'h264' : 'vp8',
       simulcast: true,
