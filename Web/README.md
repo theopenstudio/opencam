@@ -137,7 +137,7 @@ From OpenCam:
 | `fit` | `fit` | `cover` (fill the card) or `contain` (whole picture). |
 | `screen` | `screen`: `{url, width, height, fps}` or `null` | What Ariel shares now, sent to the guests as a screen track of its own. The page gets each picture from `url`: 200 with a JPEG, or 204 when it's still the same. |
 | `picture` | | There is a new picture at that `url`. OpenCam says so because a covered page's own timers are slowed down. |
-| `let` | `guests` | Everybody the host let in, in this call, as one list each time. Sent before `connect` and with every change. Ariel's camera, mic and screen go to these guests only. Anybody else who is in the call is in `state` and nothing is taken from them, so OpenCam can have the call server let them go. |
+| `let` | `guests` (`guest`, `visit`) | Everybody the host let in, and which visit of theirs, as one list each time. Sent before `connect` and with every change. `visit` is the call server's name for one connection: the same through a short drop, new after a longer one, a reload or another tab. Ariel's camera, mic and screen go only to who is here in that visit. Anybody else who is in the call is in `state` and nothing is taken from them, so OpenCam can have the call server let them go. |
 | `remove` | `guest` | Takes one guest out. They are told, stop seeing and hearing the call, and send what is left. |
 | `react` | `emoji`, `but` | Shows a reaction to every guest but `but`. |
 | `hush` | `guest` or `null` | Turns the mic off for one guest, or for all. |
@@ -173,6 +173,7 @@ guests/<guest>/guest.json                            name, mime, size, the clock
 ```
 
 - Take only what `readChunkAttributes` would take: the host page already drops anything else, but the names become paths, so check again in Swift (`take` matches `^[A-Za-z0-9._-]{1,120}$` and is not `.` or `..`; `guest` matches `^guest-[A-Za-z0-9_-]{1,40}$`; numbers are plain digits).
+- What one guest can have the host page do at a time is in `src/core/limits.ts`: 12 pieces or 256 MB in memory, and 40 notes of their recorder in ten seconds. A piece has to say how big it is, up to 64 MB. Chat is 1,000 characters and 20 lines in ten seconds, reactions 15 in five. OpenCam holds 64 pieces or 512 MB of a guest until they are on the disk. A page sends six pieces at once.
 - Take pieces only from guests who were let in. A guest can put 100 GB in one take, and nothing is saved with less than 10 GB free.
 - Write the piece, then send `ack`. Not before: the guest deletes a piece once it is acked. A piece that wasn't written gets no answer, and comes again after a while.
 - A piece can come twice (after a reconnect). If that key is already on disk, don't write it again; just `ack` again.
@@ -240,7 +241,7 @@ npm ci
 npm run check        # types
 npm run test:unit    # 42 tests, no browser
 npm run build        # dist/site (guest page), dist/vercel (short links) and dist/host (host page)
-npm run test:e2e     # 13 tests: real Chrome and a LiveKit server on this computer
+npm run test:e2e     # real Chrome and a LiveKit server on this computer
 npm run build -- --app   # also copies the host and guest pages into ../Resources/Call
 ```
 

@@ -55,7 +55,7 @@ import XCTest
     /// Into a room whose call has joined. `letIn`: guests who were let in already.
     private func inside(_ rooms: RoomsModel, _ call: CallModel, _ id: String, _ page: () -> CallPage, letIn: [String] = []) {
         rooms.enter(id)
-        letIn.forEach(call.admit)
+        letIn.forEach { call.admit($0, visit: "PA_2") }
         page().onMessage?(.ready(version: ToApp.version))
     }
 
@@ -69,7 +69,7 @@ import XCTest
             let past = CallGuest(id: how == "not on the list" ? CallNames.newGuest() : sam.guest, name: "Sam", visit: "PA_9"), stays = CallGuest(id: lee.guest, name: "Lee", visit: "PA_2")
             func letSamIn() {
                 page().onMessage?(.state(.init(room: .connected, guests: [stays], waiting: [knock(sam, visit: "PA_1")])))
-                rooms.letIn(sam.guest)
+                rooms.letIn(sam.guest, visit: "PA_1")
                 page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: sam.guest, name: "Sam", visit: "PA_1"), stays])))
                 XCTAssertEqual(call.guests.map(\.id), [sam.guest, lee.guest], how)
             }
@@ -106,32 +106,99 @@ import XCTest
         }
     }
 
-    /// A dropped connection, short or long, needs nobody to click again.
-    func testWhoWasLetInComesBackByThemselvesInTheSameVisit() async throws {
+    /// Being let in is for one visit. Out and back needs a click again, however they come back, and the other guest isn't touched.
+    func testWhoeverComesBackIsAskedAboutAgain() async throws {
+        for how in ["left first", "straight back", "never seen to leave", "with the pass they had"] {
+            let (rooms, call, _, page, asked) = try made()
+            let id = try rooms.create("Podcast"), sam = try rooms.add(email: "sam@example.com", name: "Sam", to: id), lee = try rooms.add(email: "lee@example.com", name: "Lee", to: id)
+            let stays = CallGuest(id: lee.guest, name: "Lee", visit: "PA_2")
+            inside(rooms, call, id, page, letIn: [lee.guest])
+            page().onMessage?(.state(.init(room: .connected, guests: [stays], waiting: [knock(sam, visit: "PA_1")])))
+            XCTAssertFalse(rooms.isBack(sam.guest), how)
+            rooms.letIn(sam.guest, visit: "PA_1")
+            page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: sam.guest, name: "Sam", visit: "PA_1"), stays])))
+            XCTAssertEqual(call.guests.map(\.id), [sam.guest, lee.guest], how)
+            try await soon { asked.paths.count == 2 }
+            asked.paths = []
+            if how == "left first" { page().onMessage?(.state(.init(room: .connected, guests: [stays]))) }
+            if how == "never seen to leave" || how == "with the pass they had" {
+                // The same name, another visit, with full access: out at once.
+                page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: sam.guest, name: "Sam", visit: "PA_3"), stays])))
+                XCTAssertEqual(call.guests.map(\.id), [lee.guest], how)
+                try await soon { asked.paths.count == 2 }
+                XCTAssertEqual(asked.paths, ["UpdateParticipant", "RemoveParticipant"], how)
+            }
+            page().onMessage?(.state(.init(room: .connected, guests: [stays], waiting: [knock(sam, visit: "PA_4")])))
+            XCTAssertEqual(call.guests.map(\.id), [lee.guest], how)
+            XCTAssertEqual(rooms.waiting.map(\.id), [sam.guest], how)
+            XCTAssertTrue(rooms.isBack(sam.guest), how)
+            XCTAssertTrue(rooms.letting.isEmpty, "\(how): nobody was let in without a click")
+            XCTAssertEqual(call.letIn, [lee.guest: "PA_2"], how)
+            // One click, and they are in.
+            rooms.letIn(sam.guest, visit: "PA_4")
+            page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: sam.guest, name: "Sam", visit: "PA_4"), stays])))
+            XCTAssertEqual(call.guests.map(\.id), [sam.guest, lee.guest], how)
+            rooms.leave()
+            call.leave()
+            await call.settled()
+        }
+    }
+
+    /// The card can be a moment behind: the click was for who was there.
+    func testALateClickLetsInNobodyNewer() async throws {
         let (rooms, call, _, page, asked) = try made()
         let id = try rooms.create("Podcast"), sam = try rooms.add(email: "sam@example.com", name: "Sam", to: id)
         inside(rooms, call, id, page)
         page().onMessage?(.state(.init(room: .connected, waiting: [knock(sam, visit: "PA_1")])))
-        rooms.letIn(sam.guest)
-        page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: sam.guest, name: "Sam", visit: "PA_1")])))
-        try await soon { asked.paths.count == 2 }
-        // Short: the same pass, straight back.
-        page().onMessage?(.state(.init(room: .connected)))
-        page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: sam.guest, name: "Sam", visit: "PA_2")])))
-        XCTAssertEqual(call.guests.map(\.id), [sam.guest])
-        // Your page starts over: it is told again who is in.
-        page().onMessage?(.ready(version: ToApp.version))
-        page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: sam.guest, name: "Sam", visit: "PA_2")])))
-        XCTAssertEqual(call.guests.map(\.id), [sam.guest])
-        try await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(asked.paths, ["UpdateParticipant", "UpdateParticipant"], "Held back at the door, and let in")
-        // Long: through the door, which opens by itself.
+        page().onMessage?(.state(.init(room: .connected, waiting: [knock(sam, visit: "PA_2")])))
+        rooms.letIn(sam.guest, visit: "PA_1")
+        XCTAssertTrue(call.letIn.isEmpty)
+        XCTAssertTrue(rooms.letting.isEmpty)
+        // Clicked in time, and a newer one is there when the server hears it: held back again, and asked about.
+        rooms.letIn(sam.guest, visit: "PA_2")
         page().onMessage?(.state(.init(room: .connected, waiting: [knock(sam, visit: "PA_3")])))
-        XCTAssertNotNil(rooms.letting[sam.guest])
-        try await soon { asked.paths.count == 3 }
-        XCTAssertEqual(asked.paths, ["UpdateParticipant", "UpdateParticipant", "UpdateParticipant"])
+        XCTAssertTrue(call.letIn.isEmpty)
+        XCTAssertTrue(rooms.letting.isEmpty)
+        XCTAssertEqual(rooms.waiting.map(\.visit), ["PA_3"])
+        page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: sam.guest, name: "Sam", visit: "PA_3")])))
+        XCTAssertTrue(call.guests.isEmpty)
+        try await soon { asked.paths.last == "RemoveParticipant" }
+        XCTAssertEqual(asked.paths.last, "RemoveParticipant")
         rooms.leave()
         call.leave()
+        await call.settled()
+    }
+
+    /// A short drop that is picked up again is the same visit, and so is everybody's when only your connection drops.
+    func testTheSameVisitNeedsNoClick() async throws {
+        let (rooms, call, _, page, asked) = try made()
+        let id = try rooms.create("Podcast"), sam = try rooms.add(email: "sam@example.com", name: "Sam", to: id)
+        inside(rooms, call, id, page)
+        page().onMessage?(.state(.init(room: .connected, waiting: [knock(sam, visit: "PA_1")])))
+        rooms.letIn(sam.guest, visit: "PA_1")
+        let here = CallState(room: .connected, guests: [CallGuest(id: sam.guest, name: "Sam", visit: "PA_1")])
+        page().onMessage?(.state(here))
+        try await soon { asked.paths.count == 2 }
+        // Theirs, picked up.
+        page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: sam.guest, name: "Sam", quality: "poor", visit: "PA_1")])))
+        page().onMessage?(.state(here))
+        XCTAssertEqual(call.guests.map(\.id), [sam.guest])
+        // Yours: the list is empty for a moment.
+        page().onMessage?(.state(.init(room: .reconnecting)))
+        page().onMessage?(.state(.init(room: .connected)))
+        page().onMessage?(.state(here))
+        XCTAssertEqual(call.guests.map(\.id), [sam.guest])
+        // Your page starts over, and is told again who is in.
+        page().onMessage?(.ready(version: ToApp.version))
+        page().onMessage?(.state(.init(room: .connecting)))
+        page().onMessage?(.state(here))
+        XCTAssertEqual(call.guests.map(\.id), [sam.guest])
+        XCTAssertEqual(call.letIn, [sam.guest: "PA_1"])
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(asked.paths, ["UpdateParticipant", "UpdateParticipant"], "Held back at the door, and let in once")
+        rooms.leave()
+        call.leave()
+        await call.settled()
     }
 
     // MARK: Emails
@@ -331,7 +398,7 @@ import XCTest
         try await soon { !asked.paths.isEmpty }
         XCTAssertEqual(asked.paths, ["UpdateParticipant"], "Held back. Nobody comes in by themselves")
         XCTAssertTrue(call.letIn.isEmpty)
-        rooms.letIn(sam.guest)
+        rooms.letIn(sam.guest, visit: call.state.waiting.first { $0.id == sam.guest }?.visit ?? "none")
         try await soon { asked.paths.count == 2 }
         XCTAssertEqual(asked.paths, ["UpdateParticipant", "UpdateParticipant"])
         XCTAssertNotNil(rooms.now?.room.invites.first?.joined)
@@ -339,9 +406,12 @@ import XCTest
         // In, then the connection drops and they are at the door again.
         page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam")])))
         XCTAssertTrue(rooms.letting.isEmpty)
-        page().onMessage?(.state(.init(room: .connected, waiting: [knock(sam)])))
+        page().onMessage?(.state(.init(room: .connected, waiting: [knock(sam, visit: "PA_2")])))
         try await soon { asked.paths.count == 3 }
-        XCTAssertEqual(asked.paths, ["UpdateParticipant", "UpdateParticipant", "UpdateParticipant"], "Back in by themselves")
+        XCTAssertEqual(asked.paths, ["UpdateParticipant", "UpdateParticipant", "UpdateParticipant"], "Held back again")
+        XCTAssertTrue(call.letIn.isEmpty, "Nobody comes back by themselves")
+        XCTAssertTrue(rooms.letting.isEmpty)
+        XCTAssertEqual(rooms.waiting.map(\.id), [sam.guest])
         call.leave()
         rooms.leave()
     }
@@ -426,34 +496,35 @@ import XCTest
         page().onMessage?(.ready(version: ToApp.version))
         let wrong = knock(lee, email: "else@example.com", visit: "PA_1")
         for _ in 0..<3 { page().onMessage?(.state(.init(room: .connected, waiting: [knock(sam, visit: "PA_2"), wrong]))) }
-        rooms.letIn(sam.guest)
-        for quality in ["good", "poor", "poor", "good"] { page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam", quality: quality)]))) }
+        rooms.letIn(sam.guest, visit: call.state.waiting.first { $0.id == sam.guest }?.visit ?? "none")
+        for quality in ["good", "poor", "poor", "good"] { page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam", quality: quality, visit: "PA_2")]))) }
         rooms.rolls("REC_1"); rooms.rolls("REC_1"); rooms.paused(); rooms.paused(); rooms.rolls("REC_1"); rooms.stopped(thrown: false); rooms.stopped(thrown: false)
-        // Their connection drops, and they are back by themselves.
+        // Their connection drops, and they ask again.
         page().onMessage?(.state(.init(room: .connected, waiting: [knock(sam, visit: "PA_3")])))
-        page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam")])))
+        rooms.letIn(sam.guest, visit: "PA_3")
+        page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam", visit: "PA_3")])))
         // Yours drops: nobody left.
         page().onMessage?(.state(.init(room: .reconnecting)))
-        page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam")])))
+        page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam", visit: "PA_3")])))
         call.onArrived(id, sam.guest, "REC_1", false)
         call.onArrived(id, sam.guest, "REC_1", false)
         call.onArrived(id, sam.guest, "REC_1", true)
         rooms.leave()
         call.leave()
-        XCTAssertEqual(kinds(rooms, id), ["entered", "screen_on", "screen_off", "asked", "turned_away", "let_in", "joined", "weak", "record", "pause", "resume", "stop", "left", "reconnected", "reconnected", "missing", "arrived", "exited", "left"])
+        XCTAssertEqual(kinds(rooms, id), ["entered", "screen_on", "screen_off", "asked", "turned_away", "let_in", "joined", "weak", "record", "pause", "resume", "stop", "left", "asked", "let_in", "reconnected", "reconnected", "missing", "arrived", "exited", "left"])
         let folder = Package.url("Dana", in: library.root), saved = try XCTUnwrap(CallRoom.read(in: folder))
         XCTAssertEqual(saved.events, rooms.find(id)?.room.events, "Read back as it was")
         let text = try String(contentsOf: folder.appendingPathComponent(CallRoom.fileName), encoding: .utf8)
         for secret in ["hush", GuestEmail.proof("sam@example.com", guest: sam.guest), "calls.example.com"] { XCTAssertFalse(text.contains(secret)) }
         let lines = SessionLog.days(saved) { $0 == "REC_1" ? "Our talk" : $0 }.flatMap(\.lines)
-        XCTAssertEqual(lines.count, 19)
+        XCTAssertEqual(lines.count, 21)
         XCTAssertEqual(lines[4].text, "Sam was turned away: not the email you invited")
         XCTAssertEqual(lines[8].text, "Recording started: Our talk")
         XCTAssertEqual(lines.filter(\.care).count, 2)
         // It only grows.
         rooms.enter(id)
         rooms.close(id)
-        XCTAssertEqual(Array(kinds(rooms, id).prefix(19)), saved.events?.map(\.kind))
+        XCTAssertEqual(Array(kinds(rooms, id).prefix(21)), saved.events?.map(\.kind))
         XCTAssertEqual(kinds(rooms, id).suffix(3), ["entered", "closed", "exited"])
     }
 

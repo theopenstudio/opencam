@@ -41,7 +41,17 @@ async function openHost(browser: Browser, room: string, options: { ack?: boolean
   }, options.ack ?? true);
   await page.goto(`${BASE}/host/`);
   await page.waitForFunction(() => (window as any).__toApp.some((m: Message) => m.type === 'ready'));
-  await toPage(page, { type: 'let', guests: options.lets ?? ['guest-1', 'guest-2', 'guest-sam', 'guest-lee'] });
+  // OpenCam's part: a click on Let in for each visit of these guests.
+  await page.evaluate((names) => {
+    let last = '';
+    setInterval(() => {
+      const state = (window as any).__toApp.filter((m: any) => m.type === 'state').at(-1);
+      const guests = [...(state?.guests ?? []), ...(state?.waiting ?? [])].filter((g: any) => names.includes(g.identity)).map((g: any) => ({ guest: g.identity, visit: g.visit }));
+      if (JSON.stringify(guests) === last) return;
+      last = JSON.stringify(guests);
+      (window as any).opencam.receive({ type: 'let', guests });
+    }, 50);
+  }, options.lets ?? ['guest-1', 'guest-2', 'guest-sam', 'guest-lee']);
   await toPage(page, {
     type: 'connect',
     url: SERVER,
@@ -683,6 +693,73 @@ test('somebody with a pass who was not let in gets nothing of the host, and Open
   expect(await sam.page.evaluate(() => document.querySelector<HTMLVideoElement>('#host-video')!.videoWidth)).toBe(0);
   expect((await messages(host.page, 'full')).filter((m) => m.guest === 'guest-sam')).toEqual([]);
   await Promise.all([host, lee, sam].map((p) => p.context.close()));
+});
+
+/** OpenCam's list, by hand: `openHost` with `lets: []` clicks for nobody. */
+const letIn = (host: Page, guests: { guest: string; visit: string }[]) => toPage(host, { type: 'let', guests });
+const inCall = async (host: Page, identity: string): Promise<string | undefined> => (await lastState(host))?.guests?.find((g: any) => g.identity === identity)?.visit;
+const seesHost = (page: Page) => page.evaluate(() => document.querySelector<HTMLVideoElement>('#host-video')!.videoWidth > 0);
+
+test('the same guest in a second tab is another visit, and gets nothing before a new click', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room, { lets: [] });
+  const lee = await openGuest(browser, room, 'guest-lee');
+  await expect.poll(() => inCall(host.page, 'guest-lee')).toBeTruthy();
+  const leeVisit = (await inCall(host.page, 'guest-lee'))!;
+  const first = await openGuest(browser, room, 'guest-sam');
+  await expect.poll(() => inCall(host.page, 'guest-sam')).toBeTruthy();
+  const before = (await inCall(host.page, 'guest-sam'))!;
+  await letIn(host.page, [{ guest: 'guest-lee', visit: leeVisit }, { guest: 'guest-sam', visit: before }]);
+  await expect.poll(() => seesHost(first.page)).toBe(true);
+  await expect.poll(() => seesHost(lee.page)).toBe(true);
+
+  const second = await openGuest(browser, room, 'guest-sam');
+  await expect.poll(async () => { const now = await inCall(host.page, 'guest-sam'); return !!now && now !== before; }).toBe(true);
+  const after = (await inCall(host.page, 'guest-sam'))!;
+  await toPage(host.page, { type: 'record', take: 'REC_9', part: 0 });
+  // The list still has the last visit on it.
+  await new Promise((resolve) => setTimeout(resolve, 6000));
+  expect(await second.page.evaluate(() => { const v = document.querySelector<HTMLVideoElement>('#host-video')!; return v.srcObject && (v.srcObject as MediaStream).getVideoTracks().some((t) => !t.muted && t.readyState === 'live') ? v.videoWidth : 0; })).toBe(0);
+  const pieces = await messages(host.page, 'full');
+  expect(pieces.filter((m) => m.guest === 'guest-sam')).toEqual([]);
+  expect(pieces.filter((m) => m.guest === 'guest-lee').length).toBeGreaterThan(0);
+  expect(await inCall(host.page, 'guest-lee')).toBe(leeVisit);
+
+  await letIn(host.page, [{ guest: 'guest-lee', visit: leeVisit }, { guest: 'guest-sam', visit: after }]);
+  await expect.poll(() => seesHost(second.page)).toBe(true);
+  await Promise.all([host, lee, first, second].map((p) => p.context.close()));
+});
+
+test('a guest who has to ask again goes on recording, and the rest comes after they are let in', async ({ browser }) => {
+  const room = roomName(), take = 'REC_20261224_130000';
+  const host = await openHost(browser, room, { lets: [] });
+  const sam = await openInvited(browser, room, 'guest-sam', 'sam@example.com');
+  await ask(sam.page, 'sam@example.com');
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  const before = (await waiting(host.page))[0].visit;
+  await letIn(host.page, [{ guest: 'guest-sam', visit: before }]);
+  await admit(room, 'guest-sam');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.canRecord).toBe(true);
+  await toPage(host.page, { type: 'record', take, part: 0 });
+  await expect.poll(async () => (await messages(host.page, 'full')).length, { timeout: 20_000 }).toBeGreaterThan(1);
+
+  // What OpenCam has the call server do with a visit nobody let in.
+  await serverAsks('RemoveParticipant', room, { identity: 'guest-sam' });
+  await expect.poll(async () => (await waiting(host.page))[0]?.visit ?? before).not.toBe(before);
+  await expect(sam.page.locator('#call')).toBeVisible();
+  const had = (await messages(host.page, 'full')).length;
+  await new Promise((resolve) => setTimeout(resolve, 5000));
+  expect((await messages(host.page, 'full')).length).toBe(had);
+  const after = (await waiting(host.page))[0].visit;
+  await letIn(host.page, [{ guest: 'guest-sam', visit: after }]);
+  await admit(room, 'guest-sam');
+  await expect.poll(async () => (await messages(host.page, 'full')).length, { timeout: 60_000 }).toBeGreaterThan(had + 2);
+  await toPage(host.page, { type: 'stop', take, part: 0 });
+  await expect.poll(async () => (await messages(host.page, 'full')).some((m) => m.final), { timeout: 60_000 }).toBe(true);
+  const pieces = await messages(host.page, 'full');
+  expect(new Set(pieces.map((m) => m.segment)).size).toBe(1); // One file, from before to after.
+  await expect.poll(async () => complete(joinPieces(await messages(host.page, 'full'), 'again.mp4').seqs), { timeout: 60_000 }).toBe(true);
+  await Promise.all([host, sam].map((p) => p.context.close()));
 });
 
 test('somebody who was let in is recorded like any guest', async ({ browser }) => {

@@ -37,8 +37,6 @@ final class RoomsModel: ObservableObject {
     /// Pressed Let in, and not inside yet: the guest, and which visit of theirs.
     @Published private(set) var letting: [String: String] = [:]
 
-    /// Let in during this visit: they come back by themselves after a dropped connection.
-    private var admitted: Set<String> = []
     /// The visits you said no to, and who you took out.
     private var denied: [String: String] = [:], out: Set<String> = []
     /// For the session log: who is in the call, who has been in it since you came, whose connection is weak, and who is known to have asked.
@@ -201,7 +199,6 @@ final class RoomsModel: ObservableObject {
     /// Their link stops working. If they are here, they go.
     func end(_ guest: String, in id: String) {
         attempt { try change(id) { r in if let i = r.invites.firstIndex(where: { $0.guest == guest }) { r.invites[i].ended = Date() } } }
-        admitted.remove(guest)
         if let room = find(id)?.room, let one = (id == here ? call.state.waiting : others[id]?.waiting ?? []).first(where: { $0.id == guest }) { turnedAway(one, room) }
         if id == here {
             if call.guests.contains(where: { $0.id == guest }) { call.remove(guest) } else { call.drop(guest) }
@@ -225,7 +222,7 @@ final class RoomsModel: ObservableObject {
     }
 
     private func visit() {
-        (admitted, denied, out, letting, faces) = ([], [:], [], [:], [:])
+        (denied, out, letting, faces) = ([:], [], [:], [:])
         (seen, take, rolling, screenOn) = ([], nil, false, false)
     }
 
@@ -276,8 +273,6 @@ final class RoomsModel: ObservableObject {
             if !room.knows(one.id, proof: one.proof) {
                 turnedAway(one, room)
                 call.drop(one.id)
-            } else if admitted.contains(one.id) {
-                if letting[one.id] == nil { letIn(one.id) }
             } else if !out.contains(one.id) { hasAsked(one, in: room.id) }
         }
         denied = denied.filter { one in all.contains { $0.id == one.key && $0.visit == one.value } }
@@ -285,11 +280,15 @@ final class RoomsModel: ObservableObject {
         objectWillChange.send()
     }
 
-    func letIn(_ guest: String) {
-        guard let id = here, let room = now?.room, let one = call.state.waiting.first(where: { $0.id == guest }), room.knows(guest, proof: one.proof) else { return }
-        if admitted.insert(guest).inserted { note(.letIn, who: guest, name: one.name) }
-        letting[guest] = one.visit
-        call.admit(guest)
+    /// They were in the room since you came, and are at the door again.
+    func isBack(_ guest: String) -> Bool { seen.contains(guest) }
+
+    /// Lets in the one who is asking now. `visit`: which time they came. A click that comes late never lets in a newer one, who has to be asked about again.
+    func letIn(_ guest: String, visit: String) {
+        guard let id = here, let room = now?.room, let one = call.state.waiting.first(where: { $0.id == guest && $0.visit == visit }), room.knows(guest, proof: one.proof) else { return }
+        if letting[guest] != visit { note(.letIn, who: guest, name: one.name) }
+        letting[guest] = visit
+        call.admit(guest, visit: visit)
         attempt {
             try change(id) { r in
                 guard let i = r.invites.firstIndex(where: { $0.guest == guest }) else { return }
@@ -307,7 +306,6 @@ final class RoomsModel: ObservableObject {
     /// Not now. Their link still works, so they can ask again.
     func deny(_ guest: String) {
         let one = call.state.waiting.first { $0.id == guest }
-        admitted.remove(guest)
         denied[guest] = one?.visit
         note(.turnedAway, who: guest, name: one?.name, why: .you)
         call.drop(guest)
@@ -386,7 +384,6 @@ final class RoomsModel: ObservableObject {
     }
 
     private func takenOut(_ guest: String) {
-        admitted.remove(guest)
         out.insert(guest)
         guard inside.remove(guest) != nil else { return }
         weak.remove(guest)

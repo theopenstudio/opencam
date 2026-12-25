@@ -33,9 +33,16 @@ final class CallModel: ObservableObject {
     private var sizes: [String: CGSize] = [:]
     /// Guests who were taken out of this call. Their link still opens, so they stay out by name.
     @Published private(set) var removed: Set<String> = []
-    /// Everybody you let in, in this call. Nobody else is ever in `state.guests`: a page can keep the pass it had once, and come back with it
-    /// past the door. Whoever was taken out stays in here, as what they recorded still comes.
-    private(set) var letIn: Set<String> = []
+    /// Everybody you let in, and which visit of theirs: a click is for that one time they came, never for whoever comes later under the same name.
+    /// The call server's name for a visit stays the same through a short drop, and is a new one for a reload, another tab or device, or a longer drop.
+    /// Nobody else is ever in `state.guests`: a page can keep the pass it had once, and come back with it past the door.
+    /// Whoever was taken out stays in here while they are there, as what they recorded still comes.
+    private(set) var letIn: [String: String] = [:]
+    /// Everybody who was let in at some time in this call. The copy this Mac makes of a guest can end a moment after they left.
+    private var wereIn: Set<String> = []
+    /// Pieces of each guest that are in memory until they are on the disk, and the most of them.
+    private var saving: [String: (pieces: Int, bytes: Int64)] = [:]
+    var savingMost: (pieces: Int, bytes: Int64) = (64, 512_000_000)
     /// In the call without you having let them in, and told to go.
     private var strangers: Set<String> = []
     /// The visits the call server was asked to hold back.
@@ -205,7 +212,7 @@ final class CallModel: ObservableObject {
         counted = []
         removed = []
         dropping = []
-        (letIn, strangers, heldBack, saidFull, removedAt, droppedAt) = ([], [], [], [], [:], [:])
+        (letIn, wereIn, strangers, heldBack, saidFull, removedAt, droppedAt) = ([:], [], [], [], [], [:], [:])
         joined = false
         chat.clear()
         (meters, volumes) = ([:], [:])
@@ -239,10 +246,11 @@ final class CallModel: ObservableObject {
     // MARK: The door
 
     /// Gives somebody who waits the call.
-    func admit(_ guest: String) {
+    func admit(_ guest: String, visit: String = "") {
         // The page first, so it knows them when they come.
-        letIn.insert(guest)
-        page?.send(.letIn(letIn.sorted()))
+        letIn[guest] = visit
+        wereIn.insert(guest)
+        page?.send(.letIn(letIn))
         tell(guest) { CallServer.admit(guest: guest, room: $0, server: $1.server, key: $1.key, secret: $2) }
     }
 
@@ -253,7 +261,7 @@ final class CallModel: ObservableObject {
     }
 
     /// They have to be let in again.
-    func forget(_ guest: String) { if letIn.remove(guest) != nil { page?.send(.letIn(letIn.sorted())) } }
+    func forget(_ guest: String) { if letIn.removeValue(forKey: guest) != nil { page?.send(.letIn(letIn)) } }
 
     private func letGo(_ guest: String) { tell(guest) { CallServer.remove(guest: guest, room: $0, server: $1.server, key: $1.key, secret: $2) } }
 
@@ -271,27 +279,26 @@ final class CallModel: ObservableObject {
     /// Only who you let in is in the call, whatever pass somebody has. The call server renews a pass for as long as the link it began with works,
     /// so one from last week can still be good. Whoever comes with one is cut off at once and let go, and their page brings them to the door.
     private func atTheDoor(_ all: CallState) -> CallState {
+        // Here again as another visit: the last one is over, and so is what you said about it.
+        for (id, visit) in all.guests.map({ ($0.id, $0.visit) }) + all.waiting.map({ ($0.id, $0.visit) }) where letIn[id] != nil && letIn[id] != visit { forget(id) }
         var new = all, here: Set<String> = []
-        new.guests = all.guests.filter { letIn.contains($0.id) }
+        new.guests = all.guests.filter { letIn[$0.id] != nil }
         func first(_ what: String, _ id: String, _ visit: String) -> Bool {
             let mark = "\(what)/\(id)/\(visit)"
             here.insert(mark)
             return heldBack.insert(mark).inserted
         }
-        strangers = Set(all.guests.map(\.id)).subtracting(letIn)
+        strangers = Set(all.guests.map(\.id)).subtracting(letIn.keys)
         for one in all.guests where strangers.contains(one.id) && first("in", one.id, one.visit) {
             quiet(one.id)
             letGo(one.id)
         }
         // Somebody who only says that they wait may have such a pass too.
-        for one in all.waiting where (!letIn.contains(one.id) || removed.contains(one.id)) && first("waits", one.id, one.visit) {
+        for one in all.waiting where (letIn[one.id] == nil || removed.contains(one.id)) && first("waits", one.id, one.visit) {
             tell(one.id) { CallServer.wait(guest: one.id, room: $0, server: $1.server, key: $1.key, secret: $2) }
         }
-        // Whoever was taken out and came back goes again.
-        for one in new.guests where removed.contains(one.id) {
-            if first("out", one.id, one.visit) { quiet(one.id) }
-            dropSoon(one.id)
-        }
+        // Whoever was taken out and is still there.
+        for one in new.guests where removed.contains(one.id) { dropSoon(one.id) }
         heldBack.formIntersection(here)
         if strangers.isEmpty {
             insisting?.cancel()
@@ -362,7 +369,6 @@ final class CallModel: ObservableObject {
         removedAt[guest] = ProcessInfo.processInfo.systemUptime
         // The server does it, so it holds whatever their page does.
         quiet(guest)
-        if let one = state.guests.first(where: { $0.id == guest }) { heldBack.insert("out/\(guest)/\(one.visit)") }
         if shown == guest {
             shown = guests.first?.id
             onShown(shown)
@@ -644,32 +650,32 @@ final class CallModel: ObservableObject {
             onLayout()
             doneSending()
         case let .clock(guest, offset, _):
-            guard letIn.contains(guest) else { return }
+            guard letIn[guest] != nil else { return }
             guestClocks[guest] = offset
         case let .guestRecording(s):
-            guard letIn.contains(s.guest) else { return }
+            guard letIn[s.guest] != nil else { return }
             started(s)
         case .guestStopped:
             break
         case let .piece(p):
-            guard letIn.contains(p.guest) else { return }
+            guard letIn[p.guest] != nil || (p.kind == .backup && wereIn.contains(p.guest)) else { return }
             keep(p)
         case let .upload(guest, _, bytes, _):
-            guard letIn.contains(guest) else { return }
+            guard letIn[guest] != nil else { return }
             let was = left[guest]
             left[guest] = bytes > 0 ? bytes : nil
             if was != nil, bytes == 0 { checkArrived(of: guest) }
             doneSending()
         case let .chat(guest, text, only):
-            guard letIn.contains(guest), !removed.contains(guest) else { return }
+            guard letIn[guest] != nil, !removed.contains(guest) else { return }
             chat.got(text, from: guest, name: name(of: guest), only: only)
         case let .levels(all):
-            for (guest, level) in all where letIn.contains(guest) {
+            for (guest, level) in all where letIn[guest] != nil {
                 let db = level > 0 ? Float(20 * log10(level)) : -100
                 meter(of: guest).update(peak: db, rms: db)
             }
         case let .react(guest, emoji):
-            guard letIn.contains(guest), !removed.contains(guest), Reaction.all.contains(emoji) else { return }
+            guard letIn[guest] != nil, !removed.contains(guest), Reaction.all.contains(emoji) else { return }
             page?.send(.react(emoji: emoji, but: guest))
             onReact(emoji, name(of: guest))
         case let .knock(guest, picture):
@@ -690,7 +696,7 @@ final class CallModel: ObservableObject {
         joined = true
         if muted { page.send(.mute(mic: true, camera: nil)) }
         told = (d.camera, d.mic)
-        page.send(.letIn(letIn.sorted()))
+        page.send(.letIn(letIn))
         page.send(.connect(server: place.server, token: token, camera: d.camera, mic: d.mic, fit: .cover, name: d.name))
         if let shared { page.send(.screen(shared)) }
         for guest in removed { page.send(.remove(guest: guest)) }
@@ -766,9 +772,14 @@ final class CallModel: ObservableObject {
             t.guests.insert(p.guest)
             takes[p.take] = t
         }
+        // Many come at a time only when somebody means to, or the disk is stuck. It isn't answered, so it comes again.
+        let size = Int64(p.data.count), waits = saving[p.guest] ?? (0, 0)
+        guard waits.pieces < savingMost.pieces, waits.bytes + size <= savingMost.bytes else { return }
+        saving[p.guest] = (waits.pieces + 1, waits.bytes + size)
         let movie = t.movie, store = storage(for: movie), id = GuestStore.SegmentID(kind: p.kind, take: p.take, guest: p.guest, part: p.part, segment: p.segment)
         let started = p.kind == .full && p.seq == 0 ? guestClocks[p.guest].map { p.at + $0 } : nil
         Task { [weak self] in
+            defer { if let now = self?.saving[p.guest] { self?.saving[p.guest] = now.pieces > 1 ? (now.pieces - 1, now.bytes - size) : nil } }
             do {
                 let saved = try await store.save(p)
                 guard let self else { return }

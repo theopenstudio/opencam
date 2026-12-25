@@ -741,10 +741,13 @@ function makeRoom(): Room {
     else if (roomClosed(metadata)) page.closed = true;
   });
   room.on(RoomEvent.ParticipantConnected, (p) => {
-    if (p.identity === HOST_IDENTITY && !page.waiting) void hostArrived();
+    if (p.identity !== HOST_IDENTITY) return;
+    if (!page.waiting) void hostArrived();
+    else waitForHost(false);
   });
   room.on(RoomEvent.ParticipantDisconnected, (p) => {
-    if (p.identity === HOST_IDENTITY && !page.waiting) hostAway(true);
+    // Also for somebody who was in the call and waits to come back: a host who is gone for good ends it.
+    if (p.identity === HOST_IDENTITY && (!page.waiting || page.inside)) hostAway(true);
   });
   room.on(RoomEvent.TrackSubscribed, onTrack);
   room.on(RoomEvent.TrackUnsubscribed, (track) => {
@@ -822,6 +825,7 @@ async function hostArrived(): Promise<void> {
     mime: page.mime,
     pending: { chunks: page.progress.chunks, bytes: page.progress.bytes },
   };
+  const before = page.recording;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const answer = await room.localParticipant.performRpc({
@@ -830,12 +834,20 @@ async function hostArrived(): Promise<void> {
         payload: JSON.stringify(hello),
       });
       const reply = JSON.parse(answer) as HelloReply;
+      // Not let in this time: the call server ends this in a moment, and the page goes to the door. The recording goes on.
+      if (reply.waits) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        if (page.room !== room) return;
+        continue;
+      }
       $('chat-toggle').hidden = reply.chat !== true;
       $('react-toggle').hidden = reply.react !== true;
       if (reply.removed) await takenOut();
       else if (reply.ended) await callEnded(true);
       else if (page.gone) hostIsBack();
       else if (reply.recording && !page.left) await startRecording(reply.recording);
+      // It was stopped while they were away.
+      else if (before && page.recording === before) await stopRecording(null, 'The part ended while this page was away.');
       return;
     } catch {
       if (!room.remoteParticipants.has(HOST_IDENTITY) || page.room !== room) return;
@@ -904,10 +916,10 @@ async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<vo
     return;
   }
   // The host left while they waited: the room is there again as soon as they are.
-  if (page.waiting && reason === DisconnectReason.ROOM_DELETED && !roomClosed(room.metadata)) return rejoin();
+  if (page.waiting && !page.inside && reason === DisconnectReason.ROOM_DELETED && !roomClosed(room.metadata)) return rejoin();
   if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
-    // The host's word comes first when they take somebody out. Without it, OpenCam was opened again in the middle of the call
-    // and doesn't know who it let in: back to the door, and the recording goes on here.
+    // The host's word comes first when they take somebody out. Without it, this is a new visit that nobody let in yet, after a
+    // dropped connection or because OpenCam was opened again: back to the door, and the recording goes on here.
     if (!page.removed && page.invite?.check) return rejoin();
     await takenOut();
     return;
@@ -932,8 +944,11 @@ async function rejoin(): Promise<void> {
       await room.connect(page.invite!.url, page.invite!.token);
       banner(null);
       await arrive(room);
-      if (page.waiting) showWaiting();
-      else if (!room.remoteParticipants.has(HOST_IDENTITY)) hostAway(true);
+      if (page.waiting) {
+        if (room.remoteParticipants.has(HOST_IDENTITY)) waitForHost(false);
+        else if (page.inside) hostAway(true);
+        showWaiting();
+      } else if (!room.remoteParticipants.has(HOST_IDENTITY)) hostAway(true);
       return;
     } catch {
       page.room = null;

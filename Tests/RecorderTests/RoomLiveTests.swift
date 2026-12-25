@@ -81,7 +81,7 @@ import XCTest
         try await soon("They are at the door") { rooms.waiting.map(\.id) == [sam.guest] }
         try await soon("You see their camera") { rooms.faces[sam.guest] != nil }
         XCTAssertTrue(call.guests.isEmpty, "Not in before you say so")
-        rooms.letIn(sam.guest)
+        rooms.letIn(sam.guest, visit: rooms.waiting[0].visit)
         try await soon("They are in") { call.guests.map(\.id) == [sam.guest] }
         XCTAssertTrue(rooms.waiting.isEmpty)
         said = try await guest.say("inside")
