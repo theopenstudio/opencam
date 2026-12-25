@@ -5,6 +5,8 @@
 // device until the host has them, so a reload or a dropped call loses nothing.
 
 import {
+  ConnectionError,
+  ConnectionErrorReason,
   ConnectionState,
   DisconnectReason,
   Room,
@@ -46,15 +48,19 @@ import {
   PROOF,
   roomClosed,
   type HostNote,
+  codeForAll,
+  DOOR_IDENTITY,
   type Invite,
   type InviteProblem,
   type RecordOrder,
   type StopOrder,
 } from '../core/protocol.ts';
+import { FACE, KEEP, keepIdentity, passIdentity, readDoorAnswer, readDoorReply } from '../core/door.ts';
 import { cleanEmail, emailCheck, emailProof } from '../core/email.ts';
 import { pickMime, videoBitrate } from '../core/recorder.ts';
 import { openStore, type Store, type Stored } from '../core/store.ts';
 import { Uploader, type Progress } from '../core/uploader.ts';
+import { smallFace } from './face.ts';
 import { awake, isPhone, wholeScreen, wirePhone } from './phone.ts';
 import { GuestRecorder } from './recorder.ts';
 
@@ -112,6 +118,10 @@ const page = {
   invite: null as Invite | null,
   host: 'The host',
   room: null as Room | null,
+  /** The one link of a room: they wait here, in a room of its own, and `room` is empty meanwhile. */
+  door: null as Room | null,
+  /** The link stopped working while they waited. */
+  shut: false,
   roomName: '',
   identity: '',
   store: null as Store | null,
@@ -193,7 +203,7 @@ Object.defineProperty(window, '__guest', {
 
 // ---------------------------------------------------------------- Start
 
-const problems: Record<InviteProblem, [string, string]> = {
+const problems: Record<InviteProblem | 'busy', [string, string]> = {
   missing: ['This link is not complete', 'Part of the link is missing. Ask for it again, and open all of it.'],
   version: ['This link is newer than this page', 'Reload the page. If you still see this, ask for a new link.'],
   server: ['This link does not look right', 'Ask for a new link.'],
@@ -201,12 +211,14 @@ const problems: Record<InviteProblem, [string, string]> = {
   expired: ['This link has expired', 'Ask for a new one.'],
   setup: ["This call link isn't set up yet", 'Let the host know: the site still needs its call settings.'],
   offline: ["Couldn't open this link", 'Check your connection, then try again.'],
+  busy: ["Couldn't open this link", 'A lot of people are opening it. Wait a minute, then try again.'],
 };
 
 /** A long link carries everything after `#`. A short one, `/j/<code>`, is checked by the site, which answers the same. */
-async function readInvite(): Promise<Invite | { problem: InviteProblem }> {
+async function readInvite(): Promise<Invite | { problem: InviteProblem | 'busy' }> {
   const code = shortCode(location.pathname);
   if (!code) return parseInvite(location.hash);
+  if (codeForAll(code)) return askSite(code);
   let reply: { url?: unknown; token?: unknown; host?: unknown; check?: unknown; problem?: unknown };
   try {
     const response = await fetch(`/api/join?c=${encodeURIComponent(code)}`, { cache: 'no-store', credentials: 'omit' });
@@ -220,17 +232,67 @@ async function readInvite(): Promise<Invite | { problem: InviteProblem }> {
   return { problem: reply?.problem === 'expired' ? 'expired' : reply?.problem === 'setup' ? 'setup' : 'token' };
 }
 
+/** The one link of a room. The site answers with a pass for the door, and with what gives this browser the same name there again. */
+async function askSite(code: string): Promise<(Invite & { room: string }) | { problem: InviteProblem | 'busy' }> {
+  let reply: { problem?: unknown };
+  const stop = new AbortController(), late = setTimeout(() => stop.abort(), 15_000);
+  try {
+    // Never in the address: only in what is sent.
+    const response = await fetch('/api/join', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ c: code, keep: page.invite?.room ? kept(page.invite.room) : keptFor(code) }),
+      cache: 'no-store',
+      credentials: 'omit',
+      signal: stop.signal,
+    });
+    reply = await response.json();
+  } catch {
+    return { problem: 'offline' };
+  } finally {
+    clearTimeout(late);
+  }
+  const good = readDoorReply(reply);
+  if (good) {
+    keep(good.invite.room, good.keep);
+    return good.invite;
+  }
+  const why = reply?.problem;
+  return { problem: why === 'expired' || why === 'setup' || why === 'busy' ? why : 'token' };
+}
+
+/** What gives this browser the same name at the door again. It says nothing about the person, and lets nobody in. */
+const keeps = new Map<string, string>();
+function keep(room: string, value: string): void {
+  keeps.set(room, value);
+  remember(`oc.keep|${room}`, value);
+}
+function kept(room: string): string | undefined {
+  const value = keeps.get(room) ?? remember(`oc.keep|${room}`);
+  return value && keepIdentity(value) ? value : undefined;
+}
+/** The room is in the code, after its first byte. */
+function keptFor(code: string): string | undefined {
+  try {
+    const bytes = atob(code.slice(0, 12).replace(/-/g, '+').replace(/_/g, '/'));
+    return kept('oc-' + [...bytes.slice(1, 9)].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join(''));
+  } catch {
+    return undefined;
+  }
+}
+
 async function start(): Promise<void> {
   const invite = await readInvite();
   if ('problem' in invite) {
     const [title, text] = problems[invite.problem];
-    tell(title, text, invite.problem === 'offline' ? { label: 'Try again', run: () => location.reload() } : undefined);
+    tell(title, text, invite.problem === 'offline' || invite.problem === 'busy' ? { label: 'Try again', run: () => location.reload() } : undefined);
     return;
   }
   page.invite = invite;
   page.host = invite.host || 'The host';
   const claims = readToken(invite.token)!;
-  page.roomName = claims.room;
+  // Pieces wait under the call's room, whichever door they come through.
+  page.roomName = invite.room ?? claims.room;
   page.identity = claims.identity;
 
   if (!isBrowserSupported() || !navigator.mediaDevices?.getUserMedia) {
@@ -255,6 +317,10 @@ async function start(): Promise<void> {
     $<HTMLInputElement>('email').value = remember('oc.email') ?? '';
     $('join').textContent = 'Ask to join';
   }
+  if (invite.room) {
+    $<HTMLInputElement>('name').placeholder = 'You can leave this empty';
+    $('join').textContent = 'Ask to join';
+  }
   $<HTMLInputElement>('headphones').checked = remember('oc.headphones') === '1';
   lobbyNote();
 
@@ -273,7 +339,9 @@ async function start(): Promise<void> {
     setTimeout(() => void (page.due && !page.recording && !over() && startRecording(page.due)), 500);
   });
   // Really going, so the host sees it at once.
-  window.addEventListener('pagehide', () => void page.room?.disconnect().catch(() => undefined));
+  window.addEventListener('pagehide', () => {
+    for (const room of [page.room, page.door]) void room?.disconnect().catch(() => undefined);
+  });
   // The Back button can bring this page back as it was, with a call and a camera that are gone.
   window.addEventListener('pageshow', (event) => event.persisted && location.reload());
 
@@ -284,7 +352,7 @@ async function start(): Promise<void> {
 function lobbyNote(): void {
   const { bytes } = page.progress;
   $('lobby-note').textContent = bytes > 0
-    ? `${size(bytes)} of your recording from before is still on this device. It is sent when you join.`
+    ? `${size(bytes)} of your recording from before is still on this device. It is sent ${page.invite?.room ? `once ${page.invite.host || 'the host'} lets you in` : 'when you join'}.`
     : isPhone() ? 'Nothing to install. Keep this page open and your phone unlocked until the call is over. Turn it sideways to see a shared screen big.'
       : 'Nothing to install. Keep this page open until the call is over.';
 }
@@ -675,6 +743,7 @@ async function emailFits(invite: Invite): Promise<boolean> {
 
 async function join(): Promise<void> {
   const invite = page.invite!;
+  if (invite.room) return askToJoin();
   if (!await emailFits(invite)) return;
   $('lobby-problem').hidden = true;
   $<HTMLButtonElement>('join').disabled = true;
@@ -736,6 +805,14 @@ function here(room: Room): void {
 function putBack(room: Room): void {
   const now = room.localParticipant.permissions;
   if (page.room !== room || !page.inside || page.waiting || over() || !now || now.canSubscribe || now.canPublishData) return;
+  // With the one link the door is a room of its own.
+  if (page.invite?.room) {
+    page.room = null;
+    page.uploader?.hostHere(false);
+    waitForHost(false);
+    void room.disconnect(false).catch(() => undefined);
+    return void toDoor();
+  }
   page.waiting = page.wasPutBack = true;
   page.uploader?.hostHere(false);
   room.localParticipant.setTrackSubscriptionPermissions(false, [{ participantIdentity: HOST_IDENTITY, allowAll: true }]);
@@ -765,10 +842,12 @@ function showWaiting(): void {
     return;
   }
   $('lobby-title').textContent = `Waiting for ${page.invite?.host || 'the host'} to let you in`;
-  $('lobby-lead').textContent = `You can't see or hear the room yet. Only ${page.invite?.host || 'the host'} can see you. Keep this page open.`;
+  $('lobby-lead').textContent = page.invite?.room
+    ? `You can't see or hear the room yet, and they can't see or hear you. Only ${page.invite.host || 'the host'} sees a small picture of you and your name. Keep this page open.`
+    : `You can't see or hear the room yet. Only ${page.invite?.host || 'the host'} can see you. Keep this page open.`;
   $('who').hidden = true;
   $('waiting').hidden = false;
-  startMeter();
+  if (!page.meter) startMeter();
 }
 
 function connectProblem(error: unknown): string {
@@ -843,6 +922,7 @@ function makeRoom(): Room {
   });
   room.on(RoomEvent.ParticipantPermissionsChanged, (_before, p) => {
     if (p !== room.localParticipant) return;
+    if (page.invite?.room) return putBack(room);
     if (room.localParticipant.permissions?.canSubscribe) void letIn(room);
     else putBack(room);
   });
@@ -936,7 +1016,9 @@ function showHost(): void {
   const seen = !!camera?.track && !camera.isMuted;
   $('host-placeholder').hidden = seen;
   $('host-initial').textContent = host ? name.slice(0, 1).toUpperCase() : '';
-  $('host-wait').textContent = !host
+  $('host-wait').textContent = !host && page.waiting && page.invite?.room
+    ? `You see ${page.invite.host || 'the host'} again once they let you in.`
+    : !host
     ? `Waiting for ${page.invite?.host || 'the host'} to join.`
     : camera?.isMuted ? `${name}'s camera is off.` : name;
 }
@@ -945,17 +1027,20 @@ function showHost(): void {
 async function hostArrived(sure = false): Promise<void> {
   waitForHost(false);
   showHost();
-  page.uploader?.hostHere(true);
+  // With the one link they are in the call a moment before the host's page knows that they were let in. It takes nothing until
+  // then, and what it doesn't take comes again only much later. So nothing goes out before it has answered.
+  const answers = !!page.invite?.room;
+  if (!answers) page.uploader?.hostHere(true);
   const room = page.room;
   if (!room) return;
   const hello: Hello = {
     version: VERSION,
-    name: guestName(),
+    name: page.invite?.room ? room.localParticipant.name || 'Guest' : guestName(),
     canRecord: !!page.mime,
     mime: page.mime,
     pending: { chunks: page.progress.chunks, bytes: page.progress.bytes },
   };
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < (answers ? 30 : 5); attempt++) {
     const due = page.due;
     try {
       const answer = await room.localParticipant.performRpc({
@@ -970,6 +1055,7 @@ async function hostArrived(sure = false): Promise<void> {
         if (page.room !== room) return;
         continue;
       }
+      if (answers && page.room === room) page.uploader?.hostHere(true);
       $('chat-toggle').hidden = reply.chat !== true;
       $('react-toggle').hidden = reply.react !== true;
       if (reply.removed) await takenOut();
@@ -1044,12 +1130,7 @@ async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<vo
   page.room = null;
   // LiveKit leaves by itself when the browser puts the page to sleep, as a phone may. It takes the camera and mic too: `comeBack`.
   if (reason === DisconnectReason.CLIENT_INITIATED) return over() ? undefined : rejoin();
-  if (reason === DisconnectReason.DUPLICATE_IDENTITY) {
-    page.elsewhere = true;
-    await hangUp();
-    tell('This call is open somewhere else', 'This link was opened in another tab or on another device. Use that one.');
-    return;
-  }
+  if (reason === DisconnectReason.DUPLICATE_IDENTITY) return openElsewhere();
   if (page.waiting && !page.wasPutBack && reason === DisconnectReason.PARTICIPANT_REMOVED) {
     page.removed = true;
     await hangUp();
@@ -1061,12 +1142,12 @@ async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<vo
   if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
     // The host's word comes first when they take somebody out. Without it, this is a new visit that nobody let in yet, after a
     // dropped connection or because OpenCam was opened again: back to the door, and the recording goes on here.
-    if (!page.removed && page.invite?.check) return rejoin();
+    if (!page.removed && doored()) return rejoin();
     await takenOut();
     return;
   }
   if (reason === DisconnectReason.ROOM_DELETED) {
-    await callEnded(!page.closed && !!page.invite?.check);
+    await callEnded(!page.closed && doored());
     return;
   }
   if (over()) return void updateSending();
@@ -1075,7 +1156,19 @@ async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<vo
   await rejoin();
 }
 
+/** Whoever opens this link has to be let in. */
+function doored(): boolean {
+  return !!(page.invite?.check || page.invite?.room);
+}
+
+async function openElsewhere(): Promise<void> {
+  page.elsewhere = true;
+  await hangUp();
+  tell('This call is open somewhere else', 'This link was opened in another tab or on another device. Use that one.');
+}
+
 async function rejoin(): Promise<void> {
+  if (page.invite?.room) return toDoor(1000);
   for (let attempt = 0; !over(); attempt++) {
     await new Promise((resolve) => setTimeout(resolve, Math.min(15_000, 2000 * (attempt + 1))));
     if (over() || page.room) return;
@@ -1095,6 +1188,249 @@ async function rejoin(): Promise<void> {
       page.room = null;
     }
   }
+}
+
+// ---------------------------------------------------------------- At the door, with the one link of a room
+//
+// The door is a LiveKit room of its own. The page sends no media there, sees nobody and is seen by nobody: it only puts a
+// small picture and a name where OpenCam looks (core/door.ts). OpenCam answers with a pass for the call, and that is Let in.
+// Whoever drops out of the call comes back here, and the recording goes on meanwhile.
+
+/** A new number each time the page goes to the door, or stops: whatever is still on its way for an older one is dropped. */
+let turn = 0;
+let faceTimer: ReturnType<typeof setInterval> | null = null;
+/** The pass this page is at the door with. */
+let doorToken = '';
+
+const FACE_EVERY = 10_000;
+const FULL = 'A lot of people are waiting. Trying again.';
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Typed, or empty. OpenCam finds a name for whoever has none. */
+function typedName(): string {
+  const name = $<HTMLInputElement>('name').value.trim().slice(0, 40).trim();
+  remember('oc.name', name);
+  return name;
+}
+
+async function askToJoin(): Promise<void> {
+  $('lobby-problem').hidden = true;
+  $<HTMLButtonElement>('join').disabled = true;
+  $('join').textContent = 'Asking';
+  page.left = false;
+  // Kept from here on, also when they reload before they are at the door.
+  typedName();
+  await toDoor();
+  if (page.joined) void keepAwake();
+}
+
+/** What the person at the door reads: under the title before the call, and in the call's own bar when they were in it. */
+function doorWord(text = ''): void {
+  $('wait-text').textContent = text || 'Asked to join';
+  if (!page.inside || over()) return;
+  if (text) banner(`${text}${page.due ? ' You are still being recorded.' : ''}`, undefined, true);
+  else showWaiting();
+}
+
+/** Goes to the door and stays until OpenCam answers. `own`: the pass OpenCam gave them for it. */
+async function toDoor(after = 0, own = ''): Promise<void> {
+  const mine = ++turn, stale = () => mine !== turn || over();
+  page.waiting = true;
+  if (page.inside) {
+    showHost();
+    showScreen();
+    if (!coming) void keepOn();
+  }
+  if (after) await pause(after);
+  for (let attempt = 0; !stale(); attempt++) {
+    let word = '';
+    const given = own, pass = given || await freshPass();
+    own = '';
+    if (stale()) return;
+    if (typeof pass === 'string') {
+      const door = makeDoor();
+      try {
+        await door.connect(page.invite!.url, pass);
+        if (door.state !== ConnectionState.Connected) throw new Error('Gone again.');
+        if (stale()) return void door.disconnect(false).catch(() => undefined);
+        return atDoor(door, pass);
+      } catch (error) {
+        log('door', error);
+        void door.disconnect(false).catch(() => undefined);
+        if (stale()) return;
+        const why = refused(error);
+        // A new pass that isn't taken: asking again gives the same.
+        if (why === 'pass' && !given) return page.joined ? shut("This link doesn't work any more", `Ask ${page.invite?.host || 'the host'} for a new one.`) : cantAsk(error);
+        if (why === 'full') word = FULL;
+      }
+    } else if (pass.problem === 'busy') word = FULL;
+    else if (pass.problem !== 'offline') {
+      const [title, text] = problems[pass.problem];
+      return shut(title, text);
+    }
+    if (word) {
+      // They have asked, and wait like the others.
+      if (!page.inside) showWaiting();
+      doorWord(word);
+    } else if (!page.joined && !attempt) return cantAsk('');
+    else doorWord('No connection. Trying again.');
+    await pause(Math.min(30_000, 3000 * 1.6 ** attempt) * (0.8 + Math.random() * 0.4));
+  }
+}
+
+/** The first try didn't reach anything: the button is theirs again. */
+function cantAsk(error: unknown): void {
+  page.waiting = false;
+  $('join').textContent = 'Ask to join';
+  $<HTMLButtonElement>('join').disabled = false;
+  problem(connectProblem(error), false);
+  if (!page.meter) startMeter();
+}
+
+/** A pass lasts an hour, so each time there is a new one. A long link has its own, as good as the link. */
+async function freshPass(): Promise<string | { problem: InviteProblem | 'busy' }> {
+  const code = shortCode(location.pathname);
+  if (!code) return page.invite!.token;
+  const answer = await askSite(code);
+  if ('problem' in answer) return answer;
+  // Another room under the same link can't be.
+  if (answer.room !== page.invite!.room) return { problem: 'token' };
+  page.invite!.url = answer.url;
+  return answer.token;
+}
+
+/** Why the door didn't open. A full one answers that the pass is good, and then doesn't take them. */
+function refused(error: unknown): 'full' | 'pass' | 'away' {
+  const reason = error instanceof ConnectionError ? error.reason : undefined;
+  return reason === ConnectionErrorReason.WebSocket ? 'full' : reason === ConnectionErrorReason.NotAllowed ? 'pass' : 'away';
+}
+
+function makeDoor(): Room {
+  const door = new Room({ disconnectOnPageLeave: false });
+  door.on(RoomEvent.ParticipantMetadataChanged, (_before, p) => p === door.localParticipant && answered(door));
+  door.on(RoomEvent.Reconnecting, () => page.door === door && doorWord('Connection lost. Trying again.'));
+  door.on(RoomEvent.Reconnected, () => {
+    if (page.door !== door) return;
+    // LiveKit may have joined anew, and then nobody there knows them.
+    void sayWho(door);
+    doorWord();
+    answered(door);
+  });
+  door.on(RoomEvent.Disconnected, (reason) => void offDoor(door, reason));
+  return door;
+}
+
+function atDoor(door: Room, pass: string): void {
+  page.door = door;
+  doorToken = pass;
+  page.identity = passIdentity(pass);
+  page.joined = true;
+  if (!page.inside) showWaiting();
+  doorWord();
+  void sayWho(door);
+  if (faceTimer) clearInterval(faceTimer);
+  faceTimer = setInterval(() => void showFace(), FACE_EVERY);
+  answered(door);
+}
+
+async function sayWho(door: Room): Promise<void> {
+  const name = typedName(), back = page.identity === DOOR_IDENTITY ? kept(page.roomName) : undefined;
+  // Each by itself: one that is refused doesn't take the other with it.
+  if (name) void door.localParticipant.setName(name).catch(() => undefined);
+  if (back) void door.localParticipant.setAttributes({ [KEEP]: back }).catch(() => undefined);
+  await showFace();
+}
+
+/** The picture the host sees of them. None with the camera off, also when there was one before. */
+async function showFace(): Promise<void> {
+  const door = page.door;
+  if (door?.state !== ConnectionState.Connected) return;
+  const face = page.camera && !page.off.camera ? smallFace($<HTMLVideoElement>(page.inside ? 'self-video' : 'preview')) : '';
+  if (!face && !door.localParticipant.attributes[FACE]) return;
+  await door.localParticipant.setAttributes({ [FACE]: face }).catch(() => undefined);
+}
+
+/** Away from the door by this page's own doing. */
+function leaveDoor(): Promise<void> {
+  const door = page.door;
+  page.door = null;
+  if (faceTimer) clearInterval(faceTimer);
+  faceTimer = null;
+  return door?.disconnect(false).catch(() => undefined) ?? Promise.resolve();
+}
+
+function answered(door: Room): void {
+  if (page.door !== door) return;
+  const answer = readDoorAnswer(door.localParticipant.metadata, door.localParticipant.sid, doorToken, page.roomName);
+  // Somebody who left may still be let in: what is left of their recording goes out then.
+  if (!answer || page.removed || page.elsewhere || page.ended || page.gone) return;
+  if ('door' in answer) keep(page.roomName, answer.keep);
+  const gone = leaveDoor();
+  if ('pass' in answer) void gone.then(() => comeIn(answer.pass));
+  else if (!over()) void gone.then(() => toDoor(0, answer.door));
+}
+
+/** The pass is good for two minutes and one visit. When it doesn't work, they ask again. */
+async function comeIn(pass: string): Promise<void> {
+  const mine = ++turn;
+  for (let attempt = 0; attempt < 3 && mine === turn; attempt++) {
+    if (attempt) await pause(1000);
+    if (mine !== turn) return;
+    const room = makeRoom();
+    page.room = room;
+    try {
+      await room.connect(page.invite!.url, pass);
+    } catch (error) {
+      log('come in', error);
+      if (page.room !== room) return;
+      page.room = null;
+      continue;
+    }
+    if (page.room !== room) return void room.disconnect(false).catch(() => undefined);
+    page.waiting = false;
+    void room.startAudio().catch(() => undefined);
+    await useSpeaker(room);
+    await publish(room);
+    if (page.room !== room) return;
+    if (roomClosed(room.metadata)) return void callEnded(false);
+    banner(null);
+    updateSending();
+    // They left while they waited: what is still here goes out now.
+    if (over()) return void (await hostArrived());
+    const back = page.inside;
+    here(room);
+    if (back && !room.remoteParticipants.has(HOST_IDENTITY)) hostAway(true);
+    return;
+  }
+  if (mine === turn && !over()) await toDoor();
+}
+
+async function offDoor(door: Room, reason?: DisconnectReason): Promise<void> {
+  if (page.door !== door) return;
+  void leaveDoor();
+  if (reason === DisconnectReason.DUPLICATE_IDENTITY) {
+    // Everybody with a long link has the same name until OpenCam gives them their own, so this may be somebody else.
+    if (page.identity === DOOR_IDENTITY) return over() ? updateSending() : toDoor(4000 + Math.random() * 8000);
+    return openElsewhere();
+  }
+  if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
+    page.removed = true;
+    await hangUp();
+    tell(`${page.host} didn't let you in`, '', { label: 'Ask again', run: () => location.reload() });
+    return;
+  }
+  if (reason === DisconnectReason.ROOM_DELETED) return shut("This link doesn't work any more", `Ask ${page.invite?.host || 'the host'} for a new one.`);
+  if (over()) return updateSending();
+  doorWord('Connection lost. Trying again.');
+  await toDoor(1000);
+}
+
+/** This link leads nowhere now. What was recorded stays in this browser. */
+async function shut(title: string, text: string): Promise<void> {
+  turn++;
+  page.ended = page.shut = true;
+  await hangUp();
+  tell(title, text);
 }
 
 // ---------------------------------------------------------------- Recording
@@ -1370,6 +1706,7 @@ function updateSending(): void {
   const line = $('message-send'), host = page.invite?.host || 'the host';
   line.hidden = false;
   if (chunks === 0) line.textContent = sent > 0 ? 'Your recording is sent. You can close this page.' : 'You can close this page.';
+  else if (page.shut) line.textContent = `${size(bytes)} of your recording isn't with ${host} yet. It is kept in this browser. Open ${host === 'the host' ? 'the' : `${host}'s`} new link in this same browser, and it is sent once ${host} lets you in.`;
   // Nothing goes out at the door.
   else if (page.waiting) line.textContent = `${size(bytes)} of your recording isn't with ${host} yet. It is kept in this browser, and is sent once ${host} lets you in again. Keep this page open, or open your link again later in this browser.`;
   else if (page.room && hostParticipant()) line.textContent = `Your recording is still being sent to ${host}: ${size(bytes)} left. Keep this page open until it is done.`;
@@ -1445,6 +1782,7 @@ function wireCall(): void {
         same.title = kind === 'mic' ? (off ? 'Turn your mic on' : 'Mute your mic') : off ? 'Turn your camera on' : 'Turn your camera off';
       }
       showOff();
+      if (kind === 'camera' && page.door) void showFace();
     };
   }
   $('settings-toggle').onclick = () => settings(!!$('settings').hidden);
@@ -1746,6 +2084,7 @@ async function hangUp(): Promise<void> {
   const room = page.room, tracks = [page.camera, page.mic].filter((t) => t !== null);
   for (const track of tracks) track.stop();
   page.camera = page.mic = null;
+  void showFace();
   await last;
   if (room) for (const track of tracks) await room.localParticipant.unpublishTrack(track, false).catch(() => undefined);
   for (const el of document.querySelectorAll('audio')) el.remove();
@@ -1767,7 +2106,7 @@ async function callEnded(open: boolean): Promise<void> {
   page.ended = true;
   await hangUp();
   page.uploader!.rate.unlimited = true;
-  const link = !!page.invite?.check;
+  const link = doored();
   if (link && open) tell(`${page.host} left the room`, 'Your link still works. You can wait for them here.', { label: 'Wait in the room', run: () => location.reload() });
   else if (link) tell('This room is closed', `Ask ${page.invite?.host || 'the host'} for a new link to talk again.`);
   else tell('The call has ended', '');
@@ -1778,6 +2117,8 @@ async function callEnded(open: boolean): Promise<void> {
 async function finish(): Promise<void> {
   log('finish');
   const room = page.room;
+  turn++;
+  void leaveDoor();
   page.room = null;
   page.uploader?.stop();
   await room?.disconnect(false).catch(() => undefined);

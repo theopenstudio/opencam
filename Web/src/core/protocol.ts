@@ -10,8 +10,8 @@
 
 /** Bump when a message changes in a way an older page can't read. */
 export const VERSION = 1;
-/** The newest link this page reads. 2: it is for one email, and whoever opens it waits until the host lets them in. */
-export const LINK_VERSION = 2;
+/** The newest link this page reads. 2: it is for one email, and whoever opens it waits until the host lets them in. 3: one link for everybody, and each of them waits at the door (door.ts). */
+export const LINK_VERSION = 3;
 
 /** Milliseconds since 1970, from the page's steady clock, with fractions. */
 export function now(): number {
@@ -29,6 +29,8 @@ export interface Invite {
   host: string;
   /** The check of the email the link is for (email.ts). Missing: whoever has the link comes straight in. */
   check?: string;
+  /** The one link of a room: the call's room. `token` only opens the door then, and the host lets each one in. */
+  room?: string;
 }
 
 /** `setup`: the site's call settings are missing. `offline`: the site couldn't be asked about a short link. */
@@ -39,7 +41,24 @@ export function shortCode(path: string): string | null {
   return /\/j\/([A-Za-z0-9_-]{20,200})\/?$/.exec(path)?.[1] ?? null;
 }
 
-/** Reads `#v=1&u=…&t=…&h=…`, or `v=2` with `&c=…`. */
+/** A call's room, as OpenCam names it. */
+export const ROOM = /^oc-[0-9a-f]{16}$/;
+
+/** Everybody with a long link is this at the door, until OpenCam gives them a name of their own. Never let in under this one. */
+export const DOOR_IDENTITY = 'guest-door';
+
+/** A door is `<call room>-<link id>`. true: `door` is one of this room's. */
+export function linkOf(door: string, room: string): boolean {
+  return door.length === room.length + 9 && door.startsWith(`${room}-`) && /^[A-Za-z0-9_-]{8}$/.test(door.slice(room.length + 1));
+}
+
+/** Whether a short link's code is the one link of a room, version 3. The site checks the rest. */
+export function codeForAll(code: string): boolean {
+  // Its first byte is 3: six bits of 0, then 11.
+  return /^A[w-z0-9_-]/.test(code);
+}
+
+/** Reads `#v=1&u=…&t=…&h=…`, `v=2` with `&c=…`, or `v=3` with `&r=…`. */
 export function parseInvite(fragment: string, at = Date.now()): Invite | { problem: InviteProblem } {
   const params = new URLSearchParams(fragment.replace(/^#/, ''));
   const url = params.get('u') ?? '', token = params.get('t') ?? '';
@@ -52,14 +71,19 @@ export function parseInvite(fragment: string, at = Date.now()): Invite | { probl
   if (claims.expires !== undefined && claims.expires < at) return { problem: 'expired' };
   const host = (params.get('h') ?? '').trim().slice(0, 40), check = params.get('c') ?? '';
   if (version < 2) return { url, token, host };
+  if (version === 3) {
+    const room = params.get('r') ?? '';
+    return ROOM.test(room) && linkOf(claims.room, room) && claims.identity === DOOR_IDENTITY ? { url, token, host, room } : { problem: 'token' };
+  }
   return /^[0-9a-f]{4}$/.test(check) ? { url, token, host, check } : { problem: 'token' };
 }
 
 /** What goes after `#` in a guest link. The app makes these; this is here for tests and for reading. */
 export function inviteFragment(invite: Invite): string {
-  const params = new URLSearchParams({ v: invite.check ? '2' : '1', u: invite.url, t: invite.token });
+  const params = new URLSearchParams({ v: invite.room ? '3' : invite.check ? '2' : '1', u: invite.url, t: invite.token });
   if (invite.host) params.set('h', invite.host);
   if (invite.check) params.set('c', invite.check);
+  if (invite.room) params.set('r', invite.room);
   return params.toString();
 }
 
@@ -102,7 +126,7 @@ export function readToken(token: string): TokenClaims | null {
   }
 }
 
-function base64UrlDecode(text: string): string {
+export function base64UrlDecode(text: string): string {
   const b64 = text.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((text.length + 3) % 4);
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   return new TextDecoder().decode(bytes);
@@ -325,6 +349,8 @@ export type FromApp =
   | { type: 'remove'; guest: string }
   /** The call is over: guests are told, the host's camera and mic stop, and what guests still have keeps coming. */
   | { type: 'end'; open?: boolean }
+  /** What somebody at the door sent as their picture, base64. The page makes a picture of its own from it, and answers `knock`. */
+  | { type: 'face'; guest: string; data: string }
   /** Leave the call now. */
   | { type: 'leave'; open?: boolean };
 
@@ -354,7 +380,7 @@ export interface Visit {
 /** OpenCam's list, checked. */
 export function readVisits(list: unknown): Map<string, string> {
   const all = Array.isArray(list) ? (list as Partial<Visit>[]) : [];
-  return new Map(all.filter((v) => guestAllowed(v?.guest) && typeof v.visit === 'string').map((v) => [v.guest!, v.visit!]));
+  return new Map(all.filter((v) => guestAllowed(v?.guest) && v.guest !== DOOR_IDENTITY && typeof v.visit === 'string').map((v) => [v.guest!, v.visit!]));
 }
 
 /**

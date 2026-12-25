@@ -51,6 +51,7 @@ import {
   type ScreenSource,
   type Visit,
 } from '../core/protocol.ts';
+import { readFace } from '../core/door.ts';
 import { HELLOS_MOST, Intake, LATER_MOST, NOTES_MOST, Rate, readUpTo } from '../core/limits.ts';
 import type { Piece } from '../core/recorder.ts';
 import { listen, toApp } from './bridge.ts';
@@ -194,6 +195,8 @@ listen(async (message: FromApp) => {
       return chat(message.to, message.but, message.name, message.text);
     case 'react':
       return react(message.emoji, message.but);
+    case 'face':
+      return face(message.guest, message.data);
     case 'let':
       return allow(message.guests);
     case 'remove':
@@ -397,7 +400,8 @@ function came(participant: RemoteParticipant): Guest | null {
     report();
     return null;
   }
-  page.strangers.delete(participant.identity);
+  // Here before OpenCam said which visit it let in: what they send was turned away until now.
+  if (page.strangers.delete(participant.identity)) for (const pub of participant.trackPublications.values()) (pub as RemoteTrackPublication).setSubscribed(true);
   const known = page.guests.get(participant.identity);
   noKnock(participant.identity);
   const guest = addGuest(participant);
@@ -429,6 +433,36 @@ function knock(participant: RemoteParticipant): void {
   page.knocks.set(participant.identity, { visit: participant.sid, participant, video, timer });
   for (const pub of participant.trackPublications.values()) {
     if (pub.track) onTrack(pub.track as RemoteTrack, pub as RemoteTrackPublication, participant);
+  }
+}
+
+/** Faces being opened. One at a time for each, and never many: what is dropped comes again in ten seconds. */
+const faces = new Set<string>();
+const FACES_MOST = 24;
+
+/** A picture from somebody at the door, whom this page never sees. It is opened here and drawn anew, so OpenCam gets one this page made. */
+async function face(guest: unknown, data: unknown): Promise<void> {
+  if (!guestAllowed(guest) || faces.has(guest) || faces.size >= FACES_MOST) return;
+  const bytes = readFace(data);
+  if (!bytes) return;
+  faces.add(guest);
+  try {
+    const picture = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+    try {
+      const { width, height } = picture, canvas = document.createElement('canvas');
+      if (!width || !height || width > 640 || height > 1280) return;
+      canvas.width = Math.min(320, width);
+      canvas.height = Math.max(1, Math.round((canvas.width * height) / width));
+      canvas.getContext('2d')!.drawImage(picture, 0, 0, canvas.width, canvas.height);
+      const made = canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
+      if (made) toApp({ type: 'knock', guest, picture: made });
+    } finally {
+      picture.close();
+    }
+  } catch {
+    // Not a picture. Whoever sent it gets no answer, and nothing here changes.
+  } finally {
+    faces.delete(guest);
   }
 }
 
