@@ -22,15 +22,13 @@ package struct Glide {
     /// A layout, from when, and how it is come to.
     package struct Step: Equatable {
         package var at: Double, scene: SceneLayout, kind: Kind
-        /// How big the pictures are, for one that stops here and has none any more while it leaves.
-        package var sizes: [CardSource: CGSize]
 
-        package init(at: Double, scene: SceneLayout, kind: Kind, sizes: [CardSource: CGSize] = [:]) { (self.at, self.scene, self.kind, self.sizes) = (at, scene, kind, sizes) }
+        package init(at: Double, scene: SceneLayout, kind: Kind) { (self.at, self.scene, self.kind) = (at, scene, kind) }
     }
 
     /// A layout on the way, and how far everything has come to it from the ones before: 0 to 1, slow at both ends.
     package struct Stop {
-        package var scene: SceneLayout, share: Double, sizes: [CardSource: CGSize]
+        package var scene: SceneLayout, share: Double
         /// The last moment it was the newest one, or now.
         package var seen: Double
     }
@@ -69,14 +67,14 @@ package struct Glide {
         guard low > 0 else { return [] }
         var first = low - 1
         while first > 0, steps[first].kind != .cut, steps[first].at > t - length { first -= 1 }
-        var out = [Stop(scene: steps[first].scene, share: 1, sizes: steps[first].sizes, seen: t)]
+        var out = [Stop(scene: steps[first].scene, share: 1, seen: t)]
         for s in steps[first..<low].dropFirst() {
             let k = min(max((t - s.at) / length, 0), 1)
             if s.kind == .same {
-                (out[out.count - 1].scene, out[out.count - 1].sizes) = (s.scene, s.sizes)
+                out[out.count - 1].scene = s.scene
             } else {
                 out[out.count - 1].seen = s.at - 0.001
-                out.append(Stop(scene: s.scene, share: k * k * (3 - 2 * k), sizes: s.sizes, seen: t))
+                out.append(Stop(scene: s.scene, share: k * k * (3 - 2 * k), seen: t))
             }
         }
         // The part of the screen there is now is the part to show, also in a layout from before.
@@ -89,6 +87,18 @@ package struct Glide {
         guard stops(steps, at: t).count > 1, let last = steps.last(where: { $0.at <= t + 0.0005 && $0.kind == .move }) else { return nil }
         let end = last.at + length + 0.001
         return steps.contains { $0.at > t + 0.0005 && $0.at <= end && $0.kind != .same } ? nil : end
+    }
+
+    /// One that leaves in a move: from when, and until when a still of it is needed. It ends sooner if it comes back.
+    package struct Left: Equatable { package var source: CardSource, at: Double, end: Double }
+
+    package static func left(_ steps: [Step]) -> [Left] {
+        steps.indices.dropFirst().filter { steps[$0].kind == .move }.flatMap { i in
+            steps[i - 1].scene.shownCards.filter { !steps[i].scene.shows($0) }.map { source in
+                let back = steps[i...].first { $0.scene.shows(source) }?.at ?? .infinity
+                return Left(source: source, at: steps[i].at, end: min(steps[i].at + length + 0.05, back))
+            }
+        }
     }
 
     // MARK: Where everything is

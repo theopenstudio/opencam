@@ -152,6 +152,59 @@ final class GlideEdgeTests: XCTestCase {
     }
 
 
+    /// What is hidden at 3 shows nothing from after that, and what comes at 3 nothing from before, in the editor and in the export. Also with a cut in the middle of the move.
+    func testNothingFromAfterItLeft() async throws {
+        let r = CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8), g = CardSource.guest("g")
+        let after: (Double) -> CGRect? = { $0 >= 3 ? r : nil }, before: (Double) -> CGRect? = { $0 < 3 ? r : nil }
+        let guest = dir.appendingPathComponent("g.mov")
+        try await film(guest, 6, 0.95, after)
+        let me = SceneLayout().arranged(.solo, has: [.me], main: .me, .wide), three = SceneLayout().arranged(.stage, has: [.me, .screen(0), g], .wide), two = SceneLayout().arranged(.side, has: [.me, .screen(0)], .wide)
+        let all: [(String, EditMedia, Timeline)] = [
+            ("screen", try await take("a", screen: after, [.init(at: 0, scene: lay(.side)), .init(at: 3, scene: me)]), Timeline()),
+            ("screen, whole", try await take("b", screen: after, [.init(at: 0, scene: lay(.round)), .init(at: 3, scene: SceneLayout())]), Timeline()),
+            ("me", try await take("c", camera: after, [.init(at: 0, scene: lay(.side)), .init(at: 3, scene: lay(.solo))]), Timeline()),
+            ("a screen that comes", try await take("d", screen: before, [.init(at: 0, scene: SceneLayout()), .init(at: 3, scene: lay(.side))]), Timeline()),
+            ("guest", try await take("e", [.init(at: 0, scene: three), .init(at: 3, scene: two)]), {
+                var t = Timeline(); t.guests = [Guest(id: "g", name: "g", pictures: ["e.mov": [.init(file: "g.mov", offset: 0, length: 6)]])]; return t
+            }()),
+        ]
+        let times = [2.9, 2.967, 3.0, 3.034, 3.067, 3.1, 3.2, 3.3, 3.367, 3.4]
+        for (name, m, t) in all {
+            for cut in [false, true] {
+                var t = t
+                if cut { t.cuts = [.init(start: 3.1, end: 3.6, why: "Cut")] }
+                XCTAssertTrue(m.glides(t, m.pieces(t)).contains { $0.kind == .move }, name)
+                let shown = try await pics(m, t, times).map(seen)
+                XCTAssertEqual(shown, times.map { _ in 0 }, "\(name), cut \(cut)")
+            }
+            let session = try ExportKind.mp4.session(m, t); await session.export()
+            XCTAssertEqual(session.status, .completed)
+            let url = try XCTUnwrap(session.outputURL), maker = AVAssetImageGenerator(asset: AVURLAsset(url: url)); defer { try? FileManager.default.removeItem(at: url) }
+            (maker.requestedTimeToleranceBefore, maker.requestedTimeToleranceAfter) = (.zero, .zero)
+            var out: [Int] = []
+            for x in times { out.append(seen(try await maker.image(at: CMTime(seconds: x + 0.01, preferredTimescale: 600)).image)) }
+            XCTAssertEqual(out, times.map { _ in 0 }, "\(name), export")
+        }
+        // It does fade, and isn't gone at once.
+        let p = try await pics(all[0].1, Timeline(), [2.967, 3.0, 3.1, 3.45])
+        XCTAssertLessThan(diff(p[0], p[1]), 1)
+        // Only the screen is this light.
+        let light = p.map { let b = bytes($0); return stride(from: 0, to: b.count, by: 4).filter { b[$0] > 190 }.count }
+        XCTAssertGreaterThan(light[2], 5000); XCTAssertEqual(light[3], 0)
+    }
+
+    /// The guest's recording ended before the layout without them: nothing changes at that moment.
+    func testGuestWhoHadStopped() async throws {
+        let guest = dir.appendingPathComponent("g.mov"), g = CardSource.guest("g"), three: [CardSource] = [.me, .screen(0), g]
+        try await film(guest, 2.5, 0.2) { _ in nil }
+        for way in [Arrangement.stage, .side] {
+            let m = try await take("s-\(way.rawValue)", [.init(at: 0, scene: SceneLayout().arranged(way, has: three, .wide)), .init(at: 3, scene: SceneLayout().arranged(way, has: Self.has, .wide))])
+            var t = Timeline(); t.guests = [Guest(id: "g", name: "g", pictures: ["s-\(way.rawValue).mov": [.init(file: "g.mov", offset: 0, length: 2.5)]])]
+            let p = try await pics(m, t, [2.9, 3.0, 3.03])
+            XCTAssertLessThan(diff(p[0], p[1]), 1, "\(way)"); XCTAssertLessThan(diff(p[1], p[2]), 4, "\(way)")
+        }
+    }
+
     /// At the start and the end of a move, against the still layouts.
     func testEnds() throws {
         let ctx = CIContext(options: [.cacheIntermediates: false])
@@ -163,7 +216,7 @@ final class GlideEdgeTests: XCTestCase {
             for i in stride(from: 0, to: all.count, by: 7) { for flipped in [false, true] {
                 let (an, a) = all[i], (bn, b) = all[(i * 5 + 11) % all.count]
                 if Glide.kinds([.init(at: 0, scene: a), .init(at: 3, scene: b)])[1] != .move { continue }
-                let steps: [Glide.Step] = [.init(at: 0, scene: a, kind: .cut, sizes: [.screen(0): screen.extent.size]), .init(at: 3, scene: b, kind: .move, sizes: [.screen(0): screen.extent.size])]
+                let steps: [Glide.Step] = [.init(at: 0, scene: a, kind: .cut), .init(at: 3, scene: b, kind: .move)]
                 for (t, still) in [(3.0, a), (3.3999, b)] {
                     // The crop of the old one is the new one's while both show the screen: not looked at here.
                     if a.crop != b.crop { continue }

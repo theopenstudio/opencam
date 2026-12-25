@@ -8,7 +8,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.101 (2026-12-24)
 
-- When the layout changes in a take, you, your guests and your screen glide from the old places to the new ones, in 0.4 seconds, slow at both ends (ARI-1081). Place, size, round corners and margins move together. What comes or goes fades, and what goes keeps playing while it does, as long as it was still being recorded. The editor and the export show the same.
+- When the layout changes in a take, you, your guests and your screen glide from the old places to the new ones, in 0.4 seconds, slow at both ends (ARI-1081). Place, size, round corners and margins move together. What comes or goes fades, and what goes is a still of its last picture, so nothing from after you hid it shows. The editor and the export show the same.
 - Layout Changes, in the same menus as Margins in the editor, is Cut or Smooth, for the whole take. It is one undo.
 - New recordings start on Smooth. Takes from before stay on Cut and look exactly as they did. While you record, the live picture still switches at once.
 - A place you cut away makes no move, and a box you dragged while recording plays as you dragged it. Masks stay on what they cover all the way.

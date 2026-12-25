@@ -12,8 +12,8 @@ extension SceneCompositor {
         /// The room at this moment, if a layout takes one.
         var room: GradedRoom?
         var tall: Bool { size.height > size.width }
-        /// How big the other cards' pictures are, also of one that has just stopped.
-        func sizes(_ stop: Glide.Stop) -> [CardSource: CGSize] { stop.sizes.merging(others.mapValues(\.extent.size)) { $1 } }
+        /// How big the other cards' pictures are.
+        var sizes: [CardSource: CGSize] { others.mapValues(\.extent.size) }
     }
 
     static func moving(_ stops: [Glide.Stop], _ plan: SceneInstruction, _ m: Moment) -> CIImage {
@@ -22,7 +22,7 @@ extension SceneCompositor {
         // Into a room, or out of it, is another picture altogether: one becomes the other.
         guard Set(inside).count == 1 else {
             return stops.reduce(CIImage?.none) { under, stop in
-                let (blurs, parts) = masks(stops, plan, m, onto: [space(stop.scene, size: m.size, camera: m.camera?.extent.size, screen: m.screen?.extent.size ?? stop.sizes[.screen(0)], others: m.sizes(stop), room: m.room?.look, flipped: plan.flipped)])
+                let (blurs, parts) = masks(stops, plan, m, onto: [space(stop.scene, size: m.size, camera: m.camera?.extent.size, screen: m.screen?.extent.size, others: m.sizes, room: m.room?.look, flipped: plan.flipped)])
                 let still = frame(stop.scene, size: m.size, camera: m.camera, screen: m.screen, cube: m.cube, blurs: blurs, parts: parts, at: 0, room: m.room, others: m.others, flipped: plan.flipped, chosen: plan.chosen)
                 return under.map { mix($0, still, stop.share) } ?? still
             } ?? CIImage.empty()
@@ -33,7 +33,7 @@ extension SceneCompositor {
 
     /// Everything where it is on the way. `pictures` without one that shows leaves its place empty.
     static func gliding(_ stops: [Glide.Stop], size: CGSize, _ pictures: [CardSource: CIImage], flipped: Bool, chosen: Bool) -> CIImage {
-        let whole = CGRect(origin: .zero, size: size), b = SceneLayout.backdrop, now = Glide.picture(stops) { stop in places(stop, stops, size, flipped: flipped) { pictures[$0]?.extent.size } }
+        let whole = CGRect(origin: .zero, size: size), b = SceneLayout.backdrop, now = Glide.picture(stops) { stop in stop.scene.places(in: size, mirrored: flipped ? [.me, .camera2] : []) { pictures[$0]?.extent.size } }
         let k = CGFloat(now.backdrop), ground = CIColor(red: b.0 * k, green: b.1 * k, blue: b.2 * k, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) ?? .black
         var drawn: [CardSource: CIImage] = [:]
         for (source, tile) in now.tiles where tile.seen > 0.001 {
@@ -57,11 +57,6 @@ extension SceneCompositor {
         k <= 0 ? a : k >= 1 ? b : a.applyingFilter("CIDissolveTransition", parameters: [kCIInputTargetImageKey: b, kCIInputTimeKey: k]).cropped(to: a.extent)
     }
 
-    /// Where everything is in one of the layouts. One that has just stopped has no picture any more: the others leave from where they were beside it.
-    private static func places(_ stop: Glide.Stop, _ stops: [Glide.Stop], _ size: CGSize, flipped: Bool, _ real: (CardSource) -> CGSize?) -> [SceneLayout.Place] {
-        return stop.scene.places(in: size, mirrored: flipped ? [.me, .camera2] : []) { real($0) ?? (stops.last?.scene.shows($0) == true ? nil : stop.sizes[$0]) }
-    }
-
     // MARK: Masks
 
     /// Where everything is on the way: one for each order there is from back to front.
@@ -70,8 +65,8 @@ extension SceneCompositor {
         let look = inRoom ? m.room?.look : nil, camera = m.camera?.extent.size
         // The same sums as the drawing: in a room, on the camera's own picture.
         let flipped = plan.flipped && look == nil, canvas = look == nil ? m.size : camera ?? m.size
-        let sizes: [CardSource: CGSize] = m.others.mapValues(\.extent.size).merging([.me: camera ?? m.size, .screen(0): m.screen?.extent.size].compactMapValues { $0 }) { $1 }
-        let now = Glide.picture(stops) { stop in places(stop, stops, canvas, flipped: flipped) { sizes[$0] } }
+        let sizes: [CardSource: CGSize] = m.sizes.merging([.me: camera ?? m.size, .screen(0): m.screen?.extent.size].compactMapValues { $0 }) { $1 }
+        let now = Glide.picture(stops) { stop in stop.scene.places(in: canvas, mirrored: flipped ? [.me, .camera2] : []) { sizes[$0] } }
         let kept = look.map { $0.tall ? RoomCanvas.tallCrop(camera: canvas, size: $0.keep) : CGRect(origin: .zero, size: canvas) }
         return now.orders.filter { $0.share > 0.001 }.map { one in
             var space = MaskSpace(size: kept?.size ?? canvas, places: now.places(one.order).map { p in
@@ -95,14 +90,12 @@ extension SceneCompositor {
                 let then = Timeline.recorded(stop.seen, plan.pieces)
                 guard b.covers(then) else { continue }
                 let before = plan.before[b.id], was = before.map { SceneInstruction.scene($0.edited, at: stop.seen) } ?? stop.scene
-                // The pictures of a layout from before still play, so one that moves goes on over them too.
+                // What shows in both layouts still plays, so one that moves goes on over it too.
                 for t in then != now && b.covers(now) ? [then, now] : [then] {
                     let box = b.box(at: t)
                     if done.contains(where: { $0.was == was && $0.box == box }) { continue }
                     done.append((was, box))
-                    // Its size when it showed, also if it stopped since.
-                    let screen = m.screen?.extent.size ?? stop.sizes[.screen(0)]
-                    let others = before?.sizes.last { $0.at <= stop.seen + 0.0005 }?.sizes ?? m.sizes(stop)
+                    let screen = m.screen?.extent.size, others = before?.sizes.last { $0.at <= stop.seen + 0.0005 }?.sizes ?? m.sizes
                     for here in spaces {
                         all += b.parts(at: t, was: was, all: before?.take ?? [], into: here) { space($0, size: m.size, camera: m.camera?.extent.size, screen: screen, others: others, room: m.room?.look, flipped: plan.flipped) }
                     }
@@ -138,17 +131,11 @@ extension EditMedia {
                     known[from.movie] = (all, Glide.kinds(all))
                 }
                 let (all, kinds) = known[from.movie]!, near = 0.002
-                let beside = cardSizes(t, file: from.movie.lastPathComponent, from: r.start, to: r.end)
-                func sizes(_ s: SceneLayout) -> [CardSource: CGSize] {
-                    var out = beside
-                    out[.screen(0)] = from.screens.indices.contains(s.source ?? 0) ? from.screens[s.source ?? 0]?.size : nil
-                    return out
-                }
                 let first = plan.scene(at: r.start + near), same = end?.file == from.movie, on = end.map { $0.file == from.movie && abs($0.at - r.start) < near } ?? false
                 // Only split there: a change right at the split still moves. Where something was cut away, only what was already on its way goes on. Another recording is there at once.
                 let kind: Glide.Kind = on ? all.firstIndex { abs($0.at - r.start) < near }.map { kinds[$0] } ?? .same : same && Glide.kinds([out.last?.scene, first].compactMap { $0 }.map { .init(at: 0, scene: $0) }).last == .same ? .same : .cut
-                out.append(.init(at: total, scene: first, kind: out.isEmpty ? .cut : kind, sizes: sizes(first)))
-                for (c, kind) in zip(all, kinds) where c.at > r.start + near && c.at < r.end { out.append(.init(at: total + c.at - r.start, scene: c.scene, kind: kind, sizes: sizes(c.scene))) }
+                out.append(.init(at: total, scene: first, kind: out.isEmpty ? .cut : kind))
+                for (c, kind) in zip(all, kinds) where c.at > r.start + near && c.at < r.end { out.append(.init(at: total + c.at - r.start, scene: c.scene, kind: kind)) }
             }
         }
         return out.contains { $0.kind == .move } ? out : []

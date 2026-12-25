@@ -69,12 +69,15 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     let chosen: Bool
     /// How each layout is come to, in a take with smooth moves. Empty: they cut.
     package let glides: [Glide.Step]
+    /// The last picture of each one that leaves in a move, on a track of its own.
+    let stills: [CardSource: CMPersistentTrackID]
 
     /// `scenes` in time order, in the edited video's time.
     init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
          blurs: [Blur] = [], before: [UUID: MasksBefore] = [:], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], room: RoomLook? = nil,
-         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil, layers: [LayerDraw] = [], cards: [CardTrack] = [], flipped: Bool = false, chosen: Bool = false, glides: [Glide.Step] = []) {
+         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil, layers: [LayerDraw] = [], cards: [CardTrack] = [], flipped: Bool = false, chosen: Bool = false, glides: [Glide.Step] = [], stills: [CardSource: CMPersistentTrackID] = [:]) {
         self.cards = cards
+        self.stills = stills
         self.glides = glides
         self.flipped = flipped
         self.chosen = chosen
@@ -92,7 +95,7 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
         self.screen = screen
         self.turns = turns
         self.scenes = scenes
-        requiredSourceTrackIDs = passthrough == nil ? ([camera, screen].compactMap { $0 } + cards.map(\.track) + Set(layers.compactMap { if case let .track(id, _) = $0.source { id } else { nil } }).sorted()).map { NSNumber(value: $0) } : nil
+        requiredSourceTrackIDs = passthrough == nil ? ([camera, screen].compactMap { $0 } + cards.map(\.track) + stills.values.sorted() + Set(layers.compactMap { if case let .track(id, _) = $0.source { id } else { nil } }).sorted()).map { NSNumber(value: $0) } : nil
     }
 
     /// The true shape of the camera's frame at `t` of the edited video, if the file stretched it.
@@ -137,19 +140,23 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             let size = request.renderContext.size
             let image = { (id: CMPersistentTrackID?) in id.flatMap { request.sourceFrame(byTrackID: $0) }.map { CIImage(cvPixelBuffer: $0) } }
             let now = request.compositionTime.seconds, scene = plan.scene(at: now)
-            var camera = image(plan.camera).map { Self.upright($0, plan.turn(at: now)) }
-            if let ratio = plan.shapeRatio(at: now), let c = camera { camera = Self.unstretched(c, to: ratio) }
+            let stops = Glide.stops(plan.glides, at: now)
+            /// When one that is on its way out left. nil: it shows now, or it isn't there at all.
+            func left(_ source: CardSource) -> Double? { scene.shows(source) ? nil : stops.dropLast().last { $0.scene.shows(source) }?.seen }
+            let went = left(.me), when = went ?? now
+            var camera = image(went == nil ? plan.camera : plan.stills[.me]).map { Self.upright($0, plan.turn(at: when)) }
+            if let ratio = plan.shapeRatio(at: when), let c = camera { camera = Self.unstretched(c, to: ratio) }
             let cube = plan.cube(at: now)
             // Background, and camera 2, are drawn as without a room, at the frame's size.
             let room = plan.room.flatMap { look in !scene.takesRoom(tall: size.height > size.width) || plan.secondCamera(at: now) ? nil : gradedRoom(look, cube) }
             var others: [CardSource: CIImage] = [:]
-            let stops = Glide.stops(plan.glides, at: now)
-            for card in plan.cards where scene.arrangement != nil && scene.shows(card.source) || stops.dropLast().contains(where: { $0.scene.arrangement != nil && $0.scene.shows(card.source) }) {
-                guard let frame = image(card.track) else { continue }
+            for card in plan.cards where scene.arrangement != nil && scene.shows(card.source) || left(card.source) != nil {
+                let went = left(card.source), now = went ?? now
+                guard let frame = image(went == nil ? card.track : plan.stills[card.source]) else { continue }
                 let up = Self.upright(frame, card.turns.last { $0.at <= now + 0.0005 }?.transform ?? card.turns.first?.transform ?? .identity)
                 others[card.source] = card.cubes.last { $0.at <= now + 0.0005 }?.cube.map { GradeTools.apply(cube: $0, to: up) } ?? up
             }
-            let screen = image(plan.screen), recorded = plan.blurs.isEmpty ? 0 : Timeline.recorded(now, plan.pieces)
+            let screen = image(left(.screen(0)) == nil ? plan.screen : plan.stills[.screen(0)]), recorded = plan.blurs.isEmpty ? 0 : Timeline.recorded(now, plan.pieces)
             var parts: [UUID: [MaskPart]] = [:]
             for b in plan.blurs where b.covers(recorded) {
                 guard let before = plan.before[b.id] else { continue }
