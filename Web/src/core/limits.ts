@@ -6,6 +6,8 @@ export const PIECES_MOST = 12;
 export const PIECES_BYTES_MOST = 256 * 1024 * 1024;
 /** Started, stopped and failed, together, in ten seconds. */
 export const NOTES_MOST = 40;
+/** Hellos in ten seconds. A page says one each time it connects, and asks again a few times without an answer. */
+export const HELLOS_MOST = 20;
 /** Chat kept for somebody whose page hasn't said hello yet. */
 export const LATER_MOST = 100;
 

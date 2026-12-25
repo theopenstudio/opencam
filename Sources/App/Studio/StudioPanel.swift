@@ -13,18 +13,24 @@ struct StudioPanel: View {
     @ObservedObject var prompter: PrompterModel
     @ObservedObject var call: CallModel
     @ObservedObject var chat: ChatModel
+    @ObservedObject var rooms: RoomsModel
     @AppStorage(StudioPanel.tabKey) private var picked = Tab.people
     @AppStorage(StudioPanel.hiddenKey) private var hidden = false
 
     init(model: AppModel, prompter: PrompterModel) {
-        (self.model, self.prompter, call, chat) = (model, prompter, model.call, model.call.chat)
+        (self.model, self.prompter, call, chat, rooms) = (model, prompter, model.call, model.call.chat, model.rooms)
     }
 
     /// Chat is there with a call, and stays for what was written.
     private var talks: Bool { call.isOn || !chat.lines.isEmpty }
     private var tab: Tab { picked == .chat && !talks ? .people : picked }
     private var tabs: [(tag: Tab, name: String, icon: String)] {
-        [(.people, "People", "person.2")] + (talks ? [(.chat, chat.unread > 0 ? "Chat \(chat.unread)" : "Chat", chat.unread > 0 ? "bubble.left.fill" : "bubble.left")] : []) + [(.script, "Script", "text.alignleft"), (.show, "Show", "star.square.on.square")]
+        [people(waiting: rooms.waiting.count)] + (talks ? [(.chat, chat.unread > 0 ? "Chat \(chat.unread)" : "Chat", chat.unread > 0 ? "bubble.left.fill" : "bubble.left")] : []) + [(.script, "Script", "text.alignleft"), (.show, "Show", "star.square.on.square")]
+    }
+
+    /// Says so when somebody is at the door, as their card can't be seen from another tab.
+    private func people(waiting: Int) -> (tag: Tab, name: String, icon: String) {
+        waiting > 0 && tab != .people ? (.people, "\(waiting) waiting", "hand.raised.fill") : (.people, "People", "person.2")
     }
 
     var body: some View {

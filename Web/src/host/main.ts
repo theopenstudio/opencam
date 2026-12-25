@@ -16,6 +16,7 @@ import {
   type RemoteParticipant,
   type RemoteTrack,
   type RemoteTrackPublication,
+  RpcError,
 } from 'livekit-client';
 import { ClockEstimate } from '../core/clock.ts';
 import { Quality } from '../core/quality.ts';
@@ -50,7 +51,7 @@ import {
   type ScreenSource,
   type Visit,
 } from '../core/protocol.ts';
-import { Intake, LATER_MOST, NOTES_MOST, Rate, readUpTo } from '../core/limits.ts';
+import { HELLOS_MOST, Intake, LATER_MOST, NOTES_MOST, Rate, readUpTo } from '../core/limits.ts';
 import type { Piece } from '../core/recorder.ts';
 import { listen, toApp } from './bridge.ts';
 import { CallCopy } from './callcopy.ts';
@@ -132,6 +133,8 @@ const page = {
   allowed: new Map<string, string>(),
   /** In the call without that, with a pass their page kept from another time. OpenCam has the call server let them go. */
   strangers: new Map<string, { participant: RemoteParticipant; visit: string }>(),
+  /** How often each of them says hello, whether they were let in or not. */
+  hellos: new Map<string, Rate>(),
   /** Guests who were taken out. Their link still opens, so they stay out by name. */
   removed: new Set<string>(),
   /** The camera and mic OpenCam asked for last, and the ones that go out. */
@@ -254,6 +257,9 @@ async function connect(url: string, token: string, camera: CameraSource, mic: Mi
 
 function wire(room: Room): void {
   room.registerRpcMethod(RPC.hello, async (data) => {
+    const hellos = page.hellos.get(data.callerIdentity) ?? new Rate(HELLOS_MOST, 10_000);
+    page.hellos.set(data.callerIdentity, hellos);
+    if (!hellos.ok(now())) throw new RpcError(1, 'Too often.');
     const participant = room.remoteParticipants.get(data.callerIdentity);
     if (!participant || !guestAllowed(participant.identity)) {
       return JSON.stringify({ version: VERSION, recording: null, ended: page.ended, chat: true, react: true } satisfies HelloReply);

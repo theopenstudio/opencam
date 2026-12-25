@@ -173,7 +173,7 @@ guests/<guest>/guest.json                            name, mime, size, the clock
 ```
 
 - Take only what `readChunkAttributes` would take: the host page already drops anything else, but the names become paths, so check again in Swift (`take` matches `^[A-Za-z0-9._-]{1,120}$` and is not `.` or `..`; `guest` matches `^guest-[A-Za-z0-9_-]{1,40}$`; numbers are plain digits).
-- What one guest can have the host page do at a time is in `src/core/limits.ts`: 12 pieces or 256 MB in memory, and 40 notes of their recorder in ten seconds. A piece has to say how big it is, up to 64 MB. Chat is 1,000 characters and 20 lines in ten seconds, reactions 15 in five. OpenCam holds 64 pieces or 512 MB of a guest until they are on the disk. A page sends six pieces at once.
+- What one guest can have the host page do at a time is in `src/core/limits.ts`: 12 pieces or 256 MB in memory, 40 notes of their recorder and 20 hellos in ten seconds. A piece has to say how big it is, up to 64 MB. Chat is 1,000 characters and 20 lines in ten seconds, reactions 15 in five. OpenCam holds 64 pieces or 512 MB of a guest until they are on the disk. A page sends six pieces at once.
 - Take pieces only from guests who were let in. A guest can put 100 GB in one take, and nothing is saved with less than 10 GB free.
 - Write the piece, then send `ack`. Not before: the guest deletes a piece once it is acked. A piece that wasn't written gets no answer, and comes again after a while.
 - A piece can come twice (after a reconnect). If that key is already on disk, don't write it again; just `ack` again.
