@@ -21,9 +21,10 @@ struct LobbyView: View {
                     KitLabel("Active")
                     CountPill(rooms.active.count)
                     Spacer(minLength: 0)
+                    Button { model.newRoom() } label: { ShortLabel(name: "New room", icon: "plus", words: true) }
+                        .buttonStyle(.pill).controlSize(.small).focusable(false).howTo("Rooms", "Makes a room. Up to five can be open.")
                 }
-                if rooms.form == .room { RoomForm(model: model, rooms: rooms) }
-                if rooms.active.isEmpty, rooms.form != .room {
+                if rooms.active.isEmpty {
                     Text("Make a room for each guest or show. It has one link to share, and keeps everything you record in it, until you close it.")
                         .font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 }
@@ -81,6 +82,10 @@ struct LobbyView: View {
                         .buttonStyle(.pillMain).howTo("Rooms", "Your camera and mic go live, and whoever waits can be let in.")
                     Button { model.copyLink(one.id) } label: { ShortLabel(name: "Copy link", icon: "link", words: true) }
                         .buttonStyle(.pill).howTo("Invite with a link", "Copies the room's link. Send it to anyone, and let them in when they come.")
+                    if rooms.fresh == one.id {
+                        Button { rename(one) } label: { ShortLabel(name: "Rename", icon: "pencil", words: true) }
+                            .buttonStyle(.pill).howTo("Rooms", "Give the room a name of your own. You can also do it later, behind the three dots.")
+                    }
                 }
                 .controlSize(.small).focusable(false)
             } else if on {
@@ -102,6 +107,8 @@ struct LobbyView: View {
         .accessibilityElement(children: .contain).accessibilityLabel(one.name)
     }
 
+    private func rename(_ one: RoomsModel.Listed) { name = one.name; renaming = one }
+
     /// What is in it, in one line.
     private func about(_ one: RoomsModel.Listed) -> String {
         let takes = model.library.shown(in: one.name).count
@@ -114,7 +121,7 @@ struct LobbyView: View {
         if one.room.state == .active {
             LinkItems(model: model, rooms: rooms, one: one)
             Divider()
-            Button("Rename Room...") { name = one.name; renaming = one }
+            Button("Rename Room...") { rename(one) }
         }
         Button("Open in Cutting Room") { model.openRoomTakes(one) }
         Button("Session Log...") { rooms.logOf = one.id }
@@ -159,39 +166,6 @@ struct LinkItems: View {
         let old = one.room.invites.filter { $0.works() }
         if !old.isEmpty {
             Menu("Personal Links") { ForEach(old) { i in Button("End \(i.label)'s Link") { rooms.end(i.guest, in: one.id) } } }
-        }
-    }
-}
-
-/// A new room only needs a name, and not even that.
-struct RoomForm: View {
-    @ObservedObject var model: AppModel
-    @ObservedObject var rooms: RoomsModel
-    @State private var room = ""
-    @FocusState private var typing: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField("Room name", text: $room).focused($typing).onSubmit(go).accessibilityLabel("Room name")
-            Flow(spacing: 6, line: 6) {
-                Button("Create room", action: go).buttonStyle(.pillMain)
-                Button("Cancel") { rooms.form = nil }
-            }
-            .buttonStyle(.pill).controlSize(.small).focusable(false)
-        }
-        .textFieldStyle(.kitBox)
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .plate(Kit.Corner.tile)
-        .howTo("Rooms")
-        .onAppear { typing = true }
-        .onExitCommand { rooms.form = nil }
-    }
-
-    private func go() {
-        model.attempt {
-            try rooms.create(room)
-            rooms.form = nil
         }
     }
 }
@@ -320,7 +294,7 @@ struct LobbyBar: View {
                 ControlButton(picked.name.count > 22 ? "Enter room" : "Enter \(picked.name)", "", "arrow.right.circle.fill", help: "Rooms", tip: "Enter room. Your camera and mic go live there.", tint: .green, filled: true) { model.enterRoom(picked.id) }
                     .frame(maxWidth: 320 * max(fit, 0.8))
             }
-            ControlButton("New room", "", "plus", help: "Rooms", tip: "Makes a room. Up to five can be open.", filled: picked == nil) { StudioPanel.show(.people, model); rooms.form = .room }
+            ControlButton("New room", "", "plus", help: "Rooms", tip: "Makes a room. Up to five can be open.", filled: picked == nil) { model.newRoom() }
                 .frame(maxWidth: 190 * max(fit, 0.8))
         }
         .frame(maxWidth: .infinity)

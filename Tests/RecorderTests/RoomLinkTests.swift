@@ -75,6 +75,29 @@ import XCTest
         return (rooms, call, server, { page! })
     }
 
+    /// New room makes one at once, with nothing to fill in. It can be renamed, and Rename leaves its card once it has a name or you go in.
+    func testANewRoomNeedsNoName() throws {
+        let (rooms, _, _, _) = try made(), one = try rooms.create()
+        XCTAssertEqual(rooms.find(one)?.name, "Room 1")
+        XCTAssertEqual(rooms.picked, one)
+        XCTAssertEqual(rooms.fresh, one)
+        rooms.copyLink(in: one)
+        XCTAssertEqual(copied.count, 1)
+        try rooms.rename(one, to: "Dana Levi")
+        XCTAssertEqual(rooms.find(one)?.name, "Dana Levi")
+        XCTAssertNil(rooms.fresh)
+        let two = try rooms.create()
+        XCTAssertEqual(rooms.fresh, two)
+        XCTAssertEqual(rooms.picked, two)
+        rooms.enter(two)
+        XCTAssertNil(rooms.fresh)
+        rooms.leave()
+        for _ in 3...CallRoom.most { try rooms.create() }
+        XCTAssertThrowsError(try rooms.create())
+        XCTAssertEqual(rooms.active.count, CallRoom.most)
+        XCTAssertEqual(problems, [])
+    }
+
     /// In a room with a link, in its call.
     private func inside(_ site: String = "https://guests.example.com") async throws -> (RoomsModel, CallModel, Server, () -> CallPage, String, String) {
         let (rooms, call, server, page) = try made(site: site), id = try rooms.create("Show")

@@ -23,7 +23,7 @@ Open **Settings**, then **Calls**. If it says guest calls are off, click **Turn 
 - **API secret**: paste it and click **Save**. It's kept in your Mac's keychain and never goes in a link.
 - **Guest page**: leave it empty. Your guests open OpenCam's own page.
 
-Now open the **Studio**. Click **New room** and name it. Click **Copy link** and send the link to your guests however you like: it is the same link for everybody. Click **Enter room**. Whoever opens the link checks their camera, types a name if they want to, and waits until you click **Let in**. Press Record when you're both in. Guests can also come after you've started recording, and they're recorded from when you let them in.
+Now open the **Studio**. Click **New room**. It is ready at once, and **Rename** gives it a name of your own. Click **Copy link** and send the link to your guests however you like: it is the same link for everybody. Click **Enter room**. Whoever opens the link checks their camera, types a name if they want to, and waits until you click **Let in**. Press Record when you're both in. Guests can also come after you've started recording, and they're recorded from when you let them in.
 
 ## During the call
 
