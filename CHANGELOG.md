@@ -4,6 +4,11 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## Unreleased
 
+- Guests on a phone: the guest page has a phone view (ARI-1099). Sideways, the shared screen fills the display, two fingers zoom into it, and the buttons leave by themselves. The people are small pictures to move to a corner or hide. Upright, the people are above the screen. It changes only what that guest sees.
+- A guest whose phone was locked, or who opened another app, is told so. Their camera and mic are opened again and their recording goes on in a new piece. Turning the phone while it records starts a new piece too, so no part of it lies on its side.
+- A guest's camera and mic stay off once they left, were taken out, or opened the link on another device, also when a phone was just opening them again. A phone that was away asks the host before it records again.
+- A camera or mic turned off before joining goes into the call already off. It used to be on for a moment.
+- A guest whose connection dropped while the host stopped no longer goes on recording. A phone whose recorder gives nothing says "Not recording", with a button to try again. A camera goes off the moment a guest leaves, and a full browser still sends what an earlier visit left in it.
 - Guest calls: somebody you take out sees and hears nobody from that moment, whatever their page does, and what they recorded still comes. They are let go when it is here, when nothing came for two minutes, or after 30 minutes. Before, a changed page could stay and go on seeing and hearing the other guests (ARI-1092).
 - Guest calls: a call that is ending closes when a guest has sent nothing for two minutes, also when their page says there is more. What is left stays with them.
 - Guest calls: the host's pass is never written to the log.

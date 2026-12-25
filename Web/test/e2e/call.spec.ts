@@ -1,130 +1,11 @@
-// A host page and a guest page in real Chrome, on a LiveKit server on this computer.
-// The host page's bridge to OpenCam is played by the test: it keeps every message and answers each
-// piece of the guest's recording at once, as OpenCam does once the piece is on its disk.
+// A host page and a guest page in real Chrome, on a LiveKit server on this computer. See pages.ts.
 
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join as joinPath } from 'node:path';
 import { makeCode } from '../../src/server/invite.ts';
 import { emailCheck, emailProof } from '../../src/core/email.ts';
 import { token } from '../token.ts';
-
-const SERVER = 'ws://127.0.0.1:7880';
-const BASE = 'http://127.0.0.1:4173';
-
-type Message = Record<string, any> & { type: string };
-
-let counter = 0;
-function roomName(): string {
-  return `oc-test-${Date.now().toString(16)}-${counter++}`;
-}
-
-async function openHost(browser: Browser, room: string, options: { ack?: boolean; lets?: string[] } = {}): Promise<{ page: Page; context: BrowserContext }> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await page.addInitScript((ack: boolean) => {
-    const w = window as any;
-    w.__toApp = [];
-    w.webkit = {
-      messageHandlers: {
-        opencam: {
-          postMessage(message: any) {
-            w.__toApp.push(message);
-            if (ack && message.type === 'full') setTimeout(() => w.opencam.receive({ type: 'ack', guest: message.guest, key: message.key }), 5);
-          },
-        },
-      },
-    };
-  }, options.ack ?? true);
-  await page.goto(`${BASE}/host/`);
-  await page.waitForFunction(() => (window as any).__toApp.some((m: Message) => m.type === 'ready'));
-  // OpenCam's part: a click on Let in for each visit of these guests.
-  await page.evaluate((names) => {
-    let last = '';
-    setInterval(() => {
-      const state = (window as any).__toApp.filter((m: any) => m.type === 'state').at(-1);
-      const guests = [...(state?.guests ?? []), ...(state?.waiting ?? [])].filter((g: any) => names.includes(g.identity)).map((g: any) => ({ guest: g.identity, visit: g.visit }));
-      if (JSON.stringify(guests) === last) return;
-      last = JSON.stringify(guests);
-      (window as any).opencam.receive({ type: 'let', guests });
-    }, 50);
-  }, options.lets ?? ['guest-1', 'guest-2', 'guest-sam', 'guest-lee']);
-  await toPage(page, {
-    type: 'connect',
-    url: SERVER,
-    token: token({ identity: 'host', room, name: 'Ariel' }),
-    camera: { kind: 'device', width: 1280, height: 720, fps: 30 },
-    mic: {},
-  });
-  await expect.poll(() => lastState(page).then((s) => s?.room)).toBe('connected');
-  return { page, context };
-}
-
-function guestLink(room: string, identity: string, options: { ttl?: number } = {}): string {
-  const params = new URLSearchParams({ v: '1', u: SERVER, t: token({ identity, room, canUpdateOwnMetadata: true, ttl: options.ttl }), h: 'Ariel' });
-  return `${BASE}/guest/#${params}`;
-}
-
-async function openGuest(browser: Browser, room: string, identity = 'guest-1'): Promise<{ page: Page; context: BrowserContext }> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await page.goto(guestLink(room, identity));
-  await join(page);
-  return { page, context };
-}
-
-async function join(page: Page): Promise<void> {
-  await expect(page.locator('#lobby')).toBeVisible();
-  await page.fill('#name', 'Sam');
-  await expect(page.locator('#join')).toBeEnabled();
-  await page.click('#join');
-  await expect(page.locator('#call')).toBeVisible();
-}
-
-function toPage(page: Page, message: Message): Promise<void> {
-  return page.evaluate((m) => (window as any).opencam.receive(m), message);
-}
-
-function messages(page: Page, type: string): Promise<Message[]> {
-  return page.evaluate((t) => (window as any).__toApp.filter((m: Message) => m.type === t), type);
-}
-
-async function lastState(page: Page): Promise<Message | undefined> {
-  const states = await messages(page, 'state');
-  return states[states.length - 1];
-}
-
-function guestState(page: Page): Promise<any> {
-  return page.evaluate(() => (window as any).__guest.state);
-}
-
-/** Joins the pieces of one segment, in order, into a file. */
-function joinPieces(pieces: Message[], name: string): { file: string; seqs: number[]; final: boolean } {
-  const sorted = [...pieces].sort((a, b) => a.seq - b.seq);
-  const seen = new Map<number, Message>();
-  for (const p of sorted) seen.set(p.seq, p);
-  const unique = [...seen.values()];
-  const dir = mkdtempSync(joinPath(tmpdir(), 'oc-call-'));
-  const file = joinPath(dir, name);
-  writeFileSync(file, Buffer.concat(unique.map((p) => Buffer.from(p.data, 'base64'))));
-  return { file, seqs: unique.map((p) => p.seq), final: unique.some((p) => p.final) };
-}
-
-function probe(file: string): { duration: number; video?: string; audio?: string; width?: number; height?: number } {
-  const out = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,codec_name,width,height', '-of', 'json', file], { encoding: 'utf8' });
-  const json = JSON.parse(out);
-  const video = json.streams.find((s: any) => s.codec_type === 'video');
-  const audio = json.streams.find((s: any) => s.codec_type === 'audio');
-  return { duration: Number(json.format.duration), video: video?.codec_name, audio: audio?.codec_name, width: video?.width, height: video?.height };
-}
-
-/** Every number from 0 to the last, once. */
-function complete(seqs: number[]): boolean {
-  return seqs.every((s, i) => s === i);
-}
+import { SERVER, BASE, roomName, openHost, guestLink, openGuest, join, toPage, messages, lastState, guestState, joinPieces, probe, complete, shareScreen } from './pages.ts';
 
 test('chat goes to everyone, or to one', async ({ browser }) => {
   const room = roomName();
@@ -446,26 +327,6 @@ test('a guest joins from a short link and is recorded the same way', async ({ br
   await context.close();
   await host.context.close();
 });
-
-/** A 1600 x 900 screen: white, with a red corner at the top left. OpenCam's own pictures are played by the test. */
-async function shareScreen(host: Page): Promise<void> {
-  const data = await host.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1600;
-    canvas.height = 900;
-    const pen = canvas.getContext('2d')!;
-    pen.fillStyle = '#fff';
-    pen.fillRect(0, 0, 1600, 900);
-    pen.fillStyle = '#f00';
-    pen.fillRect(0, 0, 400, 300);
-    return canvas.toDataURL('image/jpeg', 0.95).split(',')[1]!;
-  });
-  await host.route('**/screen.jpg', (route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from(data, 'base64') }));
-  await toPage(host, { type: 'screen', screen: { url: '/screen.jpg', width: 1600, height: 900, fps: 24 } });
-  await host.evaluate(() => {
-    (window as any).__pictures = setInterval(() => (window as any).opencam.receive({ type: 'picture' }), 60);
-  });
-}
 
 test('the guest sees the shared screen, big and sharp, and places it their own way', async ({ browser }) => {
   const room = roomName();
