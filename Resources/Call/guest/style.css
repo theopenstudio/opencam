@@ -254,3 +254,88 @@ body.in-call .made { display: none; }
   .stage.sharing[data-side="right"] .grip { right: 0; bottom: calc(var(--share) - var(--gap) / 2); top: auto; }
   .grip::after { width: 44px; height: 4px; }
 }
+
+#whole, #picks-toggle, .seen-tiles { display: none; }
+
+/* A phone, either way round. phone.ts decides what is one. */
+.phone { height: 100dvh; }
+.phone :is(input, select) { font-size: 16px; } /* Smaller, and iPhone Safari zooms into the box you type in. */
+.phone .logo { display: none; }
+.phone .card { padding: 18px; gap: 12px; }
+.phone .lead { font-size: 13.5px; }
+.phone .preview { aspect-ratio: 4 / 3; max-height: 44dvh; width: 100%; }
+.phone #picks-toggle { display: inline-flex; width: 100%; }
+.phone .lobby .devices:not(.picking) .picks { display: none; }
+.phone .settings #picks-toggle { display: none; }
+
+.phone :is(.choices, #flip) { display: none; }
+.phone .seen-tiles { display: flex; gap: 8px; }
+.phone .views { min-width: 230px; }
+.phone .seen-tiles .pill { height: 44px; min-width: 96px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+.phone .seen-tiles [aria-pressed="true"] { background: #fff; color: var(--ink); border-color: #fff; }
+.phone #fill { height: 44px; }
+.phone #whole { display: inline-flex; position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 2; height: 36px; background: rgba(0, 0, 0, 0.62); }
+.phone .sheet { max-height: calc(100% - 100px); overflow-y: auto; }
+.phone .chat { max-height: calc(100% - 100px); }
+
+.phone #call { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.phone #chat-list { user-select: text; -webkit-user-select: text; }
+.phone .shared { touch-action: none; overflow: hidden; }
+.phone .shared video { will-change: transform; }
+.phone .no-host .host { display: none; }
+/* Kept alive: from its shape the page knows that the phone was turned. */
+.phone .stage.no-self[class] .self[data-corner] { visibility: hidden; position: absolute; width: 1px; height: 1px; }
+:is(.preview, .tile.self) video.back { transform: none; }
+.phone .bar { background: rgba(16, 20, 28, 0.72); }
+.phone .bar { transition: opacity 0.2s, visibility 0.2s; }
+.phone.quiet :is(.bar, #send) { opacity: 0; visibility: hidden; }
+.phone .bar { gap: clamp(3px, 1.6vw, 8px); padding: 6px; }
+.phone .bar .round { width: clamp(38px, 11vw, 44px); height: clamp(38px, 11vw, 44px); }
+.phone .bar .pill { padding: 0 clamp(9px, 3vw, 16px); }
+
+/* A small picture: your own while you talk, and both over a shared screen when the phone is sideways. */
+.phone .stage:not(.sharing) .self {
+  --small: 1; width: min(30vw, 150px); aspect-ratio: 3 / 4; right: auto; bottom: auto;
+}
+.phone .tile { --edge-x: max(12px, env(safe-area-inset-left), env(safe-area-inset-right)); --low: calc(max(20px, env(safe-area-inset-bottom)) + 70px); }
+.phone .tile.held { transition: none; opacity: 0.9; }
+.phone .self, .phone .stage.sharing .host { touch-action: none; }
+.phone .stage:not(.sharing) .self[data-corner^="top"] { top: calc(max(12px, env(safe-area-inset-top)) + 44px); }
+.phone .stage:not(.sharing) .self[data-corner^="bottom"] { bottom: var(--low); }
+.phone .stage:not(.sharing) .self[data-corner$="left"] { left: var(--edge-x); }
+.phone .stage:not(.sharing) .self[data-corner$="right"] { right: var(--edge-x); }
+
+@media (orientation: landscape) {
+  .phone .stage:not(.sharing) .self { width: min(24vw, 190px); aspect-ratio: 16 / 9; }
+  .phone .tile.host video { object-fit: contain; }
+
+  .phone .stage.sharing[data-side] .shared { inset: 0; width: auto; }
+  .phone .stage.sharing[data-side] :is(.host, .self) {
+    --small: 1; inset: auto; width: clamp(110px, 20vw, 190px); aspect-ratio: 16 / 9; z-index: 2; border-radius: 14px;
+    border: 1px solid var(--line); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  }
+  .phone .stage.sharing[data-side] .host video { object-fit: cover; }
+  .phone .stage.sharing[data-side] :is(.host, .self)[data-corner^="top"] { top: max(12px, env(safe-area-inset-top)); }
+  .phone .stage.sharing[data-side] :is(.host, .self)[data-corner^="bottom"] { bottom: var(--low); }
+  .phone.quiet .stage.sharing[data-side] :is(.host, .self)[data-corner^="bottom"] { bottom: max(12px, env(safe-area-inset-bottom)); }
+  .phone .stage.sharing[data-side] :is(.host, .self)[data-corner$="left"] { left: var(--edge-x); }
+  .phone .stage.sharing[data-side] :is(.host, .self)[data-corner$="right"] { right: var(--edge-x); }
+  .phone .stage.sharing .initial { width: 40px; height: 40px; font-size: 18px; }
+  .phone .stage.sharing .placeholder { padding: 6px; gap: 6px; }
+  .phone .stage.sharing .placeholder p { font-size: 11px; }
+}
+
+@media (orientation: portrait) {
+  /* The people above, the screen under them, and the buttons under that. */
+  .phone .stage.sharing {
+    display: grid; gap: 8px; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1.1fr);
+    padding: 0 0 calc(max(20px, env(safe-area-inset-bottom)) + 66px);
+  }
+  .phone .stage.sharing[data-side] .tile { position: relative; inset: auto; width: auto; height: auto; min-width: 0; min-height: 0; }
+  .phone .stage.sharing .host { grid-area: 1 / 1; }
+  .phone .stage.sharing .self { grid-area: 1 / 2; }
+  .phone .stage.sharing .shared { grid-area: 2 / 1 / 3 / 3; }
+  .phone .stage.sharing.no-self .host, .phone .stage.sharing.no-host .self { grid-area: 1 / 1 / 2 / 3; }
+  .phone .stage.sharing.no-host.no-self .shared { grid-area: 1 / 1 / 3 / 3; }
+  .phone .stage.sharing .tile video { position: absolute; inset: 0; }
+}

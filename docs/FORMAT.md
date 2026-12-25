@@ -265,7 +265,7 @@ backup-p<part>-s<segment>.mp4      the same, of the call quality copy
 guest.json                         who they are and where each segment goes
 ```
 
-A part is one stretch of the take, from Record or Resume to Pause or Stop. A segment is one run of their recorder in a part: one, or more if their page reloaded. Pieces are MP4 fragments: joined in order, they are one MP4 file.
+A part is one stretch of the take, from Record or Resume to Pause or Stop. A segment is one run of their recorder in a part: one, or more if their page reloaded, or if their phone was locked or turned. Pieces are MP4 fragments: joined in order, they are one MP4 file.
 
 `guest.json`: `guest`, `name` (what they typed), `room` (the call), `take`, `movie` (the take's movie file), `parts` (each part's `start` and `end` in the take's time and its `clock`: the Mac's clock minus the take's time while it recorded, in seconds), and `segments` (each one's `part`, `segment`, `at`: when it started on the Mac's clock, give or take `error`, both in seconds, its `mime`, `width` and `height`, and once it is whole, `file` and `length`, `added`: the movie made of it in the take, and `backup`).
 
