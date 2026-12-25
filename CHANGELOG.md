@@ -6,7 +6,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
-## 1.100 (not released)
+## 1.100 (2026-12-24)
 
 - A new room, Studio, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).
 - In it, you, your guest, a second camera and your screen can share the picture. The layouts are the ones Record has, as the same small pictures, for whoever is there. It can change at any time, also while recording.
