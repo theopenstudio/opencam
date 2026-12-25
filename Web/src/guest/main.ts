@@ -267,6 +267,10 @@ async function start(): Promise<void> {
       event.preventDefault();
       event.returnValue = '';
     }
+    if (!page.recording) return;
+    // A recorder hands over its last seconds only when it stops. Whoever stays goes on in a new file.
+    void stopRecording(null, 'The page may be going.');
+    setTimeout(() => void (page.due && !page.recording && !over() && startRecording(page.due)), 500);
   });
   // Really going, so the host sees it at once.
   window.addEventListener('pagehide', () => void page.room?.disconnect().catch(() => undefined));
@@ -422,10 +426,14 @@ async function change(kind: 'camera' | 'mic', broken = false): Promise<void> {
         await sent.replaceTrack(track!, true);
         // The call turned it off by itself when the old one stopped.
         if (!page.off[kind]) await setMuted(source, false);
-      } else if (room && !(page.waiting && kind === 'mic')) await send(room, kind, track!);
+      } else if (room?.state === ConnectionState.Connected && !(page.waiting && kind === 'mic')) await send(room, kind, track!);
     };
     // A browser never answers when the connection closes in the middle of this. The recording doesn't wait for it.
-    if (room) unanswered = !(await within(SWAP, swap()));
+    // And a call that is just connecting again may refuse it. That says nothing about the camera: it goes out once there is a call.
+    if (room) unanswered = !(await within(SWAP, swap()).catch((error) => {
+      if (page.room === room && room.state === ConnectionState.Connected) throw error;
+      return false;
+    }));
     old?.stop();
     if (over()) return void track.stop();
     // The one being recorded had stopped working: the part goes on in a new file.
@@ -747,7 +755,7 @@ async function letIn(room: Room): Promise<void> {
 /** The same camera and mic controls stay, with word on who they wait for. */
 function showWaiting(): void {
   if (page.inside) {
-    banner(`Waiting for ${page.invite?.host || 'the host'} to let you in again.`, undefined, true);
+    banner(`Waiting for ${page.invite?.host || 'the host'} to let you in again.${page.due ? ' You are still being recorded.' : ''}`, undefined, true);
     if (!coming) void keepOn();
     return;
   }

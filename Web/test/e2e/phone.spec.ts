@@ -639,8 +639,10 @@ test('after a long lock a phone records on while it waits at the door, and all o
   const segment = (await guestState(page)).recording.segment, had = (await messages(host.page, 'full')).length;
   // Longer than any other message stays.
   await page.waitForTimeout(9000);
-  await expect(page.locator('#banner-text')).toHaveText('Waiting for Ariel to let you in again.');
+  await expect(page.locator('#banner-text')).toHaveText('Waiting for Ariel to let you in again. You are still being recorded.');
   await expect(page.locator('#banner')).toBeVisible();
+  await expect(page.locator('#rec')).toBeVisible();
+  await expect(page.locator('#rec-text')).toHaveText('Recording');
   expect((await messages(host.page, 'full')).length).toBe(had);
   await letThemIn();
   await expect(page.locator('#banner')).toBeHidden();
@@ -704,6 +706,7 @@ test('staying after "Leave site?" keeps the call, and really going is seen at on
   await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
   await page.waitForTimeout(1500);
   expect((await guestState(page)).connected).toBe(true);
+  await expect.poll(async () => (await guestState(page)).recording?.segment).toBe(1);
   expect(await live(page)).toEqual([['audio', true], ['video', true]]);
   page.on('dialog', (d) => void d.accept());
   await page.goto('about:blank');
