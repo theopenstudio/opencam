@@ -605,6 +605,8 @@ final class AppModel: ObservableObject {
                 self.micAllowed = mic
                 self.prepared = true
                 self.refreshDevices()
+                // The Studio was opened before the cameras were found.
+                if self.room == .podcast { self.wakeForStudio() }
                 self.voice.requestPermission()
             }
         }
@@ -3177,8 +3179,8 @@ extension AppModel: CaptureEngineDelegate {
     nonisolated func engine(didUpdateAudioLevel peakDB: Float, rmsDB: Float) {
         MainActor.assumeIsolated {
             lastSound = Date()
-            // Nothing shows the level while the editor is up.
-            if !cameraUnseen { meter.update(peak: peakDB, rms: rmsDB) }
+            // Nothing shows the level while the editor is up. The last one can come after the mic went off.
+            if !cameraUnseen, engine.isOn { meter.update(peak: peakDB, rms: rmsDB) }
             if state == .recording { active?.session.addLevel(rmsDB, at: engine.currentTime) }
         }
     }
