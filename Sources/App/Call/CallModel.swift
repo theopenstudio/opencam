@@ -39,7 +39,7 @@ final class CallModel: ObservableObject {
     private var removedAt: [String: Double] = [:]
     var dropAfter = 8.0
     /// How much is left is only what their page says. The server lets them go when nothing came for this long, or after `dropLatest`, whatever it says.
-    var dropStalled = 60.0, dropLatest = 1800.0
+    var dropStalled = 120.0, dropLatest = 1800.0
     /// When the last new piece of each guest's own recording was saved.
     private var cameAt: [String: Double] = [:]
     /// The page asked to join, so there may be a room to close.
@@ -263,6 +263,14 @@ final class CallModel: ObservableObject {
         staysOpen = open
         page?.send(.end(open: open))
         phase = .ending
+        let began = ProcessInfo.processInfo.systemUptime
+        // A page that says there is more but sends nothing doesn't keep the call from ending. What is left stays with that guest.
+        Task { [weak self, room, dropStalled] in
+            while let self, self.phase == .ending, self.room == room {
+                if ProcessInfo.processInfo.systemUptime - max(began, self.cameAt.values.max() ?? 0) >= dropStalled { return self.leave() }
+                try? await Task.sleep(for: .seconds(min(5, dropStalled / 4)))
+            }
+        }
         doneSending()
     }
 

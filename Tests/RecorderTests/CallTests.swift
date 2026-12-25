@@ -509,6 +509,22 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(call.guests.map(\.id), [sam.id])
     }
 
+    /// Nor can they keep the call from ending.
+    @MainActor func testACallEndsWhenNothingComes() async throws {
+        let (call, page, asked) = try madeUpCall()
+        call.dropStalled = 0.5
+        let dana = CallGuest(id: "guest-dana", name: "Dana")
+        page.onMessage?(.state(.init(room: .connected, guests: [dana])))
+        call.end()
+        for _ in 0..<150 where call.phase != .off {
+            page.onMessage?(.upload(guest: dana.id, chunks: 1, bytes: 1, sent: 0))
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(call.phase, .off)
+        await call.settled()
+        XCTAssertEqual(asked(), ["DeleteRoom"])
+    }
+
     /// Real pieces keep them while they come, but not past the last moment.
     @MainActor func testWhatStillComesIsWaitedForUpToALimit() async throws {
         let (call, page, asked) = try madeUpCall()

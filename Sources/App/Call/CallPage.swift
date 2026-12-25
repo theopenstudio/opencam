@@ -83,8 +83,10 @@ final class CallPage: NSObject, WKUIDelegate, WKNavigationDelegate {
     }
 
     func send(_ message: FromApp) {
+        // Only what kind of message it is: the one that joins has the host's pass in it.
+        let kind = message.message["type"] as? String ?? ""
         web.callAsyncJavaScript("window.opencam.receive(message)", arguments: ["message": message.message], in: nil, in: .page) { result in
-            if case let .failure(error) = result { NSLog("OpenCam call: could not tell the page %@: %@", "\(message)", error.localizedDescription) }
+            if case let .failure(error) = result { NSLog("OpenCam call: could not tell the page %@: %@", kind, error.localizedDescription) }
         }
     }
 

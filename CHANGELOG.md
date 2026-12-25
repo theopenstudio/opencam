@@ -4,7 +4,9 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## Unreleased
 
-- Guest calls: somebody you take out sees and hears nobody from that moment, whatever their page does, and what they recorded still comes. They are let go when it is here, when nothing came for a minute, or after 30 minutes. Before, a changed page could stay and go on seeing and hearing the other guests (ARI-1092).
+- Guest calls: somebody you take out sees and hears nobody from that moment, whatever their page does, and what they recorded still comes. They are let go when it is here, when nothing came for two minutes, or after 30 minutes. Before, a changed page could stay and go on seeing and hearing the other guests (ARI-1092).
+- Guest calls: a call that is ending closes when a guest has sent nothing for two minutes, also when their page says there is more. What is left stays with them.
+- Guest calls: the host's pass is never written to the log.
 - Guest calls: an ended link also ends the pass a guest's page may have kept from being let in before.
 - Turning guest calls off says that links don't end by it. Close a room first to end its links.
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
