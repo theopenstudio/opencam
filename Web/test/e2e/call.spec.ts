@@ -1,11 +1,11 @@
 // A host page and a guest page in real Chrome, on a LiveKit server on this computer. See pages.ts.
 
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { makeCode } from '../../src/server/invite.ts';
-import { emailCheck, emailProof } from '../../src/core/email.ts';
+import { emailProof } from '../../src/core/email.ts';
 import { token } from '../token.ts';
-import { SERVER, BASE, roomName, openHost, guestLink, openGuest, join, toPage, messages, lastState, guestState, joinPieces, probe, complete, shareScreen } from './pages.ts';
+import { SERVER, BASE, roomName, openHost, guestLink, openGuest, join, toPage, messages, lastState, guestState, joinPieces, probe, complete, shareScreen, serverAsks, admit, openInvited, ask, waiting, letIn, inCall } from './pages.ts';
 
 test('chat goes to everyone, or to one', async ({ browser }) => {
   const room = roomName();
@@ -244,7 +244,8 @@ test('pieces wait while the host is away, and arrive once it is back', async ({ 
   await second.page.waitForTimeout(2000);
   await toPage(second.page, { type: 'stop', take: 'REC_3', part: 0 });
   await expect.poll(async () => (await messages(second.page, 'full')).some((m) => m.final), { timeout: 30_000 }).toBe(true);
-  await expect.poll(async () => (await guestState(guest.page)).progress.chunks).toBe(0);
+  // A piece whose answer was lost with the first page goes again after 45 seconds.
+  await expect.poll(async () => (await guestState(guest.page)).progress.chunks, { timeout: 60_000 }).toBe(0);
 
   const after = await messages(second.page, 'full');
   const all = joinPieces([...before, ...after], 'whole.mp4');
@@ -475,41 +476,6 @@ test('a guest can come in with camera and mic off, and turn them on in the call'
 
 // ---------------------------------------------------------------- Rooms: a link for one email
 
-/** What OpenCam asks the call server from the Mac. */
-async function serverAsks(what: string, room: string, body: object): Promise<any> {
-  const answer = await fetch(`http://127.0.0.1:7880/twirp/livekit.RoomService/${what}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token({ identity: 'opencam', room, admin: true })}` },
-    body: JSON.stringify({ room, ...body }),
-  });
-  return answer.json();
-}
-
-function admit(room: string, identity: string): Promise<any> {
-  return serverAsks('UpdateParticipant', room, {
-    identity,
-    permission: { canSubscribe: true, canPublish: true, canPublishData: true, canUpdateMetadata: true, canPublishSources: ['CAMERA', 'MICROPHONE'] },
-  });
-}
-
-async function openInvited(browser: Browser, room: string, identity: string, email: string): Promise<{ page: Page; context: BrowserContext }> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  const params = new URLSearchParams({ v: '2', u: SERVER, t: token({ identity, room, canUpdateOwnMetadata: true, waits: true }), h: 'Ariel', c: await emailCheck(email, identity) });
-  await page.goto(`${BASE}/guest/#${params}`);
-  await expect(page.locator('#lobby')).toBeVisible();
-  await page.fill('#name', 'Sam');
-  return { page, context };
-}
-
-async function ask(page: Page, email: string): Promise<void> {
-  await page.fill('#email', email);
-  await expect(page.locator('#join')).toBeEnabled();
-  await page.click('#join');
-}
-
-const waiting = async (host: Page) => (await lastState(host))?.waiting ?? [];
-
 test('a link is for one email, and its guest waits until the host lets them in', async ({ browser }) => {
   const room = roomName();
   const host = await openHost(browser, room);
@@ -557,8 +523,6 @@ test('somebody with a pass who was not let in gets nothing of the host, and Open
 });
 
 /** OpenCam's list, by hand: `openHost` with `lets: []` clicks for nobody. */
-const letIn = (host: Page, guests: { guest: string; visit: string }[]) => toPage(host, { type: 'let', guests });
-const inCall = async (host: Page, identity: string): Promise<string | undefined> => (await lastState(host))?.guests?.find((g: any) => g.identity === identity)?.visit;
 const seesHost = (page: Page) => page.evaluate(() => document.querySelector<HTMLVideoElement>('#host-video')!.videoWidth > 0);
 
 test('the same guest in a second tab is another visit, and gets nothing before a new click', async ({ browser }) => {
