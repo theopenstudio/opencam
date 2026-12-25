@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## Unreleased
+## 1.104 (2026-12-25)
 
 - Guest calls: a room has one link for everybody. Click Copy Link and send it. There is no name or email to type, for you or for your guest, and nobody comes in until you click Let in (ARI-1109).
 - Guest calls: New Link in the room's menu replaces the link. The old one stops at once, and people in the call stay.
