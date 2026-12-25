@@ -52,10 +52,11 @@ import {
   type StopOrder,
 } from '../core/protocol.ts';
 import { cleanEmail, emailCheck, emailProof } from '../core/email.ts';
-import { PieceRecorder, pickMime, videoBitrate } from '../core/recorder.ts';
+import { pickMime, videoBitrate } from '../core/recorder.ts';
 import { openStore, type Store, type Stored } from '../core/store.ts';
 import { Uploader, type Progress } from '../core/uploader.ts';
 import { awake, isPhone, wholeScreen, wirePhone } from './phone.ts';
+import { GuestRecorder } from './recorder.ts';
 
 // ---------------------------------------------------------------- Page helpers
 
@@ -121,7 +122,7 @@ const page = {
   recording: null as null | {
     order: RecordOrder;
     segment: number;
-    recorder: PieceRecorder;
+    recorder: GuestRecorder;
     at: number;
     mime: string;
     chunks: number;
@@ -1026,7 +1027,7 @@ async function startRecording(order: RecordOrder): Promise<number> {
   const recording = {
     order: { take: order.take, part: order.part, videoKbps: order.videoKbps },
     segment,
-    recorder: null as unknown as PieceRecorder,
+    recorder: null as unknown as GuestRecorder,
     at: now(),
     mime: page.mime,
     chunks: 0,
@@ -1034,7 +1035,7 @@ async function startRecording(order: RecordOrder): Promise<number> {
     heard: now(),
     wide: lying(),
   };
-  recording.recorder = new PieceRecorder(
+  recording.recorder = new GuestRecorder(
     new MediaStream(tracks),
     { mime: page.mime, videoBitsPerSecond: videoBitrate(width, height, order.videoKbps) },
     {
