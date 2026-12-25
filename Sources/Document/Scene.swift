@@ -84,6 +84,8 @@ package struct SceneLayout: Codable, Equatable {
     package var screenSide: ScreenSide?
     /// Space around and between the tiles of Side by side, Stacked and Side by side, screen wider, with round corners. nil, or false: edge to edge, as in every take from before it was there.
     package var gaps: Bool?
+    /// The picture behind the tiles: its file's name in the project's assets. nil: the plain color, as in every take from before it was there. It is drawn by who draws the layout, never recorded.
+    package var behind: String?
 
     /// The camera's picture is zoomed in.
     package var isZoomed: Bool { (zoom ?? 1) > 1.0001 }
@@ -91,7 +93,8 @@ package struct SceneLayout: Codable, Equatable {
 
     package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil, source: Int? = nil,
                  zoom: Double? = nil, panX: Double? = nil, panY: Double? = nil, stack: Stack? = nil,
-                 arrangement: Arrangement? = nil, cards: [Card]? = nil, screenSide: ScreenSide? = nil, gaps: Bool? = nil) {
+                 arrangement: Arrangement? = nil, cards: [Card]? = nil, screenSide: ScreenSide? = nil, gaps: Bool? = nil, behind: String? = nil) {
+        self.behind = behind
         self.gaps = gaps
         self.screenSide = screenSide
         self.arrangement = arrangement
@@ -119,6 +122,7 @@ package struct SceneLayout: Codable, Equatable {
         zoom = try c.decodeIfPresent(Double.self, forKey: .zoom)
         panX = try c.decodeIfPresent(Double.self, forKey: .panX)
         panY = try c.decodeIfPresent(Double.self, forKey: .panY)
+        behind = try? c.decodeIfPresent(String.self, forKey: .behind)
         if !c.contains(.arrangement) {
             // One of the three modes, with something moved by hand.
             cards = (try? c.decodeIfPresent([Card].self, forKey: .cards)).flatMap { $0.contains(where: \.isPlaced) ? $0 : nil }

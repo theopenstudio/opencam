@@ -129,6 +129,107 @@ import XCTest
         XCTAssertEqual(kept.count, 1)
     }
 
+    // MARK: The watermark
+
+    func testSeveralWatermarksOneAtATime() throws {
+        let root = try temp(), folder = root.appendingPathComponent("Studio"), movie = root.appendingPathComponent("a.mov"), s = session(), model = OnScreenModel(folder: folder)
+        try Data([1]).write(to: movie)
+        for (i, name) in ["One", "Two", "Three"].enumerated() { try XCTUnwrap(ReactionModel.picture("🔥", side: 64 + i * 16)).write(to: root.appendingPathComponent(name + ".png")) }
+        var now = 0.0
+        model.onProblem = { XCTFail($0) }
+        model.onChange = { item, on in if on { s.show(item.id, try! model.layer(item, for: movie), at: now) } else { s.hide(item.id, at: now) } }
+        let ids = try ["One", "Two", "Three"].map { try XCTUnwrap(model.add(.logo, file: root.appendingPathComponent($0 + ".png"))) }
+        XCTAssertEqual(model.items(.logo).map(\.label), ["One", "Two", "Three"], "A new one doesn't take the old one's place")
+        model.add(.overlay, file: root.appendingPathComponent("One.png"))
+        model.add(.overlay, file: root.appendingPathComponent("Two.png"))
+        XCTAssertEqual(model.items(.overlay).map(\.label), ["Two"], "There is one overlay, as before")
+        now = 1; model.show(ids[0])
+        now = 2; model.show(ids[2])
+        XCTAssertEqual(model.up, [ids[2]])
+        now = 4; model.change { $0.spot = .bottom }
+        XCTAssertEqual(model.up, [ids[2]], "It stays on in its new place")
+        XCTAssertEqual(OnScreenModel(folder: folder).up, [ids[2]], "It is on the next time")
+        now = 5; model.toggle(ids[2])
+        XCTAssertEqual(model.up, [])
+        XCTAssertEqual(OnScreenModel(folder: folder).up, [], "Taken off stays off")
+
+        let shown = s.take(at: 9).shown
+        XCTAssertEqual(shown.map(\.label), ["One", "Three", "Three"])
+        XCTAssertEqual(shown.map { [$0.start, $0.end] }, [[1, 2], [2, 4], [4, 5]])
+        XCTAssertEqual(shown.map(\.kind), [.picture, .picture, .picture], "An ordinary layer after Stop")
+        XCTAssertEqual(shown.map(\.box.x), [0.85, 0.85, 0.44])
+
+        model.show(ids[1])
+        model.remove(ids[1])
+        XCTAssertEqual(model.items(.logo).map(\.id), [ids[0], ids[2]])
+        XCTAssertNil(model.kit.logo)
+        // One that hides by itself isn't there by itself the next time, and neither is one whose file is gone.
+        model.show(ids[0])
+        model.change { $0.items[0].seconds = 60 }
+        XCTAssertEqual(OnScreenModel(folder: folder).up, [])
+        model.change { $0.items[0].seconds = nil }
+        XCTAssertEqual(OnScreenModel(folder: folder).up, [ids[0]])
+        try FileManager.default.removeItem(at: XCTUnwrap(model.url(model.kit.items[0])))
+        XCTAssertEqual(OnScreenModel(folder: folder).up, [])
+    }
+
+    func testEachSpot() {
+        var kit = OnScreenKit()
+        let want: [OnScreenKit.Spot: (Double, Double)] = [.topLeft: (0.03, 0.03), .top: (0.44, 0.03), .topRight: (0.85, 0.03), .bottomLeft: (0.03, 0.85), .bottom: (0.44, 0.85), .bottomRight: (0.85, 0.85)]
+        XCTAssertEqual(want.count, OnScreenKit.Spot.allCases.count)
+        for spot in OnScreenKit.Spot.allCases {
+            kit.spot = spot
+            XCTAssertEqual(kit.spot, spot)
+            let b = kit.layer(.init(.logo)).box
+            XCTAssertEqual(b.x, want[spot]!.0, accuracy: 1e-9)
+            XCTAssertEqual(b.y, want[spot]!.1, accuracy: 1e-9)
+            XCTAssertEqual([b.width, b.height], [0.12, 0.12])
+            // Taller than its box, then wider: it touches the same edges, with nothing empty beside it.
+            for shape in [0.5, 2.0] {
+                let c = kit.layer(.init(.logo), shape: shape).box
+                XCTAssertEqual(c.width / c.height, shape, accuracy: 1e-9)
+                XCTAssertEqual(max(c.width, c.height), 0.12, accuracy: 1e-9)
+                let x = spot == .top || spot == .bottom ? c.x + c.width / 2 - 0.5 : want[spot]!.0 < 0.5 ? c.x - 0.03 : 0.97 - c.x - c.width
+                XCTAssertEqual(x, 0, accuracy: 1e-9)
+                XCTAssertEqual(spot.isTop ? c.y - 0.03 : 0.97 - c.y - c.height, 0, accuracy: 1e-9)
+            }
+        }
+    }
+
+    /// The kit as versions up to 1.102 read it: a corner they don't know, or a kind, and the whole file is set aside.
+    private struct OldKit: Decodable {
+        enum Corner: String, Decodable { case topLeft, topRight, bottomLeft, bottomRight }
+        enum Kind: String, Decodable { case banner, logo, overlay, picture, sound }
+        struct Item: Decodable { let id: String, kind: Kind }
+        let items: [Item], corner: Corner
+    }
+
+    func testOldAndNewKits() throws {
+        // From before: the one logo, in its corner.
+        let old = Data(#"{"corner":"bottomLeft","items":[{"id":"a","kind":"logo","name":"Mine","file":"a.png","text":""}],"style":"Big"}"#.utf8)
+        let read = try JSONDecoder().decode(OnScreenKit.self, from: old)
+        XCTAssertEqual([read.spot.rawValue, read.items[0].label, read.style], ["bottomLeft", "Mine", "Big"])
+        XCTAssertEqual(read.layer(read.items[0]).box.x, 0.03)
+        XCTAssertNil(read.logo)
+        XCTAssertNil(read.background)
+        XCTAssertEqual(read.backgrounds, [])
+        // To before.
+        var new = read
+        new.backgrounds = [.init(.picture, file: "b.png", name: "Wall")]
+        (new.background, new.logo) = (new.backgrounds[0].id, "a")
+        for (spot, corner) in [(OnScreenKit.Spot.top, OldKit.Corner.topRight), (.bottom, .bottomRight), (.topLeft, .topLeft)] {
+            new.spot = spot
+            let data = try JSONEncoder().encode(new), was = try JSONDecoder().decode(OldKit.self, from: data)
+            XCTAssertEqual(was.corner, corner)
+            XCTAssertEqual(was.items.map(\.id), ["a"], "A background is never taken for a picture to show")
+            XCTAssertEqual(try JSONDecoder().decode(OnScreenKit.self, from: data), new)
+        }
+        // From later: what isn't known is left out, the rest is read.
+        let later = try JSONDecoder().decode(OnScreenKit.self, from: Data(#"{"corner":"topLeft","middle":"center","backgrounds":[{"kind":"movie"}],"items":[]}"#.utf8))
+        XCTAssertEqual(later.spot, .topLeft)
+        XCTAssertEqual(later.backgrounds, [])
+    }
+
     func testABannerHidesByItself() async throws {
         let model = OnScreenModel(folder: try temp())
         model.change { $0.items = [.init(.banner, text: "Hello", seconds: 0.1)] }
@@ -166,7 +267,7 @@ import XCTest
         model.player = { _ in Silent() }
         model.add(.sound, file: song)
         model.show(model.kit.items[0].id)
-        let host = NSHostingView(rootView: OnScreenPanel(model: model).frame(width: size.width, height: size.height).background(Color(red: 0.09, green: 0.21, blue: 0.28)).environment(\.colorScheme, .dark).foregroundStyle(.white))
+        let host = NSHostingView(rootView: OnScreenPanel(model: model, scene: SceneModel()).frame(width: size.width, height: size.height).background(Color(red: 0.09, green: 0.21, blue: 0.28)).environment(\.colorScheme, .dark).foregroundStyle(.white))
         host.frame = CGRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

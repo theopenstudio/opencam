@@ -62,7 +62,7 @@ package enum ProjectAssets {
         return url
     }
 
-    static func name(_ file: String) -> String {
+    package static func name(_ file: String) -> String {
         let stem = (file as NSString).deletingPathExtension
         guard let cut = stem.range(of: "-[0-9a-f]{12}$", options: .regularExpression), cut.lowerBound > stem.startIndex else { return stem }
         return String(stem[..<cut.lowerBound])

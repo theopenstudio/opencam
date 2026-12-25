@@ -19,16 +19,39 @@ struct LayoutChoicesMenu: View {
         if !more.isEmpty { Divider() }
         ForEach(more) { item($0) }
         let on = edit.fills(at: time), gaps = edit.gaps(at: time), swaps = edit.canSwap(at: time)
-        if swaps || on != nil || gaps != nil { Divider() }
+        if swaps || on != nil || gaps != nil || edit.canBack(at: time) { Divider() }
         if swaps { Button("Swap Sides") { edit.swapSides(at: time) } }
         if let on { Toggle("Fill", isOn: Binding(get: { on }, set: { _ in edit.toggleFill(at: time) })) }
         if let gaps { Toggle("Margins", isOn: Binding(get: { gaps }, set: { _ in edit.toggleGaps(at: time) })) }
+        if edit.canBack(at: time) { Menu("Background") { BackgroundChoices(edit: edit, time: time) } }
         Divider()
         LayoutChangesPicker(edit: edit)
     }
 
     private func item(_ choice: LayoutChoice) -> some View {
         Toggle(choice.menuTitle, isOn: Binding(get: { choice.on }, set: { _ in if !choice.on { edit.lay(choice, at: time) } }))
+    }
+}
+
+/// What can be behind the tiles of one part: nothing, one of the Studio's pictures, or another one.
+struct BackgroundChoices: View {
+    @ObservedObject var edit: EditorModel
+    let time: Double
+
+    var body: some View {
+        let now = edit.background(at: time), all = edit.studioBackgrounds()
+        // The copy in the project begins with the name of the one it was made from.
+        let on = now.flatMap { now in all.first { ProjectAssets.name(now) == $0.url.deletingPathExtension().lastPathComponent }?.url }
+        Toggle("None", isOn: Binding(get: { now == nil }, set: { _ in if now != nil { edit.setBackground(nil, at: time) } }))
+        ForEach(all, id: \.url) { one in Toggle(one.name, isOn: Binding(get: { on == one.url }, set: { _ in if on != one.url { edit.setBackground(one.url, at: time) } })) }
+        // One picked here, or one that is off the Studio's list.
+        if let now, on == nil { Toggle(UUID(uuidString: ProjectAssets.name(now)) == nil ? ProjectAssets.name(now) : "This picture", isOn: .constant(true)) }
+        Divider()
+        Button("Choose a Picture...") {
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = [.png, .jpeg, .heic, .gif]
+            if panel.runModal() == .OK, let url = panel.url { edit.setBackground(url, at: time) }
+        }
     }
 }
 
@@ -61,6 +84,7 @@ struct LayoutPicker: View {
                 if edit.canSwap(at: time) { Button("Swap sides") { edit.swapSides(at: time) }.buttonStyle(.pill).howTo("Swap sides") }
                 if let on = edit.fills(at: time) { Button("Fill") { edit.toggleFill(at: time) }.buttonStyle(.pill(on: on)).howTo("Fill") }
                 if let gaps = edit.gaps(at: time) { Button("Margins") { edit.toggleGaps(at: time) }.buttonStyle(.pill(on: gaps)).howTo("Margins") }
+                if edit.canBack(at: time) { PillMenu { BackgroundChoices(edit: edit, time: time) } face: { Text("Background") }.fixedSize().howTo("Background") }
             }
         }
         .focusable(false)

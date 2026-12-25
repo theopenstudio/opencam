@@ -4,6 +4,8 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## Unreleased
 
+- Studio: several watermarks (ARI-1104). The logo is now called Watermark, and the ones you added are in a strip in the Show tab: click one to show it, again to take it off. It goes in a corner, the top middle or the bottom middle, right at the edges whatever its shape, and is on again the next time.
+- Studio: a background picture behind the people and the screen (ARI-1104). It shows in the margins, between the pictures and beside a screen that doesn't fill its place. Change it while you record, or for any part in the editor. It is in nobody's recording, and takes without one look as before.
 - Guests on a phone: the guest page has a phone view (ARI-1099). Sideways, the shared screen fills the display, two fingers zoom into it, and the buttons leave by themselves. The people are small pictures to move to a corner or hide. Upright, the people are above the screen. It changes only what that guest sees.
 - A guest whose phone was locked, or who opened another app, is told so. Their camera and mic are opened again and their recording goes on in a new piece. Turning the phone while it records starts a new piece too, so no part of it lies on its side.
 - A guest's camera and mic stay off once they left, were taken out, or opened the link on another device, also when a phone was just opening them again. A phone that was away asks the host before it records again.

@@ -14,7 +14,7 @@ struct OnScreenOnPicture: View {
         if let v = scene.picture, v.width > 1 {
             ZStack(alignment: .topLeading) {
                 ForEach(model.showing.filter { $0.kind != .sound }.sorted { $0.kind.order < $1.kind.order }) { item in
-                    let b = model.kit.layer(item).box
+                    let b = model.layer(item, in: v.size).box
                     one(item, v.size)
                         .frame(width: b.width * v.width, height: b.height * v.height)
                         .position(x: v.minX + (b.x + b.width / 2) * v.width, y: v.minY + (b.y + b.height / 2) * v.height)
@@ -48,9 +48,12 @@ private extension OnScreenItem.Kind {
     var order: Int { [.overlay: 0, .picture: 1, .logo: 2, .banner: 3][self] ?? 0 }
 }
 
-/// The Show tab: banners, your logo, and pictures, each with a button to show it.
+/// The Show tab: banners, your watermark and background, and pictures, each with a button to show it.
 struct OnScreenPanel: View {
     @ObservedObject var model: OnScreenModel
+    let scene: SceneModel
+    /// The strips are open from the start.
+    var open = false
     @State private var new = ""
     @State private var editing: String?
     @State private var words = ""
@@ -67,12 +70,12 @@ struct OnScreenPanel: View {
                     }
                     look
                 }
-                section("Brand", "Your logo and overlay") {
-                    slot(.logo, "Logo", "Add a logo...")
-                    if !model.items(.logo).isEmpty {
-                        Picker("Where", selection: Binding(get: { model.kit.corner }, set: { c in model.change { $0.corner = c } })) { ForEach(OnScreenKit.Corner.allCases, id: \.self) { Text($0.name).tag($0) } }
-                    }
-                    slot(.overlay, "Overlay", "Add an overlay...")
+                section("Brand", "Watermark") {
+                    watermark
+                    Divider()
+                    background
+                    Divider()
+                    slot(.overlay, "Add an overlay...")
                     quiet("An overlay is a see-through picture as large as the frame.")
                 }
                 section("Pictures", "Show a picture") {
@@ -84,7 +87,7 @@ struct OnScreenPanel: View {
                     Button("Add a sound...") { choose(.sound) }.buttonStyle(.pill)
                     quiet("Only you hear it now, not your guests. Wear headphones, or your mic hears it too.")
                 }
-                quiet("None of this is in anyone's recording. After you stop, each one is on the take, to move or delete.")
+                quiet("None of this is in anyone's recording. After you stop, each one is on the take, to move, change or delete.")
             }
             .font(.kit(.row)).focusable(false)
             .padding(.horizontal, 14).padding(.vertical, 6)
@@ -152,11 +155,7 @@ struct OnScreenPanel: View {
                     .pickerStyle(.menu)
                     Toggle("Repeat", isOn: Binding(get: { item.repeats == true }, set: { r in set(item) { $0.repeats = r } }))
                 } else {
-                    Picker("Hides By Itself", selection: Binding(get: { item.seconds ?? 0 }, set: { s in set(item) { $0.seconds = s > 0 ? s : nil } })) {
-                        Text("Never").tag(0.0)
-                        ForEach([5.0, 10, 20, 60], id: \.self) { Text("After \(Int($0)) seconds").tag($0) }
-                    }
-                    .pickerStyle(.menu)
+                    hides(item)
                 }
                 Divider()
                 Button("Remove", role: .destructive) { model.remove(item.id) }
@@ -164,7 +163,41 @@ struct OnScreenPanel: View {
         }
     }
 
-    @ViewBuilder private func slot(_ kind: OnScreenItem.Kind, _ name: String, _ add: String) -> some View {
+    private func hides(_ item: OnScreenItem) -> some View {
+        Picker("Hides By Itself", selection: Binding(get: { item.seconds ?? 0 }, set: { s in set(item) { $0.seconds = s > 0 ? s : nil } })) {
+            Text("Never").tag(0.0)
+            ForEach([5.0, 10, 20, 60], id: \.self) { Text("After \(Int($0)) seconds").tag($0) }
+        }
+        .pickerStyle(.menu)
+    }
+
+    private var watermark: some View {
+        let all = model.items(.logo), on = model.showing.first { $0.kind == .logo }
+        return PictureStrip(name: "Watermark", items: all.reversed(), on: on?.id, picture: model.thumb, open: open) { id in
+            if let id = id ?? on?.id { model.toggle(id) }
+        } add: { urls in
+            // The last one added is on.
+            if let id = urls.compactMap({ model.add(.logo, file: $0) }).last { model.show(id) }
+        } menu: { item in
+            hides(item)
+            Divider()
+            Button("Remove", role: .destructive) { model.remove(item.id) }
+        } more: {
+            if !all.isEmpty { SpotPicker(spot: Binding(get: { model.kit.spot }, set: { s in model.change { $0.spot = s } })) }
+        }
+    }
+
+    private var background: some View {
+        PictureStrip(name: "Background", items: model.kit.backgrounds.reversed(), on: model.background?.id, fills: true, picture: model.thumb, open: open) { id in
+            model.useBackground(id == model.background?.id ? nil : id)
+        } add: { urls in
+            if let id = urls.compactMap({ model.addBackground($0) }).last { model.useBackground(id) }
+        } menu: { item in
+            Button("Remove", role: .destructive) { model.removeBackground(item.id) }
+        } more: { BackgroundNote(scene: scene) }
+    }
+
+    @ViewBuilder private func slot(_ kind: OnScreenItem.Kind, _ add: String) -> some View {
         if let item = model.items(kind).first { row(item) } else { Button(add) { choose(kind) }.buttonStyle(.pill) }
     }
 

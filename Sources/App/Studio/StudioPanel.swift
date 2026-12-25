@@ -52,7 +52,7 @@ struct StudioPanel: View {
             } else if tab == .chat {
                 ChatView(call: call, chat: chat)
             } else if tab == .show {
-                OnScreenPanel(model: model.onScreen)
+                OnScreenPanel(model: model.onScreen, scene: model.scene)
             } else if tab == .settings {
                 StudioSettings(model: model)
             } else {

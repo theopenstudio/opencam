@@ -79,6 +79,39 @@ final class SceneModel: ObservableObject {
             if !restoring { changed() }
         }
     }
+    /// The picture behind the tiles in the Studio.
+    struct Ground: Equatable {
+        /// Which one it is, in the Studio's list, and where that is.
+        let id: String, url: URL
+        /// Its copy in the take's project. nil: there is no take yet.
+        var file: String?
+    }
+    @Published private(set) var ground: Ground? { didSet { if ground?.id != oldValue?.id { onGround?(ground?.id) } } }
+    var onGround: ((String?) -> Void)?
+    /// The one to show live. Record never has it.
+    var liveGround: URL? { podcast ? ground?.url : nil }
+    /// Something behind the tiles can be seen, as it is laid out now.
+    var showsBehind: Bool {
+        let there = sources, camera = CGSize(width: 16, height: 9), size = picture?.size ?? frame.size(camera: camera)
+        return scene.showsBehind(in: size) { !there.contains($0) ? nil : $0.isScreen ? screenSize : $0 == .camera2 ? secondSize : camera }
+    }
+
+    /// Picked by the person. It needs room around the tiles, so Margins goes on. One step to undo.
+    func use(ground new: Ground?) {
+        guard new != ground || new != nil && !gaps else { return }
+        willChange?(false)
+        restoring = true
+        if new != nil, !gaps { gaps = true }
+        restoring = false
+        ground = new
+        changed()
+    }
+
+    /// The same one, or the one from the last time, as a take starts: nothing to undo.
+    func start(ground new: Ground?) {
+        ground = new
+        onLayout?()
+    }
     /// Which end the shared screen is at, in a layout where it can be at either. nil: the layout's own way.
     @Published private(set) var screenSide: ScreenSide?
     private var restoring = false
@@ -95,8 +128,8 @@ final class SceneModel: ObservableObject {
     /// Before something changes. true: something is being dragged.
     var willChange: ((Bool) -> Void)?
 
-    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, gaps: Bool, screenSide: ScreenSide?, file: SceneFile }
-    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, gaps: gaps, screenSide: screenSide, file: file) }
+    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, gaps: Bool, ground: Ground?, screenSide: ScreenSide?, file: SceneFile }
+    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, gaps: gaps, ground: ground, screenSide: screenSide, file: file) }
 
     /// Back to how it was, as if it never changed.
     func restore(_ old: Saved) {
@@ -109,6 +142,7 @@ final class SceneModel: ObservableObject {
         if fill != old.fill { fill = old.fill }
         if gaps != old.gaps { gaps = old.gaps }
         restoring = false
+        ground = old.ground
         boxes = old.boxes
         stack = old.stack
         file = old.file
@@ -144,7 +178,7 @@ final class SceneModel: ObservableObject {
     var scene: SceneLayout {
         SceneLayout(mode: mode, box: box, crop: crop, fill: (arrangement != nil || mode == .background) && fill ? true : nil, source: source,
                     zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil,
-                    stack: stacked ? stack : nil, arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide, gaps: arrangement == nil ? nil : gaps)
+                    stack: stacked ? stack : nil, arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide, gaps: arrangement == nil ? nil : gaps, behind: podcast ? ground?.file : nil)
     }
     var stacked: Bool { frame == .tall && arrangement == nil && mode != .camera }
     func isMode(_ one: SceneLayout.Mode) -> Bool { arrangement == nil && mode == one }
