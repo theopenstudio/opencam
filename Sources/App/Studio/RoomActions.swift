@@ -9,6 +9,15 @@ extension AppModel {
     /// The Studio with no room entered: only previews, and nothing records.
     var inLobby: Bool { over == nil && studio == .podcast && rooms.here == nil }
 
+    /// One click makes a room, with a name you can change: it is picked, and its card has Enter room, Copy link and Rename.
+    func newRoom() {
+        // The second click of a double-click is not a second room.
+        if let click = NSApp?.currentEvent, click.type == .leftMouseUp, click.clickCount > 1 { return }
+        rooms.form = nil
+        StudioPanel.show(.people, self)
+        attempt { try rooms.create() }
+    }
+
     func enterRoom(_ id: String) {
         guard state == .idle, !hasTake, over == nil, !warming, !placing else { return show("Stop the take first") }
         rooms.form = nil

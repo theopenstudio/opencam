@@ -33,8 +33,10 @@ final class RoomsModel: ObservableObject {
     @Published private(set) var faces: [String: NSImage] = [:]
     /// What is being filled in, in the Side panel.
     /// `calls`: a link was asked for in that room, and guest calls are off or not set up.
-    enum Form: Equatable { case room, calls(String) }
+    enum Form: Equatable { case calls(String) }
     @Published var form: Form?
+    /// The room that was just made with a name of its own, until you name it or go in. Its card has Rename.
+    @Published private(set) var fresh: String?
     /// Pressed Let in, and not inside yet: the guest, and which visit of theirs.
     @Published private(set) var letting: [String: String] = [:]
 
@@ -189,6 +191,7 @@ final class RoomsModel: ObservableObject {
         try room.write(in: Package.url(made, in: library.root))
         all.append(.init(room: room, name: made))
         picked = room.id
+        fresh = typed.isEmpty ? room.id : nil
         return room.id
     }
 
@@ -197,6 +200,7 @@ final class RoomsModel: ObservableObject {
         // Guests' files are being written in the folder.
         guard here != id, call.room != id else { throw TakeLibrary.Problem("Leave the room first. Then you can rename it.") }
         try library.renameProject(old.name, to: name)
+        if fresh == id { fresh = nil }
         reload()
     }
 
@@ -290,6 +294,7 @@ final class RoomsModel: ObservableObject {
         library.current = room.name
         attempt { try change(id) { $0.last = Date() } }
         (here, picked) = (id, id)
+        if fresh == id { fresh = nil }
         others[id] = nil
         asking[id] = nil
         note(.entered, in: id)

@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.106 (2026-12-25)
+
+- Studio: a new room takes one click (ARI-1127). New room is also beside Active, above your rooms. There is no name to fill in first: it is called Room 1, Room 2 and so on, and is ready to enter, with Copy link and Rename on its card. Guests still wait until you click Let in.
+
 ## 1.105 (2026-12-25)
 
 - Guest calls: a room has one link for everybody. Click Copy Link and send it. There is no name or email to type, for you or for your guest, and nobody comes in until you click Let in (ARI-1109).

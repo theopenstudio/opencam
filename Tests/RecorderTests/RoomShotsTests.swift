@@ -184,8 +184,9 @@ final class RoomShotsTests: XCTestCase {
                 try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("studio-log.png"))
                 window.close()
             }
-            model.rooms.form = name == "new" ? .room : nil
-            if name == "alone" { model.rooms.enter(try XCTUnwrap(model.rooms.picked)) }
+            model.rooms.form = nil
+            if name == "new" { model.newRoom() }
+            if name == "alone" { model.rooms.enter(try XCTUnwrap(model.rooms.all.first { $0.name == "Dana Levi" }?.id)) }
             if name == "guest" { guests.forEach { model.call.admit($0.id) } }
             if name == "waiting" || name == "guest" { model.call.page?.onMessage?(.state(CallState(room: .connected, guests: name == "guest" ? guests : []))) }
             if name == "asks", let here = model.rooms.now {
