@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## Unreleased
+## 1.103 (2026-12-24)
 
 - Guests on a phone: the guest page has a phone view (ARI-1099). Sideways, the shared screen fills the display, two fingers zoom into it, and the buttons leave by themselves. The people are small pictures to move to a corner or hide. Upright, the people are above the screen. It changes only what that guest sees.
 - A guest whose phone was locked, or who opened another app, is told so. Their camera and mic are opened again and their recording goes on in a new piece. Turning the phone while it records starts a new piece too, so no part of it lies on its side.

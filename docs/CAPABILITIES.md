@@ -994,6 +994,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.103**: Guests on a phone get a view of their own: sideways, your screen fills the display. Let in counts for one visit, and the card says when somebody asks to come back in. A guest's recording goes on through a lost connection. One take from a guest can be 100 GB at most, and nothing of theirs is saved here while less than 10 GB is free, so guests can't fill your disk.
 - **Version 1.102**: Guest calls are an add-on now, with nothing to download. If you already used OpenCam, they are still on. Turn them off in Settings, Add-ons, if you only record yourself. Your call settings and recordings stay.
 - **Version 1.101**: When the layout changes, you and your screen glide to their new places, in the editor and in the exported video. Layout Changes turns it off, for the whole take. Older takes look as they did.
 - **Version 1.100**: The Studio, a room for recording two people. Invite a guest with a link, and each of you is recorded on your own computer, apart. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. The two of you and your screen share the picture, with the same row of layouts as Record, and D marks a moment to come back to.
