@@ -20,7 +20,7 @@ While both talk, each guest's browser records the guest at full quality, on thei
 | `src/core/recorder.ts` | Records a stream into MP4 pieces with the browser's MediaRecorder. |
 | `src/core/store.ts` | Where pieces wait in the guest's browser (IndexedDB, or memory when there is none). |
 | `src/core/uploader.ts` | Sends the pieces to the host, paced, and sends again what had no answer. |
-| `src/guest/` | The guest page: lobby, call, recording, sending. |
+| `src/guest/` | The guest page: lobby, call, recording, sending. `phone.ts` is what is different on a phone, and `recorder.ts` makes sure a recording always ends. |
 | `src/host/` | The host page: the call inside OpenCam, the bridge to Swift, the spare copy. |
 | `src/server/` | The site's one function, `/api/join`: reads a short link's code and makes the guest's token. |
 | `build.mjs` | Builds `dist/site` (the guest page alone), `dist/vercel` (the guest page and its function, for short links) and `dist/host`. With `--app` it copies the host page into `../Resources/Call`, and the guest page into `../Resources/Call/guest`. |
