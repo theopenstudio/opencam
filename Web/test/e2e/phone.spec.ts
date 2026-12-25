@@ -702,14 +702,21 @@ test('somebody who left at the door and kept the page open sends the rest after 
 });
 
 test('a part the host stopped while the last one was still closing is not recorded', async ({ browser }) => {
-  const { host, page, close } = await recordedPhone(browser, (page) => page.addInitScript(() => {
-    const real = MediaRecorder.prototype.stop;
-    MediaRecorder.prototype.stop = function () { setTimeout(() => real.call(this), 1500); };
-  }));
+  const { host, page, close } = await recordedPhone(browser, async (page) => {
+    await deaf(page);
+    await page.addInitScript(() => {
+      const real = MediaRecorder.prototype.stop;
+      MediaRecorder.prototype.stop = function () { (window as any).__closing = true; setTimeout(() => real.call(this), 2000); };
+    });
+  });
+  // The end of the first part never arrives. The next part does, so the first one is closed only then.
+  await page.evaluate(() => ((window as any).__deaf = true));
   await toPage(host.page, { type: 'record', take: 'BACK', part: 1 });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => ((window as any).__deaf = false));
+  await expect.poll(() => page.evaluate(() => (window as any).__closing), { timeout: 30_000 }).toBe(true);
   await toPage(host.page, { type: 'stop', take: 'BACK', part: 1 });
-  await page.waitForTimeout(3500);
+  await page.waitForTimeout(4000);
   expect((await guestState(page)).recording).toBe(null);
   await close();
 });
