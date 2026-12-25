@@ -177,6 +177,7 @@ private struct PeopleView: View {
                         invites(0)
                         invites(1)
                         invites(2)
+                        invites(3)
                     }
                     if let now = rooms.now, rooms.form == .calls(now.id) { CallsOffer(rooms: rooms) }
                     WaitingList(rooms: rooms)
@@ -207,11 +208,11 @@ private struct PeopleView: View {
         if call.isOn { Text(call.status).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1).fixedSize() }
     }
 
-    /// Small: `short` 0 has all the words, 1 has fewer, 2 is only the icons.
+    /// Small: `short` 0 has all the words, 1 has fewer, 2 only the link's, 3 is only the icons.
     private func invites(_ short: Int) -> some View {
         let shares = scene.screenSize == nil
         return HStack(spacing: 6) {
-            Button { if let id = rooms.here { model.copyLink(id) } } label: { ShortLabel(name: "Copy link", icon: "link", words: short < 2) }
+            Button { if let id = rooms.here { model.copyLink(id) } } label: { ShortLabel(name: "Copy link", icon: "link", words: short < 3) }
                 .howTo("Invite with a link", "Copy link. Send it to anyone, and let them in when they come.")
             Button { scene.chooseScreen() } label: { ShortLabel(name: shares ? short == 0 ? "Share a call's window" : "Share a window" : short == 0 ? "Change the screen" : "Screen", icon: "macwindow.on.rectangle", words: short < 2) }
                 .howTo("Record a call", shares ? "Share a call's window, or any window or screen." : "Change the screen you share.")

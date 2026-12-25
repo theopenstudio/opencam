@@ -245,18 +245,21 @@ struct WaitingList: View {
 
     private func row(_ one: CallKnock) -> some View {
         let name = one.name.isEmpty ? rooms.now?.room.invite(one.id)?.label ?? "Your guest" : one.name, going = rooms.letting[one.id] == one.visit
-        return HStack(spacing: 8) {
-            ZStack {
-                Rectangle().fill(.black.opacity(0.35))
-                if let face = rooms.faces[one.id] { Image(nsImage: face).resizable().scaledToFill() } else { Image(systemName: "person.fill").font(.system(size: 11)).foregroundStyle(.quiet) }
-            }
-            .frame(width: 40, height: 28).clipShape(RoundedRectangle(cornerRadius: Kit.Corner.small, style: .continuous)).accessibilityHidden(true)
-            Text(name).font(.kit(.body)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 6) {
-                Button(going ? "Letting in" : "Let in") { rooms.letIn(one.id, visit: one.visit) }.buttonStyle(.pillMain).disabled(going).accessibilityLabel("Let \(name) in")
-                Button("Deny") { rooms.deny(one.id) }.buttonStyle(.pill).accessibilityLabel("Deny \(name)")
-            }
-            .controlSize(.small).focusable(false).fixedSize()
+        let face = ZStack {
+            Rectangle().fill(.black.opacity(0.35))
+            if let face = rooms.faces[one.id] { Image(nsImage: face).resizable().scaledToFill() } else { Image(systemName: "person.fill").font(.system(size: 11)).foregroundStyle(.quiet) }
+        }
+        .frame(width: 40, height: 28).clipShape(RoundedRectangle(cornerRadius: Kit.Corner.small, style: .continuous)).accessibilityHidden(true)
+        let who = Text(name).font(.kit(.body)).lineLimit(2)
+        let choice = HStack(spacing: 6) {
+            Button(going ? "Letting in" : "Let in") { rooms.letIn(one.id, visit: one.visit) }.buttonStyle(.pillMain).disabled(going).accessibilityLabel("Let \(name) in")
+            Button("Deny") { rooms.deny(one.id) }.buttonStyle(.pill).accessibilityLabel("Deny \(name)")
+        }
+        .controlSize(.small).focusable(false).fixedSize()
+        // In a narrow panel the buttons are under the name, so a name is never cut to a few letters.
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { face; who.frame(minWidth: 110, idealWidth: 110, maxWidth: .infinity, alignment: .leading); choice }
+            HStack(alignment: .top, spacing: 8) { face; VStack(alignment: .leading, spacing: 4) { who; choice }.frame(maxWidth: .infinity, alignment: .leading) }
         }
         .accessibilityElement(children: .contain).accessibilityLabel(rooms.isBack(one.id) ? "\(name) is back and waiting" : "\(name) is waiting")
     }

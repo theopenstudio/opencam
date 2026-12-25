@@ -198,6 +198,7 @@ final class RoomShotsTests: XCTestCase {
             }
             if name == "door", let here = model.rooms.here {
                 model.rooms.copyLink(in: here)
+                model.call.page?.onMessage?(.state(CallState(room: .connected, guests: model.call.state.guests)))
                 atDoor = ["Sam", "", "Maximiliana von Hohenberg-Lichtenstein"]
                 await model.rooms.lookAtDoor()
                 for (n, one) in model.rooms.waiting.enumerated() where n != 1 {
@@ -208,9 +209,9 @@ final class RoomShotsTests: XCTestCase {
                     }
                     model.call.page?.onMessage?(.knock(guest: one.id, picture: try XCTUnwrap(face.tiffRepresentation)))
                 }
-                XCTAssertGreaterThanOrEqual(model.rooms.waiting.count, 3)
+                XCTAssertEqual(model.rooms.waiting.map(\.name), ["Sam", "Guest 1", "Maximiliana von Hohenberg-Lichtenstein"])
                 // What the room's menu has, as a list: an open menu isn't in a picture.
-                let host = NSHostingView(rootView: VStack(alignment: .leading) { LinkItems(model: model, rooms: model.rooms, one: try! XCTUnwrap(model.rooms.now)) }.padding(20).background(Color(white: 0.15)).preferredColorScheme(.dark))
+                let host = NSHostingView(rootView: VStack(alignment: .leading) { LinkItems(model: model, rooms: model.rooms, one: try! XCTUnwrap(model.rooms.now)) }.padding(20).background(Color(white: 0.9)))
                 host.frame = CGRect(origin: .zero, size: host.fittingSize)
                 let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: rep)
