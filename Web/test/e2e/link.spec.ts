@@ -274,6 +274,38 @@ test('whoever drops out goes on recording at the door, and all of it comes after
   await Promise.all([host.context, one].map((c) => c.close()));
 });
 
+test('too long at the door the recording stops and is kept, and it goes on in a new file once they are let in', async ({ browser }) => {
+  const link = new OneLink(), take = 'REC_20261225_113000';
+  const host = await openHost(browser, link.room, { lets: [] });
+  const one = await visitor(browser);
+  // The two minutes, in five seconds.
+  await one.addInitScript(() => {
+    const real = window.setTimeout;
+    (window as any).setTimeout = (run: any, ms?: number, ...rest: any[]) => real(run, ms === 120_000 ? 5000 : ms, ...rest);
+  });
+  const page = await one.newPage();
+  await askIn(page, link.url, 'Sam');
+  const first = await link.one();
+  await link.letIn(host.page, first);
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.canRecord).toBe(true);
+  await toPage(host.page, { type: 'record', take, part: 0 });
+  await expect.poll(async () => (await messages(host.page, 'full')).length, { timeout: 20_000 }).toBeGreaterThan(1);
+  await serverAsks('RemoveParticipant', link.room, { identity: first.identity });
+  await expect(page.locator('#banner-text')).toHaveText('Waiting for Ariel to let you in again. You are still being recorded.');
+  await expect(page.locator('#banner-text')).toHaveText('Waiting for Ariel to let you in again.', { timeout: 15_000 });
+  await expect.poll(async () => (await guestState(page)).recording).toBeFalsy();
+  await page.waitForTimeout(2000);
+  expect((await guestState(page)).recording).toBeFalsy();
+
+  await link.letIn(host.page, await link.one());
+  await expect.poll(async () => !!(await guestState(page)).recording, { timeout: 20_000 }).toBe(true);
+  await page.waitForTimeout(4000);
+  await toPage(host.page, { type: 'stop', take, part: 0 });
+  const ends = async () => (await messages(host.page, 'full')).filter((m) => m.final).map((m) => m.segment).sort();
+  await expect.poll(ends, { timeout: 60_000 }).toEqual([0, 1]);
+  await Promise.all([host.context, one].map((c) => c.close()));
+});
+
 test('what somebody recorded before they left at the door is sent the next time they are let in, also with a new link', async ({ browser }) => {
   const link = new OneLink(), take = 'REC_20261225_120000';
   const host = await openHost(browser, link.room, { ack: false, lets: [] });

@@ -210,7 +210,8 @@ import XCTest
         let had = pieces(back.id, "part")
         try await soon("Their recording goes on") { pieces(back.id, "part") >= had + 2 }
         call.partEnded(at: 10)
-        call.takeFinished("REC_20261225_030303", length: 10, thrown: false)
+        // Its movie is made up, so nothing can go into it.
+        call.takeFinished("REC_20261225_030303", length: 10, thrown: true)
         try await soon("Everything came") { pieces(first.id, "end") >= 1 && pieces(second.id, "end") >= 1 && pieces(back.id, "end") >= 2 }
 
         // A new link: the old one is over, and nobody in the call notices.

@@ -95,7 +95,7 @@ At the door the page sets its name and two attributes: `face`, a JPEG in base64 
 | `{visit, door, keep}` | Goes to the same door with a pass of its own, and stores `keep`. Only for `guest-door`. |
 | `{visit, pass}` | Let in: leaves the door and joins the call with `pass`, which is for one visit within two minutes. |
 
-A pass is used only when it is for this guest, this room and this server's key. Whoever drops out of the call, reloads, or comes back after a long lock is at the door again, and their recording goes on meanwhile. It waits under the call's room, and is sent after Let in.
+A pass is used only when it is for this guest, this room and this server's key. Whoever drops out of the call, reloads, or comes back after a long lock is at the door again, and their recording goes on meanwhile, for two minutes at most. It waits under the call's room, and is sent after Let in.
 
 ## Tokens
 

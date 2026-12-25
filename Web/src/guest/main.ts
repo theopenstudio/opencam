@@ -1203,6 +1203,18 @@ let faceTimer: ReturnType<typeof setInterval> | null = null;
 let doorToken = '';
 
 const FACE_EVERY = 10_000;
+/** How long the recording goes on at the door. Nothing there says whether the host is still recording, or there at all. */
+const DOOR_GRACE = 120_000;
+let doorTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Too long at the door: it stops, and all of it is kept. Let in again while the host still records, it goes on in a new file. */
+async function enoughAtDoor(): Promise<void> {
+  doorTimer = null;
+  if (over() || !page.waiting) return;
+  page.due = null;
+  doorWord();
+  await stopRecording(null, 'Too long at the door.');
+}
 const FULL = 'A lot of people are waiting. Trying again.';
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -1237,6 +1249,7 @@ async function toDoor(after = 0, own = ''): Promise<void> {
   const mine = ++turn, stale = () => mine !== turn || over();
   page.waiting = true;
   if (page.inside) {
+    doorTimer ??= setTimeout(() => void enoughAtDoor(), DOOR_GRACE);
     showHost();
     showScreen();
     if (!coming) void keepOn();
@@ -1388,6 +1401,8 @@ async function comeIn(pass: string): Promise<void> {
     }
     if (page.room !== room) return void room.disconnect(false).catch(() => undefined);
     page.waiting = false;
+    if (doorTimer) clearTimeout(doorTimer);
+    doorTimer = null;
     void room.startAudio().catch(() => undefined);
     await useSpeaker(room);
     await publish(room);
