@@ -281,6 +281,7 @@ package struct EditMedia {
     package func build(_ t: Timeline, pieces: [Timeline.Piece], picture: Bool, voice wantsVoice: Bool, live: LiveVoice? = nil, size: ExportSize = .camera) throws -> Built {
         let out = AVMutableComposition()
         let videoOut = picture && video != nil ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
+        let glides = videoOut == nil ? [] : glides(t, pieces)
         let voiceOut = wantsVoice && (voice != nil || pieces.contains { $0.fill.flatMap { fills[$0.file] }.map { $0.isFootage && $0.hasVoice } ?? false }) ? out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         let base = base(t)
         videoOut?.preferredTransform = base.transform
@@ -293,6 +294,8 @@ package struct EditMedia {
         struct Own { let source: CardSource, track: AVMutableCompositionTrack; var turns: [(at: Double, transform: CGAffineTransform)] = [], colors: [(at: Double, grade: Grade?)] = [] }
         var owns: [Own] = []
         let people = t.guests ?? []
+        /// What each picture is made of, for the stills of those that leave in a smooth move.
+        var puts: [CardSource: [(at: CMTime, track: AVAssetTrack, part: CMTimeRange)]] = [:]
         /// Each guest's voice, on a track of its own.
         var voices: [String: AVMutableCompositionTrack] = [:]
         func turned(_ m: EditMedia) -> CGAffineTransform { t.flipped == true && !m.isFootage ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform }
@@ -319,6 +322,7 @@ package struct EditMedia {
                         let part = CMTimeRange(start: own.start + moved, duration: own.duration).intersection(has)
                         guard part.isValid, !part.isEmpty else { continue }
                         try track.insertTimeRange(part, of: source, at: at + (part.start - moved - range.start))
+                        if track === videoOut { puts[.me, default: []].append((at + (part.start - moved - range.start), source, part)) }
                         if track === voiceOut, live != nil {
                             var wav = -1
                             if let url = voice.wav {
@@ -367,6 +371,7 @@ package struct EditMedia {
                         let part = CMTimeRange(start: start + moved, end: Self.time(shot.range.end) + moved).intersection(shot.media.videoRange)
                         guard part.isValid, !part.isEmpty else { continue }
                         try owns[i].track.insertTimeRange(part, of: track, at: at + (part.start - moved - range.start))
+                        puts[source, default: []].append((at + (part.start - moved - range.start), track, part))
                         let begin = total + shot.range.start - r.start
                         // A guest is never turned around or graded: that is about your own cameras.
                         owns[i].turns.append((begin, source == .camera2 ? turned(shot.media) : shot.media.transform))
@@ -379,6 +384,7 @@ package struct EditMedia {
                         let part = CMTimeRange(start: Self.time(run.range.start), end: Self.time(run.range.end)).intersection(screen.range)
                         guard part.isValid, !part.isEmpty else { continue }
                         try screenOut.insertTimeRange(part, of: screen.track, at: at + (part.start - range.start))
+                        puts[.screen(0), default: []].append((at + (part.start - range.start), screen.track, part))
                     }
                 }
                 func changes(_ plan: SceneFile) -> [SceneFile.Change] {
@@ -392,6 +398,17 @@ package struct EditMedia {
                 }
                 total += r.length
             }
+        }
+        // One that leaves in a smooth move is a still from right before it left: nothing filmed after that shows.
+        var stills: [CardSource: AVMutableCompositionTrack] = [:]
+        for one in Glide.left(glides) {
+            let at = Self.time(one.at), end = Self.time(min(one.end, total)), a = Self.time(one.at - 0.004), b = Self.time(one.at - 0.001)
+            guard end > at, let put = puts[one.source]?.last(where: { $0.at <= b && $0.at + $0.part.duration >= b }) else { continue }
+            let from = max(a, put.at), part = CMTimeRange(start: put.part.start + (from - put.at), duration: b - from)
+            guard part.duration > .zero else { continue }
+            if stills[one.source] == nil { stills[one.source] = out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) }
+            try stills[one.source]?.insertTimeRange(part, of: put.track, at: at)
+            stills[one.source]?.scaleTimeRange(CMTimeRange(start: at, duration: part.duration), toDuration: end - at)
         }
         var video: AVMutableVideoComposition?
         let colored = colors.contains { $0.grade != nil }
@@ -410,7 +427,7 @@ package struct EditMedia {
             func instruction(_ range: CMTimeRange, passthrough: Bool = false, layers: [LayerDraw] = []) -> SceneInstruction {
                 SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, before: before, pieces: pieces,
                                  colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers,
-                                 cards: cards, flipped: t.flipped == true, chosen: size != .camera)
+                                 cards: cards, flipped: t.flipped == true, chosen: size != .camera, glides: glides, stills: stills.mapValues(\.trackID))
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
             let plain = !hasScreen && !zoomed && !arranged && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity && !resized

@@ -238,6 +238,8 @@ package struct SceneFile: Codable, Equatable {
     package var schema = plain
     package var frame = FrameShape.native
     package var changes: [Change] = []
+    /// One layout glides into the next, in the edited video. nil, or false: it cuts, as in every take from before it was there. See `Glide`.
+    package var smooth: Bool?
 
     package static func url(for movie: URL) -> URL { movie.deletingPathExtension().appendingPathExtension("scene.json") }
     /// A take has one for each size of screen it recorded.
@@ -444,13 +446,14 @@ package struct SceneFile: Codable, Equatable {
     /// Nothing worth keeping.
     package var isPlain: Bool { frame == .native && changes.allSatisfy { $0.scene.isJustMe && !$0.scene.isZoomed && !$0.scene.isPlaced } }
 
-    package init(schema: String = plain, frame: FrameShape = FrameShape.native, changes: [Change] = []) {
+    package init(schema: String = plain, frame: FrameShape = FrameShape.native, changes: [Change] = [], smooth: Bool? = nil) {
+        self.smooth = smooth
         self.schema = schema
         self.frame = frame
         self.changes = changes
     }
 
-    private enum CodingKeys: String, CodingKey { case schema, frame, changes }
+    private enum CodingKeys: String, CodingKey { case schema, frame, changes, smooth }
 
     /// The new number only where there are cards, so nothing else in a folder looks new to an older version.
     package func encode(to encoder: Encoder) throws {
@@ -458,5 +461,6 @@ package struct SceneFile: Codable, Equatable {
         try c.encode(changes.contains { $0.scene.arrangement != nil || $0.scene.cards != nil } ? Self.withCards : schema == Self.withCards ? Self.plain : schema, forKey: .schema)
         try c.encode(frame, forKey: .frame)
         try c.encode(changes, forKey: .changes)
+        try c.encodeIfPresent(smooth, forKey: .smooth)
     }
 }

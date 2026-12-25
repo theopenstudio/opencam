@@ -228,10 +228,11 @@ final class EditorModel: ObservableObject {
     var parts: [Edit.More] { more }
     private var firstSeek: Double?
     private(set) var pieces: [Timeline.Piece] = []
+    var glidesMade: GlidesMade?
     private var pauseKey: PauseKey?
     private var pausesLeft: [Timeline.Pause] = []
     /// Seconds in the edited video. An added part is one point in the recording, so `head` is not enough.
-    private var place = 0.0
+    private(set) var place = 0.0
     private var seeking = false
     private var nextSeek: Double?
     private var observer: Any?
@@ -1255,6 +1256,8 @@ final class EditorModel: ObservableObject {
         }
         changed(onlyNotes: a == b, onlyVoice: Self.onlyVoice(a, b))
         if color, a == b { colorChanged(now: true) }
+        // Another layout right where the playhead is: see it, not the first moment of the way there.
+        if new.scenes != old.scenes { waitForMove() }
     }
 
     /// Only the voice's sound or Clean changed: the picture and the cuts are the same, so playback goes on and the voice changes under it.
@@ -1524,6 +1527,7 @@ final class EditorModel: ObservableObject {
         endNudge()
         var card = false
         if case .card? = selection { card = true }
+        if card || selectedBlur != nil { waitForMove() }
         if !card, cropping { cropping = false }
         guard !picking else { return }
         pickedTries = []
@@ -2178,6 +2182,7 @@ final class EditorModel: ObservableObject {
         pause()
         if original { toggleOriginal() }
         clearSelection()
+        waitForMove()
         blurTool = shape
     }
 

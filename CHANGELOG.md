@@ -12,6 +12,14 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Guest calls are an add-on, with nothing to download. They stay on for everyone who used OpenCam before, also without call settings, and are off only where OpenCam is new. When they are off, the Studio records you alone, and Invite offers to turn them on. Turning them off keeps your call settings, keys, rooms and recordings, and takes with a guest still open and export.
 - Invite has a button to the call settings when they aren't filled in yet.
 
+## 1.101 (2026-12-24)
+
+- When the layout changes in a take, you, your guests and your screen glide from the old places to the new ones, in 0.4 seconds, slow at both ends (ARI-1081). Place, size, round corners and margins move together. What comes or goes fades, and what goes is a still of its last picture, so nothing from after you hid it shows. The editor and the export show the same.
+- Layout Changes, in the same menus as Margins in the editor, is Cut or Smooth, for the whole take. It is one undo.
+- New recordings start on Smooth. Takes from before stay on Cut and look exactly as they did. While you record, the live picture still switches at once.
+- A place you cut away makes no move, and a box you dragged while recording plays as you dragged it. Masks stay on what they cover all the way.
+- Click your face or the screen, pick a layout, or draw a mask, in the middle of a move, and the playhead goes to where the move ends.
+- A take with a screen recorded beside it always saves its layouts, also when only you showed.
 ## 1.100 (2026-12-24)
 
 - A new room, Studio, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).

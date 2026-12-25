@@ -404,7 +404,7 @@ final class SceneModel: ObservableObject {
         source = nil
         switches = []
         resized = nil
-        file = SceneFile(frame: frame)
+        file = SceneFile(frame: frame, smooth: true)
         file.add(scene, at: 0)
     }
 }
