@@ -22,7 +22,7 @@ function roomName(): string {
   return `oc-test-${Date.now().toString(16)}-${counter++}`;
 }
 
-async function openHost(browser: Browser, room: string, options: { ack?: boolean } = {}): Promise<{ page: Page; context: BrowserContext }> {
+async function openHost(browser: Browser, room: string, options: { ack?: boolean; lets?: string[] } = {}): Promise<{ page: Page; context: BrowserContext }> {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.addInitScript((ack: boolean) => {
@@ -41,6 +41,7 @@ async function openHost(browser: Browser, room: string, options: { ack?: boolean
   }, options.ack ?? true);
   await page.goto(`${BASE}/host/`);
   await page.waitForFunction(() => (window as any).__toApp.some((m: Message) => m.type === 'ready'));
+  await toPage(page, { type: 'let', guests: options.lets ?? ['guest-1', 'guest-2', 'guest-sam', 'guest-lee'] });
   await toPage(page, {
     type: 'connect',
     url: SERVER,
@@ -403,7 +404,7 @@ test('a link that is broken or expired says so', async ({ browser }) => {
 test('a guest joins from a short link and is recorded the same way', async ({ browser }) => {
   const room = 'oc-' + randomBytes(8).toString('hex');
   const guestId = 'guest-' + randomBytes(6).toString('base64url');
-  const host = await openHost(browser, room);
+  const host = await openHost(browser, room, { lets: [guestId] });
   // Made the way OpenCam makes them, with the test server's secret.
   const code = makeCode({ room, guest: guestId, expires: Math.floor(Date.now() / 1000) + 3600, host: 'Ariel' }, 'secret');
   const context = await browser.newContext();
@@ -667,6 +668,21 @@ test('a link is for one email, and its guest waits until the host lets them in',
   await expect.poll(() => sam.page.evaluate(() => document.querySelector<HTMLVideoElement>('#host-video')!.videoWidth)).toBeGreaterThan(0);
   await expect.poll(async () => Math.max(0, ...(await messages(host.page, 'levels')).map((m: any) => m.levels['guest-sam'] ?? 0)), { timeout: 15_000 }).toBeGreaterThan(0.01);
   await Promise.all([host, sam].map((p) => p.context.close()));
+});
+
+test('somebody with a pass who was not let in gets nothing of the host, and OpenCam is told', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room, { lets: ['guest-lee'] });
+  const lee = await openGuest(browser, room, 'guest-lee');
+  await expect.poll(() => lee.page.evaluate(() => document.querySelector<HTMLVideoElement>('#host-video')!.videoWidth)).toBeGreaterThan(0);
+  // An old kind of link, so their pass has everything.
+  const sam = await openGuest(browser, room, 'guest-sam');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.map((g: any) => g.identity).sort()).toEqual(['guest-lee', 'guest-sam']);
+  await toPage(host.page, { type: 'record', take: 'REC_8', part: 0 });
+  await new Promise((resolve) => setTimeout(resolve, 6000));
+  expect(await sam.page.evaluate(() => document.querySelector<HTMLVideoElement>('#host-video')!.videoWidth)).toBe(0);
+  expect((await messages(host.page, 'full')).filter((m) => m.guest === 'guest-sam')).toEqual([]);
+  await Promise.all([host, lee, sam].map((p) => p.context.close()));
 });
 
 test('somebody who was let in is recorded like any guest', async ({ browser }) => {

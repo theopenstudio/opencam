@@ -4,6 +4,15 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## Unreleased
 
+- Guest calls: somebody you take out sees and hears nobody from that moment, whatever their page does, and what they recorded still comes. They are let go when it is here, when nothing came for two minutes, or after 30 minutes. Before, a changed page could stay and go on seeing and hearing the other guests (ARI-1092).
+- Guest calls: a call that is ending closes when a guest has sent nothing for two minutes, also when their page says there is more. What is left stays with them.
+- Guest calls: the host's pass is never written to the log.
+- Guest calls: nobody comes in without your click. A guest's page could keep the pass it had once and come back past the door, for as long as the link works. Whoever does is cut off at once and has to ask again. Whoever drops out while you are in the room still comes back by themselves.
+- Guest calls: your picture, sound and screen go only to who you let in, from the first moment of the call.
+- Guest calls: somebody you took out who comes back is cut off again at once.
+- Guest calls: a guest can put 100 GB in one take, and with less than 10 GB free nothing of theirs is saved. It stays on their computer until there is room, and OpenCam says so once.
+- The guest page asks at the door again when OpenCam was opened again in the middle of a call, instead of saying that the guest was removed.
+- Turning guest calls off says that links don't end by it. Close a room first to end its links.
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
 ## 1.102 (2026-12-24)

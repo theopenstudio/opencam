@@ -75,6 +75,7 @@ final class StudioPictureTests: XCTestCase {
         let made = (camera: DeviceInfo(id: "made-up", name: "Desk camera"), format: FormatInfo(id: "4k", width: 3840, height: 2160, fps: 30), mic: DeviceInfo(id: "made-up-mic", name: "Desk mic"))
         model.pretend(made)
         model.call.open(try XCTUnwrap(CallPage(files: folder)))
+        model.call.admit("maya")
         model.call.page?.onMessage?(.state(CallState(room: .connected, guests: [CallGuest(id: "maya", name: "Maya", quality: "excellent")], mic: true, camera: true)))
         scene.screen.onChange?(screenSize, nil)
         XCTAssertEqual(scene.arrangement, .beside)

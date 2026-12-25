@@ -204,7 +204,7 @@ final class RoomsModel: ObservableObject {
         admitted.remove(guest)
         if let room = find(id)?.room, let one = (id == here ? call.state.waiting : others[id]?.waiting ?? []).first(where: { $0.id == guest }) { turnedAway(one, room) }
         if id == here {
-            if call.state.waiting.contains(where: { $0.id == guest }) { call.drop(guest) } else if call.guests.contains(where: { $0.id == guest }) { call.remove(guest) }
+            if call.guests.contains(where: { $0.id == guest }) { call.remove(guest) } else { call.drop(guest) }
         }
     }
 

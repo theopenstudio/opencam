@@ -317,6 +317,8 @@ export type FromApp =
   | { type: 'chat'; to: string | null; but?: string; name: string; text: string }
   /** Shows a reaction to every guest. `but`: whoever sent it shows it already. */
   | { type: 'react'; emoji: string; but?: string }
+  /** Everybody the host let in, in this call, as one list each time. Nobody else gets anything of the host, and nothing is taken from them. */
+  | { type: 'let'; guests: string[] }
   /** Takes one guest out. What they recorded keeps coming. */
   | { type: 'remove'; guest: string }
   /** The call is over: guests are told, the host's camera and mic stop, and what guests still have keeps coming. */
@@ -337,6 +339,13 @@ export interface GuestState {
   canRecord: boolean;
   /** `poor` once their connection has been weak for a while (quality.ts), else `good`. */
   quality: string;
+  /** The call server's own name for this time they came. */
+  visit: string;
+}
+
+/** Who gets the host's picture, sound and screen: whoever was let in, without who was taken out. For LiveKit's track permissions. */
+export function whoSees(allowed: Iterable<string>, removed: ReadonlySet<string>): { participantIdentity: string; allowAll: true }[] {
+  return [...new Set(allowed)].filter((g) => guestAllowed(g) && !removed.has(g)).map((g) => ({ participantIdentity: g, allowAll: true }));
 }
 
 /** Somebody who opened their link and asks to come in. */
