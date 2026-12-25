@@ -8,11 +8,11 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { emailCheck } from '../../src/core/email.ts';
+import { CALL_PORT, PAGE_PORT } from '../ports.ts';
 import { token } from '../token.ts';
 
-
-export const SERVER = 'ws://127.0.0.1:7880';
-export const BASE = 'http://127.0.0.1:4173';
+export const SERVER = `ws://127.0.0.1:${CALL_PORT}`;
+export const BASE = `http://127.0.0.1:${PAGE_PORT}`;
 
 export type Message = Record<string, any> & { type: string };
 
@@ -147,7 +147,7 @@ export async function shareScreen(host: Page): Promise<void> {
 
 /** What OpenCam asks the call server from the Mac. */
 export async function serverAsks(what: string, room: string, body: object): Promise<any> {
-  const answer = await fetch(`http://127.0.0.1:7880/twirp/livekit.RoomService/${what}`, {
+  const answer = await fetch(`http://127.0.0.1:${CALL_PORT}/twirp/livekit.RoomService/${what}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token({ identity: 'opencam', room, admin: true })}` },
     body: JSON.stringify({ room, ...body }),
