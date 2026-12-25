@@ -236,6 +236,8 @@ The sound new takes start with is one key, `soundForNewTakes`, in the app's sett
 
 In `~/Library/Application Support/Free the Cam/`: Transcripts is `Models/bark-3.0/`, where it always was, and Clear voice is `Add-ons/clear-voice/`, with the program `deep-filter` and its license. An add-on is there when all its files are. A folder named `.working-<number>-...` is one being added, and is removed when OpenCam quits or the next time it opens. The key `clearVoiceNotMissed` in the app's settings is set once the message about Clear voice after an update was closed, or it was removed by hand. New in 1.99.31.
 
+Guest calls has no files, only keys in the app's settings. `firstOpenWasNew`, true or false, is whether OpenCam was new on this Mac the first time a version with this key opened. It is written once and never changed. `addOnsPageShown` is true once the first-open page was shown. `guestCallsOn`, true or false, is there once somebody turned guest calls on or off. Without it they are on, unless `firstOpenWasNew` is true.
+
 ## LUTs
 
 `~/Library/Application Support/Free the Cam/LUTs/` has the LUT files a grade's `lut` names, as 3D `.cube` files (`LUT_3D_SIZE` 2 to 65, `DOMAIN_MIN` and `DOMAIN_MAX`, comments with `#`, red changing fastest). A LUT is added by copying a file in, and an existing file is never replaced: the same bytes keep the name, a different file gets a number (`Warm 2.cube`). A look made from a photo is saved the same way. A line `# PALETTE r g b r g b ...` (five colors from 0 to 1, dark to light) says what it looks like. A name is a plain file name: one with a folder, `..` or a leading dot is never used. A LUT that is missing or can't be read is not applied. New in 1.29.

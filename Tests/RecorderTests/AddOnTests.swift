@@ -70,7 +70,8 @@ final class AddOnTests: XCTestCase {
     func testTheListIsWhole() throws {
         XCTAssertEqual(AddOn.all.map(\.id), AddOn.ID.allCases)
         for a in AddOn.all {
-            XCTAssertFalse(a.name.isEmpty || a.does.isEmpty || a.maker.isEmpty || a.license.isEmpty)
+            XCTAssertFalse(a.name.isEmpty || a.does.isEmpty || a.maker.isEmpty)
+            XCTAssertEqual(a.isInApp, a.license == nil && a.licenseLink == nil, "what is downloaded has a license")
             XCTAssertFalse((a.does + a.maker).contains("\u{2014}"))
             XCTAssertEqual(Set(a.files.map(\.path)).count, a.files.count)
             for f in a.files {

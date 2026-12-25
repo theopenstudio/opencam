@@ -149,6 +149,7 @@ struct MainView: View {
             ImportSheets(model: model)
             GenerateScriptSheets(model: model)
             StudioSheets(model: model)
+            AddOnsFirstSheet(model: model)
         }
     }
 

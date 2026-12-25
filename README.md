@@ -76,7 +76,7 @@ Your recording is never changed. Every cut can come back.
 
 - **Color.** Pick a look and see it on your own picture, or make one from a photo you like.
 - **Sound.** Pick a sound and your voice is even and clear. Or match a recording of a voice you like. Clear voice takes the noise out from under your words, on your Mac.
-- **Add only what you want.** Transcripts and Clear voice are add-ons. You see how big each one is, add it with one click, and remove it whenever you want.
+- **Add only what you want.** Transcripts and Clear voice are add-ons. You see how big each one is, add it with one click, and remove it whenever you want. Guest calls can be turned on or off there too, with nothing to download.
 - **Frame expansion.** Film in a corner and look like you're in a big office. AI extends the view from your camera, using your position and size to judge what fits. The room picture guides the style, so the laptop can be closed or left out and the mic can stay partly out of shot. It needs a KIE key, and a room costs about 25 to 50 cents.
 - **Masking.** Hide a face, a name or a screen. It can follow what it hides, and it stays on it when you change the layout.
 

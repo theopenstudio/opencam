@@ -220,6 +220,7 @@ struct InviteRows: View {
 struct RoomForm: View {
     @ObservedObject var model: AppModel
     @ObservedObject var rooms: RoomsModel
+    @ObservedObject private var addOns = AddOnStore.shared
     /// nil: a new room.
     let id: String?
     @State private var room = ""
@@ -229,11 +230,17 @@ struct RoomForm: View {
 
     private var mails: Bool { !email.trimmingCharacters(in: .whitespaces).isEmpty }
     private var missing: String? { rooms.call.missing }
+    private var off: Bool { !rooms.call.isAdded() }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if id == nil { TextField("Room name, or your guest's", text: $room).focused($typing).onSubmit { go(copy: false) }.accessibilityLabel("Room name") }
-            if let missing {
+            if off {
+                // A room is for recording alone too, so only Invite asks.
+                if id != nil {
+                    Text("Guest calls are off. Turn them on to invite someone with a link. Nothing is downloaded.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                }
+            } else if let missing {
                 Text(missing).font(.kit(.small)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true)
             } else {
                 TextField(id == nil ? "Guest's email, now or later" : "Guest's email", text: $email).focused($typing, equals: id != nil).onSubmit { go(copy: false) }.accessibilityLabel("Guest's email")
@@ -241,8 +248,10 @@ struct RoomForm: View {
                 Text("The link only works with this email. It opens in your mail app, and you send it.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             Flow(spacing: 6, line: 6) {
-                Button { go(copy: false) } label: { Text(id == nil ? mails ? "Create and email link" : "Create room" : "Email link") }.buttonStyle(.pillMain).disabled(id != nil && !mails)
-                if id != nil { Button("Copy link") { go(copy: true) }.disabled(!mails) }
+                if off, id != nil { AddOnOffer(store: addOns, id: .calls) } else if missing != nil, id != nil { CallSettingsButton { Text("Call settings...") } } else {
+                    Button { go(copy: false) } label: { Text(id == nil ? mails ? "Create and email link" : "Create room" : "Email link") }.buttonStyle(.pillMain).disabled(id != nil && !mails)
+                    if id != nil { Button("Copy link") { go(copy: true) }.disabled(!mails) }
+                }
                 Button("Cancel") { rooms.form = nil }
             }
             .buttonStyle(.pill).controlSize(.small).focusable(false)
