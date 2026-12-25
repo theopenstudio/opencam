@@ -25,7 +25,7 @@ test('a guest link reads back what was put in it', () => {
 test('a guest link that is cut short, too new, odd or old says why', () => {
   assert.deepEqual(parseInvite('#v=1&u=wss%3A%2F%2Fa.b'), { problem: 'missing' });
   assert.deepEqual(parseInvite(''), { problem: 'missing' });
-  assert.deepEqual(parseInvite(`#v=3&u=wss%3A%2F%2Fa.b&t=${guestToken}`), { problem: 'version' });
+  assert.deepEqual(parseInvite(`#v=4&u=wss%3A%2F%2Fa.b&t=${guestToken}`), { problem: 'version' });
   assert.deepEqual(parseInvite(`#v=1&u=http%3A%2F%2Fa.b&t=${guestToken}`), { problem: 'server' });
   assert.deepEqual(parseInvite('#v=1&u=wss%3A%2F%2Fa.b&t=abc'), { problem: 'token' });
   const old = token({ identity: 'guest-1', room: 'oc-1', ttl: -60 });

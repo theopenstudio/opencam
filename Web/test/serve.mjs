@@ -2,6 +2,7 @@
 // dist/vercel's short links at /j/<code> and its function at /api/join, with the test server's keys.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { Readable } from 'node:stream';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -24,7 +25,11 @@ function where(path) {
 createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`);
   if (url.pathname === '/api/join') {
-    const answer = await joinFunction.fetch(new Request(url, { method: request.method }));
+    const answer = await joinFunction.fetch(new Request(url, {
+      method: request.method,
+      headers: Object.entries(request.headers).filter(([, value]) => typeof value === 'string'),
+      ...(request.method === 'POST' ? { body: Readable.toWeb(request), duplex: 'half' } : {}),
+    }));
     response.writeHead(answer.status, Object.fromEntries(answer.headers)).end(Buffer.from(await answer.arrayBuffer()));
     return;
   }
