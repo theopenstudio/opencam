@@ -30,7 +30,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 - A guest can come by a link, in their browser, with nothing to install. Each of you is recorded on your own computer at full quality: your camera, your mic, their camera and their mic are four separate files, never mixed. The call itself only lets you see and hear each other.
 - Their recording comes to this Mac in pieces while you talk, and their browser keeps each piece until OpenCam has written it. A dropped connection or a reload loses nothing. After Stop it goes into the take by itself, lined up by the Mac's clock, as their own card and voice.
 - With a guest page of your own, the link is short, on that site, and says nothing about the call until the site checks it. The secret that signs it stays in the keychain and on that site.
-- A call by link is set up once, in Settings, Calls. Until then a room records only you, and Invite says what is missing.
+- A call by link is set up once, in Settings, Calls. Until then a room records only you, and Invite says what is missing, with a button to the settings. Guest calls are an [add-on](../add-ons.md): when they are off, a room records only you too, and Invite offers to turn them on. If you are in a room, its call opens then.
 - The guest's card shows the call itself, live. Picking how it is laid out is the same as for any card.
 - A call is recorded from its window. Its sound is a file of its own, never in the screen's video and never mixed with your mic. It's on by itself for call apps and for a browser window with a call in its title, and off for everything else. Record Its Sound on the picture's menu changes that at any time.
 - Picking a call lays the two of you out once: Side by side, or Stacked in a vertical frame. After that the layout is yours.
@@ -92,6 +92,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-24 | Everyone had guest calls, also those who only record themselves. | They are an add-on, off where OpenCam is new. Invite stays where it is and offers to turn them on. |
 | 2026-12-16 | Two cameras could only take turns, and the screen could only float or fill. Calls and guests need both people in one picture. | Cards and arrangements, made so a guest is one more card. |
 | 2026-12-16 | Cutting a wide camera to half the picture could cut off the face. | The face is looked for once, when the layout is picked, and kept with the layout. |
 | 2026-12-16 | Two people are a different job from one, and the Record room had to stay simple. | A room of its own, with its own editing row. Record is untouched. |

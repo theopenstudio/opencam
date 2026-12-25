@@ -89,6 +89,14 @@ final class RoomsModel: ObservableObject {
         library.$projects.removeDuplicates().dropFirst().sink { [weak self] _ in
             Task { @MainActor in self?.reload() }
         }.store(in: &watching)
+        // Guest calls were turned on while you are in a room: its call opens.
+        NotificationCenter.default.publisher(for: AddOnStore.changed).filter { $0.object as? String == AddOn.ID.calls.rawValue }.sink { [weak self] _ in
+            MainActor.assumeIsolated { if let self, let now = self.now, self.call.phase == .off, self.call.isAdded() { self.openCall(now.room) } }
+        }.store(in: &watching)
+    }
+
+    private func openCall(_ room: CallRoom) {
+        call.enter(room.id, chat: room.chat.map { ChatLine(from: $0.from, to: $0.to, name: $0.name, text: $0.text, only: $0.only) })
     }
 
     // MARK: The list
@@ -212,7 +220,7 @@ final class RoomsModel: ObservableObject {
         (here, picked) = (id, id)
         others[id] = nil
         note(.entered, in: id)
-        call.enter(id, chat: room.room.chat.map { ChatLine(from: $0.from, to: $0.to, name: $0.name, text: $0.text, only: $0.only) })
+        openCall(room.room)
         screenChanged()
     }
 
@@ -325,7 +333,7 @@ final class RoomsModel: ObservableObject {
         // Somebody can open the link of a closed one. It isn't open to be asked about, so they are told.
         let shut = all.filter { $0.room.state != .active && $0.id != here && $0.id != call.room && $0.room.invites.contains { $0.until > Date() } }
         let place = call.place()
-        guard !rooms.isEmpty || !shut.isEmpty, !place.server.isEmpty, !place.key.isEmpty, let secret = call.secret() else { if !others.isEmpty { others = [:] }; return }
+        guard call.isAdded(), !rooms.isEmpty || !shut.isEmpty, !place.server.isEmpty, !place.key.isEmpty, let secret = call.secret() else { if !others.isEmpty { others = [:] }; return }
         guard let ask = CallServer.rooms((rooms + shut).map(\.id), server: place.server, key: place.key, secret: secret), let data = await read(ask), let open = CallServer.readRooms(data) else { return }
         for one in shut where open.contains(one.id) { call.closeForGood(one.id) }
         var new: [String: People] = [:]

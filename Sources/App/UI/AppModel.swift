@@ -110,6 +110,10 @@ final class AppModel: ObservableObject {
     @Published var showGenerate = false
     /// Where should your studio live?
     @Published var showStudio = false
+    /// The add-ons, once, on a Mac that never had OpenCam.
+    @Published var showAddOns = false
+    /// The page waits until macOS has asked about the camera and the mic.
+    private var addOnsWait = false
     /// Watches for a click away from the script being edited.
     private var clicks: Any?
     let library = TakeLibrary()
@@ -559,7 +563,7 @@ final class AppModel: ObservableObject {
             UserDefaults.standard.set(true, forKey: StudioPick.askedKey)
             tourAfterStudio = true
             showStudio = true
-        } else { showAround() }
+        } else { addOnsThenAround() }
         startContent(atHome: !tour.isOpen && !showStudio)
         library.reload()
         jobs.use(library.root)
@@ -608,6 +612,11 @@ final class AppModel: ObservableObject {
                 // The Studio was opened before the cameras were found.
                 if self.room == .podcast { self.wakeForStudio() }
                 self.voice.requestPermission()
+                if self.addOnsWait {
+                    self.addOnsWait = false
+                    // Something else was opened meanwhile: the page is for the next time OpenCam opens.
+                    if !self.showHelp, !self.showWhatsNew { self.addOnsThenAround() }
+                }
             }
         }
     }
@@ -1398,6 +1407,7 @@ final class AppModel: ObservableObject {
             let camera = !cameraOn || cameraID == nil || w == 0 ? nil : FromApp.Camera(label: cameraName, width: w > 0 ? w : nil, height: h > 0 ? h : nil, fps: format?.fps)
             return (camera, micID == nil ? nil : FromApp.Mic(label: micName), CallSettingsView.hostName)
         }
+        AddOnStore.callIsOn = { [weak self] in self?.call.isOn == true }
         call.onProblem = { [weak self] in self?.problem = $0 }
         rooms.onProblem = { [weak self] in self?.problem = $0 }
         rooms.onShow = { [weak self] in self?.show($0) }
@@ -1646,7 +1656,7 @@ final class AppModel: ObservableObject {
         if new == .cutting || new == .all || new == .finished { library.reload() }
     }
 
-    private func showAround() {
+    func showAround() {
         if offerTour(.recording) { helpAfterTour = true } else if !openWhatsNewIfDue() { showHelp = helpOnOpen }
     }
 
@@ -1692,7 +1702,19 @@ final class AppModel: ObservableObject {
     func studioClosed() {
         guard tourAfterStudio else { return }
         tourAfterStudio = false
-        if !showHelp { showAround() }
+        if !showHelp { addOnsThenAround() }
+    }
+
+    /// The first-open page comes after the studio's question and before the tour. Not in tests.
+    private func addOnsThenAround() {
+        guard NSClassFromString("XCTestCase") == nil else { return showAround() }
+        switch FirstOpen.next(asked: prepared, free: canTour) {
+        case .wait: addOnsWait = true
+        case .goOn: showAround()
+        case .page:
+            FirstOpen.pageShown()
+            showAddOns = true
+        }
     }
 
     /// Reads the person's folders. The window opens at Home if Home had something last time, so it never jumps there later.

@@ -168,6 +168,55 @@ import XCTest
         XCTAssertNil(rooms.here)
     }
 
+    // MARK: Guest calls off
+
+    /// The store the app would have on a Mac that never had OpenCam, with settings of the test's own.
+    private func newMac() -> (AddOnStore, () -> Void) {
+        let suite = "new-mac-" + UUID().uuidString, settings = UserDefaults(suiteName: suite)!, was = AddOnStore.shared
+        FirstOpen.decide(settings, [])
+        AddOnStore.shared = AddOnStore(settings: settings)
+        return (AddOnStore.shared, { AddOnStore.shared = was; settings.removePersistentDomain(forName: suite) })
+    }
+
+    func testWithCallsOffTheStudioWorksAloneAndNoKeyIsAskedFor() async throws {
+        let (_, back) = newMac(); defer { back() }
+        let (rooms, call, library, _, asked) = try made()
+        var read = 0
+        (call.secret, call.hasSecret) = ({ read += 1; return "hush" }, { read += 1; return true })
+        call.makePage = { _ in XCTFail("no call"); return nil }
+        rooms.read = { _ in XCTFail("nothing goes out"); return nil }
+        let id = try rooms.create("Solo"), other = try rooms.create("Dana"), one = try rooms.add(email: "dana@example.com", name: "Dana", to: other)
+        rooms.enter(id)
+        XCTAssertEqual(rooms.here, id)
+        XCTAssertEqual(library.current, "Solo")
+        XCTAssertFalse(call.isOn)
+        await rooms.look()
+        XCTAssertNil(rooms.link(one.guest, in: other))
+        rooms.leave()
+        rooms.close(other)
+        XCTAssertEqual(read, 0)
+        XCTAssertEqual(asked.paths, [])
+        XCTAssertEqual(call.missing, "Guest calls are off. Turn them on in Settings, Add-ons.")
+        XCTAssertEqual(rooms.find(other)?.room.invites.map(\.guest), [one.guest], "who was invited stays")
+    }
+
+    /// Invite's button does what `AddOnOffer` does: turns them on. The room you are in gets its call, and the invite form its fields.
+    func testTurningThemOnFromInvite() throws {
+        let (store, back) = newMac(); defer { back() }
+        let (rooms, call, _, _, _) = try made()
+        let id = try rooms.create("Dana")
+        rooms.enter(id)
+        XCTAssertNotNil(call.missing)
+        store.add(.clearVoice).cancel()
+        XCTAssertFalse(call.isOn, "another add-on changes nothing here")
+        store.add(.calls)
+        XCTAssertNil(call.missing)
+        XCTAssertTrue(call.isOn)
+        XCTAssertEqual(call.room, id)
+        rooms.leave()
+        call.leave()
+    }
+
     // MARK: Invites and the door
 
     func testTheSamePersonKeepsTheirLinkAndTheMailIsOnlyOpened() throws {

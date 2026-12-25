@@ -4,9 +4,9 @@ import Foundation
 /// every button that needs one read it.
 ///
 /// An add-on is data or a program of someone else's, at a fixed address, version and checksum. No outside code is loaded into OpenCam.
-/// One with no `files` needs no download, only what `needs` says, such as a key. One that runs a program marks that file with `runs`.
+/// One with no `files` is in the app already and is only turned on. `needs` says what else it takes, such as a key. One that runs a program marks that file with `runs`.
 package struct AddOn: Identifiable, Equatable, Sendable {
-    package enum ID: String, CaseIterable, Sendable { case transcripts, clearVoice = "clear-voice" }
+    package enum ID: String, CaseIterable, Sendable { case transcripts, clearVoice = "clear-voice", calls = "guest-calls" }
 
     package struct File: Equatable, Sendable {
         /// Where it goes in the add-on's folder.
@@ -39,13 +39,16 @@ package struct AddOn: Identifiable, Equatable, Sendable {
     /// What it does, in one plain line.
     package var does: String
     package var maker: String
-    package var license: String
-    package var licenseLink: URL
+    /// nil: nothing of someone else's is downloaded.
+    package var license: String?
+    package var licenseLink: URL?
     package var needs = Needs()
     /// Its folder, in OpenCam's own in Application Support.
     package var folder: String
     package var files: [File]
 
+    /// Its code is in the app, so there is nothing to download.
+    package var isInApp: Bool { files.isEmpty }
     package var bytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
     package var size: String { Self.size(bytes) }
     /// As Finder counts, in whole MB.
@@ -64,7 +67,7 @@ package struct AddOn: Identifiable, Equatable, Sendable {
 
     // MARK: The list
 
-    package static let all = [transcripts, clearVoice]
+    package static let all = [transcripts, clearVoice, calls]
     package static func with(_ id: ID) -> AddOn { all.first { $0.id == id }! }
 
     /// The model is one published version of FluidInference's Core ML build. `Bark.fetch` gets it.
@@ -108,6 +111,12 @@ package struct AddOn: Identifiable, Equatable, Sendable {
         folder: "Add-ons/clear-voice", files: [deepFilter, .init(
             path: "LICENSE-MIT", address: URL(string: "https://raw.githubusercontent.com/Rikorose/DeepFilterNet/v0.5.6/LICENSE-MIT")!, version: "0.5.6",
             sha256: "24e6bb09c928af8d8e56268082f87413247ce36b39dd5d33add2f9893968065e", bytes: 1083, inApp: "Contents/Resources/Licenses/DeepFilterNet-LICENSE-MIT")])
+
+    /// The call's code is in the app. Whether it is on is a setting: see `AddOnStore`.
+    package static let calls = AddOn(
+        id: .calls, name: "Guest calls", does: "Invite a guest to the Studio with a link. Each of you is recorded on your own computer.",
+        maker: "A call uses your own LiveKit account, which is free to start. You set it up once, in Settings, Calls.",
+        needs: .init(key: "LiveKit"), folder: "Add-ons/guest-calls", files: [])
 
     package static let deepFilterPath = "deep-filter"
 

@@ -11,10 +11,7 @@ struct AddOnSettings: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("OpenCam can do more with these. Nothing is downloaded until you click Add, and you can remove one whenever you want.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-            ForEach(Array(store.list.enumerated()), id: \.element.id) { i, addOn in
-                if i > 0 { KitLine() }
-                AddOnRow(store: store, addOn: addOn)
-            }
+            AddOnList(store: store)
             KitLine()
             HStack {
                 Text("Removing one never touches a recording, a transcript or what you set on a take.")
@@ -28,9 +25,59 @@ struct AddOnSettings: View {
     }
 }
 
+/// Every add-on, one row each. Settings and the first-open page show the same one.
+struct AddOnList: View {
+    @ObservedObject var store: AddOnStore
+    /// The ways to settings and How to. Not on the first-open page, which would be in front of them.
+    var links = true
+
+    var body: some View {
+        ForEach(Array(store.list.enumerated()), id: \.element.id) { i, addOn in
+            if i > 0 { KitLine() }
+            AddOnRow(store: store, addOn: addOn, links: links)
+        }
+    }
+}
+
+/// Once, the first time OpenCam opens on a Mac that never had it: what can be added. Nothing is, until somebody clicks Add.
+struct AddOnsFirstPage: View {
+    @ObservedObject var store = AddOnStore.shared
+    let close: () -> Void
+
+    var body: some View {
+        let began = !store.adding.isEmpty || store.list.contains { store.isHere($0.id) }
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Add what you want").font(.system(size: 17, weight: .bold)).accessibilityAddTraits(.isHeader)
+            Text("OpenCam records and edits without these. Nothing is downloaded until you click Add.")
+                .foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            KitLine()
+            AddOnList(store: store, links: false)
+            KitLine()
+            HStack {
+                Text(store.adding.isEmpty ? "You can add or remove them later in Settings, Add-ons." : "You can go on. The download finishes by itself.")
+                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button(began ? "Done" : "Skip", action: close).buttonStyle(.pill).keyboardShortcut(.cancelAction).howTo("Add-ons when OpenCam first opens", "Closes this page. It doesn't come back.")
+            }
+        }
+        .buttonStyle(.pill)
+        .padding(20).frame(width: 600, alignment: .leading)
+    }
+}
+
+struct AddOnsFirstSheet: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Color.clear.sheet(isPresented: $model.showAddOns, onDismiss: { model.showAround() }) {
+            AddOnsFirstPage { model.showAddOns = false }.kitSheet()
+        }
+    }
+}
+
 private struct AddOnRow: View {
     @ObservedObject var store: AddOnStore
-    let addOn: AddOn
+    let addOn: AddOn, links: Bool
     @State private var removing = false
 
     var body: some View {
@@ -38,13 +85,13 @@ private struct AddOnRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 Text(addOn.name).font(.headline).accessibilityAddTraits(.isHeader)
-                if here { Label("Added", systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(Kit.green) }
+                if here { Label(addOn.isInApp ? "On" : "Added", systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(Kit.green) }
                 Spacer(minLength: 8)
                 if here {
-                    Button("Remove...") { removing = true }.howTo("Remove an add-on")
+                    Button(addOn.isInApp ? "Turn off..." : "Remove...") { removing = true }.howTo(addOn.isInApp ? "Turn guest calls on or off" : "Remove an add-on")
                 } else if adding == nil {
-                    Button("Add") { store.add(addOn.id) }.buttonStyle(.pillMain).disabled(addOn.cantWork != nil).howTo("Add-ons", "Downloads \(addOn.size) and adds \(addOn.name).")
-                        .accessibilityLabel("Add \(addOn.name), \(addOn.size)")
+                    Button("Add") { store.add(addOn.id) }.buttonStyle(.pillMain).disabled(addOn.cantWork != nil).modifier(AddOnTip(addOn: addOn))
+                        .accessibilityLabel("Add \(addOn.name), \(addOn.isInApp ? "no download" : addOn.size)")
                 }
             }
             Text(addOn.does).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -54,25 +101,42 @@ private struct AddOnRow: View {
             }
             if let why = addOn.cantWork { Text(why).font(.callout).foregroundStyle(Kit.amber) }
             HStack(spacing: 6) {
-                Text(here ? "Uses \(AddOn.size(AddOns.space(addOn)))" : "\(addOn.size) to download")
-                Text("\u{B7}")
-                Link(addOn.license, destination: addOn.licenseLink).buttonStyle(.kitLink).help("Opens the license in your browser.")
+                Text(addOn.isInApp ? "No download" : here ? "Uses \(AddOn.size(AddOns.space(addOn)))" : "\(addOn.size) to download")
+                if let license = addOn.license, let link = addOn.licenseLink {
+                    Text("\u{B7}")
+                    Link(license, destination: link).buttonStyle(.kitLink).help("Opens the license in your browser.")
+                }
                 Spacer(minLength: 8)
-                if addOn.id == .transcripts {
-                    AISettingsButton(page: .transcripts) { Text("Transcript settings") }.buttonStyle(.kitLink)
-                } else if addOn.id == .clearVoice {
-                    SoundSettingsButton { Text("Sound settings") }.buttonStyle(.kitLink)
+                if links {
+                    switch addOn.id {
+                    case .transcripts: AISettingsButton(page: .transcripts) { Text("Transcript settings") }.buttonStyle(.kitLink)
+                    case .clearVoice: SoundSettingsButton { Text("Sound settings") }.buttonStyle(.kitLink)
+                    case .calls:
+                        Button("Setup guide") { AppModel.shared.openHowTo("Set up guest calls") }.buttonStyle(.kitLink).help("What you need and where to get it, in the How to card.")
+                        Text("\u{B7}")
+                        CallSettingsButton { Text("Call settings") }.buttonStyle(.kitLink)
+                    }
                 }
             }
             .font(.callout).foregroundStyle(.quiet)
             Text(addOn.maker).font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
-        .confirmationDialog("Remove \(addOn.name)?", isPresented: $removing) {
-            Button("Remove", role: .destructive) { store.remove(addOn.id) }
+        .confirmationDialog(addOn.isInApp ? "Turn off \(addOn.name.lowercased())?" : "Remove \(addOn.name)?", isPresented: $removing) {
+            Button(addOn.isInApp ? "Turn Off" : "Remove", role: .destructive) { store.remove(addOn.id) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your recordings, transcripts and what you set on your takes stay. To use it again, add it again: \(addOn.size) to download.")
+            Text(addOn.isInApp ? "Your call settings and keys, your rooms and everything you recorded stay. Guests can't come in until you turn it on again."
+                 : "Your recordings, transcripts and what you set on your takes stay. To use it again, add it again: \(addOn.size) to download.")
         }
+    }
+}
+
+/// What Add does.
+private struct AddOnTip: ViewModifier {
+    let addOn: AddOn
+
+    func body(content: Content) -> some View {
+        if addOn.isInApp { content.howTo("Turn guest calls on or off", "Turns on \(addOn.name.lowercased()). Nothing is downloaded.") } else { content.howTo("Add-ons", "Downloads \(addOn.size) and adds \(addOn.name).") }
     }
 }
 
@@ -89,7 +153,7 @@ private struct AddOnProgress: View {
     }
 }
 
-/// Offers an add-on where it is needed: Add with its size, then how far it is with Cancel, or what went wrong.
+/// Offers an add-on where it is needed: Add with its size, or Turn on for one that is in the app, then how far it is with Cancel, or what went wrong.
 struct AddOnOffer: View {
     @ObservedObject var store = AddOnStore.shared
     let id: AddOn.ID
@@ -100,8 +164,8 @@ struct AddOnOffer: View {
             if let done = store.adding[id] {
                 AddOnProgress(store: store, addOn: addOn, done: done).controlSize(.small)
             } else {
-                Button("Add \(addOn.name) (\(addOn.size))") { store.add(id) }.buttonStyle(.pill).focusable(false)
-                    .howTo("Add-ons", "Downloads \(addOn.size) and adds \(addOn.name).")
+                Button(addOn.isInApp ? "Turn on \(addOn.name.lowercased())" : "Add \(addOn.name) (\(addOn.size))") { store.add(id) }.buttonStyle(.pill).focusable(false)
+                    .modifier(AddOnTip(addOn: addOn))
             }
             if let problem = store.problems[id] {
                 Text(problem).font(.system(size: 11)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true)
