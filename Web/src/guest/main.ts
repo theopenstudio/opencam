@@ -268,6 +268,8 @@ async function start(): Promise<void> {
       event.returnValue = '';
     }
   });
+  // Really going, so the host sees it at once.
+  window.addEventListener('pagehide', () => void page.room?.disconnect().catch(() => undefined));
 
   show('lobby');
   await preview();
@@ -397,7 +399,7 @@ async function change(kind: 'camera' | 'mic', broken = false): Promise<void> {
     const stream = await navigator.mediaDevices.getUserMedia(kind === 'camera' ? { video: wanted(kind) } : { audio: wanted(kind) });
     return stream.getTracks()[0];
   };
-  let track: MediaStreamTrack | null = null;
+  let track: MediaStreamTrack | null = null, unanswered = false;
   try {
     // Some browsers open only one at a time.
     track = await open().catch(async (error) => {
@@ -415,11 +417,15 @@ async function change(kind: 'camera' | 'mic', broken = false): Promise<void> {
     use(kind, track);
     const source = kind === 'camera' ? Track.Source.Camera : Track.Source.Microphone;
     const room = page.room, sent = room?.localParticipant.getTrackPublication(source)?.track as LocalTrack | undefined;
-    if (sent) {
-      await sent.replaceTrack(track, true);
-      // The call turned it off by itself when the old one stopped.
-      if (!page.off[kind]) await setMuted(source, false);
-    } else if (room && !(page.waiting && kind === 'mic')) await send(room, kind, track);
+    const swap = async () => {
+      if (sent) {
+        await sent.replaceTrack(track!, true);
+        // The call turned it off by itself when the old one stopped.
+        if (!page.off[kind]) await setMuted(source, false);
+      } else if (room && !(page.waiting && kind === 'mic')) await send(room, kind, track!);
+    };
+    // A browser never answers when the connection closes in the middle of this. The recording doesn't wait for it.
+    if (room) unanswered = !(await within(SWAP, swap()));
     old?.stop();
     if (over()) return void track.stop();
     // The one being recorded had stopped working: the part goes on in a new file.
@@ -431,10 +437,38 @@ async function change(kind: 'camera' | 'mic', broken = false): Promise<void> {
     if (broken) page.lost[kind] = true;
   } finally {
     page.swapping = false;
+    if (unanswered && page.room) void sendNew(page.room);
     showPreview();
     await listDevices();
     stopMeter();
     startMeter();
+  }
+}
+
+/** The longest the page waits for the call to take another camera or mic. */
+const SWAP = 3000;
+
+/** false: it isn't done in time, and may never be. */
+async function within(ms: number, work: Promise<unknown>): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<false>((resolve) => (timer = setTimeout(() => resolve(false), ms)));
+  work.catch((error) => log('late', error));
+  try {
+    return await Promise.race([work.then(() => true), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What the call still sends is an older camera or mic than the page has: that one goes out instead. */
+async function sendNew(room: Room): Promise<void> {
+  for (const kind of ['camera', 'mic'] as const) {
+    const now = () => page.room === room && room.state === ConnectionState.Connected && !over() && page[kind];
+    const sent = room.localParticipant.getTrackPublication(kind === 'camera' ? Track.Source.Camera : Track.Source.Microphone)?.track as LocalTrack | undefined;
+    if (!now() || page.swapping || !sent || sent.mediaStreamTrack === page[kind]) continue;
+    await room.localParticipant.unpublishTrack(sent, false).catch(() => undefined);
+    const media = now();
+    if (media && !(page.waiting && kind === 'mic')) await send(room, kind, media).catch((error) => log('send new', error));
   }
 }
 
@@ -703,14 +737,20 @@ async function letIn(room: Room): Promise<void> {
   room.localParticipant.setTrackSubscriptionPermissions(true);
   await publish(room);
   letting = false;
-  if (page.room !== room || over()) return;
+  if (page.room !== room || page.removed || page.elsewhere) return;
+  // They left while they waited: what is still here goes out now.
+  if (over()) return void (await hostArrived());
   banner(null);
   here(room);
 }
 
 /** The same camera and mic controls stay, with word on who they wait for. */
 function showWaiting(): void {
-  if (page.inside) return banner(`Waiting for ${page.invite?.host || 'the host'} to let you in again.`);
+  if (page.inside) {
+    banner(`Waiting for ${page.invite?.host || 'the host'} to let you in again.`, undefined, true);
+    if (!coming) void keepOn();
+    return;
+  }
   $('lobby-title').textContent = `Waiting for ${page.invite?.host || 'the host'} to let you in`;
   $('lobby-lead').textContent = `You can't see or hear the room yet. Only ${page.invite?.host || 'the host'} can see you. Keep this page open.`;
   $('who').hidden = true;
@@ -739,6 +779,8 @@ function makeRoom(): Room {
     // Else a lost connection, or being let go, turns the camera and mic off, and the recording here ends with them. `hangUp` does
     // that itself for whoever leaves or is taken out.
     stopLocalTrackOnUnpublish: false,
+    // LiveKit would leave the call before somebody answers "Leave site?", also when they stay. See `pagehide`.
+    disconnectOnPageLeave: false,
     publishDefaults: {
       videoCodec: sendsH264() ? 'h264' : 'vp8',
       simulcast: true,
@@ -822,6 +864,7 @@ function makeRoom(): Room {
   });
   room.on(RoomEvent.Reconnected, () => {
     banner(null);
+    void sendNew(room);
     const here = room.remoteParticipants.has(HOST_IDENTITY);
     if (!here && (!page.waiting || page.inside)) hostAway(true);
     else if (!page.waiting) void hostArrived();
@@ -986,7 +1029,8 @@ async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<vo
   page.uploader?.hostHere(false);
   waitForHost(false);
   page.room = null;
-  if (reason === DisconnectReason.CLIENT_INITIATED) return;
+  // LiveKit leaves by itself when the browser puts the page to sleep, as a phone may. It takes the camera and mic too: `comeBack`.
+  if (reason === DisconnectReason.CLIENT_INITIATED) return over() ? undefined : rejoin();
   if (reason === DisconnectReason.DUPLICATE_IDENTITY) {
     page.elsewhere = true;
     await hangUp();
@@ -1190,7 +1234,7 @@ async function comeBack(): Promise<void> {
     const dead = kinds.find((kind) => page.lost[kind]);
     if (dead) banner(dead === 'camera' ? 'Your camera is still off. Tap to turn it on again.' : 'Your mic is still off. Tap to turn it on again.', { label: 'Turn on', run: () => { banner(null); void comeBack(); } });
     if (opened) await stopRecording(null, 'Goes on in a new file.');
-    if (page.waiting || !page.room) return;
+    if (page.waiting || !page.room) return void (await keepOn());
     // The host may have stopped meanwhile, and this page didn't hear it. So it asks, and records only what it is told to.
     // Without a connection it asks once there is one again.
     if (page.room?.state === ConnectionState.Connected && hostParticipant()) await hostArrived();
@@ -1199,8 +1243,16 @@ async function comeBack(): Promise<void> {
     if (sooner) {
       sooner = false;
       void comeBack();
-    } else turned();
+    } else {
+      void keepOn();
+      turned();
+    }
   }
+}
+
+/** At the door again, or without a connection, there is nobody to ask. What was being recorded goes on, as after any lost connection. */
+async function keepOn(): Promise<void> {
+  if (page.inside && (page.waiting || !page.room) && page.due && !page.recording && !over()) await startRecording(page.due);
 }
 
 /** Turned while it records: a movie has one shape, so the other one gets a new piece. */
@@ -1246,7 +1298,7 @@ function wireAway(): void {
     // The browser lets the display sleep again once the page was away.
     void keepAwake();
     if (!isPhone()) return;
-    if (recorded) banner('Your phone may have stopped your camera and mic while you were away. Keep this page open while you talk.', { label: 'OK', run: () => banner(null) });
+    if (recorded) banner('Your phone may have stopped your camera and mic while you were away. Keep this page open while you talk.', { label: 'OK', run: () => (page.waiting ? showWaiting() : banner(null)) });
     recorded = false;
     void comeBack();
   });
@@ -1290,7 +1342,7 @@ function updateSending(): void {
   const pill = $('send');
   if (chunks > 0) {
     pill.hidden = false;
-    $('send-text').textContent = `Sending ${size(bytes)}`;
+    $('send-text').textContent = page.waiting ? `${size(bytes)} kept here` : `Sending ${size(bytes)}`;
   } else {
     pill.hidden = sent === 0;
     $('send-text').textContent = 'All sent';
@@ -1299,6 +1351,8 @@ function updateSending(): void {
   const line = $('message-send'), host = page.invite?.host || 'the host';
   line.hidden = false;
   if (chunks === 0) line.textContent = sent > 0 ? 'Your recording is sent. You can close this page.' : 'You can close this page.';
+  // Nothing goes out at the door.
+  else if (page.waiting) line.textContent = `${size(bytes)} of your recording isn't with ${host} yet. It is kept in this browser, and is sent once ${host} lets you in again. Keep this page open, or open your link again later in this browser.`;
   else if (page.room && hostParticipant()) line.textContent = `Your recording is still being sent to ${host}: ${size(bytes)} left. Keep this page open until it is done.`;
   else line.textContent = `${size(bytes)} of your recording isn't with ${host} yet. It is kept in this browser. Keep this page open, and it is sent if they come back.`;
 }
@@ -1334,7 +1388,8 @@ function showRecording(): void {
 }
 
 let bannerTimer: ReturnType<typeof setTimeout> | null = null;
-function banner(text: string | null, action?: { label: string; run: () => void }): void {
+/** It leaves by itself without a button, unless it has to `stay`. */
+function banner(text: string | null, action?: { label: string; run: () => void }, stay = false): void {
   if (bannerTimer) clearTimeout(bannerTimer);
   $('banner').hidden = !text;
   $('banner-text').textContent = text ?? '';
@@ -1343,7 +1398,7 @@ function banner(text: string | null, action?: { label: string; run: () => void }
   if (action) {
     button.textContent = action.label;
     button.onclick = action.run;
-  } else if (text) {
+  } else if (text && !stay) {
     bannerTimer = setTimeout(() => ($('banner').hidden = true), 8000);
   }
 }

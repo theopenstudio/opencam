@@ -3,15 +3,12 @@
 // SHOTS=<folder> keeps pictures.
 
 import { devices, expect, test, type Browser, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
-import { complete, guestLink, guestState, join, joinPieces, lastState, messages, openHost, probe, roomName, shareScreen, toPage } from './pages.ts';
+import { complete, guestLink, guestState, join, joinPieces, lastState, messages, openHost, probe, roomName, shareScreen, toPage, serverAsks, admit, openInvited, ask, waiting, letIn } from './pages.ts';
 
 const PHONES = ['iPhone 15 Pro', 'Pixel 7'];
 
-async function openPhone(browser: Browser, name: string, room: string, before?: (page: Page) => Promise<unknown>): Promise<{ page: Page; context: BrowserContext; touch: CDPSession; turn(sideways: boolean): Promise<void> }> {
-  const { defaultBrowserType: _, ...phone } = devices[name]!;
-  const context = await browser.newContext(phone), page = await context.newPage();
-  await before?.(page);
-  await page.addInitScript(() => {
+/** Every camera and mic the page opens, in `__taken`. */
+const keepTaken = (page: Page) => page.addInitScript(() => {
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices), taken: MediaStreamTrack[] = [];
     (window as any).__taken = taken;
     navigator.mediaDevices.getUserMedia = async (want) => {
@@ -20,6 +17,12 @@ async function openPhone(browser: Browser, name: string, room: string, before?: 
       return stream;
     };
   });
+
+async function openPhone(browser: Browser, name: string, room: string, before?: (page: Page) => Promise<unknown>): Promise<{ page: Page; context: BrowserContext; touch: CDPSession; turn(sideways: boolean): Promise<void> }> {
+  const { defaultBrowserType: _, ...phone } = devices[name]!;
+  const context = await browser.newContext(phone), page = await context.newPage();
+  await before?.(page);
+  await keepTaken(page);
   await page.goto(guestLink(room, 'guest-1'));
   await expect(page.locator('#join')).toBeEnabled();
   const turn = (sideways: boolean) => page.setViewportSize(devices[sideways ? `${name} landscape` : name]!.viewport);
@@ -550,6 +553,29 @@ test('a phone back without a connection records in a new piece once it is in the
   await close();
 });
 
+test('a call that never takes the new camera does not hold up the recording', async ({ browser }) => {
+  const { host, page, close } = await recordedPhone(browser, (page) => page.addInitScript(() => {
+    // What a browser does when the connection closes in the middle of it.
+    const real = RTCRtpSender.prototype.replaceTrack;
+    RTCRtpSender.prototype.replaceTrack = function (track) { return (window as any).__hangs && track ? new Promise(() => undefined) : real.call(this, track); };
+  }));
+  await away(page, true);
+  await take(page);
+  await page.evaluate(() => ((window as any).__hangs = true));
+  await away(page, false);
+  await expect.poll(async () => (await guestState(page)).recording?.segment, { timeout: 15_000 }).toBeGreaterThan(0);
+  expect(await live(page)).toEqual([['audio', true], ['video', true]]);
+  // The host sees the new camera, too.
+  await expect.poll(() => host.page.evaluate(async () => {
+    const video = [...document.querySelectorAll('video')].find((v) => v.srcObject && v.videoWidth > 0 && !v.closest('[hidden]'));
+    const at = video?.currentTime ?? 0;
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    return !!video && video.currentTime > at;
+  }), { timeout: 15_000 }).toBe(true);
+  await expect.poll(async () => { const g = (await lastState(host.page))?.guests?.[0]; return [g?.camera, g?.mic]; }).toEqual([true, true]);
+  await close();
+});
+
 /** `full`: only what is new is refused. Otherwise a private window of Safari, which keeps no movie at all. */
 const noRoom = (page: Page, full: boolean) => page.addInitScript((full: boolean) => {
   const real = IDBObjectStore.prototype.put;
@@ -581,4 +607,106 @@ test('a full browser still sends what an earlier visit left in it', async ({ bro
   await expect.poll(async () => (await messages(back.page, 'full')).length, { timeout: 30_000 }).toBeGreaterThan(1);
   await back.context.close();
   await close().catch(() => undefined);
+});
+
+/** Invited, let in and recorded, on a phone or at a computer. */
+async function invitedPhone(browser: Browser, like = devices[PHONES[0]!]!) {
+  const room = roomName(), host = await openHost(browser, room, { lets: [] });
+  const { defaultBrowserType: _, ...phone } = like;
+  const { page, context } = await openInvited(browser, room, 'guest-sam', 'sam@example.com', phone, keepTaken);
+  await ask(page, 'sam@example.com');
+  const letThemIn = async () => {
+    await letIn(host.page, [{ guest: 'guest-sam', visit: (await waiting(host.page))[0].visit }]);
+    await admit(room, 'guest-sam');
+  };
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  await letThemIn();
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.canRecord).toBe(true);
+  await toPage(host.page, { type: 'record', take: 'DOOR', part: 0 });
+  await expect.poll(async () => (await messages(host.page, 'full')).length).toBeGreaterThan(1);
+  return { room, host, page, letThemIn, close: async () => { await context.close(); await host.context.close(); } };
+}
+
+test('after a long lock a phone records on while it waits at the door, and all of it comes after Let in', async ({ browser }) => {
+  const { room, host, page, letThemIn, close } = await invitedPhone(browser);
+  await away(page, true);
+  await take(page);
+  await serverAsks('RemoveParticipant', room, { identity: 'guest-sam' });
+  await away(page, false);
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  await expect.poll(async () => (await guestState(page)).recording?.segment).toBeGreaterThan(0);
+  expect(await live(page)).toEqual([['audio', true], ['video', true]]);
+  const segment = (await guestState(page)).recording.segment, had = (await messages(host.page, 'full')).length;
+  // Longer than any other message stays.
+  await page.waitForTimeout(9000);
+  await expect(page.locator('#banner-text')).toHaveText('Waiting for Ariel to let you in again.');
+  await expect(page.locator('#banner')).toBeVisible();
+  expect((await messages(host.page, 'full')).length).toBe(had);
+  await letThemIn();
+  await expect(page.locator('#banner')).toBeHidden();
+  await toPage(host.page, { type: 'stop', take: 'DOOR', part: 0 });
+  const mine = async () => (await messages(host.page, 'full')).filter((m) => m.segment === segment);
+  await expect.poll(async () => (await mine()).some((m) => m.final), { timeout: 30_000 }).toBe(true);
+  await expect.poll(async () => (await guestState(page)).progress.chunks, { timeout: 30_000 }).toBe(0);
+  const all = joinPieces(await mine(), 'door.mp4');
+  expect(complete(all.seqs)).toBe(true);
+  expect(probe(all.file).duration).toBeGreaterThan(8);
+  await close();
+});
+
+test('what somebody who leaves at the door recorded is kept in their browser, and sent when they are let in another time', async ({ browser }) => {
+  const { room, host, page, letThemIn, close } = await invitedPhone(browser);
+  await serverAsks('RemoveParticipant', room, { identity: 'guest-sam' });
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  await page.waitForTimeout(3000);
+  await page.tap('#leave');
+  await expect(page.locator('#leave')).toHaveText('Sure?');
+  await page.tap('#leave');
+  await expect(page.locator('#message-title')).toHaveText('You left the call');
+  await expect.poll(async () => (await guestState(page)).progress.chunks).toBeGreaterThan(0);
+  // Nothing goes out at the door, and the page says so. It is on the disk of this browser, for another day.
+  await expect(page.locator('#message-send')).toContainText("isn't with Ariel yet. It is kept in this browser, and is sent once Ariel lets you in again.");
+  const had = (await messages(host.page, 'full')).length;
+  expect(await live(page)).toEqual([]);
+  await page.waitForTimeout(3000);
+  expect((await messages(host.page, 'full')).length).toBe(had);
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.reload();
+  await ask(page, 'sam@example.com');
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  await expect.poll(async () => (await guestState(page)).progress.chunks).toBeGreaterThan(0);
+  expect((await messages(host.page, 'full')).length).toBe(had);
+  await toPage(host.page, { type: 'stop', take: 'DOOR', part: 0 });
+  await letThemIn();
+  await expect.poll(async () => (await guestState(page)).progress.chunks, { timeout: 30_000 }).toBe(0);
+  expect((await messages(host.page, 'full')).some((m) => m.final)).toBe(true);
+  await close();
+});
+
+test('somebody who left at the door and kept the page open sends the rest after Let in, with the camera off', async ({ browser }) => {
+  const { room, host, page, letThemIn, close } = await invitedPhone(browser);
+  await serverAsks('RemoveParticipant', room, { identity: 'guest-sam' });
+  await expect.poll(async () => (await waiting(host.page)).length).toBe(1);
+  await page.waitForTimeout(3000);
+  await page.tap('#leave');
+  await page.tap('#leave');
+  await expect(page.locator('#message-title')).toHaveText('You left the call');
+  await letThemIn();
+  await expect.poll(async () => (await guestState(page)).progress.chunks, { timeout: 30_000 }).toBe(0);
+  await expect(page.locator('#message-send')).toHaveText('Your recording is sent. You can close this page.');
+  expect(await live(page)).toEqual([]);
+  expect((await guestState(page)).recording).toBe(null);
+  await close();
+});
+
+test('staying after "Leave site?" keeps the call, and really going is seen at once', async ({ browser }) => {
+  const { host, page, close } = await invitedPhone(browser, devices['Desktop Chrome']);
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  await page.waitForTimeout(1500);
+  expect((await guestState(page)).connected).toBe(true);
+  expect(await live(page)).toEqual([['audio', true], ['video', true]]);
+  page.on('dialog', (d) => void d.accept());
+  await page.goto('about:blank');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.length, { timeout: 5000 }).toBe(0);
+  await close();
 });
