@@ -7,6 +7,7 @@ import {
   inviteFragment,
   parseInvite,
   readChunkAttributes,
+  whoSees,
   readToken,
   serverAllowed,
   takeAllowed,
@@ -81,6 +82,14 @@ test('pieces with odd names or numbers are dropped, since they become file names
     assert.equal(readChunkAttributes({ ...good, [key]: value }), null, `${key}=${value}`);
   }
   assert.equal(readChunkAttributes(undefined), null);
+});
+
+test('the host goes to whoever was let in and to nobody else', () => {
+  const ids = (allowed: string[], removed: string[] = []) => whoSees(allowed, new Set(removed)).map((g) => g.participantIdentity);
+  assert.deepEqual(whoSees([], new Set()), [], 'nobody before the first one is let in');
+  assert.deepEqual(whoSees(['guest-sam'], new Set()), [{ participantIdentity: 'guest-sam', allowAll: true }]);
+  assert.deepEqual(ids(['guest-sam', 'guest-lee', 'guest-sam'], ['guest-sam']), ['guest-lee']);
+  assert.deepEqual(ids(['', 'host', 'guest-../x', 'guest-lee']), ['guest-lee'], 'an empty name would mean somebody else to LiveKit');
 });
 
 test('take names', () => {

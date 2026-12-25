@@ -125,7 +125,7 @@ private struct AddOnRow: View {
             Button(addOn.isInApp ? "Turn Off" : "Remove", role: .destructive) { store.remove(addOn.id) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(addOn.isInApp ? "Your call settings and keys, your rooms and everything you recorded stay. Guests can't come in until you turn it on again."
+            Text(addOn.isInApp ? "Your call settings and keys, your rooms and everything you recorded stay. Guests can't come in until you turn it on again. Their links don't end: close a room first to end its links."
                  : "Your recordings, transcripts and what you set on your takes stay. To use it again, add it again: \(addOn.size) to download.")
         }
     }

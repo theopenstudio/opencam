@@ -964,6 +964,9 @@ async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<vo
   // The host left while they waited: the room is there again as soon as they are.
   if (page.waiting && reason === DisconnectReason.ROOM_DELETED && !roomClosed(room.metadata)) return rejoin();
   if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
+    // The host's word comes first when they take somebody out. Without it, OpenCam was opened again in the middle of the call
+    // and doesn't know who it let in: back to the door, and the recording goes on here.
+    if (!page.removed && page.invite?.check) return rejoin();
     await takenOut();
     return;
   }

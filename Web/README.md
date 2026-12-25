@@ -137,6 +137,7 @@ From OpenCam:
 | `fit` | `fit` | `cover` (fill the card) or `contain` (whole picture). |
 | `screen` | `screen`: `{url, width, height, fps}` or `null` | What Ariel shares now, sent to the guests as a screen track of its own. The page gets each picture from `url`: 200 with a JPEG, or 204 when it's still the same. |
 | `picture` | | There is a new picture at that `url`. OpenCam says so because a covered page's own timers are slowed down. |
+| `let` | `guests` | Everybody the host let in, in this call, as one list each time. Sent before `connect` and with every change. Ariel's camera, mic and screen go to these guests only. Anybody else who is in the call is in `state` and nothing is taken from them, so OpenCam can have the call server let them go. |
 | `remove` | `guest` | Takes one guest out. They are told, stop seeing and hearing the call, and send what is left. |
 | `react` | `emoji`, `but` | Shows a reaction to every guest but `but`. |
 | `hush` | `guest` or `null` | Turns the mic off for one guest, or for all. |
@@ -149,7 +150,7 @@ To OpenCam:
 | `type` | What it says |
 | --- | --- |
 | `ready` | The page is loaded. Send `connect` after this. |
-| `state` | The room (`idle`, `connecting`, `connected`, `reconnecting`, `disconnected`), each guest (name, camera, mic, whether they record, connection quality), Ariel's mic and camera, and why it disconnected. Sent after every change, at most every 50 ms. |
+| `state` | The room (`idle`, `connecting`, `connected`, `reconnecting`, `disconnected`), each guest (name, camera, mic, whether they record, connection quality, `visit`), Ariel's mic and camera, and why it disconnected. Sent after every change, at most every 50 ms. |
 | `clock` | `guest`, `offset`, `error`: host page time = guest time + offset, give or take error. |
 | `guestRecording` | A guest's segment started: take, part, segment, `at` (on the host page's clock), `error`, mime, width, height. |
 | `guestStopped` | A guest's segment stopped: pieces, bytes, why. |
@@ -172,7 +173,8 @@ guests/<guest>/guest.json                            name, mime, size, the clock
 ```
 
 - Take only what `readChunkAttributes` would take: the host page already drops anything else, but the names become paths, so check again in Swift (`take` matches `^[A-Za-z0-9._-]{1,120}$` and is not `.` or `..`; `guest` matches `^guest-[A-Za-z0-9_-]{1,40}$`; numbers are plain digits).
-- Write the piece, then send `ack`. Not before: the guest deletes a piece once it is acked.
+- Take pieces only from guests who were let in. A guest can put 100 GB in one take, and nothing is saved with less than 10 GB free.
+- Write the piece, then send `ack`. Not before: the guest deletes a piece once it is acked. A piece that wasn't written gets no answer, and comes again after a while.
 - A piece can come twice (after a reconnect). If that key is already on disk, don't write it again; just `ack` again.
 - A segment is complete when it has every piece from 0 up to the empty `final` one. Join them in order into one file (`full/part<part>-<segment>.mp4`), then remux it with AVFoundation (passthrough) so it is a plain MP4 with its duration set. Remove the pieces only once the joined file opens and its size is the sum of the pieces.
 - A segment that never got its final piece (the guest closed the tab for good) can still be joined from the pieces it has, up to the first gap: the recorder makes a key frame every two seconds, so what is there plays.

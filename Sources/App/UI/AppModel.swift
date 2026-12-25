@@ -422,7 +422,8 @@ final class AppModel: ObservableObject {
         var lastSave = Date()
     }
 
-    private nonisolated static let warnBytes: Int64 = 10_000_000_000
+    /// Low on space: said while you record, and guests' pieces stop coming to this disk.
+    nonisolated static let warnBytes: Int64 = 10_000_000_000
     private nonisolated static let stopBytes: Int64 = 2_000_000_000
 
     let handoff = FootageHandoff()
@@ -2847,7 +2848,7 @@ final class AppModel: ObservableObject {
     }
 
     /// On the disk that holds the recordings. nil when it cannot be measured.
-    private nonisolated static func freeSpace(_ root: URL) -> Int64? {
+    nonisolated static func freeSpace(_ root: URL) -> Int64? {
         var path = root.path
         while path != "/", !FileManager.default.fileExists(atPath: path) { path = (path as NSString).deletingLastPathComponent }
         // A fresh URL each time: URLs cache these values.

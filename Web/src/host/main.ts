@@ -31,6 +31,7 @@ import {
   now,
   readChunkAttributes,
   takeAllowed,
+  whoSees,
   type CameraSource,
   type Fit,
   type FromApp,
@@ -115,6 +116,10 @@ const page = {
   /** What the host shares, and the picture of it that goes out. */
   sharing: null as ScreenSource | null,
   screen: null as ScreenFeed | null,
+  /** Whom OpenCam let in. Nobody else sees or hears the host, and nothing is taken from them. */
+  allowed: new Set<string>(),
+  /** In the call without that, with a pass their page kept from another time. OpenCam has the call server let them go. */
+  strangers: new Map<string, RemoteParticipant>(),
   /** Guests who were taken out. Their link still opens, so they stay out by name. */
   removed: new Set<string>(),
   /** The camera and mic OpenCam asked for last, and the ones that go out. */
@@ -174,6 +179,8 @@ listen(async (message: FromApp) => {
       return chat(message.to, message.but, message.name, message.text);
     case 'react':
       return react(message.emoji, message.but);
+    case 'let':
+      return allow(message.guests);
     case 'remove':
       return remove(message.guest);
     case 'end':
@@ -208,6 +215,8 @@ async function connect(url: string, token: string, camera: CameraSource, mic: Mi
     },
   });
   page.room = room;
+  // Before anything goes out: LiveKit starts with everybody allowed.
+  letSee();
   wire(room);
   emptyText('Starting the call');
   report();
@@ -221,6 +230,7 @@ async function connect(url: string, token: string, camera: CameraSource, mic: Mi
     report();
     return;
   }
+  letSee();
   void room.startAudio().catch(() => undefined);
   for (const participant of room.remoteParticipants.values()) arrived(participant);
   layout();
@@ -237,6 +247,7 @@ function wire(room: Room): void {
       return JSON.stringify({ version: VERSION, recording: null, ended: page.ended, chat: true, react: true } satisfies HelloReply);
     }
     const guest = came(participant);
+    if (!guest) return JSON.stringify({ version: VERSION, recording: null, ended: page.ended } satisfies HelloReply);
     guest.hello = readHello(data.payload);
     report();
     const reply: HelloReply = { version: VERSION, recording: page.ended || guest.removed ? null : page.recording, ended: page.ended, removed: guest.removed, chat: true, react: true };
@@ -283,6 +294,7 @@ function wire(room: Room): void {
   room.on(RoomEvent.ParticipantAttributesChanged, (_changed, p) => page.knocks.has(p.identity) && report());
   room.on(RoomEvent.ParticipantDisconnected, (p) => {
     noKnock(p.identity);
+    page.strangers.delete(p.identity);
     void removeGuest(p.identity);
     report();
   });
@@ -307,6 +319,7 @@ function wire(room: Room): void {
     page.why = reason === undefined ? '' : DisconnectReason[reason] ?? String(reason);
     page.room = null;
     for (const identity of [...page.knocks.keys()]) noKnock(identity);
+    page.strangers.clear();
     for (const identity of [...page.guests.keys()]) void removeGuest(identity);
     closeOwn();
     emptyText('The call has ended');
@@ -339,13 +352,20 @@ function arrived(participant: RemoteParticipant): void {
   if (guestAllowed(participant.identity) && !page.guests.has(participant.identity)) knock(participant);
 }
 
-/** They are in. */
-function came(participant: RemoteParticipant): Guest {
+/** They can say hello or send a mic, so the call server has them in. null: OpenCam doesn't, and is told that they are here. */
+function came(participant: RemoteParticipant): Guest | null {
+  if (!page.allowed.has(participant.identity)) {
+    noKnock(participant.identity);
+    page.strangers.set(participant.identity, participant);
+    for (const pub of participant.trackPublications.values()) (pub as RemoteTrackPublication).setSubscribed(false);
+    report();
+    return null;
+  }
+  page.strangers.delete(participant.identity);
   const known = page.guests.get(participant.identity);
   noKnock(participant.identity);
   const guest = addGuest(participant);
   if (known) return guest;
-  letSee();
   // What they sent while they waited is here already.
   for (const pub of participant.trackPublications.values()) {
     if (pub.track) onTrack(pub.track as RemoteTrack, pub as RemoteTrackPublication, participant);
@@ -466,6 +486,7 @@ async function removeGuest(identity: string): Promise<void> {
 
 function onTrack(track: RemoteTrack, pub: RemoteTrackPublication, participant: RemoteParticipant): void {
   if (!guestAllowed(participant.identity)) return;
+  if (page.strangers.has(participant.identity)) return pub.setSubscribed(false);
   if (!page.guests.has(participant.identity)) {
     if (track.kind !== Track.Kind.Video) return void came(participant);
     knock(participant);
@@ -916,23 +937,25 @@ function share(): Promise<void> {
   return shares;
 }
 
-/** Guests who were taken out don't see or hear the host either, whatever their page does. */
+/** The host's sound, picture and screen go to whoever OpenCam let in and nobody else, whatever pass their page has. */
 function letSee(): void {
-  const local = page.room?.localParticipant;
-  if (!local || !page.removed.size) return;
-  local.setTrackSubscriptionPermissions(
-    false,
-    [...page.guests.values()].filter((g) => !g.removed).map((g) => ({ participantIdentity: g.identity, allowAll: true })),
-  );
+  page.room?.localParticipant.setTrackSubscriptionPermissions(false, whoSees(page.allowed, page.removed));
+}
+
+function allow(guests: string[]): void {
+  page.allowed = new Set(Array.isArray(guests) ? guests.filter(guestAllowed) : []);
+  letSee();
+  // Let in while they were here already.
+  for (const [identity, participant] of [...page.strangers]) if (page.allowed.has(identity)) came(participant);
 }
 
 async function remove(identity: string): Promise<void> {
   const guest = page.guests.get(identity);
   if (!guestAllowed(identity)) return;
   page.removed.add(identity);
+  letSee();
   if (!guest) return;
   guest.removed = true;
-  letSee();
   await tellGuest(identity, { t: 'removed' });
   for (const pub of guest.participant.trackPublications.values()) (pub as RemoteTrackPublication).setSubscribed(false);
   await stopCopy(guest);
@@ -967,6 +990,7 @@ async function leave(open = false): Promise<void> {
   }
   page.room = null;
   for (const identity of [...page.knocks.keys()]) noKnock(identity);
+  page.strangers.clear();
   for (const identity of [...page.guests.keys()]) await removeGuest(identity);
   closeOwn();
   await room?.disconnect(true).catch(() => undefined);
@@ -1003,7 +1027,9 @@ function report(): void {
       mic: !!g.participant.getTrackPublication(Track.Source.Microphone)?.track && !g.participant.getTrackPublication(Track.Source.Microphone)?.isMuted,
       canRecord: g.hello?.canRecord ?? false,
       quality: g.line.weak ? 'poor' : 'good',
+      visit: g.participant.sid,
     }));
+    for (const p of page.strangers.values()) guests.push({ identity: p.identity, name: p.name ?? '', camera: false, mic: false, canRecord: false, quality: 'good', visit: p.sid });
     toApp({
       type: 'state',
       room: roomState(),

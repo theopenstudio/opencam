@@ -370,17 +370,26 @@ final class CallTests: XCTestCase {
         let out = try XCTUnwrap(CallServer.remove(guest: "guest-a", room: room, server: "ws://127.0.0.1:7880", key: "k", secret: "hush"))
         XCTAssertEqual(out.url?.absoluteString, "http://127.0.0.1:7880/twirp/livekit.RoomService/RemoveParticipant")
         XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(out.httpBody)), ["room": room, "identity": "guest-a"])
+        // Taken out: no tracks either way, and what is left of their recording still comes.
+        let quiet = try XCTUnwrap(CallServer.quiet(guest: "guest-a", room: room, server: "wss://calls.example.com", key: "k", secret: "hush"))
+        XCTAssertEqual(quiet.url?.lastPathComponent, "UpdateParticipant")
+        let cut = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(quiet.httpBody)) as? [String: Any])
+        XCTAssertEqual(cut["identity"] as? String, "guest-a")
+        XCTAssertEqual(cut["permission"] as? [String: Bool], ["canSubscribe": false, "canPublish": false, "canPublishData": true, "canUpdateMetadata": false])
         for server in ["ws://calls.example.com", "", "file:///tmp", "wss://"] { XCTAssertNil(CallServer.close(room: room, server: server, key: "k", secret: "hush"), server) }
     }
 
     /// A call that has joined, with a made-up server. What it asks that server is kept, and never sent.
-    @MainActor private func madeUpCall() throws -> (CallModel, CallPage, () -> [String]) {
+    /// `letIn`: who was let in already, so the server isn't asked about them again.
+    @MainActor private func madeUpCall(letIn: [String] = ["guest-dana", "guest-sam"]) throws -> (CallModel, CallPage, () -> [String]) {
         final class Asked { var paths: [String] = [] }
         let call = CallModel(), asked = Asked(), page = try quietPage()
         call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: "https://guests.example.com") }
         call.secret = { "hush" }
         call.ask = { request in await MainActor.run { asked.paths.append(request.url?.lastPathComponent ?? "") } }
+        call.limits.measure = { _ in nil }
         call.open(page)
+        letIn.forEach(call.admit)
         page.onMessage?(.ready(version: ToApp.version))
         return (call, page, { asked.paths })
     }
@@ -473,19 +482,259 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(call.shown, sam.id)
         page.onMessage?(.state(.init(room: .connected, guests: [dana, sam])))
         try await Task.sleep(for: .milliseconds(450))
-        XCTAssertEqual(asked(), [], "Theirs is still coming")
+        XCTAssertEqual(asked(), ["UpdateParticipant"], "They see and hear nobody at once. Theirs is still coming")
         page.onMessage?(.upload(guest: dana.id, chunks: 0, bytes: 0, sent: 1))
-        for _ in 0..<50 where asked().isEmpty { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertEqual(asked(), ["RemoveParticipant"])
+        for _ in 0..<50 where asked().count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(asked(), ["UpdateParticipant", "RemoveParticipant"])
         XCTAssertEqual(call.phase, .on)
         // Nothing is known to be left yet, but their recorder has only just been told to stop.
         call.remove(sam.id)
         page.onMessage?(.state(.init(room: .connected, guests: [sam])))
         try await Task.sleep(for: .milliseconds(50))
-        XCTAssertEqual(asked(), ["RemoveParticipant"])
+        XCTAssertEqual(asked(), ["UpdateParticipant", "RemoveParticipant", "UpdateParticipant"])
         call.leave()
         await call.settled()
-        XCTAssertEqual(asked(), ["RemoveParticipant", "DeleteRoom"])
+        XCTAssertEqual(asked(), ["UpdateParticipant", "RemoveParticipant", "UpdateParticipant", "DeleteRoom"])
+    }
+
+    /// A changed page can say for ever that some of its recording is left.
+    @MainActor func testAGuestWhoIsRemovedCannotStayBySayingSomethingIsLeft() async throws {
+        let (call, page, asked) = try madeUpCall()
+        (call.dropAfter, call.dropStalled) = (0.1, 0.5)
+        let dana = CallGuest(id: "guest-dana", name: "Dana"), sam = CallGuest(id: "guest-sam", name: "Sam")
+        page.onMessage?(.state(.init(room: .connected, guests: [dana, sam])))
+        call.remove(dana.id)
+        for _ in 0..<150 where !asked().contains("RemoveParticipant") {
+            page.onMessage?(.upload(guest: dana.id, chunks: 1, bytes: 1_000_000, sent: 0))
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(asked(), ["UpdateParticipant", "RemoveParticipant"])
+        XCTAssertEqual(call.guests.map(\.id), [sam.id])
+    }
+
+    // MARK: Only who was let in
+
+    /// The bodies of what the server is asked, in order.
+    @MainActor private func hear(_ call: CallModel) -> () -> [[String: Any]] {
+        final class Heard { var all: [[String: Any]] = [] }
+        let heard = Heard()
+        call.ask = { request in
+            var body = (request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+            body["what"] = request.url?.lastPathComponent
+            let one = body
+            await MainActor.run { heard.all.append(one) }
+        }
+        return { heard.all }
+    }
+
+    private func brief(_ all: [[String: Any]]) -> [String] {
+        all.map { one in
+            let may = one["permission"] as? [String: Any]
+            let what = may.map { ($0["canSubscribe"] as? Bool == true ? "sees" : "blind") + ($0["canPublish"] as? Bool == true ? "+shows" : "") } ?? "gone"
+            return "\(one["identity"] as? String ?? "room") \(what)"
+        }
+    }
+
+    /// A pass kept from another time: they are in the call for the server, and never for OpenCam.
+    @MainActor func testAGuestNobodyLetInIsCutOffAndNothingOfTheirsIsTaken() async throws {
+        let (call, page, _) = try madeUpCall(letIn: ["guest-sam"]), heard = hear(call)
+        call.insistAfter = 0.3
+        let dir = try temp(), dana = CallGuest(id: "guest-dana", name: "Dana", visit: "PA_1"), sam = CallGuest(id: "guest-sam", name: "Sam", visit: "PA_2")
+        var states: [CallState] = [], reacted: [String] = []
+        call.onState = { states.append($1) }
+        call.onReact = { reacted.append($1) }
+        call.takeStarted("REC_1", movie: dir.appendingPathComponent("REC_1.mov"))
+        page.onMessage?(.state(.init(room: .connected, guests: [dana, sam])))
+        for one in [dana, sam] {
+            page.onMessage?(.piece(.init(kind: .full, guest: one.id, take: "REC_1", part: 0, segment: 0, seq: 0, final: false, at: 5, data: Data("piece".utf8))))
+            page.onMessage?(.piece(.init(kind: .backup, guest: one.id, take: "REC_1", part: 0, segment: 0, seq: 0, final: false, at: 5, data: Data("piece".utf8))))
+            page.onMessage?(.guestRecording(.init(guest: one.id, take: "REC_1", part: 0, segment: 0, at: 1, error: 1, mime: "video/mp4", width: 640, height: 360)))
+            page.onMessage?(.chat(guest: one.id, text: "Hello from \(one.name)", only: false))
+            page.onMessage?(.react(guest: one.id, emoji: Reaction.all[0]))
+            page.onMessage?(.upload(guest: one.id, chunks: 1, bytes: 9, sent: 0))
+        }
+        XCTAssertEqual(call.guests.map(\.id), [sam.id])
+        XCTAssertEqual(call.shown, sam.id)
+        XCTAssertEqual(states.map { $0.guests.map(\.id) }, [[sam.id]])
+        XCTAssertEqual(call.chat.lines.map(\.text), ["Hello from Sam"])
+        XCTAssertEqual(reacted, ["Sam"])
+        XCTAssertEqual(call.left, [sam.id: 9])
+        for _ in 0..<100 where call.here[sam.id] == nil { try await Task.sleep(for: .milliseconds(20)) }
+        await call.settled()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.appendingPathComponent("guests/REC_1").path), [sam.id])
+        XCTAssertEqual(Array(brief(heard()).prefix(2)), ["guest-dana blind", "guest-dana gone"], "Cut off first, then let go")
+        // Still there: asked again now and then, not with every message.
+        for _ in 0..<10 { page.onMessage?(.state(.init(room: .connected, guests: [dana, sam]))) }
+        for _ in 0..<100 where heard().count < 3 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(brief(heard()), ["guest-dana blind", "guest-dana gone", "guest-dana gone"])
+        // Back at once, with nothing in between that says they were gone.
+        page.onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: dana.id, name: "Dana", visit: "PA_3"), sam])))
+        for _ in 0..<100 where heard().count < 5 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(brief(heard()).dropFirst(3).prefix(2), ["guest-dana blind", "guest-dana gone"])
+        XCTAssertFalse(brief(heard()).contains { $0.hasPrefix(sam.id) })
+        call.leave()
+        await call.settled()
+    }
+
+    /// Such a page can also say nothing and look like somebody who waits. The server gives them no more than a link does.
+    @MainActor func testWhoeverSaysTheyWaitSeesNothing() async throws {
+        let (call, page, _) = try madeUpCall(letIn: ["guest-sam"]), heard = hear(call)
+        let dana = CallKnock(id: "guest-dana", name: "", proof: "", visit: "PA_1"), sam = CallKnock(id: "guest-sam", name: "", proof: "", visit: "PA_2")
+        for _ in 0..<3 { page.onMessage?(.state(.init(room: .connected, waiting: [dana, sam]))) }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(brief(heard()), ["guest-dana blind+shows"], "Once, and not for somebody who was let in and comes back")
+        call.admit(dana.id)
+        for _ in 0..<100 where heard().count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(brief(heard()).last, "guest-dana sees+shows")
+        call.leave()
+        await call.settled()
+    }
+
+    /// Taken out, let go by the server, and back with the pass they had.
+    @MainActor func testSomebodyWhoWasRemovedAndComesBackIsCutOffAgain() async throws {
+        let (call, page, _) = try madeUpCall(), heard = hear(call)
+        call.dropAfter = 0.3
+        let dana = CallGuest(id: "guest-dana", name: "Dana", visit: "PA_1"), sam = CallGuest(id: "guest-sam", name: "Sam", visit: "PA_2")
+        page.onMessage?(.state(.init(room: .connected, guests: [dana, sam])))
+        call.remove(dana.id)
+        for _ in 0..<100 where heard().count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(brief(heard()), ["guest-dana blind", "guest-dana gone"])
+        page.onMessage?(.state(.init(room: .connected, guests: [sam])))
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertEqual(heard().count, 2, "They are gone, so nothing more is asked")
+        page.onMessage?(.state(.init(room: .connected, guests: [sam, CallGuest(id: dana.id, name: "Dana", visit: "PA_3")])))
+        for _ in 0..<5 where heard().count < 3 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(brief(heard()).dropFirst(2).first, "guest-dana blind", "At once, before anything else")
+        for _ in 0..<100 where heard().count < 4 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(brief(heard()), ["guest-dana blind", "guest-dana gone", "guest-dana blind", "guest-dana gone"])
+        // Or they only say that they wait.
+        page.onMessage?(.state(.init(room: .connected, guests: [sam], waiting: [CallKnock(id: dana.id, name: "Dana", proof: "", visit: "PA_4")])))
+        for _ in 0..<100 where heard().count < 5 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(brief(heard()).last, "guest-dana blind+shows")
+        XCTAssertEqual(call.guests.map(\.id), [sam.id])
+        call.leave()
+        await call.settled()
+    }
+
+    func testThePageIsToldWhoWasLetInAndSaysWhichVisitItIs() {
+        XCTAssertEqual(FromApp.letIn(["guest-a", "guest-b"]).message as NSDictionary, ["type": "let", "guests": ["guest-a", "guest-b"]])
+        XCTAssertEqual(read(#"{"type":"state","room":"connected","guests":[{"identity":"guest-a","visit":"PA_1"}]}"#),
+                       .state(.init(room: .connected, guests: [.init(id: "guest-a", name: "", camera: false, mic: false, canRecord: false, visit: "PA_1")])))
+    }
+
+    /// Holding somebody back gives exactly what a link gives, and what the wait at the door needs.
+    func testHoldingBackIsWhatALinkGives() throws {
+        let request = try XCTUnwrap(CallServer.wait(guest: "guest-a", room: "oc-0123456789abcdef", server: "wss://calls.example.com", key: "k", secret: "s"))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any]), may = try XCTUnwrap(body["permission"] as? [String: Any])
+        let pass = CallToken.waiting(key: "k", secret: "s", room: "oc-0123456789abcdef", identity: "guest-a", from: Date(), until: Date().addingTimeInterval(60))
+        let video = try XCTUnwrap((JSONSerialization.jsonObject(with: XCTUnwrap(Base64URL.decode(String(pass.split(separator: ".")[1])))) as? [String: Any])?["video"] as? [String: Any])
+        for key in ["canSubscribe", "canPublish", "canPublishData"] { XCTAssertEqual(may[key] as? Bool, video[key] as? Bool, key) }
+        XCTAssertEqual(may["canUpdateMetadata"] as? Bool, video["canUpdateOwnMetadata"] as? Bool)
+        XCTAssertEqual((may["canPublishSources"] as? [String])?.map { $0.lowercased() }, video["canPublishSources"] as? [String])
+    }
+
+    // MARK: Room on the disk
+
+    /// A phone starts a new piece after every lock or turn: many small ones are normal, and only their size counts.
+    func testManySmallPiecesAreAllSaved() async throws {
+        let store = GuestStore(root: try temp(), limits: .init(most: 100_000_000_000, free: 10_000_000_000, measure: { _ in 50_000_000_000 }))
+        for part in 0..<3 { for segment in 0..<200 { for seq in 0..<3 {
+            let saved = try await store.save(piece(seq, seq == 2 ? "" : "\(part)-\(segment)-\(seq)", final: seq == 2, part: part, segment: segment))
+            XCTAssertEqual(saved, .new)
+        } } }
+        let all = await store.segments(take: "REC_1", guest: "guest-a", kind: .full)
+        XCTAssertEqual(all.count, 600)
+        for id in all { let have = await store.pieces(id); XCTAssertEqual(have?.whole, true) }
+    }
+
+    private func refusal(_ store: GuestStore, _ p: Piece) async -> GuestStore.Full? {
+        do { _ = try await store.save(p); return nil } catch { return error as? GuestStore.Full }
+    }
+
+    func testAGuestHasALimitForEachTakeAndTheOthersGoOn() async throws {
+        let root = try temp(), limits = GuestStore.Limits(most: 20_000, free: 0, measure: { _ in nil }), store = GuestStore(root: root, limits: limits)
+        let big = String(repeating: "x", count: 9_000)
+        for p in [piece(0, big), piece(0, big, kind: .backup)] { let no = await refusal(store, p); XCTAssertNil(no) }
+        var no = await refusal(store, piece(1, big))
+        XCTAssertEqual(no, .guest, "Both copies count")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("REC_1/guest-a/full/0/0/1.part").path))
+        let again = try await store.save(piece(0, big))
+        XCTAssertEqual(again, .again, "What is here is still answered")
+        var other = piece(1, big)
+        other.guest = "guest-b"
+        no = await refusal(store, other)
+        XCTAssertNil(no)
+        var next = piece(1, big)
+        next.take = "REC_2"
+        no = await refusal(store, next)
+        XCTAssertNil(no)
+        // Also after OpenCam was opened again.
+        no = await refusal(GuestStore(root: root, limits: limits), piece(1, big))
+        XCTAssertEqual(no, .guest)
+    }
+
+    /// Nothing is saved with too little room left. It isn't answered, so their page keeps it, and it comes once there is room.
+    @MainActor func testGuestsWaitWhileTheDiskIsLow() async throws {
+        final class Disk: @unchecked Sendable { var free: Int64 = 9_000_000_000 }
+        let (call, page, _) = try madeUpCall(), disk = Disk(), dir = try temp()
+        XCTAssertEqual(call.limits.free, AppModel.warnBytes, "Where OpenCam says that the disk is low")
+        XCTAssertEqual(call.limits.most, 100_000_000_000)
+        call.limits.measure = { _ in disk.free }
+        var said: [String] = []
+        call.onProblem = { said.append($0) }
+        call.takeStarted("REC_1", movie: dir.appendingPathComponent("REC_1.mov"))
+        func send(_ seq: Int) { page.onMessage?(.piece(.init(kind: .full, guest: "guest-dana", take: "REC_1", part: 0, segment: 0, seq: seq, final: false, at: 5, data: Data("piece".utf8)))) }
+        for seq in 0..<5 { send(seq) }
+        for _ in 0..<100 where said.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(said.count, 1, "Said once: \(said)")
+        XCTAssertTrue(said.first?.contains("10 GB") == true, "\(said)")
+        XCTAssertTrue(call.here.isEmpty, "Not answered")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("guests/REC_1/guest-dana/full").path))
+        disk.free = 60_000_000_000
+        try await Task.sleep(for: .seconds(1.1))
+        for seq in 0..<5 { send(seq) }
+        for _ in 0..<100 where call.here["guest-dana"] != 25 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(call.here["guest-dana"], 25)
+        call.leave()
+        await call.settled()
+    }
+
+    /// Nor can they keep the call from ending.
+    @MainActor func testACallEndsWhenNothingComes() async throws {
+        let (call, page, asked) = try madeUpCall()
+        call.dropStalled = 0.5
+        let dana = CallGuest(id: "guest-dana", name: "Dana")
+        page.onMessage?(.state(.init(room: .connected, guests: [dana])))
+        call.end()
+        for _ in 0..<150 where call.phase != .off {
+            page.onMessage?(.upload(guest: dana.id, chunks: 1, bytes: 1, sent: 0))
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(call.phase, .off)
+        await call.settled()
+        XCTAssertEqual(asked(), ["DeleteRoom"])
+    }
+
+    /// Real pieces keep them while they come, but not past the last moment.
+    @MainActor func testWhatStillComesIsWaitedForUpToALimit() async throws {
+        let (call, page, asked) = try madeUpCall()
+        (call.dropAfter, call.dropStalled, call.dropLatest) = (0.1, 0.5, 2)
+        let dir = try temp(), dana = CallGuest(id: "guest-dana", name: "Dana")
+        call.takeStarted("REC_1", movie: dir.appendingPathComponent("REC_1.mov"))
+        page.onMessage?(.state(.init(room: .connected, guests: [dana])))
+        call.remove(dana.id)
+        let began = Date()
+        var seq = 0, gone: Double?
+        while gone == nil, -began.timeIntervalSinceNow < 6 {
+            page.onMessage?(.upload(guest: dana.id, chunks: 1, bytes: 1_000_000, sent: 0))
+            page.onMessage?(.piece(.init(kind: .full, guest: dana.id, take: "REC_1", part: 0, segment: 0, seq: seq, final: false, at: 5, data: Data("piece".utf8))))
+            seq += 1
+            try await Task.sleep(for: .milliseconds(50))
+            if asked().contains("RemoveParticipant") { gone = -began.timeIntervalSinceNow }
+        }
+        XCTAssertGreaterThan(try XCTUnwrap(gone), 1.5, "They were still sending")
+        XCTAssertLessThan(try XCTUnwrap(gone), 4)
     }
 
     // MARK: The shared screen

@@ -20,7 +20,7 @@ export function roomName(): string {
   return `oc-test-${Date.now().toString(16)}-${process.pid}-${counter++}`;
 }
 
-export async function openHost(browser: Browser, room: string, options: { ack?: boolean } = {}): Promise<{ page: Page; context: BrowserContext }> {
+export async function openHost(browser: Browser, room: string, options: { ack?: boolean; lets?: string[] } = {}): Promise<{ page: Page; context: BrowserContext }> {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.addInitScript((ack: boolean) => {
@@ -39,6 +39,7 @@ export async function openHost(browser: Browser, room: string, options: { ack?: 
   }, options.ack ?? true);
   await page.goto(`${BASE}/host/`);
   await page.waitForFunction(() => (window as any).__toApp.some((m: Message) => m.type === 'ready'));
+  await toPage(page, { type: 'let', guests: options.lets ?? ['guest-1', 'guest-2', 'guest-sam', 'guest-lee'] });
   await toPage(page, {
     type: 'connect',
     url: SERVER,
