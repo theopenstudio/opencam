@@ -41,6 +41,17 @@ final class RoomsModel: ObservableObject {
     private var admitted: Set<String> = []
     /// The visits you said no to, and who you took out.
     private var denied: [String: String] = [:], out: Set<String> = []
+    /// For the session log: who is in the call, who has been in it since you came, whose connection is weak, and who is known to have asked.
+    private var inside: Set<String> = [], seen: Set<String> = [], weak: Set<String> = [], asked: Set<String> = []
+    /// Your own connection dropped.
+    private var dropped = false
+    /// The take that is being recorded, and whether it runs now.
+    private var take: String?, rolling = false
+    private var screenOn = false
+    /// Whether you share a screen now.
+    var sharesScreen: () -> Bool = { false }
+    /// The room whose session log is open.
+    @Published var logOf: String?
     /// Where new takes went before this room.
     private static let beforeKey = "projectBeforeRoom"
     private var polling: Task<Void, Never>?
@@ -66,8 +77,10 @@ final class RoomsModel: ObservableObject {
             UserDefaults.standard.removeObject(forKey: Self.beforeKey)
         }
         call.onKnock = { [weak self] in self?.knocked($0) }
+        call.onState = { [weak self] in self?.changed($0, $1) }
+        call.onArrived = { [weak self] in self?.arrived($0, $1, $2, $3) }
         call.onFace = { [weak self] in self?.faces[$0] = $1 }
-        call.onRemoved = { [weak self] in self?.admitted.remove($0); self?.out.insert($0) }
+        call.onRemoved = { [weak self] in self?.takenOut($0) }
         call.chat.onLine = { [weak self] in self?.said($0) }
         library.$projects.removeDuplicates().dropFirst().sink { [weak self] _ in
             Task { @MainActor in self?.reload() }
@@ -193,17 +206,22 @@ final class RoomsModel: ObservableObject {
         attempt { try change(id) { $0.last = Date() } }
         (here, picked) = (id, id)
         others[id] = nil
+        note(.entered, in: id)
         call.enter(id, chat: room.room.chat.map { ChatLine(from: $0.from, to: $0.to, name: $0.name, text: $0.text, only: $0.only) })
+        screenChanged()
     }
 
-    private func visit() { (admitted, denied, out, letting, faces) = ([], [:], [], [:], [:]) }
+    private func visit() {
+        (admitted, denied, out, letting, faces) = ([], [:], [], [:], [:])
+        (seen, take, rolling, screenOn) = ([], nil, false, false)
+    }
 
     /// Back to the lobby. The room stays, and its links work again when you are back.
     func leave() { go(open: true) }
 
     private func go(open: Bool) {
         guard let id = here else { return }
-        attempt { try change(id) { $0.last = Date() } }
+        attempt { try change(id) { $0.last = Date(); $0.add(.init(.exited)) } }
         here = nil
         visit()
         call.end(open: open)
@@ -219,7 +237,7 @@ final class RoomsModel: ObservableObject {
 
     private func finish(_ id: String, _ state: CallRoom.State) {
         guard let was = find(id) else { return }
-        do { try change(id) { r in r.state = state; if r.closed == nil { r.closed = Date() } } } catch { return onProblem(error.localizedDescription) }
+        do { try change(id) { r in r.state = state; if r.closed == nil { r.closed = Date(); r.add(.init(.closed)) } } } catch { return onProblem(error.localizedDescription) }
         others[id] = nil
         if here == id { go(open: false) } else if was.room.state == .active { call.closeForGood(id) }
         if state == .deleted, picked == id { picked = active.first?.id }
@@ -241,15 +259,21 @@ final class RoomsModel: ObservableObject {
         letting = letting.filter { one in all.contains { $0.id == one.key && $0.visit == one.value } }
         faces = faces.filter { one in all.contains { $0.id == one.key } }
         for one in all where !one.proof.isEmpty {
-            if !room.knows(one.id, proof: one.proof) { call.drop(one.id) } else if admitted.contains(one.id), letting[one.id] == nil { letIn(one.id) }
+            if !room.knows(one.id, proof: one.proof) {
+                turnedAway(one, room)
+                call.drop(one.id)
+            } else if admitted.contains(one.id) {
+                if letting[one.id] == nil { letIn(one.id) }
+            } else if !out.contains(one.id) { hasAsked(one, in: room.id) }
         }
         denied = denied.filter { one in all.contains { $0.id == one.key && $0.visit == one.value } }
+        forget(all, in: room.id)
         objectWillChange.send()
     }
 
     func letIn(_ guest: String) {
         guard let id = here, let room = now?.room, let one = call.state.waiting.first(where: { $0.id == guest }), room.knows(guest, proof: one.proof) else { return }
-        admitted.insert(guest)
+        if admitted.insert(guest).inserted { note(.letIn, who: guest, name: one.name) }
         letting[guest] = one.visit
         call.admit(guest)
         attempt {
@@ -268,8 +292,10 @@ final class RoomsModel: ObservableObject {
 
     /// Not now. Their link still works, so they can ask again.
     func deny(_ guest: String) {
+        let one = call.state.waiting.first { $0.id == guest }
         admitted.remove(guest)
-        denied[guest] = call.state.waiting.first { $0.id == guest }?.visit
+        denied[guest] = one?.visit
+        note(.turnedAway, who: guest, name: one?.name, why: .you)
         call.drop(guest)
     }
 
@@ -299,6 +325,8 @@ final class RoomsModel: ObservableObject {
         var new: [String: People] = [:]
         for one in rooms where open.contains(one.id) {
             guard let ask = CallServer.people(in: one.id, server: place.server, key: place.key, secret: secret), let data = await read(ask), let people = CallServer.readPeople(data) else { continue }
+            for knock in people.waiting where one.room.knows(knock.id, proof: knock.proof) { hasAsked(knock, in: one.id) }
+            forget(people.waiting, in: one.id)
             new[one.id] = People(inside: people.inside.count, waiting: people.waiting.filter { one.room.knows($0.id, proof: $0.proof) })
         }
         if let here { new[here] = nil }
@@ -310,5 +338,94 @@ final class RoomsModel: ObservableObject {
     private func said(_ line: ChatLine) {
         guard let id = here else { return }
         attempt { try change(id) { $0.chat.append(CallRoom.Said(at: Date(), from: line.from, to: line.to, name: line.name, text: line.text, only: line.only)) } }
+    }
+
+    // MARK: The session log
+
+    /// Writes down one thing that happened. In the room you are in, or the one whose call is still ending.
+    private func note(_ kind: CallRoom.Event.Kind, who: String? = nil, name: String? = nil, take: String? = nil, why: CallRoom.Event.Why? = nil, in id: String? = nil) {
+        guard let id = id ?? here ?? call.room else { return }
+        let known = who.map { find(id)?.room.invite($0)?.name ?? "" }
+        attempt { try change(id) { $0.add(.init(kind, who: who, name: name?.isEmpty == false ? name : known, take: take, why: why)) } }
+    }
+
+    private func mark(_ one: CallKnock, _ id: String) -> String { "\(id)/\(one.id)/\(one.visit)" }
+
+    /// Once for each time they come. A page that doesn't say which time it is counts again once it was gone.
+    private func hasAsked(_ one: CallKnock, in id: String) {
+        guard asked.insert(mark(one, id)).inserted else { return }
+        note(.asked, who: one.id, name: one.name, in: id)
+    }
+
+    private func turnedAway(_ one: CallKnock, _ room: CallRoom) {
+        guard asked.insert(mark(one, room.id)).inserted else { return }
+        // Only somebody who was invited is written down: anybody else has no link of this room.
+        guard let invite = room.invite(one.id) else { return }
+        note(.turnedAway, who: one.id, name: one.name, why: invite.works() ? .email : .link, in: room.id)
+    }
+
+    private func forget(_ waiting: [CallKnock], in id: String) {
+        asked = asked.filter { m in !(m.hasPrefix(id + "/") && m.hasSuffix("/")) || waiting.contains { mark($0, id) == m } }
+    }
+
+    private func takenOut(_ guest: String) {
+        admitted.remove(guest)
+        out.insert(guest)
+        guard inside.remove(guest) != nil else { return }
+        weak.remove(guest)
+        note(.removed, who: guest, name: call.typed(guest))
+    }
+
+    private func changed(_ id: String, _ new: CallState) {
+        switch new.room {
+        case .reconnecting: dropped = true; return
+        case .connecting: return
+        case .connected: if dropped { dropped = false; note(.reconnected, in: id) }
+        case .idle, .disconnected: dropped = false
+        }
+        // Whoever was taken out is on the list until the server let them go.
+        let on = new.room == .connected ? new.guests.filter { !call.removed.contains($0.id) } : []
+        for guest in inside.subtracting(on.map(\.id)).sorted() {
+            inside.remove(guest)
+            weak.remove(guest)
+            note(.left, who: guest, name: call.typed(guest), in: id)
+        }
+        for one in on {
+            if inside.insert(one.id).inserted { note(seen.insert(one.id).inserted ? .joined : .reconnected, who: one.id, name: one.name, in: id) }
+            if !one.isWeak { weak.remove(one.id) } else if weak.insert(one.id).inserted { note(.weak, who: one.id, name: one.name, in: id) }
+        }
+    }
+
+    /// Once for a take and a guest, unless it changed: the rest can come another day.
+    private func arrived(_ id: String, _ guest: String, _ take: String, _ whole: Bool) {
+        let kind: CallRoom.Event.Kind = whole ? .arrived : .missing, two = [CallRoom.Event.Kind.arrived, .missing].map(\.rawValue)
+        guard let room = find(id)?.room, room.events?.last(where: { $0.who == guest && $0.take == take && two.contains($0.kind) })?.kind != kind.rawValue else { return }
+        note(kind, who: guest, name: call.typed(guest), take: take, in: id)
+    }
+
+    /// Record or Resume.
+    func rolls(_ name: String) {
+        guard here != nil, !rolling else { return }
+        note(take == name ? .resume : .record, take: name)
+        (take, rolling) = (name, true)
+    }
+
+    func paused() {
+        guard rolling else { return }
+        rolling = false
+        note(.pause, take: take)
+    }
+
+    func stopped(thrown: Bool) {
+        guard let was = take else { return }
+        (take, rolling) = (nil, false)
+        note(.stop, take: was, why: thrown ? .thrown : nil)
+    }
+
+    /// What you share came or went.
+    func screenChanged() {
+        guard here != nil, sharesScreen() != screenOn else { return }
+        screenOn.toggle()
+        note(screenOn ? .screenOn : .screenOff)
     }
 }

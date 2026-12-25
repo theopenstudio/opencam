@@ -158,6 +158,22 @@ final class RoomShotsTests: XCTestCase {
                 d.set(true, forKey: "closedRoomsShown")
                 model.rooms.picked = model.rooms.all.first { $0.name == "Dana Levi" }?.id
             }
+            if name == "folded", let id = model.rooms.here {
+                // The session log, by itself: a sheet isn't in the window's picture.
+                model.rooms.rolls("REC_1"); model.rooms.paused(); model.rooms.stopped(thrown: false)
+                model.call.onArrived(id, "a", "REC_1", false)
+                let host = NSHostingView(rootView: SessionLogSheet(model: model, one: try XCTUnwrap(model.rooms.now)).kitSheet().background(Color(white: 0.15)).preferredColorScheme(.dark))
+                host.frame = CGRect(origin: .zero, size: host.fittingSize)
+                let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                try await Task.sleep(for: .seconds(0.5))
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("studio-log.png"))
+                window.close()
+            }
             model.rooms.form = name == "new" ? .room : nil
             if name == "alone" { model.rooms.enter(try XCTUnwrap(model.rooms.picked)) }
             if name == "waiting" || name == "guest" { model.call.page?.onMessage?(.state(CallState(room: .connected, guests: name == "guest" ? guests : []))) }

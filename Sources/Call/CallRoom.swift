@@ -59,6 +59,43 @@ package struct CallRoom: Codable, Equatable, Identifiable {
         }
     }
 
+    /// One thing that happened in the room. The list only grows: nothing in it is changed or taken out.
+    package struct Event: Codable, Equatable {
+        package enum Kind: String, CaseIterable {
+            /// You.
+            case entered, exited, closed
+            /// Somebody at the door.
+            case asked, letIn = "let_in", turnedAway = "turned_away"
+            /// Somebody in the call. `reconnected` with nobody named is your own connection.
+            case joined, left, removed, reconnected, weak
+            /// The take.
+            case record, pause, resume, stop
+            case screenOn = "screen_on", screenOff = "screen_off"
+            /// A guest's own recording of a take: all of it is here, or some of it wasn't when the call was over.
+            case arrived, missing
+        }
+
+        /// Why somebody was turned away, or what became of a take.
+        package enum Why: String { case email, link, you, thrown }
+
+        package var at: Date
+        /// Text, so a kind from a newer OpenCam is kept as it is.
+        package var kind: String
+        /// The guest, as in `invites`. nil: you.
+        package var who: String?
+        /// What they called themselves then.
+        package var name: String?
+        package var take: String?
+        package var why: String?
+
+        package init(_ kind: Kind, at: Date = Date(), who: String? = nil, name: String? = nil, take: String? = nil, why: Why? = nil) {
+            // Whole seconds, as the file has them.
+            self.at = Date(timeIntervalSince1970: at.timeIntervalSince1970.rounded(.down))
+            (self.kind, self.who, self.take, self.why) = (kind.rawValue, who, take, why?.rawValue)
+            self.name = name?.isEmpty == false ? name : nil
+        }
+    }
+
     package var schema = schemaName
     /// The call server's name for it.
     package var id: String
@@ -69,6 +106,10 @@ package struct CallRoom: Codable, Equatable, Identifiable {
     package var last: Date?
     package var invites: [Invite] = []
     package var chat: [Said] = []
+    /// What happened, oldest first. Missing in a room from before it was kept.
+    package private(set) var events: [Event]?
+
+    package mutating func add(_ event: Event) { events = (events ?? []) + [event] }
 
     package init(id: String = CallNames.newRoom(), made: Date = Date()) {
         self.id = id

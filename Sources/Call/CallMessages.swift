@@ -191,6 +191,9 @@ package struct CallGuest: Equatable, Identifiable {
     /// excellent, good, poor, lost or unknown.
     package var quality: String
 
+    /// Pieces of their sound or picture are really missing.
+    package var isWeak: Bool { quality == "poor" || quality == "lost" }
+
     package init(id: String, name: String, camera: Bool = true, mic: Bool = true, canRecord: Bool = true, quality: String = "unknown") {
         self.id = id
         self.name = name

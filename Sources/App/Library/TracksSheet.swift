@@ -221,7 +221,7 @@ private struct TrackResult: View {
 }
 
 /// Opens the how-to over the window, so the sheet closes first.
-private struct HelpLink: View {
+struct HelpLink: View {
     let entry: String
     let model: AppModel
 

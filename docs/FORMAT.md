@@ -40,6 +40,21 @@ A project with this file is a room in the Studio. `schema` is `freethecam.room/1
 | `state` | `active`, `closed`, or `deleted`: off the list, with its recordings still in the project |
 | `invites` | One for each link: `guest` (who they are in the call), `email`, `name`, `sent`, `until`, `joined` (first let in) and `ended` (you ended their link). The link itself isn't saved: it is made again from this and the secret in the keychain |
 | `chat` | What was written: `at`, `from` and `to` (a guest, or missing for you and for everyone), `name`, `text` and `only` (between the two of you) |
+| `events` | The session log, oldest first. It is only ever added to. Missing in a room from before it was kept |
+
+Each of the `events` has `at` and `kind`. Where it applies it also has `who` (the guest, as in `invites`; missing for you), `name` (what they called themselves then), `take` and `why`. No link, key or secret is in it. A `kind` that isn't known here is kept as it is.
+
+| `kind` | What happened |
+|---|---|
+| `entered`, `exited`, `closed` | You went in, went out, closed the room |
+| `asked`, `let_in` | A guest waited at the door, and you let them in |
+| `turned_away` | `why` is `email` (not the one you invited), `link` (it has ended) or `you` (Deny) |
+| `joined`, `left`, `removed` | A guest came into the call, went, or was taken out by you |
+| `reconnected` | A guest was back in the same visit of yours. With no `who`, your own connection was back |
+| `weak` | Pieces of a guest's sound or picture were missing in the call |
+| `record`, `pause`, `resume`, `stop` | The take, in `take`. A stopped one that was thrown away has `why` `thrown` |
+| `screen_on`, `screen_off` | You shared your screen, or stopped |
+| `arrived`, `missing` | All of a guest's own recording of `take` was here, or the call was over and some of it wasn't. `arrived` can come after `missing`, when the rest came another day |
 
 It has your guests' email addresses in it. Take it out before you give the project to somebody else. A `room.json` that can't be read is left as it is.
 

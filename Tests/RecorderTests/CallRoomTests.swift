@@ -276,6 +276,96 @@ import XCTest
         rooms.leave()
     }
 
+    // MARK: The session log
+
+    private func kinds(_ rooms: RoomsModel, _ id: String) -> [String] { rooms.find(id)?.room.events?.map(\.kind) ?? [] }
+
+    func testTheLogHasWhoCameAndWhatWasRecorded() async throws {
+        let (rooms, call, library, page, _) = try made()
+        let id = try rooms.create("Dana"), sam = try rooms.add(email: "sam@example.com", name: "", to: id), lee = try rooms.add(email: "lee@example.com", name: "Lee", to: id)
+        var shares = true
+        rooms.sharesScreen = { shares }
+        rooms.enter(id)
+        shares = false
+        rooms.screenChanged()
+        rooms.screenChanged()
+        page().onMessage?(.ready(version: ToApp.version))
+        let wrong = knock(lee, email: "else@example.com", visit: "PA_1")
+        for _ in 0..<3 { page().onMessage?(.state(.init(room: .connected, waiting: [knock(sam, visit: "PA_2"), wrong]))) }
+        rooms.letIn(sam.guest)
+        for quality in ["good", "poor", "poor", "good"] { page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam", quality: quality)]))) }
+        rooms.rolls("REC_1"); rooms.rolls("REC_1"); rooms.paused(); rooms.paused(); rooms.rolls("REC_1"); rooms.stopped(thrown: false); rooms.stopped(thrown: false)
+        // Their connection drops, and they are back by themselves.
+        page().onMessage?(.state(.init(room: .connected, waiting: [knock(sam, visit: "PA_3")])))
+        page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam")])))
+        // Yours drops: nobody left.
+        page().onMessage?(.state(.init(room: .reconnecting)))
+        page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam")])))
+        call.onArrived(id, sam.guest, "REC_1", false)
+        call.onArrived(id, sam.guest, "REC_1", false)
+        call.onArrived(id, sam.guest, "REC_1", true)
+        rooms.leave()
+        call.leave()
+        XCTAssertEqual(kinds(rooms, id), ["entered", "screen_on", "screen_off", "asked", "turned_away", "let_in", "joined", "weak", "record", "pause", "resume", "stop", "left", "reconnected", "reconnected", "missing", "arrived", "exited", "left"])
+        let folder = Package.url("Dana", in: library.root), saved = try XCTUnwrap(CallRoom.read(in: folder))
+        XCTAssertEqual(saved.events, rooms.find(id)?.room.events, "Read back as it was")
+        let text = try String(contentsOf: folder.appendingPathComponent(CallRoom.fileName), encoding: .utf8)
+        for secret in ["hush", GuestEmail.proof("sam@example.com", guest: sam.guest), "calls.example.com"] { XCTAssertFalse(text.contains(secret)) }
+        let lines = SessionLog.days(saved) { $0 == "REC_1" ? "Our talk" : $0 }.flatMap(\.lines)
+        XCTAssertEqual(lines.count, 19)
+        XCTAssertEqual(lines[4].text, "Sam was turned away: not the email you invited")
+        XCTAssertEqual(lines[8].text, "Recording started: Our talk")
+        XCTAssertEqual(lines.filter(\.care).count, 2)
+        // It only grows.
+        rooms.enter(id)
+        rooms.close(id)
+        XCTAssertEqual(Array(kinds(rooms, id).prefix(19)), saved.events?.map(\.kind))
+        XCTAssertEqual(kinds(rooms, id).suffix(3), ["entered", "closed", "exited"])
+    }
+
+    func testARoomFromBeforeTheLogIsReadAndANewerKindIsKept() throws {
+        var room = CallRoom()
+        try room.write(in: root)
+        XCTAssertFalse(try String(contentsOf: root.appendingPathComponent(CallRoom.fileName), encoding: .utf8).contains("events"))
+        XCTAssertNil(try XCTUnwrap(CallRoom.read(in: root)).events)
+        room.add(.init(.entered))
+        try room.write(in: root)
+        let file = root.appendingPathComponent(CallRoom.fileName), text = try String(contentsOf: file, encoding: .utf8)
+        try Data(text.replacingOccurrences(of: "\"entered\"", with: "\"danced_away\"").utf8).write(to: file)
+        let read = try XCTUnwrap(CallRoom.read(in: root))
+        XCTAssertEqual(read.events?.map(\.kind), ["danced_away"])
+        XCTAssertEqual(SessionLog.days(read) { $0 }.first?.lines.first?.text, "Danced Away")
+        for kind in CallRoom.Event.Kind.allCases { XCTAssertFalse(SessionLog.words(.init(kind), in: room) { $0 }.isEmpty) }
+    }
+
+    /// All of it, pieces and their end, and then only some of it when the call is over.
+    func testTheLogSaysWhetherAGuestsRecordingIsAllHere() async throws {
+        for whole in [true, false] {
+            let (rooms, call, library, page, _) = try made()
+            let id = try rooms.create(whole ? "Whole" : "Part"), sam = try rooms.add(email: "sam@example.com", name: "Sam", to: id)
+            rooms.enter(id)
+            page().onMessage?(.ready(version: ToApp.version))
+            page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam")])))
+            let movie = Package.url(whole ? "Whole" : "Part", in: library.root).appendingPathComponent("media/REC_1.mov")
+            call.takeStarted("REC_1", movie: movie)
+            call.partStarted("REC_1", at: 0)
+            page().onMessage?(.guestRecording(.init(guest: sam.guest, take: "REC_1", part: 0, segment: 0, at: 1, error: 1, mime: "video/mp4", width: 1280, height: 720)))
+            page().onMessage?(.piece(.init(kind: .full, guest: sam.guest, take: "REC_1", part: 0, segment: 0, seq: 0, final: false, mime: "video/mp4", at: 1, data: Data("not a movie".utf8))))
+            call.takeFinished("REC_1", length: 3, thrown: false)
+            await call.settled()
+            XCTAssertFalse(kinds(rooms, id).contains("arrived"))
+            if whole {
+                page().onMessage?(.piece(.init(kind: .full, guest: sam.guest, take: "REC_1", part: 0, segment: 0, seq: 1, final: true, at: 1, data: Data())))
+                for _ in 0..<150 where !kinds(rooms, id).contains("arrived") { try await Task.sleep(for: .milliseconds(20)); await call.settled() }
+            }
+            rooms.leave()
+            call.leave()
+            await call.settled()
+            XCTAssertEqual(kinds(rooms, id).filter { ["arrived", "missing"].contains($0) }, [whole ? "arrived" : "missing"])
+            XCTAssertEqual(rooms.find(id)?.room.events?.last { $0.take != nil }?.who, sam.guest)
+        }
+    }
+
     /// A take whose files were moved or thrown away outside OpenCam isn't listed, and clicking one that still shows breaks nothing.
     func testATakeWithoutItsFilesIsGoneFromTheList() async throws {
         let library = TakeLibrary(root: root)

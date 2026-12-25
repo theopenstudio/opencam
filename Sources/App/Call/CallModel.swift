@@ -98,6 +98,10 @@ final class CallModel: ObservableObject {
     /// Who asks to come in, and how they look now. They see and hear nothing yet.
     var onKnock: ([CallKnock]) -> Void = { _ in }
     var onFace: (String, NSImage) -> Void = { _, _ in }
+    /// The call changed: who is in it, and how. Also when it is over.
+    var onState: (String, CallState) -> Void = { _, _ in }
+    /// A guest's own recording of a take. true: all of it is here. false: the call is over, and some of it isn't.
+    var onArrived: (_ room: String, _ guest: String, _ take: String, Bool) -> Void = { _, _, _, _ in }
     /// Somebody was taken out.
     var onRemoved: (String) -> Void = { _ in }
     /// A take of this room that was recorded before OpenCam was opened: guests can still have some of it.
@@ -133,6 +137,9 @@ final class CallModel: ObservableObject {
         guard page != nil, guest == shown else { return nil }
         return sizes[guest] ?? CGSize(width: 16, height: 9)
     }
+
+    /// What they called themselves. nil: not known.
+    func typed(_ guest: String) -> String? { known[guest] }
 
     func name(of guest: String) -> String {
         let name = known[guest]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -361,6 +368,8 @@ final class CallModel: ObservableObject {
         giveUp?.cancel()
         giveUp = nil
         closeRoom()
+        let was = room, unsent = Set(left.keys)
+        if let was { onState(was, CallState(room: .idle)) }
         // A moment to say goodbye, then the camera and mic are let go.
         let closing = page
         Task { @MainActor in
@@ -385,7 +394,12 @@ final class CallModel: ObservableObject {
         onShown(nil)
         onLayout()
         let all = Array(takes.keys)
-        later { [weak self] in for take in all { await self?.bringAll(take, anyway: true) } }
+        later { [weak self] in
+            for take in all {
+                await self?.bringAll(take, anyway: true)
+                await self?.checkArrived(take, room: was, unsent: unsent, over: true)
+            }
+        }
     }
 
     private func doneSending() {
@@ -491,7 +505,11 @@ final class CallModel: ObservableObject {
         guard !thrown else { return }
         // With the call already left, nothing more is coming: what came is used.
         let anyway = phase == .off
-        later { [weak self] in await self?.bringAll(take, anyway: anyway) }
+        let room = room, unsent = Set(left.keys)
+        later { [weak self] in
+            await self?.bringAll(take, anyway: anyway)
+            await self?.checkArrived(take, room: room, unsent: unsent, over: anyway)
+        }
     }
 
     // MARK: What the page says
@@ -515,6 +533,7 @@ final class CallModel: ObservableObject {
             // Whoever was taken out and came back with their link goes again.
             for g in new.guests where removed.contains(g.id) { dropping.insert(g.id) }
             left = left.filter { $0.value > 0 }
+            if let room { onState(room, new) }
             if phase == .on { onKnock(new.waiting) }
             onLayout()
             doneSending()
@@ -527,7 +546,9 @@ final class CallModel: ObservableObject {
         case let .piece(p):
             keep(p)
         case let .upload(guest, _, bytes, _):
+            let was = left[guest]
             left[guest] = bytes > 0 ? bytes : nil
+            if was != nil, bytes == 0 { checkArrived(of: guest) }
             doneSending()
         case let .chat(guest, text, only):
             guard !removed.contains(guest) else { return }
@@ -681,6 +702,30 @@ final class CallModel: ObservableObject {
         }
         guard t.finished, !t.thrown else { return }
         later { [weak self] in await self?.bring(id, t.movie, anyway: false) }
+        checkArrived(of: id.guest)
+    }
+
+    private func checkArrived(of guest: String) {
+        let all = takes.filter { $0.value.finished && !$0.value.thrown && $0.value.guests.contains(guest) }.keys, room = room
+        later { [weak self] in
+            guard let self else { return }
+            for take in all.sorted() { await checkArrived(take, room: room, unsent: Set(left.keys), over: false) }
+        }
+    }
+
+    /// Says when all of a guest's own recording of a take is here, or, once the call is over, that some of it isn't.
+    private func checkArrived(_ take: String, room: String?, unsent: Set<String>, over: Bool) async {
+        guard let t = takes[take], t.finished, !t.thrown else { return }
+        let store = storage(for: t.movie)
+        for guest in t.guests.sorted() {
+            guard let record = await store.record(take: take, guest: guest) else { continue }
+            var all = Set(await store.segments(take: take, guest: guest, kind: .full))
+            for s in record.segments { all.insert(.init(kind: .full, take: take, guest: guest, part: s.part, segment: s.segment)) }
+            var whole = !all.isEmpty && !unsent.contains(guest)
+            for id in all where whole { whole = await store.pieces(id)?.whole == true }
+            guard whole || over, let place = record.room.isEmpty ? room : record.room else { continue }
+            onArrived(place, guest, take, whole)
+        }
     }
 
     // MARK: Into the take

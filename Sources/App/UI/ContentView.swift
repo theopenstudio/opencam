@@ -143,6 +143,7 @@ struct MainView: View {
             LeftOutQuestion(model: model)
             OverlaySheets(model: model)
             TracksSheets(model: model)
+            SessionLogSheets(model: model, rooms: model.rooms)
         }
         .background {
             ImportSheets(model: model)

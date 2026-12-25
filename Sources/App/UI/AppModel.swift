@@ -683,8 +683,12 @@ final class AppModel: ObservableObject {
     /// The person chose to keep the camera off in this session.
     @Published private(set) var previewDeclined = false
 
+    /// The camera and mic were turned off, and not on again.
+    private var rested = false
+
     func turnOn() {
         previewDeclined = false
+        rested = false
         lastUse = Date()
         lastFrame = Date()
         engine.turnOn()
@@ -702,6 +706,7 @@ final class AppModel: ObservableObject {
         guard asked || !call.isLive, engine.isOn, engine.state == .idle, active == nil, !warming, !recordAfter, !placing,
               over == nil || (over?.kind == .more && countdown == nil) else { return }
         engine.turnOff()
+        rested = true
         secondPicture = nil
         meter.update(peak: -100, rms: -100)
         refreshDevices()
@@ -1025,6 +1030,7 @@ final class AppModel: ObservableObject {
                 for item in onScreen.showing { attempt { session.show(item.id, try onScreen.layer(item, for: files.movie), at: 0) } }
                 if StudioSettings.fullWhenRecording, !full.on { toggleFull() }
             }
+            if engine.state == .recording { rooms.rolls(over?.take.name ?? files.baseName) }
         } catch {
             if over?.kind != .more { over = nil }
             problem = error.localizedDescription
@@ -1395,6 +1401,7 @@ final class AppModel: ObservableObject {
         call.onProblem = { [weak self] in self?.problem = $0 }
         rooms.onProblem = { [weak self] in self?.problem = $0 }
         rooms.onShow = { [weak self] in self?.show($0) }
+        rooms.sharesScreen = { [weak self] in self?.scene.screenSize != nil }
         // Going in or out changes the whole window: the lobby, the Take bar and the Control bar.
         roomWatch = rooms.$here.removeDuplicates().dropFirst().sink { [weak self] _ in MainActor.assumeIsolated { self?.objectWillChange.send() } }
         call.findTake = { [weak self] take in
@@ -1416,6 +1423,7 @@ final class AppModel: ObservableObject {
         scene.onShared = { [weak self] in
             guard let self else { return }
             shareScreen(call.isOn)
+            rooms.screenChanged()
         }
         callWatch = call.$phase.map { $0 != .off }.removeDuplicates().dropFirst().sink { [weak self] on in MainActor.assumeIsolated { self?.shareScreen(on) } }
         // Opened in the middle of a take: whoever comes is recorded from here, or from Resume when it's paused.
@@ -3180,7 +3188,7 @@ extension AppModel: CaptureEngineDelegate {
         MainActor.assumeIsolated {
             lastSound = Date()
             // Nothing shows the level while the editor is up. The last one can come after the mic went off.
-            if !cameraUnseen, engine.isOn { meter.update(peak: peakDB, rms: rmsDB) }
+            if !cameraUnseen, !rested { meter.update(peak: peakDB, rms: rmsDB) }
             if state == .recording { active?.session.addLevel(rmsDB, at: engine.currentTime) }
         }
     }
@@ -3214,15 +3222,20 @@ extension AppModel: CaptureEngineDelegate {
                 active?.session.resume(at: engine.currentTime)
                 // Sounds went on during the pause: from here they are further in.
                 for item in onScreen.items(.sound) where onScreen.up.contains(item.id) { noteShown(item, true) }
-                if let take = active?.files.baseName { call.partStarted(take, at: engine.currentTime) }
+                if let take = active?.files.baseName {
+                    call.partStarted(take, at: engine.currentTime)
+                    rooms.rolls(over?.take.name ?? take)
+                }
             case .paused:
                 for item in onScreen.items(.sound) where onScreen.up.contains(item.id) { noteShown(item, false) }
                 active?.session.pause(at: engine.currentTime)
                 call.partEnded(at: engine.currentTime)
+                rooms.paused()
                 autosave()
                 loadPlayback()
             case .finishing, .idle:
                 if new == .finishing { call.partEnded(at: engine.currentTime) }
+                rooms.stopped(thrown: throwAway)
                 endPlayback()
             }
         }

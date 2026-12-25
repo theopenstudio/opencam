@@ -250,7 +250,7 @@ private struct PeopleView: View {
             }
             .howTo("Hear and mute your guests", "How loud you hear them. Their recording stays as it is.")
             if let came = CallModel.came(here: call.here[g.id] ?? 0, left: call.left[g.id] ?? 0) { personLine("arrow.down.circle", came).monospacedDigit() }
-            if g.quality == "poor" || g.quality == "lost" { personLine("wifi.exclamationmark", "Weak connection. Their own recording isn't affected.", Kit.amber) }
+            if g.isWeak { personLine("wifi.exclamationmark", "Weak connection. Their own recording isn't affected.", Kit.amber) }
         }
         .howTo("Side panel", "Your guest. What they recorded comes to this Mac while you talk.")
         .contextMenu { guestMenu(g) }

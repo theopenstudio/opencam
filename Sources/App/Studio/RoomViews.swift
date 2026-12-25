@@ -119,6 +119,7 @@ struct LobbyView: View {
             Button("Rename Room...") { name = one.name; renaming = one }
         }
         Button("Open in Cutting Room") { model.openRoomTakes(one) }
+        Button("Session Log...") { rooms.logOf = one.id }
         Button("Show in Finder") { model.revealProject(one.name) }
         Divider()
         if one.room.state == .active { Button("Close Room...") { model.askClose(one) } }
@@ -326,6 +327,7 @@ struct RoomPill: View {
                 }
                 Button("Invite...") { StudioPanel.show(.people, model); rooms.form = .invite(now.id) }
                 CopyLinks(rooms: rooms, one: now)
+                Button("Session Log...") { rooms.logOf = now.id }
                 Divider()
                 Button("Back to Lobby") { model.leaveRoom() }
                 Button("Close Room...") { model.askClose(now) }

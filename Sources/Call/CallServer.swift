@@ -45,14 +45,14 @@ package enum CallServer {
         struct Answer: Decodable {
             struct Person: Decodable {
                 struct Permission: Decodable { var canSubscribe: Bool?, can_subscribe: Bool? }
-                var identity: String, name: String?, attributes: [String: String]?, permission: Permission?
+                var sid: String?, identity: String, name: String?, attributes: [String: String]?, permission: Permission?
             }
             var participants: [Person]?
         }
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return nil }
         var inside: [CallKnock] = [], waiting: [CallKnock] = []
         for p in answer.participants ?? [] where CallNames.isGuest(p.identity) {
-            let one = CallKnock(id: p.identity, name: String((p.name ?? "").prefix(80)), proof: String((p.attributes?["proof"] ?? "").prefix(80)))
+            let one = CallKnock(id: p.identity, name: String((p.name ?? "").prefix(80)), proof: String((p.attributes?["proof"] ?? "").prefix(80)), visit: String((p.sid ?? "").prefix(80)))
             if p.permission?.canSubscribe ?? p.permission?.can_subscribe ?? false { inside.append(one) } else { waiting.append(one) }
         }
         return (inside, waiting)
