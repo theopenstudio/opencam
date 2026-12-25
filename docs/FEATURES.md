@@ -58,10 +58,10 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Studio](features/recording/podcast.md) | A room of its own for recording two people, with the same camera, mic and keys. A Side panel says who is here and how each is recorded, and a Bottom panel with your words and the numbers folds away in steps | Built |
 | [Studio layouts](features/recording/podcast.md) | The same row of layouts and number keys as Record, for you, your guest, a second camera and the screen. While recording, and later on the Layout row | Built |
 | [Screen menu](features/recording/podcast.md) | The same as in Record: change the shared screen, its layouts, Swap sides and Fill. In the Studio also Record its sound | Built |
-| [Rooms](features/recording/podcast.md) | The Studio opens in a lobby with your rooms. Each keeps the same links, its guests, its chat and its recordings until you close it. Five open at once, and the closed ones in a list | Built |
+| [Rooms](features/recording/podcast.md) | The Studio opens in a lobby with your rooms. Each keeps the same link, its guests, its chat and its recordings until you close it. Five open at once, and the closed ones in a list | Built |
 | [Session log](features/recording/podcast.md) | Each room writes down who came and left, what was recorded and whether each guest's recording is all here. Session Log, in the room's menu | Built |
-| [Let a guest in](features/recording/podcast.md) | A guest gives their name and email and waits. They see and hear nothing until you click Let in, whatever pass their page kept. The lobby says who waits in each room | Built |
-| [Invite a guest with a link](features/recording/podcast.md) | A link for one person, which works only with their email. Email it from your own mail app, or copy it. Each of you is recorded on your own computer, and theirs comes in during the call, into the take. Also in the middle of a recording | Built |
+| [Let a guest in](features/recording/podcast.md) | Whoever opens the link waits in a waiting room, where they see and hear nothing and nobody. You see their name and a small picture, and nobody comes in until you click Let in, whatever pass their page kept. The lobby says who waits in each room | Built |
+| [Invite guests with a link](features/recording/podcast.md) | One link for each room: Copy Link, and send it. No name or email. New Link stops the old one. Each of you is recorded on your own computer, and theirs comes in during the call, into the take. Also in the middle of a recording | Built |
 | [Leave a room](features/recording/podcast.md) | Ends the call and keeps the room, at any time, also while recording, on leaving the Studio and on quitting. Remove takes out one guest. Guests are told, and the rest of their recording still comes | Built |
 | [Chat](features/recording/podcast.md) | Write to every guest, or to one, while you talk. They write back from their page. It is in no recording, and is kept with the room | Built |
 | [Reactions](features/recording/podcast.md) | You and your guests send an emoji that shows for a moment. On the take each one is a picture layer, to move or delete | Built |
@@ -216,7 +216,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [Add-ons](features/add-ons.md) | A page in Settings to download Transcripts and Clear voice, with sizes, progress, Cancel and Remove. A first transcript and an export ask before they download or leave something out | Built, tested |
 | [The first-open page](features/add-ons.md) | Once, on a Mac that never had OpenCam: the add-ons with their sizes, all off, Add for each, or Skip | Built, the choice and the page tested |
-| [Guest calls on or off](features/add-ons.md) | An add-on with no download. Off only where OpenCam is new. Invite offers to turn them on, and turning them off keeps keys, rooms and recordings | Built, tested without a real call |
+| [Guest calls on or off](features/add-ons.md) | An add-on with no download. Off only where OpenCam is new. Copy Link offers to turn them on, and turning them off keeps keys, rooms and recordings | Built, tested without a real call |
 
 ## Two angles
 

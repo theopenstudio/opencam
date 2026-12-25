@@ -186,7 +186,7 @@ import XCTest
 
     // MARK: 2. Past the door
 
-    private enum Past: String, CaseIterable { case neverLetIn, inviteEnded, notOnTheList, removedInAnEarlierVisit }
+    private enum Past: String, CaseIterable { case neverLetIn, inviteEnded, notOnTheList, removedInAnEarlierVisit, cameByTheRoomsLink }
 
     /// The guest is in `state.guests` at once and was never in `state.waiting`.
     func testAGuestWhoNeverWaitedIsTakenOut() async throws {
@@ -198,6 +198,8 @@ import XCTest
             case .neverLetIn: break
             case .inviteEnded: rooms.end(sam.guest, in: id)
             case .notOnTheList: who = CallNames.newGuest()
+            // Somebody with the room's one link, in the call without a click on Let in.
+            case .cameByTheRoomsLink: who = CallNames.newVisitor()
             case .removedInAnEarlierVisit:
                 let first = joined(rooms, seen, id)
                 first.onMessage?(.state(.init(room: .connected, waiting: [knock(sam)])))

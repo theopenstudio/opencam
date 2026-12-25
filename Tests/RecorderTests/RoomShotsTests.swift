@@ -132,11 +132,21 @@ final class RoomShotsTests: XCTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: "https://guests.example.com") }
         (call.secret, call.hasSecret, call.ask, call.makePage) = ({ "hush" }, { true }, { _ in }, { _ in page })
-        model.rooms.read = { _ in nil }
+        // Who is at the door of the room's link, as the call server would say.
+        var atDoor: [String] = []
+        let read = model.rooms.read, copyText = model.rooms.copyText
+        model.rooms.copyText = { _ in }
+        model.rooms.read = { _ in
+            await MainActor.run {
+                let people = atDoor.enumerated().map { n, name in ["identity": "guest-AQIDBAUGBwg" + ["A", "Q", "g"][n], "sid": "PA_\(n)", "name": name, "attributes": ["face": "aGk="]] as [String: Any] }
+                return try? JSONSerialization.data(withJSONObject: ["participants": people])
+            }
+        }
         model.library.use(root)
         defer {
             model.rooms.leave()
             call.leave()
+            (model.rooms.read, model.rooms.copyText) = (read, copyText)
             (call.place, call.secret, call.hasSecret, call.ask, call.makePage) = before
             model.library.use(old)
             d.removeObject(forKey: "recordingsFolder")
@@ -148,7 +158,7 @@ final class RoomShotsTests: XCTestCase {
         }
         model.room = .podcast
         let guests = [CallGuest(id: "a", name: "Dana Levi", quality: "poor"), CallGuest(id: "b", name: "Sam", camera: false, mic: false, canRecord: false)]
-        for name in ["empty", "lobby", "new", "alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded", "asks", "back"] {
+        for name in ["empty", "lobby", "new", "alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded", "asks", "back", "door", "calls"] {
             if name == "lobby" {
                 for (n, one) in ["Dana Levi", "Weekly show", "A very long name for a room with two guests", "Old room"].enumerated() {
                     let id = try model.rooms.create(one)
@@ -186,6 +196,28 @@ final class RoomShotsTests: XCTestCase {
                 model.call.page?.onMessage?(.state(CallState(room: .connected, guests: [inside], waiting: [CallKnock(id: dana.guest, name: "Dana Levi", proof: GuestEmail.proof(dana.email, guest: dana.guest), visit: "PA_2")])))
                 XCTAssertEqual(model.rooms.waiting.count, 1)
             }
+            if name == "door", let here = model.rooms.here {
+                model.rooms.copyLink(in: here)
+                model.call.page?.onMessage?(.state(CallState(room: .connected, guests: model.call.state.guests)))
+                atDoor = ["Sam", "", "Maximiliana von Hohenberg-Lichtenstein"]
+                await model.rooms.lookAtDoor()
+                for (n, one) in model.rooms.waiting.enumerated() where n != 1 {
+                    let face = NSImage(size: NSSize(width: 160, height: 90), flipped: false) { area in
+                        guard let c = NSGraphicsContext.current?.cgContext else { return false }
+                        DrawnTakes.face(c, area.size, chin: CGPoint(x: 0.5, y: 0.75), tall: 0.5, as: n == 0 ? .first : .second)
+                        return true
+                    }
+                    model.call.page?.onMessage?(.knock(guest: one.id, picture: try XCTUnwrap(face.tiffRepresentation)))
+                }
+                XCTAssertEqual(model.rooms.waiting.map(\.name), ["Sam", "Guest 1", "Maximiliana von Hohenberg-Lichtenstein"])
+                // What the room's menu has, as a list: an open menu isn't in a picture.
+                let host = NSHostingView(rootView: VStack(alignment: .leading) { LinkItems(model: model, rooms: model.rooms, one: try! XCTUnwrap(model.rooms.now)) }.padding(20).background(Color(white: 0.9)))
+                host.frame = CGRect(origin: .zero, size: host.fittingSize)
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("studio-menu.png"))
+            }
+            if name == "calls" { model.rooms.form = model.rooms.here.map { .calls($0) }; call.hasSecret = { false } }
             if name == "guest" { model.scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil) }
             d.set(name == "script" || name == "asks" ? "script" : "people", forKey: StudioPanel.tabKey)
             d.set(name == "hidden", forKey: StudioPanel.hiddenKey)

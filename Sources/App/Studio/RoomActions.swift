@@ -64,9 +64,19 @@ extension AppModel {
         }
     }
 
+    /// Copies the room's link, or opens a mail with it. With calls off or not set up, the People tab says what to do.
+    func copyLink(_ id: String, mail: Bool = false) {
+        if mail { rooms.mailLink(in: id) } else { rooms.copyLink(in: id) }
+        if rooms.form == .calls(id) { StudioPanel.show(.people, self) }
+    }
+
+    func askNewLink(_ one: RoomsModel.Listed) {
+        confirm("Make a new link?", "The old link stops working now. People in the call stay.", "Cancel", "New Link") { [weak self] in self?.rooms.newLink(in: one.id) }
+    }
+
     func askClose(_ one: RoomsModel.Listed) {
         guard !isTaking || rooms.here != one.id else { return leaveRoom(.close) }
-        confirm("Close \(one.name)?", "Its links stop working for good. Everything recorded in it stays, in the project \(one.name), and the room is under Closed.", "Cancel", "Close Room") { [weak self] in
+        confirm("Close \(one.name)?", "Its link stops working for good. Everything recorded in it stays, in the project \(one.name), and the room is under Closed.", "Cancel", "Close Room") { [weak self] in
             guard let self else { return }
             if rooms.here == one.id { leaveRoom(.close) } else { rooms.close(one.id) }
         }
@@ -74,7 +84,7 @@ extension AppModel {
 
     func askDelete(_ one: RoomsModel.Listed) {
         guard !isTaking || rooms.here != one.id else { return leaveRoom(.delete) }
-        confirm("Delete \(one.name)?", "It goes off the list and its links stop working for good. Its recordings and files are not deleted: they stay in the project \(one.name).", "Cancel", "Delete Room") { [weak self] in
+        confirm("Delete \(one.name)?", "It goes off the list and its link stops working for good. Its recordings and files are not deleted: they stay in the project \(one.name).", "Cancel", "Delete Room") { [weak self] in
             guard let self else { return }
             if rooms.here == one.id { leaveRoom(.delete) } else { rooms.delete(one.id) }
         }

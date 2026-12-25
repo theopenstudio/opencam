@@ -38,17 +38,20 @@ A project with this file is a room in the Studio. `schema` is `freethecam.room/1
 | `id` | The call server's name for the room, `oc-` and 16 hex digits |
 | `made`, `last`, `closed` | When it was made, when you were last in it, and when you closed it |
 | `state` | `active`, `closed`, or `deleted`: off the list, with its recordings still in the project |
-| `invites` | One for each link: `guest` (who they are in the call), `email`, `name`, `sent`, `until`, `joined` (first let in) and `ended` (you ended their link). The link itself isn't saved: it is made again from this and the secret in the keychain |
+| `link` | The room's one link: `id` (8 letters, a part of the link), `made` and `until`. The link itself isn't saved: it is made again from this and the secret in the keychain. Missing until the first Copy Link |
+| `oldLinks` | The `id` of each link that New Link replaced, so whoever still comes with one is told |
+| `guests` | Whoever was let in by the room's link: `identity` (who they are in the call), `name`, `number` (the 2 of Guest 2) and `joined` (first let in) |
+| `invites` | Personal links from before rooms had one link: `guest`, `email`, `name`, `sent`, `until`, `joined` (first let in) and `ended` (you ended their link). Nothing adds to it any more |
 | `chat` | What was written: `at`, `from` and `to` (a guest, or missing for you and for everyone), `name`, `text` and `only` (between the two of you) |
 | `events` | The session log, oldest first. It is only ever added to. Missing in a room from before it was kept |
 
-Each of the `events` has `at` and `kind`. Where it applies it also has `who` (the guest, as in `invites`; missing for you), `name` (what they called themselves then), `take` and `why`. No link, key or secret is in it. A `kind` that isn't known here is kept as it is.
+Each of the `events` has `at` and `kind`. Where it applies it also has `who` (the guest, as in `guests` or `invites`; missing for you), `name` (what they called themselves then), `take` and `why`. No link, key or secret is in it. A `kind` that isn't known here is kept as it is.
 
 | `kind` | What happened |
 |---|---|
 | `entered`, `exited`, `closed` | You went in, went out, closed the room |
 | `asked`, `let_in` | A guest waited at the door, and you let them in |
-| `turned_away` | `why` is `email` (not the one you invited), `link` (it has ended) or `you` (Deny) |
+| `turned_away` | `why` is `you` (Deny), or for a personal link `email` (not the one you invited) or `link` (it has ended) |
 | `joined`, `left`, `removed` | A guest came into the call, went, or was taken out by you |
 | `reconnected` | A guest was back in the same visit of yours. With no `who`, your own connection was back |
 | `weak` | Pieces of a guest's sound or picture were missing in the call |
@@ -56,7 +59,7 @@ Each of the `events` has `at` and `kind`. Where it applies it also has `who` (th
 | `screen_on`, `screen_off` | You shared your screen, or stopped |
 | `arrived`, `missing` | All of a guest's own recording of `take` was here, or the call was over and some of it wasn't. `arrived` can come after `missing`, when the rest came another day |
 
-It has your guests' email addresses in it. Take it out before you give the project to somebody else. A `room.json` that can't be read is left as it is.
+It has your guests' names in it, and in an older room their email addresses. Take it out before you give the project to somebody else. A `room.json` that can't be read is left as it is.
 
 ## The take document
 

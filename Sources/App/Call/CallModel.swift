@@ -40,6 +40,18 @@ final class CallModel: ObservableObject {
     private(set) var letIn: [String: String] = [:]
     /// Everybody who was let in at some time in this call. The copy this Mac makes of a guest can end a moment after they left.
     private var wereIn: Set<String> = []
+    /// Let in at the door of the room's link, and not in the call yet. The first visit of theirs that isn't one of `not` is the one you let in.
+    private struct Expected { var name: String, until: Date, not: Set<String>, door: String }
+    private var expected: [String: Expected] = [:]
+    var passLasts = CallToken.letInLasts
+    /// Who you let in by the room's link came into the call: the guest, and which visit at the door that was.
+    var onCame: (String, String) -> Void = { _, _ in }
+    /// What you saw when you let them in. They stay that in the call, the log and their files.
+    private var labels: [String: String] = [:]
+    /// Which visits the page says are there now, let in or not.
+    private var present: [String: Set<String>] = [:]
+    /// Whose small picture the page was asked to draw.
+    private var drawn: Set<String> = []
     /// Pieces of each guest that are in memory until they are on the disk, and the most of them.
     private var saving: [String: (pieces: Int, bytes: Int64)] = [:]
     var savingMost: (pieces: Int, bytes: Int64) = (64, 512_000_000)
@@ -213,6 +225,7 @@ final class CallModel: ObservableObject {
         removed = []
         dropping = []
         (letIn, wereIn, strangers, heldBack, saidFull, removedAt, droppedAt) = ([:], [], [], [], [], [:], [:])
+        (expected, present, drawn) = ([:], [:], [])
         joined = false
         chat.clear()
         (meters, volumes) = ([:], [:])
@@ -243,6 +256,70 @@ final class CallModel: ObservableObject {
         }
     }
 
+    /// The room's own link, for everybody. The same every time, until New Link. nil: it couldn't be made, and why was said.
+    func link(_ link: CallRoom.Link, in room: String) -> String? {
+        if let missing { onProblem(missing); return nil }
+        guard let secret = secret() else { onProblem("The call's secret isn't in your keychain. Paste it again in Settings, Calls."); return nil }
+        let place = place(), host = devices().name
+        guard !place.site.isEmpty else {
+            // No guest page of their own: everybody is the same one at the door, until OpenCam gives each a pass of their own.
+            let token = CallToken.door(key: place.key, secret: secret, door: CallNames.door(room, link.id), identity: CallNames.anybody, now: link.made, until: link.until)
+            return RoomLink.long(page: CallLink.publicPage, server: place.server, token: token, host: host, room: room)
+        }
+        do {
+            let expires = UInt32(min(link.until.timeIntervalSince1970, Double(UInt32.max)))
+            return CallLink.short(site: place.site, code: try RoomLink.Code(room: room, link: link.id, expires: expires, host: host).code(secret: secret))
+        } catch {
+            onProblem("Could not make the link: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    // MARK: The door of the room's link
+
+    /// Lets in the one who waits there now: they get a pass into the call that works once, for two minutes.
+    /// `visit`: which time they came to the door. false: it couldn't be made.
+    func pass(_ guest: String, visit: String, name: String, door: String) -> Bool {
+        guard phase == .on, let room, CallNames.isVisitor(guest), !removed.contains(guest), let secret = secret() else { return false }
+        let pass = CallToken.letIn(key: place().key, secret: secret, room: room, identity: guest, name: name)
+        expected[guest] = Expected(name: name, until: Date().addingTimeInterval(passLasts), not: present[guest] ?? [], door: visit)
+        atDoor(guest, door) { CallServer.tell(guest, ["visit": visit, "pass": pass], door: door, server: $0.server, key: $0.key, secret: $1) }
+        return true
+    }
+
+    /// Whoever came with a long link gets a pass of their own to the same door.
+    func ownPass(_ guest: String, visit: String, door: String, room: String, until: Date) {
+        guard let secret = secret() else { return }
+        let pass = CallToken.door(key: place().key, secret: secret, door: door, identity: guest, until: min(until, Date().addingTimeInterval(CallToken.doorLasts)))
+        let keep = RoomLink.keep(guest, room: room, secret: secret)
+        atDoor(CallNames.anybody, door) { CallServer.tell(CallNames.anybody, ["visit": visit, "door": pass, "keep": keep], door: door, server: $0.server, key: $0.key, secret: $1) }
+    }
+
+    /// Sends somebody away from the door. A pass they got a moment ago is worth nothing any more.
+    func turnAway(_ guest: String, door: String) {
+        expected[guest] = nil
+        atDoor(guest, door) { CallServer.remove(guest: guest, room: door, server: $0.server, key: $0.key, secret: $1) }
+    }
+
+    /// Everybody who waits there is told that the link doesn't work any more.
+    func closeDoor(_ door: String) {
+        guard missing == nil else { return }
+        atDoor("", door) { CallServer.close(room: door, server: $0.server, key: $0.key, secret: $1) }
+    }
+
+    /// Asks the page to draw how somebody at the door looks. OpenCam itself never opens a stranger's picture. false: there is no page yet.
+    func draw(_ guest: String, _ face: String) -> Bool {
+        guard phase == .on, state.room == .connected, let page else { return false }
+        drawn.insert(guest)
+        page.send(.face(guest: guest, data: face))
+        return true
+    }
+
+    private func atDoor(_ guest: String, _ door: String, _ what: (CallPlace, String) -> URLRequest?) {
+        guard let secret = secret(), let request = what(place(), secret) else { return }
+        inOrder(door + "/" + guest, request)
+    }
+
     // MARK: The door
 
     /// Gives somebody who waits the call.
@@ -269,8 +346,12 @@ final class CallModel: ObservableObject {
 
     private func tell(_ guest: String, _ what: (String, CallPlace, String) -> URLRequest?) {
         guard let room, joined, let secret = secret(), let request = what(room, place(), secret) else { return }
-        let before = asks[guest]
-        asks[guest] = Task { [ask] in
+        inOrder(guest, request)
+    }
+
+    private func inOrder(_ whom: String, _ request: URLRequest) {
+        let before = asks[whom]
+        asks[whom] = Task { [ask] in
             await before?.value
             await ask(request)
         }
@@ -279,22 +360,30 @@ final class CallModel: ObservableObject {
     /// Only who you let in is in the call, whatever pass somebody has. The call server renews a pass for as long as the link it began with works,
     /// so one from last week can still be good. Whoever comes with one is cut off at once and let go, and their page brings them to the door.
     private func atTheDoor(_ all: CallState) -> CallState {
+        let people = all.guests.map { ($0.id, $0.visit) } + all.waiting.map { ($0.id, $0.visit) }
+        present = Dictionary(grouping: people, by: \.0).mapValues { Set($0.map(\.1)) }
         // Here again as another visit: the last one is over, and so is what you said about it.
-        for (id, visit) in all.guests.map({ ($0.id, $0.visit) }) + all.waiting.map({ ($0.id, $0.visit) }) where letIn[id] != nil && letIn[id] != visit { forget(id) }
+        for (id, visit) in people where letIn[id] != nil && letIn[id] != visit { forget(id) }
+        expect(people)
         var new = all, here: Set<String> = []
         new.guests = all.guests.filter { letIn[$0.id] != nil }
+        for i in new.guests.indices { new.guests[i].name = labels[new.guests[i].id] ?? CallNames.clean(new.guests[i].name) }
+        for i in new.waiting.indices { new.waiting[i].name = labels[new.waiting[i].id] ?? CallNames.clean(new.waiting[i].name) }
+        // Whoever comes by the room's link waits at its door, never in the call. One who does has a pass that was used, or is too old.
+        let lost = all.waiting.filter { letIn[$0.id] == nil && ($0.id == CallNames.anybody || CallNames.isVisitor($0.id)) }
+        new.waiting.removeAll { one in lost.contains(one) }
         func first(_ what: String, _ id: String, _ visit: String) -> Bool {
             let mark = "\(what)/\(id)/\(visit)"
             here.insert(mark)
             return heldBack.insert(mark).inserted
         }
-        strangers = Set(all.guests.map(\.id)).subtracting(letIn.keys)
-        for one in all.guests where strangers.contains(one.id) && first("in", one.id, one.visit) {
-            quiet(one.id)
-            letGo(one.id)
+        strangers = Set(all.guests.map(\.id) + lost.map(\.id)).subtracting(letIn.keys)
+        for (id, visit) in all.guests.map({ ($0.id, $0.visit) }) + lost.map({ ($0.id, $0.visit) }) where strangers.contains(id) && first("in", id, visit) {
+            quiet(id)
+            letGo(id)
         }
         // Somebody who only says that they wait may have such a pass too.
-        for one in all.waiting where (letIn[one.id] == nil || removed.contains(one.id)) && first("waits", one.id, one.visit) {
+        for one in new.waiting where (letIn[one.id] == nil || removed.contains(one.id)) && first("waits", one.id, one.visit) {
             tell(one.id) { CallServer.wait(guest: one.id, room: $0, server: $1.server, key: $1.key, secret: $2) }
         }
         // Whoever was taken out and is still there.
@@ -313,6 +402,22 @@ final class CallModel: ObservableObject {
             }
         }
         return new
+    }
+
+    /// The first time somebody you let in at the door shows up in the call, that visit is the one you let in, and nobody else can come with the same pass.
+    private func expect(_ people: [(String, String)]) {
+        expected = expected.filter { $0.value.until > Date() }
+        var came = false
+        for (id, visit) in people {
+            guard letIn[id] == nil, !visit.isEmpty, !removed.contains(id), let one = expected[id], !one.not.contains(visit) else { continue }
+            expected[id] = nil
+            letIn[id] = visit
+            wereIn.insert(id)
+            (labels[id], known[id]) = (one.name, one.name)
+            came = true
+            onCame(id, one.door)
+        }
+        if came { page?.send(.letIn(letIn)) }
     }
 
     /// The room is closed: whoever opens its link is told, and nobody is left in it.
@@ -365,6 +470,7 @@ final class CallModel: ObservableObject {
         guard isOn, CallNames.isGuest(guest), !removed.contains(guest) else { return }
         page?.send(.remove(guest: guest))
         removed.insert(guest)
+        expected[guest] = nil
         onRemoved(guest)
         removedAt[guest] = ProcessInfo.processInfo.systemUptime
         // The server does it, so it holds whatever their page does.
@@ -425,14 +531,15 @@ final class CallModel: ObservableObject {
     /// Turns the mic off for one guest, or everyone but you.
     func hush(_ guest: String? = nil) { if phase == .on { page?.send(.hush(guest: guest)) } }
 
-    /// A new message to them in your mail app, with the link in it. You send it.
+    /// A new message in your mail app, with the link in it. You send it. `email` empty: the room's own link, and you type who it goes to.
     static func mail(_ link: String, to email: String, host: String) -> URL? {
         // A + or & in the link must arrive as it is.
         let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         func safe(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: plain) ?? "" }
         let who = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        let body = "Here is your link to record with \(who.isEmpty ? "me" : who):\n\n\(link)\n\nOpen it in Chrome on a computer, and wear headphones. The link is only for you: the page asks for this email address, and then I let you in."
-        return URL(string: "mailto:\(safe(email))?subject=\(safe("Your link to record with \(who.isEmpty ? "me" : who)"))&body=\(safe(body))")
+        let body = "Here is \(email.isEmpty ? "the" : "your") link to record with \(who.isEmpty ? "me" : who):\n\n\(link)\n\nOpen it in Chrome on a computer, and wear headphones. "
+            + (email.isEmpty ? "Then I let you in." : "The link is only for you: the page asks for this email address, and then I let you in.")
+        return URL(string: "mailto:\(safe(email))?subject=\(safe("\(email.isEmpty ? "The" : "Your") link to record with \(who.isEmpty ? "me" : who)"))&body=\(safe(body))")
     }
 
     /// You sent a reaction.
@@ -493,6 +600,7 @@ final class CallModel: ObservableObject {
         room = nil
         left = [:]
         removed = []
+        (expected, present, drawn) = ([:], [:], [])
         dropping = []
         strangers = []
         insisting?.cancel()
@@ -679,7 +787,7 @@ final class CallModel: ObservableObject {
             page?.send(.react(emoji: emoji, but: guest))
             onReact(emoji, name(of: guest))
         case let .knock(guest, picture):
-            if phase == .on, state.waiting.contains(where: { $0.id == guest }), let face = NSImage(data: picture) { onFace(guest, face) }
+            if phase == .on, drawn.contains(guest) || state.waiting.contains(where: { $0.id == guest }), let face = NSImage(data: picture) { onFace(guest, face) }
         case let .error(code, text, guest):
             let who = guest.map { name(of: $0) + ": " } ?? ""
             onProblem(code == "connect" ? "Could not join the call: \(text) Check the address, key and secret in Settings, Calls." : "The call: \(who)\(text)")

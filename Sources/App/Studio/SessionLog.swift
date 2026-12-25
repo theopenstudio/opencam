@@ -29,7 +29,7 @@ enum SessionLog {
 
     /// `take` gives a take's title from its name.
     static func words(_ one: CallRoom.Event, in room: CallRoom, take title: (String) -> String) -> String {
-        let who = one.name ?? one.who.flatMap { room.invite($0)?.label } ?? "Your guest"
+        let who = one.name ?? one.who.flatMap { room.invite($0)?.label ?? room.guest($0)?.label } ?? "Your guest"
         let take = one.take.map(title) ?? "a take"
         // A newer OpenCam wrote something this one doesn't know.
         guard let kind = CallRoom.Event.Kind(rawValue: one.kind) else { return one.kind.replacingOccurrences(of: "_", with: " ").capitalized }

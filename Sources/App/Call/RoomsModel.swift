@@ -4,7 +4,7 @@ import Combine
 import Document
 import Foundation
 
-/// The Studio's rooms: up to five open ones, each with the same links, its own project and everything recorded in it, and the closed ones.
+/// The Studio's rooms: up to five open ones, each with one link for everybody, its own project and everything recorded in it, and the closed ones.
 /// A room is a file in its project (`CallRoom`), so the list is what is on disk. The call itself is `CallModel`'s: this says which room it is in,
 /// who may come in, and who waits at the doors of the other rooms.
 @MainActor
@@ -32,10 +32,39 @@ final class RoomsModel: ObservableObject {
     /// How whoever waits in this room looks now.
     @Published private(set) var faces: [String: NSImage] = [:]
     /// What is being filled in, in the Side panel.
-    enum Form: Equatable { case room, invite(String) }
+    /// `calls`: a link was asked for in that room, and guest calls are off or not set up.
+    enum Form: Equatable { case room, calls(String) }
     @Published var form: Form?
     /// Pressed Let in, and not inside yet: the guest, and which visit of theirs.
     @Published private(set) var letting: [String: String] = [:]
+
+    /// Who waits at the door of this room's link now, without whoever you said no to.
+    @Published private(set) var door: [DoorGuest] = []
+    /// The most that are shown. The call server lets in no more than this at one door either.
+    static let mostWaiting = 12
+    private var doorTask: Task<Void, Never>?
+    /// Seconds between two looks at the door.
+    var doorEvery = 2.0
+    /// Goes up when you go in or out, so an answer from before is thrown away.
+    private var turn = 0
+    /// How often in a row the call server didn't say who is at the door.
+    private var unanswered = 0
+    /// Whoever came by the link and you said no to: that holds until you leave the room.
+    private var turned: Set<String> = []
+    /// The visits at the door that are over: they are in the call.
+    private var spent: Set<String> = []
+    /// Guest 1, Guest 2: whoever gave no name, for as long as you are in the room.
+    private var numbers: [String: Int] = [:]
+    /// Visits that were there without a name the last time. A page says its name a moment after it came.
+    private var nameless: Set<String> = []
+    /// The picture of each that the page was asked to draw last.
+    private var sent: [String: String] = [:]
+    /// What was asked of the server about a visit at a door, and when. It is asked again if they are still there.
+    private var told: [String: (guest: String, at: Date)] = [:]
+    private func at(_ door: String, _ visit: String) -> String { door + "/" + visit }
+    /// How many asked by each room's link since you were last there. Anybody can have the link, so the log stops counting.
+    private var asking: [String: Int] = [:]
+    static let mostAsks = 20
 
     /// The visits you said no to, and who you took out.
     private var denied: [String: String] = [:], out: Set<String> = []
@@ -65,6 +94,11 @@ final class RoomsModel: ObservableObject {
     var onShow: (String) -> Void = { _ in }
     /// Opens a mail with the link. Tests put their own here.
     var openMail: (URL) -> Bool = { NSWorkspace.shared.open($0) }
+    /// Puts a link on the clipboard. Tests put their own here.
+    var copyText: (String) -> Void = {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString($0, forType: .string)
+    }
     /// Asks the call server something and reads the answer. Tests put their own here, so none ever goes out.
     var read: (URLRequest) async -> Data? = { request in
         guard let (data, answer) = try? await URLSession.shared.data(for: request), (answer as? HTTPURLResponse)?.statusCode == 200 else { return nil }
@@ -82,6 +116,7 @@ final class RoomsModel: ObservableObject {
         call.onState = { [weak self] in self?.changed($0, $1) }
         call.onArrived = { [weak self] in self?.arrived($0, $1, $2, $3) }
         call.onFace = { [weak self] in self?.faces[$0] = $1 }
+        call.onCame = { [weak self] in self?.cameIn($0, $1) }
         call.onRemoved = { [weak self] in self?.takenOut($0) }
         call.chat.onLine = { [weak self] in self?.said($0) }
         library.$projects.removeDuplicates().dropFirst().sink { [weak self] _ in
@@ -165,7 +200,54 @@ final class RoomsModel: ObservableObject {
         reload()
     }
 
-    // MARK: Invites
+    // MARK: The room's link
+
+    /// The room's link, in words. It is made the first time, and stays the same until New Link. nil: why was said.
+    func roomLink(_ id: String) -> String? {
+        guard let room = find(id)?.room, room.state == .active else { return nil }
+        if room.link?.works() != true { attempt { try change(id) { $0.replaceLink(with: .init()) } } }
+        guard let link = find(id)?.room.link, link.works() else { return nil }
+        return call.link(link, in: id)
+    }
+
+    /// Guest calls are off, or not set up: what to do about it is shown instead.
+    private func canCall(_ id: String) -> Bool {
+        guard call.missing == nil else { form = .calls(id); return false }
+        if case .calls = form { form = nil }
+        return true
+    }
+
+    func copyLink(in id: String) {
+        guard canCall(id), let link = roomLink(id) else { return }
+        copyText(link)
+        onShow("Link copied")
+    }
+
+    /// A mail with the link, in your mail app. You type who it goes to, and send it.
+    func mailLink(in id: String) {
+        guard canCall(id), let link = roomLink(id), let url = CallModel.mail(link, to: "", host: call.devices().name) else { return }
+        if !openMail(url) { onProblem("No mail app opened. Copy the link instead, and paste it in a message.") }
+    }
+
+    /// The old link stops working now, and whoever waits with it is told. People in the call stay.
+    func newLink(in id: String) {
+        guard let was = find(id)?.room, was.state == .active else { return }
+        do { try change(id) { $0.replaceLink(with: .init()) } } catch { return onProblem(error.localizedDescription) }
+        if let old = was.link { call.closeDoor(CallNames.door(id, old.id)) }
+        if id == here { noOneAtTheDoor() }
+        others[id]?.waiting.removeAll { CallNames.isVisitor($0.id) }
+        guard call.missing == nil, let link = roomLink(id) else { return }
+        copyText(link)
+        onShow("New link copied")
+    }
+
+    private func noOneAtTheDoor() {
+        letting = letting.filter { one in !door.contains { $0.id == one.key } }
+        for one in door { faces[one.id] = nil }
+        (door, sent, told, nameless, unanswered) = ([], [:], [:], [], 0)
+    }
+
+    // MARK: Personal links, from before
 
     /// Puts somebody on the room's list. The same person keeps the link they have.
     func add(email: String, name: String, to id: String) throws -> CallRoom.Invite {
@@ -189,13 +271,6 @@ final class RoomsModel: ObservableObject {
         if !openMail(url) { onProblem("No mail app opened. Copy the link instead, and paste it in a message.") }
     }
 
-    func copy(_ guest: String, in id: String) {
-        guard let one = find(id)?.room.invite(guest), let link = link(guest, in: id) else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(link, forType: .string)
-        onShow("Link for \(one.label) copied")
-    }
-
     /// Their link stops working. If they are here, they go.
     func end(_ guest: String, in id: String) {
         attempt { try change(id) { r in if let i = r.invites.firstIndex(where: { $0.guest == guest }) { r.invites[i].ended = Date() } } }
@@ -216,12 +291,25 @@ final class RoomsModel: ObservableObject {
         attempt { try change(id) { $0.last = Date() } }
         (here, picked) = (id, id)
         others[id] = nil
+        asking[id] = nil
         note(.entered, in: id)
         openCall(room.room)
         screenChanged()
+        let turn = turn
+        doorTask = Task { [weak self] in
+            while !Task.isCancelled, let every = self?.doorEvery, self?.turn == turn {
+                await self?.lookAtDoor()
+                try? await Task.sleep(for: .seconds(every))
+            }
+        }
     }
 
     private func visit() {
+        turn += 1
+        doorTask?.cancel()
+        doorTask = nil
+        noOneAtTheDoor()
+        (turned, spent, numbers) = ([], [], [:])
         (denied, out, letting, faces) = ([:], [], [:], [:])
         (seen, take, rolling, screenOn) = ([], nil, false, false)
     }
@@ -250,6 +338,7 @@ final class RoomsModel: ObservableObject {
         guard let was = find(id) else { return }
         do { try change(id) { r in r.state = state; if r.closed == nil { r.closed = Date(); r.add(.init(.closed)) } } } catch { return onProblem(error.localizedDescription) }
         others[id] = nil
+        for link in links(was.room) { call.closeDoor(CallNames.door(id, link)) }
         if here == id { go(open: false) } else if was.room.state == .active { call.closeForGood(id) }
         if state == .deleted, picked == id { picked = active.first?.id }
         library.reload()
@@ -257,34 +346,113 @@ final class RoomsModel: ObservableObject {
 
     // MARK: The door
 
-    /// Who may come in with the email they typed, and isn't in yet.
+    /// Who waits to come in: by the room's link, or with a personal link and the email it is for.
     var waiting: [CallKnock] {
         guard let room = now?.room else { return [] }
-        return call.state.waiting.filter { room.knows($0.id, proof: $0.proof) && denied[$0.id] != $0.visit && !out.contains($0.id) }
+        let invited = call.state.waiting.filter { room.knows($0.id, proof: $0.proof) && denied[$0.id] != $0.visit && !out.contains($0.id) }
+        return Array((invited + door.map { CallKnock(id: $0.id, name: label($0), proof: "", visit: $0.visit) }).prefix(Self.mostWaiting))
+    }
+
+    /// What somebody at the door is called: what they typed, or what they were called before, or Guest and a number.
+    private func label(_ one: DoorGuest) -> String {
+        if !one.name.isEmpty { return one.name }
+        if let known = now?.room.guest(one.id) { return known.label }
+        return numbers[one.id].map { "Guest \($0)" } ?? "Your guest"
+    }
+
+    /// Everybody without a name gets a number, and keeps it while you are in the room. One who types a name gives it back.
+    private func number(_ people: [DoorGuest]) {
+        let known = now?.room.guests ?? []
+        for one in people where !one.name.isEmpty && !known.contains(where: { $0.identity == one.id }) { numbers[one.id] = nil }
+        for one in people where one.name.isEmpty && numbers[one.id] == nil && !known.contains(where: { $0.identity == one.id }) {
+            let taken = Set(numbers.values).union(known.compactMap(\.number))
+            numbers[one.id] = (1...).first { !taken.contains($0) }
+        }
+    }
+
+    /// Asks who waits at the door of the link of the room you are in.
+    func lookAtDoor() async {
+        guard let id = here, let room = now?.room, let link = room.link, link.works(), call.phase == .on, call.missing == nil, let secret = call.secret() else {
+            if !door.isEmpty { noOneAtTheDoor() }
+            return
+        }
+        let place = call.place(), name = CallNames.door(id, link.id), turn = turn
+        guard let ask = CallServer.people(in: name, server: place.server, key: place.key, secret: secret) else { return }
+        let data = await read(ask)
+        // You left, or made a new link, while it was on its way.
+        guard turn == self.turn, here == id, now?.room.link?.id == link.id else { return }
+        guard let all = data.flatMap(CallServer.readDoor) else {
+            // One lost answer changes nothing. After some, nobody knows who is there, or the empty door is gone.
+            unanswered += 1
+            if unanswered >= 3, !door.isEmpty { noOneAtTheDoor() }
+            return
+        }
+        unanswered = 0
+        spent.formIntersection(all.map(\.visit))
+        let people = sort(all, at: name, link, in: room) { turned.contains($0) || out.contains($0) }.filter { !spent.contains($0.visit) }
+        letting = letting.filter { one in !CallNames.isVisitor(one.key) || people.contains { $0.id == one.key && $0.visit == one.value } }
+        for one in door where !people.contains(where: { $0.id == one.id }) { (faces[one.id], sent[one.id]) = (nil, nil) }
+        number(people)
+        if people != door { door = people }
+        for one in people {
+            if let face = one.face, sent[one.id] != face, call.draw(one.id, face) { sent[one.id] = face }
+            if !one.name.isEmpty || nameless.contains(one.visit) { hasAsked(CallKnock(id: one.id, name: label(one), proof: "", visit: one.visit), in: id) }
+        }
+        nameless = Set(people.filter(\.name.isEmpty).map(\.visit))
+        forget(waiting, in: id)
+    }
+
+    /// Whoever still has no pass of their own gets one first, and whoever was sent away goes again. The others wait.
+    private func sort(_ all: [DoorGuest], at door: String, _ link: CallRoom.Link, in room: CallRoom, _ gone: (String) -> Bool) -> [DoorGuest] {
+        func again(_ one: DoorGuest) -> Bool { told[at(door, one.visit)].map { -$0.at.timeIntervalSinceNow > 6 } ?? true }
+        told = told.filter { one in !one.key.hasPrefix(door + "/") || all.contains { at(door, $0.visit) == one.key } }
+        for one in all where one.id == CallNames.anybody && again(one) {
+            guard let secret = call.secret() else { break }
+            let own = told[at(door, one.visit)]?.guest ?? one.keep.flatMap { RoomLink.guest(keep: $0, room: room.id, secret: secret) } ?? CallNames.newVisitor()
+            told[at(door, one.visit)] = (own, Date())
+            call.ownPass(own, visit: one.visit, door: door, room: room.id, until: link.until)
+        }
+        for one in all where CallNames.isVisitor(one.id) && gone(one.id) && again(one) {
+            told[at(door, one.visit)] = (one.id, Date())
+            call.turnAway(one.id, door: door)
+        }
+        return all.filter { CallNames.isVisitor($0.id) && !gone($0.id) }
+    }
+
+    /// Who you let in at the door is in the call.
+    private func cameIn(_ guest: String, _ visit: String) {
+        spent.insert(visit)
+        letting[guest] = nil
+        door.removeAll { $0.id == guest && $0.visit == visit }
+        (faces[guest], sent[guest]) = (nil, nil)
     }
 
     /// The people at the door changed. A wrong email, or an ended link, never gets as far as you.
     private func knocked(_ all: [CallKnock]) {
         guard let room = now?.room else { return }
         // Gone, or here again as a new visit: asked about again.
-        letting = letting.filter { one in all.contains { $0.id == one.key && $0.visit == one.value } }
-        faces = faces.filter { one in all.contains { $0.id == one.key } }
-        for one in all where !one.proof.isEmpty {
+        letting = letting.filter { one in CallNames.isVisitor(one.key) || all.contains { $0.id == one.key && $0.visit == one.value } }
+        faces = faces.filter { one in CallNames.isVisitor(one.key) || all.contains { $0.id == one.key } }
+        for one in all where !one.proof.isEmpty && !CallNames.isVisitor(one.id) {
             if !room.knows(one.id, proof: one.proof) {
                 turnedAway(one, room)
                 call.drop(one.id)
             } else if !out.contains(one.id) { hasAsked(one, in: room.id) }
         }
         denied = denied.filter { one in all.contains { $0.id == one.key && $0.visit == one.value } }
-        forget(all, in: room.id)
+        forget(all + waiting, in: room.id)
         objectWillChange.send()
     }
 
     /// They were in the room since you came, and are at the door again.
     func isBack(_ guest: String) -> Bool { seen.contains(guest) }
 
+    /// You let them in before, now or another day, and it is the same browser. A name says nothing about that, as anybody can type it.
+    func wasHere(_ guest: String) -> Bool { isBack(guest) || now?.room.guest(guest) != nil }
+
     /// Lets in the one who is asking now. `visit`: which time they came. A click that comes late never lets in a newer one, who has to be asked about again.
     func letIn(_ guest: String, visit: String) {
+        if CallNames.isVisitor(guest) { return letInByLink(guest, visit) }
         guard let id = here, let room = now?.room, let one = call.state.waiting.first(where: { $0.id == guest && $0.visit == visit }), room.knows(guest, proof: one.proof) else { return }
         if letting[guest] != visit { note(.letIn, who: guest, name: one.name) }
         letting[guest] = visit
@@ -296,15 +464,39 @@ final class RoomsModel: ObservableObject {
                 if r.invites[i].name.isEmpty { r.invites[i].name = one.name }
             }
         }
-        // The call server didn't answer: the button is there again.
+        offerAgain(guest, one.visit)
+    }
+
+    private func letInByLink(_ guest: String, _ visit: String) {
+        guard let id = here, let link = now?.room.link, !turned.contains(guest), !out.contains(guest),
+              let one = door.first(where: { $0.id == guest && $0.visit == visit }) else { return }
+        let name = label(one)
+        guard call.pass(guest, visit: visit, name: name, door: CallNames.door(id, link.id)) else { return }
+        if letting[guest] != visit { note(.letIn, who: guest, name: name) }
+        letting[guest] = visit
+        attempt { try change(id) { $0.letIn(.init(identity: guest, name: one.name.isEmpty ? $0.guest(guest)?.name ?? "" : one.name, number: numbers[guest])) } }
+        offerAgain(guest, visit)
+    }
+
+    /// The call server didn't answer: the button is there again.
+    private func offerAgain(_ guest: String, _ visit: String) {
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))
-            if self?.letting[guest] == one.visit { self?.letting[guest] = nil }
+            if self?.letting[guest] == visit { self?.letting[guest] = nil }
         }
     }
 
-    /// Not now. Their link still works, so they can ask again.
+    /// Not now. With a personal link they can ask again. By the room's link they don't show up again until you leave the room.
     func deny(_ guest: String) {
+        if CallNames.isVisitor(guest) {
+            guard let id = here, let link = now?.room.link, let one = door.first(where: { $0.id == guest }) else { return }
+            note(.turnedAway, who: guest, name: label(one), why: .you)
+            turned.insert(guest)
+            told[at(CallNames.door(id, link.id), one.visit)] = (guest, Date())
+            door.removeAll { $0.id == guest }
+            (letting[guest], faces[guest], sent[guest]) = (nil, nil, nil)
+            return call.turnAway(guest, door: CallNames.door(id, link.id))
+        }
         let one = call.state.waiting.first { $0.id == guest }
         denied[guest] = one?.visit
         note(.turnedAway, who: guest, name: one?.name, why: .you)
@@ -327,23 +519,49 @@ final class RoomsModel: ObservableObject {
 
     func look() async {
         // The room that is still being left has guests who are only sending the rest.
-        let rooms = active.filter { $0.id != here && $0.id != call.room && !$0.room.invites.isEmpty }
+        let rooms = active.filter { $0.id != here && $0.id != call.room && (!$0.room.invites.isEmpty || $0.room.link?.works() == true) }
         // Somebody can open the link of a closed one. It isn't open to be asked about, so they are told.
         let shut = all.filter { $0.room.state != .active && $0.id != here && $0.id != call.room && $0.room.invites.contains { $0.until > Date() } }
+        let ended = all.flatMap { one in endedLinks(one.room).map { CallNames.door(one.id, $0) } }
+        let doors = rooms.compactMap { one in one.room.link.flatMap { $0.works() ? CallNames.door(one.id, $0.id) : nil } }
         let place = call.place()
-        guard call.isAdded(), !rooms.isEmpty || !shut.isEmpty, !place.server.isEmpty, !place.key.isEmpty, let secret = call.secret() else { if !others.isEmpty { others = [:] }; return }
-        guard let ask = CallServer.rooms((rooms + shut).map(\.id), server: place.server, key: place.key, secret: secret), let data = await read(ask), let open = CallServer.readRooms(data) else { return }
+        guard call.isAdded(), !rooms.isEmpty || !shut.isEmpty || !ended.isEmpty, !place.server.isEmpty, !place.key.isEmpty, let secret = call.secret() else { if !others.isEmpty { others = [:] }; return }
+        guard let ask = CallServer.rooms((rooms + shut).map(\.id) + doors + ended, server: place.server, key: place.key, secret: secret), let data = await read(ask), let open = CallServer.readRooms(data) else { return }
         for one in shut where open.contains(one.id) { call.closeForGood(one.id) }
+        for one in ended where open.contains(one) { call.closeDoor(one) }
         var new: [String: People] = [:]
-        for one in rooms where open.contains(one.id) {
-            guard let ask = CallServer.people(in: one.id, server: place.server, key: place.key, secret: secret), let data = await read(ask), let people = CallServer.readPeople(data) else { continue }
-            for knock in people.waiting where one.room.knows(knock.id, proof: knock.proof) { hasAsked(knock, in: one.id) }
-            forget(people.waiting, in: one.id)
-            new[one.id] = People(inside: people.inside.count, waiting: people.waiting.filter { one.room.knows($0.id, proof: $0.proof) })
+        for one in rooms {
+            var here = People(), answered = false
+            if open.contains(one.id), let ask = CallServer.people(in: one.id, server: place.server, key: place.key, secret: secret), let data = await read(ask), let people = CallServer.readPeople(data) {
+                here = People(inside: people.inside.count, waiting: people.waiting.filter { one.room.knows($0.id, proof: $0.proof) })
+                answered = true
+            }
+            if let link = one.room.link, case let door = CallNames.door(one.id, link.id), open.contains(door),
+               let ask = CallServer.people(in: door, server: place.server, key: place.key, secret: secret), let data = await read(ask), let people = CallServer.readDoor(data) {
+                // You went in, or made a new link, while it was on its way: what is known now counts.
+                guard self.here != one.id, find(one.id)?.room.link?.id == link.id, find(one.id)?.room.state == .active else { continue }
+                here.waiting += sort(people, at: door, link, in: one.room) { _ in false }.map { CallKnock(id: $0.id, name: $0.name.isEmpty ? one.room.guest($0.id)?.label ?? "" : $0.name, proof: "", visit: $0.visit) }
+                answered = true
+            }
+            guard answered, self.here != one.id else { continue }
+            here.waiting = Array(here.waiting.prefix(Self.mostWaiting))
+            for knock in here.waiting { hasAsked(knock, in: one.id) }
+            forget(here.waiting, in: one.id)
+            new[one.id] = here
         }
         if let here { new[here] = nil }
         if new != others { others = new }
     }
+
+    /// Links that somebody can still open and that nobody answers any more: the replaced ones, and every one of a closed or deleted room.
+    private func endedLinks(_ room: CallRoom) -> [String] {
+        guard room.state != .active else { return room.oldLinks ?? [] }
+        // No link works for longer than this.
+        guard (room.closed ?? room.made).addingTimeInterval(Double(CallToken.inviteDays) * 86_400) > Date() else { return [] }
+        return links(room)
+    }
+
+    private func links(_ room: CallRoom) -> [String] { (room.oldLinks ?? []) + (room.link.map { [$0.id] } ?? []) }
 
     // MARK: The chat
 
@@ -357,7 +575,7 @@ final class RoomsModel: ObservableObject {
     /// Writes down one thing that happened. In the room you are in, or the one whose call is still ending.
     private func note(_ kind: CallRoom.Event.Kind, who: String? = nil, name: String? = nil, take: String? = nil, why: CallRoom.Event.Why? = nil, in id: String? = nil) {
         guard let id = id ?? here ?? call.room else { return }
-        let known = who.map { find(id)?.room.invite($0)?.name ?? "" }
+        let known = who.map { find(id)?.room.invite($0)?.name ?? find(id)?.room.guest($0)?.label ?? "" }
         attempt { try change(id) { $0.add(.init(kind, who: who, name: name?.isEmpty == false ? name : known, take: take, why: why)) } }
     }
 
@@ -365,9 +583,11 @@ final class RoomsModel: ObservableObject {
 
     /// Once for each time they come. A page that doesn't say which time it is counts again once it was gone.
     private func hasAsked(_ one: CallKnock, in id: String) {
-        guard asked.insert(mark(one, id)).inserted else { return }
+        let byLink = CallNames.isVisitor(one.id)
+        guard !byLink || asking[id, default: 0] < Self.mostAsks, asked.insert(mark(one, id)).inserted else { return }
         // Their page comes to the door again by itself when you go in and out. They asked once.
         if let last = find(id)?.room.events?.last(where: { $0.who == one.id }), last.kind == CallRoom.Event.Kind.asked.rawValue, -last.at.timeIntervalSinceNow < 600 { return }
+        if byLink { asking[id, default: 0] += 1 }
         note(.asked, who: one.id, name: one.name, in: id)
     }
 

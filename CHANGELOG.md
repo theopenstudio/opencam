@@ -2,6 +2,16 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.105 (2026-12-25)
+
+- Guest calls: a room has one link for everybody. Click Copy Link and send it. There is no name or email to type, for you or for your guest, and nobody comes in until you click Let in (ARI-1109).
+- Guest calls: New Link in the room's menu replaces the link. The old one stops at once, and people in the call stay.
+- Guest calls: guests wait in a waiting room of their own. They see and hear nobody there, and can't tell who is in the room or who else is waiting. Their pass into the call is made when you click Let in, and works once.
+- Guest calls: whoever waits is in one short list, with a small picture and a name. Somebody who types no name is Guest 1, Guest 2. At most twelve can wait at once.
+- Guest calls: personal links that were sent before still work, with their email.
+- Guest calls: somebody who came with the room's link and drops out goes on recording for two minutes while they wait, and then stops. All of it is kept, and it goes on in a new file if you let them in while you still record.
+- If you have a guest page of your own, put it online again before you send a new link. An older page can't open it.
+
 ## 1.104 (2026-12-25)
 
 - Studio: several watermarks (ARI-1104). The logo is now called Watermark, and the ones you added are in a strip in the Show tab: click one to show it, again to take it off. It goes in a corner, the top middle or the bottom middle, right at the edges whatever its shape, and is on again the next time.

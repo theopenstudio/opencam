@@ -7,10 +7,15 @@
 //   LIVEKIT_API_SECRET   the project's API secret, the same one OpenCam has
 //
 // It keeps nothing and writes nothing: the code carries the call, the guest and the end date.
+//
+// The one link of a room (a version 3 code) is asked for with POST and `{c, keep?}`, so what a browser keeps is never in an
+// address. The answer is a pass for the door only. OpenCam gives the pass for the call, when the host lets them in.
 
+import { Rate } from '../core/limits.ts';
 import { serverAllowed } from '../core/protocol.ts';
-import { readCode } from './invite.ts';
-import { guestToken } from './livekit.ts';
+import { readCode, readDoorCode } from './invite.ts';
+import { makeKeep, newIdentity, readKeep } from './keep.ts';
+import { doorPass, guestToken } from './livekit.ts';
 
 export interface JoinSettings {
   LIVEKIT_URL?: string;
@@ -21,9 +26,18 @@ export interface JoinSettings {
 /** What the guest page gets: what a long link carries, or what is wrong. */
 export type JoinReply = { url: string; token: string; host: string; check?: string } | { problem: 'setup' | 'link' | 'expired' };
 
-export function join(code: string, settings: JoinSettings, now = Date.now()): { status: number; reply: JoinReply } {
+/** The same for the one link of a room. `token` is only for the door, `room` is the call's. */
+export type DoorReply = { url: string; token: string; host: string; room: string; keep: string } | { problem: 'setup' | 'link' | 'expired' | 'busy' };
+
+function read(settings: JoinSettings): { url: string; key: string; secret: string } | null {
   const url = (settings.LIVEKIT_URL ?? '').trim(), key = (settings.LIVEKIT_API_KEY ?? '').trim(), secret = (settings.LIVEKIT_API_SECRET ?? '').trim();
-  if (!url || !key || !secret || !serverAllowed(url)) return { status: 503, reply: { problem: 'setup' } };
+  return url && key && secret && serverAllowed(url) ? { url, key, secret } : null;
+}
+
+export function join(code: string, settings: JoinSettings, now = Date.now()): { status: number; reply: JoinReply } {
+  const set = read(settings);
+  if (!set) return { status: 503, reply: { problem: 'setup' } };
+  const { url, key, secret } = set;
   const invite = readCode(code, secret);
   if (!invite) return { status: 404, reply: { problem: 'link' } };
   const seconds = Math.floor(now / 1000);
@@ -32,11 +46,92 @@ export function join(code: string, settings: JoinSettings, now = Date.now()): { 
   return { status: 200, reply: { url, token, host: invite.host, ...(invite.check ? { check: invite.check } : {}) } };
 }
 
+/** How long a door pass is good for, in seconds. The page asks for a new one each time it goes to the door. */
+const DOOR_PASS = 3600;
+
+export function knock(body: unknown, settings: JoinSettings, now = Date.now()): { status: number; reply: DoorReply } {
+  const set = read(settings);
+  if (!set) return { status: 503, reply: { problem: 'setup' } };
+  const { url, key, secret } = set, { c, keep } = (body && typeof body === 'object' ? body : {}) as { c?: unknown; keep?: unknown };
+  const code = readDoorCode(c, secret);
+  if (!code) return { status: 404, reply: { problem: 'link' } };
+  const seconds = Math.floor(now / 1000);
+  if (code.expires <= seconds) return { status: 410, reply: { problem: 'expired' } };
+  const identity = readKeep(keep, code.room, secret) ?? newIdentity();
+  const token = doorPass({ key, secret, door: `${code.room}-${code.link}`, identity, expires: Math.min(code.expires, seconds + DOOR_PASS), now: seconds });
+  return { status: 200, reply: { url, token, host: code.host, room: code.room, keep: makeKeep(code.room, identity, secret) } };
+}
+
+// ---------------------------------------------------------------- Not too often
+
+/** Best effort, and only in this copy's memory: 20 a minute for one address, 300 in all. Nothing is stored or logged. */
+export class Limit {
+  private readonly all = new Rate(300, 60_000);
+  private readonly each = new Map<string, Rate>();
+  private readonly addresses: number;
+
+  constructor(addresses = 1000) {
+    this.addresses = addresses;
+  }
+
+  get size(): number {
+    return this.each.size;
+  }
+
+  ok(address: string, at: number): boolean {
+    const rate = this.each.get(address) ?? new Rate(20, 60_000);
+    // Last used goes last, so the first one is the one to forget.
+    this.each.delete(address);
+    this.each.set(address, rate);
+    if (this.each.size > this.addresses) this.each.delete(this.each.keys().next().value!);
+    // Whoever asks too often uses up nothing of the others.
+    return rate.ok(at) && this.all.ok(at);
+  }
+}
+
+const limit = new Limit();
+const BODY_MOST = 1024;
+
+/** The body as JSON. undefined: too big, or not JSON. It stops reading as soon as it is too big. */
+async function readBody(request: Request): Promise<unknown> {
+  if (Number(request.headers.get('content-length') ?? 0) > BODY_MOST || !request.body) return undefined;
+  const reader = request.body.getReader(), parts: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > BODY_MOST) {
+        void reader.cancel().catch(() => undefined);
+        return undefined;
+      }
+      parts.push(value);
+    }
+    return JSON.parse(Buffer.concat(parts).toString('utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Vercel sets these itself, whatever the visitor sends. */
+function address(request: Request): string {
+  const from = request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0] ?? '';
+  return from.trim().slice(0, 64);
+}
+
+const answer = (status: number, reply: object) => Response.json(reply, { status, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+
 export default {
-  fetch(request: Request): Response {
-    if (request.method !== 'GET') return new Response(null, { status: 405, headers: { allow: 'GET' } });
+  async fetch(request: Request): Promise<Response> {
+    if (request.method === 'POST') {
+      if (!limit.ok(address(request), Date.now())) return answer(429, { problem: 'busy' });
+      const { status, reply } = knock(await readBody(request), process.env as JoinSettings);
+      return answer(status, reply);
+    }
+    if (request.method !== 'GET') return new Response(null, { status: 405, headers: { allow: 'GET, POST' } });
     const code = new URL(request.url).searchParams.get('c') ?? '';
     const { status, reply } = join(code, process.env as JoinSettings);
-    return Response.json(reply, { status, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+    return answer(status, reply);
   },
 };

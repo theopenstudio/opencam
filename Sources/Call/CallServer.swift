@@ -49,10 +49,10 @@ package enum CallServer {
         ask("ListParticipants", ["room": room], server: server, token: CallToken.admin(key: key, secret: secret, room: room, now: now))
     }
 
-    /// The answer to `rooms`: their names.
+    /// The answer to `rooms`: their names, of rooms and of their links' waiting rooms.
     package static func readRooms(_ data: Data) -> [String]? {
         struct Answer: Decodable { struct Room: Decodable { var name: String }; var rooms: [Room]? }
-        return (try? JSONDecoder().decode(Answer.self, from: data)).map { ($0.rooms ?? []).map(\.name).filter(CallNames.isRoom) }
+        return (try? JSONDecoder().decode(Answer.self, from: data)).map { ($0.rooms ?? []).map(\.name).filter { CallNames.isRoom($0) || CallNames.isDoor($0) } }
     }
 
     /// The answer to `people`: who is in, without you, and who waits.
@@ -67,13 +67,13 @@ package enum CallServer {
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return nil }
         var inside: [CallKnock] = [], waiting: [CallKnock] = []
         for p in answer.participants ?? [] where CallNames.isGuest(p.identity) {
-            let one = CallKnock(id: p.identity, name: String((p.name ?? "").prefix(80)), proof: String((p.attributes?["proof"] ?? "").prefix(80)), visit: String((p.sid ?? "").prefix(80)))
+            let one = CallKnock(id: p.identity, name: CallNames.clean(p.name ?? ""), proof: String((p.attributes?["proof"] ?? "").prefix(80)), visit: String((p.sid ?? "").prefix(80)))
             if p.permission?.canSubscribe ?? p.permission?.can_subscribe ?? false { inside.append(one) } else { waiting.append(one) }
         }
         return (inside, waiting)
     }
 
-    private static func ask(_ what: String, _ body: [String: Any], server: String, token: String) -> URLRequest? {
+    static func ask(_ what: String, _ body: [String: Any], server: String, token: String) -> URLRequest? {
         guard var parts = URLComponents(string: server), let host = parts.host, !host.isEmpty else { return nil }
         // The secret's own work goes only over a safe line, or to this Mac.
         switch parts.scheme {

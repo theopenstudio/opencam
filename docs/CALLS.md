@@ -23,15 +23,16 @@ Open **Settings**, then **Calls**. If it says guest calls are off, click **Turn 
 - **API secret**: paste it and click **Save**. It's kept in your Mac's keychain and never goes in a link.
 - **Guest page**: leave it empty. Your guests open OpenCam's own page.
 
-Now open the **Studio**. Click **New room**, name it, and type your guest's email. **Email link** opens a message with their link in it, in your own mail app, and you send it. Click **Enter room**. Your guest opens the link, types their name and email, and waits until you click **Let in**. Press Record when you're both in. You can also invite someone after you've started recording, and they're recorded from when you let them in.
+Now open the **Studio**. Click **New room** and name it. Click **Copy link** and send the link to your guests however you like: it is the same link for everybody. Click **Enter room**. Whoever opens the link checks their camera, types a name if they want to, and waits until you click **Let in**. Press Record when you're both in. Guests can also come after you've started recording, and they're recorded from when you let them in.
 
 ## During the call
 
 - **Your guest's side**: they pick their camera, mic and speaker before joining, and again with the settings button in the call. While you record, camera and mic are held. When you share a screen they see it too, and pick how it's laid out on their page.
-- **Leaving**: click **Leave room** in the Side panel at any time, or quit OpenCam. Your guest's page says the call has ended. If some of their recording is still on its way, it says how much, and asks them to keep the page open until it's done. The room and its links stay, so the same link works next time. **Close Room**, behind the three dots, ends them for good.
+- **Leaving**: click **Leave room** in the Side panel at any time, or quit OpenCam. Your guest's page says the call has ended. If some of their recording is still on its way, it says how much, and asks them to keep the page open until it's done. The room and its link stay, so the same link works next time. **Close Room**, behind the three dots, ends it for good.
 - **One guest out**: the three dots on their card, then **Remove**.
+- **A link that got around**: **New Link** in the room's menu. The old link stops working, also for whoever is waiting. People already in the call stay, and you send the new link to whoever still has to come.
 
-If you share a screen, it uses more of LiveKit's free data. If you put your guest page online before December 25, 2026, put it online again (see below). An older page can't open the links rooms make.
+If you share a screen, it uses more of LiveKit's free data. If you put a guest page of your own online before rooms had one link for everybody, put it online again (see below). An older page can't open the new links.
 
 ## Your own guest page (you don't need this)
 
@@ -75,14 +76,17 @@ What your guest sees, and what to do. The first two are about a guest page of yo
 - **"This call link isn't set up yet"**: the three variables aren't on Vercel yet, `LIVEKIT_URL` doesn't start with `wss://`, or you didn't deploy again after adding them.
 - **"This link does not look right"**: part of the link is missing, or the API secret in OpenCam isn't the same as on Vercel. Make them match, then send a new link.
 - **"The call server did not accept this link"**: the address, key and secret aren't all from the same LiveKit project. Fix them in Settings, Calls, and on Vercel if you have your own page, then send a new link.
-- **"This link has expired"**: links last a year. Send a new one.
-- **"This link is for someone else"**: they typed another email than the one you invited. They should use that one, or you invite the other.
-- **"This room is closed"**: you closed or deleted the room. Invite them to another one.
+- **"This link has expired"**: links last a year. Click New Link in the room's menu, and send that one.
+- **"This link doesn't work any more"**: you made a new link, or closed or deleted the room. Send them the link the room has now.
+- **"A lot of people are waiting"**: twelve can wait at once. Their page tries again by itself.
+- **"This link is for someone else"**: only with a personal link from before. They typed another email than the one you invited. Send them the room's link instead.
+- **"This room is closed"**: you closed or deleted the room. Send them the link of another one.
 
 ## What stays private
 
 - Your secret is only in your keychain, and in your Vercel settings if you have your own page. No link ever has it.
-- With OpenCam's page, the link carries your guest's pass, after a `#`. Browsers don't send that part to the site, so the page's site never gets it. The pass opens that one room, for one guest, until you close the room or a year has gone by, and only lets them wait at its door until you let them in.
-- Their email isn't in the link and isn't sent through the call. Their page and OpenCam compare a code made from it. It isn't proof of who they are: look at who is waiting before you click Let in.
+- With OpenCam's page, the link carries a pass, after a `#`. Browsers don't send that part to the site, so the page's site never gets it. The pass opens only that room's waiting room, until you make a new link, close the room, or a year has gone by.
+- Whoever has the link can ask to come in, and nobody comes in without your click. While they wait they can't see or hear the room, or who else is there or waiting. The name they type is not proof of who they are: look at who is waiting before you click Let in.
+- While they wait, only you get their name and a small picture of them. Their mic is not sent.
 - The guest page has no ads, cookies or trackers, and nothing of the call is kept on its site. The call goes from your guest's browser to your LiveKit account.
 - Your recording and your guest's are separate files, on your Mac. Nothing is mixed unless you export it that way.

@@ -20,9 +20,10 @@ While both talk, each guest's browser records the guest at full quality, on thei
 | `src/core/recorder.ts` | Records a stream into MP4 pieces with the browser's MediaRecorder. |
 | `src/core/store.ts` | Where pieces wait in the guest's browser (IndexedDB, or memory when there is none). |
 | `src/core/uploader.ts` | Sends the pieces to the host, paced, and sends again what had no answer. |
-| `src/guest/` | The guest page: lobby, call, recording, sending. `phone.ts` is what is different on a phone, and `recorder.ts` makes sure a recording always ends. |
+| `src/core/door.ts` | What the guest page and OpenCam say to each other at the door, with the one link of a room, and the checks on it. |
+| `src/guest/` | The guest page: lobby, door, call, recording, sending. `phone.ts` is what is different on a phone, `recorder.ts` makes sure a recording always ends, and `face.ts` makes the small picture for the door. |
 | `src/host/` | The host page: the call inside OpenCam, the bridge to Swift, the spare copy. |
-| `src/server/` | The site's one function, `/api/join`: reads a short link's code and makes the guest's token. |
+| `src/server/` | The site's one function, `/api/join`: reads a short link's code and makes the guest's token, or a pass for the door. |
 | `build.mjs` | Builds `dist/site` (the guest page alone), `dist/vercel` (the guest page and its function, for short links) and `dist/host`. With `--app` it copies the host page into `../Resources/Call`, and the guest page into `../Resources/Call/guest`. |
 | `test/unit/` | Unit tests (Node's own test runner). |
 | `test/e2e/` | End to end tests: host and guests in real Chrome, through a LiveKit server on this computer. |
@@ -42,7 +43,7 @@ While both talk, each guest's browser records the guest at full quality, on thei
 
 ## The link
 
-There are two kinds. Both open the same page and end in the same call.
+There are two kinds, short and long. Both open the same page and end in the same call. Each can be for one person (versions 1 and 2), or one link for everybody (version 3, see below).
 
 ### Short links
 
@@ -76,6 +77,25 @@ Everything is after `#`, so it never reaches the site's server or any log. Value
 | `h` | The host's first name, shown to the guest. At most 40 characters. Can be left out. |
 
 The page reads the token's room, name and expiry (without checking its signature; LiveKit does that) and says plainly when a link is broken, cut short or too old.
+
+### One link for everybody (version 3)
+
+Everybody opens the same link, waits at the **door**, and the host lets each of them in. No email, and a name only if they like.
+
+- **The door** is a LiveKit room of its own, `<call room>-<link id>`. Everybody there is hidden, and the call server lets nobody send media or messages, or see anybody. It takes 12 at a time. The call room itself never sees who waits.
+- **The code** is the one above with byte 0 = `3`, and the link's id (6 random bytes, 8 letters) where the guest was. New Link makes another id.
+- **The site** takes `POST /api/join` with `{"c": code, "keep"?: string}`, at most 1 KB, and answers `{url, token, host, room, keep}`, or `{problem}` with `setup` (503), `link` (404), `expired` (410) or `busy` (429). `token` is a pass for the door, good for an hour. The page asks for a new one each time it goes there. One address can ask 20 times a minute, and all together 300. That is counted in the function's memory, so each running copy counts alone. `GET` answers `link` for these codes, and `POST` for the others.
+- **`keep`** gives a browser the same identity at the door again: `<identity>.<base64url of the first 16 bytes of HMAC-SHA256(inviteKey, "opencam return 1|<call room>|<identity>")>`. The page has it in `localStorage` under the call's room, so it goes on after New Link. It is never in an address, and it lets nobody in.
+- **The long one** is `#v=3&u=<server>&t=<door pass>&h=<host>&r=<call room>`. Everybody with it is `guest-door` until OpenCam gives them a pass of their own. When somebody else takes that name's place, the page asks again after 4 to 12 seconds.
+
+At the door the page sets its name and two attributes: `face`, a JPEG in base64 (at most 160 wide and 12 KB, every 10 seconds, and empty once the camera is off), and `keep`, only as `guest-door`. OpenCam answers in that participant's metadata, always with `visit`, the call server's name for this time they came. The page ignores any other:
+
+| Metadata | What the page does |
+| --- | --- |
+| `{visit, door, keep}` | Goes to the same door with a pass of its own, and stores `keep`. Only for `guest-door`. |
+| `{visit, pass}` | Let in: leaves the door and joins the call with `pass`, which is for one visit within two minutes. |
+
+A pass is used only when it is for this guest, this room and this server's key. Whoever drops out of the call, reloads, or comes back after a long lock is at the door again, and their recording goes on meanwhile, for two minutes at most. It waits under the call's room, and is sent after Let in.
 
 ## Tokens
 
@@ -137,6 +157,7 @@ From OpenCam:
 | `fit` | `fit` | `cover` (fill the card) or `contain` (whole picture). |
 | `screen` | `screen`: `{url, width, height, fps}` or `null` | What Ariel shares now, sent to the guests as a screen track of its own. The page gets each picture from `url`: 200 with a JPEG, or 204 when it's still the same. |
 | `picture` | | There is a new picture at that `url`. OpenCam says so because a covered page's own timers are slowed down. |
+| `face` | `guest`, `data` | The picture somebody at the door sent, base64. The page opens it, draws a new one at most 320 wide and answers `knock`. What isn't a small JPEG is ignored. OpenCam never opens a stranger's picture itself. |
 | `let` | `guests` (`guest`, `visit`) | Everybody the host let in, and which visit of theirs, as one list each time. Sent before `connect` and with every change. `visit` is the call server's name for one connection: the same through a short drop, new after a longer one, a reload or another tab. Ariel's camera, mic and screen go only to who is here in that visit. Anybody else who is in the call is in `state` and nothing is taken from them, so OpenCam can have the call server let them go. |
 | `remove` | `guest` | Takes one guest out. They are told, stop seeing and hearing the call, and send what is left. |
 | `react` | `emoji`, `but` | Shows a reaction to every guest but `but`. |
@@ -157,6 +178,7 @@ To OpenCam:
 | `full` | One piece of a guest's own recording: `guest`, `key`, the `ChunkInfo` fields, and `data` in base64. Write it, then `ack` it. |
 | `backup` | One piece of the call quality copy this page records of a guest: take, part, segment, seq, final, mime, `at` (host page clock), width, height, `data` in base64. No ack. |
 | `react` | A guest sent a reaction: `guest`, `emoji`. |
+| `knock` | How somebody who waits looks now: `guest`, and `picture`, a small JPEG in base64. |
 | `levels` | How loud each guest is, 0 to 1, a few times a second while somebody can be heard. |
 | `chat` | A guest wrote: `guest`, `to`, `text`. |
 | `upload` | What a guest still has to send: pieces, bytes, and bytes sent so far. |
@@ -239,7 +261,7 @@ The free plan (as of December 2026) gives 5,000 participant minutes and 50 GB of
 ```
 npm ci
 npm run check        # types
-npm run test:unit    # 42 tests, no browser
+npm run test:unit    # 80 tests, no browser
 npm run build        # dist/site (guest page), dist/vercel (short links) and dist/host (host page)
 npm run test:e2e     # real Chrome and a LiveKit server on this computer
 npm run build -- --app   # also copies the host and guest pages into ../Resources/Call
