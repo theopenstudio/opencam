@@ -1007,6 +1007,7 @@ final class AppModel: ObservableObject {
             let files = try engine.start(codec: codec, small: small)
             if over == nil { askedTitle = recordingTitle }
             library.live = files.baseName
+            scene.start(ground: scene.ground.flatMap { withFile($0, for: files.movie) })
             scene.begin()
             let voice = inPodcast ? (engine as? CaptureEngine)?.voiceWriter(to: Guest.voiceURL(for: files.movie)) : nil
             scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }, voice: voice) { [engine] in engine.fileTime }
@@ -1037,7 +1038,7 @@ final class AppModel: ObservableObject {
                 // The engine said it was recording before this take was known here: the first part starts now.
                 if engine.state == .recording { call.partStarted(files.baseName, at: 0) }
                 // What is up already is there from the start.
-                for item in onScreen.showing { attempt { session.show(item.id, try onScreen.layer(item, for: files.movie), at: 0) } }
+                for item in onScreen.showing { attempt { session.show(item.id, try onScreen.layer(item, for: files.movie, in: scene.picture?.size), at: 0) } }
                 if StudioSettings.fullWhenRecording, !full.on { toggleFull() }
             }
             if engine.state == .recording { rooms.rolls(over?.take.name ?? files.baseName) }
@@ -1424,6 +1425,9 @@ final class AppModel: ObservableObject {
         if room == .podcast { rooms.reload(); rooms.watch(true) }
         onScreen.onProblem = { [weak self] in self?.problem = $0 }
         onScreen.onChange = { [weak self] in self?.noteShown($0, $1) }
+        onScreen.onBackground = { [weak self] in self?.useBackground($0) }
+        scene.start(ground: onScreen.background.flatMap(ground))
+        scene.onGround = { [weak self] in self?.onScreen.keepBackground($0) }
         call.onReact = { [weak self] in self?.react($0, from: $1) }
         // Published values are sent just before they change, and a camera that starts changes several at once.
         callDevices = Publishers.CombineLatest4($cameraOn, $cameraID, $micID, $format).map { _ in () }.merge(with: $cameras.map { _ in () }, $mics.map { _ in () }, clock.$width.map { _ in () })
@@ -1620,6 +1624,7 @@ final class AppModel: ObservableObject {
         restCamera()
         new.onSaved = { [weak self] in self?.library.reload() }
         new.onSay = { [weak self] in self?.say($0) }
+        new.studioBackgrounds = { [weak self] in self.map { app in app.onScreen.kit.backgrounds.reversed().compactMap { item in app.onScreen.url(item).map { (item.label, $0) } } } ?? [] }
         edit = new
         followUses(of: new)
     }
@@ -2385,7 +2390,32 @@ final class AppModel: ObservableObject {
         guard isTaking, over == nil, inPodcast, let active else { return }
         let t = engine.currentTime
         if !on { return active.session.hide(item.id, at: t) }
-        attempt { active.session.show(item.id, try onScreen.layer(item, for: active.files.movie), at: t) }
+        attempt { active.session.show(item.id, try onScreen.layer(item, for: active.files.movie, in: scene.picture?.size), at: t) }
+    }
+
+    // MARK: Behind the tiles
+
+    private func ground(_ item: OnScreenItem) -> SceneModel.Ground? { onScreen.url(item).map { .init(id: item.id, url: $0) } }
+
+    private func useBackground(_ item: OnScreenItem?) {
+        let new = item.flatMap(ground)
+        scene.use(ground: isTaking ? new.flatMap { g in active.flatMap { withFile(g, for: $0.files.movie) } } : new)
+        // It may not have worked.
+        onScreen.keepBackground(scene.ground?.id)
+    }
+
+    /// With a copy of the picture in the project of the take at `movie`. nil: that didn't work, and the plain color shows. Record has none of it.
+    private func withFile(_ g: SceneModel.Ground, for movie: URL) -> SceneModel.Ground? {
+        var new = g
+        new.file = nil
+        guard scene.podcast else { return new }
+        do {
+            new.file = try ProjectAssets.add(g.url, for: movie).file
+            return new
+        } catch {
+            problem = "Could not use the background: \(error.localizedDescription)"
+            return nil
+        }
     }
 
     func keeper() { addMark { s, t in s.keeper(at: t); return "Starred" } }

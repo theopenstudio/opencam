@@ -479,6 +479,38 @@ final class EditorModel: ObservableObject {
         change("Margins") { relayout(&$0, part.file) { $0.change(part.shown) { var new = $0; new.gaps = !on; return new } } }
     }
 
+    /// The Studio's backgrounds, newest first.
+    var studioBackgrounds: () -> [(name: String, url: URL)] = { [] }
+
+    /// Whether the layout there can have a picture behind its tiles: a podcast take's, where something behind them shows, or would with Margins. One that has a picture always can, to take it away.
+    func canBack(at t: Double) -> Bool {
+        guard let s = layout(at: t), !s.scene.isJustMe else { return false }
+        if s.scene.behind != nil { return true }
+        let has = cards(s.media), camera = CGSize(width: 16, height: 9), source = s.scene.source ?? 0
+        let screen = (s.media.screens.indices.contains(source) ? s.media.screens[source]?.size : nil) ?? camera
+        return podcast && (s.scene.canGap || s.scene.showsBehind(in: frameSize) { !has.contains($0) ? nil : $0.isScreen ? screen : camera })
+    }
+    /// The file of the picture behind the tiles there. nil: the plain color.
+    func background(at t: Double) -> String? { layout(at: t)?.scene.behind }
+
+    /// `url`: any picture. It's copied into the project. nil: the plain color. One undo step.
+    func setBackground(_ url: URL?, at t: Double) {
+        guard let part = layoutPart(at: t) else { return }
+        do {
+            let file = try url.map { try ProjectAssets.add($0, for: take.movie).file }
+            change("Background") {
+                relayout(&$0, part.file) {
+                    $0.change(part.shown) {
+                        var new = $0
+                        new.behind = file
+                        if file != nil, new.canGap { new.gaps = true }
+                        return new
+                    }
+                }
+            }
+        } catch { onSay?("Could not use \(url?.lastPathComponent ?? "it"): \(error.localizedDescription)") }
+    }
+
     private var isTall: Bool { frameSize.height > frameSize.width }
     func canSwap(at t: Double) -> Bool { layout(at: t)?.scene.screenPlace(tall: isTall) != nil }
     func swapSides(at t: Double) {

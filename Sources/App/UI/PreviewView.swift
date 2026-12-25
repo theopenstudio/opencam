@@ -3,6 +3,7 @@ import Capture
 import Combine
 import Document
 import Editing
+import Render
 import SwiftUI
 
 /// The camera picture. One view for the life of the window: rebuilding it would disturb the session.
@@ -161,6 +162,7 @@ final class PreviewNSView: NSView {
         frameLayer.frame = shown
         let b = SceneLayout.backdrop
         frameLayer.backgroundColor = arranged ? CGColor(srgbRed: b.0, green: b.1, blue: b.2, alpha: 1) : nil
+        frameLayer.contents = arranged || scene.mode == .background ? picture(behind: model.scene.liveGround, shape: shape) : nil
         let playing = Self.showsPlayback(paused: model.pausedHere, loaded: model.playbackLoaded, playhead: clock.bar.playhead != nil)
         preview.isHidden = playing
         played.isHidden = !playing
@@ -203,6 +205,25 @@ final class PreviewNSView: NSView {
         if picture != model.scene.picture { DispatchQueue.main.async { [model] in if model.scene.picture != picture { model.scene.picture = picture } } }
         if corner != model.scene.corner { DispatchQueue.main.async { [model] in if model.scene.corner != corner { model.scene.corner = corner } } }
         window?.invalidateCursorRects(for: self)
+    }
+
+    /// What is behind the tiles, from the same code as in the finished video. Read beside the main thread, once, and then scaled with the window.
+    private var behind: (url: URL, size: CGSize, image: CGImage?)?, reading: (url: URL, size: CGSize)?
+    private func picture(behind url: URL?, shape: CGSize) -> CGImage? {
+        guard let url else { behind = nil; return nil }
+        let k = min(1, 1920 / max(shape.width, shape.height)), size = CGSize(width: (shape.width * k).rounded(), height: (shape.height * k).rounded())
+        if let behind, behind.url == url, behind.size == size { return behind.image }
+        if reading?.url != url || reading?.size != size {
+            reading = (url, size)
+            Task { [weak self] in
+                let image = await Task.detached(priority: .userInitiated) { Ground.image(url, size: size) }.value
+                guard let self, reading?.url == url, reading?.size == size else { return }
+                (reading, behind) = (nil, (url, size, image))
+                needsLayout = true
+            }
+        }
+        // The one before, until it's there.
+        return behind?.image
     }
 
     /// The call's page, in its guest's card: a view of its own over the picture, with the cards in front of it cut out of it, so

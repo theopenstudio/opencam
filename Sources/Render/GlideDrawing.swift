@@ -23,18 +23,19 @@ extension SceneCompositor {
         guard Set(inside).count == 1 else {
             return stops.reduce(CIImage?.none) { under, stop in
                 let (blurs, parts) = masks(stops, plan, m, onto: [space(stop.scene, size: m.size, camera: m.camera?.extent.size, screen: m.screen?.extent.size, others: m.sizes, room: m.room?.look, flipped: plan.flipped)])
-                let still = frame(stop.scene, size: m.size, camera: m.camera, screen: m.screen, cube: m.cube, blurs: blurs, parts: parts, at: 0, room: m.room, others: m.others, flipped: plan.flipped, chosen: plan.chosen)
+                let still = frame(stop.scene, size: m.size, camera: m.camera, screen: m.screen, cube: m.cube, blurs: blurs, parts: parts, at: 0, room: m.room, others: m.others, flipped: plan.flipped, chosen: plan.chosen, grounds: plan.grounds)
                 return under.map { mix($0, still, stop.share) } ?? still
             } ?? CIImage.empty()
         }
         let (blurs, parts) = masks(stops, plan, m, onto: spaces(stops, plan, m, inRoom: inside[0]))
-        return frame(last.scene, size: m.size, camera: m.camera, screen: m.screen, cube: m.cube, blurs: blurs, parts: parts, at: 0, room: inside[0] ? m.room : nil, others: m.others, flipped: plan.flipped, chosen: plan.chosen, stops: stops)
+        return frame(last.scene, size: m.size, camera: m.camera, screen: m.screen, cube: m.cube, blurs: blurs, parts: parts, at: 0, room: inside[0] ? m.room : nil, others: m.others, flipped: plan.flipped, chosen: plan.chosen, stops: stops, grounds: plan.grounds)
     }
 
     /// Everything where it is on the way. `pictures` without one that shows leaves its place empty.
-    static func gliding(_ stops: [Glide.Stop], size: CGSize, _ pictures: [CardSource: CIImage], flipped: Bool, chosen: Bool) -> CIImage {
+    static func gliding(_ stops: [Glide.Stop], size: CGSize, _ pictures: [CardSource: CIImage], flipped: Bool, chosen: Bool, grounds: [String: CIImage] = [:]) -> CIImage {
         let whole = CGRect(origin: .zero, size: size), b = SceneLayout.backdrop, now = Glide.picture(stops) { stop in stop.scene.places(in: size, mirrored: flipped ? [.me, .camera2] : []) { pictures[$0]?.extent.size } }
         let k = CGFloat(now.backdrop), ground = CIColor(red: b.0 * k, green: b.1 * k, blue: b.2 * k, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) ?? .black
+        let under = between(stops, whole, grounds) ?? CIImage(color: ground).cropped(to: whole)
         var drawn: [CardSource: CIImage] = [:]
         for (source, tile) in now.tiles where tile.seen > 0.001 {
             guard let image = pictures[source], let scene = stops.last(where: { $0.scene.shows(source) })?.scene, tile.place.box.width > 0.5, tile.place.box.height > 0.5 else { continue }
@@ -46,11 +47,21 @@ extension SceneCompositor {
         }
         var out: CIImage?, had = 0.0
         for (order, share) in now.orders where share > 0.001 {
-            let one = order.compactMap { drawn[$0] }.reduce(CIImage(color: ground).cropped(to: whole)) { $1.composited(over: $0) }.cropped(to: whole)
+            let one = order.compactMap { drawn[$0] }.reduce(under) { $1.composited(over: $0) }.cropped(to: whole)
             had += share
             out = out.map { mix($0, one, share / had) } ?? one
         }
-        return out ?? CIImage(color: ground).cropped(to: whole)
+        return out ?? under
+    }
+
+    /// What is behind the tiles on the way: one picture becomes the other, or the plain color. nil: no picture in any of them.
+    private static func between(_ stops: [Glide.Stop], _ whole: CGRect, _ grounds: [String: CIImage]) -> CIImage? {
+        let files = stops.map { stop in stop.scene.behind.flatMap { grounds[$0] == nil ? nil : $0 } }
+        guard files.contains(where: { $0 != nil }) else { return nil }
+        func one(_ i: Int) -> CIImage { files[i].flatMap { grounds[$0] } ?? plainGround(stops[i].scene, whole) }
+        // The same one all the way needs no mixing.
+        if Set(files).count == 1 { return one(0) }
+        return stops.indices.dropFirst().reduce(one(0)) { mix($0, one($1), stops[$1].share) }
     }
 
     private static func mix(_ a: CIImage, _ b: CIImage, _ k: Double) -> CIImage {
