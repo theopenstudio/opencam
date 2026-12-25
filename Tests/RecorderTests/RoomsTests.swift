@@ -157,6 +157,7 @@ final class RoomsTests: XCTestCase {
             for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(25)) }
             XCTAssertTrue(done(), what)
         }
+        XCTAssertTrue(model.jobs.all.isEmpty, "A test before this one left a job, and Home shows it")
         // What a run that took pictures may have left.
         defaults.removeObject(forKey: "homeWasThere")
         // The Library was looked at: no Footage here.
