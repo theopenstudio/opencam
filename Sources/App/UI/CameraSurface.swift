@@ -7,6 +7,8 @@ struct CameraSurface<Picture: View>: View {
     @ObservedObject var full: FullPicture
     let home: Bool
     let active: Bool
+    /// How high the bars at the bottom of a full picture reach. The Picture panel ends above them.
+    var below = 0.0
     @ViewBuilder var picture: Picture
     @State private var hovering = false
     @State private var inspectorOffset: CGSize = .zero
@@ -26,6 +28,9 @@ struct CameraSurface<Picture: View>: View {
             }
             if active {
                 CameraControls(model: model, scene: model.scene, home: home)
+                    .frame(maxWidth: fills ? StageLayout.Kind.over.widest : .infinity)
+                    .padding(.horizontal, margin).padding(.top, margin)
+                    .frame(maxWidth: .infinity)
                     .onHover { full.pointer("camera", over: $0) }
                     .opacity(controlsVisible ? 1 : 0)
                     .allowsHitTesting(controlsVisible)
@@ -38,19 +43,25 @@ struct CameraSurface<Picture: View>: View {
             }
             if active, model.showCamera { pictureInspector }
         }
-        .clipShape(RoundedRectangle(cornerRadius: full.on && !home ? 0 : Kit.Corner.panel, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: fills ? 0 : Kit.Corner.panel, style: .continuous))
         .onHover { hovering = $0 }
         .onChange(of: active) { _, visible in if !visible { hovering = false } }
         .accessibilityElement(children: .contain)
     }
+
+    /// The picture is the whole display, and its bar floats as the buttons at the bottom do.
+    private var fills: Bool { full.on && !home }
+    private var margin: Double { fills ? StageLayout.Kind.over.edge : Kit.Space.s }
+    /// Under the bar.
+    private var under: Double { fills ? StageLayout.Kind.over.bar : 56 }
 
     private var controlsVisible: Bool { (full.on ? full.shown : hovering) || model.showCamera || model.tour.isOpen }
 
     private var pictureInspector: some View {
         GeometryReader { geo in
             let width = min(350, max(0, geo.size.width - 16))
-            let height = min(510, max(0, geo.size.height - 54))
-            let origin = CGPoint(x: geo.size.width / 2, y: 46 + height / 2)
+            let height = min(510, max(0, geo.size.height - under - max(8, below)))
+            let origin = CGPoint(x: geo.size.width / 2, y: under + height / 2)
             let point = Self.inspectorPosition(origin: origin, offset: inspectorOffset, drag: inspectorDrag,
                                                panel: CGSize(width: width, height: height), area: geo.size)
             VStack(spacing: 0) {
@@ -83,7 +94,7 @@ struct CameraSurface<Picture: View>: View {
     }
 }
 
-/// All device choices are in a single line over the top of the picture. Smaller windows use compact labels.
+/// All device choices are in a single line that floats at the top of the picture. Smaller windows use compact labels.
 struct CameraControls: View {
     @ObservedObject var model: AppModel
     @ObservedObject var scene: SceneModel
@@ -96,7 +107,7 @@ struct CameraControls: View {
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glass(0)
+        .glass()
         .focusable(false)
     }
 
@@ -143,7 +154,6 @@ struct CameraControls: View {
                 .buttonStyle(.pill(on: true)).accessibilityLabel("Open Record").howTo("1. Record")
             }
             SceneBar(model: model, scene: scene, compact: compact)
-            if !home { FullPictureButton(model: model, full: model.full) }
         }
     }
 }
