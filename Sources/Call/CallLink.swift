@@ -63,10 +63,16 @@ package enum CallLink {
     /// Written as the page's `inviteFragment` writes it.
     /// `check`: the link is for one email, and the page asks for it (`GuestEmail.check`).
     package static func long(page: String, server: String, token: String, host: String, check: String? = nil) -> String {
-        let name = String(String.UnicodeScalarView(host.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.prefix(40)))
+        let name = shortName(host)
         var pairs = [("v", check == nil ? "1" : "2"), ("u", server), ("t", token)]
         if !name.isEmpty { pairs.append(("h", name)) }
         if let check { pairs.append(("c", check)) }
+        return make(page, pairs)
+    }
+
+    static func shortName(_ host: String) -> String { String(String.UnicodeScalarView(host.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.prefix(40))) }
+
+    static func make(_ page: String, _ pairs: [(String, String)]) -> String {
         let fragment = pairs.map { formEncode($0.0) + "=" + formEncode($0.1) }.joined(separator: "&")
         return String(page.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)[0]) + "#" + fragment
     }

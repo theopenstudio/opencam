@@ -29,6 +29,8 @@ package enum FromApp: Equatable {
     case react(emoji: String, but: String?)
     /// Everybody you let in: the guest, and which visit of theirs. The page sends your picture, sound and screen to nobody else, and takes nothing from them.
     case letIn([String: String])
+    /// How somebody at the door looks, as their page sent it: base64 of a small JPEG. The page draws it and answers with `knock`.
+    case face(guest: String, data: String)
     /// Takes one guest out. What they recorded keeps coming.
     case remove(guest: String)
     /// The call is over: guests send what they still have, then leave. `open`: the room stays, and their links work again next time.
@@ -102,6 +104,7 @@ package enum FromApp: Equatable {
             if let but { out["but"] = but }
             return out
         case let .letIn(guests): return ["type": "let", "guests": guests.sorted { $0.key < $1.key }.map { ["guest": $0.key, "visit": $0.value] }]
+        case let .face(guest, data): return ["type": "face", "guest": guest, "data": data]
         case let .remove(guest): return ["type": "remove", "guest": guest]
         case let .end(open): return ["type": "end", "open": open]
         case let .leave(open): return ["type": "leave", "open": open]

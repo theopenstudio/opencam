@@ -26,6 +26,24 @@ package enum CallToken {
                     video: .init(room: room, canSubscribe: false, canPublishData: false, canUpdateOwnMetadata: true, canPublishSources: ["camera"])), secret: secret)
     }
 
+    /// Into a link's waiting room, and nothing more: they see nobody, nobody sees them, and they send nothing but their name and a small picture.
+    package static func door(key: String, secret: String, door: String, identity: String, now: Date = Date(), until: Date) -> String {
+        sign(Claims(iss: key, sub: identity, nbf: Int(now.timeIntervalSince1970) - 10, exp: Int(until.timeIntervalSince1970),
+                    video: .init(room: door, canPublish: false, canSubscribe: false, canPublishData: false, canUpdateOwnMetadata: true, hidden: true),
+                    roomConfig: .init()), secret: secret)
+    }
+
+    /// Let in: into the call, once, in the next two minutes, under the name you saw.
+    package static func letIn(key: String, secret: String, room: String, identity: String, name: String, now: Date = Date()) -> String {
+        let at = Int(now.timeIntervalSince1970)
+        return sign(Claims(iss: key, sub: identity, name: name, nbf: at - 10, exp: at + Int(letInLasts),
+                           video: .init(room: room, canUpdateOwnMetadata: true, canPublishSources: ["camera", "microphone"])), secret: secret)
+    }
+
+    package static let letInLasts: TimeInterval = 120
+    /// How long a door pass works, when the link doesn't end sooner.
+    package static let doorLasts: TimeInterval = 3600
+
     /// OpenCam's own, for one ask of the call server: close this room, or take somebody out of it. It can't join, and lasts a minute.
     package static func admin(key: String, secret: String, room: String, now: Date = Date()) -> String {
         let at = Int(now.timeIntervalSince1970)
@@ -44,6 +62,12 @@ package enum CallToken {
         var nbf: Int
         var exp: Int
         var video: Video
+        var roomConfig: RoomConfig?
+    }
+
+    /// The waiting room, as the call server makes it when the first one comes.
+    struct RoomConfig: Codable, Equatable {
+        var maxParticipants = 12, emptyTimeout = 60, departureTimeout = 20
     }
 
     struct Video: Codable, Equatable {
@@ -54,6 +78,7 @@ package enum CallToken {
         var canPublishData = true
         var canUpdateOwnMetadata: Bool?
         var canPublishSources: [String]?
+        var hidden: Bool?
         var roomAdmin: Bool?, roomCreate: Bool?, roomList: Bool?
     }
 
