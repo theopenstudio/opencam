@@ -14,11 +14,14 @@ if CommandLine.arguments.contains("--selftest"), CommandLine.arguments.contains(
     RoomCheck.run(CommandLine.arguments)
 } else if Updater.takesNewName() {
     // It opens again under its new name.
-} else if OnlyOne.isOpen() {
-    // The one that is open came to the front.
 } else {
-    // Before anything looks for an add-on.
-    AddOns.tidy()
-    AddOns.carryOverAfterUpdate()
-    RecorderApp.main()
+    // Before OpenCam writes anything here.
+    FirstOpen.decide()
+    // Otherwise the one that is open came to the front.
+    if !OnlyOne.isOpen() {
+        // Before anything looks for an add-on.
+        AddOns.tidy()
+        AddOns.carryOverAfterUpdate()
+        RecorderApp.main()
+    }
 }

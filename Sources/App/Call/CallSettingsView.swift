@@ -5,6 +5,9 @@ import SwiftUI
 /// Settings, Calls: where a call with guests happens, for Invite with a link in the Studio.
 struct CallSettingsView: View {
     let model: AppModel
+    @ObservedObject var addOns = AddOnStore.shared
+    /// Whether there is a secret, without reading it. Tests put their own answer here.
+    var hasSecret: () -> Bool = { CallSecret.there }
     @AppStorage("call.name") private var name = ""
     @AppStorage("call.server") private var server = ""
     @AppStorage("call.key") private var key = ""
@@ -23,6 +26,13 @@ struct CallSettingsView: View {
         Form {
             Text("Guests join your podcast from a link, in their browser. Each of you is recorded on your own computer, so your picture and voice and theirs stay apart. Theirs comes to this Mac while you talk.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            if !addOns.isHere(.calls) {
+                HStack(spacing: 10) {
+                    Text("Guest calls are off.").font(.callout).foregroundStyle(.quiet)
+                    AddOnOffer(store: addOns, id: .calls)
+                }
+                .padding(.top, 8)
+            }
             TextField("Your name", text: $name, prompt: Text(NSFullUserName().split(separator: " ").first.map(String.init) ?? ""))
                 .help("What your guest sees on their page.")
                 .padding(.top, 12)
@@ -60,7 +70,7 @@ struct CallSettingsView: View {
         }
         .padding(24)
         .frame(width: 640)
-        .onAppear { saved = CallSecret.there }
+        .onAppear { saved = hasSecret() }
     }
 
     private var filled: Bool { !server.isEmpty || !key.isEmpty || !site.isEmpty }
@@ -76,5 +86,20 @@ struct CallSettingsView: View {
         saved = CallSecret.save(clean)
         problem = saved ? "" : "The secret couldn't be saved in your keychain."
         if saved { secret = "" }
+    }
+}
+
+/// Opens Settings at Calls.
+struct CallSettingsButton<Label: View>: View {
+    @Environment(\.openSettings) private var openSettings
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Button {
+            SettingsTab.calls.pick()
+            NSApp.activate(ignoringOtherApps: true)
+            openSettings()
+        } label: { label() }
+            .help("Opens Settings, Calls.")
     }
 }

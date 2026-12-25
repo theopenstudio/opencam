@@ -11,6 +11,12 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - A guest whose connection dropped while the host stopped no longer goes on recording. A phone whose recorder gives nothing says "Not recording", with a button to try again. A camera goes off the moment a guest leaves, and a full browser still sends what an earlier visit left in it.
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.102 (2026-12-24)
+
+- The first time OpenCam opens on a Mac that never had it, one page shows the add-ons, each with its size and what it does. All are off. Add what you want, or Skip. Nothing is downloaded without a click. It shows once, after the question about the studio folder and after macOS has asked about the camera and the mic. Whoever already uses OpenCam never sees it.
+- Guest calls are an add-on, with nothing to download. They stay on for everyone who used OpenCam before, also without call settings, and are off only where OpenCam is new. When they are off, the Studio records you alone, and Invite offers to turn them on. Turning them off keeps your call settings, keys, rooms and recordings, and takes with a guest still open and export.
+- Invite has a button to the call settings when they aren't filled in yet.
+
 ## 1.101 (2026-12-24)
 
 - When the layout changes in a take, you, your guests and your screen glide from the old places to the new ones, in 0.4 seconds, slow at both ends (ARI-1081). Place, size, round corners and margins move together. What comes or goes fades, and what goes is a still of its last picture, so nothing from after you hid it shows. The editor and the export show the same.

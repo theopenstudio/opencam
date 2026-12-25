@@ -395,6 +395,29 @@ final class GuestTests: XCTestCase {
         edit.close()
     }
 
+    /// Guest calls are only for new guests. A take that has one needs nothing from them.
+    @MainActor func testATakeWithAGuestOpensAndExportsWithCallsOff() async throws {
+        _ = NSApplication.shared
+        let suite = "calls-off-" + UUID().uuidString, settings = UserDefaults(suiteName: suite)!, was = AddOnStore.shared
+        AddOnStore.shared = AddOnStore(settings: settings)
+        defer { AddOnStore.shared = was; settings.removePersistentDomain(forName: suite) }
+        AddOnStore.shared.remove(.calls)
+        XCTAssertFalse(AddOnStore.shared.isHere(.calls))
+        let (movie, t, id) = try await take()
+        let edit = EditorModel(await TakeLibrary.item(movie))
+        defer { edit.close() }
+        try await ready(edit)
+        XCTAssertEqual(edit.guests.map(\.id), [id])
+        let session = try ExportKind.mp4.session(try await open(movie, t), t, size: .camera)
+        await session.export()
+        XCTAssertEqual(session.status, .completed, "\(String(describing: session.error))")
+        let made = AVURLAsset(url: try XCTUnwrap(session.outputURL))
+        defer { try? FileManager.default.removeItem(at: made.url) }
+        let sounds = try await made.loadTracks(withMediaType: .audio).count
+        XCTAssertEqual(sounds, 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("REC_1.guest-1.WAV").path))
+    }
+
     // MARK: While recording
 
     @MainActor func testACallIsLaidOutOnceAndHeardOnlyInThePodcastRoom() {

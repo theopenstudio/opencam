@@ -150,12 +150,15 @@ final class CallModel: ObservableObject {
 
     /// What is missing before a guest can come in. nil: nothing.
     var missing: String? {
+        guard isAdded() else { return "Guest calls are off. Turn them on in Settings, Add-ons." }
         let place = place()
         if place.server.isEmpty || place.key.isEmpty || !hasSecret() {
             return "Set up calls first: in Settings, Calls, paste your LiveKit address, key and secret."
         }
         return place.problem
     }
+    /// Guest calls are an add-on. Off: the Studio records without them.
+    var isAdded: () -> Bool = { AddOnStore.shared.isHere(.calls) }
     /// Whether there is a secret, without reading it.
     var hasSecret: () -> Bool = { CallSecret.there }
 

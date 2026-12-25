@@ -214,6 +214,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | Feature | What it does | Status |
 |---|---|---|
 | [Add-ons](features/add-ons.md) | A page in Settings to download Transcripts and Clear voice, with sizes, progress, Cancel and Remove. A first transcript and an export ask before they download or leave something out | Built, tested |
+| [The first-open page](features/add-ons.md) | Once, on a Mac that never had OpenCam: the add-ons with their sizes, all off, Add for each, or Skip | Built, the choice and the page tested |
+| [Guest calls on or off](features/add-ons.md) | An add-on with no download. Off only where OpenCam is new. Invite offers to turn them on, and turning them off keeps keys, rooms and recordings | Built, tested without a real call |
 
 ## Two angles
 

@@ -16,7 +16,7 @@ The free plan covers about 7 hours of two-person calls a month, less if you shar
 
 ## 2. Fill in OpenCam
 
-Open **Settings**, then **Calls**:
+Open **Settings**, then **Calls**. If it says guest calls are off, click **Turn on guest calls**. Then fill in:
 
 - **Your name**: what your guest sees on their page. Left empty, it's the first name of your Mac's account.
 - **LiveKit address**, **API key**: from step 1.
@@ -64,7 +64,7 @@ Last, in OpenCam, open **Settings**, then **Calls**, and put your page's address
 
 Do both steps, then open the link you copied in Chrome on the same Mac. You come in as your own guest. Wear headphones, or the two of you will echo.
 
-OpenCam makes no links until your LiveKit address, key and secret are in Settings, Calls.
+OpenCam makes no links until your LiveKit address, key and secret are in Settings, Calls, and guest calls are on.
 
 ## If a link doesn't work
 
