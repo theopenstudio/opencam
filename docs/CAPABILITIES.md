@@ -166,6 +166,7 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | The screen's box takes the window's own shape, also when you resize it | Add screen | Shape tested, live windows not |
 | Let the screen cover the whole picture behind you, or its place next to you | Fill | Tested |
 | Even space and round corners between the pictures in the side by side layouts, on or off, also after recording. Takes from before stay edge to edge | Margins | Tested, with masks on both, and pictures of every old layout compared pixel for pixel |
+| You and the screen glide to their new places when the layout changes, in 0.4 seconds, and what comes or goes fades, in the editor and the export. One choice for the whole take. Takes from before cut, as they did | Layout Changes: Cut or Smooth, right-click the Screen row, or This part | Built |
 | Record every screen at its own size, also after switching or resizing a window | Automatic | Files and export tested, not with a live screen |
 | Remove the screen, or right-click it for more | The X on it | Built |
 | Change when and how the screen shows, after recording, with every layout, also when it never showed | Screen row in the editor | Changes and export tested, dragging built |
@@ -535,6 +536,7 @@ To change when it shows, open the take and use the Screen row of the timeline.
 - **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows. Right-click a bar for the other layouts, only you, or only the screen. Right-click an empty part of the row to show your screen there.
 - **Move your face and the screen** (`Arrows`): After recording, open the take and click your face or the screen on the picture. Drag it to move it, or drag a corner to resize it. It snaps to the edges, the middle and the margins: hold Command to turn that off. The arrow keys move it a little, and with Shift more. Crop zooms in and lets you drag what shows inside. To front, Hide and Reset are next to it, and in the right-click menu. Delete hides it. Your recordings never change.
 - **Layout for a part or the whole take**: The small pictures under the video choose what shows: only you, only the screen, or both. Click one, or press its number. It changes the part of the Screen row at the playhead. In This part, choose Use for the Whole Take to change all of it, or Split Here to change only what comes after the playhead. Reset Places puts everything back where the layout has it.
+- **Layout Changes**: How one layout becomes the next in the finished video. Smooth moves you and your screen to their new places in under half a second, and what comes or goes fades. Cut switches at once. After recording, right-click a bar on the Screen row, or use This part under the video. It's one choice for the whole take. New recordings start on Smooth, and older takes stay on Cut until you change it. While you record, the picture always switches at once.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
 
 ### Editing
@@ -918,6 +920,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.99.33**: When the layout changes, you and your screen glide to their new places, in the editor and in the exported video. Layout Changes turns it off, for the whole take. Older takes look as they did.
 - **Version 1.99.32**: The side by side layouts have round corners and even space around and between the pictures. Margins turns it off, while you record or later. Older takes look as they did.
 - **Version 1.99.31**: Add-ons, in Settings: add Transcripts or Clear voice when you want them, and remove them to free up space. Clear voice comes along if you had it.
 - **Version 1.99.30**: Full screen has a big button next to Record and the others, or press F. The buttons never cover the picture any more: it gets a little smaller while they show.

@@ -206,6 +206,8 @@ package struct Timeline: Codable, Equatable {
     package var frame: FrameShape?
     /// Layouts changed after recording, for each video file. The others are as they were recorded.
     package var scenes: [String: [SceneFile.Change]]?
+    /// Whether one layout glides into the next. nil: as it was recorded.
+    package var smooth: Bool?
     /// Camera files that play in place of a recording's own picture, for each recording. The last one that covers a moment is used.
     package var pictures: [String: [Picture]]?
     /// A second camera's files, for each recording. They play only in `angleRanges`. See `playing`. New in 1.27.

@@ -24,6 +24,8 @@ extension Blur {
 package struct MaskSpace {
     package var size: CGSize
     package var places: [SceneLayout.Place]
+    /// Can be seen through just now, so what is behind them is covered too.
+    package var clear: Set<CardSource> = []
 
     package init(size: CGSize, places: [SceneLayout.Place]) { (self.size, self.places) = (size, places) }
 
@@ -161,9 +163,15 @@ extension Blur {
     /// `clipped`: only what can be seen now, so what lies in front stays clear.
     package func parts(at t: Double, was: SceneLayout, now: SceneLayout, all: [SceneFile.Change], clipped: Bool = true, space: (SceneLayout) -> MaskSpace) -> [MaskPart]? {
         guard follows != nil, was != now || follows?.skip != nil else { return nil }
-        let here = space(now), home = space(was), m = edge(here.size)
+        let here = space(now), home = space(was)
         if here.same(as: home), follows?.skip == nil { return nil }
-        guard here.size.width > 0, here.size.height > 0 else { return nil }
+        return parts(at: t, was: was, all: all, into: here, clipped: clipped, space: space)
+    }
+
+    /// The same, for any places, also ones on the way from one layout to the next. A mask that follows nothing is on what it covers in `was`.
+    package func parts(at t: Double, was: SceneLayout, all: [SceneFile.Change], into here: MaskSpace, clipped: Bool = true, space: (SceneLayout) -> MaskSpace) -> [MaskPart] {
+        let home = space(was), m = edge(here.size)
+        guard here.size.width > 0, here.size.height > 0 else { return [] }
         let unit = CGAffineTransform(scaleX: 1 / here.size.width, y: 1 / here.size.height)
         func fraction(_ p: CGPath) -> CGPath { var u = unit; return p.copy(using: &u) ?? p }
         var out: [MaskPart] = []
@@ -175,7 +183,7 @@ extension Blur {
             var go = CGAffineTransform(a: kx, b: 0, c: 0, d: ky, tx: to.picture.minX - from.minX * kx, ty: to.picture.minY - from.minY * ky)
             guard var path = tie.path.copy(using: &go) else { continue }
             path = path.union(path.copy(strokingWithWidth: m * 2, lineCap: .butt, lineJoin: .miter, miterLimit: 4))
-            if clipped { path = here.places[(i + 1)...].reduce(path.intersection(to.shape(-m))) { $0.subtracting($1.shape(m)) } }
+            if clipped { path = here.places[(i + 1)...].filter { !here.clear.contains($0.source) }.reduce(path.intersection(to.shape(-m))) { $0.subtracting($1.shape(m)) } }
             var part = MaskPart(source: tie.source, path: fraction(path), box: .init(x: 0, y: 0, width: 0, height: 0),
                                 grown: max(1, Double(max(kx, ky) * tie.space.short / here.short)),
                                 x: (kx * tie.space.size.width / here.size.width, go.tx / here.size.width), y: (ky * tie.space.size.height / here.size.height, go.ty / here.size.height), from: tie.box)

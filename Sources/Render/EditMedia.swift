@@ -301,6 +301,7 @@ package struct EditMedia {
                 total += r.length
             }
         }
+        let glides = videoOut == nil ? [] : glides(t, pieces)
         var video: AVMutableVideoComposition?
         let colored = colors.contains { $0.grade != nil }
         let room = room(t)
@@ -316,7 +317,7 @@ package struct EditMedia {
             let end = max(out.duration, Self.time(total))
             func instruction(_ range: CMTimeRange, passthrough: Bool = false, layers: [LayerDraw] = []) -> SceneInstruction {
                 SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, before: before, pieces: pieces,
-                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers, flipped: t.flipped == true, chosen: size != .camera)
+                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers, flipped: t.flipped == true, chosen: size != .camera, glides: glides)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
             let plain = !hasScreen && !zoomed && !arranged && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity && !resized

@@ -45,7 +45,7 @@ extension EditorModel {
 
     /// The one selected, if it shows where the playhead is.
     var pickedCard: CardSource? {
-        guard case let .card(source)? = selection, !playing, let stage = cardStage, stage.places.contains(where: { $0.source == source }), !stage.fixed.contains(source) else { return nil }
+        guard case let .card(source)? = selection, !playing, moveEnd == nil, let stage = cardStage, stage.places.contains(where: { $0.source == source }), !stage.fixed.contains(source) else { return nil }
         return source
     }
 
@@ -126,6 +126,30 @@ extension EditorModel {
         selection = nil
         lay(choice, at: head.recorded, all: true)
     }
+
+    // MARK: From one layout to the next
+
+    /// One choice for the whole take.
+    var smooth: Bool { media?.isSmooth(timeline) ?? false }
+    func setSmooth(_ on: Bool) { if on != smooth { change("Layout Changes") { $0.smooth = on } } }
+
+    /// When what is on its way at the playhead has arrived, in the edited video's time. nil: nothing moves there.
+    var moveEnd: Double? {
+        guard let media, !original, smooth else { return nil }
+        return Glide.end(glides(media), at: place).flatMap { $0 < pieces.reduce(0) { $0 + $1.length } ? $0 : nil }
+    }
+
+    /// Asked for all the time while a card is selected, so they are only made again when the layouts or the cuts changed.
+    private func glides(_ media: EditMedia) -> [Glide.Step] {
+        if let made = glidesMade, made.movie == media.movie, made.parts == media.more.count, made.pieces == pieces, made.scenes == timeline.scenes { return made.steps }
+        let steps = media.glides(timeline, pieces)
+        glidesMade = .init(movie: media.movie, parts: media.more.count, pieces: pieces, scenes: timeline.scenes, steps: steps)
+        return steps
+    }
+    struct GlidesMade { var movie: URL, parts: Int, pieces: [Timeline.Piece], scenes: [String: [SceneFile.Change]]?, steps: [Glide.Step] }
+
+    /// Something is about to be placed by hand. That is for where everything stays, not for a moment on the way there.
+    func waitForMove() { if !playing, let end = moveEnd { go(to: end) } }
 
     // MARK: The stretch
 

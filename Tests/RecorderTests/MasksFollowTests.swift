@@ -181,6 +181,35 @@ final class MasksFollowTests: XCTestCase {
         }
     }
 
+    /// While one layout glides into the next, nothing a mask hides shows for a moment: drawn before or after the layouts were changed, or one for each layout.
+    func testSmoothMovesWide() async throws { try await smoothMoves(11, .wide) }
+    func testSmoothMovesTall() async throws { try await smoothMoves(12, .tall) }
+    private func smoothMoves(_ n: Int, _ frame: FrameShape) async throws {
+        let has: [CardSource] = [.me, .screen(0)], moments = [2.96, 3.0, 3.04, 3.1, 3.2, 3.3, 3.38, 3.5]
+        do {
+            func lay(_ a: Arrangement) -> SceneLayout { SceneLayout().arranged(a, has: has, main: .screen(0), frame) }
+            let ways: [(String, SceneLayout, SceneLayout)] = [
+                ("side-beside", lay(.side), lay(.beside)), ("over-side", Self.overlay(frame), lay(.stack)), ("behind-over", SceneLayout().inMode(.background, frame), Self.overlay(frame)),
+                ("side-me", lay(.side), SceneLayout()), ("round-screen", lay(.round), lay(.solo)), ("me-wider", SceneLayout(), lay(.wider)),
+            ]
+            for (i, (name, a, b)) in ways.enumerated() {
+                let item = try await take(n * 10 + i, frame: frame, changes: [.init(at: 0, scene: a), .init(at: 3, scene: b)]), e = try await open(item)
+                defer { e.close() }
+                e.setSmooth(true)
+                // One for each layout, on whatever shows in it.
+                for (t, start, end) in [(1.0, 0.0, 3.0), (5, 3, 6)] {
+                    e.seek(t)
+                    for source in has where e.cardStage?.places.contains(where: { $0.source == source }) == true { _ = mask(e, try over(source, e), start, end) }
+                }
+                try await check(e, item, "\(n)-\(name)", moments.map { ($0, name == "side-beside" ? true : nil, nil) })
+                // Laid out another way after that: the masks go along.
+                e.seek(5)
+                e.changeCards(done: "Move") { $0.with(b.shows(.screen(0)) ? .screen(0) : .me) { $0.box = .init(x: 0.4, y: 0.45, width: 0.5) } }
+                try await check(e, item, "\(n)-\(name)-moved", moments.map { ($0, nil, nil) })
+            }
+        }
+    }
+
     /// Turned on for a take from before there was space between the tiles, and off again: a mask stays on what it covers.
     func testMarginsOnAndOff() async throws {
         var flat = SceneLayout().arranged(.side, has: [.me, .screen(0)], .wide)
