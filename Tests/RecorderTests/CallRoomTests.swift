@@ -41,6 +41,14 @@ import XCTest
         CallKnock(id: one.guest, name: "Sam", proof: GuestEmail.proof(email ?? one.email, guest: one.guest), visit: visit)
     }
 
+    func testTheStudioWakesTheCameraYouUse() {
+        XCTAssertTrue(AppModel.shouldWake(chosen: "a", there: ["a", "b"], on: false, declined: false))
+        XCTAssertFalse(AppModel.shouldWake(chosen: "a", there: ["a"], on: false, declined: true), "You turned it off")
+        XCTAssertFalse(AppModel.shouldWake(chosen: "a", there: ["b"], on: false, declined: false), "Never another camera")
+        XCTAssertFalse(AppModel.shouldWake(chosen: nil, there: ["b"], on: false, declined: false))
+        XCTAssertFalse(AppModel.shouldWake(chosen: "a", there: ["a"], on: true, declined: false))
+    }
+
     private func soon(_ what: () -> Bool) async throws { for _ in 0..<150 where !what() { try await Task.sleep(for: .milliseconds(20)) } }
 
     // MARK: Emails

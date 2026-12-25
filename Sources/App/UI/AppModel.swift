@@ -1630,6 +1630,7 @@ final class AppModel: ObservableObject {
         showCamera = false
         room = new
         if new != .home, !new.films { restCamera() }
+        if new == .podcast { wakeForStudio() }
         if new != .cutting { pickNone() }
         if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
         if new == .cutting || new == .all || new == .finished { library.reload() }

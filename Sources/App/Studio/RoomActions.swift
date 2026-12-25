@@ -14,7 +14,20 @@ extension AppModel {
         rooms.form = nil
         studioTake = nil
         rooms.enter(id)
+        wakeForStudio()
         if rooms.here == id { StudioPanel.show(.people, self) }
+    }
+
+    /// The lobby is for trying your camera and mic, and in a room both are live. So the ones you use come on by themselves here,
+    /// unless you turned them off. Record waits for a click.
+    func wakeForStudio() {
+        guard NSClassFromString("XCTestCase") == nil, state == .idle, cameraAllowed,
+              Self.shouldWake(chosen: cameraID, there: cameras.map(\.id), on: cameraOn, declined: previewDeclined) else { return }
+        turnOn()
+    }
+
+    nonisolated static func shouldWake(chosen: String?, there: [String], on: Bool, declined: Bool) -> Bool {
+        !on && !declined && chosen.map(there.contains) == true
     }
 
     /// Out of the room, to the lobby or another room. The room stays open.
