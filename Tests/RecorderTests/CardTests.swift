@@ -719,14 +719,58 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(scene.choices.count, 0)
     }
 
+    /// Margins, switched while recording: from that moment in the take, one step to undo, and kept for the next layout.
+    @MainActor func testMarginsWhileRecording() throws {
+        let scene = SceneModel(), d = UserDefaults.standard, was = ["screenFill", "tileGaps", "frame"].map { ($0, d.object(forKey: $0)) }
+        defer { scene.screen.onChange?(nil, nil); for (key, value) in was { d.set(value, forKey: key) } }
+        scene.frame = .wide
+        scene.gaps = true
+        var at: Double? = 0, steps: [SceneModel.Saved] = []
+        scene.time = { at }
+        scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
+        scene.quick(5)
+        scene.willChange = { _ in steps.append(scene.saved) }
+        scene.begin()
+        at = 2
+        scene.gaps = false
+        XCTAssertEqual(steps.count, 1)
+        XCTAssertEqual([1, 3].map { scene.file.scene(at: $0).gaps }, [true, false])
+        XCTAssertEqual([1, 3].map { scene.file.scene(at: $0).arrangement }, [.side, .side])
+        at = 4
+        scene.quick(6)
+        XCTAssertEqual(scene.file.scene(at: 5).gaps, false, "stays off in the next layout")
+        at = 6
+        scene.gaps = true
+        XCTAssertEqual(scene.file.scene(at: 7).gaps, true)
+        XCTAssertEqual(try JSONDecoder().decode(SceneFile.self, from: JSONEncoder().encode(scene.file)).changes, scene.file.changes)
+        let count = steps.count
+        scene.restore(try XCTUnwrap(steps.last))
+        XCTAssertFalse(scene.gaps)
+        XCTAssertEqual(scene.file.scene(at: 7).gaps, false)
+        XCTAssertEqual(steps.count, count, "Undoing isn't a step")
+        // A vertical frame's two panels have no such choice, and go edge to edge.
+        scene.gaps = true
+        scene.frame = .tall
+        for key in [2, 3] {
+            scene.quick(key)
+            XCTAssertTrue(scene.stacked); XCTAssertFalse(scene.scene.canGap); XCTAssertNil(scene.scene.gaps)
+            let p = scene.scene.place(in: CGSize(width: 1080, height: 1920), camera: CGSize(width: 1920, height: 1080), screen: CGSize(width: 1600, height: 1000))
+            let both = try [XCTUnwrap(p.cameraClip), XCTUnwrap(p.screenClip)]
+            XCTAssertEqual(both[0].union(both[1]), CGRect(x: 0, y: 0, width: 1080, height: 1920))
+            XCTAssertEqual(both[0].height + both[1].height, 1920, accuracy: 0.01)
+        }
+    }
+
     @MainActor func testLivePictureAndMenu() throws {
         let model = AppModel.shared, scene = model.scene, frame = scene.frame
         let view = PreviewNSView(model: model)
         view.frame = NSRect(x: 0, y: 0, width: 800, height: 450)
-        defer { scene.screen.onChange?(nil, nil); scene.frame = frame }
+        let gaps = UserDefaults.standard.object(forKey: "tileGaps")
+        defer { scene.screen.onChange?(nil, nil); scene.frame = frame; UserDefaults.standard.set(gaps, forKey: "tileGaps") }
         scene.frame = .wide
         scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
-        for n in 1...9 {
+        for (n, margins) in [true, false].flatMap({ on in (1...9).map { ($0, on) } }) {
+            scene.gaps = margins
             scene.quick(n)
             view.needsLayout = true
             view.layoutSubtreeIfNeeded()
@@ -746,6 +790,7 @@ final class CardTests: XCTestCase {
             let titles = try XCTUnwrap(view.menu(at: CGPoint(x: 400, y: 200))).items.map(\.title)
             XCTAssertEqual(Array(titles.dropFirst(3).prefix(9)), scene.choices.map(\.menuTitle), "The row's names, after Change and Remove")
             XCTAssertEqual(titles.contains("Swap Sides"), n != 9)
+            XCTAssertEqual(titles.contains("Margins"), [5, 6].contains(n))
             XCTAssertFalse(titles.contains("Reset Size"))
         }
         scene.quick(2)

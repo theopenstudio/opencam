@@ -4,7 +4,6 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## Unreleased
 
-- Side by side, Stacked and Side by side with the screen wider have even space around and between the pictures, and round corners, in new recordings and their exports. Margins, next to Fill, turns it off. Older takes look exactly as before until you turn it on.
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
 ## 1.100 (not released)
@@ -35,11 +34,9 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - React: send an emoji during a call. It's a layer on the take afterwards, never in a recording.
 - Chat, beside People: write to everyone or to one guest while you record. It makes no sound and is in no recording.
 - The call goes on when other windows cover OpenCam. Mute, and a camera picked during the call, reach your guests too.
-- In full screen, the picture stays still while you record.
 - Your guest sees the screen you share, at up to 1920 by 1200. They pick how they see it: screen big, side by side or only people, on either side, and drag the line between.
 - Your guest picks their camera, mic and speaker before joining and during the call, with a speaker test, a mic level and the size they're recorded at. They can join with camera or mic off. Camera and mic are held while you record.
 - Your guest's camera comes through the call at up to 1080p, when their connection can carry it. Their own recording is full quality either way.
-- Full screen is a big button with its name and key, next to the others, in Record too. The row with camera, mic and screen floats at the top like the other bars, and is no longer cut off.
 - Your camera stays on during a call. It used to go off after two minutes without a key or the mouse. The Side panel says when it's off.
 - In full screen the Side panel is beside the picture. Drag its edge to resize it, in the window too.
 - The number keys follow that row, as in Record. With you, a guest and a screen: 1 Just me, 2 Screen over me, 3 Me over screen, 4 Screen beside, 5 Side by side, 6 Stacked, 7 your guest big, 8 Screen stage, 9 Only screen. D stays Marker.
@@ -61,6 +58,30 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - A raw package has camera 2 as a track of its own where both show.
 - `swift run Recorder --selftest layouts <folder>` exports every layout in every frame and checks the pixels.
 - A test copy of the app opens beside the real OpenCam. Each app is still open only once, and a test copy no longer picks up what Claude sends to the real one.
+
+## 1.99.32 (2026-12-24)
+
+- Side by side, Stacked and Side by side with the screen wider have even space around and between the pictures, and round corners, in new recordings and their exports (ARI-1053).
+- Margins, next to Fill, turns it off, while you record or later in the editor.
+- Older takes look exactly as before until you turn Margins on or pick one of these layouts again. One picture alone, and the two panels of a vertical frame, still go edge to edge.
+
+## 1.99.31 (2026-12-24)
+
+- Add-ons (ARI-1041). Settings has an Add-ons page, with parts of OpenCam you download only if you want them: Transcripts (436 MB) and Clear voice (28 MB). Each shows what it does, its size, its license, and Add or Remove.
+- Nothing downloads without a click. The first transcript used to start downloading the speech model by itself. Now it asks, and shows the size. A speech model you already have counts as added.
+- The app is about 27 MB smaller: Clear voice's program is no longer inside it. If you have it, it comes along when OpenCam updates itself or is built and installed from source. If you put a new OpenCam in place by hand, a message offers to add it again.
+- A take that asks for Clear voice without the add-on plays with plain Remove noise, and the Sound tab offers to add it. An export asks first: add it, or export without it. A voice that was made before still plays and exports.
+- Every download is checked against a fixed version and checksum before it is put in place. Cancel, no internet, a full disk or quitting leaves nothing half made.
+- An add-on works right away, also in a take that is open. Removing one never touches a recording, a transcript or a take's settings.
+- Reading the words of a reel asks you to add Transcripts first, instead of downloading it.
+
+## 1.99.30 (2026-12-24)
+
+- Full screen is one of the big buttons now (ARI-1046), with its name and F, in the window and in full screen. It was a small icon at the right of the picture's bar.
+- The camera, mic and screen row floats at the top with the same margins as the big buttons, and nothing beside the picture cuts it off.
+- In full screen nothing lies over the picture. While the buttons show, it sits between them, a little smaller. When they go, it fills the display. While you record it stays still, so it doesn't move as you look at the camera.
+- The Picture panel ends above the buttons in full screen, so all of it can be reached in a small window.
+- REC and the time show once: in the recording's bar, or in a strip under the picture when the buttons are gone. MUTED is there too. None of this changes your video.
 
 ## 1.99.29 (2026-12-24)
 

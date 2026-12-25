@@ -10,7 +10,7 @@ Change how the voice sounds. Only the sound changes: while it plays and in every
 - Clicking a tile applies it at once. Hovering changes nothing. A sound starts at full strength, and Strength shows when one is on.
 - Clear voice is a switch above the tiles, with a gear to Settings, Sound. It takes the noise out from under the words, at most 24 dB of it, before Remove noise and the sound, which both start from the voice it leaves. Turning it on turns Remove noise on. Turning Remove noise off turns it off too, and says so. Each is one undo.
 - The copy with no noise is made once for each recording and kept, so changing the sound never makes it again. "Updating" shows beside the switch meanwhile, what played goes on playing, and exports wait. When it is ready it takes over at once.
-- If it can't be made, a message says so, Clear voice goes off, and the take keeps its sound. A copy of OpenCam built without its program says "This copy of OpenCam was built without Clear voice.", plays plain Remove noise, and leaves the take as it is.
+- If it can't be made, a message says so, Clear voice goes off, and the take keeps its sound. It is an [add-on](../add-ons.md): without it, the switch stays, a take that asks for it plays plain Remove noise and goes on asking for it, and an Add button with the size shows under the switch. A voice made before still plays.
 - Settings, Sound is for new takes: Clear voice on new takes (off at first), New takes sound like, and Make a sound from my takes. That one measures up to three of the newest takes recorded with the chosen mic that have 30 seconds of talking, saves the middle of them under the mic's name, and picks nothing by itself.
 - Choosing a sound turns Remove noise on. Turning Remove noise off turns the sound off, and says so: "Sound is off too. It needs Remove noise."
 - Hold backslash to hear the voice without the sound, let go to hear it with. It works only while the Sound tab is open, and it is never saved.
@@ -35,7 +35,7 @@ Change how the voice sounds. Only the sound changes: while it plays and in every
 5. To start every new take with a sound, open Advanced and click Use for new takes.
 6. Hold `\` to hear the voice without the sound.
 7. Play the take and move a slider, click a sound, Reset or undo: you hear it change at once, also on the first pick from None. Updating shows until the whole voice is made; export after it goes. While it plays, the whole voice takes over at the next pause or jump.
-8. If there is noise under your words, turn on Clear voice, above the sounds. For every new take, turn it on in Settings, Sound.
+8. If there is noise under your words, turn on Clear voice, above the sounds. If it isn't there yet, click Add Clear voice first. For every new take, turn it on in Settings, Sound.
 9. To make every take sound like your good mic, open Settings, Sound, click Make a sound from my takes, then pick it under New takes sound like.
 
 Settings: Sound, in Settings, is for new takes. Remove noise, beside the timeline, has to be on for a sound, and picking one turns it on. Use for new takes is also in Advanced here. Back to [Remove noise](basics.md) and [Color](color.md).
@@ -62,6 +62,7 @@ Settings: Sound, in Settings, is for new takes. Remove noise, beside the timelin
 | 2026-12-13 | The Sound button at the bottom did what the tab at the top already does. | The button is gone. Sound opens from its tab. |
 | 2026-12-24 | A take recorded by the camera's own mic was muffled and hissy. Remove noise only turns the room down between words, so the noise under them stayed. Ariel, on a copy of it with the noise taken out first: "this is great! wht did you do differnetly!!! amazing", then "this needs to be added to the settings." | Clear voice, in the Sound tab and for new takes in a new Sound page in Settings. It runs before Remove noise and the sound. At most 24 dB is taken away. It is off until it is turned on, so no take changes by itself. |
 | 2026-12-24 | With Clear voice and a sound, a dull recording still came out less bright than the EQ alone would make it. | Kept as it is. "S" sounds stay held to their own level with Clear voice on, because letting them up is what made them harsh before. On one real take the hold took back about 4 dB between 5 and 10 kHz. |
+| 2026-12-24 | Clear voice came inside the app, for everyone, and a copy without it could only say so. | It is an [add-on](../add-ons.md), found as soon as it is added, also in an open take. |
 
 ## Code
 

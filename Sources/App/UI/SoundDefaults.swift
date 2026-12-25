@@ -25,7 +25,7 @@ enum SoundDefaults {
         }
     }
 
-    /// New takes start with Clear voice. Never when this copy of OpenCam doesn't have it.
+    /// New takes start with Clear voice. Never while the add-on isn't here, and the choice is kept for when it is.
     static var clear: Bool {
         get { VoiceClear.isHere && store.bool(forKey: clearKey) }
         set { store.set(newValue, forKey: clearKey) }

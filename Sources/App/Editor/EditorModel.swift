@@ -238,6 +238,7 @@ final class EditorModel: ObservableObject {
     private var ended: NSObjectProtocol?
     private var quitting: NSObjectProtocol?
     private var wordList: NSObjectProtocol?
+    private var addOns: NSObjectProtocol?
     /// How the take was when the notes for the whole video began to be typed. One undo step for the whole session of typing.
     private var generalBefore: Timeline?
     private var generalSaving: Task<Void, Never>?
@@ -287,6 +288,9 @@ final class EditorModel: ObservableObject {
         wordList = NotificationCenter.default.addObserver(forName: WordsToGetRight.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.listChanged() }
         }
+        addOns = NotificationCenter.default.addObserver(forName: AddOnStore.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.addOnsChanged() }
+        }
         color.attach(self)
         Task { await load() }
     }
@@ -299,6 +303,8 @@ final class EditorModel: ObservableObject {
         quitting = nil
         if let wordList { NotificationCenter.default.removeObserver(wordList) }
         wordList = nil
+        if let addOns { NotificationCenter.default.removeObserver(addOns) }
+        addOns = nil
         color.task?.cancel()
         // A room being made stops here: nothing more is asked of KIE for a take that is closed.
         rooming.cancel()
@@ -554,7 +560,7 @@ final class EditorModel: ObservableObject {
             if timeline.room != nil { prepareRoomSoon() }
             if let t = firstSeek { seek(t) }
             warmSound()
-            if clearMissing { tell(VoiceClear.missing + " This take plays with plain Remove noise.") }
+            if clearMissing { tell("This take asks for Clear voice, which isn't added, so it plays with plain Remove noise. Add it in the Sound tab.") }
             await hearPeaks(media)
             await loadWords()
             await loadPictures()
@@ -576,11 +582,12 @@ final class EditorModel: ObservableObject {
     /// A take as it would be exported, without opening it on screen. `room: false` leaves the room out, for a check that only needs the timing: making a room ready reads its 4K pictures.
     nonisolated static func opened(_ take: TakeItem, room withRoom: Bool = true) async throws -> (EditMedia, Timeline) {
         let edit = try Edit.load(for: take.movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
-        let voice = try take.wav.flatMap { try cleaned($0, voice: t.voiceChoice, main: $0) }
+        let choice = t.voiceChoice(for: wavs(of: take.movie, wav: take.wav, files: t.files + (edit.more ?? []).map(\.file)))
+        let voice = try take.wav.flatMap { try cleaned($0, voice: choice, main: $0) }
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
         media.said = take.wav.flatMap(Transcript.saved) ?? []
-        media.fills = try await openFills(Set(t.files), near: take.movie, voice: t.voiceChoice, original: true)
-        media.more = try await openMore(edit.more ?? [], near: take.movie, voice: t.voiceChoice)
+        media.fills = try await openFills(Set(t.files), near: take.movie, voice: choice, original: true)
+        media.more = try await openMore(edit.more ?? [], near: take.movie, voice: choice)
         media.guests = try await openGuests(guestVoices(t), near: take.movie)
         if withRoom { await media.openLayers(t, original: true) }
         if withRoom, let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
@@ -703,8 +710,8 @@ final class EditorModel: ObservableObject {
     /// The voice to play: what the edit asks for, as it was before a drag until the drag ends, and without the sound while peeking.
     /// With Voice off the take keeps its sound in the voice file (so a voice-only export sounds like the take), but none can be picked.
     var wantedVoice: VoiceChoice {
-        if peeking { return .init(clean: true, sound: nil, clear: timeline.voiceChoice.clear) }
-        return (dragStart ?? timeline).voiceChoice
+        if peeking { return .init(clean: true, sound: nil, clear: voiceChoice.clear) }
+        return choice(dragStart ?? timeline)
     }
 
     /// A peek counts only while the edit has a sound to hear without.
@@ -776,6 +783,7 @@ final class EditorModel: ObservableObject {
                 voiceMaking = nil
                 guard !closed, !(error is CancellationError) else { return }
                 guard generation == voiceGeneration else { return switchVoice() }
+                if error is VoiceClear.Failure, choice.clear, !VoiceClear.isHere { return switchVoice() }  // removed meanwhile: the take still asks for it
                 if error is VoiceClear.Failure {
                     problem = "Could not make Clear voice, so it is off for this take: \(error.localizedDescription)"
                     timeline.clearVoice = nil
@@ -837,10 +845,10 @@ final class EditorModel: ObservableObject {
     func pruneSounds(keeping current: VoiceChoice? = nil) {
         guard let media else { return }
         // The voice the player is still playing too, until it changes to the newest at a pause or a jump.
-        let keep = [current, timeline.voiceChoice, dragStart?.voiceChoice, itemVoice].compactMap { $0 }, movie = take.movie, before = pruning
+        let keep = [current, timeline.askedVoice, dragStart?.askedVoice, itemVoice].compactMap { $0 }, movie = take.movie, before = pruning
         pruning = Task.detached(priority: .utility) {
             await before?.value
-            let saved = (try? Edit.load(for: movie))?.timeline?.voiceChoice
+            let saved = (try? Edit.load(for: movie))?.timeline?.askedVoice
             Self.prune(media, keeping: keep + [saved].compactMap { $0 })
         }
     }
@@ -1251,7 +1259,7 @@ final class EditorModel: ObservableObject {
 
     /// Only the voice's sound or Clean changed: the picture and the cuts are the same, so playback goes on and the voice changes under it.
     static func onlyVoice(_ a: Timeline, _ b: Timeline) -> Bool {
-        guard a.voiceChoice != b.voiceChoice else { return false }
+        guard a.askedVoice != b.askedVoice else { return false }
         var a = a, b = b
         a.sound = nil
         b.sound = nil
@@ -1884,6 +1892,11 @@ final class EditorModel: ObservableObject {
     /// Again: also what was listened to before. What was saved stays until there's something new.
     func transcribe(again: Bool = false) {
         guard words != .working else { return }
+        // Only what the person clicked is downloaded, and they see how much first.
+        if needsTranscripts, again || wavs.contains(where: { Transcript.saved(for: $0) == nil }) {
+            if AddOnStore.shared.adding[.transcripts] != nil { return addTranscripts(again: again) }
+            return AppModel.shared.askForTranscripts { [weak self] in self?.addTranscripts(again: again) }
+        }
         words = .working
         wordPick = nil
         listening.step = .listening
@@ -1907,6 +1920,32 @@ final class EditorModel: ObservableObject {
                 }
             }
         }
+    }
+
+    private var needsTranscripts: Bool { Transcriber.Ear.picked == .bark && !Bark.isHere }
+
+    /// Adds Transcripts, then listens. Cancelled or failed, everything is as it was.
+    private func addTranscripts(again: Bool) {
+        words = .working
+        wordPick = nil
+        listening.step = .downloading(0)
+        let store = AddOnStore.shared, work = store.add(.transcripts)
+        let far = store.$adding.sink { [listening] in if let done = $0[.transcripts] { listening.step = .downloading(done) } }
+        Task {
+            let added = await work.value
+            far.cancel()
+            guard !closed else { return }
+            words = .waiting
+            if added { return transcribe(again: again) }
+            if wavs.allSatisfy({ Transcript.saved(for: $0) != nil }) { useSavedWords() } else { words = store.problems[.transcripts].map { .failed($0) } ?? .ask }
+        }
+    }
+
+    /// Added in Settings while the take waited for it.
+    func transcriptsAdded() {
+        guard words == .ask, !needsTranscripts else { return }
+        words = .waiting
+        Task { await loadWords() }
     }
 
     func cut(_ picked: [Range<Int>], why: String) {

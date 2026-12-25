@@ -6,6 +6,7 @@ import SwiftUI
 
 /// How the voice of every new take starts. A take's own sound is in the Sound tab.
 struct SoundSettings: View {
+    @ObservedObject private var addOns = AddOnStore.shared
     @State private var clear = SoundDefaults.clear
     @State private var name = SoundDefaults.name
     @State private var names: [String] = Self.names()
@@ -20,7 +21,7 @@ struct SoundSettings: View {
             Toggle("Clear voice on new takes", isOn: Binding(get: { clear }, set: { SoundDefaults.clear = $0; clear = SoundDefaults.clear }))
                 .disabled(!VoiceClear.isHere).howTo("Clear voice on new takes")
             quiet("Takes the noise out from under your words, not only between them. The recording itself never changes, and nothing leaves this Mac.")
-            if !VoiceClear.isHere { Text(VoiceClear.missing).font(.callout).foregroundStyle(Kit.amber) }
+            if !VoiceClear.isHere { AddOnOffer(id: .clearVoice) }
             Picker("New takes sound like", selection: Binding(get: { name }, set: { SoundDefaults.name = $0; name = SoundDefaults.name })) {
                 Text("As recorded").tag(String?.none)
                 ForEach(names, id: \.self) { Text($0).tag(String?.some($0)) }
@@ -36,6 +37,10 @@ struct SoundSettings: View {
             .padding(.top, 12)
             quiet("Uses up to three of your newest takes with the mic you chose. They are only read.")
             if !note.isEmpty { Text(note).font(.callout).foregroundStyle(wrong ? Kit.amber : Kit.quiet).fixedSize(horizontal: false, vertical: true) }
+            LabeledContent("Add-ons") {
+                Button("Open Add-ons") { SettingsTab.addOns.pick() }.howTo("Add-ons", "Add or remove Clear voice.")
+            }
+            .padding(.top, 12)
             LabeledContent("How to") {
                 Button("How sound works") { AppModel.shared.openHowTo("Clear voice") }.help("Opens the How to card in the main window.")
             }
@@ -43,6 +48,7 @@ struct SoundSettings: View {
         }
         .padding(24).frame(width: 640)
         .onAppear(perform: read)
+        .onReceive(NotificationCenter.default.publisher(for: AddOnStore.changed)) { _ in read() }
         // Changed in the Sound tab meanwhile.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in read() }
     }
@@ -75,17 +81,24 @@ struct SoundSettings: View {
 }
 
 /// Opens Settings at Sound.
-struct SoundSettingsButton: View {
+struct SoundSettingsButton<Label: View>: View {
     @Environment(\.openSettings) private var openSettings
+    @ViewBuilder let label: () -> Label
 
     var body: some View {
         Button {
             SettingsTab.sound.pick()
             NSApp.activate(ignoringOtherApps: true)
             openSettings()
-        } label: { Image(systemName: "gearshape") }
-        .buttonStyle(.plain).focusable(false).foregroundStyle(.quiet)
-        .howTo("Clear voice on new takes", "Settings for the sound of new takes.").accessibilityLabel("Sound settings")
+        } label: { label() }
+    }
+}
+
+extension SoundSettingsButton where Label == Image {
+    static var gear: some View {
+        SoundSettingsButton { Image(systemName: "gearshape") }
+            .buttonStyle(.plain).focusable(false).foregroundStyle(.quiet)
+            .howTo("Clear voice on new takes", "Settings for the sound of new takes.").accessibilityLabel("Sound settings")
     }
 }
 

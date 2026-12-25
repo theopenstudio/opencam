@@ -7,6 +7,8 @@ struct CameraSurface<Picture: View>: View {
     @ObservedObject var full: FullPicture
     let home: Bool
     let active: Bool
+    /// How high the bars at the bottom of a full picture reach. The Picture panel ends above them.
+    var below = 0.0
     @ViewBuilder var picture: Picture
     @State private var hovering = false
     @State private var inspectorOffset: CGSize = .zero
@@ -58,7 +60,7 @@ struct CameraSurface<Picture: View>: View {
     private var pictureInspector: some View {
         GeometryReader { geo in
             let width = min(350, max(0, geo.size.width - 16))
-            let height = min(510, max(0, geo.size.height - under - 8))
+            let height = min(510, max(0, geo.size.height - under - max(8, below)))
             let origin = CGPoint(x: geo.size.width / 2, y: under + height / 2)
             let point = Self.inspectorPosition(origin: origin, offset: inspectorOffset, drag: inspectorDrag,
                                                panel: CGSize(width: width, height: height), area: geo.size)

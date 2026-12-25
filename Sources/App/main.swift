@@ -1,10 +1,15 @@
 import Capture
+import Document
 import Foundation
 
 if CommandLine.arguments.contains("--selftest"), CommandLine.arguments.contains("layouts") {
     LayoutCheck.run(CommandLine.arguments)
 } else if CommandLine.arguments.contains("--selftest") {
     SelfTest.run(CommandLine.arguments)
+} else if let i = CommandLine.arguments.firstIndex(of: "--carry-over"), CommandLine.arguments.count > i + 1 {
+    // `scripts/bundle.sh`, before it replaces an app that may have an add-on inside. Opens no window.
+    if CommandLine.arguments.count > i + 2 { AddOns.root = URL(fileURLWithPath: CommandLine.arguments[i + 2]) }
+    exit(AddOns.carryOver(from: URL(fileURLWithPath: CommandLine.arguments[i + 1])) ? 0 : 1)
 } else if CommandLine.arguments.contains("--room-check") {
     RoomCheck.run(CommandLine.arguments)
 } else if Updater.takesNewName() {
@@ -12,5 +17,8 @@ if CommandLine.arguments.contains("--selftest"), CommandLine.arguments.contains(
 } else if OnlyOne.isOpen() {
     // The one that is open came to the front.
 } else {
+    // Before anything looks for an add-on.
+    AddOns.tidy()
+    AddOns.carryOverAfterUpdate()
     RecorderApp.main()
 }

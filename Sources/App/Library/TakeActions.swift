@@ -194,12 +194,55 @@ extension AppModel {
     struct LeavingOut {
         var title = "This leaves out most of what you recorded"
         let details: String
+        var yes = "Export Anyway"
+        /// Something else to do about it, first in the list.
+        var more: (name: String, go: () -> Void)?
         let go: () -> Void
     }
 
+    /// Before the first transcript: what it downloads, and how much.
+    func askForTranscripts(_ go: @escaping () -> Void) {
+        let size = AddOn.transcripts.size
+        leavingOut = .init(title: "Add Transcripts?", details: "Transcripts are made on this Mac by Bark, a free English speech model that keeps your ums. It is an add-on, \(size) to download, once. You can remove it in Settings, Add-ons.\n\nTo use Apple's instead, pick it in Settings, AI, Transcripts.",
+                           yes: "Download \(size)", go: go)
+    }
+
+    /// Asks before an export that would not have the Clear voice `titles` ask for.
+    private func askClearVoice(_ titles: [String], _ go: @escaping () -> Void) {
+        let addOn = AddOn.clearVoice, one = titles.count == 1
+        leavingOut = .init(
+            title: "Clear voice isn't added", details: "\(titles.joined(separator: ", ")) \(one ? "asks" : "ask") for Clear voice. Without it, the \(one ? "video has" : "videos have") plain Remove noise, and the noise under your words stays.",
+            yes: "Export Without It",
+            more: ("Add Clear Voice (\(addOn.size))", { [weak self] in self?.addClearVoice(then: go) }), go: { DispatchQueue.main.async(execute: go) })
+    }
+
+    /// Adds it, waits for the open take's voice, then goes on with the export. Not when the person went on to something else.
+    private func addClearVoice(then go: @escaping () -> Void) {
+        let edit = edit, asked = edit?.timeline.asksClear == true
+        tell(.init(text: "Adding Clear voice. The export starts when it's done."), stays: true)
+        let notice = overlayNotice?.id
+        Task {
+            let added = await AddOnStore.shared.add(.clearVoice).value
+            while added, edit?.cleaning == true { try? await Task.sleep(for: .milliseconds(100)) }
+            if overlayNotice?.id == notice { tell(nil) }
+            guard added else {
+                if let why = AddOnStore.shared.problems[.clearVoice] { problem = "Nothing was exported. \(why)" }
+                return
+            }
+            // It could not be made: the take says so, and the person decides again.
+            guard self.edit === edit, !asked || edit?.timeline.asksClear == true else { return }
+            go()
+        }
+    }
+
     /// Asks first when most of the take would not be in the export.
-    func checkLeftOut(_ go: @escaping () -> Void) {
+    /// `clear`: first, when it asks for Clear voice and would not have it.
+    func checkLeftOut(clear: Bool = true, _ go: @escaping () -> Void) {
         guard let edit, let media = edit.media else { return go() }
+        if clear, edit.clearMissing {
+            edit.pause()
+            return askClearVoice([edit.take.title]) { [weak self] in self?.checkLeftOut(clear: false, go) }
+        }
         let out = Self.leftOut(edit.timeline, media), waits = Self.isWaiting(edit.take)
         guard out != nil || waits else { return go() }
         edit.pause()
@@ -247,6 +290,11 @@ extension AppModel {
             return say("That folder is gone")
         }
         if listed { SaveLocations.use(folder, .standard) }
+        let unclear = takes.filter(EditorModel.isClearMissing)
+        if unclear.isEmpty { save(takes, to: folder) } else { askClearVoice(unclear.map(\.title)) { [weak self] in self?.save(takes, to: folder) } }
+    }
+
+    private func save(_ takes: [TakeItem], to folder: URL) {
         Task {
             var most: [String] = []
             let waiting = takes.filter(Self.isWaiting)

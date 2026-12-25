@@ -18,12 +18,12 @@ Nothing you say or film leaves your Mac for these.
 
 | AI | What it does | How to get it | Size | License |
 |---|---|---|---|---|
-| [Underdog Bark 3.0](https://huggingface.co/FluidInference/bark-3.0-coreml), run by [FluidAudio](https://github.com/FluidInference/FluidAudio) | The transcript of a take | The app downloads it the first time. Needs macOS 15 | About 420 MB | CC BY 4.0, FluidAudio is Apache 2.0 |
+| [Underdog Bark 3.0](https://huggingface.co/FluidInference/bark-3.0-coreml), run by [FluidAudio](https://github.com/FluidInference/FluidAudio) | The transcript of a take | An add-on: Settings, Add-ons, or the first transcript, which asks. Needs macOS 15 | 436 MB | CC BY 4.0, FluidAudio is Apache 2.0 |
 | [Whisper small](https://huggingface.co/Systran/faster-whisper-small) by OpenAI, run by [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Writes down what is said in the footage in your Library | `scripts/setup-ai.sh` | About 480 MB, and 190 MB for what runs it | MIT |
 | Apple's speech | Teleprompter that follows your voice, words as you talk, and transcripts if you pick it | Comes with macOS | | |
 | Apple's Vision | Finds your face, so captions stay off it | Comes with macOS | | |
 | Apple's AI | Finds lines you said twice, when no other AI is connected | Comes with macOS 26, with Apple Intelligence on | | |
-| [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) 0.5.6 | Clear voice: takes the noise out from under your words | Comes inside the app. From source, `scripts/get-deep-filter.sh`, which the build runs | About 28 MB | MIT or Apache 2.0 |
+| [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) 0.5.6 | Clear voice: takes the noise out from under your words | An add-on: Settings, Add-ons. To work on OpenCam from source, `scripts/get-deep-filter.sh` | 28 MB | MIT or Apache 2.0 |
 | [Ollama](https://ollama.com), with a model you choose | Clean up, fillers and repeats. It doesn't write scripts | Install Ollama, then get a model in it | Depends on the model | Depends on the model |
 
 ## With your own account

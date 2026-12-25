@@ -456,7 +456,7 @@ struct PreviewArea: View {
     var clear: StageLayout.Kind.Clear?
 
     var body: some View {
-        CameraSurface(model: model, full: model.full, home: home, active: home || model.recording) {
+        CameraSurface(model: model, full: model.full, home: home, active: home || model.recording, below: clear?.bottom ?? 0) {
             ZStack {
                 // Home and Record attach the same persistent native preview, never two hosts at once.
                 if home || !model.previewAtHome { PreviewView(model: model, home: home).onReceive(model.scene.objectWillChange.receive(on: RunLoop.main)) { _ in second = model.scene.showsSecond } }

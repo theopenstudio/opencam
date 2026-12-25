@@ -3,7 +3,6 @@
 # SIGN_IDENTITY defaults to ad-hoc (-). macOS asks for camera and mic again after each ad-hoc rebuild.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/get-deep-filter.sh
 swift build -c release
 # Put together out of sight, so there is never a second OpenCam to open by mistake.
 BUILD=$(mktemp -d)
@@ -11,10 +10,6 @@ trap 'rm -rf "$BUILD"' EXIT
 APP="$BUILD/OpenCam.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Recorder .build/release/opencam-mcp "$APP/Contents/MacOS/"
-# The program Clear voice runs, and its licence. Copied after the app's own programs are ready, so it stays as it was released.
-cp .build/tools/deep-filter "$APP/Contents/MacOS/deep-filter"
-mkdir "$APP/Contents/Resources/Licenses"
-cp Resources/Licenses/DeepFilterNet-LICENSE-MIT "$APP/Contents/Resources/Licenses/"
 cp scripts/Info.plist "$APP/Contents/Info.plist"
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" Resources/Icon/AppIcon.iconset
 # The sheet with the laptop, the mug and the bookshelf every room is made with.
@@ -30,6 +25,10 @@ if pgrep -f "$HOME/Applications/(OpenCam|Free the Cam|Recorder).app/Contents/Mac
 fi
 DEST="${INSTALL_DIR:-$HOME/Applications}/OpenCam.app"
 mkdir -p "$(dirname "$DEST")"
+# Clear voice came inside the app until 1.99.30. Its program goes to the add-on's folder before that app is replaced.
+if [ -e "$DEST/Contents/MacOS/deep-filter" ]; then
+  "$APP/Contents/MacOS/Recorder" --carry-over "$DEST" || echo "Clear voice could not be kept. OpenCam offers to add it again." >&2
+fi
 rm -rf "$DEST"
 ditto "$APP" "$DEST"
 # The app was Free the Cam until 1.71. Its old copy goes to the Trash, so there is only one.

@@ -20,7 +20,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Library:** [Library](library.md)
 
-**Everywhere:** [The window](window.md)
+**Everywhere:** [The window](window.md) · [Add-ons](add-ons.md)
 
 **The whole list, one line each:** [FEATURES.md](../FEATURES.md)
 
@@ -58,6 +58,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Export | Video, voice and raw package files | Opening a raw package in other programs |
 | Training data | Where each AI feature writes, moving the old places in, export, clear, the README | Show, Export... and Clear... by hand |
 | Home, Ideas, Skills and Styles | Reading, saving, two programs at once, conflicts, linking takes, which parts show | Clicking through it by hand, a real take from an idea, jobs and library clips |
+| Add-ons | Adding, a wrong file, cancel, no internet, a full disk, removing, taking Clear voice from an older app, a first transcript, an export without it | A Mac that has never seen the program, an Intel Mac, clicking through it by hand |
 | The window | Six sizes, editor and recorder | Long camera names and a live take in the smallest window |
 
 Not built yet: a second mic, more than two cameras, titles and effects, joining old takes, streaming, cloud upload.

@@ -1918,8 +1918,9 @@ final class AppModel: ObservableObject {
     }
 
     /// In the project's exports or beside the take, unless `elsewhere`.
+    /// The voice in it is as recorded, so Clear voice makes no difference.
     func startRaw(elsewhere: Bool, then done: ((URL) -> Void)? = nil) {
-        checkLeftOut { [weak self] in self?.raw(elsewhere, done) }
+        checkLeftOut(clear: false) { [weak self] in self?.raw(elsewhere, done) }
     }
 
     private func raw(_ elsewhere: Bool, _ done: ((URL) -> Void)?) {

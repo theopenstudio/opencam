@@ -251,6 +251,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Turn picture or voice off, set the volume | Beside the timeline | Built |
 | Remove noise from the voice | Remove noise, beside the timeline | Tested with generated sound, not a real voice |
 | Take the noise out from under the words too, on this Mac | Clear voice, at the top of the Sound tab | Tested, with the real program and with a stand-in: less noise, the same length, in sync, long takes in pieces, stopping, undo, export and a failure. Tried on copies of two real takes by measurement, not by ear |
+| Add and remove parts of OpenCam: Transcripts and Clear voice. Nothing downloads without a click, each file is checked, and an export asks before it leaves Clear voice out | Settings, Add-ons, and where one is needed | Tested against a server on this Mac: adding, a wrong file, cancel, no internet, a full disk, quitting, removing, in use, taking Clear voice from an older app. Clear voice downloaded once for real. Not tried on a Mac that has never seen it, or on Intel |
 | List what is found and not cut yet, and what is cut, for repeats, pauses, fillers and slips, with a count of only what is left. Cut one or all, Undo one or all, Check again | Items panel | Tested, panel pictures looked at |
 | Your own cuts, blurs and stars, and change several at once | Items panel, My cuts below it | Selecting and changing tested, panel built |
 | Repeats, slips and fillers are found by themselves once a take has a transcript, kept with the take, and used by Clean up. A model that sends text off the Mac does it only with the switch on (it starts on) and after it was picked or used once | Items panel, and Find repeats as soon as a take is ready in the AI settings | Tested with made-up answers, not with a real model |
@@ -281,7 +282,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Export H.264 video, HEVC video or just the voice | Export | Tested with generated 4K video and a copy of a real take |
 | Pick the size of the finished video: same as the camera, 1080p or 4K, for wide, vertical and square. Says when it keeps a shared screen sharper | Export, Size | Every size, shape and layout exported and compared with made-up takes, and default exports the same as before. The menu's words looked at as pictures, not clicked by hand |
 | Go back to recording | `R` | Built |
-| Make a transcript on the Mac | Transcript tab, needs macOS 15 and an Apple chip, or macOS 26 | Tested with one real take. Downloading the model from inside the app built |
+| Make a transcript on the Mac | Transcript tab, needs macOS 15 and an Apple chip, or macOS 26 | Tested with one real take, and with the model checked file by file and put in place as an add-on. Downloading it from inside the app built, not tried again since |
 | Words are moved onto their sound, so a crossed-out word never still plays, and a filler cut takes the filler's sound | Transcript tab, automatic, not saved | Tested with made-up sound. Not yet on a real take |
 | Fix names the speech model mishears, from a list in Settings and from the take's script. Only the text of a word changes, and the saved transcript never does | AI settings, under Words to get right, and the take's script | Tested with made-up sentences, in the editor, the settings rows and the agent tools. The hints to Apple's speech model are built, not heard. Bark takes no hints |
 | Cut, put back and find words in it | Select words, `Delete` | Tested with made-up words, selecting built |
@@ -560,7 +561,7 @@ To change when it shows, open the take and use the Screen row of the timeline.
 - **Layouts** (`1 to 9`): While you share a screen, each small picture above the recording buttons is a layout. In the Studio they are in the Side panel, under People. Click one, or press its number. After the first three come Screen beside me, Side by side, Side by side with the screen wider, Round me in the corner, Me on the edge, and Only screen. A vertical frame has five. Your camera and screen are always saved whole, so you can pick another layout later.
 - **Swap sides**: In the Screen menu, or right-click the picture. Puts you on the other side when you and your screen share the picture.
 - **Fill**: Your screen covers its whole place and its edges may be cut off. Off shows all of it. It's there when you are over the screen or next to it.
-- **Margins**: Even space around and between the pictures in Side by side, Stacked, and Side by side with the screen wider, with round corners. It's on for new recordings. To turn it off, right-click the picture, or use the Screen menu. After recording, right-click a bar on the Screen row, or use This part under the video. The other layouts have their own space, and one picture alone fills the frame. Older takes stay edge to edge until you turn it on.
+- **Margins**: Even space around and between the pictures in Side by side, Stacked, and Side by side with the screen wider, with round corners. It's on for new recordings. To turn it off, right-click the picture, or use the Screen menu. After recording, right-click a bar on the Screen row, or use This part under the video. The other layouts have their own space, and one picture alone fills the frame. Older takes stay edge to edge until you turn it on or pick one of these layouts again.
 - **Move it**: Drag the floating rectangle to move it, or a corner to resize it. In a vertical frame, drag the dividing edge to change the sizes, or drag either panel across it to swap them. Double-click a panel, drag the picture inside it to reframe, then click outside the panel to finish. Right-click and choose Reset Size to fit the screen again. Moves you make while recording are in the video.
 - **Remove screen**: The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on.
 - **From another app** (`Control Option 1`, `to 9`): Switches while you're in the app you're showing. Control Option Space pauses.
@@ -650,7 +651,7 @@ Forgot something, or want to say it better? To move a part, split the take with 
 
 Cut your video by deleting words. Open a take: the words are beside the picture, under Transcript. It's made on this Mac, in English, and needs macOS 15 and an Apple chip.
 
-- **Make transcript**: Turns what you said into text. The first time, it downloads Bark, a free speech model that keeps your ums and repeats. It's 420 MB. Parts you add or record over are included.
+- **Make transcript**: Turns what you said into text. It uses the Transcripts add-on, a free speech model that keeps your ums and repeats. The first time, it asks before it downloads it, and shows the size. Parts you add or record over are included.
 - **Cut words** (`Delete`, `X`): Drag over the words and press Delete or X. Cut words stay crossed out. Click one to put it back.
 - **Put words back**: Click a crossed-out word, or select several and press Delete.
 - **Go to a word**: Click it. The word being said is green.
@@ -773,7 +774,7 @@ Change how the picture looks. Only the picture changes, in the editor and in eve
 Change how your voice sounds. Only the sound changes, in the editor and in every export. Your recording never does, and Cmd Z takes any change back.
 
 - **Sound**: Opens Sound at the right. Pick a sound and your voice changes, in the editor and in every export. Your recording never changes.
-- **Clear voice**: The switch at the top of the Sound tab. Takes the noise out from under your words, not only between them. It turns Remove noise on, and turning Remove noise off turns it off too. The first time takes a moment, and Updating shows until it is done. Your recording never changes, and nothing leaves this Mac.
+- **Clear voice**: The switch at the top of the Sound tab. Takes the noise out from under your words, not only between them. It turns Remove noise on, and turning Remove noise off turns it off too. The first time takes a moment, and Updating shows until it is done. It is an add-on: without it, the switch stays and offers to add it, and an export asks first. Your recording never changes, and nothing leaves this Mac.
 - **Clear voice on new takes**: In Settings, Sound. Every new take and import starts with Clear voice on. Off at first. Takes you already have are not changed, and you can turn it off on any take.
 - **Make a sound from my takes**: In Settings, Sound. Measures up to three of your newest takes recorded with the mic you chose, each with 30 seconds of talking or more, and saves how they sound as a preset with the mic's name. Your takes are only read. Pick the preset under New takes sound like, or in the Sound tab.
 - **Sounds**: None, Bright and even, Lean and Warm come with the app, and each tile shows the shape of its sound. Click one to use it. Click None to take it off. Choosing a sound turns Remove noise on, and turning Remove noise off turns the sound off too.
@@ -971,11 +972,22 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 - **Restart now**: Shows up when a newer OpenCam is ready on your Mac. Click it to switch. Or just quit, and you have it next time.
 - **Scripts**: The folder new scripts go in, and whether recording pauses while you edit one.
 
+#### Add-ons
+
+In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothing is downloaded until you click, and the size shows first.
+
+- **Add-ons**: Click Add to download one. It is checked before it is put in place, and works right away, also in a take that is open. Cancel stops it and leaves nothing behind.
+- **Remove an add-on**: Takes it off this Mac and frees its space. Your recordings, transcripts and what you set on your takes stay. It can't be removed while it is working.
+- **Export without an add-on**: When a take asks for Clear voice and it isn't added, the export asks first. Add it and the export goes on by itself, or export with plain Remove noise. A take that had its voice made before still has it.
+
 #### What's new
 
 The last few versions. The full list is in the changelog on GitHub.
 
 - **Version 1.100**: The Studio, a room for recording two people. Invite a guest with a link, and each of you is recorded on your own computer, apart. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. The two of you and your screen share the picture, with the same row of layouts as Record, and D marks a moment to come back to.
+- **Version 1.99.32**: The side by side layouts have round corners and even space around and between the pictures. Margins turns it off, while you record or later. Older takes look as they did.
+- **Version 1.99.31**: Add-ons, in Settings: add Transcripts or Clear voice when you want them, and remove them to free up space. Clear voice comes along if you had it.
+- **Version 1.99.30**: Full screen has a big button next to Record and the others, or press F. The buttons never cover the picture any more: it gets a little smaller while they show.
 - **Version 1.99.29**: Clear voice takes the noise out from under your words, not only between them. Turn it on in the Sound tab, or for every new take in the new Sound page in Settings.
 - **Version 1.99.28**: A separate mic, like a USB mic, now comes before a camera's own mic, such as an Osmo's. A message tells you when the mic you chose is not connected, and which mic records your voice instead.
 - **Version 1.99.27**: Pick the size of your video under Export: same as your camera, 1080p or 4K. 4K keeps the text on a shared screen sharp, also with a 1080p camera.

@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         Training.migrate()
         CaptionFonts.register()
+        AddOnStore.shared.lookForLost()
         Task { await AgentClient.moveOver(to: AgentSettings.program) }
     }
 
@@ -101,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) { 
         AppModel.shared.willQuit()
+        AddOnStore.shared.quit()
         AppModel.shared.updater.willQuit()
     }
 }
@@ -167,7 +169,7 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            KitTabs(tabs: [(.general, "General", "gearshape"), (.cameras, "Cameras", "video"), (.sound, "Sound", "waveform"), (.storage, "Storage", "externaldrive"), (.look, "Look", "paintbrush"), (.ai, "AI", "sparkles"), (.notes, "Notes", "note.text"), (.content, "Content", "folder"), (.calls, "Calls", "phone")], picked: $tab)
+            KitTabs(tabs: [(.general, "General", "gearshape"), (.cameras, "Cameras", "video"), (.sound, "Sound", "waveform"), (.storage, "Storage", "externaldrive"), (.look, "Look", "paintbrush"), (.ai, "AI", "sparkles"), (.notes, "Notes", "note.text"), (.content, "Content", "folder"), (.calls, "Calls", "phone"), (.addOns, "Add-ons", "puzzlepiece.extension")], picked: $tab)
             Group {
                 switch tab {
                 case .general: general.settingsPanel()
@@ -186,6 +188,7 @@ struct SettingsView: View {
                 case .notes: NotesSettings(kits: .shared).glass()
                 case .content: ContentSettings().settingsPanel()
                 case .calls: CallSettingsView(model: model).settingsPanel()
+                case .addOns: AddOnSettings().settingsPanel()
                 }
             }
         }

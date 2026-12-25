@@ -79,15 +79,17 @@ private struct ClearVoiceRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Toggle("Clear voice", isOn: Binding(get: { edit.timeline.clean && edit.timeline.clearVoice == true && VoiceClear.isHere }, set: { edit.setClear($0) }))
-                    .toggleStyle(.switch).controlSize(.small).disabled(!VoiceClear.isHere).howTo("Clear voice")
+                Toggle("Clear voice", isOn: Binding(get: { edit.timeline.asksClear && edit.canClear }, set: { edit.setClear($0) }))
+                    .toggleStyle(.switch).controlSize(.small).disabled(!edit.canClear).howTo("Clear voice")
                 Spacer(minLength: 0)
                 if edit.clearUpdating { UpdatingMark() }
-                SoundSettingsButton()
+                SoundSettingsButton.gear
             }
             if !VoiceClear.isHere {
-                Text(VoiceClear.missing + (edit.clearMissing ? " This take asks for it, and plays with plain Remove noise." : ""))
+                Text(edit.clearMissing ? "This take asks for Clear voice, which isn't added. Until it is, it plays with plain Remove noise."
+                    : edit.canClear ? "Clear voice isn't added. This take still has it, from before." : "An add-on that takes the noise out from under your words.")
                     .font(.system(size: 11)).foregroundStyle(edit.clearMissing ? Kit.amber : Kit.quiet).fixedSize(horizontal: false, vertical: true)
+                AddOnOffer(id: .clearVoice)
             }
         }
     }

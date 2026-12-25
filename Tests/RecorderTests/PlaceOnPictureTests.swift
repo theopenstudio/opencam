@@ -392,6 +392,41 @@ final class PlaceOnPictureTests: XCTestCase {
     }
     private func XCTUnwrapAsync<T>(_ v: T?) async throws -> T { try XCTUnwrap(v) }
 
+    /// Margins on, off and on again in the editor, also with things placed by hand: the export shows what the editor does, and what was placed stays placed.
+    func testMarginsInTheEditorAndTheExport() async throws {
+        let out = ProcessInfo.processInfo.environment["PLACE_SHOTS"].map { URL(fileURLWithPath: $0) }, has: [CardSource] = [.me, .screen(0)]
+        for (n, frame) in [(1, FrameShape.wide), (2, .tall)] {
+            let made: [(String, SceneLayout)] = [("side", SceneLayout().arranged(.side, has: has, frame)), ("stack", SceneLayout().arranged(.stack, has: has, frame)), ("wider", SceneLayout().arranged(.wider, has: has, frame)),
+                                                 ("placed", SceneLayout().arranged(.side, has: has, frame).with(.me) { $0.box = .init(x: 0.7, y: 0.4, width: 0.4); $0.crop = .init(x: 0.42, y: 0.45, zoom: 1.4) })]
+            // As a take from before there was space.
+            let item = try await take(n, frame: frame, changes: made.enumerated().map { i, one in var old = one.1; old.gaps = nil; return .init(at: Double(i) * 1.5, scene: old) }), e = try await open(item)
+            let times = made.indices.map { Double($0) * 1.5 + 0.5 }
+            var flat: [CGImage] = [], on: [CGImage] = []
+            for t in times { flat.append(try await shown(e, t)) }
+            for (i, t) in times.enumerated() {
+                e.seek(t)
+                XCTAssertEqual(e.gaps(at: t), false)
+                let before = try scene(e, t)
+                e.toggleGaps(at: t)
+                XCTAssertEqual(e.gaps(at: t), true)
+                XCTAssertEqual(try scene(e, t).cards, before.cards, "\(made[i].0): nothing placed by hand is lost")
+            }
+            try await Task.sleep(for: .milliseconds(150))
+            for t in times { on.append(try await shown(e, t)) }
+            XCTAssertNotNil(e.settled())
+            let video = try await exported(item, times)
+            for i in times.indices {
+                XCTAssertGreaterThan(average(flat[i], on[i]), 0.8, "\(frame) \(made[i].0) looks different")
+                XCTAssertLessThan(average(on[i], video[i]), 2, "\(frame) \(made[i].0) exported")
+                if let out { for (kind, image) in [("editor", on[i]), ("export", video[i]), ("off", flat[i])] { try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("margins-\(frame.rawValue)-\(made[i].0)-\(kind).png")) } }
+            }
+            for t in times { e.toggleGaps(at: t) }
+            try await Task.sleep(for: .milliseconds(150))
+            for (i, t) in times.enumerated() { let again = try await shown(e, t); XCTAssertLessThan(average(flat[i], again), 0.2, "\(frame) \(made[i].0) off again") }
+            e.close()
+        }
+    }
+
     /// The real mouse, on the whole editor in a window nobody sees: select, drag with guides, a corner, a crop. Pictures when PLACE_SHOTS names a folder.
     func testWithTheMouse() async throws {
         _ = NSApplication.shared

@@ -5,6 +5,7 @@ import SwiftUI
 /// The settings you want at hand in the Studio. Each is the same value as in the camera's settings or in Settings, never a copy.
 struct StudioSettings: View {
     @ObservedObject var model: AppModel
+    @ObservedObject private var addOns = AddOnStore.shared
     @AppStorage(SoundDefaults.clearKey) private var clear = false
     @AppStorage(StudioSettings.fullKey) private var full = false
     @Environment(\.openSettings) private var openSettings
@@ -42,6 +43,7 @@ struct StudioSettings: View {
                         Toggle("Clear voice on new takes", isOn: Binding(get: { clear && VoiceClear.isHere }, set: { clear = $0 }))
                             .disabled(!VoiceClear.isHere).howTo("Clear voice on new takes")
                         quiet("Takes out the noise under your words. The recording itself stays as it is.")
+                        if !VoiceClear.isHere { AddOnOffer(id: .clearVoice) }
                     }
                     .id(Self.sound)
                 }
