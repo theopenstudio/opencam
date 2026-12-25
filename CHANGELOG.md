@@ -2,7 +2,7 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## Unreleased
+## 1.104 (2026-12-25)
 
 - Studio: several watermarks (ARI-1104). The logo is now called Watermark, and the ones you added are in a strip in the Show tab: click one to show it, again to take it off. It goes in a corner, the top middle or the bottom middle, right at the edges whatever its shape, and is on again the next time.
 - Studio: a background picture behind the people and the screen (ARI-1104). It shows in the margins, between the pictures and beside a screen that doesn't fill its place. Change it while you record, or for any part in the editor. It is in nobody's recording, and takes without one look as before.
@@ -22,7 +22,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Guests on a phone: after a lock so long that they need Let in again, their recording goes on while they wait. Before, it stopped until your click, and that time was lost (ARI-1099).
 - Guest calls: a guest who taps Leave while they wait to come back in is told that the rest of their recording is kept in their browser, and it is sent once you let them in again. Before, it said it was being sent, and it never was.
 - Guest calls: a guest who presses reload or close and then chooses to stay is still in the call. Before, they were out of it, without a word.
-- Guest calls: a phone that comes back just as its connection closes no longer goes on recording a dead picture.
+- Guests on a phone: a phone that comes back while the call is still connecting no longer goes on recording a dead picture.
 - Guest calls: your picture, sound and screen go only to who you let in, from the first moment of the call.
 - Guest calls: somebody you took out who comes back is cut off again at once.
 - Guest calls: a guest can put 100 GB in one take, and with less than 10 GB free nothing of theirs is saved. It stays on their computer until there is room, and OpenCam says so once.

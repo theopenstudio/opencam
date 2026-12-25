@@ -639,8 +639,10 @@ test('after a long lock a phone records on while it waits at the door, and all o
   const segment = (await guestState(page)).recording.segment, had = (await messages(host.page, 'full')).length;
   // Longer than any other message stays.
   await page.waitForTimeout(9000);
-  await expect(page.locator('#banner-text')).toHaveText('Waiting for Ariel to let you in again.');
+  await expect(page.locator('#banner-text')).toHaveText('Waiting for Ariel to let you in again. You are still being recorded.');
   await expect(page.locator('#banner')).toBeVisible();
+  await expect(page.locator('#rec')).toBeVisible();
+  await expect(page.locator('#rec-text')).toHaveText('Recording');
   expect((await messages(host.page, 'full')).length).toBe(had);
   await letThemIn();
   await expect(page.locator('#banner')).toBeHidden();
@@ -699,11 +701,32 @@ test('somebody who left at the door and kept the page open sends the rest after 
   await close();
 });
 
+test('a part the host stopped while the last one was still closing is not recorded', async ({ browser }) => {
+  const { host, page, close } = await recordedPhone(browser, async (page) => {
+    await deaf(page);
+    await page.addInitScript(() => {
+      const real = MediaRecorder.prototype.stop;
+      MediaRecorder.prototype.stop = function () { (window as any).__closing = true; setTimeout(() => real.call(this), 2000); };
+    });
+  });
+  // The end of the first part never arrives. The next part does, so the first one is closed only then.
+  await page.evaluate(() => ((window as any).__deaf = true));
+  await toPage(host.page, { type: 'record', take: 'BACK', part: 1 });
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => ((window as any).__deaf = false));
+  await expect.poll(() => page.evaluate(() => (window as any).__closing), { timeout: 30_000 }).toBe(true);
+  await toPage(host.page, { type: 'stop', take: 'BACK', part: 1 });
+  await page.waitForTimeout(4000);
+  expect((await guestState(page)).recording).toBe(null);
+  await close();
+});
+
 test('staying after "Leave site?" keeps the call, and really going is seen at once', async ({ browser }) => {
   const { host, page, close } = await invitedPhone(browser, devices['Desktop Chrome']);
   await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
   await page.waitForTimeout(1500);
   expect((await guestState(page)).connected).toBe(true);
+  await expect.poll(async () => (await guestState(page)).recording?.segment).toBe(1);
   expect(await live(page)).toEqual([['audio', true], ['video', true]]);
   page.on('dialog', (d) => void d.accept());
   await page.goto('about:blank');
