@@ -61,18 +61,21 @@ test('a broken or foreign code is a bad link, an old one has expired', () => {
   assert.deepEqual(join(code, settings, 1_790_086_400_000), { status: 410, reply: { problem: 'expired' } });
 });
 
-test('the function answers GET only, and is never cached', async () => {
+test('the function answers GET and POST only, and is never cached', async () => {
   const saved = { ...process.env };
   Object.assign(process.env, settings);
   try {
-    const ok = handler.fetch(new Request(`https://site.example/api/join?c=${code}`));
+    const ok = await handler.fetch(new Request(`https://site.example/api/join?c=${code}`));
     assert.equal(ok.headers.get('cache-control'), 'no-store');
     const body = await ok.json();
     // Made now, so the code from far in the past has expired, which still shows it was read.
     assert.deepEqual(body, { problem: 'expired' });
     assert.equal(ok.status, 410);
-    assert.equal(handler.fetch(new Request('https://site.example/api/join?c=x', { method: 'POST' })).status, 405);
-    assert.equal(handler.fetch(new Request('https://site.example/api/join')).status, 404);
+    for (const method of ['PUT', 'DELETE', 'OPTIONS']) {
+      const no = await handler.fetch(new Request('https://site.example/api/join?c=x', { method }));
+      assert.deepEqual([no.status, no.headers.get('allow')], [405, 'GET, POST']);
+    }
+    assert.equal((await handler.fetch(new Request('https://site.example/api/join'))).status, 404);
   } finally {
     process.env = saved;
   }

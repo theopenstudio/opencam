@@ -5,9 +5,9 @@
 //
 // The bytes, then base64url without padding:
 //
-//   0       1   version: 1, or 2 when the link is for one email
+//   0       1   version: 1, 2 when the link is for one email, or 3 when it is one link for everybody
 //   1       8   the room: the 16 hex digits after `oc-`
-//   9       6   the guest: what follows `guest-`, as base64url (8 letters)
+//   9       6   the guest: what follows `guest-`, as base64url (8 letters). Version 3: the link's own id
 //   15      4   when the link stops working: seconds since 1970, big-endian
 //   19      1   n: how long the host's first name is, in UTF-8 bytes, at most 40
 //   20      n   the host's first name
@@ -18,7 +18,7 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export const CODE_VERSION = 1, CODE_FOR_EMAIL = 2;
+export const CODE_VERSION = 1, CODE_FOR_EMAIL = 2, CODE_FOR_ALL = 3;
 const MAC_BYTES = 12;
 const NAME_MAX = 40;
 const HEAD = 20;
@@ -92,5 +92,54 @@ export function readCode(code: string, secret: string): InviteCode | null {
     expires: body.readUInt32BE(15),
     host,
     ...(marked ? { check: body.subarray(HEAD + n).toString('hex') } : {}),
+  };
+}
+
+// ---------------------------------------------------------------- One link for everybody (version 3)
+
+/** What the one link of a room says. It names no guest: whoever opens it gets a name of their own at the door. */
+export interface DoorCode {
+  /** The call's room, `oc-` and 16 hex digits. */
+  room: string;
+  /** Which link of the room: 8 base64url letters. New Link makes another. */
+  link: string;
+  /** Seconds since 1970. */
+  expires: number;
+  /** The host's first name. Can be empty. */
+  host: string;
+}
+
+const macOf = (body: Buffer, secret: string) => createHmac('sha256', inviteKey(secret)).update(body).digest().subarray(0, MAC_BYTES);
+
+/** OpenCam makes these. This one is for the tests, and says what the bytes are. */
+export function makeDoorCode(o: DoorCode, secret: string): string {
+  if (!ROOM.test(o.room)) throw new Error('Not a room: ' + o.room);
+  const link = Buffer.from(o.link, 'base64url');
+  if (link.length !== 6 || link.toString('base64url') !== o.link) throw new Error('Not a link: ' + o.link);
+  if (!Number.isInteger(o.expires) || o.expires < 0 || o.expires > 0xffff_ffff) throw new Error('Not a time: ' + o.expires);
+  const name = nameBytes(o.host), body = Buffer.alloc(HEAD + name.length);
+  body[0] = CODE_FOR_ALL;
+  Buffer.from(o.room.slice(3), 'hex').copy(body, 1);
+  link.copy(body, 9);
+  body.writeUInt32BE(o.expires, 15);
+  body[19] = name.length;
+  name.copy(body, HEAD);
+  return Buffer.concat([body, macOf(body, secret)]).toString('base64url');
+}
+
+/** What a version 3 code says, if it is whole and signed with this secret. Expiry is the caller's to check. */
+export function readDoorCode(code: unknown, secret: string): DoorCode | null {
+  if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{20,200}$/.test(code)) return null;
+  const bytes = Buffer.from(code, 'base64url');
+  if (bytes.toString('base64url') !== code || bytes.length < HEAD + MAC_BYTES) return null;
+  const n = bytes[19], end = HEAD + n;
+  if (bytes[0] !== CODE_FOR_ALL || n > NAME_MAX || bytes.length !== end + MAC_BYTES) return null;
+  const body = bytes.subarray(0, end);
+  if (!timingSafeEqual(macOf(body, secret), bytes.subarray(end))) return null;
+  return {
+    room: 'oc-' + body.subarray(1, 9).toString('hex'),
+    link: body.subarray(9, 15).toString('base64url'),
+    expires: body.readUInt32BE(15),
+    host: new TextDecoder('utf-8', { fatal: false }).decode(body.subarray(HEAD)),
   };
 }
