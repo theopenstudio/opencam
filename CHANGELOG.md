@@ -9,6 +9,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Guest calls: guests wait in a waiting room of their own. They see and hear nobody there, and can't tell who is in the room or who else is waiting. Their pass into the call is made when you click Let in, and works once.
 - Guest calls: whoever waits is in one short list, with a small picture and a name. Somebody who types no name is Guest 1, Guest 2. At most twelve can wait at once.
 - Guest calls: personal links that were sent before still work, with their email.
+- Guest calls: somebody who came with the room's link and drops out goes on recording for two minutes while they wait, and then stops. All of it is kept, and it goes on in a new file if you let them in while you still record.
 - If you have a guest page of your own, put it online again before you send a new link. An older page can't open it.
 
 ## 1.103 (2026-12-24)
