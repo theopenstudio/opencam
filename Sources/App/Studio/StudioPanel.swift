@@ -178,12 +178,11 @@ private struct PeopleView: View {
                         invites(1)
                         invites(2)
                     }
-                    if let now = rooms.now, rooms.form == .invite(now.id) { RoomForm(model: model, rooms: rooms, id: now.id) }
-                    ForEach(rooms.waiting) { KnockCard(rooms: rooms, knock: $0) }
+                    if let now = rooms.now, rooms.form == .calls(now.id) { CallsOffer(rooms: rooms) }
+                    WaitingList(rooms: rooms)
                     if !scene.choices.isEmpty { layouts }
                     YouCard(model: model, call: call)
                     ForEach(call.guests) { guest($0) }
-                    if let now = rooms.now { InviteRows(rooms: rooms, one: now, without: Set(call.guests.map(\.id) + rooms.waiting.map(\.id))) }
                     if scene.recordsSound { callWindow }
                     note
                 }
@@ -212,8 +211,8 @@ private struct PeopleView: View {
     private func invites(_ short: Int) -> some View {
         let shares = scene.screenSize == nil
         return HStack(spacing: 6) {
-            Button { rooms.form = rooms.form == nil ? rooms.here.map { .invite($0) } : nil } label: { ShortLabel(name: "Invite", icon: "envelope", words: short < 2) }
-                .howTo("Invite with a link", "Invite. Makes a link for one person, and opens your mail app.")
+            Button { if let id = rooms.here { model.copyLink(id) } } label: { ShortLabel(name: "Copy link", icon: "link", words: short < 2) }
+                .howTo("Invite with a link", "Copy link. Send it to anyone, and let them in when they come.")
             Button { scene.chooseScreen() } label: { ShortLabel(name: shares ? short == 0 ? "Share a call's window" : "Share a window" : short == 0 ? "Change the screen" : "Screen", icon: "macwindow.on.rectangle", words: short < 2) }
                 .howTo("Record a call", shares ? "Share a call's window, or any window or screen." : "Change the screen you share.")
         }
@@ -292,7 +291,7 @@ private struct PeopleView: View {
     private func leave(words: Bool) -> some View {
         Button { model.leaveRoom() } label: { ShortLabel(name: "Leave room", icon: "rectangle.portrait.and.arrow.right", words: words) }
             .disabled(model.leaving != nil || model.state == .finishing)
-            .howTo("Leave a room", model.state == .idle ? "Leave room. Back to the lobby. The room and its links stay." : "Leave room. Stops the recording first.")
+            .howTo("Leave a room", model.state == .idle ? "Leave room. Back to the lobby. The room and its link stay." : "Leave room. Stops the recording first.")
     }
 
     private var footer: some View {
@@ -307,7 +306,8 @@ private struct PeopleView: View {
             PillMenu(arrow: false) {
                 if let now = rooms.now {
                     Button("Mute All Guests") { call.hush() }.disabled(call.phase != .on || !call.guests.contains(where: \.mic))
-                    CopyLinks(rooms: rooms, one: now)
+                    Divider()
+                    LinkItems(model: model, rooms: rooms, one: now)
                     Divider()
                     Button("Close Room...") { model.askClose(now) }
                     Divider()

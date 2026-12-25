@@ -401,7 +401,7 @@ final class PreviewNSView: NSView {
         }
         if case .guest = card, model.call.isOn {
             let call = model.call
-            add("Invite...", enabled: call.phase == .on) { [model] in if let id = model.rooms.here { StudioPanel.show(.people, model); model.rooms.form = .invite(id) } }
+            add("Copy Link", enabled: model.rooms.here != nil) { [model] in if let id = model.rooms.here { model.copyLink(id) } }
             if case .guest = card, let id = call.shown { add("Remove \(call.name(of: id))...") { [model] in model.removeGuest(id) } }
             add("Leave Room", enabled: call.phase == .on && model.leaving == nil) { [model] in model.leaveRoom() }
             menu.addItem(.separator())
