@@ -130,6 +130,19 @@ final class RoomsTests: XCTestCase {
         XCTAssertFalse(model.canRecoverTake)
     }
 
+    /// A take that stops early in the Studio is carried on there.
+    @MainActor func testAnInterruptedStudioTakeStaysInTheStudio() {
+        let model = AppModel.shared
+        defer { model.room = .cutting; model.go(.record) }
+        model.go(.podcast)
+        model.showInterruptedTake(FileManager.default.temporaryDirectory.appendingPathComponent("Not there.mov"))
+        XCTAssertEqual(model.room, .podcast)
+        XCTAssertTrue(model.canRecoverTake)
+        XCTAssertTrue(model.inPodcast)
+        model.go(.cutting)
+        XCTAssertFalse(model.canRecoverTake)
+    }
+
     /// The sidebar has a row for a room only while there is something in it, and a room that empties is left for Record.
     @MainActor
     func testRoomsFromFolders() async throws {

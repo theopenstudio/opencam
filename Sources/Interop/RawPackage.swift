@@ -17,6 +17,19 @@ package struct RawPackage {
         var heard: [Timeline.Range]
         /// Another camera's picture or sound, lined up: its times are this much later.
         var videoShift: Double?, audioShift: Double?
+        /// Camera 2, where it shows beside the first camera.
+        var camera2: String?, camera2Shift: Double?
+        /// The other people, where they are heard or seen. New in 1.100.
+        var guests: [GuestPart]?
+    }
+
+    /// Another person during a part. Times in their files are this much later.
+    package struct GuestPart: Codable, Equatable {
+        var id: String, name: String
+        var audio: String?, audioShift: Double?
+        /// Where their voice plays, in the recording's time, like `heard`.
+        var heard: [Timeline.Range] = []
+        var video: String?, videoShift: Double?
     }
 
     package struct CutList: Codable {
@@ -301,20 +314,29 @@ package struct RawPackage {
         /// In the file.
         let heard: [(from: Int, length: Int)]
         /// Added to get times in the video and sound files.
-        let video: Int, audio: Int
+        let video: Int, audio: Int, second: Int
+        let guests: [(part: GuestPart, heard: [(from: Int, length: Int)], audio: Int, video: Int)]
     }
 
     private var clips: [Clip] {
         parts.compactMap { p in
             let at = frames(p.at), length = frames(p.at + p.end - p.start) - at, from = frames(p.start)
             guard length > 0 else { return nil }
-            let heard = p.heard.compactMap { r -> (from: Int, length: Int)? in
-                let a = max(from, frames(r.start)), b = min(from + length, r.end >= p.end - 0.001 ? from + length : frames(r.end))
-                return b > a ? (a, b - a) : nil
+            func inFrames(_ heard: [Timeline.Range]) -> [(from: Int, length: Int)] {
+                heard.compactMap { r in
+                    let a = max(from, frames(r.start)), b = min(from + length, r.end >= p.end - 0.001 ? from + length : frames(r.end))
+                    return b > a ? (a, b - a) : nil
+                }
             }
-            return Clip(part: p, at: at, length: length, from: from, heard: heard, video: frames(p.start + (p.videoShift ?? 0)) - from, audio: frames(p.start + (p.audioShift ?? 0)) - from)
+            let heard = inFrames(p.heard), guests = (p.guests ?? []).map { g in
+                (part: g, heard: inFrames(g.heard), audio: frames(p.start + (g.audioShift ?? 0)) - from, video: frames(p.start + (g.videoShift ?? 0)) - from)
+            }
+            return Clip(part: p, at: at, length: length, from: from, heard: heard, video: frames(p.start + (p.videoShift ?? 0)) - from, audio: frames(p.start + (p.audioShift ?? 0)) - from, second: frames(p.start + (p.camera2Shift ?? 0)) - from, guests: guests)
         }
     }
+
+    /// Every guest there is, in order, so each keeps a track.
+    private var people: [String] { (edit.guests ?? []).map(\.id) }
 
     private var total: Int { clips.last.map { $0.at + $0.length } ?? 0 }
 
@@ -382,12 +404,19 @@ package struct RawPackage {
                 let scale = String(format: "%.4f", k)
                 out += "              <adjust-conform type=\"fit\"/>\n              <adjust-transform scale=\"\(scale) \(scale)\"/>\n"
             }
-            func over(_ key: String, _ name: String, _ lane: Int, _ from: Int, _ length: Int, _ shift: Int = 0) {
+            func over(_ key: String, _ name: String, _ lane: Int, _ from: Int, _ length: Int, _ shift: Int = 0, _ role: String = "") {
                 guard let id = ids[key] else { return }
-                out += "              <asset-clip ref=\"\(id)\" lane=\"\(lane)\" name=\"\(Self.xml(name))\" offset=\"\(t(from + c.video))\" start=\"\(t(from + shift))\" duration=\"\(t(length))\"/>\n"
+                out += "              <asset-clip ref=\"\(id)\" lane=\"\(lane)\" name=\"\(Self.xml(name))\" offset=\"\(t(from + c.video))\" start=\"\(t(from + shift))\" duration=\"\(t(length))\"\(role)/>\n"
             }
+            if let two = c.part.camera2 { over("Video/\(two)", two, 2, c.from, c.length, c.second) }
             if let s = c.part.screen { over("Screen/\(s)", s, 1, c.from, c.length) }
             if let a = c.part.audio { for h in c.heard { over("Audio/\(a)", a, -1, h.from, h.length, c.audio) } }
+            // Each person in a lane and a role of their own, so they can be mixed apart.
+            for g in c.guests {
+                let n = people.firstIndex(of: g.part.id) ?? 0
+                if let v = g.part.video { over("Video/\(v)", v, 3 + n, c.from, c.length, g.video, " srcEnable=\"video\"") }
+                if let a = g.part.audio { for h in g.heard { over("Audio/\(a)", a, -2 - n, h.from, h.length, g.audio, " audioRole=\"dialogue.\(Self.xml(g.part.name.replacingOccurrences(of: ".", with: " ")))\"") } }
+            }
             out += marks(in: c, local: c.from + c.video) + "            </asset-clip>\n"
         }
         return out + "          </spine>\n        </sequence>\n      </project>\n    </event>\n  </library>\n</fcpxml>\n"
@@ -418,12 +447,20 @@ package struct RawPackage {
             return "          <clipitem id=\"c\(count)\"><name>\(Self.xml(name))</name><duration>\(frames(f.length))</duration>\(rate)"
                 + "<start>\(at)</start><end>\(at + length)</end><in>\(from)</in><out>\(from + length)</out>\(file(place, f, picture: picture))\(scale)\(track)</clipitem>\n"
         }
-        var camera = "", screen = "", voice = ""
+        var camera = "", screen = "", second = "", voice = ""
+        var seenGuests = [String](repeating: "", count: people.count), heardGuests = seenGuests
         for c in clips {
             camera += item("Video", videos, c.part.video, at: c.at, from: c.from + c.video, length: c.length, picture: true)
             screen += item("Screen", screens, c.part.screen, at: c.at, from: c.from, length: c.length, picture: true)
+            second += item("Video", videos, c.part.camera2, at: c.at, from: c.from + c.second, length: c.length, picture: true)
             for h in c.heard { voice += item("Audio", audios, c.part.audio, at: c.at + h.from - c.from, from: h.from + c.audio, length: h.length, picture: false) }
+            for g in c.guests {
+                guard let n = people.firstIndex(of: g.part.id) else { continue }
+                seenGuests[n] += item("Video", videos, g.part.video, at: c.at, from: c.from + g.video, length: c.length, picture: true)
+                for h in g.heard { heardGuests[n] += item("Audio", audios, g.part.audio, at: c.at + h.from - c.from, from: h.from + g.audio, length: h.length, picture: false) }
+            }
         }
+        func tracks(_ all: [String]) -> String { all.filter { !$0.isEmpty }.map { "\n        <track>\n\($0)        </track>" }.joined() }
         let frame = "<format><samplecharacteristics>\(rate)<width>\(Int(size.width))</width><height>\(Int(size.height))</height></samplecharacteristics></format>"
         return """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -436,11 +473,11 @@ package struct RawPackage {
                 <track>
         \(camera)        </track>
                 <track>
-        \(screen)        </track>
+        \(screen)        </track>\(second.isEmpty ? "" : "\n        <track>\n\(second)        </track>")\(tracks(seenGuests))
               </video>
               <audio>
                 <track>
-        \(voice)        </track>
+        \(voice)        </track>\(tracks(heardGuests))
               </audio>
             </media>
           </sequence>
@@ -463,6 +500,7 @@ package struct RawPackage {
         for c in clips where videos.contains(where: { $0.file == c.part.video }) {
             event("V", c.part.video, at: c.at, from: c.from + c.video, length: c.length)
             if let a = c.part.audio { for h in c.heard { event("A", a, at: c.at + h.from - c.from, from: h.from + c.audio, length: h.length) } }
+            for g in c.guests { if let a = g.part.audio { for h in g.heard { event("A", a, at: c.at + h.from - c.from, from: h.from + g.audio, length: h.length) } } }
         }
         return out
     }
@@ -478,7 +516,7 @@ package struct RawPackage {
         }
         list("Video", videos, "the camera")
         list("Screen", screens, "the screen")
-        list("Audio", audios, "the mic, 48 kHz")
+        list("Audio", audios, people.isEmpty ? "the mic, 48 kHz" : "the mic and each guest's voice, 48 kHz, one file each")
         lines += [
             "", "To open it with the cuts already made, import one of these:", "",
             "  Final Cut Pro or DaVinci Resolve   edit.fcpxml",
@@ -489,6 +527,8 @@ package struct RawPackage {
         ]
         if transcript != nil { lines.append("transcript.txt is what was said. Words in [brackets] were cut.") }
         if !screens.isEmpty { lines.append("The screen is on its own track, above the camera, at full size.") }
+        if parts.contains(where: { $0.camera2 != nil }) { lines.append("Where camera 2 shows beside the first camera, it's on a track of its own, above both. Arrange them as you like: the layout is in cuts.json.") }
+        if let names = edit.guests?.map(\.name), !names.isEmpty { lines.append("\(names.joined(separator: " and ")): each voice is on a track of its own, lined up with yours.") }
         if !notes.isEmpty { lines.append("notes.json and shot-list.md are what was written on the picture while editing, with times in the edited video. The notes are also markers in edit.fcpxml.") }
         if !general.isEmpty { lines.append(notes.isEmpty ? "notes.json and shot-list.md hold notes about editing the whole video. Read them first." : "They also begin with notes about editing the whole video. Read them first.") }
         if edit.hasColor {
@@ -513,12 +553,13 @@ package struct RawPackage {
             let isCut = wordCut(w)
             if let l = last {
                 if cut, !isCut { out += "]" }
-                out += l.cut != w.cut || w.start - l.end > 0.8 ? "\n\n" : " "
+                out += l.cut != w.cut || l.who != w.who || w.start - l.end > 0.8 ? "\n\n" : " "
             }
             if last == nil || out.hasSuffix("\n\n") {
                 let s = Int(t.output(of: w, pieces))
                 if cut, isCut { out.insert("]", at: out.index(out.endIndex, offsetBy: -2)); cut = false }
                 out += String(format: "%02d:%02d  ", s / 60, s % 60)
+                if t.guests?.isEmpty == false { out += (w.who.map { t.guest($0)?.name ?? Guest.unnamed } ?? "Me") + ": " }
             }
             if isCut, !cut { out += "[" }
             out += w.text

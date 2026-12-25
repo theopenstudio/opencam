@@ -931,7 +931,7 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(model.meter.peak, -12)
         model.meter.update(peak: -100, rms: -100)
         // Content rooms generally disappear when there is nothing in them.
-        for room in AppRoom.allCases where room != .record && room.content == nil {
+        for room in AppRoom.allCases where !room.films && room != .home && room.content == nil {
             model.go(room)
             XCTAssertTrue(model.cameraUnseen)
         }

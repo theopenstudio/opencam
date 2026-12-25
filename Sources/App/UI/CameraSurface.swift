@@ -126,7 +126,7 @@ struct CameraControls: View {
                     if !compact { Text(model.ownCard ? "On its own card" : model.cameraName ?? "No camera").lineLimit(1) }
                 }
                 .fixedSize().accessibilityLabel("Camera: \(model.cameraName ?? "No camera")")
-                .howTo("Camera, mic and format", model.cameraName ?? "No camera")
+                .howTo("Camera, mic and format", model.held ?? model.cameraName ?? "No camera")
                 .disabled(model.state != .idle)
                 PillMenu {
                     MicrophonePicker(model: model)
@@ -135,7 +135,7 @@ struct CameraControls: View {
                     Text(compact ? String((model.micName ?? "No mic").prefix(11)) : model.micName ?? "No mic").lineLimit(1)
                 }
                 .fixedSize().accessibilityLabel("Mic: \(model.micName ?? "No mic")")
-                .howTo("Camera, mic and format", model.micName ?? "No mic").disabled(model.state != .idle)
+                .howTo("Camera, mic and format", model.held ?? model.micName ?? "No mic").disabled(model.state != .idle)
                 CameraButton(model: model, compact: compact)
             }
             .tourStop(.pickers)

@@ -55,6 +55,29 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Generation log](features/editing/script.md) | Every script the app writes is kept in one file in the Training folder, `scripts/runs/`, with everything about the run: what went in, what was sent, the three versions and how long each took, which failed, what was picked, each rating and each Train on this. Stays on this Mac | Built |
 | [Copy a style from a reel](features/editing/script.md) | Paste a reel's link, drop its video in, or paste its words, and the script copies how it is written, never its words. Save This Style keeps it in the Style menu. Add to Style asks first and puts the old version in the Trash | Built |
 | [Screen sharing](features/recording/screen-sharing.md) | Record a screen, window or app while you talk. A row of small pictures of the layouts, one click or a number key each, also while recording: just you, screen over you, you over the screen, screen beside you, side by side, screen wider, round you in the corner, you on the edge, only the screen. Swap sides, Fill, Margins between the pictures, move and resize. Vertical split with a draggable divider, panel swap and reframing | Built |
+| [Studio](features/recording/podcast.md) | A room of its own for recording two people, with the same camera, mic and keys. A Side panel says who is here and how each is recorded, and a Bottom panel with your words and the numbers folds away in steps | Built |
+| [Studio layouts](features/recording/podcast.md) | The same row of layouts and number keys as Record, for you, your guest, a second camera and the screen. While recording, and later on the Layout row | Built |
+| [Screen menu](features/recording/podcast.md) | The same as in Record: change the shared screen, its layouts, Swap sides and Fill. In the Studio also Record its sound | Built |
+| [Rooms](features/recording/podcast.md) | The Studio opens in a lobby with your rooms. Each keeps the same links, its guests, its chat and its recordings until you close it. Five open at once, and the closed ones in a list | Built |
+| [Session log](features/recording/podcast.md) | Each room writes down who came and left, what was recorded and whether each guest's recording is all here. Session Log, in the room's menu | Built |
+| [Let a guest in](features/recording/podcast.md) | A guest gives their name and email and waits. They see and hear nothing until you click Let in. The lobby says who waits in each room | Built |
+| [Invite a guest with a link](features/recording/podcast.md) | A link for one person, which works only with their email. Email it from your own mail app, or copy it. Each of you is recorded on your own computer, and theirs comes in during the call, into the take. Also in the middle of a recording | Built |
+| [Leave a room](features/recording/podcast.md) | Ends the call and keeps the room, at any time, also while recording, on leaving the Studio and on quitting. Remove takes out one guest. Guests are told, and the rest of their recording still comes | Built |
+| [Chat](features/recording/podcast.md) | Write to every guest, or to one, while you talk. They write back from their page. It is in no recording, and is kept with the room | Built |
+| [Reactions](features/recording/podcast.md) | You and your guests send an emoji that shows for a moment. On the take each one is a picture layer, to move or delete | Built |
+| [Show](features/recording/podcast.md) | Banners, your logo, an overlay and pictures over the live picture, one click each. On no recording: after Stop each is a layer on the take, to change, move or delete | Built |
+| [Music and sounds](features/recording/podcast.md) | Play songs and effects while recording. Each is on the sounds row of the take afterwards, never mixed into a mic. Guests don't hear them live | Built |
+| [Studio settings](features/recording/podcast.md) | Size, frames a second, codec, Clear voice and full screen when recording starts, behind the gear beside the tabs. The same settings as everywhere else | Built |
+| [Hear and mute your guests](features/recording/podcast.md) | A sound meter and a volume for each guest, Mute for one or for all | Built |
+| [Your guest sees your screen](features/recording/podcast.md) | The screen you share goes to your guests, sharp, and each picks how they see it | Built |
+| [What your guest can set](features/recording/podcast.md) | Camera, mic and speaker, before joining and in the call, held while you record | Built |
+| [The Studio in full screen](features/recording/podcast.md) | Record's full screen, with the Side panel beside it. The panel can be resized or hidden | Built |
+| [Set up guest calls](CALLS.md) | A guide for your own LiveKit account, and for a guest page of your own if you want one, with a short version in How to and Settings, Calls | Built |
+| [Record a call](features/recording/podcast.md) | Records a Zoom, Meet or FaceTime window with its sound as your guest's own voice track | Built |
+| [Add a guest's video](features/recording/podcast.md) | Adds the video your guest recorded, lined up by sound, as their picture and voice | Built |
+| [Your guest's voice](features/recording/podcast.md) | Name, volume, silence, Remove Noise and Sound for your guest only | Built |
+| [Who talks when](features/recording/podcast.md) | Saved with a podcast take, for editing later | Built |
+| [Markers](features/recording/podcast.md) | D marks a moment of a podcast to come back to | Built |
 | [Words as you talk](features/recording/marks.md) | Your words show on the recording bar as you speak, on macOS 26 | Built |
 
 ## Fixing while you record

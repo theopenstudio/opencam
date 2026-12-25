@@ -15,6 +15,8 @@ package struct TakeTracks: Equatable, Sendable {
         case card
         /// The sound of a video that was brought in, written out as a file.
         case video
+        /// How somebody came through a call, kept in case their own recording doesn't arrive.
+        case call
     }
 
     package enum State: Equatable, Sendable { case ready, recording, missing, damaged }
@@ -51,7 +53,9 @@ package struct TakeTracks: Equatable, Sendable {
         /// What is written for the transcript.
         package var text: String?
 
-        package var id: String { [person ?? "", kind.rawValue, origin.rawValue, "\(number)"].joined(separator: "-") }
+        /// Tells two people with the same name apart.
+        package var who: String?
+        package var id: String { [who ?? person ?? "", kind.rawValue, origin.rawValue, "\(number)"].joined(separator: "-") }
         package var ready: [Piece] { pieces.filter { $0.state == .ready } }
         package var bytes: Int64 { text.map { Int64($0.utf8.count) } ?? ready.reduce(0) { $0 + $1.bytes } }
         package var canSave: Bool { kind == .everyone || kind == .transcript ? state == .ready : !ready.isEmpty }
@@ -64,9 +68,11 @@ package struct TakeTracks: Equatable, Sendable {
             case (.transcript, _): return "Transcript"
             case (.screen, _): plain = "Screen"
             case (.camera, .card): plain = "Camera file"
+            case (.camera, .call): plain = "Call copy"
             case (.camera, _): plain = number == 1 ? "Camera" : "Camera \(number)"
             case (.sound, .card): plain = "Camera file sound"
             case (.sound, .recorded) where number == 1: plain = "Microphone"
+            case (.sound, .call): plain = "Voice in the call"
             case (.sound, _): plain = number == 1 ? "Sound" : "Camera \(number) sound"
             }
             return person.map { "\($0), \(plain.prefix(1).lowercased() + plain.dropFirst())" } ?? plain
@@ -112,6 +118,17 @@ package struct TakeTracks: Equatable, Sendable {
                 }
             }
         }
+        for guest in t.guests ?? [] {
+            for (url, start) in recordings {
+                let file = url.lastPathComponent, pictures = guest.pictures?[file] ?? []
+                for p in pictures { await out.add(place(p.file, near: movie), at: start - p.offset, length: p.length ?? 0, of: guest) }
+                // A voice that is in the same recording as their picture is there already.
+                for p in guest.voices[file] ?? [] where !pictures.contains(where: { $0.file == p.file }) {
+                    await out.voice(place(p.file, near: movie), at: start - p.offset, length: p.length ?? 0, of: guest)
+                }
+            }
+        }
+        for copy in callCopies(near: movie, recordings) { await out.copy(copy.url, at: copy.start, id: copy.id, name: t.guest(copy.id)?.name ?? copy.name) }
         var tracks = out.tracks.map { track -> Track in
             var track = track
             track.length = track.ready.reduce(0) { $0 + $1.length }
@@ -120,7 +137,9 @@ package struct TakeTracks: Equatable, Sendable {
             return track
         }
         let order: [Kind] = [.camera, .screen, .sound]
-        tracks = order.flatMap { kind in tracks.filter { $0.kind == kind } }
+        // Yours first, then each person's together.
+        let people = tracks.map(\.who).reduce(into: [String?]()) { if !$0.contains($1) { $0.append($1) } }.sorted { a, _ in a == nil }
+        tracks = people.flatMap { who in order.flatMap { kind in tracks.filter { $0.who == who && $0.kind == kind } } }
 
         let there = Set(parts.filter { exists($0) }.map(\.lastPathComponent)).union(t.cuts.compactMap { $0.fill?.isFootage == true ? $0.fill?.file : nil })
         let pieces = t.pieces(in: length, files: there)
@@ -138,6 +157,29 @@ package struct TakeTracks: Equatable, Sendable {
             tracks.append(transcript)
         }
         return TakeTracks(movie: movie, tracks: tracks)
+    }
+
+    /// `guest.json`, as much of it as is needed here. `GuestRecord` in Call writes it.
+    private struct CallNote: Decodable {
+        struct Part: Decodable { var part: Int, start: Double, clock: Double? }
+        struct Segment: Decodable { var part: Int, segment: Int, backup: String?, backupAt: Double? }
+        var guest: String, name: String, movie: String?, parts: [Part], segments: [Segment]
+    }
+
+    /// What was kept of how each guest came through the call: `guests/<take>/<guest>/backup-p1-s0.mp4`.
+    private static func callCopies(near movie: URL, _ recordings: [(url: URL, start: Double)]) -> [(url: URL, start: Double, id: String, name: String)] {
+        let fm = FileManager.default, root = (Package.of(movie) ?? movie.deletingLastPathComponent()).appendingPathComponent("guests", isDirectory: true)
+        func inside(_ dir: URL) -> [URL] { ((try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).sorted { $0.path < $1.path } }
+        return inside(root).flatMap(inside).flatMap { dir -> [(url: URL, start: Double, id: String, name: String)] in
+            guard let data = try? Data(contentsOf: dir.appendingPathComponent("guest.json")), let note = try? JSONDecoder().decode(CallNote.self, from: data),
+                  let start = recordings.first(where: { $0.url.lastPathComponent == note.movie })?.start else { return [] }
+            return note.segments.compactMap { s in
+                // Only a file in that folder, whatever the note says.
+                guard let file = s.backup, file == (file as NSString).lastPathComponent, !file.hasPrefix(".") else { return nil }
+                let part = note.parts.first { $0.part == s.part }, at = s.backupAt.flatMap { at in part?.clock.map { at - $0 } } ?? part?.start ?? 0
+                return (dir.appendingPathComponent(file), start + at, note.guest, note.name.isEmpty ? Guest.unnamed : note.name)
+            }
+        }
     }
 
     private static func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
@@ -186,8 +228,9 @@ package struct TakeTracks: Equatable, Sendable {
     private struct Building {
         var tracks: [Track] = []
 
-        private mutating func put(_ piece: Piece, _ kind: Kind, _ number: Int, _ origin: Origin, _ device: String?) {
+        private mutating func put(_ piece: Piece, _ kind: Kind, _ number: Int, _ origin: Origin, _ device: String?, _ guest: (id: String, name: String)? = nil) {
             var track = Track(kind: kind, number: number, origin: origin)
+            (track.who, track.person) = (guest?.id, guest?.name)
             let i = tracks.firstIndex { $0.id == track.id }
             guard let i else {
                 track.device = device
@@ -201,35 +244,47 @@ package struct TakeTracks: Equatable, Sendable {
 
         /// A recording's camera, screens and sound. `length` is used if its file is gone.
         @discardableResult
-        mutating func add(_ movie: URL, at start: Double, length: Double = 0, camera number: Int = 1, _ origin: Origin = .recorded) async -> Piece {
+        mutating func add(_ movie: URL, at start: Double, length: Double = 0, camera number: Int = 1, _ origin: Origin = .recorded, of guest: Guest? = nil) async -> Piece {
+            let guest = guest.map { (id: $0.id, name: $0.name) }
             let take = Take.load(for: movie), noted = (try? TakeStore.read(movie))?.media ?? [], live = TakeTracks.isLive(movie)
             func read(_ url: URL, sound: Bool = false) async -> Piece {
                 await TakeTracks.read(url, at: start, sound: sound, live: live, noted: noted.first { $0.file == url.lastPathComponent }?.bytes)
             }
             var picture = await read(movie)
             if picture.length <= 0 { picture.length = take.map(\.duration) ?? length }
-            put(picture, .camera, number, origin, take?.camera == "Imported" ? nil : take?.camera)
+            put(picture, .camera, number, origin, take?.camera == "Imported" ? nil : take?.camera, guest)
 
             // Those that were recorded, also if one of them is gone.
             var screens = SceneFile.screenURLs(for: movie)
             for file in noted where file.role == .screen { screens.append(movie.deletingLastPathComponent().appendingPathComponent(file.file)) }
-            for (i, url) in screens.enumerated() where !screens[..<i].contains(url) { put(await read(url), .screen, number, origin, nil) }
+            for (i, url) in screens.enumerated() where !screens[..<i].contains(url) { put(await read(url), .screen, number, origin, nil, guest) }
 
             let wav = movie.deletingPathExtension().appendingPathExtension("WAV")
             let device = take?.audio.device, own = device == Take.ownSound
             let from: Origin = origin == .card ? .card : own ? .video : .recorded
             if TakeTracks.exists(wav) {
-                put(await read(wav, sound: true), .sound, number, from, own ? nil : device)
+                put(await read(wav, sound: true), .sound, number, from, own ? nil : device, guest)
             } else if picture.state == .ready, await TakeTracks.canTakeOut(movie) {
                 var piece = picture
                 (piece.inside, piece.size, piece.bytes) = (true, .zero, 0)
-                put(piece, .sound, number, origin == .card ? .card : .video, nil)
+                put(piece, .sound, number, origin == .card ? .card : .video, nil, guest)
             } else if noted.contains(where: { $0.role == .mic }) || take?.audio.file.isEmpty == false {
                 var piece = Piece(url: wav, start: start, length: picture.length)
                 piece.state = live ? .recording : .missing
-                put(piece, .sound, number, from, own ? nil : device)
+                put(piece, .sound, number, from, own ? nil : device, guest)
             }
             return picture
+        }
+
+        /// A guest's voice in a file of its own, as a call's sound is.
+        mutating func voice(_ url: URL, at start: Double, length: Double, of guest: Guest) async {
+            var piece = await TakeTracks.read(url, at: start, sound: true, live: false, noted: nil)
+            if piece.length <= 0 { piece.length = length }
+            put(piece, .sound, 1, .recorded, nil, (guest.id, guest.name))
+        }
+
+        mutating func copy(_ url: URL, at start: Double, id: String, name: String) async {
+            put(await TakeTracks.read(url, at: start, sound: false, live: false, noted: nil), .camera, 1, .call, nil, (id, name))
         }
     }
 

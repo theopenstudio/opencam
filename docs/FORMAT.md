@@ -7,6 +7,7 @@ Everything is plain files: JSON, QuickTime video and WAV sound. Other programs a
 ```
 Course.ftc/
   project.json            the project's id and name
+  room.json               only for a room in the Studio: its links, guests and chat
   media/                  recordings, never changed
     REC_20261206_171430.mov          camera
     REC_20261206_171430.WAV          mic, 48 kHz, 24-bit
@@ -16,6 +17,7 @@ Course.ftc/
     REC_20261206_171430.json         the take's document
     REC_20261206_171430.progress.json  posting status, when set
   exports/                finished videos, numbered, never replaced
+  guests/                 what guests on a call sent, by take and guest (1.100)
   cache/                  safe to delete
 ```
 
@@ -26,6 +28,35 @@ While a take is being recorded, a hidden `.recording_<take>.json` is in the reco
 ## project.json
 
 `schema` is `freethecam.project/1`. Also `id`, `name` and `created_at`.
+
+## room.json
+
+A project with this file is a room in the Studio. `schema` is `freethecam.room/1`. Times are ISO 8601.
+
+| Key | What it is |
+|---|---|
+| `id` | The call server's name for the room, `oc-` and 16 hex digits |
+| `made`, `last`, `closed` | When it was made, when you were last in it, and when you closed it |
+| `state` | `active`, `closed`, or `deleted`: off the list, with its recordings still in the project |
+| `invites` | One for each link: `guest` (who they are in the call), `email`, `name`, `sent`, `until`, `joined` (first let in) and `ended` (you ended their link). The link itself isn't saved: it is made again from this and the secret in the keychain |
+| `chat` | What was written: `at`, `from` and `to` (a guest, or missing for you and for everyone), `name`, `text` and `only` (between the two of you) |
+| `events` | The session log, oldest first. It is only ever added to. Missing in a room from before it was kept |
+
+Each of the `events` has `at` and `kind`. Where it applies it also has `who` (the guest, as in `invites`; missing for you), `name` (what they called themselves then), `take` and `why`. No link, key or secret is in it. A `kind` that isn't known here is kept as it is.
+
+| `kind` | What happened |
+|---|---|
+| `entered`, `exited`, `closed` | You went in, went out, closed the room |
+| `asked`, `let_in` | A guest waited at the door, and you let them in |
+| `turned_away` | `why` is `email` (not the one you invited), `link` (it has ended) or `you` (Deny) |
+| `joined`, `left`, `removed` | A guest came into the call, went, or was taken out by you |
+| `reconnected` | A guest was back in the same visit of yours. With no `who`, your own connection was back |
+| `weak` | Pieces of a guest's sound or picture were missing in the call |
+| `record`, `pause`, `resume`, `stop` | The take, in `take`. A stopped one that was thrown away has `why` `thrown` |
+| `screen_on`, `screen_off` | You shared your screen, or stopped |
+| `arrived`, `missing` | All of a guest's own recording of `take` was here, or the call was over and some of it wasn't. `arrived` can come after `missing`, when the rest came another day |
+
+It has your guests' email addresses in it. Take it out before you give the project to somebody else. A `room.json` that can't be read is left as it is.
 
 ## The take document
 
@@ -45,6 +76,8 @@ Any of them can be missing.
 
 **recording**: `started_at`, `duration_s`, `video`, `audio`, `camera`, `script`, `segments`, `mutes`, `line_times`, and `marks`. A mark is `{"type": "cut", "start", "end", "reason"}` or `{"type": "keeper", "at"}`. `splits`, optional, new in 1.47: points where the take was split while recording, in seconds. The editor starts its `timeline.splits` from them. `removed_marks` and `removed_splits`, optional, new in 1.47: marks and splits taken away while recording, kept so nothing is lost. A removed cut opens in the editor as a cut that is off. Files without them are fine. Older versions ignore `splits`, `removed_marks` and `removed_splits`, and may drop them when they save the take's document.
 
+A take from the Studio also has `studio`: `"podcast"`, and `markers`: moments marked while recording, in seconds, sorted. Both are optional and new in 1.100. `reactions`, also optional and new in 1.100: what was sent with React while recording, each with `at` in seconds, `emoji`, and `from`, the guest's name, missing when it was you. After Stop each one is also a `picture` layer in `timeline.layers`, and that is what is drawn. `shown`, optional and new in 1.100: the banners, logo, overlay and pictures that were over the picture while recording, as layers (see Layers), a banner as a `caption`, a sound that was played as a `sound`, and the rest as a `picture`. After Stop they are copied to `timeline.layers`, and those are what is drawn. Other takes are written as before.
+
 **edit**: `title`, `timeline` and `more`. Also `finds` (new in 1.35): what was looked for in the transcript already, so it is not asked twice. `finds.local` is a fingerprint of the transcript's words (a hash of the text, not the times) when repeats, slips and fillers were found on this Mac. `finds.ai` is the fingerprint when a model that reads found repeats and slips, and `finds.by` is which one, like Claude plan. A look made on other words is out of date and is done again. What was found is kept in `finds.cuts`, as cuts with `on` false and a `hint`, so undo never takes one away (older files keep them in `timeline.cuts`, which still works). `finds.joins` (new in 1.36) is a fingerprint of the words, the parts they are in and where recordings went on, for the last look at where added parts meet the recording. Finds made there are in `finds.cuts` like the others, with `hint.join` true, so a look at joins replaces only those. Older versions ignore `finds` and may drop it when they save, which only means the look is made again. It is not part of undo. `timeline.declined`, optional, is a list of `{start, end, why}` for finds the person said Don't cut to, where `why` is the kind as in a cut's `why` (Repeat, Filler, Pause, Clean up). Those are not found again. It is part of undo. Files without it are fine.
 - `timeline.cuts`: each has `id`, `start`, `end`, `why` and `on`. If `fill` is there, `fill.parts` of the recording named `fill.file` plays in place of the cut. When `start` equals `end`, the fill is added there. Fills added at the same point play in the order they are listed. When `fill.file` is `.`, it is part of this same take, moved or copied, and its times are this take's. When it starts with `library/`, it is the clip with that id in the footage library, and with `made/`, it is `made/<job>/<file>`: a file in that job's assets, or in the project's own when the job is `you`. `why` is then its name. Versions before 1.90 leave such a part out. `fill.whole` is the stretch it was made from.
 - `timeline.quiet` is where the voice is silenced. `splits` and `stars` are points.
@@ -63,6 +96,9 @@ Any of them can be missing.
 - `timeline.pictures`: another camera's picture in place of the recorded one. For each recording's file name, a list of `file` (a video in `media/`), `offset` (seconds: the same moment in that video is the recording's time plus this) `sound` (its sound plays too), and since 1.8 `length` (seconds) and `from` (the file's name before it was copied). Since 1.10, `start` and `end` limit it to a part of the recording, in seconds. Versions 1.7 to 1.9 ignore them and show the wrong moment. The last one that covers a moment is used. Versions before 1.7 ignore this.
 - `timeline.angles`: a second camera's files, in the same form as `pictures`, for each recording's file name. They play only where `angleRanges` says, and never bring their own sound: the voice stays the take's own mic. New in 1.27. Older versions ignore it and show camera 1.
 - A camera 2 recorded live is `<take>_cam2.mov` beside the take, with a take document of its own and `partOf` set to the take. It has no sound file. `offset` is worked out from the first frames of both cameras on the same clock. New in 1.28.
+- `timeline.guests`: the other people in a podcast take, in order. New in 1.100, missing when there are none. Each has an `id` (also in the layouts, as `guest:<id>`), a `name`, `voices`: the files with their voice for each recording's file name, in the same form as `pictures`, and `pictures`: the files with their picture, the same way, or missing when they are on the shared screen. Optional: `volume` (0 to 2, 1 if missing), `muted`, `quiet` (a list of `start` and `end` in the take's time where only they are silent), `clean` (Remove Noise) and `sound`. Their files count as used by the take. Older versions ignore it and play only your voice.
+- The voice of a recorded call is `<take>.guest-1.WAV` beside the take: 48 kHz, mono, as long as the take, with silence where nothing came.
+- `turns`: who talks when, for each recording's file name: a list of `who` (`me` or a guest's `id`), `start` and `end`, in that recording's own seconds. They can overlap. Worked out from how loud each voice is. Nothing is cut by it. New in 1.100.
 - `timeline.angleRanges`: for each recording's file name, a list of `start` and `end`, in that recording's own seconds, where camera 2 plays. Everywhere else camera 1 plays: the recording, or the file in `pictures`. A part that was moved or copied follows the recording it was made from. Camera 2's files count as used, for deleting and finding unused parts. New in 1.27.
 - `timeline.grade` and `timeline.grade2`: the color of camera 1 and of camera 2, a **grade**. Missing: as recorded. A grade has `look` (a palette: `natural`, `golden`, `tealOrange`, `moody`, `film`, `pastel`, `earth` or `noir`, or missing), `intensity` (0 to 1, of the look and the LUT, 1 if missing), `lut` (a file name in the LUTs folder, below) and the sliders `exposure`, `contrast`, `highlights`, `shadows`, `warmth`, `tint` and `saturation`, each from -1 to 1 and 0 if missing. The order is LUT, then look, then sliders. A grade with no look and no LUT and every slider at 0, or with an intensity of 0 and no sliders, changes nothing. Color is only in what plays and in exports: the recording is never changed. New in 1.29. Older versions ignore it and show the picture as recorded, and drop it when they save. A look or a key this version doesn't know is left out.
 - `timeline.gradeParts`: for each recording's file name, a list of `range` (`start` and `end`, in that recording's own seconds) and `grade`: a part's own color, which wins over `grade` and `grade2` there, whichever camera plays. A part that was moved or copied follows the recording it was made from, like `angleRanges`. A `grade` that changes nothing there means as recorded. New in 1.29.
@@ -77,7 +113,7 @@ Any of them can be missing.
 
 **scene**: `frame` is `native`, `wide` or `tall`. Each of `changes` has `at` and a `scene`: a `mode` (`camera`, `overlay` or `background`) and a `box`, the center and width of what floats, as fractions of the frame from the top left. If `crop` is there (`[[x, y], [width, height]]`), only that part of the screen's video is shown, as fractions from its top left. `source` says which screen file it is: 0, or missing, is `.screen.mov`, 1 is `.2.screen.mov`, and so on. With `fill` true, a screen behind the camera covers the frame and its edges are cut off. Since 1.99.3, an optional `stack` is the vertical split layout. Its `height` is the screen share of the frame height (0.12 to 0.88, missing means fit the screen’s aspect ratio within that range), and `screenPan` and `cameraPan` are points from -1 to 1 on each axis, left/top to right/bottom. Mode `overlay` puts the screen above the camera, and `background` puts it below. Each image fills its panel. Old takes without `stack` use the floating layout. Older versions ignore this key.
 
-A `scene` can have an `arrangement` (new in 1.99.19): `solo`, `side`, `stack`, `speaker`, `stage`, `beside` (the screen big, people in a column next to it), `wider` (side by side, the screen on two thirds), `round` (the screen whole, people in circles in a corner) or `edge` (people upright over the side of the screen). It is never there together with `stack`. Then `cards` lists what shares the picture, the first one being the big one in `speaker`. Each has a `source`: `me` (camera 1), `camera2`, `screen:0`, or `guest:<id>`. Record writes only `me` and `screen:0`. `hidden` is true for one that isn't shown. `face` is where the face is in that camera's picture as filmed, as fractions from the top left, so it is kept when the picture is cut to fit. `screenSide` says which end the shared screen is at: `first` is left or on top, `last` is right or at the bottom, and in `round` it is the end you are not at. Missing: the layout's own way, `last` in `side`, `stack` and `stage`, `first` in the others. `gaps` true (new after 1.99.29) means even space around and between the cards of `side`, `stack` and `wider`, with round corners: a fortieth of the frame's shorter side, for both. Missing or false: edge to edge, as before. Older versions ignore it and show them edge to edge. `mode` is still there, as what older versions show instead. An `arrangement` or a card this version doesn't know is left out, and `mode` applies. Without an `arrangement`, the file is written exactly as before.
+A `scene` can have an `arrangement` (new in 1.99.19): `solo`, `side`, `stack`, `speaker`, `stage`, `beside` (the screen big, people in a column next to it), `wider` (side by side, the screen on two thirds), `round` (the screen whole, people in circles in a corner) or `edge` (people upright over the side of the screen). It is never there together with `stack`. Then `cards` lists what shares the picture, the first one being the big one in `speaker`. Each has a `source`: `me` (camera 1), `camera2`, `screen:0`, or `guest:<id>`. Record writes only `me` and `screen:0`. The Studio also writes `camera2` and guests with a picture of their own (1.100). `hidden` is true for one that isn't shown. `face` is where the face is in that camera's picture as filmed, as fractions from the top left, so it is kept when the picture is cut to fit. `screenSide` says which end the shared screen is at: `first` is left or on top, `last` is right or at the bottom, and in `round` it is the end you are not at. Missing: the layout's own way, `last` in `side`, `stack` and `stage`, `first` in the others. `gaps` true (new after 1.99.29) means even space around and between the cards of `side`, `stack` and `wider`, with round corners: a fortieth of the frame's shorter side, for both. Missing or false: edge to edge, as before. Older versions ignore it and show them edge to edge. `mode` is still there, as what older versions show instead. An `arrangement` or a card this version doesn't know is left out, and `mode` applies. Without an `arrangement`, the file is written exactly as before.
 
 A card can have what was changed by hand after recording (new in 1.99.23): `box`, the center and width of its place as fractions of the frame from the top left, whose shape is always the layout's own; `crop`, with `x` and `y`, the middle of what shows as fractions of the picture as filmed, and `zoom`, 1 to 8 times just filling the place; and `level`, where higher is in front. Missing: the layout's own place, crop and order. A scene without an `arrangement` can then have `cards` too, only for these: `mode`, `box` and `stack` still say where each thing starts from. An entry in `changes` with `starts` true begins a part of its own on the Screen row, even if it looks like the one before it. None of these are written unless used. Older versions ignore them, show the layout's own places, and drop them when they save.
 
@@ -212,6 +248,25 @@ In `~/Library/Application Support/Free the Cam/`: Transcripts is `Models/bark-3.
 - `reference.jpg`: the frame it was made from, for the fit check and for making it again.
 
 Renaming changes only `name` in `room.json`. A name is shown, never used as a path. Two rooms may not share a name: the same name again gets a number (`Office 2`). A room folder is never written over, and deleting a room moves its folder to the Trash. Rooms whose `from` names it stay, and keep working for the takes that use them. New in 1.38.
+
+## Guests on a call
+
+A guest who comes by a link is recorded on their own computer, and the recording comes to OpenCam in pieces of about two seconds while they talk. It is kept in the take's project, `guests/<take>/<guest>/`, where `<guest>` is their name in the call (`guest-` and letters):
+
+```
+full/<part>/<segment>/<seq>.part   a piece of their own recording, written once and never again
+full/<part>/<segment>/<seq>.end    the last piece came: the segment is whole up to here
+backup/...                         the call quality copy OpenCam's page makes of them, the same way
+full-p<part>-s<segment>.mp4        a whole segment, its pieces joined in order
+backup-p<part>-s<segment>.mp4      the same, of the call quality copy
+guest.json                         who they are and where each segment goes
+```
+
+A part is one stretch of the take, from Record or Resume to Pause or Stop. A segment is one run of their recorder in a part: one, or more if their page reloaded. Pieces are MP4 fragments: joined in order, they are one MP4 file.
+
+`guest.json`: `guest`, `name` (what they typed), `room` (the call), `take`, `movie` (the take's movie file), `parts` (each part's `start` and `end` in the take's time and its `clock`: the Mac's clock minus the take's time while it recorded, in seconds), and `segments` (each one's `part`, `segment`, `at`: when it started on the Mac's clock, give or take `error`, both in seconds, its `mime`, `width` and `height`, and once it is whole, `file` and `length`, `added`: the movie made of it in the take, and `backup`).
+
+A whole segment is copied into `media/` as a take of its own that is part of the guest's take, as Add Guest does, and named in the take's `timeline.guests` with `offset`, `start` and `end` from `guest.json`: the take's time plus `offset` is the same moment in their movie. The pieces stay.
 
 ## Versions
 

@@ -31,6 +31,8 @@ package struct EditMedia {
     private let assets: [AVAsset]
     /// The takes recorded over parts of this one, by movie file name.
     package var fills: [String: EditMedia] = [:]
+    /// The files with guests' voices and pictures, by file name. Apart from `fills`, so nothing that changes your voice touches theirs.
+    package var guests: [String: EditMedia] = [:]
     /// The main recording's transcript, so captions come when their words are said. Empty: they come by the length of the words.
     package var said: [Word] = []
     /// The room made ready for this take. Drawn only while the timeline names it.
@@ -163,6 +165,17 @@ package struct EditMedia {
         return CGSize(width: abs(turned.width), height: abs(turned.height))
     }
 
+    /// How big the pictures of camera 2 and the guests are from `start` to `end` of the recording `file`, shown or not. A mask can be on one that is hidden now.
+    package func cardSizes(_ t: Timeline, file: String, from start: Double, to end: Double) -> [CardSource: CGSize] {
+        func one(_ all: [Timeline.Picture]?, _ media: [String: EditMedia], _ t: Timeline) -> CGSize? {
+            (all ?? []).first { ($0.end ?? .infinity) > start && ($0.start ?? 0) < end }.flatMap { media[$0.file] }.map { $0.uprightSize(t) }
+        }
+        var out: [CardSource: CGSize] = [:]
+        out[.camera2] = one(t.angles?[file], fills, t)
+        for g in t.guests ?? [] { out[.guest(g.id)] = one(g.pictures?[file], guests, Timeline()) }
+        return out
+    }
+
     /// Its layouts, as recorded or as changed since.
     package func layouts(_ t: Timeline) -> SceneFile {
         var file = scenes ?? SceneFile()
@@ -195,19 +208,60 @@ package struct EditMedia {
         package let sound: Bool
     }
 
-    /// Whose picture shows during `r` of `from`, which is this or one of its parts.
+    /// Whose picture shows during `r` of `from`, which is this or one of its parts. Where camera 2 has a card of its own, this is the first camera.
     package func shots(_ t: Timeline, of from: EditMedia, in r: Timeline.Range) -> [Shot] {
-        let all = t.playing(from.movie.lastPathComponent).reversed().compactMap { p -> Shot? in
-            guard let m = fills[p.file], m.hasPicture else { return nil }
-            let a = max(r.start, p.start ?? 0, m.videoRange.start.seconds - p.offset), b = min(r.end, p.end ?? .infinity, m.videoRange.end.seconds - p.offset)
+        let file = from.movie.lastPathComponent
+        func main(_ pictures: [Timeline.Picture], _ r: Timeline.Range) -> [Shot] { shots(pictures, in: r, else: Shot(range: r, media: from, shift: 0, sound: false)) }
+        guard t.angleRanges?[file]?.isEmpty == false else { return main(t.playing(file), r) }
+        var out: [Shot] = [], at = r.start
+        for both in from.layouts(t).ranges(with: .camera2, in: r) {
+            if both.start > at { out += main(t.playing(file), .init(start: at, end: both.start)) }
+            out += main(t.pictures?[file] ?? [], both)
+            at = both.end
+        }
+        return r.end > at ? out + main(t.playing(file), .init(start: at, end: r.end)) : out
+    }
+
+    /// Camera 2's picture where its card shows, during `r` of `from`.
+    package func secondShots(_ t: Timeline, of from: EditMedia, in r: Timeline.Range) -> [Shot] {
+        guard let two = t.angles?[from.movie.lastPathComponent], !two.isEmpty else { return [] }
+        return from.layouts(t).ranges(with: .camera2, in: r).flatMap { shots(two, in: $0, else: nil) }
+    }
+
+    /// A guest's own picture where their card shows, during `r` of `from`.
+    package func guestShots(_ g: Guest, _ t: Timeline, of from: EditMedia, in r: Timeline.Range) -> [Shot] {
+        guard let all = g.pictures?[from.movie.lastPathComponent], !all.isEmpty else { return [] }
+        return from.layouts(t).ranges(with: .guest(g.id), in: r).flatMap { shots(all, in: $0, else: nil, from: guests) }
+    }
+
+    /// The files a guest's voice comes from during `r` of `from`.
+    package func guestVoice(_ g: Guest, of from: EditMedia, in r: Timeline.Range) -> [Shot] {
+        shots(g.voices[from.movie.lastPathComponent] ?? [], in: r, else: nil, from: guests, voice: true)
+    }
+
+    /// Where a guest is heard, as times in the cut video.
+    package func audible(_ g: Guest, _ t: Timeline, _ pieces: [Timeline.Piece]) -> [Timeline.Range] {
+        guard g.muted != true else { return [] }
+        var t = t
+        t.quiet = g.quiet ?? []
+        return t.audible(pieces, in: length)
+    }
+
+    /// The last of `pictures` that covers each moment of `r`, and `other` where none does.
+    private func shots(_ pictures: [Timeline.Picture], in r: Timeline.Range, else other: Shot?, from files: [String: EditMedia]? = nil, voice: Bool = false) -> [Shot] {
+        let files = files ?? fills
+        let all = pictures.reversed().compactMap { p -> Shot? in
+            guard let m = files[p.file], voice ? m.hasVoice : m.hasPicture else { return nil }
+            let has = voice ? m.voiceRange : m.videoRange
+            let a = max(r.start, p.start ?? 0, has.start.seconds - p.offset), b = min(r.end, p.end ?? .infinity, has.end.seconds - p.offset)
             return b - a > 0.001 ? Shot(range: .init(start: a, end: b), media: m, shift: p.offset, sound: p.sound && m.hasVoice) : nil
         }
-        guard !all.isEmpty else { return [Shot(range: r, media: from, shift: 0, sound: false)] }
+        guard !all.isEmpty else { return other.map { [$0] } ?? [] }
         let points = ([r.start, r.end] + all.flatMap { [$0.range.start, $0.range.end] }).sorted()
         var out: [Shot] = []
         for (a, b) in zip(points, points.dropFirst()) where b > a {
-            let one = all.first { $0.range.start <= a && $0.range.end >= b } ?? Shot(range: r, media: from, shift: 0, sound: false)
-            if let last = out.last, last.media.movie == one.media.movie, last.shift == one.shift, last.sound == one.sound {
+            guard let one = all.first(where: { $0.range.start <= a && $0.range.end >= b }) ?? other else { continue }
+            if let last = out.last, last.range.end == a, last.media.movie == one.media.movie, last.shift == one.shift, last.sound == one.sound {
                 out[out.count - 1] = Shot(range: .init(start: last.range.start, end: b), media: one.media, shift: one.shift, sound: one.sound)
             } else {
                 out.append(Shot(range: .init(start: a, end: b), media: one.media, shift: one.shift, sound: one.sound))
@@ -235,6 +289,13 @@ package struct EditMedia {
         let everything = [self] + Array(fills.values) + more.compactMap(\.media)
         let hasScreen = everything.contains(where: \.hasScreen)
         let screenOut = videoOut != nil && hasScreen ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
+        /// Camera 2 and each guest with a picture, on a track of their own where their card shows.
+        struct Own { let source: CardSource, track: AVMutableCompositionTrack; var turns: [(at: Double, transform: CGAffineTransform)] = [], colors: [(at: Double, grade: Grade?)] = [] }
+        var owns: [Own] = []
+        let people = t.guests ?? []
+        /// Each guest's voice, on a track of its own.
+        var voices: [String: AVMutableCompositionTrack] = [:]
+        func turned(_ m: EditMedia) -> CGAffineTransform { t.flipped == true && !m.isFootage ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform }
         var scenes: [SceneFile.Change] = []
         let following = t.hidden.filter { $0.follows != nil }
         var before = Dictionary(following.map { ($0.id, MasksBefore(take: layouts(t, before: $0))) }) { $1 }
@@ -272,7 +333,7 @@ package struct EditMedia {
                         // Camera 2: graded with its own color, and drawn without a room.
                         let two = from.map { t.angles?[$0.movie.lastPathComponent]?.contains { $0.file == m.movie.lastPathComponent } == true } ?? false
                         if two || m.isFootage { second.append((begin, begin + shot.range.length)) }
-                        turns.append((begin, t.flipped == true && !m.isFootage ? m.transform.concatenating(CGAffineTransform(scaleX: -1, y: 1)) : m.transform))
+                        turns.append((begin, turned(m)))
                         if t.flipped == true || m.size != base.size || m.transform != base.transform { mixed = true }
                         // Only the recording's own frames: they are in its file's time. Another camera's file is not stretched.
                         if let from, m.movie == from.movie, let fixes = t.shapes?[from.movie.lastPathComponent], !fixes.isEmpty {
@@ -282,6 +343,36 @@ package struct EditMedia {
                     }
                 }
                 let plan = from?.layouts(t) ?? SceneFile()
+                if wantsVoice, let from {
+                    for g in people where g.muted != true {
+                        for shot in guestVoice(g, of: from, in: r) {
+                            guard let track = shot.media.voice else { continue }
+                            let moved = Self.time(shot.shift)
+                            let part = CMTimeRange(start: Self.time(shot.range.start) + moved, end: Self.time(shot.range.end) + moved).intersection(shot.media.voiceRange)
+                            guard part.isValid, !part.isEmpty else { continue }
+                            if voices[g.id] == nil { voices[g.id] = out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) }
+                            try voices[g.id]?.insertTimeRange(part, of: track, at: at + (part.start - moved - range.start))
+                        }
+                    }
+                }
+                if videoOut != nil, let from {
+                    let all: [(CardSource, [Shot])] = [(.camera2, secondShots(t, of: from, in: r))] + people.map { (.guest($0.id), guestShots($0, t, of: from, in: r)) }
+                    for (source, shot) in all.flatMap({ s, shots in shots.map { (s, $0) } }) {
+                        guard let track = shot.media.video else { continue }
+                        if !owns.contains(where: { $0.source == source }), let new = out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) {
+                            owns.append(Own(source: source, track: new))
+                        }
+                        guard let i = owns.firstIndex(where: { $0.source == source }) else { continue }
+                        let moved = Self.time(shot.shift), start = Self.time(shot.range.start)
+                        let part = CMTimeRange(start: start + moved, end: Self.time(shot.range.end) + moved).intersection(shot.media.videoRange)
+                        guard part.isValid, !part.isEmpty else { continue }
+                        try owns[i].track.insertTimeRange(part, of: track, at: at + (part.start - moved - range.start))
+                        let begin = total + shot.range.start - r.start
+                        // A guest is never turned around or graded: that is about your own cameras.
+                        owns[i].turns.append((begin, source == .camera2 ? turned(shot.media) : shot.media.transform))
+                        if source == .camera2 { owns[i].colors += Self.colorRuns(t, file: from.movie.lastPathComponent, camera2: true, in: shot.range, at: begin) }
+                    }
+                }
                 if let screenOut, let from {
                     for run in plan.sources(in: r) where from.screens.indices.contains(run.source) {
                         guard let screen = from.screens[run.source] else { continue }
@@ -296,6 +387,7 @@ package struct EditMedia {
                 scenes += changes(plan)
                 for b in following {
                     let was = from.flatMap { b.follows?.layouts[$0.movie.lastPathComponent] }
+                    if let from { before[b.id]?.sizes.append((total, cardSizes(t, file: from.movie.lastPathComponent, from: r.start, to: r.end))) }
                     before[b.id]?.edited += changes(was.map { SceneFile(changes: $0) } ?? plan)
                 }
                 total += r.length
@@ -306,6 +398,7 @@ package struct EditMedia {
         let room = room(t)
         stretched = stretched.filter { r in r.fixes.contains { $0.ratio != nil } }
         let zoomed = scenes.contains { $0.scene.isZoomed }, arranged = scenes.contains { $0.scene.arrangement != nil || $0.scene.isPlaced }
+        let cards = owns.map { CardTrack(source: $0.source, track: $0.track.trackID, turns: $0.turns, cubes: $0.colors.map { ($0.at, $0.grade.flatMap { GradeTools.cube($0) }) }) }
         let whole = videoSize(t, size), resized = whole != frameSize(t)
         let laid = videoOut == nil ? LaidLayers() : try layLayers(t, pieces: pieces, in: out, size: whole)
         if let videoOut, !laid.draws.isEmpty || hasScreen || zoomed || arranged || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil || resized {
@@ -316,7 +409,8 @@ package struct EditMedia {
             let end = max(out.duration, Self.time(total))
             func instruction(_ range: CMTimeRange, passthrough: Bool = false, layers: [LayerDraw] = []) -> SceneInstruction {
                 SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, turns: turns, scenes: scenes, blurs: t.hidden, before: before, pieces: pieces,
-                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers, flipped: t.flipped == true, chosen: size != .camera)
+                                 colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers,
+                                 cards: cards, flipped: t.flipped == true, chosen: size != .camera)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
             let plain = !hasScreen && !zoomed && !arranged && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity && !resized
@@ -351,17 +445,21 @@ package struct EditMedia {
             video = v
         }
         var inputs = laid.sounds
-        if let voiceOut {
-            let volume = Float(t.volume)
+        func input(_ track: AVAssetTrack, _ volume: Float, _ heard: [Timeline.Range]) -> AVMutableAudioMixInputParameters {
             let fade = Self.time(0.008)
-            let input = AVMutableAudioMixInputParameters(track: voiceOut)
-            let heard = t.audible(pieces, in: length).filter { $0.length > 0.03 }
+            let input = AVMutableAudioMixInputParameters(track: track)
+            let heard = heard.filter { $0.length > 0.03 }
             if heard.first.map({ $0.start > 0 }) ?? true { input.setVolume(0, at: .zero) }
             for r in heard {  // short fades, so a cut does not click
                 let start = Self.time(r.start), end = Self.time(r.end)
                 input.setVolumeRamp(fromStartVolume: 0, toEndVolume: volume, timeRange: CMTimeRange(start: start, duration: fade))
                 input.setVolumeRamp(fromStartVolume: volume, toEndVolume: 0, timeRange: CMTimeRange(start: end - fade, duration: fade))
             }
+            return input
+        }
+        inputs += people.compactMap { g in voices[g.id].map { input($0, Float(g.gain), audible(g, t, pieces)) } }
+        if let voiceOut {
+            let input = input(voiceOut, Float(t.volume), t.audible(pieces, in: length))
             // Before the volume, so the fades at the cuts still apply to what the tap plays.
             if let live { input.audioTapProcessor = live.makeTap() }
             inputs.insert(input, at: 0)

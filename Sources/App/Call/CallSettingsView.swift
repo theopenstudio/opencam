@@ -1,0 +1,80 @@
+import AppKit
+import Call
+import SwiftUI
+
+/// Settings, Calls: where a call with guests happens, for Invite with a link in the Studio.
+struct CallSettingsView: View {
+    let model: AppModel
+    @AppStorage("call.name") private var name = ""
+    @AppStorage("call.server") private var server = ""
+    @AppStorage("call.key") private var key = ""
+    @AppStorage("call.site") private var site = ""
+    @State private var secret = ""
+    @State private var saved = false
+    @State private var problem = ""
+
+    /// Shown to guests on their page: "Ariel invites you". What was typed in Settings, or the first name of this Mac's user.
+    static var hostName: String {
+        let typed = UserDefaults.standard.string(forKey: "call.name")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return typed.isEmpty ? NSFullUserName().split(separator: " ").first.map(String.init) ?? "" : typed
+    }
+
+    var body: some View {
+        Form {
+            Text("Guests join your podcast from a link, in their browser. Each of you is recorded on your own computer, so your picture and voice and theirs stay apart. Theirs comes to this Mac while you talk.")
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            TextField("Your name", text: $name, prompt: Text(NSFullUserName().split(separator: " ").first.map(String.init) ?? ""))
+                .help("What your guest sees on their page.")
+                .padding(.top, 12)
+            TextField("LiveKit address", text: $server, prompt: Text("wss://your-project.livekit.cloud"))
+                .help("Your LiveKit Cloud project's address. The call goes through it.")
+                .padding(.top, 12)
+            TextField("API key", text: $key).help("From your LiveKit project, under Settings, Keys.")
+            LabeledContent("API secret") {
+                HStack {
+                    if saved {
+                        SwiftUI.Label("Saved in your keychain", systemImage: "checkmark.circle.fill").foregroundStyle(Kit.green)
+                        Button("Remove") { CallSecret.save(""); saved = false }.help("Takes the secret out of your keychain.")
+                    } else {
+                        SecureField("", text: $secret).labelsHidden().frame(width: 220).onSubmit(store).help("From your LiveKit project, beside the key.").accessibilityLabel("API secret")
+                        Button("Save", action: store).disabled(secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).help("Keeps the secret in your keychain.")
+                    }
+                }
+            }
+            if !problem.isEmpty { Text(problem).font(.callout).foregroundStyle(Kit.amber) }
+            TextField("Guest page", text: $site, prompt: Text("OpenCam's own page"))
+                .help("Leave it empty to use OpenCam's page. Or the address of your own, for shorter links.")
+                .padding(.top, 12)
+            if let wrong = filled ? CallSettingsView.place(server, key, site).problem : nil {
+                Text(wrong + ".").font(.callout).foregroundStyle(Kit.amber)
+            }
+            Text("The secret signs every way into your calls, so it stays in your keychain and is never in a link. If you put a guest page of your own online, it needs the same address, key and secret.")
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            LabeledContent("How to") {
+                HStack {
+                    Button("Set up guest calls...") { model.openHowTo("Set up guest calls") }.help("What you need and where to get it, in the How to card.")
+                    Button("Invite a guest with a link...") { model.openHowTo("Invite with a link") }.help("Opens the How to card in the main window.")
+                }
+            }
+            .padding(.top, 12)
+        }
+        .padding(24)
+        .frame(width: 640)
+        .onAppear { saved = CallSecret.there }
+    }
+
+    private var filled: Bool { !server.isEmpty || !key.isEmpty || !site.isEmpty }
+
+    private static func place(_ server: String, _ key: String, _ site: String) -> CallPlace {
+        CallPlace(server: server.trimmingCharacters(in: .whitespacesAndNewlines), key: key.trimmingCharacters(in: .whitespacesAndNewlines),
+                  site: site.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private func store() {
+        let clean = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        saved = CallSecret.save(clean)
+        problem = saved ? "" : "The secret couldn't be saved in your keychain."
+        if saved { secret = "" }
+    }
+}

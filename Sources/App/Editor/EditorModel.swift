@@ -157,6 +157,14 @@ final class EditorModel: ObservableObject {
     var soundWarmStop: VoiceSound.Stop?
     /// Removing voices made with sounds the take no longer has. Tests wait for it.
     private(set) var pruning: Task<Void, Never>?
+    /// The guests' files that were asked for, and the ones that play, with the voice each has.
+    var guestsAsked: [String: VoiceChoice] = [:], guestsMade: [String: VoiceChoice] = [:]
+    var guestTicket = 0
+    var guestWork: Task<Void, Never>?
+    var guestStop: VoiceSound.Stop?
+    /// The guest whose name is being typed.
+    @Published var renaming: Guest?
+    private(set) var turns: [String: [Turn]]?
     @Published var problem: String?
     @Published var selection: Selection? { didSet { selected() } }
     /// Dragging inside the selected card changes what shows in it, not where it is.
@@ -216,6 +224,8 @@ final class EditorModel: ObservableObject {
     private var onPicture = false
     private var canSave = true
     private var more: [Edit.More] = []
+    /// What was recorded on after it.
+    var parts: [Edit.More] { more }
     private var firstSeek: Double?
     private(set) var pieces: [Timeline.Piece] = []
     private var pauseKey: PauseKey?
@@ -256,6 +266,7 @@ final class EditorModel: ObservableObject {
             more = edit.more ?? []
             history = edit.history ?? History()
             finds = edit.finds
+            turns = edit.turns
         } catch {
             timeline = Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
             canSave = false
@@ -299,6 +310,8 @@ final class EditorModel: ObservableObject {
         rooming.cancel()
         voiceWork?.cancel()
         voiceStop?.stop()
+        guestWork?.cancel()
+        guestStop?.stop()
         clearStop.stop()
         stopStretches()
         soundWarmStop?.stop()
@@ -346,8 +359,8 @@ final class EditorModel: ObservableObject {
         return value
     }
 
-    /// A stretch of the take where the screen shows.
-    struct ScreenPart: Equatable {
+    /// A stretch of the take that shows more than camera 1.
+    struct LayoutPart: Equatable {
         let file: String
         /// Where that file starts in the take, and how long it is.
         let offset: Double, length: Double
@@ -355,63 +368,70 @@ final class EditorModel: ObservableObject {
         var range: Timeline.Range { .init(start: shown.range.start + offset, end: shown.range.end + offset) }
     }
 
-    /// The files in this take that have a screen, and where they start.
-    private var screens: [(media: EditMedia, offset: Double, length: Double)] {
+    /// For two people: recorded in the Studio, or with a guest added. Only then the Layout row takes the place of the Screen row.
+    var podcast: Bool { take.podcast }
+
+    /// The files in this take with something to lay out, and where they start.
+    private var laid: [(media: EditMedia, offset: Double, length: Double)] {
         var at = 0.0, out: [(media: EditMedia, offset: Double, length: Double)] = []
         for part in media?.files(in: .init(start: 0, end: length)) ?? [] {
-            if let m = part.media, m.hasScreen { out.append((m, at, part.range.length)) }
+            if let m = part.media, cards(m).count > 1 { out.append((m, at, part.range.length)) }
             at += part.range.length
         }
         return out
     }
 
-    var hasScreen: Bool { !screens.isEmpty }
-    var filesWithScreen: [String] { screens.map { $0.media.movie.lastPathComponent } }
+    /// The files with something to lay out.
+    var laidFiles: [String] { laid.map { $0.media.movie.lastPathComponent } }
 
-    var screenParts: [ScreenPart] {
-        screens.flatMap { s in s.media.layouts(timeline).shown(in: s.length).map { .init(file: s.media.movie.lastPathComponent, offset: s.offset, length: s.length, shown: $0) } }
+    func cards(_ m: EditMedia, _ t: Timeline? = nil) -> [CardSource] {
+        let t = t ?? timeline, file = m.movie.lastPathComponent
+        let people: [CardSource] = podcast ? (t.guests ?? []).filter { $0.pictures?[file]?.isEmpty == false }.map { .guest($0.id) } : []
+        return [.me] + people + (podcast && t.angles?[file]?.isEmpty == false ? [.camera2] : []) + (m.hasScreen ? [.screen(0)] : [])
     }
 
-    func dragScreen(_ part: ScreenPart, start: Bool, to t: Double) {
+    private func laid(at t: Double) -> (media: EditMedia, offset: Double, length: Double)? { laid.first { t >= $0.offset && t < $0.offset + $0.length } }
+
+    var hasScreen: Bool { laid.contains { $0.media.hasScreen } }
+    /// There is a screen or a second camera, so there is a Layout row.
+    var hasLayouts: Bool { !laid.isEmpty }
+
+    var layoutParts: [LayoutPart] {
+        laid.flatMap { s in s.media.layouts(timeline).shown(in: s.length).map { .init(file: s.media.movie.lastPathComponent, offset: s.offset, length: s.length, shown: $0) } }
+    }
+
+    func layoutPart(at t: Double) -> LayoutPart? { layoutParts.first { $0.range.contains(t) } }
+
+    /// What there is to lay out at `t`.
+    func cards(at t: Double) -> [CardSource] { laid(at: t).map { cards($0.media) } ?? [] }
+
+    func dragLayout(_ part: LayoutPart, start: Bool, to t: Double) {
         drag { new in self.relayout(&new, part.file) { $0.move(part.shown, start: start, to: t - part.offset, in: part.length) } }
     }
 
-    func setScreen(_ part: ScreenPart, _ mode: SceneLayout.Mode) {
-        change(mode == .camera ? "Hide Screen" : "Screen Layout") { relayout(&$0, part.file) { $0.set(mode, in: part.shown) } }
-    }
-
-    func canShowScreen(at t: Double) -> Bool { screens.contains { t >= $0.offset && t < $0.offset + $0.length } && !screenParts.contains { $0.range.contains(t) } }
-
-    /// Until the next place it shows, or for 5 seconds.
-    func showScreen(at t: Double, _ mode: SceneLayout.Mode) {
-        guard let s = screens.first(where: { t >= $0.offset && t < $0.offset + $0.length }) else { return }
-        let next = screenParts.map(\.range.start).filter { $0 > t }.min() ?? .infinity
-        let end = min(t + 5, s.offset + s.length, next)
-        change("Show Screen") { new in
-            relayout(&new, s.media.movie.lastPathComponent) { file in
-                // Its shape, as recorded there.
-                let was = file.scene(at: t - s.offset)
-                file.put(SceneLayout(mode: mode, box: SceneLayout.box(for: mode, file.frame), crop: was.crop, source: was.source,
-                                     stack: file.frame == .tall ? was.stack ?? .init() : nil), from: t - s.offset, to: end - s.offset)
-            }
-        }
-    }
-
     /// The ways to lay out `t`: the same list as the row of pictures while recording.
-    func layoutChoices(at t: Double) -> [LayoutChoice] { screen(at: t).map { LayoutChoices.row($0.scene, has: [.me, .screen(0)], frame) } ?? [] }
+    func layoutChoices(at t: Double) -> [LayoutChoice] { layout(at: t).map { LayoutChoices.row($0.scene, has: cards($0.media), frame) } ?? [] }
+
+    /// With someone else in the take: the ways that are about one of them, and who shows.
+    func moreLayouts(at t: Double) -> [LayoutChoice] {
+        guard let s = layout(at: t) else { return [] }
+        let has = cards(s.media), row = LayoutChoices.row(s.scene, has: has, frame).map(\.scene.look)
+        guard has.contains(where: { $0 != .me && !$0.isScreen }) else { return [] }
+        return LayoutChoices.all(s.scene, has: has, frame).flatMap { $0 }.filter { !row.contains($0.scene.look) }
+    }
 
     /// The layout of the recording at `t`.
-    func screen(at t: Double) -> (media: EditMedia, offset: Double, length: Double, scene: SceneLayout)? {
-        screens.first { t >= $0.offset && t < $0.offset + $0.length }.map { ($0.media, $0.offset, $0.length, $0.media.layouts(timeline).scene(at: t - $0.offset)) }
+    func layout(at t: Double) -> (media: EditMedia, offset: Double, length: Double, scene: SceneLayout)? {
+        laid(at: t).map { ($0.media, $0.offset, $0.length, $0.media.layouts(timeline).scene(at: t - $0.offset)) }
     }
 
-    /// The stretch at `t` becomes `scene`. Where the screen doesn't show, it shows from `t` until the next stretch, or for 5 seconds. One undo step.
+    /// The stretch at `t` becomes `scene`. Where there is only camera 1, it shows from `t` until the next stretch, or for 5 seconds. One undo step.
     /// `all`: where only you show, that whole stretch, not 5 seconds of it.
     func lay(_ scene: SceneLayout, at t: Double, faces: [CardSource: CGRect] = [:], all: Bool = false) {
-        guard let s = screen(at: t) else { return }
-        let part = screenParts.first { $0.range.contains(t) }
+        guard let s = laid(at: t) else { return }
+        let part = layoutPart(at: t)
         if part == nil, scene.isJustMe { return }
-        let next = screenParts.map(\.range.start).filter { $0 > t }.min() ?? .infinity
+        let next = layoutParts.map(\.range.start).filter { $0 > t }.min() ?? .infinity
         func placed(_ was: SceneLayout) -> SceneLayout {
             // Its own crop, file and zoom, as they were at that moment.
             var new = was
@@ -421,7 +441,7 @@ final class EditorModel: ObservableObject {
             for (source, face) in faces { new = new.knowing(face, in: source) }
             return new
         }
-        change(scene.isJustMe ? "Hide Screen" : part == nil ? "Show Screen" : "Screen Layout") { new in
+        change(podcast ? scene.isJustMe ? "Just Me" : "Layout" : scene.isJustMe ? "Hide Screen" : part == nil ? "Show Screen" : "Screen Layout") { new in
             relayout(&new, s.media.movie.lastPathComponent) { file in
                 if let part { file.change(part.shown, placed) } else if all {
                     file.change(in: file.stretch(at: t - s.offset, in: s.length).range, placed)
@@ -430,12 +450,13 @@ final class EditorModel: ObservableObject {
                 }
             }
         }
+        if hasSecondCamera { Task { await loadPictures() } }
     }
 
-    /// The same, after looking where your face is, so it isn't cut off.
+    /// The same, after looking where the faces are, so none is cut off.
     func lay(_ choice: LayoutChoice, at t: Double, all: Bool = false) {
-        guard choice.scene.arrangement != nil, let media, let s = screen(at: t) else { return lay(choice.scene, at: t, all: all) }
-        let file = s.media.movie.lastPathComponent, start = screenParts.first { $0.range.contains(t) }?.range.start ?? t, before = timeline
+        guard choice.scene.arrangement != nil, let media, let s = laid(at: t) else { return lay(choice.scene, at: t, all: all) }
+        let file = s.media.movie.lastPathComponent, start = layoutPart(at: t)?.range.start ?? t, before = timeline
         Task {
             let faces = await media.faces(before, file: file, at: max(0, start - s.offset) + 0.1)
             guard !closed, timeline == before else { return }
@@ -444,28 +465,38 @@ final class EditorModel: ObservableObject {
     }
 
     /// Whether the screen covers its place there, edges cut off. nil: it floats, or doesn't show.
-    func fills(at t: Double) -> Bool? { screen(at: t).flatMap { LayoutChoices.canFill($0.scene) ? $0.scene.fill == true : nil } }
+    func fills(at t: Double) -> Bool? { layout(at: t).flatMap { LayoutChoices.canFill($0.scene) ? $0.scene.fill == true : nil } }
     func toggleFill(at t: Double) {
-        guard let on = fills(at: t), let part = screenParts.first(where: { $0.range.contains(t) }) else { return }
+        guard let on = fills(at: t), let part = layoutPart(at: t) else { return }
         change("Fill") { relayout(&$0, part.file) { $0.change(part.shown) { var new = $0; new.fill = on ? nil : true; return new } } }
     }
 
     /// Whether there is space between the tiles there. nil: that layout has no such choice.
-    func gaps(at t: Double) -> Bool? { screen(at: t).flatMap { $0.scene.canGap ? $0.scene.gaps == true : nil } }
+    func gaps(at t: Double) -> Bool? { layout(at: t).flatMap { $0.scene.canGap ? $0.scene.gaps == true : nil } }
     func toggleGaps(at t: Double) {
-        guard let on = gaps(at: t), let part = screenParts.first(where: { $0.range.contains(t) }) else { return }
+        guard let on = gaps(at: t), let part = layoutPart(at: t) else { return }
         change("Margins") { relayout(&$0, part.file) { $0.change(part.shown) { var new = $0; new.gaps = !on; return new } } }
     }
 
     private var isTall: Bool { frameSize.height > frameSize.width }
-    func canSwap(at t: Double) -> Bool { screen(at: t)?.scene.screenPlace(tall: isTall) != nil }
+    func canSwap(at t: Double) -> Bool { layout(at: t)?.scene.screenPlace(tall: isTall) != nil }
     func swapSides(at t: Double) {
-        guard let part = screenParts.first(where: { $0.range.contains(t) }), let new = screen(at: t)?.scene.swapped(tall: isTall) else { return }
+        guard let part = layoutPart(at: t), let new = layout(at: t)?.scene.swapped(tall: isTall) else { return }
         change("Swap Sides") { relayout(&$0, part.file) { $0.change(part.shown) { var one = $0.unplaced; one.screenSide = new.screenSide; return one } } }
     }
 
+    /// Without camera 2, its card goes from every layout.
+    func layOutWithoutSecondCamera(_ t: inout Timeline) {
+        for s in laid where s.media.layouts(t).changes.contains(where: { $0.scene.arrangement != nil && $0.scene.shows(.camera2) }) {
+            let has = cards(s.media)
+            relayout(&t, s.media.movie.lastPathComponent) { file in
+                for i in file.changes.indices where file.changes[i].scene.arrangement != nil { file.changes[i].scene = file.changes[i].scene.hiding(.camera2, has: has, file.frame) }
+            }
+        }
+    }
+
     func relayout(_ t: inout Timeline, _ name: String, _ body: (inout SceneFile) -> Void) {
-        guard let s = screens.first(where: { $0.media.movie.lastPathComponent == name }) else { return }
+        guard let s = laid.first(where: { $0.media.movie.lastPathComponent == name }) else { return }
         var file = s.media.layouts(t)
         let was = file
         body(&file)
@@ -511,24 +542,40 @@ final class EditorModel: ObservableObject {
             for (part, open) in zip(more, media.more) where open.media == nil { missing.insert(part.file) }
             if !missing.isEmpty { problem = "A part of this take can't be found, so it won't play: \(Set(missing.map { file in timeline.cuts.first { $0.fill?.file == file && $0.fill?.isFootage == true }?.why ?? file }).sorted().joined(separator: ", "))" }
             await media.openLayers(timeline)
+            // Theirs as recorded first too. `syncGuests` then makes the voice they should have.
+            let theirs = Self.guestVoices(timeline).mapValues { _ in VoiceChoice(clean: false, sound: nil) }
+            if !theirs.isEmpty { media.guests = try await Self.openGuests(theirs, near: take.movie) }
+            let lost = Set(theirs.keys).subtracting(media.guests.keys)
+            if !lost.isEmpty { problem = "Your guest's file can't be found, so it won't play: \(lost.sorted().joined(separator: ", "))" }
             guard !closed else { return }
+            guestWork?.cancel()
+            guestTicket &+= 1
+            guestsAsked = theirs
+            guestsMade = theirs
             media.said = take.wav.flatMap(Transcript.saved) ?? []
             replaceMedia(media)
             rebuild()
+            syncGuests()
+            if turns == nil, !guests.isEmpty { hearTurns() }
             if timeline.room != nil { prepareRoomSoon() }
             if let t = firstSeek { seek(t) }
             warmSound()
             if clearMissing { tell("This take asks for Clear voice, which isn't added, so it plays with plain Remove noise. Add it in the Sound tab.") }
-            let opened = media
-            if media.hasVoice, let found = try? await Task.detached(operation: { try opened.allPeaks() }).value { peaks = found }
-            for (file, part) in media.fills where part.hasVoice && !closed {
-                if let found = try? await Task.detached(operation: { try EditMedia.peaks(of: part.voiceURL) }).value { partPeaks[file] = found }
-            }
+            await hearPeaks(media)
             await loadWords()
             await loadPictures()
             await loadPartPictures()
         } catch {
             problem = "Could not open this take: \(error.localizedDescription)"
+        }
+    }
+
+    func hearPeaks(_ opened: EditMedia? = nil) async {
+        guard let media = opened ?? media else { return }
+        let t = timeline, some = t.guests?.isEmpty == false
+        if media.hasVoice || some, let found = try? await Task.detached(operation: { try Self.peaks(media, t) }).value { peaks = found }
+        for (file, part) in media.fills where (part.hasVoice || some) && !closed {
+            if let found = try? await Task.detached(operation: { try Self.peaks(of: part, media, t) }).value { partPeaks[file] = found }
         }
     }
 
@@ -541,6 +588,7 @@ final class EditorModel: ObservableObject {
         media.said = take.wav.flatMap(Transcript.saved) ?? []
         media.fills = try await openFills(Set(t.files), near: take.movie, voice: choice, original: true)
         media.more = try await openMore(edit.more ?? [], near: take.movie, voice: choice)
+        media.guests = try await openGuests(guestVoices(t), near: take.movie)
         if withRoom { await media.openLayers(t, original: true) }
         if withRoom, let ref = t.room, let saved = Rooms.find(ref.id) { media.room = await roomLook(saved, media, t) }
         return (media, t)
@@ -811,6 +859,7 @@ final class EditorModel: ObservableObject {
     var notReady: String? {
         if media == nil { return "This take is still opening. Try again in a moment." }
         if cleaning { return "The voice is still being cleaned up. Try again when that's done." }
+        if !guestsReady { return "Your guest's voice is still being made. Try again when that's done." }
         return peeking ? "You're listening without your sound changes. Let go of that first, then try again." : nil
     }
 
@@ -952,6 +1001,8 @@ final class EditorModel: ObservableObject {
             timeline = edit.timeline ?? timeline
             more = edit.more ?? []
             history = edit.history ?? history
+            syncGuests()
+            hearTurns()
         } catch {
             growing = nil
             problem = "Could not show the new part: \(error.localizedDescription) Open the take again."
@@ -966,8 +1017,9 @@ final class EditorModel: ObservableObject {
         growing = nil
         shown()
         if let media, media.hasVoice {
-            if let found = try? await Task.detached(operation: { try media.allPeaks() }).value { peaks = found }
-            if let part = media.fills[file], part.hasVoice, let found = try? await Task.detached(operation: { try EditMedia.peaks(of: part.voiceURL) }).value { partPeaks[file] = found }
+            let t = timeline
+            if let found = try? await Task.detached(operation: { try Self.peaks(media, t) }).value { peaks = found }
+            if let part = media.fills[file], part.hasVoice, let found = try? await Task.detached(operation: { try Self.peaks(of: part, media, t) }).value { partPeaks[file] = found }
         }
         await loadPartPictures()
         if more.contains(where: { $0.file == file }) { await loadPictures() }
@@ -1231,6 +1283,7 @@ final class EditorModel: ObservableObject {
             save()
             return
         }
+        syncGuests()
         if onlyVoice, media != nil, player.currentItem != nil, !original {
             // Heard at once (the preview and the stretches), while the whole voice is made under it.
             save()
@@ -1256,6 +1309,7 @@ final class EditorModel: ObservableObject {
             edit.more = more.isEmpty ? nil : more
             edit.history = history
             edit.finds = finds
+            edit.turns = turns
             try edit.save(for: take.movie)
             onSaved?()
             return true
@@ -1283,6 +1337,12 @@ final class EditorModel: ObservableObject {
     }
     @discardableResult func redo() -> String? { travel { $0.redo() } }
 
+    func keep(turns new: [String: [Turn]]?) {
+        guard !closed, turns != new else { return }
+        turns = new
+        save()
+    }
+
     private func travel(_ body: (inout Edit) -> String?) -> String? {
         endNudge()
         guard dragStart == nil else { return nil }
@@ -1292,7 +1352,7 @@ final class EditorModel: ObservableObject {
         history = edit.history ?? History()
         let before = timeline
         timeline = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
-        if timeline.pictures != before.pictures || timeline.angles != before.angles || timeline.angleRanges != before.angleRanges { Task { await loadPictures() } }
+        if timeline.pictures != before.pictures || timeline.angles != before.angles || timeline.angleRanges != before.angleRanges || hasSecondCamera && timeline.scenes != before.scenes { Task { await loadPictures() } }
         let other = edit.more ?? [], moreChanged = other != more
         if moreChanged {  // the take is longer or shorter now
             more = other
@@ -1582,8 +1642,10 @@ final class EditorModel: ObservableObject {
     // MARK: Another camera's picture
 
     func flip() {
-        let check = hasScreen && !(timeline.blurs ?? []).isEmpty
-        change("Flip Picture") { $0.flip(blurs: !hasScreen) }
+        // Cards stay where they are when their pictures are flipped, so blurs do too.
+        let placed = hasScreen || layoutParts.contains { $0.shown.scene.arrangement != nil }
+        let check = placed && !(timeline.blurs ?? []).isEmpty
+        change("Flip Picture") { $0.flip(blurs: !placed) }
         if check { problem = "The picture is flipped. Check that your blurs still hide what they should." }
     }
 
@@ -1638,6 +1700,7 @@ final class EditorModel: ObservableObject {
         }
         var edit = try Edit.load(for: take.movie)
         var t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
+        let call = Guest.voiceURLs(for: movie).first
         var after = edit.more
         let length = (edit.more ?? []).reduce(old.length) { $0 + $1.length }
         if over.kind == .more {
@@ -1645,7 +1708,9 @@ final class EditorModel: ObservableObject {
             t.append(marks, splits: splits, removed: removed, at: length)
             after = (edit.more ?? []) + [.init(file: movie.lastPathComponent, length: new.length)]
         } else {
-            let peaks = try EditMedia.peaks(of: new.voiceURL)
+            var peaks = try EditMedia.peaks(of: new.voiceURL)
+            // Nothing is taken for silence while the guest talks.
+            if let call { for (i, p) in try EditMedia.peaks(of: call).enumerated() where i < peaks.count { peaks[i] = max(peaks[i], p) } }
             var parts = Timeline.fillParts(marks: marks, peaks: peaks, rate: EditMedia.peakRate, length: new.length)
             if parts.isEmpty { parts = [.init(start: 0, end: new.length)] }
             let fill = Timeline.Fill(file: movie.lastPathComponent, parts: parts)
@@ -1682,6 +1747,7 @@ final class EditorModel: ObservableObject {
         }
         if !added.isEmpty { t.notes = (t.notes ?? []) + added }
         if let second { t.angles = (t.angles ?? [:]).merging([movie.lastPathComponent: [second.picture]]) { $1 } }
+        if let call { t.addCall(call.lastPathComponent, for: movie.lastPathComponent, length: new.length) }
         edit.step(over.kind.name)
         edit.timeline = t
         edit.more = after
@@ -1697,6 +1763,8 @@ final class EditorModel: ObservableObject {
 
     /// As the speech model gave them, and then moved onto the sound. Never saved: the saved transcript keeps its own times.
     private var heardMain: [Word]?, heardParts: [String: [Word]] = [:]
+    /// The same for the guests, in the take's time and in each part's.
+    private var heardGuests: [Word] = [], heardGuestParts: [String: [Word]] = [:]
     private var mainWords: [Word] = [], partWords: [String: [Word]] = [:]
     var said: [Word] { if case let .ready(words) = words { return words } else { return [] } }
 
@@ -1712,11 +1780,11 @@ final class EditorModel: ObservableObject {
 
     private var wavs: [URL] {
         let files = Set(timeline.parts)
-        return voices.compactMap(\.wav) + (media?.fills.filter { files.contains($0.key) }.values.compactMap(\.wav) ?? [])
+        return voices.compactMap(\.wav) + (media?.fills.filter { files.contains($0.key) }.values.compactMap(\.wav) ?? []) + guestWavs
     }
 
     /// Uses what is saved. Listens only if nothing has to be downloaded.
-    private func loadWords() async {
+    func loadWords() async {
         let wavs = wavs
         guard !wavs.isEmpty else { words = .failed("This take has no separate mic file to listen to."); return }
         if wavs.allSatisfy({ Transcript.saved(for: $0) != nil }) { return useSavedWords() }
@@ -1744,6 +1812,12 @@ final class EditorModel: ObservableObject {
             }
         }
         heardParts = media?.fills.compactMapValues { $0.wav.flatMap(saved) } ?? [:]
+        var at = 0.0
+        heardGuests = guests.isEmpty ? [] : (media?.files(in: .init(start: 0, end: length)) ?? []).flatMap { part -> [Word] in
+            defer { at += part.range.length }
+            return part.media.map { guestWords($0, length: part.range.length, saved) }?.map { Word(text: $0.text, start: $0.start + at, end: $0.end + at, who: $0.who) } ?? []
+        }
+        heardGuestParts = guests.isEmpty ? [:] : media?.fills.mapValues { guestWords($0, length: $0.ownLength, saved) } ?? [:]
         settleWords()
     }
 
@@ -1760,6 +1834,13 @@ final class EditorModel: ObservableObject {
         let rate = EditMedia.peakRate
         mainWords = WordTimes.settled(heard, peaks: peaks, rate: rate)
         partWords = heardParts.reduce(into: [:]) { out, part in out[part.key] = WordTimes.settled(part.value, peaks: partPeaks[part.key] ?? [], rate: rate) }
+        // Each person's words by themselves, then together in the order they were said.
+        guard !guests.isEmpty else { return }
+        func both(_ mine: [Word], _ theirs: [Word], _ peaks: [Float]) -> [Word] {
+            (mine + guests.flatMap { g in WordTimes.settled(theirs.filter { $0.who == g.id }, peaks: peaks, rate: rate).map { var w = $0; w.who = g.id; return w } }).sorted { $0.start < $1.start }
+        }
+        mainWords = both(mainWords, heardGuests, peaks)
+        for (file, words) in heardGuestParts { partWords[file] = both(partWords[file] ?? [], words, partPeaks[file] ?? []) }
     }
 
     private func resettleWords() {
@@ -2031,7 +2112,7 @@ final class EditorModel: ObservableObject {
     /// The layout at the playhead, and the size of the screen there. Without a screen, Camera and no screen.
     var sceneAtHead: (scene: SceneLayout, screen: CGSize?) {
         let t = head.recorded
-        guard let s = screens.first(where: { t >= $0.offset && t < $0.offset + $0.length }) else { return (SceneLayout(), nil) }
+        guard let s = laid(at: t) else { return (SceneLayout(), nil) }
         let scene = s.media.layouts(timeline).scene(at: t - s.offset), at = scene.source ?? 0
         return (scene, (s.media.screens.indices.contains(at) ? s.media.screens[at] : nil)?.size ?? s.media.screens.compactMap { $0 }.first?.size)
     }
@@ -2040,7 +2121,10 @@ final class EditorModel: ObservableObject {
     func cameraPlace(in frame: CGSize, camera: CGSize) -> CGRect {
         let here = sceneAtHead
         guard here.scene.arrangement != nil || here.scene.isPlaced else { return here.scene.place(in: frame, camera: camera, screen: here.screen).camera }
-        let places = here.scene.places(in: frame, mirrored: timeline.flipped == true ? [.me] : []) { $0 == .me ? camera : $0.isScreen ? here.screen : nil }
+        var sizes = otherSizes(at: head.recorded)
+        sizes[.me] = camera
+        sizes[.screen(0)] = here.screen
+        let places = here.scene.places(in: frame, mirrored: timeline.flipped == true ? [.me, .camera2] : []) { sizes[$0] }
         // Not in the picture: nothing drawn there is on it.
         return places.first { $0.source == .me }?.picture ?? CGRect(x: -frame.width * 2, y: 0, width: frame.width, height: frame.height)
     }
@@ -2065,9 +2149,11 @@ final class EditorModel: ObservableObject {
         new.room = media?.room
         if new.said.isEmpty { new.said = media?.said ?? [] }
         if new.layers.isEmpty { new.layers = media?.layers ?? [:] }
+        if new.guests.isEmpty { new.guests = media?.guests ?? [:] }
         media = new
     }
 
+    func setGuests(_ guests: [String: EditMedia]) { media?.guests = guests }
     func setSaid(_ words: [Word]) { media?.said = words }
     func addFootage(_ new: [String: EditMedia]) {
         guard !new.isEmpty else { return }

@@ -61,7 +61,7 @@ package struct TakeDocument: Codable, Equatable {
     package static let schemaName = "freethecam.take/1"
 
     package struct Media: Codable, Equatable {
-        package enum Role: String, Codable, CaseIterable { case camera, mic, screen }
+        package enum Role: String, Codable, CaseIterable { case camera, mic, screen, guest }
         package var role: Role
         /// In the project's media folder.
         package var file: String
@@ -134,7 +134,7 @@ package enum TakeStore {
     /// Notes what was recorded, so a file that was swapped or damaged can be found out.
     package static func register(_ movie: URL) throws {
         let name = movie.deletingPathExtension()
-        let files: [(TakeDocument.Media.Role, URL)] = [(.camera, movie), (.mic, name.appendingPathExtension("WAV"))] + SceneFile.screenURLs(for: movie).map { (.screen, $0) }
+        let files: [(TakeDocument.Media.Role, URL)] = [(.camera, movie), (.mic, name.appendingPathExtension("WAV"))] + SceneFile.screenURLs(for: movie).map { (.screen, $0) } + Guest.voiceURLs(for: movie).map { (.guest, $0) }
         let media = try files.filter { FileManager.default.fileExists(atPath: $0.1.path) }.map { role, url -> TakeDocument.Media in
             let (bytes, print) = try fingerprint(url)
             return .init(role: role, file: url.lastPathComponent, bytes: bytes, fingerprint: print)

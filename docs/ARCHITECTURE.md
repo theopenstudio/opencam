@@ -11,6 +11,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Document` | What is saved: projects, takes, the edit and its undo history, and the Training folder: the one home of what the AI features learn from the person (where it is, its README, moving the old places in, export and clear). Also the list of add-ons, and adding and removing them | Nothing |
 | `Editing` | Every way to change an edit: cuts, words, blurs | `Document` |
 | `Capture` | Camera, mic and screen, written as files on one timeline, and the marks made meanwhile | `Document` |
+| `Call` | A call with guests who join from a link: the short links and the call's passes, what the call page and OpenCam tell each other (checked here, since guests' names become folders), each guest's own recording kept piece by piece as it arrives and joined when whole, and lining it up with the take by the Mac's clock | `Document` |
 | `Transcription` | Speech to words | `Document`, and FluidAudio, the only outside code |
 | `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms, and what was said is off with a room, kept in the Training folder) | `Document` |
 | `Interop` | Files for other editing programs, the list of a take's separate tracks (`TakeTracks`) and saving them (`TrackSaver`), what happens after a take, and everything asked of Footage | `Document`, `Editing`, `Render` |
@@ -27,9 +28,9 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 
 ## From the camera to the file
 
-1. `CaptureEngine` runs the camera and the mic. Its public calls are for the main thread. Samples arrive on one queue, and changes to the session happen on another. Which mic it records with is decided in `MicChoice`, from plain facts about each mic and no devices.
+1. `CaptureEngine` runs the camera and the mic. Its public calls are for the main thread. Samples arrive on one queue, and changes to the session happen on another. Which mic it records with is decided in `MicChoice`, from plain facts about each mic and no devices. `CameraHold` keeps the camera's settings locked from Record to Stop.
 2. `TakeWriter` writes the movie and the WAV. Time zero is the first video frame. A pause is a stretch of the capture clock: what was captured in it is left out, and everything later moves back. Both files get the same sound samples, so they can't drift apart. A second camera, if one is chosen, has its own session and `SecondWriter`: picture only, each frame placed by the first writer's timeline, and nothing it does can stop the take.
-3. `ScreenCapture` shows what was picked in the macOS picker, and `ScreenWriter` writes it as a third file on the same timeline. The layout is not drawn into any file. `SceneModel` notes each change and when it was made.
+3. `ScreenCapture` shows what was picked in the macOS picker, and `ScreenWriter` writes it as a third file on the same timeline. In the Studio a call's sound comes from the same stream, and `VoiceWriter` writes it as a WAV of its own, placed by the first writer's timeline. The layout is not drawn into any file. `SceneModel` notes each change and when it was made.
 4. `TakeSession` collects the pauses, mutes, marks and script lines. It has no clock: it is told the time, so tests can run it without a camera.
 5. When it's done, `AppModel` saves the take's document, and what comes after a take (a copy, or a command) runs in the background. Nobody waits for it to record again.
 

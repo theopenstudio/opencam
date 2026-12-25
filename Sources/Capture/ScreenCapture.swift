@@ -9,6 +9,17 @@ package final class ScreenCapture: NSObject {
     /// The size of the picture, and the part of it with something in it as fractions from the top left (nil: all). No size when it stops. Main thread.
     package var onChange: ((CGSize?, CGRect?) -> Void)?
     package var onProblem: ((String) -> Void)?
+    /// Every new picture as it comes, and the part of it with something in it. Called in the background. For a call, which shows it to the guests.
+    package func watch(_ body: ((CVPixelBuffer, CGRect?) -> Void)?) {
+        queue.async { [self] in
+            onPicture = body
+            if let body, let latest { body(latest, cropNow(latest)) }
+        }
+    }
+    private var onPicture: ((CVPixelBuffer, CGRect?) -> Void)?  // queue
+    private func cropNow(_ image: CVPixelBuffer) -> CGRect? {
+        look.flatMap { $0.frame == CGSize(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image)) ? $0.crop : nil }
+    }
 
     private let queue = DispatchQueue(label: "recorder.screen", qos: .userInteractive)
     private var stream: SCStream?  // main
@@ -49,6 +60,7 @@ package final class ScreenCapture: NSObject {
 
     private func ended() {
         stream = nil
+        picked = nil
         shown = nil
         native = nil
         refit?.cancel()
@@ -64,7 +76,7 @@ package final class ScreenCapture: NSObject {
         return CGSize(width: (size.width * shrink / 2).rounded(.down) * 2, height: (size.height * shrink / 2).rounded(.down) * 2)
     }
 
-    private static func setup(_ size: CGSize) -> SCStreamConfiguration {
+    private static func setup(_ size: CGSize, sound: Bool) -> SCStreamConfiguration {
         let setup = SCStreamConfiguration()
         setup.width = Int(size.width)
         setup.height = Int(size.height)
@@ -74,6 +86,12 @@ package final class ScreenCapture: NSObject {
         setup.minimumFrameInterval = CMTime(value: 1, timescale: 30)
         setup.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         setup.showsCursor = true
+        if sound {
+            setup.capturesAudio = true
+            setup.excludesCurrentProcessAudio = true
+            setup.sampleRate = 48_000
+            setup.channelCount = 1
+        }
         return setup
     }
 
@@ -82,7 +100,9 @@ package final class ScreenCapture: NSObject {
         var size = Self.even(CGSize(width: filter.contentRect.width * scale, height: filter.contentRect.height * scale))
         if let fileSize { size = fileSize }
         guard size.width >= 2, size.height >= 2 else { return }
-        let setup = Self.setup(size)
+        onPicked?(Self.picked(filter))
+        let sound = sound, setup = Self.setup(size, sound: sound)
+        running = false
         let style = filter.style
         native = nil
         refit?.cancel()
@@ -94,7 +114,10 @@ package final class ScreenCapture: NSObject {
             onProblem?("Could not record the screen: \(error.localizedDescription)")
             return
         }
+        listening = false
+        if sound { listen(to: new) }
         stream = new
+        picked = filter
         new.startCapture { [weak self] error in
             DispatchQueue.main.async {
                 guard let self, self.stream === new else { return }
@@ -104,14 +127,82 @@ package final class ScreenCapture: NSObject {
                 } else {
                     self.size = size
                     self.asked = size
+                    self.running = true
+                    if self.hidesOwnApp { self.hideOwnApp(in: filter) }
+                    if self.sound != sound { self.tellSound() }
                     if self.shown == nil { self.onChange?(size, nil) }
                 }
             }
         }
     }
 
+    /// OpenCam's own windows stay out of a whole display that is shared. In a call they would show the guest the call inside the call.
+    /// macOS lets an app choose that only when it may record the screen. Without it the display is shared as it is.
+    package var hidesOwnApp = false {
+        didSet { if hidesOwnApp != oldValue, stream != nil, let picked { hideOwnApp(in: picked) } }
+    }
+    private var picked: SCContentFilter?  // main
+    /// A whole display is shared with OpenCam on it. Main thread.
+    package var onOwnApp: (() -> Void)?
+
+    private func hideOwnApp(in filter: SCContentFilter) {
+        guard filter.style == .display, let stream else { return }
+        guard hidesOwnApp else { return stream.updateContentFilter(filter) { _ in } }
+        guard CGPreflightScreenCaptureAccess() else { onOwnApp?(); return }
+        let rect = filter.contentRect
+        Task { @MainActor [weak self] in
+            guard let all = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) else { return }
+            var display = all.displays.first { $0.frame == rect }
+            if #available(macOS 15.2, *), let id = filter.includedDisplays.first?.displayID { display = all.displays.first { $0.displayID == id } ?? display }
+            guard let self, self.stream === stream, self.hidesOwnApp, let display = display ?? (all.displays.count == 1 ? all.displays.first : nil) else { return }
+            let mine = all.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
+            guard !mine.isEmpty else { return }
+            try? await stream.updateContentFilter(SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: []))
+        }
+    }
+
     private var size = CGSize.zero  // main: what the stream is set to
     private var asked = CGSize.zero  // main: what it was last told to be
+    /// What was picked, as far as macOS says, each time something is.
+    package var onPicked: ((ScreenPick) -> Void)?
+    /// Its sound is recorded too, in a file of its own during a take. Main thread.
+    package var sound = false {
+        didSet {
+            guard sound != oldValue else { return }
+            let on = sound
+            queue.async { self.hears = on }
+            if running { tellSound() }  // else once it has started
+        }
+    }
+
+    private func tellSound() {
+        guard let stream else { return }
+        let on = sound
+        if on { listen(to: stream) }
+        stream.updateConfiguration(Self.setup(asked, sound: on)) { [weak self] error in
+            guard let error, on else { return }
+            DispatchQueue.main.async { if self?.stream === stream { self?.onProblem?("Could not record its sound: \(error.localizedDescription)") } }
+        }
+    }
+    private var running = false  // main: the stream has started
+    private var listening = false  // main: the stream hands over sound
+    private var hears = false  // queue
+    private var voice: VoiceWriter?  // queue
+
+    private func listen(to stream: SCStream) {
+        guard !listening else { return }
+        do {
+            try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
+            listening = true
+        } catch { onProblem?("Could not record its sound: \(error.localizedDescription)") }
+    }
+
+    private static func picked(_ filter: SCContentFilter) -> ScreenPick {
+        guard #available(macOS 15.2, *) else { return .init() }
+        let window = filter.includedWindows.first
+        return .init(app: window?.owningApplication?.bundleIdentifier ?? filter.includedApplications.first?.bundleIdentifier, title: window?.title)
+    }
+
     private var native: CGSize?  // main: the window's own size, in pixels
     private var refit: DispatchWorkItem?  // main
     private var shown: Look?  // main
@@ -164,7 +255,7 @@ package final class ScreenCapture: NSObject {
             guard let self, let stream = self.stream else { return }
             let want = self.fileSize ?? want
             self.asked = want
-            stream.updateConfiguration(Self.setup(want)) { error in
+            stream.updateConfiguration(Self.setup(want, sound: self.sound)) { error in
                 DispatchQueue.main.async { if error == nil, self.stream === stream, self.asked == want { self.size = want } }
             }
         }
@@ -176,9 +267,11 @@ package final class ScreenCapture: NSObject {
 
     /// Writes the screen beside the take, from now or from when one is picked. Each size gets a file of its own.
     /// `time` is where the take is right now, nil while paused. It is called in the background.
-    package func begin(_ url: @escaping (Int) -> URL, time: @escaping () -> CMTime?) {
+    /// `voice` writes its sound, whenever `sound` is on.
+    package func begin(_ url: @escaping (Int) -> URL, voice: VoiceWriter? = nil, time: @escaping () -> CMTime?) {
         timing = true
         queue.async { [self] in
+            self.voice = voice
             writer = ScreenWriter(url: url(0))
             finishing = DispatchGroup()
             troubles = []
@@ -210,8 +303,8 @@ package final class ScreenCapture: NSObject {
         }
     }
 
-    /// Closes the file. `done` is called on the main thread, with what went wrong.
-    package func finish(at end: Double, done: @escaping (String?) -> Void) {
+    /// Closes the files. `done` is called on the main thread, with what went wrong with the picture, and with the sound.
+    package func finish(at end: Double, done: @escaping (String?, String?) -> Void) {
         fileSize = nil
         timing = false
         fitLater()
@@ -220,9 +313,11 @@ package final class ScreenCapture: NSObject {
             timer = nil
             if let w = writer { close(w, at: end) }
             writer = nil
+            let unheard = voice?.finish(at: end)
+            voice = nil
             finishing.notify(queue: queue) { [self] in
                 let problem = troubles.first
-                DispatchQueue.main.async { done(problem) }
+                DispatchQueue.main.async { done(problem, unheard) }
             }
         }
     }
@@ -268,6 +363,10 @@ extension ScreenCapture: SCStreamDelegate, SCStreamOutput {
     }
 
     package func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
+        if type == .audio {
+            if hears, let voice, let samples = VoiceWriter.mono(sb) { voice.append(samples, pts: CMSampleBufferGetPresentationTimeStamp(sb)) }
+            return
+        }
         guard type == .screen, let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
               let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete, let image = CMSampleBufferGetImageBuffer(sb) else { return }
         got(image)
@@ -282,6 +381,7 @@ extension ScreenCapture: SCStreamDelegate, SCStreamOutput {
                 DispatchQueue.main.async { if self.stream === stream { self.seen(new, window: window) } }
             }
         }
+        onPicture?(image, cropNow(image))
         if let list = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: true), CFArrayGetCount(list) > 0 {
             let first = unsafeBitCast(CFArrayGetValueAtIndex(list, 0), to: CFMutableDictionary.self)
             CFDictionarySetValue(first, Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),

@@ -101,7 +101,7 @@ extension AppModel {
         line.confirm {
             self.lineUp = nil
             self.library.reload()
-            self.say(line.second ? "Second camera added. Press 1 or 2 to switch." : line.edit.timeline.hidden.isEmpty ? "Picture replaced" : "Picture replaced. Check that your blurs still cover things.")
+            self.say(line.guest ? "Guest added. Their voice is a track of its own." : line.second ? "Second camera added. Press 1 or 2 to switch." : line.edit.timeline.hidden.isEmpty ? "Picture replaced" : "Picture replaced. Check that your blurs still cover things.")
             done()
         }
     }
@@ -136,13 +136,13 @@ extension AppModel {
 
     // MARK: Lining up
 
-    func startLineUp(_ take: TakeItem, second: Bool = false) {
+    func startLineUp(_ take: TakeItem, second: Bool = false, guest: Bool = false) {
         guard state == .idle else { return say("Stop the take first") }
         guard Package.of(take.movie) != nil else { problem = "This take isn't in a project yet. Right-click it, choose Move to Project, and try again."; return }
         openEditor(take)
         guard let edit, edit.take.id == take.id else { return }
         edit.pause()
-        lineUp = LineUpModel(edit, imported: Self.importedClips(library.takes), second: second)
+        lineUp = LineUpModel(edit, imported: Self.importedClips(library.takes), second: second, guest: guest)
     }
 
     func pickCameraFile() -> URL? { pickVideos(several: false, message: "Pick the video your camera recorded.").first }
@@ -298,7 +298,7 @@ final class LineUpModel: ObservableObject, Identifiable {
     @Published private(set) var picked = 0
     /// Nudge every part, not just the one that's picked.
     @Published var together = false
-    private var fps = 30.0
+    private(set) var fps = 30.0
     var part: Part? { parts.indices.contains(picked) ? parts[picked] : nil }
     var range: ClosedRange<Double> { part?.range ?? 0...1 }
     var nudge: Int { part?.nudge ?? 0 }
@@ -313,9 +313,18 @@ final class LineUpModel: ObservableObject, Identifiable {
     /// Keeps the file as camera 2, and changes nothing that plays.
     let second: Bool
 
-    init(_ edit: EditorModel, imported: [FootageClip] = [], second: Bool = false) {
+    /// The file is another person's: their picture and their voice.
+    let guest: Bool
+    @Published var name = ""
+    /// How loud this take and the file are, for guests, whose voice may not be in yours.
+    private(set) var loud: [URL: [Float]] = [:]
+    private(set) var theirLoud: [Float] = []
+
+    init(_ edit: EditorModel, imported: [FootageClip] = [], second: Bool = false, guest: Bool = false) {
         self.edit = edit
         self.second = second
+        self.guest = guest
+        name = guest ? edit.guests.first { $0.pictures == nil && $0.name != Guest.unnamed }?.name ?? "" : ""
         let take = edit.take
         Task { likely = await Task.detached { Self.overlap(imported.filter { $0.file != take.movie } + (await Self.clips(near: [take.date])), take.date, take.length) }.value }
     }
@@ -357,17 +366,28 @@ final class LineUpModel: ObservableObject, Identifiable {
         guard let media = edit.media else { throw TakeLibrary.Problem("This take couldn't be opened.") }
         // Everything recorded for this take, not just the first recording.
         let hosts = media.files(in: .init(start: 0, end: media.length)).compactMap(\.media) + Set(edit.timeline.parts).sorted().compactMap { media.fills[$0] }.filter { !$0.isFootage }
-        let found = try await Task.detached { () -> ([Part], Double) in
+        // A guest who was on a call is in the call's sound, not in your mic.
+        let calls = !guest ? [:] : hosts.reduce(into: [URL: URL]()) { out, host in
+            out[host.movie] = edit.guests.lazy.filter { $0.pictures == nil }.flatMap { media.guestVoice($0, of: host, in: .init(start: 0, end: host.ownLength)) }.first.flatMap { EditMedia.wav(of: $0.media.movie) }
+        }
+        let guest = guest
+        let found = try await Task.detached { () -> ([Part], Double, [URL: [Float]], [Float]) in
             let asset = AVURLAsset(url: url)
             guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw TakeLibrary.Problem("That isn't a video this Mac can open.") }
             let theirs = try await LineUp.loudness(of: url)
             guard !theirs.isEmpty else { throw TakeLibrary.Problem("That video has no sound, so there is nothing to line it up by.") }
             let length = try await video.load(.timeRange).end.seconds
-            var out: [Part] = [], seen: Set<URL> = []
+            var out: [Part] = [], seen: Set<URL> = [], loud: [URL: [Float]] = [:]
             for host in hosts where host.hasVoice && seen.insert(host.movie).inserted {
                 try Task.checkCancellation()
                 let pauses = (Take.load(for: host.movie)?.segments ?? []).dropFirst().map(\.start)
-                let pieces = LineUp.pieces(try await LineUp.loudness(of: EditMedia.wav(of: host.movie) ?? host.movie), theirs, pauses: pauses)
+                let mine = try await LineUp.loudness(of: calls[host.movie] ?? EditMedia.wav(of: host.movie) ?? host.movie)
+                var pieces = LineUp.pieces(mine, theirs, pauses: pauses)
+                if guest {
+                    loud[host.movie] = mine
+                    // Nothing of them in this take's sound: started together, until the person lines them up.
+                    if !pieces.contains(where: { $0.offset != nil }) { pieces = pieces.map { .init(start: $0.start, end: $0.end, offset: 0, sure: false) } }
+                }
                 let made = pieces.enumerated().map { i, p in
                     let first = i == 0, last = i == pieces.count - 1
                     let start = max(p.start, -(p.offset ?? 0)), end = min(last ? host.ownLength : p.end, length - (p.offset ?? 0))
@@ -376,7 +396,7 @@ final class LineUpModel: ObservableObject, Identifiable {
                 }
                 if made.contains(where: { $0.offset != nil }) { out += made }
             }
-            return (out, Double(try await video.load(.nominalFrameRate)))
+            return (out, Double(try await video.load(.nominalFrameRate)), loud, theirs)
         }.cancellableValue
         try Task.checkCancellation()
         guard let first = found.0.firstIndex(where: { $0.offset != nil }) else {
@@ -384,6 +404,7 @@ final class LineUpModel: ObservableObject, Identifiable {
         }
         parts = found.0
         fps = max(found.1, 1)
+        (loud, theirLoud) = (found.2, found.3)
         sound = false
         together = false
         step = .found
@@ -405,9 +426,39 @@ final class LineUpModel: ObservableObject, Identifiable {
             let found = parts.filter { $0.offset != nil }.count
             return "Found \(found) of \(parts.count) parts by sound. Where you paused, your camera's video is skipped. " + (found < parts.count ? "A part with no match keeps the old picture." : "Click a part to check it.")
         }
+        if guest, !part.sure { return "Your guest isn't heard in this take's sound, so this needs your eye. Drag their waveform until the two fit, or click Line up the clap." }
         let seconds = String(format: "%.2f seconds", abs(offset))
         let covers = "It covers \(clockText(range.lowerBound)) to \(clockText(range.upperBound))."
-        return "Matched by sound. Your camera started \(seconds) \(offset >= 0 ? "before" : "after") OpenCam. \(covers)"
+        return "Matched by sound. Your \(guest ? "guest's video" : "camera") started \(seconds) \(offset >= 0 ? "before" : "after") OpenCam. \(covers)"
+    }
+
+    /// The moment in each where somebody clapped, put together.
+    func alignClap() {
+        guard let part, let mine = loud[part.host], let offset = part.offset,
+              let a = LineUp.clap(mine, from: part.range.lowerBound, to: part.range.upperBound), let b = LineUp.clap(theirLoud) else { return }
+        parts[picked].nudge = Int(((b - a - offset) * fps).rounded())
+        time = min(max(a, range.lowerBound), range.upperBound)
+        look()
+    }
+
+    /// Their waveform was dragged this far to the right, in seconds.
+    func slide(_ seconds: Double, from nudge: Int) {
+        guard parts.indices.contains(picked) else { return }
+        parts[picked].nudge = nudge - Int((seconds * fps).rounded())
+        look()
+    }
+
+    /// What to draw of both around `time`: `count` bars across `seconds`.
+    func waves(_ seconds: Double, _ count: Int) -> (mine: [Float], theirs: [Float]) {
+        guard let part, let offset = place(part) else { return ([], []) }
+        func bars(_ v: [Float], _ middle: Double) -> [Float] {
+            let top = max(v.max() ?? 0, 1e-6), step = seconds * LineUp.rate / Double(count), from = (middle - seconds / 2) * LineUp.rate
+            return (0..<count).map { i in
+                let a = Int(from + Double(i) * step), b = max(a + 1, Int(from + Double(i + 1) * step))
+                return a >= 0 && b <= v.count ? (v[a..<b].max() ?? 0) / top : 0
+            }
+        }
+        return (bars(loud[part.host] ?? [], time), bars(theirLoud, time + offset))
     }
 
     /// Later in the camera's file, in frames.
@@ -458,7 +509,10 @@ final class LineUpModel: ObservableObject, Identifiable {
                     return file
                 }.cancellableValue
                 try Task.checkCancellation()
-                if second { try await edit.addSecondCamera(with: movie, at: all, from: name) } else { try await edit.replacePicture(with: movie, at: all, sound: sound, from: name) }
+                if guest {
+                    let typed = self.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    try await edit.addGuest(with: movie, at: all, name: typed.isEmpty ? Guest.unnamed : typed)
+                } else if second { try await edit.addSecondCamera(with: movie, at: all, from: name) } else { try await edit.replacePicture(with: movie, at: all, sound: sound, from: name) }
                 done()
             } catch {
                 if !Task.isCancelled { step = .failed(error.localizedDescription) }

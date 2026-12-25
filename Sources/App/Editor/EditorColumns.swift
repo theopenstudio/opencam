@@ -52,10 +52,13 @@ struct GripBar: View {
 struct ColumnGrip: ViewModifier {
     let edge: HorizontalEdge
     let gap: Double
+    /// The How to entry about it.
+    let help: String
     @AppStorage private var width: Double
     @State private var start: Double?
 
-    init(_ key: String, edge: HorizontalEdge, gap: Double) {
+    init(_ key: String, edge: HorizontalEdge, gap: Double, help: String = "Resize the editor's parts") {
+        self.help = help
         self.edge = edge
         self.gap = gap
         _width = AppStorage(wrappedValue: 0, key)
@@ -75,7 +78,7 @@ struct ColumnGrip: ViewModifier {
                         }
                         .onEnded { _ in start = nil })
                     .onTapGesture(count: 2) { width = 0 }
-                    .howTo("Resize the editor's parts", "Drag to make this side wider or narrower. Double-click for the usual size.")
+                    .howTo(help, "Drag to make this side wider or narrower. Double-click for the usual size.")
                     .offset(x: edge == .trailing ? geo.size.width + (gap - GripBar.reach) / 2 : -(gap + GripBar.reach) / 2)
             }
         }

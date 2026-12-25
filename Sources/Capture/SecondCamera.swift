@@ -135,6 +135,8 @@ package final class SecondCapture: NSObject, AVCaptureVideoDataOutputSampleBuffe
     private var _onFrame: ((CMSampleBuffer) -> Void)?
     private var _onPicture: ((CGImage) -> Void)?
     private var _fps = 30.0
+    private var _display: AVSampleBufferDisplayLayer?
+    private var wantsFrame: ((CVPixelBuffer) -> Void)?
     private var lastPicture = Date.distantPast
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var observer: NSObjectProtocol?
@@ -150,6 +152,12 @@ package final class SecondCapture: NSObject, AVCaptureVideoDataOutputSampleBuffe
         get { lock.withLock { _onPicture } }
         set { lock.withLock { _onPicture = newValue } }
     }
+    /// Shows every frame in a layer, apart from the session, so showing it never disturbs what is recorded. nil: nowhere.
+    package var display: AVSampleBufferDisplayLayer? {
+        get { lock.withLock { _display } }
+        set { lock.withLock { _display = newValue } }
+    }
+    package func nextFrame(_ done: @escaping (CVPixelBuffer) -> Void) { lock.withLock { wantsFrame = done } }
     /// Main thread.
     package var onError: ((String) -> Void)?
     package var fps: Double { lock.withLock { _fps } }
@@ -215,6 +223,20 @@ package final class SecondCapture: NSObject, AVCaptureVideoDataOutputSampleBuffe
         }
     }
 
+    /// The same pixels in a buffer of their own, so the one being recorded is not touched.
+    private static func show(_ pixels: CVPixelBuffer, in layer: AVSampleBufferDisplayLayer) {
+        var format: CMVideoFormatDescription?, copy: CMSampleBuffer?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: pixels, formatDescriptionOut: &format)
+        guard let format else { return }
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), decodeTimeStamp: .invalid)
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: pixels, formatDescription: format, sampleTiming: &timing, sampleBufferOut: &copy)
+        guard let copy, let list = CMSampleBufferGetSampleAttachmentsArray(copy, createIfNecessary: true), CFArrayGetCount(list) > 0 else { return }
+        CFDictionarySetValue(unsafeBitCast(CFArrayGetValueAtIndex(list, 0), to: CFMutableDictionary.self), Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),
+                             Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
+        if layer.status == .failed { layer.flush() }
+        layer.enqueue(copy)
+    }
+
     private struct Pick { let format: AVCaptureDevice.Format, duration: CMTime, fps: Double }
 
     /// What the engine calls best for a camera: landscape, biggest, fastest up to 60, and one that works.
@@ -232,6 +254,11 @@ package final class SecondCapture: NSObject, AVCaptureVideoDataOutputSampleBuffe
 
     package func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
         lock.withLock { _onFrame }?(sb)
+        let (layer, once) = lock.withLock { defer { wantsFrame = nil }; return (_display, wantsFrame) }
+        if let pixels = CMSampleBufferGetImageBuffer(sb) {
+            once?(pixels)
+            if let layer { Self.show(pixels, in: layer) }
+        }
         guard let picture = lock.withLock({ _onPicture }), Date().timeIntervalSince(lastPicture) > 0.33, let pixels = CMSampleBufferGetImageBuffer(sb) else { return }
         lastPicture = Date()
         let image = CIImage(cvPixelBuffer: pixels)

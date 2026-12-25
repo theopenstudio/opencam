@@ -16,6 +16,8 @@ iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" Resources/Icon/AppIco
 cp -R Resources/Room "$APP/Contents/Resources/Room"
 # The caption fonts. Their OFL licenses are in the same folder, so they ship with them.
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
+# The call page for guests who come by link (built from Web/ with build.mjs --app).
+cp -R Resources/Call "$APP/Contents/Resources/Call"
 cp LICENSE "$APP/Contents/Resources/"
 mkdir "$APP/Contents/Resources/Licenses"
 cp -R "$BUILD/b/checkouts/FluidAudio/LICENSE" "$BUILD/b/checkouts/FluidAudio/ThirdPartyLicenses" "$APP/Contents/Resources/Licenses/"

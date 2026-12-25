@@ -192,7 +192,7 @@ final class SceneTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(500))
         }
         let end = now().seconds
-        let problem: String? = await withCheckedContinuation { c in DispatchQueue.main.async { capture.finish(at: end) { c.resume(returning: $0) } } }
+        let problem: String? = await withCheckedContinuation { c in DispatchQueue.main.async { capture.finish(at: end) { why, _ in c.resume(returning: why) } } }
         XCTAssertNil(problem)
         XCTAssertEqual(told.map(\.0), [1, 2])
         let files = SceneFile.screenURLs(for: movie)

@@ -1,5 +1,7 @@
 import AppKit
 import AVFoundation
+@testable import Call
+@testable import Capture
 @testable import Document
 @testable import Recorder
 import SwiftUI
@@ -59,25 +61,29 @@ enum DrawnTakes {
     }
 
     /// Someone with a face that a face finder finds, drawn with their chin at `chin`, from the top left, and a face `tall`, as shares of the picture.
-    static func face(_ c: CGContext, _ s: CGSize, chin: CGPoint, tall: Double) {
+    enum Who { case first, second }
+
+    static func face(_ c: CGContext, _ s: CGSize, chin: CGPoint, tall: Double, as who: Who = .first) {
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         func color(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> CGColor { CGColor(colorSpace: space, components: [r, g, b, a])! }
         func shade(_ a: CGColor, _ b: CGColor) -> CGGradient { CGGradient(colorsSpace: space, colors: [a, b] as CFArray, locations: nil)! }
-        c.drawLinearGradient(shade(color(0.16, 0.2, 0.27), color(0.42, 0.47, 0.52)), start: .zero, end: CGPoint(x: s.width, y: s.height), options: [])
+        c.drawLinearGradient(shade(who == .first ? color(0.16, 0.2, 0.27) : color(0.36, 0.22, 0.2), who == .first ? color(0.42, 0.47, 0.52) : color(0.72, 0.52, 0.42)), start: .zero, end: CGPoint(x: s.width, y: s.height), options: [])
         let f = tall * s.height * 1.25, x = chin.x * s.width, y = (1 - chin.y) * s.height, w = f * 0.72
         func at(_ dx: Double, _ dy: Double, _ rw: Double, _ rh: Double) -> CGRect { CGRect(x: x + dx * w - rw * w / 2, y: y + dy * f - rh * f / 2, width: rw * w, height: rh * f) }
         // Shoulders, neck, hair behind.
-        c.setFillColor(color(0.13, 0.3, 0.36))
+        let hair = who == .first ? color(0.17, 0.11, 0.08) : color(0.1, 0.07, 0.08)
+        if who == .second { c.setFillColor(hair); c.addPath(CGPath(roundedRect: at(0, 0.32, 1.34, 1.5), cornerWidth: w * 0.6, cornerHeight: w * 0.6, transform: nil)); c.fillPath() }
+        c.setFillColor(who == .first ? color(0.13, 0.3, 0.36) : color(0.86, 0.66, 0.3))
         c.addPath(CGPath(roundedRect: CGRect(x: x - w * 1.35, y: y - f * 2.6, width: w * 2.7, height: f * 2.35), cornerWidth: w * 0.6, cornerHeight: w * 0.6, transform: nil)); c.fillPath()
         c.setFillColor(color(0.66, 0.46, 0.36)); c.fill(at(0, -0.12, 0.46, 0.5))
-        c.setFillColor(color(0.17, 0.11, 0.08)); c.fillEllipse(in: at(0, 0.62, 1.16, 1.0))
+        c.setFillColor(hair); c.fillEllipse(in: at(0, 0.62, 1.16, 1.0))
         // The face, lit from one side.
         c.saveGState()
         let oval = CGMutablePath()
         oval.addEllipse(in: at(0, 0.5, 1, 1))
         c.addPath(oval); c.clip()
         c.drawLinearGradient(shade(color(0.93, 0.74, 0.62), color(0.74, 0.53, 0.42)), start: CGPoint(x: x - w / 2, y: y + f), end: CGPoint(x: x + w / 2, y: y), options: [.drawsAfterEndLocation])
-        c.setFillColor(color(0.17, 0.11, 0.08)); c.fillEllipse(in: at(-0.08, 1.02, 1.1, 0.42))
+        c.setFillColor(hair); c.fillEllipse(in: at(-0.08, 1.02, 1.1, 0.42))
         c.restoreGState()
         for side in [-1.0, 1.0] {
             c.setFillColor(color(0.55, 0.36, 0.28, 0.35)); c.fillEllipse(in: at(side * 0.22, 0.56, 0.3, 0.13))
@@ -113,6 +119,89 @@ enum DrawnTakes {
 
 /// Pictures of every room when RECORDER_SHOTS names a folder, and that each fits its window.
 final class RoomShotsTests: XCTestCase {
+    /// The Studio: alone, with a guest and a screen, waiting, the script, and the panel hidden. Each fits its window. The call is made up.
+    @MainActor
+    func testStudioShots() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        let model = AppModel.shared, d = UserDefaults.standard, folder = FileManager.default.temporaryDirectory.appendingPathComponent("page-\(UUID().uuidString)")
+        let was = [StudioPanel.tabKey, StudioPanel.hiddenKey, StudioPanel.widthKey, "studioBottom"].map { ($0, d.object(forKey: $0)) }, layout = model.prompter.layout
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("<!doctype html><body style='background:#345'>".utf8).write(to: folder.appendingPathComponent("index.html"))
+        let call = model.call, page = try XCTUnwrap(CallPage(files: folder)), root = folder.appendingPathComponent("takes"), before = (call.place, call.secret, call.hasSecret, call.ask, call.makePage), old = model.library.root
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: "https://guests.example.com") }
+        (call.secret, call.hasSecret, call.ask, call.makePage) = ({ "hush" }, { true }, { _ in }, { _ in page })
+        model.rooms.read = { _ in nil }
+        model.library.use(root)
+        defer {
+            model.rooms.leave()
+            call.leave()
+            (call.place, call.secret, call.hasSecret, call.ask, call.makePage) = before
+            model.library.use(old)
+            d.removeObject(forKey: "recordingsFolder")
+            model.scene.screen.onChange?(nil, nil)
+            model.prompter.layout = layout
+            for (key, value) in was { d.set(value, forKey: key) }
+            model.room = .record
+            try? FileManager.default.removeItem(at: folder)
+        }
+        model.room = .podcast
+        let guests = [CallGuest(id: "a", name: "Dana Levi", quality: "poor"), CallGuest(id: "b", name: "Sam", camera: false, mic: false, canRecord: false)]
+        for name in ["empty", "lobby", "new", "alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded"] {
+            if name == "lobby" {
+                for (n, one) in ["Dana Levi", "Weekly show", "A very long name for a room with two guests", "Old room"].enumerated() {
+                    let id = try model.rooms.create(one)
+                    if n < 2 { _ = try model.rooms.add(email: "dana@example.com", name: "Dana Levi", to: id); _ = try model.rooms.add(email: "sam.with.a.long.address@example.com", name: "", to: id) }
+                    if n == 3 { model.rooms.close(id) }
+                }
+                d.set(true, forKey: "closedRoomsShown")
+                model.rooms.picked = model.rooms.all.first { $0.name == "Dana Levi" }?.id
+            }
+            if name == "folded", let id = model.rooms.here {
+                // The session log, by itself: a sheet isn't in the window's picture.
+                model.rooms.rolls("REC_1"); model.rooms.paused(); model.rooms.stopped(thrown: false)
+                model.call.onArrived(id, "a", "REC_1", false)
+                let host = NSHostingView(rootView: SessionLogSheet(model: model, one: try XCTUnwrap(model.rooms.now)).kitSheet().background(Color(white: 0.15)).preferredColorScheme(.dark))
+                host.frame = CGRect(origin: .zero, size: host.fittingSize)
+                let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                try await Task.sleep(for: .seconds(0.5))
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("studio-log.png"))
+                window.close()
+            }
+            model.rooms.form = name == "new" ? .room : nil
+            if name == "alone" { model.rooms.enter(try XCTUnwrap(model.rooms.picked)) }
+            if name == "waiting" || name == "guest" { model.call.page?.onMessage?(.state(CallState(room: .connected, guests: name == "guest" ? guests : []))) }
+            if name == "guest" { model.scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil) }
+            d.set(name == "script" ? "script" : "people", forKey: StudioPanel.tabKey)
+            d.set(name == "hidden", forKey: StudioPanel.hiddenKey)
+            d.set(name == "narrow" ? EditorColumns.least : 0, forKey: StudioPanel.widthKey)
+            d.set(["words": 1, "folded": 2][name] ?? 0, forKey: "studioBottom")
+            for size in [Fit.smallest, CGSize(width: 1440, height: 900)] {
+                let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
+                let needs = NSHostingController(rootView: view).sizeThatFits(in: size)
+                XCTAssertLessThanOrEqual(needs.width, size.width + 0.5, "\(size) \(name)")
+                XCTAssertLessThanOrEqual(needs.height, size.height + 0.5, "\(size) \(name)")
+                let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).ignoresSafeArea().preferredColorScheme(.dark))
+                let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                host.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .seconds(0.7))
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("studio-\(name)-\(Int(size.width)).png"))
+                window.close()
+            }
+        }
+    }
+
     @MainActor
     func testShots() async throws {
         guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
@@ -154,13 +243,15 @@ final class RoomShotsTests: XCTestCase {
         for wallpaper in all ? Wallpaper.allCases.filter({ $0 != .own }) : [.dusk] {
             Look.shared.pick(wallpaper)
             for size in all && wallpaper == .dusk ? [Fit.smallest, CGSize(width: 1180, height: 760), CGSize(width: 1440, height: 900), CGSize(width: 2560, height: 1440)] : [CGSize(width: 1440, height: 900)] {
-                for room in ["record", "problem", "takes", "picked", "edit", "wide", "items", "color", "sound", "overlays", "export", "help"] where only == nil || only == room {
+                for room in ["record", "podcast", "problem", "takes", "picked", "edit", "wide", "items", "color", "sound", "overlays", "export", "help"] where only == nil || only == room {
                     let tab = ["items": "cuts", "color": "color", "sound": "sound", "overlays": "overlays"][room]
                     UserDefaults.standard.set(tab ?? "transcript", forKey: "editTab")
                     model.edit = edits[tab == nil && room != "export" ? room : "wide"]
                     model.problem = room == "problem" ? "The camera stopped sending its picture. Your sound is still being saved." : nil
                     if room == "picked" { model.pickAll() } else { model.pickNone() }
-                    model.room = ["record", "help", "problem"].contains(room) ? .record : .cutting
+                    model.room = room == "podcast" ? .podcast : ["record", "help", "problem"].contains(room) ? .record : .cutting
+                    // With a call shared, as far as the room can tell.
+                    if room == "podcast" { model.scene.screen.onPicked?(ScreenPick(app: "us.zoom.xos")); model.scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil) }
                     model.showHelp = room == "help"
                     model.export = room == "export" ? failed : nil
                     let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
@@ -178,6 +269,7 @@ final class RoomShotsTests: XCTestCase {
                     host.cacheDisplay(in: host.bounds, to: rep)
                     try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("room-\(room)-\(wallpaper.rawValue)-\(Int(size.width)).png"))
                     window.close()
+                    if room == "podcast" { model.scene.screen.onChange?(nil, nil) }
                 }
             }
         }

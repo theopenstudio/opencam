@@ -6,6 +6,60 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - Repository branding: add the OpenCam social preview and update project and installation links for Open Studio.
 
+## 1.100 (2026-12-24)
+
+- A new room, Studio, for recording two people. It has the same camera, mic and keys as Record, which is unchanged (ARI-501).
+- In it, you, your guest, a second camera and your screen can share the picture. The layouts are the ones Record has, as the same small pictures, for whoever is there. It can change at any time, also while recording.
+- The Studio opens in a lobby, where only you see your camera, and a meter shows that your mic works. The camera and mic you used last come on by themselves there. In it are your rooms. A room keeps the same links, its guests, its chat and everything recorded in it, in a project of its own, until you close it. Five can be open at once, and closed ones stay in a list.
+- Session log: every room writes down what happened, with the time. Who asked to come in, was let in or turned away, joined, left or came back, weak connections, Record, Pause, Resume and Stop, your screen, and when each guest's own recording was all here. Read it from the room's three dots.
+- Each guest has a link of their own that works only with their email. They wait until you click Let in, and see and hear nothing before that.
+- Takes whose files were moved or thrown away outside OpenCam go from the list when you come back to it.
+- Invite a guest with a link (ARI-503). They join in their browser, with nothing to install. Each of you is recorded on your own computer at full quality, so your camera, your mic, theirs and theirs are four separate files. Theirs comes to this Mac while you talk, and after Stop it goes into the take by itself, lined up with yours. Set up once in Settings, Calls (LiveKit Cloud, and the guest page's site).
+- A guide for setting up guest calls with your own LiveKit account: docs/CALLS.md. A guest page of your own is a choice: without one, links open the page everyone can use. Set up guest calls, in How to and in Settings, Calls, has the short version.
+- The parts of the Studio have names: the Stage and its tiles, the Side panel, the Bottom panel, the Control bar and the Take bar.
+- The Bottom panel folds in steps when you drag it down: first the numbers go, then the words, and a thin handle stays. Small icons under your words open Mic and sound, People and Script. Each person's meter is on their card, so the big one is gone here. Record is as before.
+- The layouts are in the Side panel, under People. Invite and Share a call's window are small buttons.
+- Names that don't fit turn into icons, in tabs and buttons, in every room.
+- Weak connection shows only when a guest's sound or picture is really missing pieces.
+- A browser tab with the same camera can no longer leave it at a smaller size between takes. OpenCam puts it back.
+- A Side panel beside the picture: invite with a link or share a call's window, you and each guest, how each is recorded, and how much of theirs is here. Script is its other tab. It can be hidden, and then People above the picture says how the call is.
+- A guest can be invited while you record. They are recorded from the moment they join, and pausing and resuming keeps everybody lined up.
+- Leave room works at any time, with or without a recording: in the Side panel, in More, on your guest's picture and in the room's menu. While you record it asks first, then stops and saves the recording. Leaving the Studio or quitting OpenCam does the same, and OpenCam says what it waits for. The call is also closed on the server, so nobody is left in it. Close room ends its links for good.
+- Remove, on a guest's card, takes one guest out. What they recorded still comes.
+- Your guest is told when the call has ended, also when OpenCam quits or stops without a word. If some of their recording is still on its way, their page says how much.
+- Show: banners, your logo, an overlay and pictures over the live picture. Each is a layer on the take afterwards, never in a recording.
+- After a recording in the Studio, Separate tracks is one click away.
+- Music and sounds in Show: play them while recording, and they are on the take's sounds row afterwards.
+- The Studio has its own settings, behind the gear beside the tabs: picture, codec, Clear voice, and full screen when recording starts.
+- Each guest has a sound meter, a volume for your ears, and Mute. Mute All Guests and Email a Guest Link are in the Side panel.
+- React: send an emoji during a call. It's a layer on the take afterwards, never in a recording.
+- Chat, beside People: write to everyone or to one guest while you record. It makes no sound and is in no recording.
+- The call goes on when other windows cover OpenCam. Mute, and a camera picked during the call, reach your guests too.
+- Your guest sees the screen you share, at up to 1920 by 1200. They pick how they see it: screen big, side by side or only people, on either side, and drag the line between.
+- Your guest picks their camera, mic and speaker before joining and during the call, with a speaker test, a mic level and the size they're recorded at. They can join with camera or mic off. Camera and mic are held while you record.
+- Your guest's camera comes through the call at up to 1080p, when their connection can carry it. Their own recording is full quality either way.
+- Your camera stays on during a call. It used to go off after two minutes without a key or the mouse. The Side panel says when it's off.
+- In full screen the Side panel is beside the picture. Drag its edge to resize it, in the window too.
+- The number keys follow that row, as in Record. With you, a guest and a screen: 1 Just me, 2 Screen over me, 3 Me over screen, 4 Screen beside, 5 Side by side, 6 Stacked, 7 your guest big, 8 Screen stage, 9 Only screen. D stays Marker.
+- The Screen menu is the same in both rooms: change or remove the screen, its layouts, Swap sides and Fill. In the Studio it also has Record its sound. Undo takes a Fill change back while recording as well.
+- With a guest and a shared screen, the layout starts as Screen Beside, and the screen stays when a guest joins.
+- The Studio's bottom row has what is pressed in the middle of a talk: Stop, Pause, Mute, Marker, Star, Scrap and Undo. The rest keep their keys and are in More. What is held until you stop says so.
+- Record a Zoom, Meet or FaceTime call: share its window in the Studio, and its sound is recorded as your guest's own voice, apart from yours. The two of you are laid out side by side. Record Its Sound on the picture's menu turns it on or off for any app (ARI-711).
+- Your camera can be used by the call at the same time. Its settings are held from Record to Stop, in every room, so the call can't make your picture smaller.
+- Add Guest puts in a video your guest recorded themselves, lined up by sound, by hand or by a clap (ARI-502).
+- Guest, under the editor's picture: name, volume, voice off, silence in one part, Remove Noise and Sound, for them only. Remove Guest puts the take back.
+- The transcript says who said what, and no pause is cut while somebody talks. A raw package has each voice as its own file, track and role.
+- Who talks when is saved with the take, for editing later. Nothing uses it yet.
+- A right-click on a picture also shows only that one, hides it or brings it back.
+- D, or Marker, marks a moment while you record a podcast. It shows on the bar and above the editor's timeline, and is saved in the take.
+- A podcast take has a Layout row in the editor, with the same layouts. Click a stretch to pick another one, drag an end to change when it starts or stops. Each is one Undo step. Other takes keep their Screen row.
+- Separate Tracks lists each guest too: their camera, their sound and the call's copy of them, by name, after yours.
+- A guest's picture can be moved, resized, cropped and masked in the editor like yours. A mask on it stays on it when it moves, or when the layout changes.
+- A camera cut to fit its place keeps the face in it.
+- A raw package has camera 2 as a track of its own where both show.
+- `swift run Recorder --selftest layouts <folder>` exports every layout in every frame and checks the pixels.
+- A test copy of the app opens beside the real OpenCam. Each app is still open only once, and a test copy no longer picks up what Claude sends to the real one.
+
 ## 1.99.32 (2026-12-24)
 
 - Side by side, Stacked and Side by side with the screen wider have even space around and between the pictures, and round corners, in new recordings and their exports (ARI-1053).

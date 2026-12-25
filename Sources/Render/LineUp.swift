@@ -86,6 +86,18 @@ package enum LineUp {
         return spans.indices.map { Piece(start: spans[$0].start, end: spans[$0].end, offset: found[$0], sure: sure[$0]) }
     }
 
+    /// When somebody clapped: the sharpest jump in loudness in the first two minutes of the stretch. nil: nothing is heard.
+    package static func clap(_ v: [Float], from: Double = 0, to: Double = .infinity) -> Double? {
+        let a = max(60, Int(from * rate)), b = min(v.count, Int(min(to, from + 120) * rate))
+        guard b > a else { return nil }
+        var best = (at: 0, jump: Float(0))
+        for i in a..<b {
+            let before = v[i - 60..<i - 5].max() ?? 0
+            if v[i] - before > best.jump { best = (i, v[i] - before) }
+        }
+        return best.jump > 0.01 ? Double(best.at) / rate : nil
+    }
+
     private static let step = 10
 
     /// The best lag, in steps, and how good the next best one is.

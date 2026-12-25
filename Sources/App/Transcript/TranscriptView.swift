@@ -185,6 +185,7 @@ struct TranscriptText: NSViewRepresentable {
         var storage: NSTextStorage?
         private weak var edit: EditorModel?
         private var words: [Word] = []
+        private var names: [String: String] = [:]
         private var places: [NSRange] = []
         private var timeline: Timeline?
         /// The layers' chips, where each is in the text, and which is selected.
@@ -213,13 +214,17 @@ struct TranscriptText: NSViewRepresentable {
             let selected = edit.selectedLayer?.id
             let layersChanged = timeline == nil || timeline?.layers != edit.timeline.layers || chosen != selected
             let plan = wordsChanged || layersChanged ? LayerChips.plan(edit.timeline.layers ?? [], words, selected: selected) : chips
-            if wordsChanged || chips != plan {
+            // With a guest, who says it is written before it.
+            let people = edit.guests.reduce(into: [String: String]()) { $0[$1.id] = $1.name }
+            if wordsChanged || chips != plan || names != people {
+                names = people
                 self.words = words
                 chips = plan
                 spots = []
                 let all = NSMutableString()
                 places = words.enumerated().map { i, word in
-                    if i > 0 { all.append(word.start - words[i - 1].end > 0.8 || word.cut != words[i - 1].cut ? "\n\n" : " ") }
+                    if i > 0 { all.append(word.start - words[i - 1].end > 0.8 || word.cut != words[i - 1].cut || word.who != words[i - 1].who ? "\n\n" : " ") }
+                    if !people.isEmpty, i == 0 || word.who != words[i - 1].who { all.append((word.who.map { people[$0] ?? Guest.unnamed } ?? "You") + ":  ") }
                     chip(i, all)
                     let at = all.length
                     all.append(word.text)

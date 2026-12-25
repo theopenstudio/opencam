@@ -93,6 +93,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: "Quit and Stop the Export")
             if alert.runModal() == .alertFirstButtonReturn { return .terminateCancel }
         }
+        // It ends in the app's own time, and then quits again.
+        if AppModel.shared.holdQuit() { return .terminateCancel }
         guard AppModel.shared.mustFinish else { return .terminateNow }
         AppModel.shared.finishThen { sender.reply(toApplicationShouldTerminate: true) }
         return .terminateLater
@@ -167,7 +169,7 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            KitTabs(tabs: [(.general, "General"), (.cameras, "Cameras"), (.sound, "Sound"), (.storage, "Storage"), (.look, "Look"), (.ai, "AI"), (.notes, "Notes"), (.content, "Content"), (.addOns, "Add-ons")], picked: $tab)
+            KitTabs(tabs: [(.general, "General", "gearshape"), (.cameras, "Cameras", "video"), (.sound, "Sound", "waveform"), (.storage, "Storage", "externaldrive"), (.look, "Look", "paintbrush"), (.ai, "AI", "sparkles"), (.notes, "Notes", "note.text"), (.content, "Content", "folder"), (.calls, "Calls", "phone"), (.addOns, "Add-ons", "puzzlepiece.extension")], picked: $tab)
             Group {
                 switch tab {
                 case .general: general.settingsPanel()
@@ -185,6 +187,7 @@ struct SettingsView: View {
                 case .ai: AISettings().glass()
                 case .notes: NotesSettings(kits: .shared).glass()
                 case .content: ContentSettings().settingsPanel()
+                case .calls: CallSettingsView(model: model).settingsPanel()
                 case .addOns: AddOnSettings().settingsPanel()
                 }
             }

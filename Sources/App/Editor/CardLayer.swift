@@ -31,8 +31,8 @@ struct EditorLayoutBar: View {
     var body: some View {
         if let stage = edit.cardStage {
             HStack(spacing: 8) {
-                LayoutRow(sources: [.me, .screen(0)], current: stage.scene, shape: edit.frame, frame: edit.frameSize, camera: stage.sizes[.me] ?? CGSize(width: 16, height: 9),
-                          screen: stage.sizes[.screen(0)].map { stage.scene.visible($0).size } ?? CGSize(width: 16, height: 9), keys: !edit.hasSecondCamera) { scene in
+                LayoutRow(sources: edit.cards(at: head.recorded), current: stage.scene, shape: edit.frame, frame: edit.frameSize, camera: stage.sizes[.me] ?? CGSize(width: 16, height: 9),
+                          screen: stage.sizes[.screen(0)].map { stage.scene.visible($0).size } ?? CGSize(width: 16, height: 9), keys: edit.podcast || !edit.hasSecondCamera) { scene in
                     if let choice = edit.layoutChoices(at: head.recorded).first(where: { $0.scene == scene }) { edit.pickLayout(choice) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

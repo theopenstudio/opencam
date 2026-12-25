@@ -16,6 +16,8 @@ iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" Resources/Icon/AppIco
 cp -R Resources/Room "$APP/Contents/Resources/Room"
 # The open fonts captions are drawn with, and their licenses.
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
+# The call page for guests who come by link (built from Web/ with build.mjs --app).
+cp -R Resources/Call "$APP/Contents/Resources/Call"
 codesign --force --deep -s "${SIGN_IDENTITY:--}" "$APP"
 if pgrep -f "$HOME/Applications/(OpenCam|Free the Cam|Recorder).app/Contents/MacOS/Recorder" >/dev/null; then
   echo "OpenCam is open. Quit it first, then run this again." >&2

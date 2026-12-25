@@ -1,6 +1,6 @@
 import Foundation
 
-/// Notices when the camera's picture changes size in the middle of a take, and when to try to put it back.
+/// Notices when the camera's picture isn't the size it should be, and when to try to put it back: in a take, and between takes.
 ///
 /// Only the arriving size is watched. The app never changes the camera while a take runs, so a new size
 /// is somebody else's doing (another app opened the same camera). A rotated picture, a pause and a resume

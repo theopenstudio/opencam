@@ -88,6 +88,8 @@ package final class TakeWriter {
     static let piece = CMTime(value: 300, timescale: 600)
     /// With no new picture for this long while sound arrives, the last one is held, so the sound stays in the video.
     static let frozen = 1.0
+    /// Sound up to this many samples early or late (30 ms) is laid end to end.
+    static let slack = 1440
     /// With no sound for this long while pictures arrive, silence is written up to a second ago. The movie waits for its sound:
     /// without it nothing more gets onto the disk. A second of room is left for sound that is only late.
     static let quiet = 2.0
@@ -295,7 +297,7 @@ package final class TakeWriter {
     private func place(_ input: [Float], pts: CMTime) {
         var samples = input
         let n = samples.count / channels
-        let (t0, ps, ms) = lock.withLock { (_t0!, pauses, mutes) }
+        let ms = lock.withLock { mutes }
         func frame(_ t: CMTime?) -> Int {
             guard let t else { return n }
             return min(n, max(0, Int(((t - pts).seconds * Self.rate).rounded())))
@@ -304,24 +306,34 @@ package final class TakeWriter {
             let (a, b) = (frame(m.start), frame(m.end))
             if a < b { for i in (a * channels)..<(b * channels) { samples[i] = 0 } }
         }
-        var edges = [(frame(t0), n)]
+        for part in kept(n, from: pts) { emit(Array(samples[(part.from * channels)..<(part.to * channels)]), at: part.at) }
+    }
+
+    /// The parts of `n` samples captured from `pts` on that are in the take, and where each goes in its files. None before the start. Any thread.
+    func kept(_ n: Int, from pts: CMTime) -> [(from: Int, to: Int, at: Int)] {
+        let (start, ps) = lock.withLock { (_t0, pauses) }
+        guard let start else { return [] }
+        func frame(_ t: CMTime?) -> Int {
+            guard let t else { return n }
+            return min(n, max(0, Int(((t - pts).seconds * Self.rate).rounded())))
+        }
+        var edges = [(frame(start), n)]
         for p in ps {
             let (a, b) = (frame(p.start), frame(p.end))
             if a >= b { continue }
             edges = edges.flatMap { r in [(r.0, min(r.1, a)), (max(r.0, b), r.1)] }
         }
-        for (a, b) in edges where a < b {
-            let at = seconds(at: pts + CMTime(value: CMTimeValue(a), timescale: 48000))
-            emit(Array(samples[(a * channels)..<(b * channels)]), at: Int((at * Self.rate).rounded()))
+        return edges.filter { $0.0 < $0.1 }.map { a, b in
+            (a, b, Int((seconds(at: pts + CMTime(value: CMTimeValue(a), timescale: 48000)) * Self.rate).rounded()))
         }
     }
 
     private func emit(_ input: [Float], at pos: Int) {
         var chunk = input[...]
         let gap = pos - framesOut
-        if gap > 1440 {  // over 30 ms missing: fill with silence to stay in sync
+        if gap > Self.slack {  // over 30 ms missing: fill with silence to stay in sync
             silence(gap)
-        } else if gap < -1440 {
+        } else if gap < -Self.slack {
             chunk = chunk.dropFirst(min(chunk.count, -gap * channels))
         }
         if !chunk.isEmpty { write(Array(chunk)) }

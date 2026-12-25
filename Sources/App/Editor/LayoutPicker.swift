@@ -2,20 +2,68 @@ import Document
 import Editing
 import SwiftUI
 
-/// The ways to lay out a moment of the take, for a right-click on the Screen row: the same ones, with the same names, as while recording.
+/// A moment on the Layout row.
+struct LayoutSpot: Identifiable, Equatable {
+    let time: Double, x: Double
+    var id: Double { time }
+}
+
+/// The ways to lay out a moment of the take, for a right-click on the Screen or Layout row: the same ones, with the same names, as while recording.
 struct LayoutChoicesMenu: View {
     @ObservedObject var edit: EditorModel
     let time: Double
 
     var body: some View {
-        ForEach(edit.layoutChoices(at: time)) { choice in
-            Toggle(choice.menuTitle, isOn: Binding(get: { choice.on }, set: { _ in if !choice.on { edit.lay(choice, at: time) } }))
-        }
+        ForEach(edit.layoutChoices(at: time)) { item($0) }
+        let more = edit.moreLayouts(at: time)
+        if !more.isEmpty { Divider() }
+        ForEach(more) { item($0) }
         let on = edit.fills(at: time), gaps = edit.gaps(at: time), swaps = edit.canSwap(at: time)
         if swaps || on != nil || gaps != nil { Divider() }
         if swaps { Button("Swap Sides") { edit.swapSides(at: time) } }
         if let on { Toggle("Fill", isOn: Binding(get: { on }, set: { _ in edit.toggleFill(at: time) })) }
         if let gaps { Toggle("Margins", isOn: Binding(get: { gaps }, set: { _ in edit.toggleGaps(at: time) })) }
+    }
+
+    private func item(_ choice: LayoutChoice) -> some View {
+        Toggle(choice.menuTitle, isOn: Binding(get: { choice.on }, set: { _ in if !choice.on { edit.lay(choice, at: time) } }))
+    }
+}
+
+/// The same, as pictures, over a podcast take's Layout row. Stays open, so ways can be tried.
+struct LayoutPicker: View {
+    @ObservedObject var edit: EditorModel
+    let time: Double
+
+    var body: some View {
+        let shape = edit.frameSize, has = edit.cards(at: time)
+        VStack(alignment: .leading, spacing: 12) {
+            KitLabel("Layout")
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(104), spacing: 10), count: 4), alignment: .leading, spacing: 10) {
+                ForEach(edit.layoutChoices(at: time)) { choice in
+                    Button { edit.lay(choice, at: time) } label: {
+                        VStack(spacing: 5) {
+                            LayoutSketch(scene: choice.scene, has: has, frame: shape)
+                                .frame(width: 96, height: 60)
+                                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(choice.on ? Color.accentColor : .clear, lineWidth: 2).padding(-3))
+                            Text(choice.title).font(.system(size: 11)).multilineTextAlignment(.center).lineLimit(2).frame(height: 28, alignment: .top)
+                        }
+                        .frame(width: 104)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityAddTraits(choice.on ? .isSelected : [])
+                }
+            }
+            Flow(spacing: 8) {
+                ForEach(edit.moreLayouts(at: time)) { choice in Button(choice.title) { edit.lay(choice, at: time) }.buttonStyle(.pill(on: choice.on)) }
+                if edit.canSwap(at: time) { Button("Swap sides") { edit.swapSides(at: time) }.buttonStyle(.pill).howTo("Swap sides") }
+                if let on = edit.fills(at: time) { Button("Fill") { edit.toggleFill(at: time) }.buttonStyle(.pill(on: on)).howTo("Fill") }
+                if let gaps = edit.gaps(at: time) { Button("Margins") { edit.toggleGaps(at: time) }.buttonStyle(.pill(on: gaps)).howTo("Margins") }
+            }
+        }
+        .focusable(false)
+        .padding(16)
+        .frame(width: 478)
     }
 }
 

@@ -8,8 +8,8 @@ import Jobs
 // Started by an AI program on this Mac. Reads a message per line, and answers on a line. It ends when that program does.
 setvbuf(stdout, nil, _IOLBF, 0)
 
-// Inside the app, these are the app's own settings.
-let settings = Bundle.main.bundleIdentifier == "local.recorder" ? UserDefaults.standard : UserDefaults(suiteName: "local.recorder") ?? .standard
+// Inside the app, or a test copy of it, these are the app's own settings.
+let settings = Bundle.main.bundleIdentifier.map { $0 == "local.recorder" || $0.hasPrefix("local.recorder.") } == true ? UserDefaults.standard : UserDefaults(suiteName: "local.recorder") ?? .standard
 
 func root() -> URL {
     if let test = ProcessInfo.processInfo.environment["FREE_THE_CAM_RECORDINGS"] { return URL(fileURLWithPath: test) }

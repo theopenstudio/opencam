@@ -1,12 +1,14 @@
 import AppKit
 
 /// One OpenCam at a time, also when there are two copies of the app. macOS only stops a second one from the same place.
+/// A test copy (scripts/test-copy.sh) is another app, with its own settings, recordings, jobs and agents' folder, so it can be open beside the real one.
 enum OnlyOne {
     /// Held until the app ends. macOS lets go of it, also after a crash, so it can't get stuck.
     nonisolated(unsafe) private static var held: Int32 = -1
 
-    private static var file: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Free the Cam/open.lock")
+    /// Each app has its own. OpenCam keeps the name older versions lock, so those can't be open twice either.
+    static func file(for id: String, in support: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]) -> URL {
+        support.appendingPathComponent("Free the Cam/" + (id == "local.recorder" ? "open.lock" : "open-\(id).lock"))
     }
 
     /// The open file, locked. nil: another one has it. -1: it can't be made, and that must not keep the app from opening.
@@ -25,7 +27,7 @@ enum OnlyOne {
     static func isOpen() -> Bool {
         // `swift run` has no bundle, and is for working on the app.
         guard let id = Bundle.main.bundleIdentifier else { return false }
-        if let fd = lock(file) { held = fd; return false }
+        if let fd = lock(file(for: id)) { held = fd; return false }
         let me = ProcessInfo.processInfo.processIdentifier
         if let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { $0.processIdentifier != me })?.bundleURL {
             let show = Process()

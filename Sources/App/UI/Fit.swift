@@ -19,6 +19,12 @@ extension EnvironmentValues {
         get { self[StackedKey.self] }
         set { self[StackedKey.self] = newValue }
     }
+    /// No button in this row has a key, so none keeps room for one.
+    var keylessControls: Bool {
+        get { self[KeylessControls.self] }
+        set { self[KeylessControls.self] = newValue }
+    }
+
     /// The editor's bar, whose buttons are taller.
     var tallControls: Bool {
         get { self[TallKey.self] }
@@ -143,4 +149,8 @@ struct NameField: View {
             }
             .onDisappear { if let clicks { NSEvent.removeMonitor(clicks) } }
     }
+}
+
+private struct KeylessControls: EnvironmentKey {
+    static let defaultValue = false
 }

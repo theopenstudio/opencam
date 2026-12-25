@@ -40,7 +40,7 @@ package struct AgentLibrary {
                 all.append(.init(movie: movie, project: Self.project(of: movie), edit: edit, recording: Document.Take.load(for: movie)))
             }
         }
-        let parts = Set(all.flatMap { t in ((t.edit.more ?? []).map(\.file) + t.timeline.files).filter { $0 != t.movie.lastPathComponent } })
+        let parts = Set(all.flatMap { t in ((t.edit.more ?? []).map(\.file) + t.timeline.files + t.timeline.guestFiles).filter { $0 != t.movie.lastPathComponent } })
         let names = Set(all.map { $0.movie.deletingPathExtension().lastPathComponent })
         return all.filter { t in !parts.contains(t.movie.lastPathComponent) && !(t.edit.partOf.map { $0 != t.movie.deletingPathExtension().lastPathComponent && names.contains($0) } ?? false) }.sorted { date($0) > date($1) }
     }
