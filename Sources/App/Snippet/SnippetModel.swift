@@ -49,10 +49,12 @@ final class SnippetModel: ObservableObject {
         var made: URL?
         var progress = 0.0
         var problem: String?
+        /// Stop can be taken back: it goes on where it stopped.
+        var canGoOn = false
     }
 
     /// What the card says when there is no recording to show.
-    enum Card { case saved(Saved), permission, message(String), cancelled }
+    enum Card { case saved(Saved), permission, message(String), cancelled(String) }
 
     @Published private(set) var phase = Phase.idle
     @Published var mode = Mode(rawValue: UserDefaults.standard.string(forKey: "snippetMode") ?? "") ?? .area { didSet { UserDefaults.standard.set(mode.rawValue, forKey: "snippetMode") } }
@@ -64,6 +66,14 @@ final class SnippetModel: ObservableObject {
     @Published private(set) var trouble: String?
     @Published private(set) var card: Card?
     @Published private(set) var copied = false
+    /// X was pressed. It's paused, and asks what to do with what there is. Nothing is thrown away without a yes.
+    @Published private(set) var asks = false
+    /// Something else is being picked for the recording that is going on. It's paused meanwhile.
+    @Published private(set) var changing = false
+    /// The recording this one goes into.
+    @Published private(set) var into: AppModel.Over?
+    /// The cameras there are now, registered or not.
+    @Published private(set) var cameras: [DeviceInfo] = []
 
     // MARK: What to record with
 
@@ -103,6 +113,18 @@ final class SnippetModel: ObservableObject {
     private var whenDone: [() -> Void] = []
     private var asking: Timer?
     private var picker: ApplePicker?
+    /// It was recording when it was paused to ask or to pick, so it records again after that.
+    private var goesOn = false
+    /// Asked for in the editor. OpenCam comes back when it's done.
+    private var fromEditor = false
+    /// The card of the recording that is being continued.
+    private var before: Saved?
+    /// The last one that was thrown away, for as long as OpenCam is open.
+    @Published private(set) var thrown: (trashed: AppModel.Trashed, movie: URL)?
+    /// Videos to make again: what is in them changed.
+    private var redo: Set<URL> = []
+    private var faceID: String?
+    private var ownWindow = false
 
     /// Something is being picked, recorded or saved.
     var isOn: Bool { phase != .idle }
@@ -121,6 +143,13 @@ final class SnippetModel: ObservableObject {
         recorder.onLevel = { [weak self] in self?.level = $0 }
         recorder.onTrouble = { [weak self] in self?.trouble = $0 }
         recorder.onFinish = { [weak self] in self?.finished($0) }
+        cameras = CaptureEngine.present()
+        for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] n in
+                let gone = name == AVCaptureDevice.wasDisconnectedNotification ? (n.object as? AVCaptureDevice)?.uniqueID : nil
+                MainActor.assumeIsolated { self?.camerasChanged(gone: gone) }
+            }
+        }
         camera.onError = { [weak self] why in
             guard let self else { return }
             self.trouble = "Your camera isn't recorded: \(why)"
@@ -131,14 +160,32 @@ final class SnippetModel: ObservableObject {
     // MARK: Devices
 
     var mics: [DeviceInfo] { app.mics }
-    var cameras: [DeviceInfo] { app.cameras }
     private var micDevice: AVCaptureDevice? {
         guard usesMic, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return nil }
         return [chosenMic, app.micID].compactMap { $0 }.lazy.compactMap { AVCaptureDevice(uniqueID: $0) }.first ?? AVCaptureDevice.default(for: .audio)
     }
     private var faceDevice: AVCaptureDevice? {
         guard usesFace, AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return nil }
-        return [chosenFace, app.cameraID].compactMap { $0 }.lazy.compactMap { AVCaptureDevice(uniqueID: $0) }.first ?? AVCaptureDevice.default(for: .video)
+        return usedFace.flatMap { AVCaptureDevice(uniqueID: $0.id) }
+    }
+    /// The one your face comes from: the one you picked for this, else OpenCam's own, else any there is.
+    private var usedFace: DeviceInfo? { [chosenFace, app.cameraID].compactMap { $0 }.lazy.compactMap { id in self.cameras.first { $0.id == id } }.first ?? cameras.first }
+    var noCamera: Bool { cameras.isEmpty }
+    var noMic: Bool { mics.isEmpty && AVCaptureDevice.default(for: .audio) == nil }
+
+    /// One was plugged in or taken out.
+    private func camerasChanged(gone: String?) {
+        lookForCameras()
+        if isRecording, let gone, gone == faceID {
+            faceID = nil
+            trouble = "Your camera was unplugged, so your face isn't recorded any more. Your screen is."
+        }
+        warm()
+    }
+
+    func lookForCameras() {
+        let now = CaptureEngine.present()
+        if now != cameras { cameras = now }
     }
     /// Wanted, and turned off for OpenCam in macOS.
     var micBlocked: Bool { usesMic && [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .audio)) }
@@ -148,7 +195,7 @@ final class SnippetModel: ObservableObject {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(what)") { NSWorkspace.shared.open(url) }
     }
     var micShown: String { micDevice?.localizedName ?? "Mic" }
-    var faceShown: String { faceDevice?.localizedName ?? "Camera" }
+    var faceShown: String { usedFace?.name ?? "Camera" }
 
     /// Asks macOS once, the first time each is wanted.
     private func ask(_ type: AVMediaType) {
@@ -195,27 +242,113 @@ final class SnippetModel: ObservableObject {
 
     /// From a menu or a key.
     func choose(_ mode: Mode) {
-        guard phase == .idle || phase == .picking else { return }
+        guard phase == .idle || phase == .picking || changing else { return }
         self.mode = mode
-        if phase == .picking { return windows.sync() }
+        if phase == .picking || changing { return windows.sync() }
+        (into, before, fromEditor) = (nil, nil, false)
+        open()
+    }
+
+    private func open() {
         if let why = inTheWay { return show(.message(why)) }
         guard CGPreflightScreenCaptureAccess() else { return askPermission() }
         show(nil)
         (trouble, pick) = (nil, nil)
+        lookForCameras()
         phase = .picking
         warm()
+    }
+
+    /// In the editor: more of this screen recording, with the tools it was made with. It goes into it by itself, and OpenCam comes back.
+    func add(to over: AppModel.Over) {
+        guard phase == .idle else { return app.show("Your screen is being recorded already") }
+        let was = Take.load(for: over.take.movie)?.screen
+        if let kind = was.flatMap({ Mode(rawValue: $0.kind) }) { mode = kind }
+        if let area = was?.area, area.count == 4 { store.set(area, forKey: "snippetArea") }
+        (into, before, fromEditor) = (over, nil, true)
+        // What is recorded is mostly behind OpenCam's window. It stays when it was in the picture itself.
+        guard was?.own != true, !SnippetWindows.isOff, inTheWay == nil, CGPreflightScreenCaptureAccess() else { return open() }
+        NSApp.hide(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self, self.phase == .idle, self.into != nil else { return }
+            self.open()
+        }
+    }
+
+    /// The area that is there when the picker opens.
+    var startArea: CGRect? {
+        if changing { return pick?.target.isArea == true ? pick?.rect : nil }
+        return into == nil ? nil : lastArea?.rect
     }
 
     /// The key: picks, or stops and saves what is being recorded.
     func key() { isRecording ? stop() : phase == .picking ? cancelPicking() : choose(mode) }
 
     func cancelPicking() {
+        if changing { return stayHere() }
         guard phase == .picking else { return }
         picker?.close()
         picker = nil
         windows.quiet = false
         phase = .idle
         warm()
+        leave()
+    }
+
+    /// Nothing was added. Back to where it was asked for.
+    private func leave() {
+        let old = before, editor = fromEditor
+        (into, before, fromEditor) = (nil, nil, false)
+        if editor { windows.openMain() }
+        if let old { again(old) }
+    }
+
+    /// The card of an earlier recording, back.
+    private func again(_ old: Saved) {
+        show(.saved(old))
+        if old.share == nil, holds(old.movie) == nil { prepare(old.movie) }
+    }
+
+    // MARK: Something else, in the middle of it
+
+    /// Pauses, and lets you pick another area, window or screen. It goes on as soon as you have.
+    func changeWhat() {
+        guard isRecording, !changing, !asks else { return }
+        goesOn = phase == .recording
+        recorder.pause()
+        if let now = pick?.target { mode = now.isArea ? .area : now.isWindow ? .window : .screen }
+        changing = true
+        windows.sync()
+    }
+
+    /// Esc: it goes on with what it had.
+    private func stayHere() {
+        changing = false
+        windows.sync()
+        if goesOn { recorder.resume() }
+    }
+
+    private func change(to new: Pick) {
+        let old = pick, mine = run
+        changing = false
+        pick = new
+        windows.sync()
+        windows.moveFace()
+        Task {
+            do {
+                try await recorder.change(to: new.target, hide: windows.hidden)
+                guard mine == run, isRecording else { return }
+                trouble = nil
+                placeFace()
+            } catch {
+                guard mine == run, isRecording else { return }
+                pick = old
+                trouble = "That could not be recorded, so it's still what you had before. \(error.localizedDescription)"
+                windows.moveFace()
+            }
+            windows.sync()
+            if goesOn { recorder.resume() }
+        }
     }
 
     /// The area of the last recording, in macOS's own places, if its display is still there.
@@ -255,7 +388,7 @@ final class SnippetModel: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 guard case .permission? = self.card else { self.asking?.invalidate(); return }
-                if CGPreflightScreenCaptureAccess() { self.asking?.invalidate(); self.choose(self.mode) }
+                if CGPreflightScreenCaptureAccess() { self.asking?.invalidate(); self.open() }
             }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -293,6 +426,7 @@ final class SnippetModel: ObservableObject {
     static let project = "Screen recordings"
 
     private func start(_ new: Pick) {
+        if changing { return change(to: new) }
         guard phase == .picking else { return }
         if let why = inTheWay { cancelPicking(); return show(.message(why)) }
         pick = new
@@ -308,28 +442,34 @@ final class SnippetModel: ObservableObject {
         let mine = run
         (seconds, level, muted, mutes, throwAway, again) = (0, 0, false, [], false, false)
         cameraName = camera.isRunning ? faceDevice?.localizedName : nil
+        faceID = camera.isRunning ? faceDevice?.uniqueID : nil
+        ownWindow = isOwn(pick)
         micName = micDevice?.localizedName
         if micBlocked { trouble = "macOS doesn't let OpenCam use your mic, so your voice isn't recorded." }
+        if usesFace, noCamera { trouble = "No camera connected, so your face isn't recorded." }
         if faceBlocked { trouble = "macOS doesn't let OpenCam use your camera, so your face isn't recorded." }
         windows.sync()
         Task {
             do {
-                let folder = Package.url(Self.project, in: app.library.root).appendingPathComponent("media")
+                // Beside the recording it goes into.
+                let folder = into?.take.folder ?? Package.url(Self.project, in: app.library.root).appendingPathComponent("media")
+                let size = into.flatMap { Take.load(for: $0.take.movie)?.video }.map { CGSize(width: $0.width, height: $0.height) }
                 let files = try SnippetRecorder.newFiles(in: folder)
                 app.library.live = files.baseName
                 var facts = LiveFacts(movie: "", startedAt: Date(), camera: Take.ofScreen, mic: micName ?? Self.noMic, codec: VideoCodecChoice.hevc.jsonName, fps: SnippetRecorder.fps)
                 facts.title = title
+                facts.into = into?.take.title
                 note = try? LiveNote(facts, movie: files.movie, in: app.library.root)
                 layouts = SceneFile()
                 placeFace()
-                try await recorder.start(pick.target, files: files, face: camera.isRunning ? camera : nil, sound: usesSound, hide: windows.hidden)
+                try await recorder.start(pick.target, files: files, face: camera.isRunning ? camera : nil, sound: usesSound, hide: windows.hidden, size: size)
                 if mine == run, isOn, camera.isRunning { try? layouts.save(for: files.movie) }
             } catch {
                 guard mine == run else { return }
                 note?.done()
                 note = nil
                 rest()
-                show(.message("Your screen could not be recorded. \(error.localizedDescription)"))
+                failed("Your screen could not be recorded. \(error.localizedDescription)")
             }
         }
         // macOS says nothing when no picture comes.
@@ -340,7 +480,22 @@ final class SnippetModel: ObservableObject {
         }
     }
 
-    static let noMic = "No mic", macSound = "Computer sound"
+    /// Nothing was recorded. What there was before is still there, and the card says so.
+    private func failed(_ why: String) {
+        let old = before
+        leave()
+        if var old { old.problem = why; show(.saved(old)) } else { show(.message(why)) }
+    }
+
+    /// OpenCam's own window is what is in the picture.
+    private func isOwn(_ pick: Pick) -> Bool {
+        guard !SnippetWindows.isOff else { return false }
+        let all = SnippetWindow.all()
+        if case .window(let id) = pick.target { return all.first { $0.id == id }?.own ?? false }
+        return pick.rect.flatMap { r in all.first { $0.rect.contains(CGPoint(x: r.midX, y: r.midY)) } }?.own ?? false
+    }
+
+    nonisolated static let noMic = "No mic", macSound = "Computer sound"
 
     private var title: String { "\(pick?.target.isArea == true ? "Screen area" : pick?.label ?? "Screen") \(Date().formatted(date: .omitted, time: .shortened))" }
 
@@ -350,7 +505,7 @@ final class SnippetModel: ObservableObject {
             phase = .recording
             if clock == nil { tick() }
         case .paused: phase = .paused
-        case .finishing: phase = .saving
+        case .finishing: (phase, asks, changing) = (.saving, false, false)
         case .starting: phase = .starting
         // Nothing had begun yet, so nothing will be handed over.
         case .idle:
@@ -359,7 +514,7 @@ final class SnippetModel: ObservableObject {
                 note?.done()
                 note = nil
                 rest()
-                if let never { show(.message(never)) }
+                if let never { failed(never) } else { leave() }
             }
         }
         windows.sync()
@@ -403,7 +558,11 @@ final class SnippetModel: ObservableObject {
         recorder.stop(because: why)
     }
 
-    func togglePause() { phase == .paused ? recorder.resume() : recorder.pause() }
+    func togglePause() {
+        if changing { return }
+        if asks { return keep() }
+        phase == .paused ? recorder.resume() : recorder.pause()
+    }
 
     func toggleMute() {
         guard isRecording, micName != nil else { return }
@@ -419,7 +578,34 @@ final class SnippetModel: ObservableObject {
         recorder.stop()
     }
 
-    /// Stops, and what was recorded goes to the Trash, with a way back. Nothing asks: the way back is quicker than a question.
+    /// X. A slip of the hand never costs a recording: it's paused, and you say what to do with it.
+    func askToCancel() {
+        guard isRecording else { return cancel() }
+        guard !asks else { return }
+        if !changing { goesOn = phase == .recording }
+        changing = false
+        recorder.pause()
+        asks = true
+        windows.sync()
+    }
+
+    /// Goes on recording.
+    func keep() {
+        guard asks else { return }
+        asks = false
+        windows.sync()
+        recorder.resume()
+    }
+
+    /// Esc: as it was before X.
+    func neverMind() {
+        guard asks else { return }
+        if goesOn { return keep() }
+        asks = false
+        windows.sync()
+    }
+
+    /// Stops, and what was recorded goes to the Trash, with a way back.
     func cancel() {
         guard isRecording || phase == .starting else { return cancelPicking() }
         throwAway = true
@@ -449,7 +635,8 @@ final class SnippetModel: ObservableObject {
         guard camera.isRunning, let circle = windows.circle, let rect = windows.recorded else { return }
         let box = SnippetPlaces.card(circle, on: rect)
         store.set([box.x, box.y], forKey: "snippetFacePlace")
-        layouts.add(.face(at: box), at: isRecording ? recorder.seconds : 0)
+        guard !changing else { return }
+        layouts.add(.face(at: SnippetPlaces.inFrame(box, seen: rect.size, frame: recorder.frame)), at: isRecording ? recorder.seconds : 0)
     }
 
     /// Where it goes on a recording: where it was last time.
@@ -481,7 +668,7 @@ final class SnippetModel: ObservableObject {
             note?.done()
             note = nil
             rest()
-            return throwAway ? () : show(.message("Nothing was recorded. \(r.problem ?? "")"))
+            return throwAway ? leave() : failed("Nothing was recorded. \(r.problem ?? "")")
         }
         var wrong = r.problem, isSaved = true
         do { try save(r, title) } catch {
@@ -492,31 +679,95 @@ final class SnippetModel: ObservableObject {
         }
         note?.done()
         note = nil
-        let thrown = throwAway, more = again
-        if thrown { app.throwOut([movie] + (r.face.map { [$0.file] } ?? []), "Screen recording cancelled. It's in the Trash.") }
-        if thrown, more, whenDone.isEmpty {
+        let gone = throwAway, more = again
+        if gone { throwOut([movie] + (r.face.map { [$0.file] } ?? []), "Screen recording cancelled. It's in the Trash.") }
+        if gone, more, whenDone.isEmpty {
             phase = .picking  // the mic and the camera stay on
             return begin()
         }
+        if let into, !gone, isSaved {
+            // Still saving, so quitting waits for it too.
+            Task { await join(r, title, wrong, to: into) }
+            return
+        }
+        let added = into != nil
         rest()
         app.library.reload()
-        if thrown { return show(.cancelled) }
-        var saved = Saved(movie: movie, title: title, length: r.duration)
-        saved.problem = wrong
+        if gone {
+            before = nil
+            leave()
+            return show(.cancelled(added ? "What you added is in the Trash. The recording before it is still there." : "It's in the Trash."))
+        }
+        leave()
+        finish(movie, title, r.duration, wrong, saved: isSaved)
+    }
+
+    private func finish(_ movie: URL, _ title: String, _ length: Double, _ wrong: String?, saved isSaved: Bool) {
+        var saved = Saved(movie: movie, title: title, length: length)
+        (saved.problem, saved.canGoOn) = (wrong, isSaved)
         show(.saved(saved))
-        prepare(movie)
+        remake(movie)
         if isSaved { app.sendAfter(movie, json: TakeStore.url(for: movie)) }
+    }
+
+    /// The new part goes into the recording it was made for. It's saved by itself already, so whatever goes wrong here, it isn't lost.
+    private func join(_ r: SnippetResult, _ title: String, _ wrong: String?, to over: AppModel.Over) async {
+        let movie = r.files.movie, editor = fromEditor
+        var wrong = wrong, isIn = true
+        do { try await app.put(movie, length: r.duration, face: r.face, camera: cameraName ?? "Camera", into: over) } catch {
+            isIn = false
+            wrong = "It could not be added to \(over.take.title), so it is a recording of its own. \(error.localizedDescription)"
+        }
+        (into, before, fromEditor) = (nil, nil, false)
+        rest()
+        app.library.reload()
+        let host = await TakeLibrary.item(isIn ? over.take.movie : movie)
+        if isIn { app.sendAfter(movie, json: TakeStore.url(for: movie)) }
+        guard editor else { return isIn ? finish(host.movie, host.title, host.length, wrong, saved: true) : finish(movie, title, r.duration, wrong, saved: true) }
+        windows.openMain()
+        app.openEditor(host)
+        if let wrong { app.problem = wrong }
+    }
+
+    private func throwOut(_ movies: [URL], _ message: String) {
+        let was = app.trashed?.id
+        app.throwOut(movies, message)
+        if let now = app.trashed, now.id != was { thrown = (now, movies[0]) }
+    }
+
+    /// Stop was pressed too soon. It goes on with the same picture, sound and face, in the same recording.
+    func goOn() {
+        guard phase == .idle, case .saved(let old)? = card, old.canGoOn, let pick else { return }
+        if let why = inTheWay { return change(old.movie) { $0.problem = why } }
+        phase = .picking  // nothing else begins meanwhile
+        Task {
+            let take = await TakeLibrary.item(old.movie)
+            guard phase == .picking else { return }
+            guard case .saved(let now)? = card, now.movie == old.movie else { phase = .idle; return warm() }
+            (into, before, fromEditor) = (.init(take: take, start: take.length, kind: .more), now, false)
+            show(nil)
+            trouble = nil
+            lookForCameras()
+            warm()
+            // Its window was closed: pick another.
+            if case .window(let id) = pick.target, SnippetWindow.isGone(id) { return }
+            begin()
+        }
     }
 
     /// Makes a take of the files, like any other in the Cutting room.
     func save(_ r: SnippetResult, _ title: String) throws {
         let movie = r.files.movie, seconds = (r.duration * 1000).rounded() / 1000
         if muted, !mutes.isEmpty { mutes[mutes.count - 1].end = seconds }
-        let take = Take(
+        var take = Take(
             startedAt: r.startedAt, duration: seconds,
             video: .init(file: movie.lastPathComponent, width: r.width, height: r.height, fps: r.fps, codec: VideoCodecChoice.hevc.jsonName, droppedFrames: r.dropped),
             audio: .init(file: r.files.wav.lastPathComponent, device: micName ?? Self.noMic, sampleRate: 48000),
             camera: Take.ofScreen, segments: [.init(start: 0, end: seconds, firstLine: nil, lastLine: nil)], mutes: mutes, marks: [], lineTimes: [])
+        if let pick {
+            let area = pick.target.isArea ? pick.rect.map { [$0.minX, $0.minY, $0.width, $0.height].map(Double.init) } : nil
+            take.screen = .init(kind: (pick.target.isArea ? Mode.area : pick.target.isWindow ? .window : .screen).rawValue, area: area, own: ownWindow ? true : nil)
+        }
         var edit = (try? Edit.load(for: movie)) ?? Edit()
         edit.title = title
         try edit.save(for: movie)
@@ -539,6 +790,13 @@ final class SnippetModel: ObservableObject {
 
     // MARK: After it
 
+    /// Again, once the one that is being made has stopped: what is in it changed.
+    private func remake(_ movie: URL) {
+        guard holds(movie) != nil else { return prepare(movie) }
+        redo.insert(movie)
+        exports[movie]?.cancel()
+    }
+
     /// Makes the video to share, in the background, the way the Cutting room's Export does.
     func prepare(_ movie: URL) {
         preparing.insert(movie)
@@ -551,6 +809,7 @@ final class SnippetModel: ObservableObject {
                 let (media, timeline) = try await EditorModel.opened(await TakeLibrary.item(movie))
                 preparing.remove(movie)
                 if trashing.contains(movie) { return trashNow(movie) }
+                if redo.remove(movie) != nil { return prepare(movie) }
                 let job = ExportJob(try ExportKind.mp4.session(media, timeline), name: movie.deletingPathExtension().lastPathComponent)
                 exports[movie] = job
                 let watch = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.change(movie) { $0.progress = job.progress } } }
@@ -560,6 +819,7 @@ final class SnippetModel: ObservableObject {
                     guard let self, let job else { return }
                     self.exports[movie] = nil
                     if self.trashing.contains(movie) { return self.trashNow(movie) }
+                    if self.redo.remove(movie) != nil { return self.prepare(movie) }
                     if let url = job.done { self.ready(url, movie) } else { self.change(movie) { $0.problem = job.problem } }
                     self.app.library.reload()
                 }
@@ -576,11 +836,12 @@ final class SnippetModel: ObservableObject {
 
     /// Why this recording's files can't be moved now. nil: they can.
     func holds(_ movie: URL) -> String? {
-        preparing.contains(movie) || exports[movie] != nil ? "Its video is still being made. Try again when it's done." : nil
+        if isOn, phase != .picking, into?.take.movie == movie { return "Your screen is being recorded into it. Stop that first." }
+        return preparing.contains(movie) || exports[movie] != nil ? "Its video is still being made. Try again when it's done." : nil
     }
 
     func holds(project: String) -> String? {
-        guard project == Self.project else { return nil }
+        guard project == Self.project || project == into?.take.project else { return nil }
         return phase != .idle && phase != .picking ? "Your screen is being recorded into it. Stop that first." : isMaking ? "A video in it is still being made. Try again when it's done." : nil
     }
 
@@ -651,20 +912,32 @@ final class SnippetModel: ObservableObject {
 
     private func trashNow(_ movie: URL) {
         trashing.remove(movie)
-        app.throwOut([movie] + SnippetFace.files(of: movie), "The screen recording is in the Trash.")
+        throwOut([movie] + SnippetFace.files(of: movie), "The screen recording is in the Trash.")
         // Not over the card of a newer one.
         if case .saved(let s)? = card, s.movie != movie { return }
-        show(.cancelled)
+        show(.cancelled("It's in the Trash."))
     }
 
+    /// Out of the Trash, and on its card again. Also long after its card has gone, from the menu.
     func putBack() {
-        app.putBack()
+        guard let old = thrown, phase == .idle else { return }
+        thrown = nil
+        app.putBack(old.trashed)
         show(nil)
+        guard FileManager.default.fileExists(atPath: old.movie.path) else { return }
+        Task {
+            let take = await TakeLibrary.item(old.movie)
+            guard phase == .idle, card == nil else { return }
+            show(.saved(.init(movie: old.movie, title: take.title, length: take.length)))
+            if holds(old.movie) == nil { prepare(old.movie) }
+        }
     }
 
     /// Only for pictures of the small windows in tests.
-    func pose(_ phase: Phase, _ pick: Pick? = nil, seconds: Double = 0, level: Float = 0, muted: Bool = false, trouble: String? = nil, mic: String? = nil, card: Card? = nil) {
+    func pose(_ phase: Phase, _ pick: Pick? = nil, seconds: Double = 0, level: Float = 0, muted: Bool = false, trouble: String? = nil, mic: String? = nil, card: Card? = nil, asks: Bool = false, changing: Bool = false, into: AppModel.Over? = nil, cameras: [DeviceInfo]? = nil) {
         (self.phase, self.pick, self.seconds, self.level, self.muted, self.trouble, micName, self.card) = (phase, pick, seconds, level, muted, trouble, mic, card)
+        (self.asks, self.changing, self.into) = (asks, changing, into)
+        if let cameras { self.cameras = cameras }
     }
 
     func show(_ new: Card?) {
@@ -676,17 +949,21 @@ final class SnippetModel: ObservableObject {
 
 extension SnippetTarget {
     var isArea: Bool { if case .area = self { true } else { false } }
+    /// Also one from macOS's own picker, which has only windows here.
+    var isWindow: Bool { switch self { case .window, .picked: true; default: false } }
 }
 
 extension NSScreen {
     var displayID: CGDirectDisplayID? { (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map { $0.uint32Value } }
 }
 
-/// The face's file of a screen recording: a take of its own that is part of it.
+/// The other files of a screen recording: the face, what was recorded into it later, and the face of that.
 enum SnippetFace {
     static func files(of movie: URL) -> [URL] {
-        let t = (try? Edit.load(for: movie))?.timeline
-        return (t?.angles?[movie.lastPathComponent] ?? []).map { movie.deletingLastPathComponent().appendingPathComponent($0.file) }.filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard let edit = try? Edit.load(for: movie) else { return [] }
+        let name = movie.deletingPathExtension().lastPathComponent, all = (edit.more ?? []).map(\.file) + (edit.timeline?.files ?? [])
+        var seen: Set<String> = []
+        return all.filter { seen.insert($0).inserted }.compactMap { EditMedia.find($0, near: movie) }.filter { (try? Edit.load(for: $0))?.partOf == name }
     }
 }
 

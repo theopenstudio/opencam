@@ -5,6 +5,7 @@ Three ways to record more. It must be obvious whether something gets replaced.
 ## Rules
 
 - **Continue recording** (`E`, or the + at the far right) opens Record for this take. Pick the camera and mic, change the picture or screen layout and set up the script. Continue Recording (`R`) starts after a short countdown and always adds to the end.
+- For a screen recording, the + says **Continue as a screen recording**, and opens the tools for that instead of Record: [Quick screen recording](../recording/quick-screen.md).
 - **Insert** (`A`) splits the take where you are and adds a part there. It never replaces anything.
 - **Record over** (`N`) replaces. The original is kept, and undo brings it back.
 - Record over always starts at the playhead. It replaces only as much as you record, and the rest stays.
@@ -26,6 +27,7 @@ Three ways to record more. It must be obvious whether something gets replaced.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-27 | The + of a screen recording opened Record and wanted a camera. | It says Continue as a screen recording, and does that. |
 | 2026-12-17 | Continuing from the + used the editor’s header and started a countdown before you could set up the recording. | Continue Recording opens the full Recorder and waits for you to start. |
 | 2026-12-06 | Parts were recorded inside the editor, which missed some of the recorder's controls. | The full recorder is used. |
 | 2026-12-07 | Adding to the middle asked: add to the end, or record over? | The question is gone. Each button does one thing. |

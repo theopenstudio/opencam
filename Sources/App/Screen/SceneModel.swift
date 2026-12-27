@@ -496,7 +496,7 @@ final class GlobalKeys {
     private let ids: Range<Int>
 
     /// `first`: the number of the first one. Each set of keys needs numbers of its own, or it would answer for another's.
-    init(_ codes: [Int], first: Int = 0, action: @escaping @MainActor (Int) -> Void) {
+    init(_ codes: [Int], first: Int = 0, with modifiers: Int = controlKey | optionKey, action: @escaping @MainActor (Int) -> Void) {
         self.action = action
         ids = first..<first + codes.count
         var kind = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -511,7 +511,7 @@ final class GlobalKeys {
         }, 1, &kind, Unmanaged.passUnretained(self).toOpaque(), &handler)
         for (i, code) in codes.enumerated() {
             var ref: EventHotKeyRef?
-            RegisterEventHotKey(UInt32(code), UInt32(controlKey | optionKey), EventHotKeyID(signature: 0x46544331, id: UInt32(first + i)),
+            RegisterEventHotKey(UInt32(code), UInt32(modifiers), EventHotKeyID(signature: 0x46544331, id: UInt32(first + i)),
                                 GetApplicationEventTarget(), 0, &ref)
             refs.append(ref)
         }

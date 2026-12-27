@@ -159,7 +159,9 @@ final class ScriptFileTests: XCTestCase {
     func testDocsCarryTheHelpText() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let docs = try String(contentsOf: root.appendingPathComponent("docs/CAPABILITIES.md"), encoding: .utf8)
-        XCTAssertTrue(docs.contains(HelpCatalog.markdown), "Put this in CAPABILITIES.md:\n\(HelpCatalog.markdown)")
+        // Through a file: a message this long loses pieces on its way out of the test runner.
+        if let out = ProcessInfo.processInfo.environment["HELP_OUT"] { try HelpCatalog.markdown.write(toFile: out, atomically: true, encoding: .utf8) }
+        XCTAssertTrue(docs.contains(HelpCatalog.markdown), "The How to card and docs/CAPABILITIES.md are not the same. Run scripts/sync-help.sh.")
         XCTAssertNil(HelpCatalog.markdown.rangeOfCharacter(from: CharacterSet(charactersIn: "\u{2013}\u{2014};")))
     }
 

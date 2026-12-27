@@ -79,6 +79,54 @@ final class SnippetPlacesTests: XCTestCase {
         }
     }
 
+    /// Another shape in the same video: whole, in the middle, and the face stays where it was seen.
+    func testAnotherShapeIsWholeWithBars() {
+        let frame = CGSize(width: 1600, height: 900)
+        XCTAssertEqual(SnippetRecorder.fitted(CGSize(width: 800, height: 450), in: frame), CGRect(origin: .zero, size: frame))
+        XCTAssertEqual(SnippetRecorder.fitted(CGSize(width: 900, height: 900), in: frame), CGRect(x: 350, y: 0, width: 900, height: 900))
+        XCTAssertEqual(SnippetRecorder.fitted(CGSize(width: 3200, height: 900), in: frame), CGRect(x: 0, y: 225, width: 1600, height: 450))
+        XCTAssertEqual(SnippetRecorder.fitted(CGSize(width: 1066, height: 600), in: frame), CGRect(origin: .zero, size: frame), "Rounding is not a bar")
+        let box = SnippetPlaces.inFrame(.init(x: 0.5, y: 0.5, width: 0.2), seen: CGSize(width: 900, height: 900), frame: frame)
+        XCTAssertEqual(box.x, 0.5, accuracy: 0.001)
+        XCTAssertEqual(box.width, 180.0 / 1600, accuracy: 0.001)
+        XCTAssertEqual(SnippetPlaces.inFrame(.init(x: 0, y: 1, width: 0.2), seen: CGSize(width: 900, height: 900), frame: frame).x, 350.0 / 1600, accuracy: 0.001)
+    }
+
+    func testKeysOfYourOwn() {
+        let both: NSEvent.ModifierFlags = [.control, .option]
+        XCTAssertEqual(SnippetKey.typed(code: 15, flags: both, characters: "r"), .key(.usual(.record)))
+        XCTAssertEqual(SnippetKey.usual(.record).shown, "\u{2303}\u{2325}R")
+        XCTAssertEqual(SnippetKey.typed(code: 53, flags: [], characters: nil), .stop)
+        guard case .no = SnippetKey.typed(code: 15, flags: [], characters: "r"), case .no = SnippetKey.typed(code: 15, flags: .shift, characters: "R"),
+              case .no = SnippetKey.typed(code: 8, flags: .command, characters: "c") else { return XCTFail("These keys are needed for typing") }
+        // A function key needs nothing with it, and macOS's own marks on it don't count.
+        guard case .key(let f) = SnippetKey.typed(code: 96, flags: .function, characters: "\u{F708}") else { return XCTFail("F5") }
+        XCTAssertEqual(f.shown, "F5")
+        XCTAssertEqual(f.flags, [])
+        let old = UserDefaults.standard.object(forKey: "snippetRecordKeys")
+        defer { UserDefaults.standard.set(old, forKey: "snippetRecordKeys") }
+        f.save(.record)
+        XCTAssertEqual(SnippetKey.record, f)
+        SnippetKey.usual(.record).save(.record)
+        XCTAssertNil(UserDefaults.standard.object(forKey: "snippetRecordKeys"))
+    }
+
+    func testTheTakeSaysWhatItIsOf() throws {
+        var take = Take(startedAt: Date(timeIntervalSince1970: 0), duration: 1, video: .init(file: "a.mov", width: 2, height: 2, fps: 30, codec: "hevc", droppedFrames: 0),
+                        audio: .init(file: "", device: "", sampleRate: 48000), camera: Take.ofScreen, segments: [], mutes: [], marks: [], lineTimes: [])
+        XCTAssertFalse(String(decoding: try take.jsonData(), as: UTF8.self).contains("\"screen\""))
+        take.screen = .init(kind: "area", area: [1, 2, 300, 200], own: true)
+        XCTAssertEqual(try JSONDecoder().decode(Take.self, from: take.jsonData()).screen, take.screen)
+    }
+
+    func testLongNamesAreShort() {
+        XCTAssertEqual(SnippetPlaces.short("iPhone"), "iPhone")
+        XCTAssertEqual(SnippetPlaces.short("MacBook Pro Camera"), "MacBook Pro Camera")
+        let long = SnippetPlaces.short("Somebody's iPhone 19 Pro Max Desk View Camera")
+        XCTAssertLessThanOrEqual(long.count, 22)
+        XCTAssertTrue(long.hasPrefix("Somebody's") && long.hasSuffix("Camera"), long)
+    }
+
     func testClock() {
         XCTAssertEqual([0, 9.9, 61, 3725].map(SnippetPlaces.clock), ["0:00", "0:09", "1:01", "1:02:05"])
     }
@@ -241,11 +289,124 @@ final class SnippetRecordingTests: XCTestCase {
             try await until("the card") { if case .cancelled? = model.card { true } else { false } }
             XCTAssertFalse(FileManager.default.fileExists(atPath: files.movie.path))
             XCTAssertNotNil(app.trashed)
+            // Also when the notice about it is long gone.
+            XCTAssertNotNil(model.thrown)
             model.putBack()
-            XCTAssertNil(model.card)
+            XCTAssertNil(model.thrown)
             XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
             XCTAssertTrue(FileManager.default.fileExists(atPath: files.wav.path))
             XCTAssertNotNil(Take.load(for: files.movie))
+            try await until("its card again", 60) { if case .saved(let s)? = model.card { s.movie == files.movie && (s.share != nil || s.problem != nil) } else { false } }
+        }
+    }
+
+    /// X only asks. Whatever is answered, nothing is lost.
+    func testXAsksAndKeepsEverything() async throws {
+        try await inOwnLibrary { model, _ in
+            let files = try await record(model, seconds: 0.4)
+            model.askToCancel()
+            XCTAssertTrue(model.asks)
+            XCTAssertEqual(model.phase, .paused)
+            let held = model.seconds
+            try await Task.sleep(for: .milliseconds(300))
+            XCTAssertEqual(model.recorder.seconds, held, accuracy: 0.25)
+            model.neverMind()
+            XCTAssertFalse(model.asks)
+            XCTAssertEqual(model.phase, .recording, "Esc goes on, as before")
+            // Paused by hand first: Esc leaves it paused, Keep recording records.
+            model.togglePause()
+            model.askToCancel()
+            model.neverMind()
+            XCTAssertEqual(model.phase, .paused)
+            model.askToCancel()
+            model.keep()
+            XCTAssertEqual(model.phase, .recording)
+            model.askToCancel()
+            model.stop()
+            XCTAssertFalse(model.asks)
+            try await until("saved", 60) { if case .saved(let s)? = model.card { s.share != nil || s.problem != nil } else { false } }
+            XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
+        }
+    }
+
+    /// Another area is picked while it's paused. Esc goes on with what there was.
+    func testPickingSomethingElse() async throws {
+        try await inOwnLibrary { model, _ in
+            _ = try await record(model, seconds: 0.3)
+            model.changeWhat()
+            XCTAssertTrue(model.changing)
+            XCTAssertEqual(model.phase, .paused)
+            model.togglePause()
+            XCTAssertEqual(model.phase, .paused, "Not while you pick")
+            model.choose(.window)
+            XCTAssertTrue(model.changing)
+            model.cancelPicking()
+            XCTAssertFalse(model.changing)
+            XCTAssertEqual(model.phase, .recording)
+            model.changeWhat()
+            model.stop()
+            XCTAssertFalse(model.changing)
+            try await until("saved", 60) { if case .saved(let s)? = model.card { s.share != nil || s.problem != nil } else { false } }
+        }
+    }
+
+    /// More of a recording, with a face and the Mac's sound, goes into it, is one video, and leaves the list as it was.
+    func testGoesOnInTheSameRecording() async throws {
+        try await inOwnLibrary { model, app in
+            let first = try await record(model)
+            model.stop()
+            try await until("the first", 60) { if case .saved(let s)? = model.card { s.share != nil || s.problem != nil } else { false } }
+            guard case .saved(let card)? = model.card else { return XCTFail("no card") }
+            XCTAssertTrue(card.canGoOn)
+            let host = await TakeLibrary.item(first.movie)
+            let over = AppModel.Over(take: host, start: host.length, kind: .more)
+            model.pose(.idle, into: over)
+            let second = try await record(model)
+            XCTAssertNotNil(model.holds(first.movie), "It can't be thrown away under it")
+            model.stop()
+            try await until("both", 60) { if case .saved(let s)? = model.card { s.movie == first.movie && (s.share != nil || s.problem != nil) } else { false } }
+            guard case .saved(let both)? = model.card else { return XCTFail("no card") }
+            XCTAssertNil(both.problem)
+            XCTAssertEqual(both.title, host.title)
+            let parts = try XCTUnwrap(Edit.load(for: first.movie).more)
+            XCTAssertEqual(parts.map(\.file), [second.movie.lastPathComponent])
+            XCTAssertEqual(try Edit.load(for: second.movie).partOf, host.name)
+            let length = try await AVURLAsset(url: try XCTUnwrap(both.share)).load(.duration).seconds
+            XCTAssertEqual(length, host.length + parts[0].length, accuracy: 0.2)
+            XCTAssertEqual(both.length, length, accuracy: 0.2)
+            let list = await TakeLibrary.scan(dir).0
+            XCTAssertEqual(list.filter { $0.partOf == nil }.map(\.name), [host.name])
+            // Thrown away, all of it goes, and all of it comes back.
+            XCTAssertEqual(SnippetFace.files(of: first.movie).map(\.lastPathComponent), [second.movie.lastPathComponent])
+            model.trash()
+            XCTAssertFalse(FileManager.default.fileExists(atPath: second.movie.path))
+            model.putBack()
+            XCTAssertTrue(FileManager.default.fileExists(atPath: second.movie.path))
+            try await until("its video", 60) { if case .saved(let s)? = model.card { s.share != nil || s.problem != nil } else { false } }
+            _ = app
+        }
+    }
+
+    /// It can't go in: another shape, which the recorder never makes. What was recorded is a recording of its own, and the card says so.
+    func testWhatDoesNotFitIsNotLost() async throws {
+        try await inOwnLibrary { model, _ in
+            let first = try await record(model)
+            model.stop()
+            try await until("the first", 60) { if case .saved(let s)? = model.card { s.share != nil || s.problem != nil } else { false } }
+            let host = await TakeLibrary.item(first.movie)
+            model.pose(.idle, into: .init(take: host, start: host.length, kind: .more))
+            let files = try SnippetRecorder.newFiles(in: Package.url(SnippetModel.project, in: dir).appendingPathComponent("media"))
+            model.recorder.begin(files)
+            model.recorder.got(Self.picture(640, 400, luma: 60))
+            try await until("recording") { model.phase == .recording }
+            try await Task.sleep(for: .milliseconds(500))
+            model.stop()
+            try await until("its own card", 60) { if case .saved(let s)? = model.card { s.movie == files.movie } else { false } }
+            guard case .saved(let s)? = model.card else { return }
+            XCTAssertTrue(try XCTUnwrap(s.problem).contains("a recording of its own"))
+            XCTAssertNotNil(Take.load(for: files.movie))
+            XCTAssertNil(try Edit.load(for: first.movie).more)
+            try await until("at rest", 60) { !model.isMaking }
         }
     }
 
@@ -378,6 +539,12 @@ final class SnippetRecordingTests: XCTestCase {
         XCTAssertEqual(Array(titles.suffix(2)), ["Open OpenCam", "Quit OpenCam"])
         XCTAssertEqual(dock, Array(titles.prefix(dock.count)))
         XCTAssertFalse(dock.contains { $0.contains("Quit") }, "The Dock has its own")
+        // It says when there is no camera, and has it when there is.
+        model.pose(.idle, cameras: [])
+        XCTAssertTrue(model.noCamera)
+        XCTAssertTrue(model.windows.menu.dock().items.contains { $0.title == "My Face: No camera connected" && !$0.isEnabled })
+        model.pose(.idle, cameras: [.init(id: "x", name: "Cam")])
+        XCTAssertFalse(model.windows.menu.dock().items.contains { $0.title.contains("No camera connected") })
     }
 
     func testWindowsOfAppsAreListedWithoutAsking() {

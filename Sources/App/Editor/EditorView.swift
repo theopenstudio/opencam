@@ -174,6 +174,9 @@ struct EditorHeader: View {
                 .buttonStyle(.round(34)).focusable(false)
                 .help("Back to your takes.").accessibilityLabel("Back to the Cutting room")
             title
+            Button { model.trashOpenTake() } label: { Image(systemName: "trash") }
+                .buttonStyle(.round(30)).focusable(false)
+                .howTo("Delete the take you are editing", "Moves this whole recording to the Trash. Asks first.").accessibilityLabel("Move this take to the Trash")
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) { kept; footage; send; overlays; versions; export }
@@ -236,6 +239,10 @@ struct EditorHeader: View {
             }
             .buttonStyle(.plain).focusable(false)
             .howTo("Rename a take", "\(edit.take.title). Click to rename it.")
+            .contextMenu {
+                Button("Rename...") { naming = edit.take.title }
+                Button("Move to Trash...") { model.trashOpenTake() }
+            }
         }
     }
 
@@ -519,13 +526,20 @@ struct EditTimeline: View {
             .frame(height: height)
             if !continuing {
                 Button { more() } label: {
-                    Image(systemName: "plus").font(.system(size: 16, weight: .bold))
-                        .frame(width: 30, height: tall * 2 + Self.gap)
-                        .background(Color.red.opacity(0.8), in: RoundedRectangle(cornerRadius: 6))
-                        .contentShape(Rectangle())
+                    VStack(spacing: 5) {
+                        Image(systemName: "plus").font(.system(size: 16, weight: .bold))
+                        // It goes on as what it is, and says so.
+                        if edit.take.ofScreen { Text("Continue as a screen recording").font(.system(size: 10.5, weight: .semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    .padding(.horizontal, edit.take.ofScreen ? 6 : 0)
+                    .frame(width: edit.take.ofScreen ? 96 : 30, height: tall * 2 + Self.gap)
+                    .background(Color.red.opacity(0.8), in: RoundedRectangle(cornerRadius: 6))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).focusable(false).disabled(edit.media == nil)
-                .howTo("Continue recording", "Open the Recorder to add to the end of this take.")
+                .howTo(edit.take.ofScreen ? "Continue a screen recording" : "Continue recording",
+                       edit.take.ofScreen ? "Continue as a screen recording. It's added to the end of this one." : "Open the Recorder to add to the end of this take.")
+                .accessibilityLabel(edit.take.ofScreen ? "Continue as a screen recording" : "Continue recording")
                 .padding(.top, Self.ruler).frame(height: height, alignment: .top)
             }
         }
