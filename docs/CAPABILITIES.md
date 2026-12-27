@@ -226,6 +226,7 @@ A piece of the screen, from the menu bar or the Dock, with OpenCam's window open
 | Finish one that was cut short by a crash, at the next start, with its name and the Mac's sound | Automatic | Tested with a made-up recording |
 | Do what After each take says, in Settings | Automatic | Built |
 | Say so when macOS's Screen Recording switch is off, and go on once it is on | A card, Open the list | The card tried in the app, going on built |
+| Get the switch back after an update, when macOS's list shows it on but it no longer counts | Open the list, on the same card | Once for each build is tested, macOS's own list built |
 | Record one window without that switch | macOS's own picker, from the same card | Built |
 | Stay open in the menu bar when the window is closed. On at first | Settings, General, Show OpenCam in the menu bar | Tried in the app, the switch built |
 
@@ -634,7 +635,7 @@ Record a piece of your screen to send to somebody, from any app. OpenCam's own w
 - **Your face, your mic and your Mac's sound**: Turn each one on or off while you pick, or in the menu. OpenCam remembers it. Your face is a round picture: drag it to where you want it in the video, also while you record. You see yourself as in a mirror, and the video has you the right way around. Mac sound records what your Mac plays, as a voice of its own named Computer sound.
 - **The card after a screen recording**: It has the finished video. Drag the picture into a message, a mail or a folder, or click Copy. Edit opens it in the Cutting room, Finder shows its file, and the trash can throws it away, with a way back. Stopped too soon? Continue goes on recording the same thing, in the same video. The card goes by itself after 12 seconds, but not while your mouse is on it. The recording stays saved.
 - **Edit a screen recording**: It is a take like any other, in the project Screen recordings. Cut it, add captions, or mask something. With your face in it, the Layout row has five ways: Only the screen, Me in the corner, Side by side, Stacked and Only me.
-- **Let OpenCam record your screen**: macOS wants one switch turned on, once. The first time, a card says so. Click Open the list, switch on OpenCam, and say yes if macOS asks to reopen it. Without the switch, the link on that card opens macOS's own picker, for one window.
+- **Let OpenCam record your screen**: macOS wants one switch turned on. The first time, a card says so. Click Open the list, switch on OpenCam, and say yes if macOS asks to reopen it. If the card comes back after an update, do the same again: the old switch was for the version before. Without the switch, the link on that card opens macOS's own picker, for one window.
 - **OpenCam in the menu bar**: While OpenCam is in the menu bar, closing its window doesn't quit it, so you can record your screen at any time. To quit, choose Quit OpenCam in that menu. A take that is recording still ends when you close the window. Settings, General has a switch for the menu bar and one for the keys.
 
 #### Studio
@@ -1061,6 +1062,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.109.1**: If OpenCam asks for the Screen Recording switch while it is on, click Open the list. The old switch goes away, and the new one works.
 - **Version 1.109**: If you run your own AI gateway, OpenCam can ask Claude and ChatGPT through it. It is off, at the bottom of Connections in the AI settings.
 - **Version 1.108**: Your screen recordings are safer and go on. The X asks first, and nothing is lost by it. Continue on the card goes on when you stopped too soon. Pick another area while it records, and it goes on in the same video. In the editor, a screen recording continues as a screen recording, and a trash can deletes the whole take. Pick your own keys in Settings, General. And when no camera is connected, OpenCam says so.
 - **Version 1.107**: Quick screen recording. Click OpenCam in the menu bar, or press Control Option R in any app, and record an area, a window or a whole screen, with your face, your mic and your Mac's sound if you want them. When you stop, drag the video into a message. OpenCam now stays in the menu bar when you close its window. Settings, General turns that off.

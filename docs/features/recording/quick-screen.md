@@ -40,7 +40,7 @@ Not in it: links to share, zooms on clicks, a drawn cursor, a countdown, iPhone 
 ## How to
 
 1. Click OpenCam in the menu bar, or right-click it in the Dock, and choose Record Area, Record Window or Record Whole Screen. Or press `Control+Option+R` in any app.
-2. The first time, macOS wants its Screen Recording switch turned on. Click Open the list, switch on OpenCam, and say yes if macOS asks to reopen it. Or click the link under it to use macOS's own picker, for one window.
+2. The first time, macOS wants its Screen Recording switch turned on. Click Open the list, switch on OpenCam, and say yes if macOS asks to reopen it. If the card comes back after an update, do the same again. Or click the link under it to use macOS's own picker, for one window.
 3. In the row at the bottom, turn your mic, your face and Mac sound on or off. The arrow beside one picks another device.
 4. Pick what to record. `1`, `2` and `3` switch between an area, a window and a whole screen.
    - Area: drag over it. Drag inside it to move it, or its edge to change its size. The arrow keys move it a little, with `Shift` more. A click on a window starts with its size. Then press `Return`, or click Record.
@@ -81,8 +81,9 @@ A real screen was recorded through macOS's own recorder, and another area was pi
 | 2026-12-27 | The + in the editor opened the Record room and its camera, also for a screen recording. | It says Continue as a screen recording, opens these tools, and puts the part in by itself. |
 | 2026-12-27 | The keys could only be turned off, not changed. | Keys of your own, in Settings, General. |
 | 2026-12-27 | Should `Esc` stop a recording that is going on? | No. It is needed in the apps that are being shown, and would stop them by accident. It answers the question after X, and goes back in the picker. |
+| 2026-12-27 | After an update, macOS's list showed the switch on, and OpenCam still asked for it. macOS keeps the switch for one signature, and every build had another. | Builds are signed with one key of this Mac. Open the list also clears OpenCam's own old entry, once for each build, so it never clears a switch that was just turned on (ARI-1195). |
 | 2026-12-26 | Should the app count how often this is used? | No. The app sends no analytics, by an earlier decision, and this adds none. |
 
 ## Code
 
-`Sources/App/Snippet`: `SnippetModel` has the steps and the saving, `SnippetMenu` the menu, `SnippetKey` the keys, `SnippetOverlay` the picker, `SnippetViews` the row, the pill and the card, `SnippetWindows` the panels they are in, and `SnippetPlaces` the sums. `SnippetRecorder` in `Capture` writes the files, and `change(to:)` goes over to something else without a new file. `AppModel.put` adds a part to a recording. `LayoutChoices.ofScreen` has the five layouts, and `Card.circle` makes the face round. What is saved: [FORMAT.md](../../FORMAT.md#a-quick-screen-recording). `SnippetTests` has the tests.
+`Sources/App/Snippet`: `SnippetModel` has the steps and the saving, `SnippetMenu` the menu, `SnippetKey` the keys, `SnippetOverlay` the picker, `SnippetViews` the row, the pill and the card, `SnippetWindows` the panels they are in, `ScreenSwitch` macOS's old entry after an update, and `SnippetPlaces` the sums. `SnippetRecorder` in `Capture` writes the files, and `change(to:)` goes over to something else without a new file. `AppModel.put` adds a part to a recording. `LayoutChoices.ofScreen` has the five layouts, and `Card.circle` makes the face round. What is saved: [FORMAT.md](../../FORMAT.md#a-quick-screen-recording). `SnippetTests` has the tests.

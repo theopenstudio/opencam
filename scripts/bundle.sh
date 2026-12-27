@@ -1,8 +1,9 @@
 #!/bin/bash
 # Build OpenCam.app and install it to ~/Applications.
-# SIGN_IDENTITY defaults to ad-hoc (-). macOS asks for camera and mic again after each ad-hoc rebuild.
+# Signed with this Mac's own key, so macOS keeps the camera, mic and screen switches after an update: scripts/signing.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/signing.sh
 swift build -c release
 # Put together out of sight, so there is never a second OpenCam to open by mistake.
 BUILD=$(mktemp -d)
@@ -18,7 +19,7 @@ cp -R Resources/Room "$APP/Contents/Resources/Room"
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 # The call page for guests who come by link (built from Web/ with build.mjs --app).
 cp -R Resources/Call "$APP/Contents/Resources/Call"
-codesign --force --deep -s "${SIGN_IDENTITY:--}" "$APP"
+sign_app "$APP"
 if pgrep -f "$HOME/Applications/(OpenCam|Free the Cam|Recorder).app/Contents/MacOS/Recorder" >/dev/null; then
   echo "OpenCam is open. Quit it first, then run this again." >&2
   exit 1

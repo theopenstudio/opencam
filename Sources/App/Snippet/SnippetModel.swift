@@ -397,7 +397,14 @@ final class SnippetModel: ObservableObject {
 
     /// macOS puts OpenCam in its list once it has asked.
     func openPermission() {
-        CGRequestScreenCaptureAccess()
+        Task {
+            await ScreenSwitch.clearOld()
+            CGRequestScreenCaptureAccess()
+            openList()
+        }
+    }
+
+    private func openList() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") { NSWorkspace.shared.open(url) }
     }
 

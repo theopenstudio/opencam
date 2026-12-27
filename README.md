@@ -209,7 +209,7 @@ OpenCam used to be called Free the Cam.
 
 Say yes when macOS asks for the camera and mic.
 
-To record your screen from the menu bar, macOS wants one more switch, once: turn on OpenCam in System Settings, Privacy & Security, under Screen & System Audio Recording (Screen Recording on older versions). The first time, OpenCam shows a button that opens that list. Without it you can still record one window, with macOS's own picker.
+To record your screen from the menu bar, macOS wants one more switch: turn on OpenCam in System Settings, Privacy & Security, under Screen & System Audio Recording (Screen Recording on older versions). The first time, OpenCam shows a button that opens that list. If it asks again after an update, click that button and turn it on again. Without it you can still record one window, with macOS's own picker.
 
 OpenCam stays in the menu bar when you close its window. To quit it, choose Quit OpenCam there, or press `Cmd+Q`. You can turn this off in Settings, General.
 
