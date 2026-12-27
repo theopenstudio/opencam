@@ -4,6 +4,8 @@ import SwiftUI
 /// A window of any app, as macOS lists it. That needs no permission.
 struct SnippetWindow: Equatable {
     let id: CGWindowID, app: String
+    /// One of OpenCam's.
+    var own = false
     /// In macOS's own places.
     let rect: CGRect
 
@@ -16,7 +18,7 @@ struct SnippetWindow: Equatable {
         return list.compactMap { w in
             guard w[kCGWindowLayer] as? Int == 0, (w[kCGWindowAlpha] as? Double ?? 1) > 0.05, let id = w[kCGWindowNumber] as? CGWindowID, let app = w[kCGWindowOwnerName] as? String,
                   let at = w[kCGWindowBounds] as? NSDictionary, let r = CGRect(dictionaryRepresentation: at), r.width >= 80, r.height >= 60 else { return nil }
-            return .init(id: id, app: app, rect: SnippetPlaces.flipped(r, first: first))
+            return .init(id: id, app: app, own: w[kCGWindowOwnerPID] as? Int32 == getpid(), rect: SnippetPlaces.flipped(r, first: first))
         }
     }
 }
@@ -104,6 +106,13 @@ final class SnippetOverlayView: NSView {
         place()
     }
 
+    /// An area that is there from the start. Return records it, or drag a new one.
+    func begin(with r: CGRect) {
+        area = r
+        windows?.picked(on: self)
+        place()
+    }
+
     /// Only for tests and pictures of it.
     func show(area: CGRect?, window: SnippetWindow? = nil, mouse: Bool = true) {
         (self.area, target, mouseHere) = (area, window, mouse)
@@ -128,7 +137,7 @@ final class SnippetOverlayView: NSView {
             }
             bar.frame = box
         }
-        if let area, drag == nil {
+        if let area, drag == nil, !model.changing {
             let go = go ?? {
                 let v = SnippetHost(rootView: SnippetGo { [weak self] in self?.record() })
                 addSubview(v)
@@ -182,8 +191,8 @@ final class SnippetOverlayView: NSView {
         } else if mouseHere {
             let middle = hole.map { CGPoint(x: $0.midX, y: $0.midY) } ?? CGPoint(x: bounds.midX, y: bounds.midY)
             switch mode {
-            case .area: say(mode.hint, size: 20, at: middle, also: "Or click a window to start with its size. Esc closes this.")
-            case .window: target == nil ? say(mode.hint, size: 20, at: middle, also: "Esc closes this.") : say("Click to record \(target!.app)", size: 17, at: middle)
+            case .area: say(mode.hint, size: 20, at: middle, also: model.changing ? "Let go, and it goes on in the same video. Esc goes on with what you had." : "Or click a window to start with its size. Esc closes this.")
+            case .window: target == nil ? say(mode.hint, size: 20, at: middle, also: model.changing ? "Esc goes on with what you had." : "Esc closes this.") : say("Click to record \(target!.app)", size: 17, at: middle)
             case .screen: say("Click to record this screen", size: 20, at: middle, also: screen.localizedName)
             }
         }
@@ -279,6 +288,8 @@ final class SnippetOverlayView: NSView {
         }
         if area != nil { windows?.picked(on: self) }
         place()
+        // In the middle of a recording, letting go is enough.
+        if model.changing, area != nil { record() }
     }
 
     private func record() {
@@ -290,7 +301,7 @@ final class SnippetOverlayView: NSView {
 
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
-        case 53: area != nil && model.mode == .area ? clear() : model.cancelPicking()
+        case 53: area != nil && model.mode == .area && !model.changing ? clear() : model.cancelPicking()
         case 36, 76:
             switch model.mode {
             case .area: record()

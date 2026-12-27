@@ -6,15 +6,16 @@ import SwiftUI
 struct SnippetBar: View {
     @ObservedObject var model: SnippetModel
 
+    /// What this is for, when it isn't a new recording.
+    private var why: String? {
+        if model.changing { return "Paused. Pick what comes next, and it goes on by itself." }
+        return model.into.map { "Adds to \($0.take.title)" }
+    }
+
     var body: some View {
-        HStack(spacing: 12) {
-            Button { model.cancelPicking() } label: { Image(systemName: "xmark") }.buttonStyle(.round).help("Close. Or press Esc.").accessibilityLabel("Close")
-            KitTabs(tabs: SnippetModel.Mode.allCases.map { ($0, $0.label, $0.icon) }, picked: Binding { model.mode } set: { model.choose($0) }).fixedSize()
-            Divider().frame(height: 22)
-            SnippetDevice(on: $model.usesMic, chosen: $model.chosenMic, all: model.mics, icon: "mic", off: "mic.slash", name: model.micShown, none: "No mic", blocked: model.micBlocked ? { model.openPrivacy("Microphone") } : nil)
-            SnippetDevice(on: $model.usesFace, chosen: $model.chosenFace, all: model.cameras, icon: "person.crop.circle", off: "person.crop.circle.badge.xmark", name: model.faceShown, none: "No face", blocked: model.faceBlocked ? { model.openPrivacy("Camera") } : nil)
-            Button { model.usesSound.toggle() } label: { Label(model.usesSound ? "Mac sound" : "No Mac sound", systemImage: model.usesSound ? "speaker.wave.2" : "speaker.slash") }
-                .buttonStyle(.pill(on: model.usesSound)).help("Also records what your Mac plays: a video, music, a call.").accessibilityAddTraits(model.usesSound ? .isSelected : [])
+        VStack(spacing: 9) {
+            if let why { Text(why).font(.kit(.row)) }
+            row
         }
         .focusable(false)
         .padding(.horizontal, 14).padding(.vertical, 11)
@@ -24,6 +25,24 @@ struct SnippetBar: View {
         .padding(26)  // room for the shadow
         .environment(\.colorScheme, .dark)
     }
+
+    private var row: some View {
+        HStack(spacing: 12) {
+            Button { model.cancelPicking() } label: { Image(systemName: "xmark") }.buttonStyle(.round)
+                .help(model.changing ? "Goes on with what you had. Or press Esc." : "Close. Or press Esc.").accessibilityLabel(model.changing ? "Go on with what you had" : "Close")
+            KitTabs(tabs: SnippetModel.Mode.allCases.map { ($0, $0.label, $0.icon) }, picked: Binding { model.mode } set: { model.choose($0) }).fixedSize()
+            // What it's recorded with stays as it began.
+            if !model.changing { devices }
+        }
+    }
+
+    @ViewBuilder private var devices: some View {
+        Divider().frame(height: 22)
+        SnippetDevice(on: $model.usesMic, chosen: $model.chosenMic, all: model.mics, icon: "mic", off: "mic.slash", name: model.micShown, none: "No mic", missing: model.noMic ? "No mic connected" : nil, blocked: model.micBlocked ? { model.openPrivacy("Microphone") } : nil)
+        SnippetDevice(on: $model.usesFace, chosen: $model.chosenFace, all: model.cameras, icon: "person.crop.circle", off: "person.crop.circle.badge.xmark", name: model.faceShown, none: "No face", missing: model.noCamera ? "No camera connected" : nil, blocked: model.faceBlocked ? { model.openPrivacy("Camera") } : nil)
+        Button { model.usesSound.toggle() } label: { Label(model.usesSound ? "Mac sound" : "No Mac sound", systemImage: model.usesSound ? "speaker.wave.2" : "speaker.slash").fixedSize() }
+            .buttonStyle(.pill(on: model.usesSound)).help("Also records what your Mac plays: a video, music, a call.").accessibilityAddTraits(model.usesSound ? .isSelected : [])
+    }
 }
 
 /// One click is on or off. The arrow picks which one.
@@ -31,21 +50,28 @@ private struct SnippetDevice: View {
     @Binding var on: Bool
     @Binding var chosen: String?
     let all: [DeviceInfo], icon: String, off: String, name: String, none: String
+    /// There is none to use, in words.
+    var missing: String?
     /// macOS doesn't let us use it. Opens the switch.
     var blocked: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 2) {
-            if let blocked {
+            if let missing {
+                Label(missing, systemImage: icon == "mic" ? "mic.slash" : "video.slash").font(.kit(.row)).foregroundStyle(Kit.amber).fixedSize().padding(.horizontal, 6)
+                    .help("Plug one in, or bring your iPhone near. It shows up here by itself.")
+            } else if let blocked {
                 Button(action: blocked) { Label("\(name) is off in macOS", systemImage: "exclamationmark.triangle.fill") }.buttonStyle(.pill).foregroundStyle(Kit.amber).help("Click to open System Settings and turn it on for OpenCam.")
             }
-            Button { on.toggle() } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: on ? icon : off)
-                    Text(on ? name : none).lineLimit(1).truncationMode(.middle).frame(maxWidth: 130)
+            if missing == nil {
+                Button { on.toggle() } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: on ? icon : off)
+                        Text(on ? SnippetPlaces.short(name) : none).fixedSize()
+                    }
                 }
+                .buttonStyle(.pill(on: on)).help(on ? "\(name) is on. Click to record without it." : "Off. Click to add \(name).").accessibilityAddTraits(on ? .isSelected : [])
             }
-            .buttonStyle(.pill(on: on)).help(on ? "On. Click to record without it." : "Off. Click to add it.").accessibilityAddTraits(on ? .isSelected : [])
             if all.count > 1 {
                 Menu {
                     ForEach(all, id: \.id) { one in Button { chosen = one.id; on = true } label: { Text(one.name) } }
@@ -90,20 +116,23 @@ struct SnippetPill: View {
                     Text(model.phase == .saving ? "Saving" : "Starting").font(.system(size: 13.5, weight: .semibold)).padding(.trailing, 6)
                 } else {
                     stop
+                    pause
                     Text(SnippetPlaces.clock(model.seconds)).font(.system(size: 15, weight: .semibold)).monospacedDigit().opacity(paused ? 0.6 : 1)
                         .frame(minWidth: 40, alignment: .leading).accessibilityLabel("Recorded \(SnippetPlaces.clock(model.seconds))")
                     HStack(spacing: 5) {
-                        Image(systemName: paused ? "pause.fill" : model.pick?.icon ?? "display").font(.system(size: 11, weight: .semibold))
-                        Text(paused ? "Paused" : model.pick?.label ?? "Screen").font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.middle).frame(maxWidth: 170)
+                        Image(systemName: model.pick?.icon ?? "display").font(.system(size: 11, weight: .semibold))
+                        Text(paused ? "Paused" : SnippetPlaces.short(model.pick?.label ?? "Screen", 26)).font(.system(size: 12, weight: .medium)).fixedSize()
                     }
                     .foregroundStyle(.quiet).fixedSize()
-                    Kit.line.frame(width: 1, height: 20)
-                    if model.hasMic { mic }
-                    button(paused ? "play.fill" : "pause.fill", paused ? "Go on" : "Pause", "Nothing is recorded while it's paused.") { model.togglePause() }
-                    button("arrow.counterclockwise", "Start over", "Throws this one in the Trash and records the same again.") { model.startOver() }
-                    button("xmark", "Cancel", "Stops without saving. You can still take it out of the Trash.") { model.cancel() }
+                    if !model.asks {
+                        Kit.line.frame(width: 1, height: 20)
+                        if model.hasMic { mic }
+                        button("viewfinder", "Record something else", "Pauses, and lets you pick another area, window or screen. It goes on in the same video as soon as you have.") { model.changeWhat() }
+                        button("xmark", "Cancel", "Pauses, and asks what to do with what you have.") { model.askToCancel() }
+                    }
                 }
             }
+            if model.asks { question }
             if let trouble = model.trouble, model.phase != .saving {
                 Text(trouble).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Kit.warn).multilineTextAlignment(.center).frame(maxWidth: 340).fixedSize(horizontal: false, vertical: true)
             }
@@ -116,17 +145,35 @@ struct SnippetPill: View {
         .environment(\.colorScheme, .dark)
     }
 
+    /// After X. The safe answer is first, and nothing is thrown away by a key.
+    private var question: some View {
+        HStack(spacing: 7) {
+            Button("Save it") { model.stop() }.buttonStyle(.pillMain).help("Stops and saves what you have. Or press Return.")
+            Button("Keep recording") { model.keep() }.buttonStyle(.pill).help("Goes on where it was.")
+            Button("Start over") { model.startOver() }.buttonStyle(.pill).help("Throws this one in the Trash and records the same again.")
+            Button("Throw away") { model.cancel() }.buttonStyle(.pill).foregroundStyle(Kit.warn).help("Stops, and puts it in the Trash. You can still put it back.")
+        }
+        .focusable(false).padding(.top, 2)
+    }
+
     /// The one that matters is red and first.
     private var stop: some View {
         Button { model.stop() } label: {
-            HStack(spacing: 7) {
-                RoundedRectangle(cornerRadius: 2.5).fill(.white).frame(width: 11, height: 11)
-                Text("Stop").font(.system(size: 13, weight: .semibold))
-            }
-            .padding(.horizontal, 13).frame(height: 30).background(Kit.stop, in: Capsule()).contentShape(Capsule())
+            RoundedRectangle(cornerRadius: 2.5).fill(.white).frame(width: 11, height: 11).frame(width: 30, height: 30).background(Kit.stop, in: Circle()).contentShape(Circle())
         }
-        .buttonStyle(.plain).focusable(false).help("Stops and saves it.").accessibilityLabel("Stop and save")
+        .buttonStyle(.plain).focusable(false).help("Stop and save. Or press \(SnippetKey.record.shown).").accessibilityLabel("Stop and save")
     }
+
+    /// Orange while it's paused, so it can't be missed that nothing is recorded.
+    private var pause: some View {
+        Button { model.togglePause() } label: {
+            Image(systemName: paused ? "play.fill" : "pause.fill").font(.system(size: 12.5, weight: .bold)).foregroundStyle(paused ? .black.opacity(0.8) : .white)
+                .frame(width: 30, height: 30).background(paused ? Self.orange : Kit.fill, in: Circle()).overlay(Circle().strokeBorder(paused ? .clear : Kit.line)).contentShape(Circle())
+        }
+        .buttonStyle(.plain).focusable(false)
+        .help(paused ? "Go on recording. Or press \(SnippetKey.pause.shown)." : "Pause. Nothing is recorded until you go on. Or press \(SnippetKey.pause.shown).").accessibilityLabel(paused ? "Go on recording" : "Pause")
+    }
+    private static let orange = Color(hex: 0xff9f2e)
 
     /// Fills with your voice, so you see that it's heard.
     private var mic: some View {
@@ -156,8 +203,8 @@ struct SnippetCard: View {
             case .saved(let s)?: saved(s)
             case .permission?: permission
             case .message(let text)?: message(text, icon: "exclamationmark.triangle.fill", color: Kit.amber) { EmptyView() }
-            case .cancelled?:
-                message("It's in the Trash.", icon: "trash", color: Kit.quiet) { Button("Put it back") { model.putBack() }.buttonStyle(.pill) }
+            case .cancelled(let text)?:
+                message(text, icon: "trash", color: Kit.quiet) { Button("Put it back") { model.putBack() }.buttonStyle(.pill) }
             case nil: EmptyView()
             }
         }
@@ -188,6 +235,10 @@ struct SnippetCard: View {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Kit.green)
                 Text("Saved").font(.kit(.title))
                 Spacer()
+                if s.canGoOn {
+                    Button { model.goOn() } label: { Label("Continue", systemImage: "record.circle") }.buttonStyle(.pill)
+                        .help("Stopped too soon? Goes on recording the same thing, in this same video.")
+                }
                 close
             }
             ZStack(alignment: .bottomTrailing) {

@@ -104,7 +104,7 @@ struct WindowStatus: View {
     private var cameraDescription: String {
         if !model.cameraAllowed { return "Camera permission needed" }
         if !model.prepared { return "Checking cameras" }
-        if model.cameras.isEmpty { return "No registered camera available" }
+        if model.cameras.isEmpty { return model.detectedCameras.isEmpty ? "No camera connected\n\(model.noCameraText)" : "No camera chosen\n\(model.noCameraText)" }
         let selected = model.cameras.filter { $0.id == model.cameraID || (!model.ownCard && $0.id == model.secondID) }
         let names = selected.isEmpty ? model.cameras.map(\.name) : selected.map(\.name)
         let others = model.cameras.filter { !selected.contains($0) }.map(\.name)
@@ -119,7 +119,10 @@ struct WindowStatus: View {
         let tint = cameraConnected ? Kit.green : model.prepared ? Kit.amber : Kit.quiet
         if model.cameraAllowed {
             Menu {
-                if model.cameras.isEmpty { Text(model.prepared ? "No registered camera available" : "Checking cameras") }
+                if model.cameras.isEmpty {
+                    if !model.prepared { Text("Checking cameras") } else if model.detectedCameras.isEmpty { Text("No camera connected") }
+                    ForEach(model.detectedCameras) { camera in Button(camera.name) { model.useNewCamera(camera.id) }.disabled(model.state != .idle) }
+                }
                 else {
                     ForEach(model.cameras) { camera in
                         Button { chooseCamera(camera.id) } label: {

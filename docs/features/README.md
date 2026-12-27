@@ -33,7 +33,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Basic controls | Recording, pausing, muting, crash recovery. Used for real takes | Restart and Cancel with a live camera |
 | Camera records to its own card | The black picture, which takes wait, which clip is offered | A real take with a real camera |
 | Screen sharing | Files, layouts and export | Capturing a live screen, the Screen row with a mouse |
-| Quick screen recording | The sums for areas and displays, a still screen, pause, mute, saving as a take, the MP4, your face in it, Cancel and Put it back, saving before quitting, with made-up pictures and sound | A real screen, camera, mic and Mac sound, macOS's permission and its own picker, the keys, dragging the video into another app |
+| Quick screen recording | The sums for areas and displays, a still screen, pause, mute, saving as a take, the MP4, your face in it, X and its answers, Put it back, going on in the same recording, saving before quitting, with made-up pictures and sound. A real screen, with another area picked in the middle | A real camera, macOS's own picker, dragging the video into another app, Continue as a screen recording by hand |
 | Studio | Every layout exported in every frame, undo, markers saved, a guest who joins in the middle of a take | A real call, two live cameras side by side, the Layout row with a mouse |
 | Reading a script, Follow Voice | Finding your place | Real speech |
 | Marking mistakes | All marks, words from a recording | Words from a live mic, dragging marks with a mouse |

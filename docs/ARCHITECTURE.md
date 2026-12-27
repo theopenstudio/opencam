@@ -178,6 +178,8 @@ This is a second recorder, which decision 8 is against. That one is about record
 
 The small windows are `SnippetWindows`: panels that never take the front from the app you are in. `sync` makes them what the model says. The recorder is told which ones to leave out of the picture. `SnippetPlaces` has all the sums and no windows, so they are tested without a screen. `SnippetMenu` makes the menu for the menu bar and the Dock.
 
+Going over to another area or window keeps the writer and its files. `SnippetRecorder.change(to:)` starts a second stream of the same size, and swaps when its first picture has come. If that fails, the first one is still there. A part that is added later is recorded as a take of its own first, and then `AppModel.put` puts it in with the same `EditorModel.record` that Continue recording uses. So a part that can't be put in is still a recording.
+
 *Instead of:* the Record room's engine with the screen in place of the camera. It needs a camera and the window, and is slow to start.
 
 *Instead of:* a file type of its own. Cutting, captions and export would have to be made twice.

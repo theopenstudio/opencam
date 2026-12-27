@@ -7,6 +7,7 @@ Find, name, sort and trash what you recorded.
 - A take is renamed by clicking its name above the picture. In the list, double-click it or right-click.
 - The name is always visible.
 - The video file keeps its own name, so nothing that points to it breaks.
+- The take that is open in the editor has a trash can beside its name, for all of it. It is also in the Take menu, and when you right-click the name. The editor closes after it, and Put it back works.
 - Trashing from the Cutting room or All footage always asks first. It names the takes, and says how much space they use and whether Footage has copies.
 - Cmd-click selects one more take, Shift-click everything up to it, Cmd A all in the project. A plain click opens a take and selects none.
 - Delete trashes the selected takes, unless something is selected in the editor. Put it back brings all of them back.
@@ -39,7 +40,7 @@ In Record, edit the suggested next take name before recording. Click the folder 
 2. Choose Current, Editing, Edited, Done or All stages. After posting, right-click a take and choose Mark as Posted (Done). Choose Move Back to Current to reopen it. Its status follows it in All footage and Finished videos. Cmd-click or Shift-click to pick several takes.
 3. Click a project folder at the top to see its takes, or All Takes and All stages to see everything. New takes are saved in the project you picked.
 4. To move takes, drag one onto a folder. Cmd-click several first to move them together.
-5. To trash a take, click the trash can in the Cutting room or right-click an original take in All footage and choose Delete. You are asked first, and Put it back brings it back. For a filed copy in All footage, open the original in the Cutting room to delete it.
+5. To trash the take you are editing, click the trash can beside its name. To trash one from the list, click the trash can in the Cutting room or right-click an original take in All footage and choose Delete. You are asked first, and Put it back brings it back. For a filed copy in All footage, open the original in the Cutting room to delete it.
 
 6. Click the x to dismiss a move or Trash confirmation. Undo in the Cutting room still works while the confirmation is recent.
 
@@ -47,6 +48,7 @@ In Record, edit the suggested next take name before recording. Click the folder 
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-27 | The take that was open in the editor could not be deleted there. You had to go back and find it. | A trash can beside its name, with the same question. |
 | 2026-12-18 | Posted takes cluttered ongoing work. | A take can be marked as posted and reopened, with matching workflow views across the Cutting room, All footage and Finished videos. |
 | 2026-12-17 | Unsorted on the recording bar described storage but did not invite a project choice. | Project is the empty selection prompt; a selected folder shows its own name, and the take title can be edited before recording. |
 | 2026-12-17 | Move and Trash confirmations had no close button. | They use the shared notification banner. Undo remains available while the confirmation is recent. |

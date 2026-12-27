@@ -133,9 +133,22 @@ package struct Take: Codable, Equatable {
     package var reactions: [Reaction] = []
     /// Banners, a logo and pictures shown over the picture while recording, as layers. New in 1.100.
     package var shown: [Layer] = []
+    /// What a quick screen recording is of, so it can be continued the same way. New in 1.108.
+    package var screen: Screen?
+
+    package struct Screen: Codable, Equatable {
+        /// area, window or screen.
+        package var kind: String
+        /// For an area: x, y, width and height, in macOS's own places.
+        package var area: [Double]?
+        /// OpenCam's own window was what was in the picture.
+        package var own: Bool?
+
+        package init(kind: String, area: [Double]? = nil, own: Bool? = nil) { (self.kind, self.area, self.own) = (kind, area, own) }
+    }
 
     package enum CodingKeys: String, CodingKey {
-        case schema, id, video, audio, camera, script, segments, mutes, marks, splits, studio, markers, reactions, shown
+        case schema, id, video, audio, camera, script, segments, mutes, marks, splits, studio, markers, reactions, shown, screen
         case removed = "removed_marks"
         case removedSplits = "removed_splits"
         case startedAt = "started_at"
@@ -183,6 +196,7 @@ extension Take {
         if !markers.isEmpty { try c.encode(markers, forKey: .markers) }
         if !reactions.isEmpty { try c.encode(reactions, forKey: .reactions) }
         if !shown.isEmpty { try c.encode(shown, forKey: .shown) }
+        try c.encodeIfPresent(screen, forKey: .screen)
     }
 
     package init(from decoder: Decoder) throws {
@@ -213,6 +227,7 @@ extension Take {
         markers = try c.decodeIfPresent([Double].self, forKey: .markers) ?? []
         reactions = try c.decodeIfPresent([Reaction].self, forKey: .reactions) ?? []
         shown = try c.decodeIfPresent([Layer].self, forKey: .shown) ?? []
+        screen = try? c.decodeIfPresent(Screen.self, forKey: .screen)
     }
 
     package func jsonData() throws -> Data {

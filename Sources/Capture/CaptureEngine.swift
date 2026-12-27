@@ -363,6 +363,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     static let cameraTypes: [AVCaptureDevice.DeviceType] = [.external, .builtInWideAngleCamera, .continuityCamera]
 
+    /// Every camera there is now, registered or not.
+    package static func present() -> [DeviceInfo] { cameras().map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) } }
+
     private static func cameras() -> [AVCaptureDevice] {
         let closed = lidClosed()
         return AVCaptureDevice.DiscoverySession(deviceTypes: cameraTypes, mediaType: .video, position: .unspecified).devices.filter {

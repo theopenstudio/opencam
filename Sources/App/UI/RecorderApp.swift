@@ -46,6 +46,11 @@ struct RecorderApp: App {
             }
             CommandMenu("Take") {
                 Button("Stop") { model.stop() }.keyboardShortcut(".")
+                Divider()
+                // Only for the take that is open.
+                Button("Continue Recording") { model.recordMore() }.disabled(model.edit?.media == nil || model.isTaking)
+                    .help(model.edit?.take.ofScreen == true ? HelpCatalog.tip("Continue a screen recording") : HelpCatalog.tip("Continue recording"))
+                Button("Move to Trash...") { model.trashOpenTake() }.disabled(model.edit == nil || model.isTaking).help(HelpCatalog.tip("Delete the take you are editing"))
             }
         }
 
@@ -262,9 +267,13 @@ struct SettingsView: View {
                 .onChange(of: inMenuBar) { SnippetModel.shared.windows.menu.install() }
                 .howTo("Menu bar and the screen recording keys", "For quick screen recordings. OpenCam then stays open when you close its window, until you quit it.")
                 .padding(.top, 12)
-            Toggle("Control + Option + R records the screen", isOn: $snippetKey)
+            Toggle("Record the screen with keys, from any app", isOn: $snippetKey)
                 .onChange(of: snippetKey) { SnippetModel.shared.windows.menu.install() }
-                .howTo("Menu bar and the screen recording keys", "From any app. The same keys stop and save. Turn it off if another app needs them.")
+                .howTo("Menu bar and the screen recording keys", "The same keys stop and save. Turn it off if other apps need them.")
+            if snippetKey {
+                SnippetKeyField(.record, "Record, stop and save")
+                SnippetKeyField(.pause, "Pause and go on")
+            }
             LabeledContent("How to") {
                 Button("Open How to...") { model.openHowTo() }.help("Opens the How to card in the main window.")
             }

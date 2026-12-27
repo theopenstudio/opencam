@@ -903,6 +903,18 @@ final class AppModel: ObservableObject {
     }
 
     func registerCamera(_ id: String) { (engine as? CaptureEngine)?.registerCamera(id) }
+    /// One that is plugged in and was never registered: one click uses it.
+    func useNewCamera(_ id: String) {
+        registerCamera(id)
+        choosePreviewCamera(id)
+    }
+    /// Why there is no camera to choose, in words.
+    var noCameraText: String {
+        let known = registeredCameras.map(\.name)
+        if !detectedCameras.isEmpty { return "Click a camera to use it." }
+        return known.isEmpty ? "Plug one in, or bring your iPhone near. It shows up here by itself."
+            : "\(known.formatted(.list(type: .or))) isn't connected. Plug it in, or bring your iPhone near. It shows up here by itself."
+    }
     func forgetCamera(_ id: String) { (engine as? CaptureEngine)?.forgetCamera(id) }
 
     /// The central preview chooser and the status menu select one camera, or a pair of distinct cameras. On Home that opens Record.
@@ -1560,6 +1572,12 @@ final class AppModel: ObservableObject {
         " Footage still has \(copies.count == 1 ? "its own copy" : "its own copies"), \(sizeText(TakeLibrary.size(copies)))."
     }
 
+    /// One that was thrown away before, also after its notice has gone.
+    func putBack(_ old: Trashed) {
+        trashed = old
+        putBack()
+    }
+
     func putBack() {
         guard let old = trashed else { return }
         let there = Set(old.moved.map(\.to))
@@ -1843,6 +1861,11 @@ final class AppModel: ObservableObject {
     func recordInto(_ new: Over) {
         asking = nil
         guard over == nil, state == .idle, active == nil, let edit, edit.take.id == new.take.id, !placing, !warming else { return }
+        // A screen recording goes on as one, with its own tools.
+        if new.take.ofScreen {
+            edit.pause()
+            return SnippetModel.shared.add(to: new)
+        }
         let take = new.take
         over = new
         if new.kind == .more { room = new.take.podcast ? .podcast : .record }
@@ -1865,6 +1888,33 @@ final class AppModel: ObservableObject {
         guard fitsOver() else { over = nil; return }
         edit.grow(new.kind)
         countDown(into: new, edit: edit)
+    }
+
+    /// A screen recording that was made to go into a take. It is saved by itself already, and stays that way if this throws.
+    func put(_ movie: URL, length: Double, face: SecondResult?, camera: String, into over: Over) async throws {
+        guard !placing else { throw TakeLibrary.Problem("Another part is being added.") }
+        placing = true
+        defer {
+            placing = false
+            library.reload()
+        }
+        let open = edit.flatMap { $0.take.id == over.take.id ? $0 : nil }
+        open?.pause()
+        open?.grow(over.kind)
+        do {
+            try await Task.detached {
+                try await EditorModel.record(over, with: movie, marks: [], second: face)
+                // What the Mac played, and not a person.
+                var now = try Edit.load(for: over.take.movie)
+                for i in (now.timeline?.guests ?? []).indices where now.timeline?.guests?[i].name == Guest.unnamed { now.timeline?.guests?[i].name = SnippetModel.macSound }
+                try now.save(for: over.take.movie)
+                try? face?.keep(partOf: over.take.name, startedAt: Date(), camera: camera)
+            }.value
+        } catch {
+            open?.stopGrowing()
+            throw error
+        }
+        if let open, edit === open { await open.landed(movie.lastPathComponent, after: length) {} }
     }
 
     private func countDown(into new: Over, edit: EditorModel) {
@@ -2087,6 +2137,13 @@ final class AppModel: ObservableObject {
             if let why = jobs.busy(take.movie) { return why }
         }
         return nil
+    }
+
+    /// All of the take that is open in the editor.
+    func trashOpenTake() {
+        guard let edit else { return }
+        edit.pause()
+        askTrash([edit.take])
     }
 
     /// Asks first.
