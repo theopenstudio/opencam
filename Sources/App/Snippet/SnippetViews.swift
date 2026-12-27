@@ -278,7 +278,7 @@ struct SnippetCard: View {
                 Spacer()
                 close
             }
-            Text("macOS lets OpenCam record your screen only after you turn it on. In the list that opens, switch on OpenCam. If macOS asks to reopen it, say yes.")
+            Text("macOS lets OpenCam record your screen only after you turn it on. In the list that opens, switch on OpenCam, also if you did that before an update. If macOS asks to reopen it, say yes.")
                 .font(.kit(.body)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             Button("Open the list") { model.openPermission() }.buttonStyle(.pillMain)
             Button("Or pick one window, without the switch") { model.pickWithApple() }.buttonStyle(.kitLink).font(.kit(.small))

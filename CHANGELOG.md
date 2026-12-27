@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.109.1 (2026-12-27)
+
+- Quick screen recording: OpenCam kept asking for macOS's Screen Recording switch after an update, while the list showed it on. macOS had kept the switch for the build before. Open the list now clears that old entry first, once for each build, so the switch you turn on is the right one (ARI-1195).
+- `scripts/bundle.sh` and `scripts/test-copy.sh` sign with one key of this Mac, made once in a keychain of its own, so the camera, mic and screen switches stay on after an update. The first build with it asks for them one more time. The public download is still signed without a key.
+
 ## 1.109 (2026-12-27)
 
 - Use your own AI gateway (ARI-1183). For people who run one address for all their AI. In Settings, AI, Connections, at the bottom: a switch, off at first, an address and a key. On, Clean up, fillers and repeats, scripts and footage descriptions go through it instead of Claude Code and Codex, each with its own name in the gateway's log.

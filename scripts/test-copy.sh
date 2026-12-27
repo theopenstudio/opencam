@@ -3,6 +3,7 @@
 # It has its own settings, its own camera permission and its own recordings folder. It is never updated, and never opened by this script.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/signing.sh
 NAME="${1:?A name, like \"OpenCam Podcast Test\"}"
 ID="local.recorder.${2:?A short word for its settings, like podcast-test}"
 DEST="$HOME/Applications/$NAME.app"
@@ -26,7 +27,7 @@ cp -R Resources/Room "$APP/Contents/Resources/Room"
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 # The call page for guests who come by link (built from Web/ with build.mjs --app).
 cp -R Resources/Call "$APP/Contents/Resources/Call"
-codesign --force --deep -s "${SIGN_IDENTITY:--}" "$APP"
+sign_app "$APP"
 mkdir -p "$(dirname "$DEST")"
 rm -rf "$DEST"
 ditto "$APP" "$DEST"

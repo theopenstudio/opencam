@@ -111,6 +111,30 @@ final class SnippetPlacesTests: XCTestCase {
         XCTAssertNil(UserDefaults.standard.object(forKey: "snippetRecordKeys"))
     }
 
+    /// After an update macOS's list has an entry that no longer counts. It goes once for each build, never one that was just turned on.
+    @MainActor func testTheOldSwitchGoesOncePerBuild() async {
+        let name = "screen-switch-\(UUID().uuidString)", store = UserDefaults(suiteName: name)!
+        defer { store.removePersistentDomain(forName: name) }
+        actor Seen { var apps: [String] = []; func add(_ app: String) { apps.append(app) } }
+        let seen = Seen()
+        func ask(_ build: String?, app: String? = "x.y", works: Bool = true) async -> Int {
+            await ScreenSwitch.clearOld(app: app, build: build, store: store) { await seen.add($0); return works }
+            return await seen.apps.count
+        }
+        var n = await ask("one", works: false)
+        XCTAssertEqual(n, 1)
+        n = await ask("one")
+        XCTAssertEqual(n, 2, "It didn't work, so it is tried again")
+        n = await ask("one")
+        XCTAssertEqual(n, 2, "The switch may be on now, and count after a restart")
+        n = await ask("two")
+        XCTAssertEqual(n, 3, "An update")
+        n = await ask("three", app: nil)
+        XCTAssertEqual(n, 3, "swift run has no entry of its own")
+        let apps = await seen.apps
+        XCTAssertEqual(Set(apps), ["x.y"])
+    }
+
     func testTheTakeSaysWhatItIsOf() throws {
         var take = Take(startedAt: Date(timeIntervalSince1970: 0), duration: 1, video: .init(file: "a.mov", width: 2, height: 2, fps: 30, codec: "hevc", droppedFrames: 0),
                         audio: .init(file: "", device: "", sampleRate: 48000), camera: Take.ofScreen, segments: [], mutes: [], marks: [], lineTimes: [])
