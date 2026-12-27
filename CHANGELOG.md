@@ -2,6 +2,18 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.108 (2026-12-27)
+
+- Quick screen recording: X never throws a recording away by itself. It pauses and asks: Save it, Keep recording, Start over or Throw away. What you threw away can be put back from the menu until OpenCam quits.
+- Quick screen recording: pick another area, window or screen in the middle of it. It pauses, and goes on as soon as you have picked, in the same video.
+- Quick screen recording: Stop is only an icon now, with pause beside it. While it is paused, that is an orange play button.
+- Quick screen recording: stopped by accident? Continue on the card goes on in the same recording.
+- Editor: the + at the end of a screen recording says Continue as a screen recording. It opens the same tools, adds what you record to that recording, and opens it again.
+- Editor: a trash can beside the name moves the whole take to the Trash. It asks first, and Put it back works. It is in the Take menu too, and when you right-click the name.
+- Says No camera connected when there is none, in the picker, the menu, Home and Record, and which one it knows. A camera that is plugged in but not registered is one click away.
+- Settings, General: pick your own keys for recording the screen and for pausing.
+- The area is changed with macOS's real recorder in a test. A real camera has not been tried.
+
 ## 1.107.1 (2026-12-26)
 
 - Quick screen recording: the Close button on a card without a recording no longer says that your recording stays saved.

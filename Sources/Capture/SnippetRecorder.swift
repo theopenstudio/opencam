@@ -51,6 +51,9 @@ package final class SnippetRecorder: NSObject {
     private weak var face: SecondCapture?  // main
     /// Which start this is. macOS can take long to answer, and the answer to an old one is not for a new one.  main
     private var turn = 0
+    /// The size of the video. It stays the same when something else is picked in the middle.  main
+    private var size = CGSize.zero
+    private var hasSound = false  // main
 
     private var mic: AVCaptureSession?  // micQueue
     private var micID: String?  // main
@@ -62,6 +65,8 @@ package final class SnippetRecorder: NSObject {
     /// What the mic's times are on.
     private var _micClock: CMClock?
     private var take: TakeWriter? { lock.withLock { _take } }
+    /// The one whose pictures count, and whether one has come from it.
+    private var _source: ObjectIdentifier?, _came = false
 
     // On `work`.
     private var latest: CVPixelBuffer?
@@ -130,24 +135,28 @@ package final class SnippetRecorder: NSObject {
         return (second.url, offset)
     }
 
+    /// The size of the video that is being recorded.
+    package var frame: CGSize { size }
+
     /// Every pixel of it. Even numbers, for the encoder.
     package static func pixels(_ size: CGSize, scale: CGFloat) -> CGSize {
         ScreenCapture.even(CGSize(width: size.width * scale, height: size.height * scale))
     }
 
     /// `hide`: windows of ours that must not be in the picture. `face`: a camera that is running already.
-    @MainActor package func start(_ target: SnippetTarget, files: TakeFiles, face: SecondCapture?, sound: Bool, hide: [CGWindowID]) async throws {
+    /// `size`: of the recording this goes into. Another shape gets black bars. nil: every pixel of what was picked.
+    @MainActor package func start(_ target: SnippetTarget, files: TakeFiles, face: SecondCapture?, sound: Bool, hide: [CGWindowID], size fixed: CGSize? = nil) async throws {
         guard state == .idle else { return }
         state = .starting
         turn += 1
         let mine = turn
         do {
-            let (filter, source, size) = try await Self.look(at: target, hide: hide)
+            let (filter, source, seen) = try await Self.look(at: target, hide: hide)
             guard state == .starting, mine == turn else { return }
-            let setup = Self.setup(size, source: source, sound: sound)
-            let new = SCStream(filter: filter, configuration: setup, delegate: self)
-            try new.addStreamOutput(self, type: .screen, sampleHandlerQueue: work)
-            if sound { try new.addStreamOutput(self, type: .audio, sampleHandlerQueue: work) }
+            size = fixed ?? seen
+            hasSound = sound
+            let new = try open(filter, Self.setup(size, seen: seen, source: source, sound: sound), sound: sound)
+            use(new)
             stream = new
             begin(files, face: face, sound: sound)
             try await new.startCapture()
@@ -161,12 +170,61 @@ package final class SnippetRecorder: NSObject {
         }
     }
 
-    private static func setup(_ size: CGSize, source: CGRect?, sound: Bool) -> SCStreamConfiguration {
+    private func open(_ filter: SCContentFilter, _ setup: SCStreamConfiguration, sound: Bool) throws -> SCStream {
+        let new = SCStream(filter: filter, configuration: setup, delegate: self)
+        try new.addStreamOutput(self, type: .screen, sampleHandlerQueue: work)
+        if sound { try new.addStreamOutput(self, type: .audio, sampleHandlerQueue: work) }
+        return new
+    }
+
+    private func use(_ one: SCStream) { lock.withLock { (_source, _came) = (ObjectIdentifier(one), false) } }
+
+    /// Something else on the screen, in the same video. Only while it's paused. When it can't be recorded, what was there before stays, and nothing is lost.
+    @MainActor package func change(to target: SnippetTarget, hide: [CGWindowID]) async throws {
+        guard state == .paused, let old = stream else { return }
+        let mine = turn
+        let (filter, source, seen) = try await Self.look(at: target, hide: hide)
+        guard state == .paused, mine == turn, stream === old else { return }
+        let new = try open(filter, Self.setup(size, seen: seen, source: source, sound: hasSound), sound: hasSound)
+        // Its pictures count from its first one. Until then the last one from before is held.
+        use(new)
+        stream = new
+        do {
+            try await new.startCapture()
+            for _ in 0..<150 where !lock.withLock({ _came }) && stream === new { try await Task.sleep(for: .milliseconds(20)) }
+            // Stopped meanwhile.
+            guard stream === new else { try? await new.stopCapture(); try? await old.stopCapture(); return }
+            guard lock.withLock({ _came }) else { throw RecorderError("macOS sent no picture of it.") }
+            try? await old.stopCapture()
+        } catch {
+            guard stream === new else { try? await old.stopCapture(); return }
+            use(old)
+            stream = old
+            try? await new.stopCapture()
+            throw error
+        }
+    }
+
+    /// Where a picture of one shape goes in a video of another: as big as fits, in the middle.
+    package static func fitted(_ seen: CGSize, in size: CGSize) -> CGRect {
+        guard seen.width > 0, seen.height > 0 else { return CGRect(origin: .zero, size: size) }
+        let k = min(size.width / seen.width, size.height / seen.height), w = seen.width * k, h = seen.height * k
+        // A pixel or two is rounding, not a bar.
+        if size.width - w < 3, size.height - h < 3 { return CGRect(origin: .zero, size: size) }
+        return CGRect(x: ((size.width - w) / 2).rounded(), y: ((size.height - h) / 2).rounded(), width: w.rounded(), height: h.rounded())
+    }
+
+    private static func setup(_ size: CGSize, seen: CGSize, source: CGRect?, sound: Bool) -> SCStreamConfiguration {
         let setup = SCStreamConfiguration()
         setup.width = Int(size.width)
         setup.height = Int(size.height)
         if let source { setup.sourceRect = source }
         setup.scalesToFit = true
+        let place = fitted(seen, in: size)
+        if place.size != size {
+            setup.destinationRect = place
+            setup.backgroundColor = .black
+        }
         setup.captureResolution = .best
         setup.queueDepth = 6
         setup.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
@@ -348,6 +406,7 @@ extension SnippetRecorder: SCStreamDelegate, SCStreamOutput {
     }
 
     package func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard lock.withLock({ _source == ObjectIdentifier(stream) }) else { return }
         if type == .audio {
             if let voice, let samples = VoiceWriter.mono(sb) { voice.append(samples, pts: CMSampleBufferGetPresentationTimeStamp(sb)) }
             return
@@ -355,6 +414,7 @@ extension SnippetRecorder: SCStreamDelegate, SCStreamOutput {
         guard type == .screen, let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
               let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete, let image = CMSampleBufferGetImageBuffer(sb) else { return }
         latest = image  // on `work` already
+        lock.withLock { _came = true }
     }
 }
 

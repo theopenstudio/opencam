@@ -1,3 +1,4 @@
+import Capture
 import CoreGraphics
 import Document
 
@@ -79,6 +80,20 @@ enum SnippetPlaces {
     static func card(_ circle: CGRect, on r: CGRect) -> SceneLayout.Box {
         let c = kept(circle, in: r)
         return .init(x: (c.midX - r.minX) / r.width, y: (r.maxY - c.midY) / r.height, width: c.width / r.width)
+    }
+
+    /// The same place, in a video of another shape that has bars around what is seen.
+    static func inFrame(_ box: SceneLayout.Box, seen: CGSize, frame: CGSize) -> SceneLayout.Box {
+        guard frame.width > 0, frame.height > 0 else { return box }
+        let f = SnippetRecorder.fitted(seen, in: frame)
+        guard f.size != frame else { return box }
+        return .init(x: (f.minX + box.x * f.width) / frame.width, y: (f.minY + box.y * f.height) / frame.height, width: box.width * f.width / frame.width)
+    }
+
+    /// A long name with its middle left out. A view that may shrink would shrink to nothing in a row of these.
+    static func short(_ name: String, _ most: Int = 22) -> String {
+        guard name.count > most else { return name }
+        return name.prefix(most * 6 / 10).trimmingCharacters(in: .whitespaces) + "..." + name.suffix(most * 3 / 10).trimmingCharacters(in: .whitespaces)
     }
 
     static func clock(_ seconds: Double) -> String {

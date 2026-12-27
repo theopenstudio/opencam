@@ -577,8 +577,11 @@ struct PreviewArea: View {
             }
         } else if model.cameras.isEmpty {
             VStack(spacing: 10) {
-                message("No registered camera available")
-                Text("Register an available camera to choose it here.").font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
+                message(model.detectedCameras.isEmpty ? "No camera connected" : "Choose a camera")
+                Text(model.noCameraText).font(.system(size: 14)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center).frame(maxWidth: 460)
+                if !model.detectedCameras.isEmpty {
+                    Flow(spacing: 8, line: 8) { ForEach(model.detectedCameras) { camera in Button(camera.name) { model.useNewCamera(camera.id) }.buttonStyle(.mainPill) } }.frame(maxWidth: 480)
+                }
                 OpenCameraSettings()
             }
         }

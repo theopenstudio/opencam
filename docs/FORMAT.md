@@ -140,6 +140,10 @@ A piece of the screen recorded from the menu bar (new in 1.107) is a normal take
 
 `recording.camera` is `Screen recording`. That is how OpenCam knows such a take, so it says Screen and Me, and has no Angle row. `recording.audio.device` is `No mic` when there was none. With your face in it, the **scene** has the `arrangement` `speaker` with two cards: `me`, and `camera2` with `circle` true and a `box`. The `me` card has `whole` true. Each time the face is moved while recording is one of the `changes`. One recorded without a face has no layouts.
 
+`recording.screen` is optional, new in 1.108: what was recorded, so more of it can be recorded the same way. `kind` is `area`, `window` or `screen`. `area` has x, y, width and height in macOS's own points, only for an area. `own` is true if OpenCam's own window was in the picture. It is what was picked last, when something else was picked in the middle. Missing: made before 1.108. Older versions ignore it.
+
+Something else picked in the middle changes no files: the video keeps its size, and the new picture is in it whole, with black beside it. A part that is recorded into one later is a part like any other, in `more`, with files of its own and `partOf`.
+
 Older versions open it as a take with two cameras.
 
 ## Take progress

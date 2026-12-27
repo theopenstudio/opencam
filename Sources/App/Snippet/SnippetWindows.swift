@@ -5,6 +5,12 @@ import SwiftUI
 /// A small window over everything, on every desktop, that never takes the app you are in away from you.
 final class SnippetPanel: NSPanel {
     var takesKeys = false
+    /// While it takes keys: true when it used one.
+    var onKey: ((UInt16) -> Bool)?
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, takesKeys, onKey?(event.keyCode) == true { return }
+        super.sendEvent(event)
+    }
     override var canBecomeKey: Bool { takesKeys }
     override var canBecomeMain: Bool { false }
 
@@ -59,17 +65,17 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
     /// Your face on the screen.
     var circle: CGRect? { face.map(\.frame) }
     /// What is recorded, or would be.
-    var recorded: CGRect? { model.pick?.rect ?? overlays.lazy.compactMap(\.view.area).first ?? screen.frame }
+    var recorded: CGRect? { (model.changing ? overlays.lazy.compactMap(\.view.area).first : nil) ?? model.pick?.rect ?? overlays.lazy.compactMap(\.view.area).first ?? screen.frame }
     /// The display the mouse is on.
     private var screen: NSScreen { NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main ?? NSScreen.screens[0] }
 
     func sync() {
         menu.changed()
         guard !Self.isOff, !NSScreen.screens.isEmpty else { return }
-        let phase = model.phase, live = phase == .starting || model.isRecording
-        syncOverlays(phase == .picking && !quiet)
+        let phase = model.phase, live = (phase == .starting || model.isRecording) && !model.changing
+        syncOverlays((phase == .picking || model.changing) && !quiet)
         syncOutline(live)
-        syncFace(live || phase == .picking && !quiet)
+        syncFace(live || (phase == .picking || model.changing) && !quiet)
         syncPill(live || phase == .saving)
         syncCard()
     }
@@ -86,6 +92,8 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
             overlays = NSScreen.screens.map { SnippetOverlay($0, model, self) }
             overlays.forEach { $0.orderFrontRegardless() }
             overlays.first { $0.view.screen == screen }?.makeKeyAndOrderFront(nil)
+            // Where it was the last time, ready to be used again.
+            if model.mode == .area, let at = model.startArea { overlays.first { $0.view.screen.frame.contains(at) }?.view.begin(with: at) }
         }
         overlays.forEach { $0.view.modeChanged() }
     }
@@ -100,7 +108,10 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
 
     private func syncPill(_ on: Bool) {
         guard on else { pill?.orderOut(nil); pill = nil; return }
-        guard pill == nil else { return fit(pill) }
+        if let pill {
+            answers(pill)
+            return fit(pill)
+        }
         let host = SnippetHost(rootView: SnippetPill(model: model))
         host.drags = true
         let new = SnippetPanel(host, level: .statusBar, moves: true), at = model.pick?.rect ?? screen.frame
@@ -108,6 +119,24 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
         new.setFrame(SnippetPlaces.panel(host.fittingSize, near: at, in: on.visibleFrame), display: true)
         new.orderFrontRegardless()
         pill = new
+    }
+
+    /// While it asks, Return and Esc answer it. Before and after that the keys stay with the app you are in.
+    private func answers(_ pill: SnippetPanel) {
+        guard pill.takesKeys != model.asks else { return }
+        pill.takesKeys = model.asks
+        pill.onKey = { [weak model] key in
+            switch key {
+            case 53: model?.neverMind()
+            case 36, 76: model?.stop()
+            default: return false
+            }
+            return true
+        }
+        if model.asks { pill.makeKeyAndOrderFront(nil) } else {
+            pill.orderOut(nil)
+            pill.orderFrontRegardless()
+        }
     }
 
     /// Its words changed. The middle stays where it is.
@@ -127,12 +156,20 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
             return p
         }()
         // While it records it stays where you put it.
-        if !model.isRecording {
+        if !model.isRecording || model.changing {
             placing = true
             new.setFrame(model.faceSpot(on: rect), display: true)
             placing = false
         }
         new.orderFrontRegardless()
+    }
+
+    /// Onto what is recorded now.
+    func moveFace() {
+        guard let face, let rect = recorded else { return }
+        placing = true
+        face.setFrame(model.faceSpot(on: rect), display: true)
+        placing = false
     }
 
     func windowDidMove(_ notification: Notification) {
@@ -142,7 +179,7 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
 
     private func syncOutline(_ on: Bool) {
         guard on, model.pick?.target.isArea == true, let rect = model.pick?.rect else { outline?.orderOut(nil); outline = nil; return }
-        guard outline == nil else { return }
+        if let outline { return outline.setFrame(rect.insetBy(dx: -4, dy: -4), display: true) }
         let new = SnippetPanel(SnippetOutline(), level: .statusBar)
         new.ignoresMouseEvents = true
         new.setFrame(rect.insetBy(dx: -4, dy: -4), display: true)
@@ -178,7 +215,7 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
                 switch what {
                 case .permission: self.stays = 0
                 // The way back is gone.
-                case .cancelled: if self.model.app.trashed == nil { return self.model.show(nil) }
+                case .cancelled: if self.model.thrown == nil { return self.model.show(nil) }
                 case .saved(let s): if s.share == nil, s.problem == nil { self.stays = 0 }
                 default: break
                 }
@@ -193,6 +230,8 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
 
     /// Brings the main window up, also when it was closed.
     func openMain() {
+        guard !Self.isOff else { return }
+        if NSApp.isHidden { NSApp.unhide(nil) }
         NSApp.activate(ignoringOtherApps: true)
         if let window = model.app.window, window.isVisible || window.isMiniaturized {
             window.deminiaturize(nil)
