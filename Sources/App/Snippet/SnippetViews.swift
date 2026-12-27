@@ -11,8 +11,8 @@ struct SnippetBar: View {
             Button { model.cancelPicking() } label: { Image(systemName: "xmark") }.buttonStyle(.round).help("Close. Or press Esc.").accessibilityLabel("Close")
             KitTabs(tabs: SnippetModel.Mode.allCases.map { ($0, $0.label, $0.icon) }, picked: Binding { model.mode } set: { model.choose($0) }).fixedSize()
             Divider().frame(height: 22)
-            SnippetDevice(on: $model.usesMic, chosen: $model.chosenMic, all: model.mics, icon: "mic", off: "mic.slash", name: model.micShown, none: "No mic")
-            SnippetDevice(on: $model.usesFace, chosen: $model.chosenFace, all: model.cameras, icon: "person.crop.circle", off: "person.crop.circle.badge.xmark", name: model.faceShown, none: "No face")
+            SnippetDevice(on: $model.usesMic, chosen: $model.chosenMic, all: model.mics, icon: "mic", off: "mic.slash", name: model.micShown, none: "No mic", blocked: model.micBlocked ? { model.openPrivacy("Microphone") } : nil)
+            SnippetDevice(on: $model.usesFace, chosen: $model.chosenFace, all: model.cameras, icon: "person.crop.circle", off: "person.crop.circle.badge.xmark", name: model.faceShown, none: "No face", blocked: model.faceBlocked ? { model.openPrivacy("Camera") } : nil)
             Button { model.usesSound.toggle() } label: { Label(model.usesSound ? "Mac sound" : "No Mac sound", systemImage: model.usesSound ? "speaker.wave.2" : "speaker.slash") }
                 .buttonStyle(.pill(on: model.usesSound)).help("Also records what your Mac plays: a video, music, a call.").accessibilityAddTraits(model.usesSound ? .isSelected : [])
         }
@@ -31,9 +31,14 @@ private struct SnippetDevice: View {
     @Binding var on: Bool
     @Binding var chosen: String?
     let all: [DeviceInfo], icon: String, off: String, name: String, none: String
+    /// macOS doesn't let us use it. Opens the switch.
+    var blocked: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 2) {
+            if let blocked {
+                Button(action: blocked) { Label("\(name) is off in macOS", systemImage: "exclamationmark.triangle.fill") }.buttonStyle(.pill).foregroundStyle(Kit.amber).help("Click to open System Settings and turn it on for OpenCam.")
+            }
             Button { on.toggle() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: on ? icon : off)
@@ -217,8 +222,8 @@ struct SnippetCard: View {
             Text("macOS lets OpenCam record your screen only after you turn it on. In the list that opens, switch on OpenCam. If macOS asks to reopen it, say yes.")
                 .font(.kit(.body)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             Button("Open the list") { model.openPermission() }.buttonStyle(.pillMain)
-            Button("Not now: pick a window or a screen in macOS's own way") { model.pickWithApple() }.buttonStyle(.kitLink).font(.kit(.small))
-                .help("Works without the switch. You can't draw an area there.")
+            Button("Or pick one window, without the switch") { model.pickWithApple() }.buttonStyle(.kitLink).font(.kit(.small))
+                .help("Opens macOS's own list of windows. An area or a whole screen needs the switch.")
         }
     }
 

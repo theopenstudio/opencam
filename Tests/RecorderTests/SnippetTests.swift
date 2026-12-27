@@ -69,6 +69,16 @@ final class SnippetPlacesTests: XCTestCase {
         XCTAssertEqual(screen.box, CGRect(origin: .zero, size: frame))
     }
 
+    /// Beside each other, all of the screen shows. Only a face is cut to its place.
+    func testTheScreenIsNeverCut() throws {
+        let frame = CGSize(width: 1600, height: 900), all = LayoutChoices.ofScreen(.face(at: .init(x: 0.8, y: 0.8, width: 0.2)), .native)
+        for choice in all where ["Side by side", "Stacked"].contains(choice.title) {
+            let screen = try XCTUnwrap(choice.scene.places(in: frame) { $0 == .me ? frame : CGSize(width: 1920, height: 1080) }.first { $0.source == .me })
+            XCTAssertEqual(screen.box, screen.picture, choice.title)
+            XCTAssertEqual(screen.box.width / screen.box.height, 16.0 / 9, accuracy: 0.01, choice.title)
+        }
+    }
+
     func testClock() {
         XCTAssertEqual([0, 9.9, 61, 3725].map(SnippetPlaces.clock), ["0:00", "0:09", "1:01", "1:02:05"])
     }
@@ -176,7 +186,7 @@ final class SnippetRecordingTests: XCTestCase {
     }
 
     /// From the first picture to a video to send, then cancelled ones, in a library of its own.
-    private func inOwnLibrary(_ body: (SnippetModel, AppModel) async throws -> Void) async throws {
+    private func inOwnLibrary(_ model: SnippetModel? = nil, _ body: (SnippetModel, AppModel) async throws -> Void) async throws {
         _ = NSApplication.shared
         let app = AppModel.shared, old = app.library.root, place = UserDefaults.standard.object(forKey: "recordingsFolder")
         app.library.use(dir)
@@ -184,7 +194,7 @@ final class SnippetRecordingTests: XCTestCase {
             app.library.use(old)
             UserDefaults.standard.set(place, forKey: "recordingsFolder")
         }
-        try await body(SnippetModel(), app)
+        try await body(model ?? SnippetModel(), app)
     }
 
     private func record(_ model: SnippetModel, seconds: Double = 0.8) async throws -> TakeFiles {
@@ -236,6 +246,62 @@ final class SnippetRecordingTests: XCTestCase {
             XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
             XCTAssertTrue(FileManager.default.fileExists(atPath: files.wav.path))
             XCTAssertNotNil(Take.load(for: files.movie))
+        }
+    }
+
+    /// Start over begins the same again, and the first one is in the Trash.
+    func testStartOver() async throws {
+        try await inOwnLibrary { model, app in
+            let first = try await record(model, seconds: 0.4)
+            model.startOver()
+            // There is no screen to pick here, so the second one ends by itself. What matters is that the first is safe.
+            try await until("the Trash") { app.trashed != nil }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: first.movie.path))
+            try await until("at rest") { !model.isOn }
+            app.putBack()
+            XCTAssertTrue(FileManager.default.fileExists(atPath: first.movie.path))
+        }
+    }
+
+    /// Thrown away while its video is still being made: nothing of it stays behind.
+    func testTrashWhileItsVideoIsMade() async throws {
+        // The app's own one, so what the rest of the app may do meanwhile is asked of it.
+        try await inOwnLibrary(.shared) { model, app in
+            let files = try await record(model)
+            model.stop()
+            try await until("the card") { if case .saved = model.card { true } else { false } }
+            XCTAssertNotNil(model.holds(files.movie))
+            XCTAssertNotNil(model.holds(project: SnippetModel.project))
+            XCTAssertThrowsError(try app.renameProject(SnippetModel.project, to: "Other"))
+            model.trash()
+            try await until("the Trash", 60) { if case .cancelled? = model.card { true } else { false } }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: files.movie.path))
+            XCTAssertFalse(model.isMaking)
+            XCTAssertNil(model.holds(project: SnippetModel.project))
+            model.putBack()
+            XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
+        }
+    }
+
+    /// The app died in the middle: the next start has the recording, its name, and the Mac's sound by its own name.
+    func testCutShort() async throws {
+        try await inOwnLibrary { model, app in
+            let files = try await record(model)
+            model.recorder.stop()
+            try await until("saved") { if case .saved(let s)? = model.card { s.share != nil || s.problem != nil } else { false } }
+            // As it is on the disk before anything was saved.
+            try FileManager.default.removeItem(at: try XCTUnwrap(TakeStore.url(for: files.movie)))
+            XCTAssertNil(Take.load(for: files.movie))
+            try FileManager.default.copyItem(at: files.wav, to: Guest.voiceURL(for: files.movie))
+            var facts = LiveFacts(movie: "", startedAt: Date(), camera: Take.ofScreen, mic: SnippetModel.noMic, codec: "hevc", fps: 30)
+            facts.title = "Safari 10:42"
+            do { _ = try LiveNote(facts, movie: files.movie, in: dir) }
+            await app.finishCutShort(in: dir)
+            app.problem = nil
+            let item = await TakeLibrary.item(files.movie)
+            XCTAssertEqual(item.title, "Safari 10:42")
+            XCTAssertTrue(item.ofScreen)
+            XCTAssertEqual(try Edit.load(for: files.movie).timeline?.guests?.map(\.name), [SnippetModel.macSound])
         }
     }
 

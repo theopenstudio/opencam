@@ -369,7 +369,7 @@ final class AppModel: ObservableObject {
     }
     /// 3, 2, 1 before recording into a take.
     @Published private(set) var count: Int?
-    @Published private var countdown: Task<Void, Never>?
+    @Published private(set) var countdown: Task<Void, Never>?
     var startingContinuation: Bool { over?.kind == .more && countdown != nil }
     /// Esc during a recording into a take.
     private var dropOver = false
@@ -407,7 +407,9 @@ final class AppModel: ObservableObject {
     /// The one camera picture. Only its parent view changes, so the camera is never disturbed.
     lazy var preview = PreviewNSView(model: self)
 
-    weak var window: NSWindow? { didSet { full.use(window) } }
+    weak var window: NSWindow? { didSet { full.use(window); if window != nil { hadWindow = true } } }
+    /// The app can go on without its window, for screen recordings. Then nobody sees the camera's picture.
+    private var hadWindow = false
     /// The live picture filling the display.
     let full = FullPicture()
     private var leavesFull: AnyCancellable?
@@ -424,7 +426,7 @@ final class AppModel: ObservableObject {
 
     /// Low on space: said while you record, and guests' pieces stop coming to this disk.
     nonisolated static let warnBytes: Int64 = 10_000_000_000
-    private nonisolated static let stopBytes: Int64 = 2_000_000_000
+    nonisolated static let stopBytes: Int64 = 2_000_000_000
 
     let handoff = FootageHandoff()
     /// Queues of their own: a long transcript never holds up a copy, or the next take being listed.
@@ -699,10 +701,18 @@ final class AppModel: ObservableObject {
     func turnOn() {
         previewDeclined = false
         rested = false
+        // One of them at a time has the camera.
+        guard !SnippetModel.shared.isOn else { return show("Your screen is being recorded. The camera comes back after that") }
         lastUse = Date()
         lastFrame = Date()
         engine.turnOn()
         refreshDevices()
+    }
+
+    /// The camera was on in the window before a screen recording used it.
+    func wakeAfterSnippet() {
+        guard let window, window.isVisible, !cameraUnseen, !previewDeclined else { return }
+        turnOn()
     }
 
     func declinePreview() {
@@ -727,7 +737,7 @@ final class AppModel: ObservableObject {
 
     private func checkCamera() {
         guard engine.isOn else { return }
-        let hidden = NSApp.isHidden || window.map { $0.isMiniaturized || !$0.isVisible } ?? false
+        let hidden = NSApp.isHidden || window.map { $0.isMiniaturized || !$0.isVisible } ?? hadWindow
         let now = Date()
         if !call.isLive, Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn || call.isOn, idle: now.timeIntervalSince(lastUse)) {
             restCamera()
@@ -1139,6 +1149,7 @@ final class AppModel: ObservableObject {
 
     /// The lid was closed, say. Nothing records while the Mac sleeps, and a camera can come back as another one.
     func goingToSleep() {
+        SnippetModel.shared.end("Your Mac went to sleep, so the recording was stopped there. It's saved.")
         guard isTaking, let active else { return }
         cutShort = "Your Mac went to sleep, so the take was stopped there. It's saved."
         recordAfter = false
@@ -1178,7 +1189,13 @@ final class AppModel: ObservableObject {
                 try second.attach(to: one.movie, marks: take.marks, splits: take.splits, removed: take.removed)
             }
         }
-        attempt { try Guest.attach(to: one.movie, length: take.duration, marks: take.marks, splits: take.splits, removed: take.removed) }
+        attempt {
+            guard try Guest.attach(to: one.movie, length: take.duration, marks: take.marks, splits: take.splits, removed: take.removed), take.isOfScreen else { return }
+            // Beside a screen recording it's what the Mac played, not a person.
+            var edit = try Edit.load(for: one.movie)
+            for i in (edit.timeline?.guests ?? []).indices { edit.timeline?.guests?[i].name = SnippetModel.macSound }
+            try edit.save(for: one.movie)
+        }
         if facts.into == nil {
             attempt { try ReactionModel.attach(to: one.movie, take) }
             attempt { try OnScreenModel.attach(to: one.movie, take) }
@@ -1353,7 +1370,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Does what Settings says happens after each take.
-    private func sendAfter(_ movie: URL, json: URL?) {
+    func sendAfter(_ movie: URL, json: URL?) {
         let fm = FileManager.default, id = movie.deletingPathExtension().lastPathComponent, wav = movie.deletingPathExtension().appendingPathExtension("WAV")
         let sound = fm.fileExists(atPath: wav.path) ? wav : nil
         if Package.of(movie) != nil { Task.detached(priority: .utility) { try? TakeStore.register(movie) } }
@@ -1993,6 +2010,7 @@ final class AppModel: ObservableObject {
     func release(_ takes: [TakeItem]) throws {
         guard state == .idle else { throw TakeLibrary.Problem("Stop the take first.") }
         for take in takes {
+            if let why = SnippetModel.shared.holds(take.movie) { throw TakeLibrary.Problem(why) }
             if isBusy(take.name) { throw TakeLibrary.Problem("This take is still being copied or sent. You can move it when that's done, and you can keep recording.") }
             if isExporting(take) { throw TakeLibrary.Problem("This take is being exported. Try again when it is done.") }
         }
@@ -2007,6 +2025,7 @@ final class AppModel: ObservableObject {
     }
 
     func renameProject(_ old: String, to name: String) throws {
+        if let why = SnippetModel.shared.holds(project: old) { throw TakeLibrary.Problem(why) }
         if let why = jobs.busy(project: Package.url(old, in: library.root)) { throw TakeLibrary.Problem(why) }
         try release(library.takes.filter { $0.project == old })
         if let one = rooms.all.first(where: { $0.name == old }), rooms.here == one.id || call.room == one.id { throw TakeLibrary.Problem("Leave the room \(old) first. Then you can rename it.") }
@@ -2062,6 +2081,7 @@ final class AppModel: ObservableObject {
     func busy(_ all: [TakeItem]) -> String? {
         for take in all {
             if take.name == active?.files.baseName { return "Stop the take first" }
+            if let why = SnippetModel.shared.holds(take.movie) { return why }
             if placing || over?.take.id == take.id { return "Finish recording into this take first" }
             if isExporting(take) { return "\(take.title) is being exported. Try again when it's done." }
             if let why = jobs.busy(take.movie) { return why }

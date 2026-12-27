@@ -81,7 +81,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// With OpenCam in the menu bar it stays, for the next quick recording. A take that is recording ends with its window, as always.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        AppModel.shared.mustFinish || !SnippetMenu.isShown && !SnippetModel.shared.isOn
+        let model = AppModel.shared
+        // A call, or a take that is about to start, isn't left running without a window.
+        return model.mustFinish || model.call.isOn || model.call.isLive || model.warming || model.countdown != nil || !SnippetMenu.isShown && !SnippetModel.shared.isOn
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -258,11 +260,11 @@ struct SettingsView: View {
                 .help("Off: the recording keeps going while you type.")
             Toggle("Show OpenCam in the menu bar", isOn: $inMenuBar)
                 .onChange(of: inMenuBar) { SnippetModel.shared.windows.menu.install() }
-                .help("For quick screen recordings. OpenCam then stays open when you close its window, until you quit it.")
+                .howTo("Menu bar and the screen recording keys", "For quick screen recordings. OpenCam then stays open when you close its window, until you quit it.")
                 .padding(.top, 12)
             Toggle("Control + Option + R records the screen", isOn: $snippetKey)
                 .onChange(of: snippetKey) { SnippetModel.shared.windows.menu.install() }
-                .help("From any app. The same keys stop and save. Turn it off if another app needs them.")
+                .howTo("Menu bar and the screen recording keys", "From any app. The same keys stop and save. Turn it off if another app needs them.")
             LabeledContent("How to") {
                 Button("Open How to...") { model.openHowTo() }.help("Opens the How to card in the main window.")
             }

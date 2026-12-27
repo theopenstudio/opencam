@@ -16,6 +16,8 @@ OpenCam takes them out as you go. Flub a sentence, press `X`, say it again, keep
 
 Why on earth do we have to spend so much money to record ourselves? You have an iPhone and a mic. The basics of getting a good video out should be free. So this is a free recording studio for your Mac, with no subscription, and your recordings are saved on your own computer.
 
+It aims to replace the apps you'd pay for to record yourself or your screen, like Screen Studio and Loom. It doesn't do everything they do: there are no share links, automatic zooms or cursor effects.
+
 ![A take in the editor. It found two lines that were said twice, and kept the last try of each.](docs/images/editor.jpg)
 
 ## What's new
@@ -41,6 +43,7 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 - **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
 - **Screen sharing.** Show a screen, a window or an app, and switch between it and you while you record, with one click on a small picture of each layout: side by side, one over the other, you in a small circle, only you or only the screen. Change your mind after recording: pick another layout, or drag, resize and crop your face and the screen on the picture. In vertical video, stack the screen above or below you, resize the panels, and reframe either picture.
+- **Quick screen recording.** Click OpenCam in the menu bar, or press `Control+Option+R` in any app. Drag over a part of the screen, or click a window or a whole screen, and it records. Add your face in a circle, your mic or your Mac's sound. When you stop, drag the video into a message, or open it and cut it like any take. It's new, and not tested on a real screen yet.
 - **Full screen.** Press `F` and your picture fills the display, also while you record. Move the mouse for the buttons.
 - **Studio.** Rooms for recording two people. Copy the room's link, send it, and let in who you want: each of you is recorded on your own computer, at full quality and apart, and theirs comes to your Mac during the call. They see the screen you share, and pick their own camera, mic and view. Or record your Zoom, Meet or FaceTime call with your guest's voice on its own track, or add the video they made. Both share the picture, side by side, stacked, one big with the other small, or next to the screen you share. Change it with one key while you record. Put your watermark on the picture and your own background behind it. A guest can join in the middle. D marks a moment to come back to. Links need a free LiveKit account and a guest page of your own: [how to set them up](docs/CALLS.md).
 - **Two cameras.** Record both at once and choose later which one shows.
@@ -145,6 +148,17 @@ You can do all of it without the mouse. In the app, click How to for what every 
 | `+`, `-` | Teleprompter text size |
 | `V` | Follow Voice: the script scrolls as you read, on your Mac only |
 
+In any app, to record your screen:
+
+| Key | Does |
+|---|---|
+| `Control+Option+R` | Pick what to record. While it records: stop and save |
+| `Control+Option+P` | Pause and go on, while it records |
+| `1`, `2`, `3` | While you pick: an area, a window or a whole screen |
+| `Return` | Record what you picked |
+| `Esc` | Take the area away, or close the picker |
+| Arrows | Move the area a little. Add `Shift` for more |
+
 Click a saved take to edit it:
 
 | Key | Does |
@@ -194,6 +208,10 @@ OpenCam used to be called Free the Cam.
 4. Open System Settings, then Privacy & Security. Scroll down and click Open Anyway. You only do this once for each version.
 
 Say yes when macOS asks for the camera and mic.
+
+To record your screen from the menu bar, macOS wants one more switch, once: turn on OpenCam in System Settings, Privacy & Security, under Screen & System Audio Recording (Screen Recording on older versions). The first time, OpenCam shows a button that opens that list. Without it you can still record one window, with macOS's own picker.
+
+OpenCam stays in the menu bar when you close its window. To quit it, choose Quit OpenCam there, or press `Cmd+Q`. You can turn this off in Settings, General.
 
 ### Or build it yourself
 

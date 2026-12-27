@@ -52,7 +52,7 @@ extension AppModel {
         if state != .idle { return say("Stop the take first") }
         rooms.reload()
         if rooms.active.contains(where: { $0.name == project }) { problem = "\(project) is an open room in the Studio. Close the room first."; return }
-        if let why = busy(takes) ?? usedElsewhere(project) { problem = why; return }
+        if let why = SnippetModel.shared.holds(project: project) ?? busy(takes) ?? usedElsewhere(project) { problem = why; return }
         let size = sizeText(TakeLibrary.size(library.folders(of: project)))
         let count = library.shown(in: project).count
         trashing = .init(

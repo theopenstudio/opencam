@@ -7,6 +7,9 @@ struct SnippetWindow: Equatable {
     /// In macOS's own places.
     let rect: CGRect
 
+    /// Closed. One that is only hidden or minimized is still there.
+    static func isGone(_ id: CGWindowID) -> Bool { (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [Any])?.isEmpty ?? false }
+
     /// Front to back. Only real windows: no menus, no Dock, none of our small ones.
     @MainActor static func all() -> [SnippetWindow] {
         guard let first = NSScreen.screens.first?.frame, let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] else { return [] }
@@ -32,6 +35,7 @@ final class SnippetOverlay: NSPanel {
         backgroundColor = .clear
         hasShadow = false
         hidesOnDeactivate = false
+        canHide = false
         isReleasedWhenClosed = false
         animationBehavior = .none
         acceptsMouseMovedEvents = true

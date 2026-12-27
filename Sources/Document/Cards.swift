@@ -61,6 +61,9 @@ package struct Card: Codable, Equatable {
     /// A circle, where it's one of the small ones in `speaker`: the face over a screen recording. nil: the shape of its picture. New in 1.107.
     package var circle: Bool?
 
+    /// All of it shows, like a shared screen, though it's a camera's card: the main picture of a screen recording. New in 1.107.
+    package var whole: Bool?
+
     /// What is in the middle of the box, as fractions of the card's picture as filmed, from the top left, and how much closer it is than just filling the box.
     package struct Crop: Codable, Equatable {
         package var x: Double, y: Double, zoom: Double
@@ -295,7 +298,11 @@ extension SceneLayout {
         let faces = Dictionary((cards ?? []).compactMap { c in c.face.map { (c.source, $0) } }) { $1 }
         let round = Set((cards ?? []).filter { $0.circle == true }.map(\.source))
         new.cards = on.map { Card($0, face: faces[$0]) } + off.map { Card($0, hidden: true, face: faces[$0]) }
-        for i in new.cards!.indices where round.contains(new.cards![i].source) { new.cards![i].circle = true }
+        let whole = Set((cards ?? []).filter { $0.whole == true }.map(\.source))
+        for i in new.cards!.indices {
+            if round.contains(new.cards![i].source) { new.cards![i].circle = true }
+            if whole.contains(new.cards![i].source) { new.cards![i].whole = true }
+        }
         // What a version from before cards shows.
         new.mode = on.contains(where: \.isScreen) ? .background : .camera
         new.box = Self.box(for: new.mode, shape)
@@ -349,7 +356,7 @@ extension SceneLayout {
 
         /// One card in its place.
         func put(_ card: (source: CardSource, size: CGSize), _ cell: CGRect, radius: CGFloat = 0, padded: Bool = true) -> Place {
-            if card.source.isScreen, fill != true {
+            if card.source.isScreen || cards?.first(where: { $0.source == card.source })?.whole == true, fill != true {
                 let inside = padded ? cell.insetBy(dx: gap, dy: gap) : cell
                 let k = min(inside.width / card.size.width, inside.height / card.size.height)
                 let r = CGRect(x: inside.midX - card.size.width * k / 2, y: inside.midY - card.size.height * k / 2, width: card.size.width * k, height: card.size.height * k)

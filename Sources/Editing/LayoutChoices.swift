@@ -79,7 +79,11 @@ package enum LayoutChoices {
     /// For a screen recording with your face: there the first card is the screen, and camera 2 is you.
     package static func ofScreen(_ now: SceneLayout, _ shape: FrameShape) -> [LayoutChoice] {
         let has: [CardSource] = [.me, .camera2]
-        func one(_ title: String, _ scene: SceneLayout) -> LayoutChoice { .init(title: title, on: scene.look == now.look, scene: scene) }
+        func one(_ title: String, _ scene: SceneLayout) -> LayoutChoice {
+            var scene = scene
+            if let i = scene.cards?.firstIndex(where: { $0.source == .me }) { scene.cards![i].whole = true }
+            return .init(title: title, on: scene.look == now.look, scene: scene)
+        }
         // The circle stays where it was put, also after another layout was tried.
         var corner = now.arranged(.speaker, has: has, main: .me, shape)
         if let i = corner.cards?.firstIndex(where: { $0.source == .camera2 }) {

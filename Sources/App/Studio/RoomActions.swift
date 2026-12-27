@@ -20,6 +20,7 @@ extension AppModel {
 
     func enterRoom(_ id: String) {
         guard state == .idle, !hasTake, over == nil, !warming, !placing else { return show("Stop the take first") }
+        guard !SnippetModel.shared.isOn else { return show("Stop recording your screen first") }
         rooms.form = nil
         studioTake = nil
         rooms.enter(id)

@@ -123,6 +123,25 @@ A `scene` can have an `arrangement` (new in 1.99.19): `solo`, `side`, `stack`, `
 
 A card can have what was changed by hand after recording (new in 1.99.23): `box`, the center and width of its place as fractions of the frame from the top left, whose shape is always the layout's own; `crop`, with `x` and `y`, the middle of what shows as fractions of the picture as filmed, and `zoom`, 1 to 8 times just filling the place; and `level`, where higher is in front. Missing: the layout's own place, crop and order. A scene without an `arrangement` can then have `cards` too, only for these: `mode`, `box` and `stack` still say where each thing starts from. An entry in `changes` with `starts` true begins a part of its own on the Screen row, even if it looks like the one before it. None of these are written unless used. Older versions ignore them, show the layout's own places, and drop them when they save.
 
+A card can also have `circle`, optional, new in 1.107: true draws it as a circle where it is one of the small ones in `speaker`, as your face is on a quick screen recording. Its `box` then has the circle's center and width. With no `box` it is three tenths of the frame's shorter side, in the bottom right corner. Missing or false: the shape of its picture. Other arrangements ignore it. Older versions ignore it, show the whole picture in that place with round corners, and drop it when they save.
+
+A card can also have `whole`, optional, new in 1.107: true shows all of its picture, never cut to fill its place, as the screen is on a quick screen recording. Missing or false: cut to fit, as before. Older versions ignore it, cut the picture to fit, and drop it when they save.
+
+## A quick screen recording
+
+A piece of the screen recorded from the menu bar (new in 1.107) is a normal take in the project `Screen recordings` (`Screen recordings.ftc/`). It has no format of its own. What is different is what its files hold:
+
+| File | What it has |
+|---|---|
+| `<take>.mov` | The screen. It is the take's main picture, so `me` in a layout is the screen here. HEVC, 30 pictures a second, at every pixel of what was picked |
+| `<take>.WAV` | Your mic. Silence if there was none |
+| `<take>_cam2.mov` | Your face, if it was on: camera 2, in `timeline.angles`, with a take document of its own and `partOf`, like any camera 2 |
+| `<take>.guest-1.WAV` | What the Mac played, if that was on: a guest's voice in `timeline.guests`, with the `name` `Computer sound` and no `pictures` |
+
+`recording.camera` is `Screen recording`. That is how OpenCam knows such a take, so it says Screen and Me, and has no Angle row. `recording.audio.device` is `No mic` when there was none. With your face in it, the **scene** has the `arrangement` `speaker` with two cards: `me`, and `camera2` with `circle` true and a `box`. The `me` card has `whole` true. Each time the face is moved while recording is one of the `changes`. One recorded without a face has no layouts.
+
+Older versions open it as a take with two cameras.
+
 ## Take progress
 
 `<take>.progress.json` in `takes/` (or beside a legacy recording) has an optional `postedAt` date, encoded as seconds since the Apple reference date (2001-01-01 UTC). If absent, a take is Edited when it has a finished video export and Editing otherwise. A posted take and its finished exports are Done until reopened. Reopening saves the file with no `postedAt`. The progress file moves and goes to Trash with the take. A take without this file loads as usual. New in 1.99.15.

@@ -101,7 +101,9 @@ extension SceneLayout {
         face.box = box
         var scene = SceneLayout()
         scene.arrangement = .speaker
-        scene.cards = [Card(.me), face]
+        var screen = Card(.me)
+        screen.whole = true
+        scene.cards = [screen, face]
         return scene
     }
 }

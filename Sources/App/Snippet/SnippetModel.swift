@@ -88,9 +88,18 @@ final class SnippetModel: ObservableObject {
     var layouts = SceneFile()
     private var mutes: [Take.Span] = []
     private var cameraName: String?, micName: String?
-    private var export: ExportJob?
-    /// Goes to the Trash as soon as its video has stopped being made.
-    private var trashing: URL?
+    /// Videos being made to share, by their recording.
+    private var exports: [URL: ExportJob] = [:]
+    private var preparing: Set<URL> = []
+    /// Go to the Trash as soon as their video has stopped being made.
+    private var trashing: Set<URL> = []
+    /// Which recording this is, so what was asked for one never does anything to the next.
+    private var run = 0
+    private var lastSave = Date.distantPast
+    /// The main window's camera was turned off for this one.
+    private var tookCamera = false
+    /// Why it ended before it began.
+    private var never: String?
     private var whenDone: [() -> Void] = []
     private var asking: Timer?
     private var picker: ApplePicker?
@@ -131,6 +140,13 @@ final class SnippetModel: ObservableObject {
         guard usesFace, AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return nil }
         return [chosenFace, app.cameraID].compactMap { $0 }.lazy.compactMap { AVCaptureDevice(uniqueID: $0) }.first ?? AVCaptureDevice.default(for: .video)
     }
+    /// Wanted, and turned off for OpenCam in macOS.
+    var micBlocked: Bool { usesMic && [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .audio)) }
+    var faceBlocked: Bool { usesFace && [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) }
+    func openPrivacy(_ what: String) {
+        cancelPicking()
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(what)") { NSWorkspace.shared.open(url) }
+    }
     var micShown: String { micDevice?.localizedName ?? "Mic" }
     var faceShown: String { faceDevice?.localizedName ?? "Camera" }
 
@@ -150,13 +166,17 @@ final class SnippetModel: ObservableObject {
         recorder.listen(to: isOn ? micDevice : nil)
         if isOn, let device = faceDevice {
             // The main window's picture of the same camera would hold its settings.
-            if app.cameraID == device.uniqueID { app.restCamera(asked: true) }
+            if app.cameraID == device.uniqueID, app.cameraOn { app.restCamera(asked: true); tookCamera = true }
             camera.display = picture
             camera.start(device)
         } else {
             camera.stop()
             camera.display = nil
             picture.flushAndRemoveImage()
+            if tookCamera, phase == .idle {
+                tookCamera = false
+                app.wakeAfterSnippet()
+            }
         }
         windows.sync()
     }
@@ -181,7 +201,7 @@ final class SnippetModel: ObservableObject {
         if let why = inTheWay { return show(.message(why)) }
         guard CGPreflightScreenCaptureAccess() else { return askPermission() }
         show(nil)
-        trouble = nil
+        (trouble, pick) = (nil, nil)
         phase = .picking
         warm()
     }
@@ -191,6 +211,9 @@ final class SnippetModel: ObservableObject {
 
     func cancelPicking() {
         guard phase == .picking else { return }
+        picker?.close()
+        picker = nil
+        windows.quiet = false
         phase = .idle
         warm()
     }
@@ -245,10 +268,11 @@ final class SnippetModel: ObservableObject {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") { NSWorkspace.shared.open(url) }
     }
 
-    /// macOS's own picker works without the permission. A window or a screen, not an area.
+    /// macOS's own picker works without the permission. Only a window: in a whole screen our pill would be in the picture, and only the permission lets us leave it out.
     func pickWithApple() {
+        if let why = inTheWay { return show(.message(why)) }
         show(nil)
-        trouble = nil
+        (trouble, pick) = (nil, nil)
         phase = .picking
         windows.quiet = true
         warm()
@@ -257,7 +281,8 @@ final class SnippetModel: ObservableObject {
             self.picker = nil
             self.windows.quiet = false
             guard let filter else { return self.cancelPicking() }
-            self.start(.init(target: .picked(filter), label: filter.style == .window ? "Window" : "Screen", icon: filter.style == .window ? Mode.window.icon : Mode.screen.icon, rect: nil))
+            let r = filter.contentRect, first = NSScreen.screens.first?.frame
+            self.start(.init(target: .picked(filter), label: "Window", icon: Mode.window.icon, rect: r.width > 0 && r.height > 0 ? first.map { SnippetPlaces.flipped(r, first: $0) } : nil))
         }
         picker = one
         one.open()
@@ -275,11 +300,17 @@ final class SnippetModel: ObservableObject {
     }
 
     private func begin() {
-        guard let pick else { return }
+        guard let pick else { return cancelPicking() }
         phase = .starting
+        run += 1
+        never = nil
+        lastSave = Date()
+        let mine = run
         (seconds, level, muted, mutes, throwAway, again) = (0, 0, false, [], false, false)
         cameraName = camera.isRunning ? faceDevice?.localizedName : nil
         micName = micDevice?.localizedName
+        if micBlocked { trouble = "macOS doesn't let OpenCam use your mic, so your voice isn't recorded." }
+        if faceBlocked { trouble = "macOS doesn't let OpenCam use your camera, so your face isn't recorded." }
         windows.sync()
         Task {
             do {
@@ -292,8 +323,9 @@ final class SnippetModel: ObservableObject {
                 layouts = SceneFile()
                 placeFace()
                 try await recorder.start(pick.target, files: files, face: camera.isRunning ? camera : nil, sound: usesSound, hide: windows.hidden)
-                if camera.isRunning { try? layouts.save(for: files.movie) }
+                if mine == run, isOn, camera.isRunning { try? layouts.save(for: files.movie) }
             } catch {
+                guard mine == run else { return }
                 note?.done()
                 note = nil
                 rest()
@@ -302,12 +334,13 @@ final class SnippetModel: ObservableObject {
         }
         // macOS says nothing when no picture comes.
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
-            guard let self, self.phase == .starting else { return }
+            guard let self, self.phase == .starting, self.run == mine else { return }
+            self.never = "macOS didn't answer. If it is asking you something, answer that and try again."
             self.recorder.stop(because: "macOS sent no picture of it.")
         }
     }
 
-    static let noMic = "No mic"
+    static let noMic = "No mic", macSound = "Computer sound"
 
     private var title: String { "\(pick?.target.isArea == true ? "Screen area" : pick?.label ?? "Screen") \(Date().formatted(date: .omitted, time: .shortened))" }
 
@@ -320,7 +353,14 @@ final class SnippetModel: ObservableObject {
         case .finishing: phase = .saving
         case .starting: phase = .starting
         // Nothing had begun yet, so nothing will be handed over.
-        case .idle: if phase == .starting { note?.done(); note = nil; rest() }
+        case .idle:
+            if phase == .starting {
+                run += 1
+                note?.done()
+                note = nil
+                rest()
+                if let never { show(.message(never)) }
+            }
         }
         windows.sync()
     }
@@ -335,10 +375,32 @@ final class SnippetModel: ObservableObject {
                     note.change { $0.second = LiveNote.path(face.url, in: self.app.library.root); $0.secondOffset = face.offset; $0.secondName = self.cameraName }
                 }
                 self.windows.menu.tick()
+                if Date().timeIntervalSince(self.lastSave) >= 3 { self.lastSave = Date(); self.lookAfter() }
             }
         }
         RunLoop.main.add(timer, forMode: .common)
         clock = timer
+    }
+
+    /// Every few seconds: what there is is put on the disk, and what would spoil it ends it in time.
+    private func lookAfter() {
+        guard isRecording, let note else { return }
+        let root = app.library.root, movie = root.appendingPathComponent(note.facts.movie), mine = run
+        if camera.isRunning { try? layouts.save(for: movie) }
+        Disk.flushSoon([movie, movie.deletingPathExtension().appendingPathExtension("WAV"), recorder.faceFile?.url, note.url].compactMap { $0 } + Guest.voiceURLs(for: movie))
+        // macOS doesn't always say that a window was closed. Its last picture would go on for ever.
+        if case .window(let id)? = pick?.target, SnippetWindow.isGone(id) { return end("The window was closed, so the recording stopped. Everything up to then is saved.") }
+        Task { [weak self] in
+            let free = await Task.detached(priority: .utility) { AppModel.freeSpace(root) }.value
+            guard let self, self.run == mine, self.isRecording, let free, free < AppModel.stopBytes else { return }
+            self.end("The disk is almost full, so the recording stopped. Everything up to then is saved.")
+        }
+    }
+
+    /// It ends by itself, and is saved.
+    func end(_ why: String) {
+        guard isRecording || phase == .starting else { return }
+        recorder.stop(because: why)
     }
 
     func togglePause() { phase == .paused ? recorder.resume() : recorder.pause() }
@@ -382,6 +444,8 @@ final class SnippetModel: ObservableObject {
 
     /// The circle was put somewhere, or is there for the first time: where it is on the screen is where it is in the video, from now on.
     func placeFace() {
+        // The window may have been moved since.
+        if case .window(let id)? = pick?.target, let now = SnippetWindow.all().first(where: { $0.id == id })?.rect { pick?.rect = now }
         guard camera.isRunning, let circle = windows.circle, let rect = windows.recorded else { return }
         let box = SnippetPlaces.card(circle, on: rect)
         store.set([box.x, box.y], forKey: "snippetFacePlace")
@@ -419,10 +483,10 @@ final class SnippetModel: ObservableObject {
             rest()
             return throwAway ? () : show(.message("Nothing was recorded. \(r.problem ?? "")"))
         }
-        var wrong = r.problem
+        var wrong = r.problem, isSaved = true
         do { try save(r, title) } catch {
-            // The note stays, so the next start finishes it.
-            note?.change { $0.stopped = true }
+            isSaved = false
+            // The note stays as it is, so the next start finishes it, with the face and the Mac's sound.
             note = nil
             wrong = "The video is on your Mac, but OpenCam could not finish saving it: \(error.localizedDescription) It tries again the next time it opens."
         }
@@ -441,6 +505,7 @@ final class SnippetModel: ObservableObject {
         saved.problem = wrong
         show(.saved(saved))
         prepare(movie)
+        if isSaved { app.sendAfter(movie, json: TakeStore.url(for: movie)) }
     }
 
     /// Makes a take of the files, like any other in the Cutting room.
@@ -464,7 +529,7 @@ final class SnippetModel: ObservableObject {
         if r.hasSound {
             var edit = try Edit.load(for: movie), t = edit.timeline ?? Timeline(marks: [], splits: [], removed: [])
             let sound = Guest.voiceURL(for: movie).lastPathComponent
-            t.guests = [Guest(name: "Computer sound", voices: [movie.lastPathComponent: [.init(file: sound, offset: 0, length: r.duration)]])]
+            t.guests = [Guest(name: Self.macSound, voices: [movie.lastPathComponent: [.init(file: sound, offset: 0, length: r.duration)]])]
             edit.timeline = t
             try edit.save(for: movie)
         }
@@ -476,6 +541,7 @@ final class SnippetModel: ObservableObject {
 
     /// Makes the video to share, in the background, the way the Cutting room's Export does.
     func prepare(_ movie: URL) {
+        preparing.insert(movie)
         Task {
             let still = AVAssetImageGenerator(asset: AVURLAsset(url: movie))
             still.maximumSize = CGSize(width: 720, height: 720)
@@ -483,27 +549,40 @@ final class SnippetModel: ObservableObject {
             if let image = try? await still.image(at: .zero).image { change(movie) { $0.picture = NSImage(cgImage: image, size: .zero) } }
             do {
                 let (media, timeline) = try await EditorModel.opened(await TakeLibrary.item(movie))
+                preparing.remove(movie)
+                if trashing.contains(movie) { return trashNow(movie) }
                 let job = ExportJob(try ExportKind.mp4.session(media, timeline), name: movie.deletingPathExtension().lastPathComponent)
-                export = job
+                exports[movie] = job
                 let watch = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.change(movie) { $0.progress = job.progress } } }
                 RunLoop.main.add(watch, forMode: .common)
                 job.onEnd = { [weak self, weak job] in
                     watch.invalidate()
                     guard let self, let job else { return }
+                    self.exports[movie] = nil
+                    if self.trashing.contains(movie) { return self.trashNow(movie) }
                     if let url = job.done { self.ready(url, movie) } else { self.change(movie) { $0.problem = job.problem } }
-                    if self.export === job { self.export = nil }
-                    if self.trashing == movie {
-                        self.trashing = nil
-                        self.throwOut(movie, "The recording is in the Trash.")
-                    }
                     self.app.library.reload()
                 }
-            } catch { change(movie) { $0.problem = "The video could not be made: \(error.localizedDescription)" } }
+            } catch {
+                preparing.remove(movie)
+                if trashing.contains(movie) { return trashNow(movie) }
+                change(movie) { $0.problem = "The video could not be made: \(error.localizedDescription)" }
+            }
         }
     }
 
     /// A video is still being made. Quitting waits for it no longer than for any export.
-    var isMaking: Bool { export?.running == true }
+    var isMaking: Bool { !preparing.isEmpty || !exports.isEmpty }
+
+    /// Why this recording's files can't be moved now. nil: they can.
+    func holds(_ movie: URL) -> String? {
+        preparing.contains(movie) || exports[movie] != nil ? "Its video is still being made. Try again when it's done." : nil
+    }
+
+    func holds(project: String) -> String? {
+        guard project == Self.project else { return nil }
+        return phase != .idle && phase != .picking ? "Your screen is being recorded into it. Stop that first." : isMaking ? "A video in it is still being made. Try again when it's done." : nil
+    }
 
     private func change(_ movie: URL, _ body: (inout Saved) -> Void) {
         guard case .saved(var s)? = card, s.movie == movie else { return }
@@ -562,12 +641,19 @@ final class SnippetModel: ObservableObject {
     func trash() {
         guard case .saved(let s)? = card else { return }
         // Its video is still being made. That stops first, or its file would be left behind.
-        if export?.running == true { trashing = s.movie; export?.cancel(); return }
-        throwOut(s.movie, "\(s.title) is in the Trash.")
+        guard holds(s.movie) == nil else {
+            trashing.insert(s.movie)
+            exports[s.movie]?.cancel()
+            return
+        }
+        trashNow(s.movie)
     }
 
-    private func throwOut(_ movie: URL, _ message: String) {
-        app.throwOut([movie] + SnippetFace.files(of: movie), message)
+    private func trashNow(_ movie: URL) {
+        trashing.remove(movie)
+        app.throwOut([movie] + SnippetFace.files(of: movie), "The screen recording is in the Trash.")
+        // Not over the card of a newer one.
+        if case .saved(let s)? = card, s.movie != movie { return }
         show(.cancelled)
     }
 
@@ -614,15 +700,23 @@ private final class ApplePicker: NSObject, @preconcurrency SCContentSharingPicke
         let picker = SCContentSharingPicker.shared
         picker.add(self)
         var setup = SCContentSharingPickerConfiguration()
-        setup.allowedPickerModes = [.singleDisplay, .singleWindow]
+        setup.allowedPickerModes = [.singleWindow]
         picker.defaultConfiguration = setup
         picker.isActive = true
         picker.present()
     }
 
-    private func end(_ filter: SCContentFilter?) {
+    private var over = false
+
+    func close() {
+        over = true
         SCContentSharingPicker.shared.remove(self)
         SCContentSharingPicker.shared.isActive = false
+    }
+
+    private func end(_ filter: SCContentFilter?) {
+        guard !over else { return }
+        close()
         done(filter)
     }
 

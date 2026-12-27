@@ -49,6 +49,8 @@ package final class SnippetRecorder: NSObject {
     private var startedAt = Date()  // main
     private var endedBy: String?  // main
     private weak var face: SecondCapture?  // main
+    /// Which start this is. macOS can take long to answer, and the answer to an old one is not for a new one.  main
+    private var turn = 0
 
     private var mic: AVCaptureSession?  // micQueue
     private var micID: String?  // main
@@ -137,9 +139,11 @@ package final class SnippetRecorder: NSObject {
     @MainActor package func start(_ target: SnippetTarget, files: TakeFiles, face: SecondCapture?, sound: Bool, hide: [CGWindowID]) async throws {
         guard state == .idle else { return }
         state = .starting
+        turn += 1
+        let mine = turn
         do {
             let (filter, source, size) = try await Self.look(at: target, hide: hide)
-            guard state == .starting else { return }
+            guard state == .starting, mine == turn else { return }
             let setup = Self.setup(size, source: source, sound: sound)
             let new = SCStream(filter: filter, configuration: setup, delegate: self)
             try new.addStreamOutput(self, type: .screen, sampleHandlerQueue: work)
@@ -147,7 +151,10 @@ package final class SnippetRecorder: NSObject {
             stream = new
             begin(files, face: face, sound: sound)
             try await new.startCapture()
+            // Stopped meanwhile, when there was nothing to stop yet.
+            if stream !== new { try? await new.stopCapture() }
         } catch {
+            guard mine == turn, state == .starting else { return }
             stream = nil
             abandon()
             throw error
@@ -177,15 +184,14 @@ package final class SnippetRecorder: NSObject {
 
     private static func look(at target: SnippetTarget, hide: [CGWindowID]) async throws -> (SCContentFilter, CGRect?, CGSize) {
         if case .picked(let filter) = target { return (filter, nil, pixels(filter.contentRect.size, scale: CGFloat(filter.pointPixelScale))) }
-        var all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        // Ours have only just opened. One that macOS doesn't list yet would be in the picture.
-        for _ in 0..<8 where !hide.allSatisfy({ id in all.windows.contains { $0.windowID == id } }) {
-            try await Task.sleep(for: .milliseconds(40))
-            all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        }
+        let all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         func display(_ id: CGDirectDisplayID) throws -> SCContentFilter {
             guard let one = all.displays.first(where: { $0.displayID == id }) else { throw RecorderError("That display is not connected any more.") }
-            return SCContentFilter(display: one, excludingWindows: all.windows.filter { hide.contains($0.windowID) })
+            let us = ProcessInfo.processInfo.processIdentifier
+            guard let app = all.applications.first(where: { $0.processID == us }) else { return SCContentFilter(display: one, excludingWindows: all.windows.filter { hide.contains($0.windowID) }) }
+            // All of ours is left out, so a tooltip or a panel that opens later is too. Not the app's normal windows: they can be what is shown.
+            let normal = all.windows.filter { $0.owningApplication?.processID == us && $0.windowLayer == 0 && !hide.contains($0.windowID) }
+            return SCContentFilter(display: one, excludingApplications: [app], exceptingWindows: normal)
         }
         switch target {
         case .picked(let filter): return (filter, nil, filter.contentRect.size)

@@ -15,6 +15,7 @@ final class SnippetPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = false
         hidesOnDeactivate = false
+        canHide = false
         isReleasedWhenClosed = false
         animationBehavior = .none
         isMovableByWindowBackground = moves
