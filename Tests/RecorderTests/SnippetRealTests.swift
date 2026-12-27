@@ -3,6 +3,7 @@ import AVFoundation
 @testable import Capture
 @testable import Document
 @testable import Recorder
+@testable import Render
 import XCTest
 
 /// macOS's real screen recording, for two seconds, only when RECORDER_REAL_SCREEN is set and the terminal may record the screen. Nothing is shown or kept.
@@ -53,5 +54,32 @@ final class SnippetRealTests: XCTestCase {
         XCTAssertLessThan(bright(0.05), 0.06, "A black bar on the left")
         XCTAssertLessThan(bright(0.95), 0.06, "and on the right, so it's in the middle")
         XCTAssertGreaterThan((25...75).map { bright(Double($0) / 100) }.max() ?? 0, 0.06, "The picture between them")
+    }
+
+    /// Getting it ready, on the card: how long after Stop the video can be sent.
+    func testHowLongUntilItCanBeSent() async throws {
+        guard ProcessInfo.processInfo.environment["RECORDER_REAL_SCREEN"] != nil, CGPreflightScreenCaptureAccess() else { throw XCTSkip("no RECORDER_REAL_SCREEN") }
+        _ = NSApplication.shared
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("snippet-real-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let r = SnippetRecorder(), files = try SnippetRecorder.newFiles(in: dir)
+        var result: SnippetResult?
+        r.onFinish = { result = $0 }
+        try await r.start(.display(CGMainDisplayID()), files: files, face: nil, sound: false, hide: [])
+        for _ in 0..<400 where r.state != .recording { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .seconds(10))
+        let stopped = Date()
+        r.stop()
+        for _ in 0..<400 where result == nil { try await Task.sleep(for: .milliseconds(20)) }
+        let done = try XCTUnwrap(result)
+        print("REAL saved after \(Date().timeIntervalSince(stopped)), \(done.width) x \(done.height), \(done.duration) s")
+        let (media, timeline) = try await EditorModel.opened(await TakeLibrary.item(files.movie))
+        let job = ExportJob(try ExportKind.mp4.session(media, timeline), name: files.baseName)
+        var ended = false
+        job.onEnd = { ended = true }
+        for _ in 0..<3000 where !ended { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(job.done, job.problem ?? "")
+        print("REAL ready to send after \(Date().timeIntervalSince(stopped))")
     }
 }
