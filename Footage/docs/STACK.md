@@ -15,6 +15,7 @@ Local-only tool for macOS. No hosted services, accounts, keys or webhooks.
 | launchd agent | `~/Library/LaunchAgents/local.footage.auto.plist`, runs `footage auto` on every mount | n/a |
 | Transcription | faster-whisper, model `small`, in `~/.footage/whisper` or else `~/.cache/whisperx-env` (`whisper_python` in config for another place) | Runs locally |
 | Clip descriptions | `claude -p`, Sonnet unless `footage ai --model` says otherwise, isolated (no tools, MCP or settings) | Transcript text and 4 frames per clip go to Anthropic through the local Claude CLI |
+| Clip descriptions, with the owner's own AI gateway | Off by default. `footage ai --gateway=URL`, the key in the keychain (`opencam.footage.gateway`) | The same text and frames go to that address, and on to whoever it asks |
 | ffmpeg / ffprobe | Homebrew | n/a |
 | xxhash (Python) | PyPI | n/a |
 

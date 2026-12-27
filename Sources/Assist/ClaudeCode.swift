@@ -41,7 +41,7 @@ package enum ClaudeCode {
     }
 
     /// What ran last, for the log.
-    package static var last: (model: String, effort: String?)? { effortLock.withLock { ran } }
+    package static var last: (model: String, effort: String?)? { get { effortLock.withLock { ran } } set { effortLock.withLock { ran = newValue } } }
     nonisolated(unsafe) private static var ran: (model: String, effort: String?)?
 
     package static func answer(_ data: Data) throws -> Data {

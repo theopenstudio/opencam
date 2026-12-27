@@ -2,7 +2,12 @@ import Foundation
 
 /// Runs Footage's command. A protocol, so a test can stand in for it.
 package protocol FootageAsking: Sendable {
-    func ask(_ arguments: [String], limit: Double) async throws -> Data
+    /// `input` is what must not be among the arguments, which any program can see: a key.
+    func ask(_ arguments: [String], input: Data?, limit: Double) async throws -> Data
+}
+
+extension FootageAsking {
+    package func ask(_ arguments: [String], limit: Double) async throws -> Data { try await ask(arguments, input: nil, limit: limit) }
 }
 
 /// Why Footage did not answer.
@@ -41,15 +46,15 @@ package struct FootageTool: FootageAsking {
         self.url = url
     }
 
-    package func ask(_ arguments: [String], limit: Double) async throws -> Data {
+    package func ask(_ arguments: [String], input: Data?, limit: Double) async throws -> Data {
         let url = url
         return try await withCheckedThrowingContinuation { done in
-            DispatchQueue.global(qos: .userInitiated).async { done.resume(with: Result { try Self.run(url, arguments, limit: limit) }) }
+            DispatchQueue.global(qos: .userInitiated).async { done.resume(with: Result { try Self.run(url, arguments, input: input, limit: limit) }) }
         }
     }
 
     /// Waits, so never on the main thread.
-    private static func run(_ tool: URL, _ arguments: [String], limit: Double) throws -> Data {
+    private static func run(_ tool: URL, _ arguments: [String], input: Data?, limit: Double) throws -> Data {
         // A file, not a pipe: an import that it starts goes on after it, and would hold a pipe open.
         let fm = FileManager.default, to = fm.temporaryDirectory.appendingPathComponent("ftc-footage-" + UUID().uuidString)
         guard fm.createFile(atPath: to.path, contents: nil, attributes: [.posixPermissions: 0o600]) else { throw FootageTrouble.unreadable }
@@ -62,11 +67,18 @@ package struct FootageTool: FootageAsking {
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = FootageHandoff.searchPath.joined(separator: ":")
         process.environment = env
-        process.standardInput = FileHandle.nullDevice
+        let given = input.map { _ in Pipe() }
+        process.standardInput = given ?? FileHandle.nullDevice
         process.standardOutput = out
         process.standardError = FileHandle.nullDevice
         process.terminationHandler = { _ in ended.signal() }
         do { try process.run() } catch { throw FootageTrouble.absent }
+        if let given, let input {
+            // Small enough for the pipe, so this never waits. A Footage that ended already must not end the app.
+            _ = fcntl(given.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+            try? given.fileHandleForWriting.write(contentsOf: input)
+            try? given.fileHandleForWriting.close()
+        }
         if ended.wait(timeout: .now() + limit) == .timedOut {
             process.terminate()
             if ended.wait(timeout: .now() + 2) == .timedOut { kill(process.processIdentifier, SIGKILL) }
@@ -261,13 +273,15 @@ package struct FootageAI: Equatable, Sendable {
     package var always = ""
     /// What each step needs is on this Mac.
     package var canTranscribe = true, canDescribe = true
+    /// The AI gateway its descriptions go through. Empty: none. nil: this Footage doesn't know about gateways.
+    package var gateway: String?
 
     package init() {}
 
     struct Answer: Decodable {
         struct Ready: Decodable { let transcribe: Bool?, describe: Bool? }
         let schema: String, instructions: String, standard: String, transcribe: Bool, describe: Bool, model: String
-        let always: String?, models: [String]?, ready: Ready?
+        let always: String?, models: [String]?, ready: Ready?, gateway: String?
     }
 
     init(_ a: Answer) {
@@ -276,6 +290,7 @@ package struct FootageAI: Equatable, Sendable {
         always = a.always ?? ""
         canTranscribe = a.ready?.transcribe ?? true
         canDescribe = a.ready?.describe ?? true
+        gateway = a.gateway
     }
 
     /// Longer than this, Footage refuses them.
@@ -400,6 +415,11 @@ package struct FootageRoom: Sendable {
         let a = try read(FootageAI.Answer.self, await tool.ask(["ai"] + change.arguments + ["--json"], limit: patience))
         guard a.schema.hasPrefix("footage.ai/1") else { throw FootageTrouble.unreadable }
         return FootageAI(a)
+    }
+
+    /// Sends its descriptions through the person's own AI gateway, or with nil no longer. The key goes in on the input, and Footage keeps it in the keychain.
+    package func gateway(_ to: (address: String, key: String)?) async throws {
+        _ = try await tool.ask(["ai", "--gateway=" + (to?.address ?? "off"), "--json"], input: to.map { Data($0.key.utf8) }, limit: patience)
     }
 
     /// Corrects one line. The words as they were heard are kept by Footage. One argument, so words that start

@@ -18,9 +18,12 @@ final class FakeFootage: FootageAsking, @unchecked Sendable {
     func answer(_ command: String, _ with: @escaping ([String]) throws -> String) { lock.withLock { answers[command] = with } }
     func answer(_ command: String, _ text: String) { answer(command) { _ in text } }
 
-    func ask(_ arguments: [String], limit: Double) async throws -> Data {
+    private(set) var inputs: [Data?] = []
+
+    func ask(_ arguments: [String], input: Data?, limit: Double) async throws -> Data {
         let (wait, answer) = lock.withLock { () -> (Double, (([String]) throws -> String)?) in
             asked.append(arguments)
+            inputs.append(input)
             return (self.wait, answers[arguments[0]])
         }
         if wait > limit { try await Task.sleep(for: .seconds(limit)); throw FootageTrouble.slow }

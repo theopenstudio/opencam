@@ -403,5 +403,12 @@ final class AIGuideTests: XCTestCase {
             stub.set(page.rawValue, forKey: AIPage.key)
             try await shot(AISettings(height: 900).environment(\.stubbed, stub).defaultAppStorage(stub), CGSize(width: 780, height: 900), "ai-tab-\(page.rawValue)")
         }
+        // Connections with the person's own gateway on. Its settings are at the end, so the page is taller.
+        stub.set(AIPage.connections.rawValue, forKey: AIPage.key)
+        for on in [false, true] {
+            stub.set(on, forKey: Gateway.onKey)
+            stub.set("http://localhost:4000", forKey: Gateway.addressKey)
+            try await shot(AISettings(height: 1150).environment(\.stubbed, stub).defaultAppStorage(stub), CGSize(width: 780, height: 1150), "ai-gateway-\(on ? "on" : "off")")
+        }
     }
 }

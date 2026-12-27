@@ -12,13 +12,19 @@ from .config import Config
 
 @contextmanager
 def activity(
-    cfg: Config, process: str, item: str, model: str, *, local: bool = False
+    cfg: Config,
+    process: str,
+    item: str,
+    model: str,
+    *,
+    local: bool = False,
+    gateway: bool = False,
 ) -> Iterator[dict]:
     folder = cfg.jobs_dir / ("AI_" + str(uuid.uuid4()))
     record = {
         "process": process,
         "title": f"{process} · {item[:160]}",
-        "tool": "faster-whisper" if local else "Claude Code",
+        "tool": "faster-whisper" if local else "AI gateway" if gateway else "Claude Code",
         "location": "On this Mac" if local else "Third party · Anthropic",
         "model": model,
         "started": time.time(),

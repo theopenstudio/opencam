@@ -17,10 +17,11 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from . import ai, notes, sections
+from . import ai, gateway, notes, sections
 from .activity import activity
 from .config import Config
 
+WHO = "You catalogue video clips for a personal footage library. You only reply with JSON."
 ISOLATED = [
     "--tools",
     "",
@@ -29,7 +30,7 @@ ISOLATED = [
     "",
     "--no-session-persistence",
     "--system-prompt",
-    "You catalogue video clips for a personal footage library. You only reply with JSON.",
+    WHO,
 ]
 
 # Sent after the instructions (ai.py), and not editable: an edit can't break the answer, and can't
@@ -113,9 +114,18 @@ def parse_json(raw: str) -> dict | None:
 
 
 def ask(
-    prompt: str, image: Path | None = None, run=subprocess.run, model: str = ai.MODEL
+    prompt: str,
+    image: Path | None = None,
+    run=subprocess.run,
+    model: str = ai.MODEL,
+    through: str = "",
+    label: str = "Footage",
 ) -> dict | None:
-    """One isolated call. With an image, it goes inline as a base64 content block."""
+    """One isolated call. With an image, it goes inline as a base64 content block. through: the
+    owner's own AI gateway, which is then the only way: when it fails there is no answer."""
+    if through:
+        said = gateway.ask(through, WHO, prompt, image, model, label)
+        return parse_json(said) if said else None
     exe = claude_bin()
     if not exe:
         return None
@@ -178,7 +188,8 @@ def describe_clip(
     media = "The image shows four frames from the clip, 10, 35, 60 and 85 percent of the way in."
     parts = [told.instructions, media if sheet else "", always(), clip]
     prompt = "\n\n".join(p for p in parts if p)
-    data = ask(prompt, sheet, run=run, model=told.model)
+    label = f"Footage description: {man['name']}"[:200]
+    data = ask(prompt, sheet, run=run, model=told.model, through=told.gateway, label=label)
     if data is None:
         return None
     note = notes.validate_note(data)
@@ -195,7 +206,9 @@ def describer(cfg: Config) -> Callable[[dict, str, Path | None], dict | None]:
 
     def describe(man, text, sheet):
         told = ai.load(cfg)
-        with activity(cfg, "Footage description", man["name"], told.model) as job:
+        with activity(
+            cfg, "Footage description", man["name"], told.model, gateway=bool(told.gateway)
+        ) as job:
             result = describe_clip(man, text, sheet, told=told)
             if result:
                 job["result"] = "Description ready"
@@ -205,7 +218,7 @@ def describer(cfg: Config) -> Callable[[dict, str, Path | None], dict | None]:
 
 
 def sort_into_sections(
-    clips: list[dict], run=subprocess.run, model: str = ai.MODEL
+    clips: list[dict], run=subprocess.run, model: str = ai.MODEL, through: str = ""
 ) -> dict[str, list[str]]:
     """{clip id: sections} for clips that already have notes, one call per batch."""
     lines = []
@@ -220,6 +233,8 @@ def sort_into_sections(
         SECTIONS_PROMPT.format(sections=sections.prompt_block(), clips="\n".join(lines)),
         run=run,
         model=model,
+        through=through,
+        label=f"Footage sections: {len(clips)} clips",
     )
     if not data:
         return {}
@@ -247,9 +262,11 @@ def backfill(
     describe = describe or describer(cfg)
 
     def classify(batch):
-        model = ai.load(cfg).model
-        with activity(cfg, "Footage sections", f"{len(batch)} clips", model) as job:
-            result = sort_into_sections(batch, model=model)
+        told = ai.load(cfg)
+        with activity(
+            cfg, "Footage sections", f"{len(batch)} clips", told.model, gateway=bool(told.gateway)
+        ) as job:
+            result = sort_into_sections(batch, model=told.model, through=told.gateway)
             if result:
                 job["result"] = f"{len(result)} clips sorted"
             return result

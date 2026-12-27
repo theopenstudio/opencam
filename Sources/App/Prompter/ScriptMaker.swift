@@ -68,6 +68,7 @@ final class ScriptMaker: ObservableObject {
                 throw Trouble("Scripts need Claude or ChatGPT. Connect one in Settings, AI, Connections.")
             }
             let model = AIRoute.model(.scripts, e, d)
+            if let way = Gateway.way(e, model: model, label: AIFeature.scripts.title, d) { return (e, way) }
             switch e {
             case .chatgpt: return (e, Codex.run(model: model))
             case .claude:

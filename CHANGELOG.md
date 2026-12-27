@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.109 (2026-12-27)
+
+- Use your own AI gateway (ARI-1183). For people who run one address for all their AI. In Settings, AI, Connections, at the bottom: a switch, off at first, an address and a key. On, Clean up, fillers and repeats, scripts and footage descriptions go through it instead of Claude Code and Codex, each with its own name in the gateway's log.
+- When the gateway doesn't answer or says no, the feature stops and says why. Nothing goes another way by itself.
+- The keys stay in the keychain. The address must be https, or http on this Mac.
+- Footage: `footage ai --gateway=URL`, with the key on its input, or `--gateway=off`.
+- Overlays, jobs and answers on Home still use Claude Code, because they need OpenCam's own tools.
+
 ## 1.107.1 (2026-12-26)
 
 - Quick screen recording: the Close button on a card without a recording no longer says that your recording stays saved.
