@@ -16,6 +16,7 @@ import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from . import gateway as door
 from .config import Config
 
 MODELS = ["haiku", "sonnet", "opus"]
@@ -43,6 +44,7 @@ class Settings:
     describe: bool = True
     model: str = MODEL
     instructions: str = STANDARD
+    gateway: str = ""  # the owner's own AI gateway. Empty: ask Claude Code directly
 
 
 def path(cfg: Config) -> Path:
@@ -69,6 +71,9 @@ def load(cfg: Config) -> Settings:
         out.model = data["model"]
     if isinstance(data.get("instructions"), str) and data["instructions"].strip():
         out.instructions = data["instructions"].strip()[:LIMIT]
+    if isinstance(data.get("gateway"), str):
+        # Kept also when it makes no sense: asking then fails, and never goes around it.
+        out.gateway = data["gateway"]
     return out
 
 
@@ -86,6 +91,8 @@ def change(cfg: Config, **new) -> Settings:
                 raise ValueError(f"The instructions can be {LIMIT} characters at most.")
             if not value or _same(value, STANDARD):
                 value = STANDARD
+        if key == "gateway" and value:
+            value = door.address(value)
         setattr(now, key, value)
     keep = {k: v for k, v in asdict(now).items() if v != getattr(Settings, k)}
     cfg.state_dir.mkdir(parents=True, exist_ok=True)
@@ -110,6 +117,6 @@ def published(cfg: Config) -> dict:
         "whisper": WHISPER,
         "ready": {
             "transcribe": cfg.whisper_python.exists(),
-            "describe": tagging.claude_bin() is not None,
+            "describe": bool(now.gateway) or tagging.claude_bin() is not None,
         },
     }

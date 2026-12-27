@@ -10,7 +10,11 @@ typealias CleanUpWith = AIEngine
 
 /// What the person reads about each AI.
 extension AIEngine {
+    /// Asked through the person's own AI gateway, not the program on this Mac.
+    private var throughGateway: Bool { Gateway.isOn(.standard) && Gateway.carries(self) }
+
     var jobTool: String {
+        if throughGateway { return "AI gateway" }
         switch self {
         case .plan: return "Claude Code"
         case .chatgpt: return "Codex"
@@ -55,6 +59,9 @@ extension AIEngine {
     }
 
     var fine: String {
+        if throughGateway {
+            return "Read by \(name), through your own AI gateway. The text of the transcript, and of your script if you had one, is sent to it and on to \(self == .chatgpt ? "OpenAI" : "Anthropic"), not your video or sound. The gateway may keep a log."
+        }
         switch self {
         case .mac: return "Read by Apple's AI on this Mac. Nothing leaves it."
         case .ollama: return "Read by your own model in Ollama, on this Mac. Nothing leaves it."
@@ -85,6 +92,8 @@ final class Cleaner: ObservableObject {
         var run: (String?) -> ClaudeCode.Run = { ClaudeCode.run(model: $0) }
         var chatgpt: (String?) -> ClaudeCode.Run = { Codex.run(model: $0) }
         var ollama: (String?) -> ClaudeCode.Run = { Ollama.run(model: $0 ?? "") }
+        /// The person's own AI gateway, if it is on and carries this AI. The words say what it is for.
+        var gateway: (AIEngine, String?, String) -> ClaudeCode.Run? = { Gateway.way($0, model: $1, label: $2, .standard) }
         /// What is connected now. nil: not checked yet. Tests say their own.
         var connected: @MainActor () -> Set<AIEngine>? = { AIConnections.shared.connected }
         /// Where the run log goes.
@@ -108,6 +117,7 @@ final class Cleaner: ObservableObject {
         /// The one that was picked, with the model this feature uses. `deep` is for reading all of it for what was said twice.
         func reader(_ with: CleanUpWith, _ f: AIFeature, deep: Bool = false) throws -> ClaudeCode.Run {
             let model = AIRoute.model(f, with, defaults)
+            if let way = gateway(with, model, f.title) { return way }
             if with == .plan { return run(model) }
             if with == .chatgpt { return chatgpt(model) }
             if with == .ollama { return ollama(model) }

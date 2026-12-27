@@ -15,6 +15,8 @@ final class AIConnections: ObservableObject {
     @Published private(set) var ollama = State.looking
     @Published private(set) var claudeKey = false
     @Published private(set) var kieKey = false
+    /// Why the person's own AI gateway can't be used, when it is on.
+    @Published private(set) var gatewayTrouble: String?
     /// The models Ollama has, when it is open.
     @Published private(set) var ollamaModels: [String] = []
     /// The text AIs that can be used now. nil until the first check is done.
@@ -57,27 +59,43 @@ final class AIConnections: ObservableObject {
     }
 
     func check() async {
-        async let a = Self.signed(ClaudeCode.program, ["auth", "status"])
-        async let b = Self.signed(Codex.program, ["login", "status"])
+        async let a = Self.plans()
         async let c = Ollama.models()
-        let (signedPlan, signedChatGPT, models) = await (a, b, c)
-        plan = signedPlan
-        chatgpt = signedChatGPT
+        let (plans, models) = await (a, c)
+        (plan, chatgpt, gatewayTrouble) = plans
         ollamaModels = models ?? []
         let there = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.electron.ollama") != nil
         ollama = models.map { $0.isEmpty ? .out : .ready } ?? (there ? .closed : .missing)
         keysChanged()
     }
 
+    /// Claude's plan and ChatGPT's: through the gateway when it is on, else the programs on this Mac.
+    static func plans(_ d: UserDefaults = .standard, open: (UserDefaults) async throws -> Set<AIEngine> = { try await Gateway.open($0) }) async -> (State, State, String?) {
+        guard Gateway.isOn(d) else {
+            async let a = signed(ClaudeCode.program, ["auth", "status"])
+            async let b = signed(Codex.program, ["login", "status"])
+            return await (a, b, nil)
+        }
+        do {
+            let there = try await open(d)
+            return (there.contains(.plan) ? .ready : .out, there.contains(.chatgpt) ? .ready : .out, there.isEmpty ? "Your AI gateway lets OpenCam use neither Claude nor ChatGPT." : nil)
+        } catch { return (.out, .out, error.localizedDescription) }
+    }
+
+    /// The text AIs that can be used. With the gateway in trouble its two still count, so that asking says what is wrong and never goes to another AI by itself.
+    static func usable(plan: State, chatgpt: State, ollama: State, key: Bool, trouble: String?) -> Set<AIEngine> {
+        var now: Set<AIEngine> = []
+        if plan == .ready || trouble != nil { now.insert(.plan) }
+        if chatgpt == .ready || trouble != nil { now.insert(.chatgpt) }
+        if ollama == .ready { now.insert(.ollama) }
+        if key { now.insert(.claude) }
+        return now
+    }
+
     private func publish() {
         // Not before every program has answered once: until then a pick is trusted, and nothing else is guessed.
         guard ![plan, chatgpt, ollama].contains(.looking) else { return }
-        var now: Set<AIEngine> = []
-        if plan == .ready { now.insert(.plan) }
-        if chatgpt == .ready { now.insert(.chatgpt) }
-        if ollama == .ready { now.insert(.ollama) }
-        if claudeKey { now.insert(.claude) }
-        connected = now
+        connected = Self.usable(plan: plan, chatgpt: chatgpt, ollama: ollama, key: claudeKey, trouble: gatewayTrouble)
     }
 
     /// Only whether it ended well. What it printed is thrown away.

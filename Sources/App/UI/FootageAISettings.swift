@@ -148,7 +148,7 @@ private struct FootageAISwitches: View {
         Toggle("Write the title and description, and pick sections", isOn: Binding(get: { now.describes }, set: { footage.set(.init(describes: $0)) }))
             .padding(.top, 8).howTo("AI for your footage", "Claude describes every new clip.")
         fine(!now.canDescribe ? "This needs Claude Code on this Mac. See Connections."
-             : now.describes ? "Claude gets the words of each new clip and four still pictures from it, never the video or its sound. It uses the Claude plan Claude Code is signed in with." : "Off. Nothing is sent by itself. You can still ask for one clip: right-click it and choose Describe Again with Claude.")
+             : now.describes ? "Claude gets the words of each new clip and four still pictures from it, never the video or its sound. \((now.gateway ?? "").isEmpty ? "It uses the Claude plan Claude Code is signed in with." : "It goes through your AI gateway.")" : "Off. Nothing is sent by itself. You can still ask for one clip: right-click it and choose Describe Again with Claude.")
     }
 }
 

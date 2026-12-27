@@ -127,6 +127,8 @@ Restart, Cancel and Trash move files to the macOS Trash. The app never erases a 
 
 Clean up, Fillers and repeats, and Scripts each ask `AIRoute.resolve` which AI to use, with what `AIConnections` (in the app) last found connected. Nothing else reads the old picks or the engines' global models: the route hands each engine the model its feature uses. The rules are in [docs/features/editing/items.md](features/editing/items.md). Why: there were three places to connect Claude, scripts ignored the pick, and a model change for one feature changed all of them. One place makes the consent rule (a run nobody clicked only sends with an AI the person chose) hold for every feature at once.
 
+With the person's own AI gateway on (`Gateway` in `Sources/Assist`, off by default), `Gateway.way` answers for the Claude plan and ChatGPT before `ClaudeCode.run` and `Codex.run` are reached, and `AIConnections` asks it what it lets through. Footage keeps the address itself (`footage ai --gateway`), because it also runs with the app closed.
+
 ### 13. One kit draws the look
 `Sources/App/Look/` is the only place that knows what the app looks like. `Kit` has the sizes, corners and colors, `Font.kit` the type, and the rest are pieces: `.glass()` for a panel, `.floatingGlass()` for a card over the window, `.plate()` for a card or a field on a panel, `.buttonStyle(.pill)` and `.round`, `PillMenu`, `CornerPill` for the corner of a picture, `RoomTitle`, `KitLabel`. `NoticeRow` is the shared notification banner: severity, optional actions, a built-in dismiss button, and an event identity that controls when the dismissed banner can return. A screen never draws its own glass, and quieter words are `.quiet`, never `.secondary`, which is too faint on glass.
 

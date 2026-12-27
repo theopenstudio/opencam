@@ -172,6 +172,7 @@ struct AIConnectionsPage: View {
     @ObservedObject var connections: AIConnections
     @AppStorage(AIRoute.defaultKey) private var defaultPick = ""
     @AppStorage("cleanUpWith") private var oldPick = ""
+    @AppStorage(Gateway.onKey) private var gateway = false
     @AppStorage(AIPage.key) private var page = AIPage.connections
     @Environment(\.stubbed) private var stubbed
 
@@ -179,12 +180,12 @@ struct AIConnectionsPage: View {
         Text("Connect an AI here once. Every feature then lists only what is connected.")
             .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             .howTo("Connect an AI")
-        LabeledContent("Claude plan") { state(connections.plan, out: "Not signed in. In Terminal, type claude", missing: "Needs Claude Code") }
-        note("Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. Get Claude Code at claude.com.")
+        LabeledContent("Claude plan") { state(connections.plan, out: gateway ? "Not through your gateway" : "Not signed in. In Terminal, type claude", missing: "Needs Claude Code") }
+        note(gateway ? "Asked through your AI gateway, below." : "Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. Get Claude Code at claude.com.")
         KeyRow(title: "Anthropic API key", tip: "Paste your key from the Claude Console here.", there: { ClaudeKey.there }, save: { ClaudeKey.save($0) }, connections: connections)
         note("Anthropic charges your key. Make one at platform.claude.com.")
-        LabeledContent("ChatGPT plan") { state(connections.chatgpt, out: "Not signed in. In Terminal, type codex login", missing: "Needs Codex") }
-        note("Uses Codex, OpenAI's program on this Mac, and the ChatGPT plan it's signed in with. No key needed, and it counts toward your plan's limits. To get it, in Terminal type brew install codex, then codex login.")
+        LabeledContent("ChatGPT plan") { state(connections.chatgpt, out: gateway ? "Not through your gateway" : "Not signed in. In Terminal, type codex login", missing: "Needs Codex") }
+        note(gateway ? "Asked through your AI gateway, below. It picks the model." : "Uses Codex, OpenAI's program on this Mac, and the ChatGPT plan it's signed in with. No key needed, and it counts toward your plan's limits. To get it, in Terminal type brew install codex, then codex login.")
         LabeledContent("Ollama") { state(connections.ollama, out: "No models yet", missing: "Not on this Mac") }
         note("Free, and nothing leaves this Mac. Slower, and it misses more than Claude or ChatGPT.")
         KeyRow(title: "KIE key", tip: "Paste your key from kie.ai here.", there: { KIEKey.there }, save: { KIEKey.save($0) }, connections: connections)
@@ -195,6 +196,8 @@ struct AIConnectionsPage: View {
         Button("Claude app and Claude Code access") { page = .overlays }.help("Manage which Claude clients can access OpenCam.")
         Divider().padding(.vertical, 6)
         defaultPicker
+        Divider().padding(.vertical, 6)
+        GatewaySettings(connections: connections)
     }
 
     @ViewBuilder private var defaultPicker: some View {
@@ -339,6 +342,7 @@ struct AIUsesRow: View {
         switch engine {
         case .plan: return ClaudeCode.models.map { ($0.capitalized, $0) }
         case .claude: return Claude.keyModels
+        case .chatgpt where Gateway.isOn(.standard): return []
         case .chatgpt: return [(Codex.best, Codex.best)] + codexModels.map { ($0, $0) }
         case .ollama: return connections.ollamaModels.map { ($0, $0) }
         case .mac: return []

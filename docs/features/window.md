@@ -63,6 +63,7 @@ Click the x at the right of a notification banner to put it away. Its other butt
 | 2026-12-07 | In a window of 1180 points, the side panels were cut off, and the take's name disappeared. | `Fit` and `Flow`, and a test of the whole window at six sizes. |
 | 2026-12-07 | An old version was open, and nothing showed that. | The title bar shows the version. |
 | 2026-12-07 | The window lagged while a take played: the sound level of the hidden recorder made the whole window measure itself 20 times a second. | The level only updates where it shows, and changing parts are set apart. Drawing the window went from 34% of a processor core to 11% while playing, and from 32% to 0% standing still. `SpeedTests` measures it. |
+| 2026-12-27 | People who run one address for all their AI want OpenCam's use of it to show there too. | Use my own AI gateway, at the bottom of Connections, off by default. It carries what goes through Claude Code and Codex as plain questions. Overlays, jobs and Home answers stay out, because they need OpenCam's tools. When it fails the feature stops: going another way by itself could charge a key, or hide that the log is not complete. |
 | 2026-12-13 | Ariel: connect Claude, ChatGPT or Ollama in one place at the top, see what is connected, and a list on the left for each AI feature. | The AI tab has a list on the left and a page each. Connections first, and every gear opens its own page. |
 | 2026-12-13 | Claude edit in the AI list. | Overlays, with the Claude connection and how Claude makes overlays. |
 

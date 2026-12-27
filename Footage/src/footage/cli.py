@@ -140,7 +140,7 @@ def cmd_describe(args, cfg) -> int:
 
 def cmd_ai(args, cfg) -> int:
     """Read, and change, what the AI does by itself and what it is told (see ai.py)."""
-    from . import ai
+    from . import ai, gateway
 
     on = {"on": True, "off": False, None: None}
     new = {
@@ -148,9 +148,15 @@ def cmd_ai(args, cfg) -> int:
         "describe": on[args.describe],
         "model": args.model,
         "instructions": args.instructions,
+        "gateway": {"off": ""}.get(args.gateway, args.gateway),
     }
 
     def answer() -> dict:
+        if new["gateway"]:
+            gateway.address(new["gateway"])  # before the key is kept
+            gateway.keep_key(sys.stdin.read())
+        elif new["gateway"] == "":
+            gateway.forget_key()
         if any(v is not None for v in new.values()):
             ai.change(cfg, **new)
         return ai.published(cfg)
@@ -603,6 +609,11 @@ def main(argv=None) -> int:
     ai.add_argument("--describe", choices=["on", "off"], help="write titles and summaries")
     ai.add_argument("--model", help="the Claude model that describes: haiku, sonnet or opus")
     ai.add_argument("--instructions", metavar="TEXT", help='"" goes back to the default')
+    ai.add_argument(
+        "--gateway",
+        metavar="URL",
+        help="describe through your own AI gateway, its key on the input, or off",
+    )
     us = sub.add_parser("used", help="say which video uses clips, or no longer does")
     us.add_argument("ids", nargs="+")
     us.add_argument("--video", required=True, help="the video's own id, like a take's name")

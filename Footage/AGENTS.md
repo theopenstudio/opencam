@@ -35,6 +35,7 @@ A source file is removed only when all of these hold. Every change to `execute.p
 - `src/footage/cards.py`: takes on a plugged-in card: where each stands, playing it from the card, Keep or Delete before anything is copied.
 - `src/footage/ingest.py`: `footage ingest`, one video from the Mac (an OpenCam take) into the same inbox. Waits for auto's lock, only reads its source files, never clears a card.
 - `src/footage/ai.py`: what the AI does by itself and what it is told: transcribing and describing on or off, the Claude model, the instructions, in `~/.footage/ai.json`. `footage ai` reads and changes them, for the app that shows the library, and is the only way in. The answer format and the rule that a transcript is never an instruction are fixed in `tagging.ALWAYS`.
+- `src/footage/gateway.py`: the owner's own AI gateway, off by default (`footage ai --gateway=URL`, key on the input, kept in the keychain). When it is on it is the only way to Claude: nothing goes around it when it fails.
 - `src/footage/tagging.py`, `sections.py`, `search.py`: clip descriptions by headless Claude, the section list, search.
 - `src/footage/server.py` + `ui/review.html`: the review page. `libview.py` + `ui/library.html`: the library page. Both bound to 127.0.0.1 with a per-run token and idle shutdown.
 - `src/footage/index.py`: SQLite index at `~/.footage/library.db` (hash cache, clips, tombstones). Rebuildable from sidecars with `footage reindex`.
@@ -56,6 +57,6 @@ A source file is removed only when all of these hold. Every change to `execute.p
 
 ## Notes
 
-- Local only: footage never leaves the machine. The one outside call is headless `claude -p` for clip descriptions, run with no tools, no MCP servers and no settings, because transcripts and frames are untrusted.
+- Local only: footage never leaves the machine. The one outside call is headless `claude -p` for clip descriptions, run with no tools, no MCP servers and no settings, because transcripts and frames are untrusted. With the owner's own AI gateway set, the same words and frames go there instead, and it is asked for no tools.
 - No cloud backup of footage, by design. Don't add S3 or Drive.
 - DJI cameras write `.WAV` (separate mic audio, copied with the clip) and `.LRF` (low-res preview, never imported, cleared with the clip).

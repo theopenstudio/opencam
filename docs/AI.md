@@ -38,6 +38,19 @@ These run on the company's servers. You pick them in Settings, AI.
 | GPT Image 2.6 or Nano Banana 3, through [KIE](https://kie.ai) | Paints the room in Frame expansion | A still picture from your take | Put a KIE key in Settings, AI. A room costs about 25 to 50 cents |
 | Kling 3.0, through [KIE](https://kie.ai) | Makes a B-roll clip when none of yours fits | The words that say what the clip should show | The same KIE key. About 10 cents a second, and you see the likely cost first |
 
+## Your own AI gateway
+
+Off unless you turn it on. If you run one address that asks AI for all your own apps, OpenCam can use it: Settings, AI, Connections, Use my own AI gateway. Then Clean up, fillers and repeats, scripts and footage descriptions go through it instead of Claude Code and Codex. The same words are sent, and for a clip in your footage the same four still pictures. Your gateway may keep a log of them. Overlays, jobs, answers on Home, an API key of your own, KIE and everything on your Mac don't go through it.
+
+The address must be https, or http on this Mac. The key is in your keychain, and Footage keeps its own copy there because it also works with OpenCam closed. If the gateway fails, the feature stops and says why.
+
+What it has to answer, both with `Authorization: Bearer <key>`:
+
+| Request | Answer |
+|---|---|
+| `GET /v1/models` | `{"data": [{"id": "sonnet"}, ...]}`: which of `opus`, `sonnet`, `haiku` and `chatgpt` OpenCam may use |
+| `POST /v1/ask` with `model`, `system`, `input`, `label` (what it is for), and sometimes `effort`, `seconds`, `schema` (a JSON Schema) and `images` (`[{"type": "image/jpeg", "base64": "..."}]`) | `{"output": "...", "model": "..."}`. With a `schema`, `output` is JSON text that fits it. When it fails, another status and `{"error": "why"}` |
+
 ## Footage
 
 [Footage](../Footage/README.md) copies your camera's card, and runs Whisper and the descriptions. It's in this repository, and `scripts/setup-ai.sh` installs it. Without it, the Library shows your takes and finished videos, and you need neither Whisper nor ffmpeg.
