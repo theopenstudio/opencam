@@ -42,6 +42,8 @@ struct TakeItem: Identifiable, Equatable {
     var removed: [Mark] = []
     /// Recorded in the Studio, or with a guest added, and the moments marked while recording.
     var podcast = false
+    /// A quick screen recording: its main picture is the screen, and camera 2 is your face.
+    var ofScreen = false
     var markers: [Double] = []
 
     var progress = TakeProgress()
@@ -229,6 +231,7 @@ final class TakeLibrary: ObservableObject {
         item.splits = take?.splits ?? []
         item.removed = take?.removed ?? []
         item.podcast = take?.podcast == true
+        item.ofScreen = take?.isOfScreen == true
         item.markers = take?.markers ?? []
         return item
     }

@@ -930,6 +930,10 @@ final class AppModel: ObservableObject {
     func recordNew() { record(startNew: true) }
 
     private func record(startNew: Bool) {
+        if SnippetModel.shared.isOn {
+            problem = "OpenCam is recording your screen. Stop that first, then record a take."
+            return
+        }
         guard engine.state == .idle, active == nil, !placing else {
             // Still closing the last one.
             if !isTaking, over == nil, !placing, active != nil || engine.state == .finishing { recordAfter = true }
@@ -1504,7 +1508,7 @@ final class AppModel: ObservableObject {
     }
 
     /// To the Trash, with the parts recorded into it, and a way back.
-    private func throwOut(_ movies: [URL], _ message: String, receipt: String? = nil) {
+    func throwOut(_ movies: [URL], _ message: String, receipt: String? = nil) {
         var moved: [TakeLibrary.Moved] = [], copies: [URL] = [], bytes: Int64 = 0
         for movie in movies {
             let name = movie.deletingPathExtension().lastPathComponent

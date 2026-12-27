@@ -25,8 +25,8 @@ struct ColorPanel: View {
                     forWhom(target)
                     if edit.hasSecondCamera, case .take = target {
                         Picker("", selection: $color.camera) {
-                            Text("Camera 1").tag(1)
-                            Text("Camera 2").tag(2)
+                            Text(edit.take.ofScreen ? "Screen" : "Camera 1").tag(1)
+                            Text(edit.take.ofScreen ? "Me" : "Camera 2").tag(2)
                         }
                         .pickerStyle(.segmented).labelsHidden().accessibilityLabel("Which camera").howTo("Color for a camera")
                     }
@@ -38,7 +38,7 @@ struct ColorPanel: View {
                     Flow(spacing: 6, line: 6) {
                         Button { Task { await edit.autoColor() } } label: { Label("Fix light and color", systemImage: "wand.and.stars") }
                             .disabled(color.busy).howTo("Fix light and color")
-                        if edit.hasSecondCamera {
+                        if edit.hasAngles {
                             Button { Task { await edit.matchSecondCamera() } } label: { Text("Match camera 2 to camera 1") }
                                 .disabled(color.busy).howTo("Match camera 2")
                         }
@@ -71,7 +71,7 @@ struct ColorPanel: View {
     private func text(_ target: ColorTarget) -> String {
         switch target {
         case .part: return "This part"
-        case let .take(c): return edit.hasSecondCamera ? "Camera \(c)" : "The whole take"
+        case let .take(c): return edit.hasSecondCamera ? edit.take.ofScreen ? c == 1 ? "Screen" : "Me" : "Camera \(c)" : "The whole take"
         }
     }
 }

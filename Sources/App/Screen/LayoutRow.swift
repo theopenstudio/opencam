@@ -12,10 +12,12 @@ struct LayoutRow: View {
     var keys = true
     /// On as many lines as it takes, for a place that is narrow and tall.
     var wraps = false
+    /// For a screen recording: its own ways, drawn with the screen as the main picture. nil: the ones that fit `sources`.
+    var own: [LayoutChoice]?
     let pick: (SceneLayout) -> Void
 
     var body: some View {
-        let choices = LayoutChoices.row(current, has: sources, shape)
+        let choices = own ?? LayoutChoices.row(current, has: sources, shape)
         if wraps, !choices.isEmpty {
             Flow(spacing: 5, line: 5) { pictures(choices, 24, 5) }
                 .accessibilityElement(children: .contain).accessibilityLabel("Layout")
@@ -43,7 +45,7 @@ struct LayoutRow: View {
         return ForEach(Array(choices.enumerated()), id: \.element.id) { i, choice in
                 Button { pick(choice.scene) } label: {
                     HStack(spacing: 5) {
-                        LayoutSketch(scene: choice.scene, has: sources, frame: CGSize(width: ratio, height: 1), camera: camera, screen: screen)
+                        LayoutSketch(scene: choice.scene, has: sources, frame: CGSize(width: ratio, height: 1), camera: camera, screen: screen, ofScreen: own != nil)
                             .frame(width: height * ratio, height: height)
                         if keys { Text("\(i + 1)").font(.kit(.tag)).monospacedDigit() }
                     }

@@ -13,7 +13,7 @@ struct CardLayer: View {
             let seen = LayerOnPicture.video(edit.frameSize, in: geo.size)
             if seen.width > 1, !edit.playing, edit.blurTool == nil, edit.typing == nil, let stage = edit.cardStage {
                 CardsOnPicture(scene: stage.scene, frame: stage.frame, video: BlurLayer.inside(stage.area, of: LayerOnPicture.zoomed(seen, edit.timeline, at: edit.head.recorded)), seen: seen,
-                               sizes: stage.sizes, mirrored: stage.mirrored, fixed: stage.fixed, picked: edit.pickedCard, cropping: $edit.cropping,
+                               sizes: stage.sizes, mirrored: stage.mirrored, fixed: stage.fixed, ofScreen: edit.take.ofScreen, picked: edit.pickedCard, cropping: $edit.cropping,
                                pick: { edit.pickCard($0) }, change: { edit.changeCards(done: $0, $1) }, hide: { edit.hideCard($0) }, whole: { await edit.cardPicture($0) }) { p in
                     guard p.x >= 0, p.y >= 0, p.x <= 1, p.y <= 1 else { return }
                     edit.addNote(x: p.x, y: p.y, playing: false)
@@ -32,7 +32,8 @@ struct EditorLayoutBar: View {
         if let stage = edit.cardStage {
             HStack(spacing: 8) {
                 LayoutRow(sources: edit.cards(at: head.recorded), current: stage.scene, shape: edit.frame, frame: edit.frameSize, camera: stage.sizes[.me] ?? CGSize(width: 16, height: 9),
-                          screen: stage.sizes[.screen(0)].map { stage.scene.visible($0).size } ?? CGSize(width: 16, height: 9), keys: edit.podcast || !edit.hasSecondCamera) { scene in
+                          screen: stage.sizes[.screen(0)].map { stage.scene.visible($0).size } ?? CGSize(width: 16, height: 9), keys: edit.podcast || !edit.hasSecondCamera,
+                          own: edit.take.ofScreen ? edit.layoutChoices(at: head.recorded) : nil) { scene in
                     if let choice = edit.layoutChoices(at: head.recorded).first(where: { $0.scene == scene }) { edit.pickLayout(choice) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

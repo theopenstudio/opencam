@@ -68,7 +68,7 @@ struct LayoutPicker: View {
                 ForEach(edit.layoutChoices(at: time)) { choice in
                     Button { edit.lay(choice, at: time) } label: {
                         VStack(spacing: 5) {
-                            LayoutSketch(scene: choice.scene, has: has, frame: shape)
+                            LayoutSketch(scene: choice.scene, has: has, frame: shape, ofScreen: edit.take.ofScreen)
                                 .frame(width: 96, height: 60)
                                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(choice.on ? Color.accentColor : .clear, lineWidth: 2).padding(-3))
                             Text(choice.title).font(.system(size: 11)).multilineTextAlignment(.center).lineLimit(2).frame(height: 28, alignment: .top)
@@ -98,6 +98,10 @@ struct LayoutSketch: View {
     /// `frame`: the shape of the finished picture. `camera` and `screen`: the shapes of what is in it.
     let scene: SceneLayout, has: [CardSource], frame: CGSize
     var camera = CGSize(width: 16, height: 9), screen = CGSize(width: 16, height: 9)
+    /// The main picture is a screen, and camera 2 is you.
+    var ofScreen = false
+
+    private func isScreen(_ s: CardSource) -> Bool { s.isScreen || ofScreen && s == .me }
 
     static func color(_ source: CardSource) -> Color {
         switch source {
@@ -126,11 +130,11 @@ struct LayoutSketch: View {
             for one in boxes {
                 let r = one.box.intersection(all).insetBy(dx: 0.75, dy: 0.75)
                 let path = Path(roundedRect: r, cornerRadius: one.round ? r.width / 2 : min(3, r.width * 0.15))
-                c.fill(path, with: .color(Self.color(one.source)))
+                c.fill(path, with: .color(Self.color(ofScreen ? one.source == .me ? .screen(0) : .me : one.source)))
                 // So one over the other can be told apart.
                 c.stroke(path, with: .color(.black.opacity(0.55)), lineWidth: 0.75)
                 if min(r.width, r.height) > 9 {
-                    c.draw(Text(Image(systemName: one.source.isScreen ? "display" : "person.fill")).font(.system(size: min(min(r.width, r.height) * 0.5, 16))).foregroundColor(.white), at: CGPoint(x: r.midX, y: r.midY))
+                    c.draw(Text(Image(systemName: isScreen(one.source) ? "display" : "person.fill")).font(.system(size: min(min(r.width, r.height) * 0.5, 16))).foregroundColor(.white), at: CGPoint(x: r.midX, y: r.midY))
                 }
             }
         }

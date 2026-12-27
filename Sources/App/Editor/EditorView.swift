@@ -125,7 +125,7 @@ private struct PlayBar: View {
 
     // A menu of actions, not a picker: Frame: expanded opens Expansion every time, also when it is the one shown.
     @ViewBuilder private var shape: some View {
-        if edit.podcast { GuestPill(edit: edit) }
+        if edit.take.podcast || !edit.guests.isEmpty { GuestPill(edit: edit) }
         frame
     }
 
@@ -418,13 +418,13 @@ struct EditTimeline: View {
         let rows = (edit.maskRows.map(\.row).max() ?? -1) + 1
         return blurTop - Self.gap + (rows > 0 ? Self.gap + Double(rows) * Self.blurRow : 0)
             + (noteLines > 0 ? Self.gap + Double(noteLines) * Self.blurRow : 0) + (edit.hasLayouts ? Self.gap + Self.blurRow : 0)
-            + (edit.hasSecondCamera ? Self.gap + Self.blurRow : 0)
+            + (edit.hasAngles ? Self.gap + Self.blurRow : 0)
     }
     /// Several rows of notes have one label.
     private var noteGap: Double { Double(max(0, noteLines - 1)) * Self.blurRow }
     /// Several rows of blurs have one label.
     private var rowsGap: Double { Double(max(0, edit.maskRows.map(\.row).max() ?? 0)) * Self.blurRow }
-    private var angleTop: Double { edit.hasSecondCamera ? height - Self.blurRow : .infinity }
+    private var angleTop: Double { edit.hasAngles ? height - Self.blurRow : .infinity }
     private var layoutTop: Double { edit.hasLayouts ? angleTop.isFinite ? angleTop - Self.gap - Self.blurRow : height - Self.blurRow : .infinity }
 
     private func layout(at p: CGPoint, _ per: Double) -> Drag? {
@@ -543,7 +543,7 @@ struct EditTimeline: View {
 
     @ViewBuilder private func sectionMenu(_ s: Timeline.Section, _ width: Double) -> some View {
         Button("Duplicate") { edit.duplicate(s) }
-        if edit.hasSecondCamera {
+        if edit.hasAngles {
             Button("Use Camera 1") { edit.switchCamera(1, in: s) }
             Button("Use Camera 2") { edit.switchCamera(2, in: s) }
         }
@@ -598,7 +598,7 @@ struct EditTimeline: View {
             if !edit.timeline.hidden.isEmpty { Text("Masking").frame(height: Self.blurRow).howTo("When it shows") }
             if noteLines > 0 { Text("Notes").frame(height: Self.blurRow).padding(.top, rowsGap).howTo("Note") }
             if edit.hasLayouts { Text(edit.podcast ? "Layout" : "Screen").frame(height: Self.blurRow).padding(.top, noteLines > 0 ? noteGap : rowsGap).howTo(edit.podcast ? "Layout row" : "Change it later") }
-            if edit.hasSecondCamera { Text("Angle").frame(height: Self.blurRow).padding(.top, edit.hasLayouts ? 0 : noteLines > 0 ? noteGap : rowsGap).howTo("Switch cameras") }
+            if edit.hasAngles { Text("Angle").frame(height: Self.blurRow).padding(.top, edit.hasLayouts ? 0 : noteLines > 0 ? noteGap : rowsGap).howTo("Switch cameras") }
             Spacer(minLength: 0)
         }
         .font(.system(size: tall < 60 ? 11 : 13)).controlSize(tall < 60 ? .small : .regular)
@@ -1059,11 +1059,11 @@ struct EditTimeline: View {
                 if edit.pickedCard != nil, part.range.contains(edit.head.recorded) { c.stroke(Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4), with: .color(.white), lineWidth: 2) }
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
                 if seen.width > 100 {
-                    c.draw(Text(part.shown.scene.label(tall: edit.frame == .tall)).font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
+                    c.draw(Text(edit.layoutName(part.shown.scene)).font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
                 }
             } }
         }
-        if edit.hasSecondCamera {
+        if edit.hasAngles {
             let row = CGRect(x: 0, y: angleTop, width: width, height: Self.blurRow - 2)
             c.fill(Path(roundedRect: row, cornerRadius: 4), with: .color(.gray.opacity(0.25)))
             c.draw(Text("1").font(.system(size: 11)).foregroundColor(.secondary), at: CGPoint(x: row.minX + 8, y: row.midY))

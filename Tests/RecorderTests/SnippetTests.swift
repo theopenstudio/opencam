@@ -1,0 +1,324 @@
+import AppKit
+import AVFoundation
+@testable import Capture
+@testable import Document
+@testable import Editing
+@testable import Recorder
+@testable import Render
+import SwiftUI
+import XCTest
+
+/// Quick screen recording, with made-up pictures and sound. No screen, camera or mic is recorded, and nothing is shown or played.
+final class SnippetPlacesTests: XCTestCase {
+    private let screen = CGRect(x: 0, y: 0, width: 1512, height: 982), right = CGRect(x: 1512, y: 200, width: 1920, height: 1080)
+
+    func testDragMakesAnArea() {
+        XCTAssertEqual(SnippetPlaces.area(from: CGPoint(x: 300.4, y: 500), to: CGPoint(x: 100, y: 200.2), in: screen), CGRect(x: 100, y: 200, width: 201, height: 300))
+        // Out over the edge: cut to the display it began on.
+        XCTAssertEqual(SnippetPlaces.area(from: CGPoint(x: 1400, y: 900), to: CGPoint(x: 1700, y: 1200), in: screen), CGRect(x: 1400, y: 900, width: 112, height: 82))
+        XCTAssertFalse(SnippetPlaces.isArea(SnippetPlaces.area(from: CGPoint(x: 5, y: 5), to: CGPoint(x: 9, y: 8), in: screen)))
+        XCTAssertFalse(SnippetPlaces.isArea(.null))
+    }
+
+    func testHandlesPullAndStop() throws {
+        let r = CGRect(x: 100, y: 100, width: 400, height: 300)
+        XCTAssertEqual(SnippetPlaces.handle(at: CGPoint(x: 102, y: 97), on: r), .init(x: -1, y: -1))
+        XCTAssertEqual(SnippetPlaces.handle(at: CGPoint(x: 498, y: 250), on: r), .init(x: 1, y: 0))
+        XCTAssertNil(SnippetPlaces.handle(at: CGPoint(x: 300, y: 250), on: r))
+        XCTAssertEqual(SnippetPlaces.resized(r, .init(x: 1, y: 1), to: CGPoint(x: 600, y: 500), in: screen), CGRect(x: 100, y: 100, width: 500, height: 400))
+        // Never turned inside out, never off the display.
+        XCTAssertEqual(SnippetPlaces.resized(r, .init(x: -1, y: 0), to: CGPoint(x: 900, y: 0), in: screen).width, SnippetPlaces.least.width)
+        XCTAssertEqual(SnippetPlaces.resized(r, .init(x: 1, y: 0), to: CGPoint(x: 9000, y: 0), in: screen).maxX, screen.maxX)
+        XCTAssertEqual(SnippetPlaces.moved(r, by: CGSize(width: -500, height: 5000), in: screen).origin, CGPoint(x: 0, y: 682))
+    }
+
+    func testDisplaysAndWindowsShareOneSum() {
+        // On a second display that is higher up.
+        let r = CGRect(x: 1612, y: 1080, width: 300, height: 100)
+        XCTAssertEqual(SnippetPlaces.inDisplay(r, screen: right), CGRect(x: 100, y: 100, width: 300, height: 100))
+        let listed = CGRect(x: 10, y: 25, width: 200, height: 100), mac = SnippetPlaces.flipped(listed, first: screen)
+        XCTAssertEqual(mac, CGRect(x: 10, y: 857, width: 200, height: 100))
+        XCTAssertEqual(SnippetPlaces.flipped(mac, first: screen), listed)
+    }
+
+    func testThePillIsNearAndNotInTheWay() {
+        let size = CGSize(width: 300, height: 50)
+        let middle = CGRect(x: 400, y: 300, width: 500, height: 400), low = CGRect(x: 400, y: 10, width: 500, height: 400)
+        XCTAssertLessThan(SnippetPlaces.panel(size, near: middle, in: screen).maxY, middle.minY)
+        XCTAssertGreaterThan(SnippetPlaces.panel(size, near: low, in: screen).minY, low.maxY)
+        XCTAssertTrue(screen.contains(SnippetPlaces.panel(size, near: screen, in: screen)))
+        XCTAssertTrue(screen.contains(SnippetPlaces.panel(size, near: CGRect(x: 0, y: 300, width: 60, height: 60), in: screen)))
+    }
+
+    func testTheFaceIsWhereItWasSeen() throws {
+        let area = CGRect(x: 200, y: 100, width: 1000, height: 500), circle = CGRect(x: 1000, y: 120, width: 140, height: 140)
+        let box = SnippetPlaces.card(circle, on: area)
+        XCTAssertEqual(box.x, 0.87, accuracy: 0.001)
+        XCTAssertEqual(box.y, 0.82, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(box.width), 0.14, accuracy: 0.001)
+        // As it is drawn in a video of that area, twice as sharp: a circle, in the same place.
+        let frame = CGSize(width: 2000, height: 1000)
+        let places = SceneLayout.face(at: box).places(in: frame) { $0 == .me ? frame : $0 == .camera2 ? CGSize(width: 1920, height: 1080) : nil }
+        let face = try XCTUnwrap(places.last), screen = try XCTUnwrap(places.first)
+        XCTAssertEqual(face.source, .camera2)
+        XCTAssertEqual(face.box.midX, 1740, accuracy: 3)
+        XCTAssertEqual(face.box.midY, 820, accuracy: 3)
+        XCTAssertEqual(face.box.width, 280, accuracy: 3)
+        XCTAssertEqual(face.box.height, face.box.width, accuracy: 1)
+        XCTAssertEqual(face.radius, face.box.width / 2, accuracy: 1)
+        XCTAssertEqual(screen.box, CGRect(origin: .zero, size: frame))
+    }
+
+    func testClock() {
+        XCTAssertEqual([0, 9.9, 61, 3725].map(SnippetPlaces.clock), ["0:00", "0:09", "1:01", "1:02:05"])
+    }
+
+    func testLayoutsSayScreenAndMe() throws {
+        let box = SceneLayout.Box(x: 0.8, y: 0.8, width: 0.2), all = LayoutChoices.ofScreen(.face(at: box), .native)
+        XCTAssertEqual(all.map(\.title), ["Only the screen", "Me in the corner", "Side by side", "Stacked", "Only me"])
+        XCTAssertEqual(all.filter(\.on).map(\.title), ["Me in the corner"])
+        XCTAssertEqual(all[1].scene.card(.camera2)?.box, box, "Where it was put stays")
+        XCTAssertEqual(LayoutChoices.ofScreen(all[0].scene, .native)[1].scene.card(.camera2)?.circle, true, "Round again after it was off")
+    }
+
+    @MainActor func testNamesOnThePicture() {
+        XCTAssertEqual([CardSource.me, .camera2].map { EditorModel.cardName($0, ofScreen: true) }, ["Screen", "Me"])
+        XCTAssertEqual([CardSource.me, .camera2].map { EditorModel.cardName($0, ofScreen: false) }, ["Me", "Camera 2"])
+    }
+}
+
+@MainActor
+final class SnippetRecordingTests: XCTestCase {
+    private var dir = URL(fileURLWithPath: "/")
+
+    override func setUp() async throws {
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent("snippet-\(UUID().uuidString)").resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    }
+    override func tearDown() async throws { try? FileManager.default.removeItem(at: dir) }
+
+    static func picture(_ w: Int, _ h: Int, luma: Int32, cb: UInt8 = 128, cr: UInt8 = 128) -> CVPixelBuffer {
+        var pb: CVPixelBuffer?
+        CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &pb)
+        CVPixelBufferLockBaseAddress(pb!, [])
+        memset(CVPixelBufferGetBaseAddressOfPlane(pb!, 0), luma, CVPixelBufferGetBytesPerRowOfPlane(pb!, 0) * h)
+        let c = CVPixelBufferGetBaseAddressOfPlane(pb!, 1)!.assumingMemoryBound(to: UInt8.self)
+        for i in stride(from: 0, to: CVPixelBufferGetBytesPerRowOfPlane(pb!, 1) * CVPixelBufferGetHeightOfPlane(pb!, 1) - 1, by: 2) { (c[i], c[i + 1]) = (cb, cr) }
+        CVPixelBufferUnlockBaseAddress(pb!, [])
+        return pb!
+    }
+
+    private func until(_ what: String, _ seconds: Double = 20, _ body: () -> Bool) async throws {
+        let end = Date().addingTimeInterval(seconds)
+        while !body() {
+            guard Date() < end else { return XCTFail("Waited too long: \(what)") }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    /// A tone in memory, never played, as a mic sends it.
+    private func talk(_ r: SnippetRecorder) -> Timer {
+        let t = Timer(timeInterval: 0.02, repeats: true) { _ in r.hear([Float](repeating: 0.4, count: 960), channels: 1, at: CMClockGetTime(CMClockGetHostTimeClock())) }
+        RunLoop.main.add(t, forMode: .common)
+        return t
+    }
+
+    func testAStillScreenIsRecordedAllTheWay() async throws {
+        let r = SnippetRecorder(), files = try SnippetRecorder.newFiles(in: dir)
+        var result: SnippetResult?, states: [SnippetRecorder.State] = []
+        r.onState = { states.append($0) }
+        r.onFinish = { result = $0 }
+        r.begin(files)
+        let voice = talk(r)
+        defer { voice.invalidate() }
+        // One picture only: nothing on the screen moves.
+        r.got(Self.picture(640, 400, luma: 120))
+        try await until("the first picture") { r.state == .recording }
+        try await Task.sleep(for: .milliseconds(700))
+        r.pause()
+        let held = r.seconds
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(r.seconds, held, accuracy: 0.02, "Nothing counts while it's paused")
+        r.resume()
+        try await Task.sleep(for: .milliseconds(300))
+        r.mute(true)
+        try await Task.sleep(for: .milliseconds(500))
+        r.stop()
+        try await until("the end") { result != nil }
+        let done = try XCTUnwrap(result)
+        XCTAssertNil(done.problem)
+        XCTAssertEqual([done.width, done.height], [640, 400])
+        XCTAssertEqual(states, [.starting, .recording, .paused, .recording, .finishing, .idle])
+        XCTAssertEqual(done.duration, 1.5, accuracy: 0.3)
+        let movie = AVURLAsset(url: files.movie), length = try await movie.load(.duration).seconds
+        XCTAssertEqual(length, done.duration, accuracy: 0.1)
+        let track = try await movie.loadTracks(withMediaType: .video)[0], rate = try await track.load(.nominalFrameRate)
+        XCTAssertGreaterThan(rate, 24, "A picture thirty times a second, though only one came")
+        // Loud, and silent where the mic was off.
+        let file = try AVAudioFile(forReading: files.wav), buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
+        try file.read(into: buffer)
+        let all = Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+        XCTAssertEqual(Double(all.count) / 48000, done.duration, accuracy: 0.1)
+        XCTAssertEqual(all[all.count / 4], 0.4, accuracy: 0.05)
+        XCTAssertEqual(all.suffix(9600).map(abs).max() ?? 1, 0, accuracy: 0.001)
+    }
+
+    func testStoppedBeforeAPictureCame() async throws {
+        let r = SnippetRecorder(), files = try SnippetRecorder.newFiles(in: dir)
+        var result: SnippetResult?
+        r.onFinish = { result = $0 }
+        r.begin(files)
+        r.stop(because: "macOS sent no picture of it.")
+        try await until("the end") { result != nil }
+        XCTAssertEqual(result?.duration, 0)
+        XCTAssertEqual(r.state, .idle)
+        XCTAssertEqual(result?.problem, "macOS sent no picture of it.")
+    }
+
+    /// From the first picture to a video to send, then cancelled ones, in a library of its own.
+    private func inOwnLibrary(_ body: (SnippetModel, AppModel) async throws -> Void) async throws {
+        _ = NSApplication.shared
+        let app = AppModel.shared, old = app.library.root, place = UserDefaults.standard.object(forKey: "recordingsFolder")
+        app.library.use(dir)
+        defer {
+            app.library.use(old)
+            UserDefaults.standard.set(place, forKey: "recordingsFolder")
+        }
+        try await body(SnippetModel(), app)
+    }
+
+    private func record(_ model: SnippetModel, seconds: Double = 0.8) async throws -> TakeFiles {
+        let files = try SnippetRecorder.newFiles(in: Package.url(SnippetModel.project, in: dir).appendingPathComponent("media"))
+        model.recorder.begin(files)
+        model.recorder.got(Self.picture(1280, 720, luma: 60))
+        try await until("recording") { model.phase == .recording }
+        try await Task.sleep(for: .seconds(seconds))
+        return files
+    }
+
+    func testSavedAsATakeWithAVideoToSend() async throws {
+        try await inOwnLibrary { model, app in
+            let files = try await record(model)
+            XCTAssertGreaterThan(model.seconds, 0.3)
+            model.stop()
+            try await until("the card") { if case .saved = model.card { true } else { false } }
+            XCTAssertEqual(model.phase, .idle)
+            let take = try XCTUnwrap(Take.load(for: files.movie))
+            XCTAssertTrue(take.isOfScreen)
+            XCTAssertEqual(take.audio.device, SnippetModel.noMic)
+            let item = await TakeLibrary.item(files.movie)
+            XCTAssertTrue(item.ofScreen)
+            XCTAssertEqual(item.project, "Screen recordings")
+            XCTAssertTrue(item.title.hasPrefix("Screen"), item.title)
+            var saved: SnippetModel.Saved?
+            try await until("the video", 60) { if case .saved(let s)? = model.card, s.share != nil || s.problem != nil { saved = s; return true } else { return false } }
+            XCTAssertNil(saved?.problem)
+            let share = try XCTUnwrap(saved?.share)
+            XCTAssertEqual(share.pathExtension, "mp4")
+            XCTAssertTrue(share.lastPathComponent.hasPrefix("Screen"))
+            XCTAssertFalse(share.lastPathComponent.contains(":"))
+            let length = try await AVURLAsset(url: share).load(.duration).seconds
+            XCTAssertEqual(length, take.duration, accuracy: 0.15)
+            XCTAssertFalse(model.isMaking)
+            try? FileManager.default.removeItem(at: share.deletingLastPathComponent())
+        }
+    }
+
+    func testCancelGoesToTheTrashAndComesBack() async throws {
+        try await inOwnLibrary { model, app in
+            let files = try await record(model)
+            model.cancel()
+            try await until("the card") { if case .cancelled? = model.card { true } else { false } }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: files.movie.path))
+            XCTAssertNotNil(app.trashed)
+            model.putBack()
+            XCTAssertNil(model.card)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: files.wav.path))
+            XCTAssertNotNil(Take.load(for: files.movie))
+        }
+    }
+
+    func testQuittingSavesItFirst() async throws {
+        try await inOwnLibrary { model, _ in
+            let files = try await record(model, seconds: 0.4)
+            var done = false
+            model.finishThen { done = true }
+            try await until("saved") { done }
+            XCTAssertNotNil(Take.load(for: files.movie))
+            XCTAssertFalse(model.isOn)
+            // Let the video end before its folder goes.
+            try await until("the video", 60) { if case .saved(let s)? = model.card { s.share != nil || s.problem != nil } else { true } }
+        }
+    }
+
+    /// Your face where you saw it, round, over the screen, in the finished video.
+    func testTheFaceIsInTheVideo() async throws {
+        try await inOwnLibrary { model, _ in
+            let files = try SnippetRecorder.newFiles(in: Package.url(SnippetModel.project, in: dir).appendingPathComponent("media"))
+            let base = CMTime(seconds: 1000, preferredTimescale: 600)
+            let main = TakeWriter(files: files, codec: .hevc, fps: 30, channels: 1), two = SecondWriter(url: SecondResult.url(beside: files), fps: 30) { [main] in main.map($0) }
+            func sample(_ pb: CVPixelBuffer, _ s: Double) -> CMSampleBuffer {
+                var fmt: CMVideoFormatDescription?, sb: CMSampleBuffer?
+                CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: pb, formatDescriptionOut: &fmt)
+                var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: base + CMTime(seconds: s, preferredTimescale: 600), decodeTimeStamp: .invalid)
+                CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: pb, formatDescription: fmt!, sampleTiming: &timing, sampleBufferOut: &sb)
+                return sb!
+            }
+            // A dark screen, and a bright green face.
+            let screen = Self.picture(1280, 720, luma: 40), face = Self.picture(640, 360, luma: 160, cb: 60, cr: 60)
+            for i in 0..<45 {
+                main.appendVideo(sample(screen, Double(i) / 30))
+                two.appendVideo(sample(face, Double(i) / 30))
+                usleep(4000)
+            }
+            main.pause(at: base + CMTime(seconds: 1.5, preferredTimescale: 600))
+            let a = await withCheckedContinuation { c in main.finish { c.resume(returning: $0) } }, b = await withCheckedContinuation { c in two.finish { c.resume(returning: $0) } }
+            model.layouts.add(.face(at: .init(x: 0.75, y: 0.7, width: 0.2)), at: 0)
+            try model.save(SnippetResult(files: files, startedAt: Date(), duration: a.duration, width: a.width, height: a.height, fps: 30, dropped: 0,
+                                         face: SecondResult(file: two.url, offset: b.offset, duration: b.duration, width: b.width, height: b.height, problem: nil), hasSound: false, problem: nil), "Safari")
+            let (media, t) = try await EditorModel.opened(await TakeLibrary.item(files.movie))
+            let job = ExportJob(try ExportKind.mp4.session(media, t), name: files.baseName)
+            try await until("the video", 60) { job.done != nil || job.problem != nil }
+            XCTAssertNil(job.problem)
+            let still = AVAssetImageGenerator(asset: AVURLAsset(url: try XCTUnwrap(job.done)))
+            let image = try await still.image(at: CMTime(seconds: 0.7, preferredTimescale: 600)).image
+            XCTAssertEqual([image.width, image.height], [1280, 720])
+            let rep = NSBitmapImageRep(cgImage: image)
+            func green(_ x: Int, _ y: Int) -> Bool { let c = rep.colorAt(x: x, y: y)!; return c.greenComponent > c.redComponent + 0.2 && c.greenComponent > 0.4 }
+            XCTAssertTrue(green(960, 504), "The middle of the face")
+            XCTAssertTrue(green(960 + 110, 504))
+            XCTAssertFalse(green(960 + 115, 504 - 115), "Round: its corners are the screen")
+            XCTAssertFalse(green(200, 200))
+            // The face's own file isn't a take in the list.
+            let list = await TakeLibrary.scan(dir).0
+            XCTAssertEqual(list.filter { $0.partOf == nil }.map(\.name), [files.baseName])
+            // In the Cutting room, in the words for a screen.
+            let edit = EditorModel(await TakeLibrary.item(files.movie))
+            defer { edit.close() }
+            try await until("the editor") { edit.media != nil && !edit.laidFiles.isEmpty }
+            XCTAssertEqual(edit.layoutChoices(at: 0.5).first(where: \.on)?.title, "Me in the corner")
+            XCTAssertFalse(edit.hasAngles)
+            XCTAssertEqual(edit.moreLayouts(at: 0.5), [])
+        }
+    }
+
+    func testTheMenuIsShortAndTheSameInTheDock() throws {
+        _ = NSApplication.shared
+        let model = SnippetModel(), menu = NSMenu()
+        model.windows.menu.menuNeedsUpdate(menu)
+        let titles = menu.items.map(\.title), dock = model.windows.menu.dock().items.map(\.title)
+        XCTAssertEqual(Array(titles.prefix(3)), ["Record Area...", "Record Window...", "Record Whole Screen..."])
+        XCTAssertEqual(Array(titles.suffix(2)), ["Open OpenCam", "Quit OpenCam"])
+        XCTAssertEqual(dock, Array(titles.prefix(dock.count)))
+        XCTAssertFalse(dock.contains { $0.contains("Quit") }, "The Dock has its own")
+    }
+
+    func testWindowsOfAppsAreListedWithoutAsking() {
+        _ = NSApplication.shared
+        for w in SnippetWindow.all() {
+            XCTAssertGreaterThanOrEqual(w.rect.width, 80)
+            XCTAssertFalse(w.app.isEmpty)
+        }
+    }
+}

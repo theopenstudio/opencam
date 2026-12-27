@@ -369,8 +369,8 @@ final class EditorModel: ObservableObject {
         var range: Timeline.Range { .init(start: shown.range.start + offset, end: shown.range.end + offset) }
     }
 
-    /// For two people: recorded in the Studio, or with a guest added. Only then the Layout row takes the place of the Screen row.
-    var podcast: Bool { take.podcast }
+    /// Made of more than one picture side by side or on each other: for two people, or your face on a screen recording. Only then the Layout row takes the place of the Screen row.
+    var podcast: Bool { take.podcast || take.ofScreen }
 
     /// The files in this take with something to lay out, and where they start.
     private var laid: [(media: EditMedia, offset: Double, length: Double)] {
@@ -411,11 +411,18 @@ final class EditorModel: ObservableObject {
     }
 
     /// The ways to lay out `t`: the same list as the row of pictures while recording.
-    func layoutChoices(at t: Double) -> [LayoutChoice] { layout(at: t).map { LayoutChoices.row($0.scene, has: cards($0.media), frame) } ?? [] }
+    func layoutChoices(at t: Double) -> [LayoutChoice] {
+        layout(at: t).map { isScreenAndMe($0.media) ? LayoutChoices.ofScreen($0.scene, frame) : LayoutChoices.row($0.scene, has: cards($0.media), frame) } ?? []
+    }
+
+    func layoutName(_ scene: SceneLayout) -> String { (take.ofScreen ? LayoutChoices.ofScreenName(scene) : nil) ?? scene.label(tall: frame == .tall) }
+
+    /// A screen recording with your face on it, and nobody else.
+    func isScreenAndMe(_ media: EditMedia) -> Bool { take.ofScreen && cards(media) == [.me, .camera2] }
 
     /// With someone else in the take: the ways that are about one of them, and who shows.
     func moreLayouts(at t: Double) -> [LayoutChoice] {
-        guard let s = layout(at: t) else { return [] }
+        guard let s = layout(at: t), !isScreenAndMe(s.media) else { return [] }
         let has = cards(s.media), row = LayoutChoices.row(s.scene, has: has, frame).map(\.scene.look)
         guard has.contains(where: { $0 != .me && !$0.isScreen }) else { return [] }
         return LayoutChoices.all(s.scene, has: has, frame).flatMap { $0 }.filter { !row.contains($0.scene.look) }

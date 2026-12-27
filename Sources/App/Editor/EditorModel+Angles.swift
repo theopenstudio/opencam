@@ -5,6 +5,8 @@ import Render
 /// A second camera: its file is kept beside the first, and what is chosen is only a list of times.
 extension EditorModel {
     var hasSecondCamera: Bool { timeline.hasSecondCamera }
+    /// There is an Angle row. A screen recording has none: there the Layout row says when your face shows.
+    var hasAngles: Bool { hasSecondCamera && !take.ofScreen }
 
     func removeSecondCamera() {
         change("Remove Second Camera") {

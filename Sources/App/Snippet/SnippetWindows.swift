@@ -1,0 +1,251 @@
+import AppKit
+import AVFoundation
+import SwiftUI
+
+/// A small window over everything, on every desktop, that never takes the app you are in away from you.
+final class SnippetPanel: NSPanel {
+    var takesKeys = false
+    override var canBecomeKey: Bool { takesKeys }
+    override var canBecomeMain: Bool { false }
+
+    init(_ content: NSView, level: NSWindow.Level, moves: Bool = false) {
+        super.init(contentRect: CGRect(origin: .zero, size: content.fittingSize), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        self.level = level
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        isMovableByWindowBackground = moves
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        appearance = NSAppearance(named: .darkAqua)
+        // The recorder leaves these windows out by itself. This is for a recording picked in macOS's own picker, which can't.
+        sharingType = .none
+        contentView = content
+    }
+}
+
+/// Buttons in it work with the first click, though another app is in front. The rest of it can be dragged.
+final class SnippetHost<Content: View>: NSHostingView<Content> {
+    var drags = false
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { drags }
+}
+
+/// The windows of a quick recording: the picker, the pill, your face, the frame around an area, and the card after it. `sync` makes them what the model says.
+@MainActor
+final class SnippetWindows: NSObject, NSWindowDelegate {
+    private unowned let model: SnippetModel
+    let menu: SnippetMenu
+    /// Tests: nothing is put on the screen.
+    static var isOff = NSClassFromString("XCTestCase") != nil
+    /// macOS's own picker is open instead of ours.
+    var quiet = false
+
+    private(set) var overlays: [SnippetOverlay] = []
+    private var pill: SnippetPanel?, face: SnippetPanel?, outline: SnippetPanel?, card: SnippetPanel?
+    private var placing = false
+    private var hiding: Timer?
+
+    init(_ model: SnippetModel) {
+        self.model = model
+        menu = SnippetMenu(model)
+    }
+
+    /// Ours that must not be in the picture.
+    var hidden: [CGWindowID] { [pill, face, outline].compactMap { $0 }.filter(\.isVisible).map { CGWindowID($0.windowNumber) } }
+    /// Your face on the screen.
+    var circle: CGRect? { face.map(\.frame) }
+    /// What is recorded, or would be.
+    var recorded: CGRect? { model.pick?.rect ?? overlays.lazy.compactMap(\.view.area).first ?? screen.frame }
+    /// The display the mouse is on.
+    private var screen: NSScreen { NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main ?? NSScreen.screens[0] }
+
+    func sync() {
+        menu.changed()
+        guard !Self.isOff, !NSScreen.screens.isEmpty else { return }
+        let phase = model.phase, live = phase == .starting || model.isRecording
+        syncOverlays(phase == .picking && !quiet)
+        syncOutline(live)
+        syncFace(live || phase == .picking && !quiet)
+        syncPill(live || phase == .saving)
+        syncCard()
+    }
+
+    // MARK: Picking
+
+    private func syncOverlays(_ on: Bool) {
+        guard on else {
+            overlays.forEach { $0.orderOut(nil) }
+            overlays = []
+            return
+        }
+        if overlays.isEmpty {
+            overlays = NSScreen.screens.map { SnippetOverlay($0, model, self) }
+            overlays.forEach { $0.orderFrontRegardless() }
+            overlays.first { $0.view.screen == screen }?.makeKeyAndOrderFront(nil)
+        }
+        overlays.forEach { $0.view.modeChanged() }
+    }
+
+    /// Only one display has an area.
+    func picked(on one: SnippetOverlayView) {
+        for o in overlays where o.view !== one { o.view.clear() }
+        syncFace(true)
+    }
+
+    // MARK: While it records
+
+    private func syncPill(_ on: Bool) {
+        guard on else { pill?.orderOut(nil); pill = nil; return }
+        guard pill == nil else { return fit(pill) }
+        let host = SnippetHost(rootView: SnippetPill(model: model))
+        host.drags = true
+        let new = SnippetPanel(host, level: .statusBar, moves: true), at = model.pick?.rect ?? screen.frame
+        let on = NSScreen.screens.first { $0.frame.intersects(at) } ?? screen
+        new.setFrame(SnippetPlaces.panel(host.fittingSize, near: at, in: on.visibleFrame), display: true)
+        new.orderFrontRegardless()
+        pill = new
+    }
+
+    /// Its words changed. The middle stays where it is.
+    private func fit(_ panel: SnippetPanel?) {
+        DispatchQueue.main.async {
+            guard let panel, let size = panel.contentView?.fittingSize, abs(size.width - panel.frame.width) > 1 || abs(size.height - panel.frame.height) > 1 else { return }
+            panel.setFrame(CGRect(x: panel.frame.midX - size.width / 2, y: panel.frame.maxY - size.height, width: size.width, height: size.height), display: true)
+        }
+    }
+
+    private func syncFace(_ on: Bool) {
+        guard on, model.camera.isRunning, let rect = recorded else { face?.orderOut(nil); face = nil; return }
+        let new = face ?? {
+            let p = SnippetPanel(SnippetFaceView(model.picture), level: .init(NSWindow.Level.screenSaver.rawValue + 1), moves: true)
+            p.delegate = self
+            face = p
+            return p
+        }()
+        // While it records it stays where you put it.
+        if !model.isRecording {
+            placing = true
+            new.setFrame(model.faceSpot(on: rect), display: true)
+            placing = false
+        }
+        new.orderFrontRegardless()
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        guard !placing, notification.object as? NSWindow === face else { return }
+        model.placeFace()
+    }
+
+    private func syncOutline(_ on: Bool) {
+        guard on, model.pick?.target.isArea == true, let rect = model.pick?.rect else { outline?.orderOut(nil); outline = nil; return }
+        guard outline == nil else { return }
+        let new = SnippetPanel(SnippetOutline(), level: .statusBar)
+        new.ignoresMouseEvents = true
+        new.setFrame(rect.insetBy(dx: -4, dy: -4), display: true)
+        new.orderFrontRegardless()
+        outline = new
+    }
+
+    // MARK: After it
+
+    private func syncCard() {
+        hiding?.invalidate()
+        guard model.card != nil else { card?.orderOut(nil); card = nil; return }
+        if card == nil {
+            let new = SnippetPanel(SnippetHost(rootView: SnippetCard(model: model)), level: .statusBar)
+            card = new
+        }
+        DispatchQueue.main.async { [self] in
+            guard let card, let size = card.contentView?.fittingSize else { return }
+            let room = (card.isVisible ? card.screen : nil)?.visibleFrame ?? screen.visibleFrame
+            card.setFrame(CGRect(x: room.maxX - size.width - 16, y: room.minY + 16, width: size.width, height: size.height), display: true)
+            card.orderFrontRegardless()
+        }
+        hideLater()
+    }
+
+    /// The card goes by itself once there is nothing more to wait for and the mouse isn't on it.
+    private func hideLater() {
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self, let card = self.card, let what = self.model.card else { return t.invalidate() }
+                self.stays += 1
+                if card.frame.contains(NSEvent.mouseLocation) { self.stays = 0 }
+                switch what {
+                case .permission: self.stays = 0
+                // The way back is gone.
+                case .cancelled: if self.model.app.trashed == nil { return self.model.show(nil) }
+                case .saved(let s): if s.share == nil, s.problem == nil { self.stays = 0 }
+                default: break
+                }
+                if self.stays >= 12 { self.model.show(nil) }
+            }
+        }
+        stays = 0
+        RunLoop.main.add(timer, forMode: .common)
+        hiding = timer
+    }
+    private var stays = 0
+
+    /// Brings the main window up, also when it was closed.
+    func openMain() {
+        NSApp.activate(ignoringOtherApps: true)
+        if let window = model.app.window, window.isVisible || window.isMiniaturized {
+            window.deminiaturize(nil)
+            window.makeKeyAndOrderFront(nil)
+        } else if Bundle.main.bundleIdentifier != nil {
+            // As if the Dock icon was clicked: macOS makes the window again.
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: .init())
+        }
+    }
+}
+
+/// Your camera in a circle, the way you see yourself in a mirror. The video has it the right way around.
+final class SnippetFaceView: NSView {
+    private let picture: AVSampleBufferDisplayLayer
+
+    init(_ picture: AVSampleBufferDisplayLayer) {
+        self.picture = picture
+        super.init(frame: CGRect(x: 0, y: 0, width: 160, height: 160))
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.black.cgColor
+        layer?.masksToBounds = true
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.7).cgColor
+        layer?.borderWidth = 2
+        layer?.addSublayer(picture)
+        toolTip = "Drag your face to where you want it in the video."
+        setAccessibilityElement(true)
+        setAccessibilityLabel("Your camera. Drag it to where you want it in the video.")
+    }
+
+    required init?(coder: NSCoder) { nil }
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.cornerRadius = bounds.width / 2
+        picture.setAffineTransform(.identity)
+        picture.frame = bounds
+        picture.setAffineTransform(CGAffineTransform(scaleX: -1, y: 1))
+        CATransaction.commit()
+    }
+}
+
+/// Around the area while it is recorded. Not in the video.
+final class SnippetOutline: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        let r = bounds.insetBy(dx: 2, dy: 2), path = NSBezierPath(rect: r)
+        path.lineWidth = 2
+        NSColor.black.withAlphaComponent(0.45).setStroke()
+        path.stroke()
+        path.setLineDash([7, 5], count: 2, phase: 0)
+        NSColor.white.withAlphaComponent(0.95).setStroke()
+        path.stroke()
+    }
+}

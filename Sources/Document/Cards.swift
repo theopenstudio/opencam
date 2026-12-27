@@ -58,6 +58,8 @@ package struct Card: Codable, Equatable {
     package var crop: Crop?
     /// In front of the ones with a lower number. nil: 0. The same number: the layout's own order.
     package var level: Int?
+    /// A circle, where it's one of the small ones in `speaker`: the face over a screen recording. nil: the shape of its picture. New in 1.107.
+    package var circle: Bool?
 
     /// What is in the middle of the box, as fractions of the card's picture as filmed, from the top left, and how much closer it is than just filling the box.
     package struct Crop: Codable, Equatable {
@@ -291,7 +293,9 @@ extension SceneLayout {
         // On, unless somebody turned it off.
         new.gaps = gaps ?? true
         let faces = Dictionary((cards ?? []).compactMap { c in c.face.map { (c.source, $0) } }) { $1 }
+        let round = Set((cards ?? []).filter { $0.circle == true }.map(\.source))
         new.cards = on.map { Card($0, face: faces[$0]) } + off.map { Card($0, hidden: true, face: faces[$0]) }
+        for i in new.cards!.indices where round.contains(new.cards![i].source) { new.cards![i].circle = true }
         // What a version from before cards shows.
         new.mode = on.contains(where: \.isScreen) ? .background : .camera
         new.box = Self.box(for: new.mode, shape)
@@ -378,7 +382,9 @@ extension SceneLayout {
         case .stack: return row(false)
         case .speaker:
             let small = there.dropFirst()
+            func circle(_ s: CardSource) -> Bool { cards?.first { $0.source == s }?.circle == true }
             var boxes = small.map { card -> CGSize in
+                if circle(card.source) { return CGSize(width: least * 0.3, height: least * 0.3) }
                 let w = W * (tall ? 0.34 : 0.24), h = w * card.size.height / card.size.width, k = min(1, H * 0.3 / h)
                 return CGSize(width: w * k, height: h * k)
             }
@@ -386,7 +392,7 @@ extension SceneLayout {
             boxes = boxes.map { CGSize(width: $0.width * k, height: $0.height * k) }
             var bottom = H - gap, out = [put(there[0], whole, padded: false)]
             for (card, b) in zip(small, boxes) {
-                out.append(put(card, CGRect(x: W - gap - b.width, y: bottom - b.height, width: b.width, height: b.height), radius: min(b.width, b.height) * 0.06, padded: false))
+                out.append(put(card, CGRect(x: W - gap - b.width, y: bottom - b.height, width: b.width, height: b.height), radius: min(b.width, b.height) * (circle(card.source) ? 0.5 : 0.06), padded: false))
                 bottom -= b.height + gap
             }
             return out

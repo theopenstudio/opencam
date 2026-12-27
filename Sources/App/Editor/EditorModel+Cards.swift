@@ -72,7 +72,8 @@ extension EditorModel {
         if selection != new { cropping = false; selection = new }
     }
 
-    static func cardName(_ source: CardSource) -> String { source == .me ? "Me" : SceneLayout.name(source) }
+    /// In a screen recording the main picture is the screen, and camera 2 is you.
+    static func cardName(_ source: CardSource, ofScreen: Bool) -> String { ofScreen && source == .me ? "Screen" : ofScreen && source == .camera2 ? "Me" : SceneLayout.name(source) }
 
     /// The stretch a change goes to, in the take's time.
     var cardStretch: Timeline.Range? {
@@ -110,11 +111,11 @@ extension EditorModel {
         let k = min(stage.frame.width, stage.frame.height) / 1000, frame = stage.frame, name: String, crop = cropping
         if crop {
             let c = CardSpot.cropped(start, by: CGSize(width: by.width * k, height: by.height * k), mirrored: stage.mirrored.contains(source))
-            name = "Crop \(Self.cardName(source))"
+            name = "Crop \(Self.cardName(source, ofScreen: take.ofScreen))"
             dragCards { $0.with(source) { $0.crop = c } }
         } else {
             let box = CardSpot.box(CardSpot.move(start.box, by: CGSize(width: by.width * k, height: by.height * k), in: frame, near: 0).rect, in: frame)
-            name = "Move \(Self.cardName(source))"
+            name = "Move \(Self.cardName(source, ofScreen: take.ofScreen))"
             dragCards { $0.with(source) { $0.box = box } }
         }
         nudging = (name, by, Task { [weak self] in
