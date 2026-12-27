@@ -199,7 +199,7 @@ A piece of the screen, from the menu bar or the Dock, with OpenCam's window open
 
 | What | How | Status |
 |---|---|---|
-| The same menu in the menu bar and on the Dock icon | Click OpenCam in the menu bar, or right-click it in the Dock | What is in it tested, clicking built |
+| The same menu in the menu bar and on the Dock icon | Click OpenCam in the menu bar, or right-click it in the Dock | What is in it tested, and the Dock's tried in the app |
 | Pick an area, a window or a whole screen, on any display | `1`, `2`, `3`, then `Return` or a click. `Esc` goes back | The sums for dragging, resizing and more displays tested, the picker built |
 | Move an area, and record the one from last time | Arrows, with `Shift` more. Record Same Area Again | Staying on its display tested, keys and menu built |
 | Record from any app, stop and save, and pause | `Control+Option+R`, `Control+Option+P`. A switch in Settings, General | Built |
@@ -219,9 +219,9 @@ A piece of the screen, from the menu bar or the Dock, with OpenCam's window open
 | Stop and save when the window closes, the display goes, the disk has under 2 GB left, or the Mac goes to sleep | Automatic | Built |
 | Finish one that was cut short by a crash, at the next start, with its name and the Mac's sound | Automatic | Tested with a made-up recording |
 | Do what After each take says, in Settings | Automatic | Built |
-| Say so when macOS's Screen Recording switch is off, and go on once it is on | A card, Open the list | Built |
+| Say so when macOS's Screen Recording switch is off, and go on once it is on | A card, Open the list | The card tried in the app, going on built |
 | Record one window without that switch | macOS's own picker, from the same card | Built |
-| Stay open in the menu bar when the window is closed. On at first | Settings, General, Show OpenCam in the menu bar | Built |
+| Stay open in the menu bar when the window is closed. On at first | Settings, General, Show OpenCam in the menu bar | Tried in the app, the switch built |
 
 It doesn't start while a take is being recorded, on a call in the Studio, or with less than 2 GB free. While it records, Record says to stop it first. After each take, in Settings, is not done for these. OpenCam's main window is in the picture if it is open where you record.
 

@@ -171,7 +171,15 @@ struct SnippetCard: View {
     }
 
     private var close: some View {
-        Button { model.show(nil) } label: { Image(systemName: "xmark") }.buttonStyle(.round(24)).help("Closes this. Your recording stays saved.").accessibilityLabel("Close")
+        Button { model.show(nil) } label: { Image(systemName: "xmark") }.buttonStyle(.round(24)).help(closing).accessibilityLabel("Close")
+    }
+
+    private var closing: String {
+        switch model.card {
+        case .saved?: "Closes this. Your recording stays saved."
+        case .cancelled?: "Closes this. The recording stays in the Trash."
+        default: "Closes this."
+        }
     }
 
     private func saved(_ s: SnippetModel.Saved) -> some View {
