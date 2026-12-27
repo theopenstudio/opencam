@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.107.1 (2026-12-26)
+
+- Quick screen recording: the Close button on a card without a recording no longer says that your recording stays saved.
+- Tried in the installed app: the menu on the Dock icon, the card about macOS's Screen Recording switch, and staying open with the window closed.
+
 ## 1.107 (2026-12-26)
 
 - Quick screen recording (ARI-1155). Click OpenCam in the menu bar, right-click it in the Dock, or press Control Option R in any app. Pick an area, a window or a whole screen, and it records right away. A small pill has stop, pause, mic, start over and cancel.
