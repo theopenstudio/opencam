@@ -19,6 +19,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 - On the editor's bottom bar every button is the same size, with its icon over its name and key. A new button goes in that row (`ButtonRow`) and shares the space by itself. In a small window the row becomes two lines, still all one size.
 - The bottom bar holds no button for something that has a tab on the words panel, or a place by the picture: Play, the frame and the cuts are under the picture, and Export is at the top.
 - When there is less room, in this order: text, buttons and panels shrink, then rows of controls go onto more lines. The picture gives up its room first.
+- Closing the window doesn't quit OpenCam while Show OpenCam in the menu bar is on (Settings, General). A take that is recording, a call, or a countdown still ends with its window, as before. See [Quick screen recording](recording/quick-screen.md).
 - Only lists and long texts scroll. So do the AI and Notes tabs of Settings. The Cutting room scrolls its cards.
 - Anything that changes many times a second (levels, clocks, the playhead) must not make the window measure itself again: put it in `apart()` or `SteadyText`. Hidden views get no updates.
 - All notification banners use `NoticeRow` from the look kit. Each has an x to dismiss it, and may offer related actions or settings. Dismissal hides the banner. A new event can bring it back.

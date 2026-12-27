@@ -34,6 +34,8 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 4. `TakeSession` collects the pauses, mutes, marks and script lines. It has no clock: it is told the time, so tests can run it without a camera.
 5. When it's done, `AppModel` saves the take's document, and what comes after a take (a copy, or a command) runs in the background. Nobody waits for it to record again.
 
+A quick screen recording doesn't go this way. `SnippetRecorder`, also in `Capture`, takes the picture from ScreenCaptureKit and hands it to the same `TakeWriter`, as if the screen were the camera. macOS sends a picture only when something changed, so a timer writes the last one again, 30 times a second. `SecondCapture` and `SecondWriter` film the face, and `VoiceWriter` writes the Mac's sound. All of them are on the Mac's own clock. See decision 18.
+
 `AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record, Cutting room, or one of the Library's). The recorder stays in the window behind the other rooms. Home and Record attach the same native preview and wait for explicit camera selection when it is off. The camera rests in other rooms and after inactivity. WindowStatusModel monitors networking and AI clients; StorageRegistry observes external mounts and matches configured destinations or explicit registrations. The persistent window status row combines these with individual camera, microphone and Jobs controls. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
 
 ## From an edit to a video
@@ -165,6 +167,18 @@ Ideas were there before the app, as Markdown files that people and other program
 The stage is the folder, because that is how the person already sorts them, and one fact in two places would differ one day. What an idea has to say about the app's things is in fields that start with `ftc_`, so it can't mean something else to another program.
 
 The app and the MCP program write at the same time. They take turns with a lock on the folders, and a change says what to add or take away rather than giving a whole new file, so both changes are there after. `testTwoProgramsAtOnce` checks it with real programs.
+
+### 18. A quick screen recording is a normal take with its own recorder
+
+`SnippetModel` (in `Sources/App/Snippet`) has the steps from picking to the finished video, and `SnippetRecorder` writes the files. What comes out is a take: the screen is its main picture, the face is camera 2 and the Mac's sound is a guest's voice. So cutting, captions, layouts and export work on it with no code of their own. `Take.isOfScreen` changes only words and which layouts are offered. The MP4 on the card is made by the same export as the editor's.
+
+This is a second recorder, which decision 8 is against. That one is about recording into a take, where two ways had drifted apart. This one shares the writers, the note that saves a recording that was cut short, and everything after Stop. It doesn't share `CaptureEngine`, which needs a camera and the main window.
+
+The small windows are `SnippetWindows`: panels that never take the front from the app you are in. `sync` makes them what the model says. The recorder is told which ones to leave out of the picture. `SnippetPlaces` has all the sums and no windows, so they are tested without a screen. `SnippetMenu` makes the menu for the menu bar and the Dock.
+
+*Instead of:* the Record room's engine with the screen in place of the camera. It needs a camera and the window, and is slow to start.
+
+*Instead of:* a file type of its own. Cutting, captions and export would have to be made twice.
 
 ### Shared camera preview
 

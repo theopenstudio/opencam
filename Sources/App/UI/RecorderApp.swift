@@ -70,12 +70,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         CaptionFonts.register()
         AddOnStore.shared.lookForLost()
         Task { await AgentClient.moveOver(to: AgentSettings.program) }
+        SnippetModel.shared.windows.menu.install()
     }
+
+    /// Right-click on OpenCam in the Dock.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? { SnippetModel.shared.windows.menu.dock() }
 
     /// Footage opens the Library when a camera's card is plugged in.
     func application(_ application: NSApplication, open urls: [URL]) { urls.forEach(AppModel.shared.openLink) }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// With OpenCam in the menu bar it stays, for the next quick recording. A take that is recording ends with its window, as always.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        let model = AppModel.shared
+        // A call, or a take that is about to start, isn't left running without a window.
+        return model.mustFinish || model.call.isOn || model.call.isLive || model.warming || model.countdown != nil || !SnippetMenu.isShown && !SnippetModel.shared.isOn
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         AppModel.shared.endScriptEdit(keep: true)
@@ -86,12 +95,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: "Quit Without Saving")
             if alert.runModal() == .alertFirstButtonReturn { return .terminateCancel }
         }
-        if AppModel.shared.exporting {
+        if AppModel.shared.exporting || SnippetModel.shared.isMaking {
             let alert = NSAlert()
             alert.messageText = "A video is still exporting"
             alert.addButton(withTitle: "Keep Exporting")
             alert.addButton(withTitle: "Quit and Stop the Export")
             if alert.runModal() == .alertFirstButtonReturn { return .terminateCancel }
+        }
+        // A quick recording is stopped and saved first. Then it quits again.
+        if SnippetModel.shared.isOn {
+            SnippetModel.shared.finishThen { sender.terminate(nil) }
+            if SnippetModel.shared.isOn { return .terminateCancel }
         }
         // It ends in the app's own time, and then quits again.
         if AppModel.shared.holdQuit() { return .terminateCancel }
@@ -165,6 +179,8 @@ struct SettingsView: View {
     @ObservedObject var scripts: ScriptLibrary
     @AppStorage("undoSteps") private var undoSteps = 10
     @AppStorage("pauseToEdit") private var pauseToEdit = false
+    @AppStorage(SnippetMenu.shownKey) private var inMenuBar = true
+    @AppStorage(SnippetMenu.keyKey) private var snippetKey = true
     @AppStorage(SettingsTab.key) private var tab = SettingsTab.general
 
     var body: some View {
@@ -242,6 +258,13 @@ struct SettingsView: View {
             .padding(.top, 12)
             Toggle("Pause recording while I edit the script", isOn: $pauseToEdit)
                 .help("Off: the recording keeps going while you type.")
+            Toggle("Show OpenCam in the menu bar", isOn: $inMenuBar)
+                .onChange(of: inMenuBar) { SnippetModel.shared.windows.menu.install() }
+                .howTo("Menu bar and the screen recording keys", "For quick screen recordings. OpenCam then stays open when you close its window, until you quit it.")
+                .padding(.top, 12)
+            Toggle("Control + Option + R records the screen", isOn: $snippetKey)
+                .onChange(of: snippetKey) { SnippetModel.shared.windows.menu.install() }
+                .howTo("Menu bar and the screen recording keys", "From any app. The same keys stop and save. Turn it off if another app needs them.")
             LabeledContent("How to") {
                 Button("Open How to...") { model.openHowTo() }.help("Opens the How to card in the main window.")
             }

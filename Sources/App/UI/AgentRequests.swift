@@ -77,7 +77,7 @@ extension AppModel {
     }
 
     private func start(_ r: AgentRequest) async -> AgentAnswer {
-        guard state == .idle, liveMovie == nil, asked == nil, over == nil, !warming, !placing else { return .no("OpenCam is already recording, or still saving.") }
+        guard state == .idle, liveMovie == nil, asked == nil, over == nil, !warming, !placing, !SnippetModel.shared.isOn else { return .no("OpenCam is already recording, or still saving.") }
         guard prepared, cameraAllowed, micAllowed else { return .no("OpenCam isn't allowed to use the camera and the microphone yet. The person can allow it in System Settings.") }
         guard let window, window.attachedSheet == nil, NSApp.modalWindow == nil, lineUp == nil, prompter.draft == nil else { return .no("The person is in the middle of something in OpenCam. Nothing was recorded.") }
         guard !exporting, importing?.running != true else { return .no("OpenCam is exporting or importing. Try again when it's done.") }

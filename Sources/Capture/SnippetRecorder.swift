@@ -1,0 +1,383 @@
+import AVFoundation
+import CoreGraphics
+import Document
+import ScreenCaptureKit
+
+/// What a quick screen recording films.
+package enum SnippetTarget {
+    /// A part of a display, in points from its top left.
+    case area(CGDirectDisplayID, CGRect)
+    case window(CGWindowID)
+    case display(CGDirectDisplayID)
+    /// Picked in macOS's own picker, which needs no permission.
+    case picked(SCContentFilter)
+}
+
+package struct SnippetResult {
+    package let files: TakeFiles
+    package let startedAt: Date
+    package let duration: Double
+    package let width: Int, height: Int, fps: Double, dropped: Int
+    /// The face, filmed at the same time.
+    package let face: SecondResult?
+    /// The Mac's own sound was written beside the take.
+    package let hasSound: Bool
+    package let problem: String?
+}
+
+/// A quick screen recording. The screen is the take's main picture, so the video has the shape of what was picked, and everything that works on a take works on it.
+/// The mic goes in the take's WAV, the face in a file of its own as camera 2, the Mac's sound in another. All on one clock, the Mac's.
+/// It shares nothing with `CaptureEngine`: the main window's camera and mic are left as they are.
+/// Call from the main thread.
+package final class SnippetRecorder: NSObject {
+    package enum State: Equatable { case idle, starting, recording, paused, finishing }
+
+    package private(set) var state = State.idle { didSet { if state != oldValue { onState?(state) } } }
+    package var onState: ((State) -> Void)?
+    /// How loud the mic is, 0 to 1, about ten times a second.
+    package var onLevel: ((Float) -> Void)?
+    /// Something is missing, and the recording goes on.
+    package var onTrouble: ((String) -> Void)?
+    /// The files are closed.
+    package var onFinish: ((SnippetResult) -> Void)?
+    package static let fps = 30.0
+
+    private let work = DispatchQueue(label: "recorder.snippet", qos: .userInteractive)
+    private let micQueue = DispatchQueue(label: "recorder.snippet.mic")
+    private var stream: SCStream?  // main
+    private var files: TakeFiles?  // main
+    private var startedAt = Date()  // main
+    private var endedBy: String?  // main
+    private weak var face: SecondCapture?  // main
+    /// Which start this is. macOS can take long to answer, and the answer to an old one is not for a new one.  main
+    private var turn = 0
+
+    private var mic: AVCaptureSession?  // micQueue
+    private var micID: String?  // main
+    private let micOut = AVCaptureAudioDataOutput()
+
+    private let lock = NSLock()
+    private var _take: TakeWriter?
+    private var _second: SecondWriter?
+    /// What the mic's times are on.
+    private var _micClock: CMClock?
+    private var take: TakeWriter? { lock.withLock { _take } }
+
+    // On `work`.
+    private var latest: CVPixelBuffer?
+    private var format: CMVideoFormatDescription?
+    private var timer: DispatchSourceTimer?
+    private var voice: VoiceWriter?
+    private var level: Float = 0, levelAt = Date.distantPast
+    private var told = false
+
+    package override init() {
+        super.init()
+        micOut.audioSettings = [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000.0, AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
+        ]
+        micOut.setSampleBufferDelegate(self, queue: work)
+        NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: nil, queue: .main) { [weak self] n in
+            guard let self, let session = n.object as? AVCaptureSession, self.micQueue.sync(execute: { session === self.mic }) else { return }
+            self.onTrouble?("The mic stopped. The screen is still being recorded.")
+        }
+    }
+
+    private static var now: CMTime { CMClockGetTime(CMClockGetHostTimeClock()) }
+
+    // MARK: The mic
+
+    /// Opens the mic before anything is recorded, so the first word is in it. nil: no mic.
+    package func listen(to device: AVCaptureDevice?) {
+        guard device?.uniqueID != micID else { return }
+        micID = device?.uniqueID
+        micQueue.async { [self] in
+            if let old = mic {
+                old.stopRunning()
+                old.beginConfiguration()
+                old.inputs.forEach(old.removeInput)
+                old.removeOutput(micOut)
+                old.commitConfiguration()
+                mic = nil
+            }
+            guard let device else { return }
+            let session = AVCaptureSession()
+            do {
+                let input = try AVCaptureDeviceInput(device: device)
+                session.beginConfiguration()
+                guard session.canAddInput(input), session.canAddOutput(micOut) else { throw RecorderError("it is in use") }
+                session.addInput(input)
+                session.addOutput(micOut)
+                session.commitConfiguration()
+                session.startRunning()
+                mic = session
+                lock.withLock { _micClock = session.synchronizationClock }
+            } catch {
+                DispatchQueue.main.async { self.onTrouble?("\(device.localizedName) could not be used: \(error.localizedDescription)") }
+            }
+        }
+    }
+
+    // MARK: Start
+
+    /// Names nobody has used, in a project's media folder.
+    package static func newFiles(in folder: URL) throws -> TakeFiles { try CaptureEngine.newFiles(root: folder, date: Date(), folder: folder) }
+
+    /// The face's file and its time against the screen's, from its first picture on. For the note that saves a recording that is cut short.
+    package var faceFile: (url: URL, offset: Double)? {
+        guard let second = lock.withLock({ _second }), let offset = second.offset else { return nil }
+        return (second.url, offset)
+    }
+
+    /// Every pixel of it. Even numbers, for the encoder.
+    package static func pixels(_ size: CGSize, scale: CGFloat) -> CGSize {
+        ScreenCapture.even(CGSize(width: size.width * scale, height: size.height * scale))
+    }
+
+    /// `hide`: windows of ours that must not be in the picture. `face`: a camera that is running already.
+    @MainActor package func start(_ target: SnippetTarget, files: TakeFiles, face: SecondCapture?, sound: Bool, hide: [CGWindowID]) async throws {
+        guard state == .idle else { return }
+        state = .starting
+        turn += 1
+        let mine = turn
+        do {
+            let (filter, source, size) = try await Self.look(at: target, hide: hide)
+            guard state == .starting, mine == turn else { return }
+            let setup = Self.setup(size, source: source, sound: sound)
+            let new = SCStream(filter: filter, configuration: setup, delegate: self)
+            try new.addStreamOutput(self, type: .screen, sampleHandlerQueue: work)
+            if sound { try new.addStreamOutput(self, type: .audio, sampleHandlerQueue: work) }
+            stream = new
+            begin(files, face: face, sound: sound)
+            try await new.startCapture()
+            // Stopped meanwhile, when there was nothing to stop yet.
+            if stream !== new { try? await new.stopCapture() }
+        } catch {
+            guard mine == turn, state == .starting else { return }
+            stream = nil
+            abandon()
+            throw error
+        }
+    }
+
+    private static func setup(_ size: CGSize, source: CGRect?, sound: Bool) -> SCStreamConfiguration {
+        let setup = SCStreamConfiguration()
+        setup.width = Int(size.width)
+        setup.height = Int(size.height)
+        if let source { setup.sourceRect = source }
+        setup.scalesToFit = true
+        setup.captureResolution = .best
+        setup.queueDepth = 6
+        setup.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
+        setup.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        setup.showsCursor = true
+        setup.ignoreShadowsSingleWindow = true
+        if sound {
+            setup.capturesAudio = true
+            setup.excludesCurrentProcessAudio = true
+            setup.sampleRate = 48_000
+            setup.channelCount = 1
+        }
+        return setup
+    }
+
+    private static func look(at target: SnippetTarget, hide: [CGWindowID]) async throws -> (SCContentFilter, CGRect?, CGSize) {
+        if case .picked(let filter) = target { return (filter, nil, pixels(filter.contentRect.size, scale: CGFloat(filter.pointPixelScale))) }
+        let all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        func display(_ id: CGDirectDisplayID) throws -> SCContentFilter {
+            guard let one = all.displays.first(where: { $0.displayID == id }) else { throw RecorderError("That display is not connected any more.") }
+            let us = ProcessInfo.processInfo.processIdentifier
+            guard let app = all.applications.first(where: { $0.processID == us }) else { return SCContentFilter(display: one, excludingWindows: all.windows.filter { hide.contains($0.windowID) }) }
+            // All of ours is left out, so a tooltip or a panel that opens later is too. Not the app's normal windows: they can be what is shown.
+            let normal = all.windows.filter { $0.owningApplication?.processID == us && $0.windowLayer == 0 && !hide.contains($0.windowID) }
+            return SCContentFilter(display: one, excludingApplications: [app], exceptingWindows: normal)
+        }
+        switch target {
+        case .picked(let filter): return (filter, nil, filter.contentRect.size)
+        case .window(let id):
+            guard let one = all.windows.first(where: { $0.windowID == id }) else { throw RecorderError("That window is closed.") }
+            let filter = SCContentFilter(desktopIndependentWindow: one)
+            return (filter, nil, pixels(filter.contentRect.size, scale: CGFloat(filter.pointPixelScale)))
+        case .display(let id):
+            let filter = try display(id)
+            return (filter, nil, pixels(filter.contentRect.size, scale: CGFloat(filter.pointPixelScale)))
+        case .area(let id, let rect):
+            let filter = try display(id)
+            return (filter, rect, pixels(rect.size, scale: CGFloat(filter.pointPixelScale)))
+        }
+    }
+
+    /// Everything but the screen itself, so a test can hand over pictures of its own.
+    func begin(_ files: TakeFiles, face: SecondCapture? = nil, sound: Bool = false) {
+        if state == .idle { state = .starting }
+        self.files = files
+        self.face = face
+        startedAt = Date()
+        endedBy = nil
+        let take = TakeWriter(files: files, codec: .hevc, fps: Self.fps, channels: 1)
+        take.onProblem = { [weak self] why in DispatchQueue.main.async { self?.stop(because: why) } }
+        var second: SecondWriter?
+        if let face, face.isRunning {
+            let w = SecondWriter(url: SecondResult.url(beside: files), fps: face.fps) { [weak take, weak face] t in
+                take?.map(CMSyncConvertTime(t, from: face?.clock ?? CMClockGetHostTimeClock(), to: CMClockGetHostTimeClock()))
+            }
+            w.onProblem = { [weak self] why in DispatchQueue.main.async { self?.onTrouble?("Your camera stopped: \(why). The screen is still being recorded.") } }
+            face.onFrame = { [weak w] in w?.appendVideo($0) }
+            second = w
+        }
+        lock.withLock { (_take, _second) = (take, second) }
+        work.async { [self] in
+            voice = sound ? VoiceWriter(url: Guest.voiceURL(for: files.movie), take: take) : nil
+            told = false
+            latest = nil
+            let t = DispatchSource.makeTimerSource(queue: work)
+            t.schedule(deadline: .now(), repeating: 1 / Self.fps, leeway: .milliseconds(2))
+            t.setEventHandler { [weak self] in self?.tick() }
+            t.resume()
+            timer = t
+        }
+    }
+
+    /// Nothing was recorded.
+    private func abandon() {
+        face?.onFrame = nil
+        lock.withLock { (_take, _second) = (nil, nil) }
+        work.async { [self] in
+            timer?.cancel()
+            (timer, voice, latest) = (nil, nil, nil)
+        }
+        files = nil
+        state = .idle
+    }
+
+    /// On `work`. A picture thirty times a second, also of a screen where nothing moves: macOS sends only what changed.
+    private func tick() {
+        guard let latest, let take else { return }
+        if format.map({ !CMVideoFormatDescriptionMatchesImageBuffer($0, imageBuffer: latest) }) ?? true {
+            format = nil
+            CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: latest, formatDescriptionOut: &format)
+        }
+        guard let format else { return }
+        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: CMTimeScale(Self.fps)), presentationTimeStamp: Self.now, decodeTimeStamp: .invalid)
+        var sb: CMSampleBuffer?
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: latest, formatDescription: format, sampleTiming: &timing, sampleBufferOut: &sb)
+        guard let sb else { return }
+        take.appendVideo(sb)
+        guard !told, take.hasStarted else { return }
+        told = true
+        DispatchQueue.main.async { [self] in if state == .starting { state = .recording } }
+    }
+
+    /// A picture of the screen. On any queue.
+    func got(_ image: CVPixelBuffer) { work.async { self.latest = image } }
+
+    // MARK: While it records
+
+    /// Seconds recorded so far, without the pauses.
+    package var seconds: Double { take?.seconds(at: Self.now) ?? 0 }
+
+    package func pause() {
+        guard state == .recording else { return }
+        take?.pause(at: Self.now)
+        state = .paused
+    }
+
+    package func resume() {
+        guard state == .paused else { return }
+        take?.resume(at: Self.now)
+        state = .recording
+    }
+
+    /// Silence is written while it's on.
+    package func mute(_ on: Bool) { take?.setMuted(on, at: Self.now) }
+
+    // MARK: The end
+
+    /// `because`: it ended by itself. Everything up to now is kept.
+    package func stop(because why: String? = nil) {
+        // Not even begun: macOS is still being asked for the picture.
+        if state == .starting, files == nil { return abandon() }
+        guard state == .recording || state == .paused || state == .starting, let take, let files else { return }
+        take.pause(at: Self.now)  // nothing after this moment is kept
+        endedBy = why
+        state = .finishing
+        stream?.stopCapture { _ in }
+        stream = nil
+        let second = lock.withLock { _second }, began = startedAt, size = { (s: TakeWriter.Summary) in (s.width, s.height) }
+        // Sound already on its way still gets in.
+        work.asyncAfter(deadline: .now() + 0.2) { [self] in
+            timer?.cancel()
+            timer = nil
+            latest = nil
+            let voice = voice
+            self.voice = nil
+            lock.withLock { (_take, _second) = (nil, nil) }
+            take.finish { [self] s in
+                work.async { [self] in
+                    let unheard = voice?.finish(at: s.duration)
+                    let heard = voice.map { FileManager.default.fileExists(atPath: $0.url.path) } ?? false
+                    let deliver = { (face: SecondResult?) in
+                        DispatchQueue.main.async { [self] in
+                            self.face?.onFrame = nil
+                            self.files = nil
+                            let why = endedBy ?? s.problem ?? unheard ?? face?.problem
+                            state = .idle
+                            onFinish?(SnippetResult(files: files, startedAt: began, duration: s.duration, width: size(s).0, height: size(s).1,
+                                                    fps: Self.fps, dropped: s.dropped, face: face?.duration ?? 0 > 0 ? face : nil, hasSound: heard, problem: why))
+                        }
+                    }
+                    guard let second else { return deliver(nil) }
+                    second.finish { f in
+                        deliver(SecondResult(file: second.url, offset: f.offset, duration: f.duration, width: f.width, height: f.height, problem: f.problem))
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension SnippetRecorder: SCStreamDelegate, SCStreamOutput {
+    package func stream(_ stream: SCStream, didStopWithError error: Error) {
+        DispatchQueue.main.async { [self] in
+            guard self.stream === stream else { return }
+            // Stopped in the menu bar's own screen recording menu, which is as good a Stop as ours.
+            let asked = (error as? SCStreamError)?.code == .userStopped
+            stop(because: asked ? nil : "What was being recorded went away, so the recording stopped. Everything up to then is saved.")
+        }
+    }
+
+    package func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
+        if type == .audio {
+            if let voice, let samples = VoiceWriter.mono(sb) { voice.append(samples, pts: CMSampleBufferGetPresentationTimeStamp(sb)) }
+            return
+        }
+        guard type == .screen, let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
+              let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete, let image = CMSampleBufferGetImageBuffer(sb) else { return }
+        latest = image  // on `work` already
+    }
+}
+
+extension SnippetRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
+    package func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard let fmt = CMSampleBufferGetFormatDescription(sb), let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fmt)?.pointee,
+              asbd.mFormatID == kAudioFormatLinearPCM, asbd.mBitsPerChannel == 32, asbd.mChannelsPerFrame > 0, let block = CMSampleBufferGetDataBuffer(sb) else { return }
+        let count = CMBlockBufferGetDataLength(block) / 4
+        guard count > 0 else { return }
+        var samples = [Float](repeating: 0, count: count)
+        CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: count * 4, destination: &samples)
+        let host = CMClockGetHostTimeClock(), clock = lock.withLock { _micClock } ?? host
+        hear(samples, channels: Int(asbd.mChannelsPerFrame), at: CMSyncConvertTime(CMSampleBufferGetPresentationTimeStamp(sb), from: clock, to: host))
+    }
+
+    /// On `work`, or before anything is recorded.
+    func hear(_ samples: [Float], channels: Int, at pts: CMTime) {
+        level = max(level, samples.reduce(0) { max($0, abs($1)) })
+        if Date().timeIntervalSince(levelAt) > 0.1 {
+            let now = level
+            (level, levelAt) = (0, Date())
+            DispatchQueue.main.async { self.onLevel?(now) }
+        }
+        take?.appendAudio(samples, channels: channels, pts: pts)
+    }
+}

@@ -76,6 +76,27 @@ package enum LayoutChoices {
         return out
     }
 
+    /// For a screen recording with your face: there the first card is the screen, and camera 2 is you.
+    package static func ofScreen(_ now: SceneLayout, _ shape: FrameShape) -> [LayoutChoice] {
+        let has: [CardSource] = [.me, .camera2]
+        func one(_ title: String, _ scene: SceneLayout) -> LayoutChoice {
+            var scene = scene
+            if let i = scene.cards?.firstIndex(where: { $0.source == .me }) { scene.cards![i].whole = true }
+            return .init(title: title, on: scene.look == now.look, scene: scene)
+        }
+        // The circle stays where it was put, also after another layout was tried.
+        var corner = now.arranged(.speaker, has: has, main: .me, shape)
+        if let i = corner.cards?.firstIndex(where: { $0.source == .camera2 }) {
+            corner.cards![i].circle = true
+            if now.look == corner.look { corner.cards![i].box = now.card(.camera2)?.box }
+        }
+        return [one("Only the screen", now.inMode(.camera, shape)), one("Me in the corner", corner), one("Side by side", now.arranged(.side, has: has, main: .camera2, shape)),
+                one("Stacked", now.arranged(.stack, has: has, main: .camera2, shape)), one("Only me", now.arranged(.solo, has: has, main: .camera2, shape))]
+    }
+
+    /// What a layout of a screen recording is called.
+    package static func ofScreenName(_ scene: SceneLayout) -> String? { ofScreen(scene, .wide).first(where: \.on)?.title }
+
     /// Where the shared screen can go in this layout, and where it is. Empty where it has no side.
     package static func sides(_ now: SceneLayout, tall: Bool) -> [(title: String, side: ScreenSide, on: Bool)] {
         guard let at = now.screenPlace(tall: tall) else { return [] }

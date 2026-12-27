@@ -493,21 +493,25 @@ final class GlobalKeys {
     private var refs: [EventHotKeyRef?] = []
     private var handler: EventHandlerRef?
     private let action: @MainActor (Int) -> Void
+    private let ids: Range<Int>
 
-    init(_ codes: [Int], action: @escaping @MainActor (Int) -> Void) {
+    /// `first`: the number of the first one. Each set of keys needs numbers of its own, or it would answer for another's.
+    init(_ codes: [Int], first: Int = 0, action: @escaping @MainActor (Int) -> Void) {
         self.action = action
+        ids = first..<first + codes.count
         var kind = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, event, me in
             var id = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                               MemoryLayout<EventHotKeyID>.size, nil, &id)
             let keys = Unmanaged<GlobalKeys>.fromOpaque(me!).takeUnretainedValue()
-            MainActor.assumeIsolated { keys.action(Int(id.id)) }
+            guard keys.ids.contains(Int(id.id)) else { return OSStatus(eventNotHandledErr) }
+            MainActor.assumeIsolated { keys.action(Int(id.id) - keys.ids.lowerBound) }
             return noErr
         }, 1, &kind, Unmanaged.passUnretained(self).toOpaque(), &handler)
         for (i, code) in codes.enumerated() {
             var ref: EventHotKeyRef?
-            RegisterEventHotKey(UInt32(code), UInt32(controlKey | optionKey), EventHotKeyID(signature: 0x46544331, id: UInt32(i)),
+            RegisterEventHotKey(UInt32(code), UInt32(controlKey | optionKey), EventHotKeyID(signature: 0x46544331, id: UInt32(first + i)),
                                 GetApplicationEventTarget(), 0, &ref)
             refs.append(ref)
         }

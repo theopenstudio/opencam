@@ -2,6 +2,18 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.107 (2026-12-26)
+
+- Quick screen recording (ARI-1155). Click OpenCam in the menu bar, right-click it in the Dock, or press Control Option R in any app. Pick an area, a window or a whole screen, and it records right away. A small pill has stop, pause, mic, start over and cancel.
+- Quick screen recording: your face in a circle, your mic and the Mac's sound are each on or off. Drag your face to where you want it in the video, also while it records.
+- Quick screen recording: when you stop, a card has the finished video to drag into a message, copy, edit, show in Finder or throw away.
+- It is saved as a normal take in the project Screen recordings, so everything in the Cutting room works on it. There the pictures are called Screen and Me, and the Layout row has five ways to show them.
+- Cancel and Start over put the recording in the Trash. Nothing asks first, and Cancel has a Put it back button.
+- Changed: OpenCam is in the menu bar now, and closing its window no longer quits it. Settings, General, Show OpenCam in the menu bar turns that off. A take that is recording still ends with its window.
+- macOS's Screen Recording switch is needed once. Without it, macOS's own picker works for one window.
+- It stops and saves by itself when the window closes, the disk is almost full, or the Mac goes to sleep.
+- Tested with made-up pictures and sound. Not tried yet with a real screen, camera, mic and Mac sound.
+
 ## 1.106 (2026-12-25)
 
 - Studio: a new room takes one click (ARI-1127). New room is also beside Active, above your rooms. There is no name to fill in first: it is called Room 1, Room 2 and so on, and is ready to enter, with Copy link and Rename on its card. Guests still wait until you click Let in.

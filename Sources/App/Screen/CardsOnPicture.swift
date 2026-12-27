@@ -11,6 +11,7 @@ struct CardsOnPicture: View {
     let seen: CGRect
     let sizes: [CardSource: CGSize]
     var mirrored: Set<CardSource> = [], fixed: Set<CardSource> = []
+    var ofScreen = false
     let picked: CardSource?
     @Binding var cropping: Bool
     let pick: (CardSource?) -> Void
@@ -34,7 +35,7 @@ struct CardsOnPicture: View {
     private var k: CGFloat { video.width / max(frame.width, 1) }
     private func places() -> [SceneLayout.Place] { scene.places(in: frame, mirrored: mirrored) { sizes[$0] } }
     private func shown(_ r: CGRect) -> CGRect { CGRect(x: video.minX + r.minX * k, y: video.minY + r.minY * k, width: r.width * k, height: r.height * k) }
-    private func name(_ s: CardSource) -> String { EditorModel.cardName(s) }
+    private func name(_ s: CardSource) -> String { EditorModel.cardName(s, ofScreen: ofScreen) }
 
     var body: some View {
         let all = places(), one = all.first { $0.source == picked }

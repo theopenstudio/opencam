@@ -60,7 +60,7 @@ struct ArrivalLine: View {
 
 extension AppModel {
     /// Nothing on screen may change now.
-    var isRecordingNow: Bool { isTaking || warming || over != nil || mustFinish }
+    var isRecordingNow: Bool { isTaking || warming || over != nil || mustFinish || SnippetModel.shared.isOn }
 
     /// Footage says a card was plugged in, or opened the Library itself.
     func openLink(_ url: URL) {

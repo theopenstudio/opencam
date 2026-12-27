@@ -1,6 +1,6 @@
 # What OpenCam can do
 
-The one list of what the app does today. Updated with every change. Last updated 2026-12-23.
+The one list of what the app does today. Updated with every change. Last updated 2026-12-26.
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
@@ -192,6 +192,38 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Rooms in the raw package | Export, Raw package | Built |
 
 The recorder's own window shows up if you record the whole screen it is on. Pick one window or app instead, or use a second screen.
+
+## Quick screen recording
+
+A piece of the screen, from the menu bar or the Dock, with OpenCam's window open or closed. Tested with made-up pictures and sound, and never on screen. **Recording a real screen, camera, mic and the Mac's sound through macOS has not been tried on a real Mac yet.**
+
+| What | How | Status |
+|---|---|---|
+| The same menu in the menu bar and on the Dock icon | Click OpenCam in the menu bar, or right-click it in the Dock | What is in it tested, clicking built |
+| Pick an area, a window or a whole screen, on any display | `1`, `2`, `3`, then `Return` or a click. `Esc` goes back | The sums for dragging, resizing and more displays tested, the picker built |
+| Move an area, and record the one from last time | Arrows, with `Shift` more. Record Same Area Again | Staying on its display tested, keys and menu built |
+| Record from any app, stop and save, and pause | `Control+Option+R`, `Control+Option+P`. A switch in Settings, General | Built |
+| Record the screen at every pixel it has, with the mouse pointer | Automatic | Built |
+| A screen where nothing moves is still recorded at 30 pictures a second | Automatic | Tested with one made-up picture |
+| Pause with no gap, and silence while the mic is off | The small pill, or the menu | Tested with made-up sound, buttons built |
+| Your face in a circle, in the video where it was on the screen | My Face in the menu, or the person in the picker. Drag it, also while recording | Its place, its round shape and the finished video tested with made-up pictures. Live camera and dragging built |
+| Your mic, and what the Mac plays as a voice of its own | Mic and Mac sound, in the menu or the picker | Built |
+| Leave out OpenCam's own small windows: the pill, your face and the line around the area | Automatic | Built |
+| Save it as a normal take in the project Screen recordings, with an MP4 that has a name people can read | Stop | Tested |
+| Drag the video into another app, copy it, edit it, show it in Finder or throw it away | The card in the corner | Built |
+| Cancel to the Trash, and put it back | Cancel, then Put it back | Tested, buttons built |
+| Start over with the same pick. The first try goes to the Trash | Start over | The Trash and the way back tested, recording again built |
+| Throw one away while its video is still being made | The trash can on the card | Tested |
+| Change when your face shows, in the words for a screen: Screen and Me, five layouts and no Angle row | The Layout row in the editor | Names and layouts tested, clicking built |
+| Save it before the app quits | Automatic | Tested |
+| Stop and save when the window closes, the display goes, the disk has under 2 GB left, or the Mac goes to sleep | Automatic | Built |
+| Finish one that was cut short by a crash, at the next start, with its name and the Mac's sound | Automatic | Tested with a made-up recording |
+| Do what After each take says, in Settings | Automatic | Built |
+| Say so when macOS's Screen Recording switch is off, and go on once it is on | A card, Open the list | Built |
+| Record one window without that switch | macOS's own picker, from the same card | Built |
+| Stay open in the menu bar when the window is closed. On at first | Settings, General, Show OpenCam in the menu bar | Built |
+
+It doesn't start while a take is being recorded, on a call in the Studio, or with less than 2 GB free. While it records, Record says to stop it first. After each take, in Settings, is not done for these. OpenCam's main window is in the picture if it is open where you record.
 
 ## Studio
 
@@ -442,6 +474,7 @@ Everything the app does, by area. Click a row to read how.
 
 - **Recording and fixing as you go**: Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.
 - **Screen sharing**: Show a window or app while you talk, over you, under you or side by side. Switch any time, even while recording.
+- **Quick screen recording**: Record an area, a window or a whole screen from the menu bar, and drag the video into a message.
 - **Import a video you filmed separately**: Bring in a video from another camera and line it up with the mic recorded here.
 - **Editing: insert, record over, masking**: Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.
 - **Notes**: Write on the picture for whoever edits the video next. A note is never in the exported picture.
@@ -577,6 +610,23 @@ To change when it shows, open the take and use the Screen row of the timeline.
 - **Layout for a part or the whole take**: The small pictures under the video choose what shows: only you, only the screen, or both. Click one, or press its number. It changes the part of the Screen row at the playhead. In This part, choose Use for the Whole Take to change all of it, or Split Here to change only what comes after the playhead. Reset Places puts everything back where the layout has it.
 - **Layout Changes**: How one layout becomes the next in the finished video. Smooth moves you and your screen to their new places in under half a second, and what comes or goes fades. Cut switches at once. After recording, right-click a bar on the Screen row, or use This part under the video. It's one choice for the whole take. New recordings start on Smooth, and older takes stay on Cut until you change it. While you record, the picture always switches at once.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
+
+#### Quick screen recording
+
+Record a piece of your screen to send to somebody, from any app. OpenCam's own window doesn't have to be open.
+
+- **Record your screen, step by step** (`Control Option R`): 1. Click OpenCam in the menu bar, or right-click it in the Dock. From any app, Control Option R does what you picked last.
+2. Choose Record Area, Record Window or Record Whole Screen.
+3. For an area, drag over it and press Return. For a window or a screen, click it. Recording starts right away.
+4. Click Stop on the small pill, or press Control Option R again.
+5. A card comes up in the corner. When the video is ready, drag its picture into a message, or click Copy and paste it.
+- **Pick what to record** (`1`, `2`, `3`, `Return`, `Esc`, `Arrows`): The screen goes darker while you pick. 1 is an area, 2 a window, 3 a whole screen. Drag inside an area to move it, or drag its edge to change its size. The arrow keys move it a little, and with Shift more. Click a window to start with an area of its size. Return records. Esc takes the area away, and closes this when there is none. Record Same Area Again, in the menu, starts recording the area you used last right away.
+- **While it records your screen** (`Control Option R`, `Control Option P`): The small pill shows how long it is and what is recorded. Drag it anywhere. Control Option R stops and saves, and Control Option P pauses and goes on. The pill also has your mic, Start over and Cancel, and so does the menu. Start over throws this one in the Trash and records the same again. Cancel stops and puts it in the Trash, and a card has Put it back for about 12 seconds.
+- **Your face, your mic and your Mac's sound**: Turn each one on or off while you pick, or in the menu. OpenCam remembers it. Your face is a round picture: drag it to where you want it in the video, also while you record. You see yourself as in a mirror, and the video has you the right way around. Mac sound records what your Mac plays, as a voice of its own named Computer sound.
+- **The card after a screen recording**: It has the finished video. Drag the picture into a message, a mail or a folder, or click Copy. Edit opens it in the Cutting room, Finder shows its file, and the trash can throws it away, with a way back. The card goes by itself after 12 seconds, but not while your mouse is on it. The recording stays saved.
+- **Edit a screen recording**: It is a take like any other, in the project Screen recordings. Cut it, add captions, or mask something. With your face in it, the Layout row has five ways: Only the screen, Me in the corner, Side by side, Stacked and Only me.
+- **Let OpenCam record your screen**: macOS wants one switch turned on, once. The first time, a card says so. Click Open the list, switch on OpenCam, and say yes if macOS asks to reopen it. Without the switch, the link on that card opens macOS's own picker, for one window.
+- **OpenCam in the menu bar**: While OpenCam is in the menu bar, closing its window doesn't quit it, so you can record your screen at any time. To quit, choose Quit OpenCam in that menu. A take that is recording still ends when you close the window. Settings, General has a switch for the menu bar and one for the keys.
 
 #### Studio
 
@@ -983,6 +1033,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 - **Undo steps**: How many changes you can take back in each take. They're kept after you quit.
 - **Restart now**: Shows up when a newer OpenCam is ready on your Mac. Click it to switch. Or just quit, and you have it next time.
 - **Scripts**: The folder new scripts go in, and whether recording pauses while you edit one.
+- **Menu bar and the screen recording keys**: In General. Show OpenCam in the menu bar keeps it there for quick screen recordings, also when its window is closed. Turned off, closing the window quits OpenCam. The other switch is for Control Option R and Control Option P. Turn it off if another app needs them. Both are on at first.
 
 #### Add-ons
 
@@ -998,6 +1049,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.107**: Quick screen recording. Click OpenCam in the menu bar, or press Control Option R in any app, and record an area, a window or a whole screen, with your face, your mic and your Mac's sound if you want them. When you stop, drag the video into a message. OpenCam now stays in the menu bar when you close its window. Settings, General turns that off.
 - **Version 1.106**: A new room takes one click. Click New room, at the bottom of the lobby or above your rooms, and it is ready: enter it, or copy its link. It is called Room 1, Room 2 and so on until you click Rename.
 - **Version 1.105**: Each room has one link for everybody. Click Copy link and send it: there is no name or email to type. Whoever opens it waits until you click Let in. New Link, behind the three dots, stops the old one. Links you sent before still work.
 - **Version 1.104**: Your watermark and your own background, in the Studio. Keep several logos in a strip in the Show tab and click one to show it, in a corner or the middle of the top or bottom. Put a picture behind the two of you and your screen: it shows in the margins and never over anyone. Change it while you record, or later for any part. Both are on again the next time.
@@ -1112,4 +1164,5 @@ Good to know:
 - A blur stays at its place in the frame. If you change the frame or the layout, or move your face or the screen, check it still covers things.
 - With a frame expansion, you can move the screen but not your face.
 - A blur over a part added from another recording covers that whole part, if it covers the spot where the part was added.
+- A quick screen recording has no share links, no automatic zooms and no cursor effects.
 - Not built: titles and effects, joining old takes, more than two cameras, streaming, cloud upload.
