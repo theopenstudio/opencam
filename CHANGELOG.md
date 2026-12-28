@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.119.1 (2026-12-28)
+
+- On a Mac with few cores, reading several sounds at once could stop for good: a take that never finished opening, or a timeline with no waveform, until OpenCam was quit. Sound is now read on threads of its own, four at a time (ARI-1277).
+
 ## 1.119 (2026-12-28)
 
 - Present several monitors at once (ARI-1244): tick one or more, or All monitors, then Present. Your ticks are remembered. Each monitor is saved whole in its own file.

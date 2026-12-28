@@ -1,3 +1,4 @@
+import Document
 import Accelerate
 import AVFoundation
 
@@ -9,30 +10,32 @@ package enum LineUp {
     package static func loudness(of url: URL) async throws -> [Float] {
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return [] }
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false,
-            AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 1, AVSampleRateKey: 8000,
-        ])
-        reader.add(output)
-        guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
-        var out: [Float] = [], sum: Float = 0, count = 0, last: Float = 0
-        while let sample = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
-            guard let data = CMSampleBufferGetDataBuffer(sample) else { continue }
-            let at = Int((CMSampleBufferGetPresentationTimeStamp(sample).seconds * rate).rounded())
-            if at > out.count + 10 { out += [Float](repeating: 0, count: at - out.count) }  // starts late
-            var values = [Float](repeating: 0, count: CMBlockBufferGetDataLength(data) / 4)
-            values.withUnsafeMutableBytes { _ = CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!) }
-            for v in values {
-                sum += (v - last * 0.9) * (v - last * 0.9)  // without the rumble
-                last = v
-                count += 1
-                if count == 8 { out.append((sum / 8).squareRoot()); sum = 0; count = 0 }
+        return try await BlockingRead.run { check in
+            let reader = try AVAssetReader(asset: asset)
+            let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 1, AVSampleRateKey: 8000,
+            ])
+            reader.add(output)
+            guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
+            var out: [Float] = [], sum: Float = 0, count = 0, last: Float = 0
+            while let sample = output.copyNextSampleBuffer() {
+                try check()
+                guard let data = CMSampleBufferGetDataBuffer(sample) else { continue }
+                let at = Int((CMSampleBufferGetPresentationTimeStamp(sample).seconds * rate).rounded())
+                if at > out.count + 10 { out += [Float](repeating: 0, count: at - out.count) }  // starts late
+                var values = [Float](repeating: 0, count: CMBlockBufferGetDataLength(data) / 4)
+                values.withUnsafeMutableBytes { _ = CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!) }
+                for v in values {
+                    sum += (v - last * 0.9) * (v - last * 0.9)  // without the rumble
+                    last = v
+                    count += 1
+                    if count == 8 { out.append((sum / 8).squareRoot()); sum = 0; count = 0 }
+                }
             }
+            if reader.status == .failed { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
+            return out
         }
-        if reader.status == .failed { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
-        return out
     }
 
     /// Seconds to add to a time in `a` to get the same moment in `b`. nil: they don't sound like the same thing.

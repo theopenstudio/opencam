@@ -23,7 +23,8 @@ extension EditorModel {
         for (file, choice) in wanted.sorted(by: { $0.key < $1.key }) {
             guard let url = EditMedia.find(file, near: movie) else { continue }
             let wav = EditMedia.wav(of: url)
-            let voice = try wav.flatMap { try cleaned($0, voice: choice, main: $0, stop: stop) }
+            var voice: URL?
+            if let wav { voice = try await cleaned(wav, voice: choice, main: wav, stop: stop) }
             if let media = try? await EditMedia.open(movie: url, wav: wav, voice: voice) { out[file] = media }
         }
         return out
@@ -117,7 +118,7 @@ extension EditorModel {
     /// Who talks when, worked out again and saved with the take.
     func hearTurns() {
         let edit = Edit(timeline: timeline, more: parts), movie = take.movie
-        Task { keep(turns: await Task.detached(priority: .utility) { Turns.hear(edit, movie) }.value) }
+        Task { keep(turns: await Task.detached(priority: .utility) { try? await BlockingRead.run { _ in Turns.hear(edit, movie) } }.value) }
     }
 
     // MARK: Changing one
