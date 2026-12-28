@@ -1,7 +1,7 @@
 import Call
 import Foundation
 
-/// The call's chat. Guests write to OpenCam, and it passes on what is for everyone. It is in no recording. The room keeps it (`RoomsModel`).
+/// The call's chat. Guests write to OpenCam, and it passes on what is for everyone. It is in no picture or sound. The room keeps it (`RoomsModel`), and a take keeps what was written while it ran (`ChatRecorder`).
 @MainActor
 final class ChatModel: ObservableObject {
     @Published private(set) var lines: [ChatLine] = []
@@ -10,6 +10,8 @@ final class ChatModel: ObservableObject {
     var isShown = false { didSet { if isShown { unread = 0 } } }
     /// A line was written, by you or a guest. The room keeps it.
     var onLine: (ChatLine) -> Void = { _ in }
+    /// The same line, for the take that is running.
+    var onTakeLine: (ChatLine) -> Void = { _ in }
     /// To the call's page.
     var send: (FromApp) -> Void = { _ in }
 
@@ -44,6 +46,7 @@ final class ChatModel: ObservableObject {
     private func add(_ line: ChatLine) {
         lines.append(line)
         onLine(line)
+        onTakeLine(line)
         if lines.count > Self.most { lines.removeFirst(lines.count - Self.most) }
     }
 }

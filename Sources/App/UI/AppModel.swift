@@ -141,6 +141,7 @@ final class AppModel: ObservableObject {
     @Published var studioTake: URL?
     let scene = SceneModel()
     let pointer = PointerRecorder()
+    let chatLog = ChatRecorder()
     /// The take goes on with a whole monitor in it, and OpenCam out of the way.
     private(set) lazy var present = PresentModel(self)
     /// A call with guests who came by link, in the Studio.
@@ -1082,6 +1083,7 @@ final class AppModel: ObservableObject {
             scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }, voice: voice) { [engine] in engine.fileTime }
             scene.beginMonitors(files.movie) { [engine] in engine.fileTime }
             beginPointer(files.movie)
+            beginChat(files.movie)
             let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
             let session = TakeSession(
                 info: .init(
@@ -1306,6 +1308,7 @@ final class AppModel: ObservableObject {
 
         saveScene(result.files.movie)
         pointer.finish(at: result.durationSeconds)
+        chatLog.finish(at: result.durationSeconds)
         var json: URL?
         do { json = try done.writer.save(take) } catch {
             problem = "Could not write the take file: \(error.localizedDescription)"
@@ -1434,7 +1437,7 @@ final class AppModel: ObservableObject {
         let words = afterTake.words(
             movie: movie, wav: sound, take: json, project: TakeLibrary.project(of: movie),
             folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool(),
-            extras: ([TakeStore.url(for: movie) ?? SceneFile.url(for: movie)] + SceneFile.allScreenURLs(for: movie) + Guest.voiceURLs(for: movie) + PointerTrack.files(for: movie)).filter { fm.fileExists(atPath: $0.path) })
+            extras: ([TakeStore.url(for: movie) ?? SceneFile.url(for: movie)] + SceneFile.allScreenURLs(for: movie) + Guest.voiceURLs(for: movie) + PointerTrack.files(for: movie) + ChatTrack.files(for: movie)).filter { fm.fileExists(atPath: $0.path) })
         if let words {
             takeAfter[id] = afterTake
             handoff.enqueue(.init(id: id, movie: movie, wav: sound, take: json, words: words))
