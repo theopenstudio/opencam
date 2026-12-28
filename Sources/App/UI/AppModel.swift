@@ -1079,6 +1079,7 @@ final class AppModel: ObservableObject {
             scene.begin()
             let voice = inPodcast ? (engine as? CaptureEngine)?.voiceWriter(to: Guest.voiceURL(for: files.movie)) : nil
             scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }, voice: voice) { [engine] in engine.fileTime }
+            scene.beginMonitors(files.movie) { [engine] in engine.fileTime }
             let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
             let session = TakeSession(
                 info: .init(
@@ -3504,9 +3505,10 @@ extension AppModel: CaptureEngineDelegate {
 
     nonisolated func engine(didFinishTake result: TakeResult) {
         MainActor.assumeIsolated {
-            scene.screen.finish(at: result.durationSeconds) { [self] why, unheard in
+            scene.finish(at: result.durationSeconds) { [self] why, unheard, monitor in
                 MainActor.assumeIsolated {
                     finished(result)
+                    if let monitor { problem = monitor }
                     if let unheard { problem = unheard + " Your own voice and video are fine." }
                     if let why { problem = "The screen was not saved: \(why) The camera video is fine." }
                 }

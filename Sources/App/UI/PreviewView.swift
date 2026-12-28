@@ -108,6 +108,8 @@ final class PreviewNSView: NSView {
     private var screen: AVSampleBufferDisplayLayer { model.scene.screen.display }
     /// Shows only the part of the screen with something in it.
     private let clip = CALayer()
+    /// One for each monitor recorded beside `screen`.
+    private var more: [Int: (box: CALayer, capture: ScreenCapture)] = [:]
     /// Camera 2, the part of it that is in its place.
     private let secondBox = CALayer()
     private lazy var second: AVSampleBufferDisplayLayer = (model.engine as? CaptureEngine)?.secondDisplay ?? AVSampleBufferDisplayLayer()
@@ -147,7 +149,7 @@ final class PreviewNSView: NSView {
                 switch source {
                 case .me: camera
                 case .camera2: secondSize
-                case .screen: screenSize
+                case .screen: model.scene.size(of: source)
                 case let .guest(id): model.call.size(of: id)
                 }
             }
@@ -169,7 +171,22 @@ final class PreviewNSView: NSView {
         // All of the camera, even if its size is not known yet.
         preview.videoGravity = model.scene.frame == .native && scene.isJustMe ? .resizeAspect : .resizeAspectFill
         played.videoGravity = preview.videoGravity
-        for (source, box) in [(CardSource.me, cameraClip), (.camera2, secondBox), (.screen(0), clip)] {
+        let monitors = model.scene.monitors
+        for (n, old) in more where monitors[n] !== old.capture {
+            old.box.removeFromSuperlayer()
+            more[n] = nil
+        }
+        for (n, capture) in monitors where more[n] == nil {
+            let box = CALayer()
+            box.masksToBounds = true
+            capture.display.videoGravity = .resize
+            box.addSublayer(capture.display)
+            frameLayer.addSublayer(box)
+            more[n] = (box, capture)
+        }
+        let others = more.map { (CardSource.screen($0.key), $0.value.box, Optional($0.value.capture.display)) }
+        let all: [(CardSource, CALayer, AVSampleBufferDisplayLayer?)] = [(.me, cameraClip, nil), (.camera2, secondBox, nil), (.screen(0), clip, screen)] + others
+        for (source, box, display) in all {
             guard let i = places.firstIndex(where: { $0.source == source }) else { box.isHidden = true; continue }
             let p = places[i]
             box.isHidden = false
@@ -178,11 +195,11 @@ final class PreviewNSView: NSView {
             box.zPosition = CGFloat(i)
             // Where the whole picture is, in the box.
             let inside = p.picture.offsetBy(dx: -p.box.minX, dy: -p.box.minY)
-            if source.isScreen, let whole = screenSize {
-                let part = scene.visible(whole), k = p.picture.width / part.width
-                screen.frame = flipped(CGRect(x: inside.minX - part.minX * k, y: inside.minY - part.minY * k, width: whole.width * k, height: whole.height * k), in: p.box.height)
+            if let display, let whole = model.scene.size(of: source) {
+                let part = scene.visible(whole, of: source), k = p.picture.width / part.width
+                display.frame = flipped(CGRect(x: inside.minX - part.minX * k, y: inside.minY - part.minY * k, width: whole.width * k, height: whole.height * k), in: p.box.height)
             } else {
-                for layer in source == .me ? [preview, played] as [CALayer] : [second] {
+                for layer in source == .me ? [preview, played] as [CALayer] : source == .camera2 ? [second] : [] {
                     layer.transform = CATransform3DIdentity
                     layer.frame = flipped(inside, in: p.box.height)
                     if mirrored { layer.transform = CATransform3DMakeScale(-1, 1, 1) }
@@ -379,7 +396,7 @@ final class PreviewNSView: NSView {
             menu.addItem(item)
         }
         add("Change Screen...") { scene.chooseScreen() }
-        add("Remove Screen") { scene.screen.stop() }
+        add("Remove Screen") { scene.removeScreens() }
         if scene.podcast { add("Record Its Sound", on: scene.wantsSound) { scene.toggleSound() } }
         menu.addItem(.separator())
         for choice in scene.choices { add(choice.menuTitle, on: choice.on) { scene.use(choice.scene) } }
@@ -412,7 +429,7 @@ final class PreviewNSView: NSView {
         }
         if card.isScreen {
             add("Change Screen...") { scene.chooseScreen() }
-            add("Remove Screen") { scene.screen.stop() }
+            add("Remove Screen") { scene.removeScreens() }
             add("Record Its Sound", on: scene.wantsSound) { scene.toggleSound() }
             menu.addItem(.separator())
         }
@@ -565,7 +582,7 @@ struct PreviewArea: View {
                 message(model.isTaking ? "Your camera is recording to its card" : "Your camera records to its own card")
                 if model.noReference { Text("The Mac's camera isn't sending a picture. Is the lid closed? You can record without it.").font(.system(size: 15)).foregroundStyle(.white.opacity(0.5)).multilineTextAlignment(.center) }
             }
-        } else if model.cameraOn, model.noPicture, model.scene.screenSize == nil {
+        } else if model.cameraOn, model.noPicture, !model.scene.hasScreen {
             if model.state == .idle { previewChoices("Camera unavailable", retrying: !model.cameras.isEmpty) }
             else { message("Camera unavailable") }
         } else if !model.prepared {
