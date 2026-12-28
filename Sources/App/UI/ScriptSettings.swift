@@ -36,11 +36,15 @@ struct ScriptSettings: View {
             }
             Text(Self.why(library))
                 .font(.callout).foregroundStyle(library.missing ? Kit.amber : .quiet).fixedSize(horizontal: false, vertical: true)
-            Text("Generate Script reads your playbook, types, styles and audiences from here each time. Nothing is copied.")
+            Text("Generate Script and Rough take read your playbook, types, styles and audiences from here each time. Nothing is copied.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             LabeledContent("How to") {
-                Button("Generate Script") { AppModel.shared.openHowTo("Generate Script") }
-                    .buttonStyle(.kitLink).help("Opens the How to card in the main window.")
+                HStack {
+                    Button("Rough take") { AppModel.shared.openHowTo("Rough take") }
+                        .buttonStyle(.kitLink).help("Opens the How to card in the main window.")
+                    Button("Generate Script") { AppModel.shared.openHowTo("Generate Script") }
+                        .buttonStyle(.kitLink).help("Opens the How to card in the main window.")
+                }
             }
             KitLine().padding(.vertical, 8)
             ScriptChatReads(library: library).id(path)

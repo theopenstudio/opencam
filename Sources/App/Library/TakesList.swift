@@ -155,6 +155,13 @@ struct TakesList: View {
                 .onTapGesture { click(take) }
             Text(facts(take)).font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(1).help(take.movie.path)
             if take.stage != .editing { Text(take.stage.rawValue).font(.kit(.small)).foregroundStyle(take.stage == .done ? Kit.green : Kit.quiet) }
+            if take.progress.roughAt != nil {
+                RoughMark(rough: model.rough, take: take.name)
+            }
+            if let rough = take.progress.roughTake {
+                Text("From a rough take").font(.system(size: 11)).foregroundStyle(.quiet)
+                    .howTo("Takes to record", "Planned from \u{201C}\(library.takes.first { $0.name == rough }?.title ?? rough)\u{201D}.")
+            }
             if let problem = model.takeProblems[take.name] {
                 Text(problem).font(.system(size: 11)).foregroundStyle(Kit.amber)
             }
@@ -266,6 +273,7 @@ struct TakesList: View {
             if !take.waiting.isEmpty { Button("Stop Waiting for a Camera File") { model.stopWaiting(take) }.help("Keeps the picture it has.") }
             Divider()
         }
+        if let take = takes.first, !many { Button("Rough Take") { model.roughTake(take) }.disabled(model.rough.run(on: take.name) != nil).help(HelpCatalog.tip("Rough take")) }
         TakeProgressMenu(takes: takes) { model.setPosted($0, for: takes) }
         Divider()
         Button("Reveal in Finder") { model.reveal(takes) }

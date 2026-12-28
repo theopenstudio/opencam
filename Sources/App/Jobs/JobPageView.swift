@@ -60,8 +60,13 @@ struct JobPageView: View {
             if fit > 0.8 { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([page.found.folder]) }.buttonStyle(.pill) }
             if job.state == .toReview { Button("Looks good") { jobs.approve(job.id) }.buttonStyle(.pill).help(onTake ? "Keeps the overlays on your take, and moves this from To review to Done." : "Moves it from To review to Done.") }
             if job.canContinue { Button("Continue") { jobs.carryOn(job.id) }.buttonStyle(.mainPill).help("Goes on where it was.") }
+            if job.hasTakesToRecord { Button("See takes to record") { model.openCards(job.id) }.buttonStyle(.mainPill).howTo("Takes to record", "Shows their cards, in Ideas.") }
             // When it laid things on the take, the button is beside the picture of it.
-            if !(job.results.isEmpty && page.laid > 0), let take = model.take(of: job) { Button(fit > 0.8 ? "Open in Cutting room" : "Open take") { model.openEditor(take) }.buttonStyle(.mainPill) }
+            if !(job.results.isEmpty && page.laid > 0), let take = model.take(of: job) {
+                let open = Button(fit > 0.8 ? "Open in Cutting room" : "Open take") { model.openEditor(take) }
+                // The takes to record are what it made.
+                if job.hasTakesToRecord { open.buttonStyle(.pill) } else { open.buttonStyle(.mainPill) }
+            }
             if job.canStop { StopButton(job: job) { jobs.stop(job.id) } }
             Menu { JobMenu(model: model, jobs: jobs, found: page.found) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.button).buttonStyle(.round).menuIndicator(.hidden).fixedSize().accessibilityLabel("More for this job")

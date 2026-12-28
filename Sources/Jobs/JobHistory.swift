@@ -41,7 +41,7 @@ package final class JobHistory {
             job.state = state
             job.started = job.created
             job.ended = run.ended.map(Date.init(timeIntervalSince1970:))
-            job.doing = run.result ?? run.process
+            job.doing = run.result ?? run.steps?.last?.name ?? run.process
             job.money.claude = run.dollars ?? 0
             if let end = job.ended { job.worked = max(0, end.timeIntervalSince(job.created)) }
             if state == .working, (Job.Owner.start(of: run.pid) ?? .infinity) > run.started + 1 {
@@ -61,7 +61,11 @@ package extension Job {
     var activitySteps: [JobStep] {
         guard let a = activity else { return [] }
         let label = [a.tool, a.model].compactMap { $0 }.joined(separator: " · ")
-        var steps = [JobStep(.tool, label, step: "start", open: state == .working, at: created)]
+        var steps = [JobStep(.tool, label, step: "start", open: state == .working && a.steps == nil, at: created)]
+        for (i, s) in (a.steps ?? []).enumerated() {
+            let next = i + 1 < a.steps!.count ? a.steps![i + 1].at : a.ended
+            steps.append(.init(.said, s.name, step: "step-\(i)", seconds: next.map { max(0, $0 - s.at) }, open: next == nil && state == .working, at: Date(timeIntervalSince1970: s.at)))
+        }
         for (i, tool) in (a.tools ?? []).enumerated() {
             steps.append(.init(.command, tool.replacingOccurrences(of: ClaudeStream.server, with: ""), step: "call-\(i)", tool: tool, at: created))
         }

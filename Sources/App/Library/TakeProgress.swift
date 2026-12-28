@@ -1,9 +1,13 @@
 import Document
 import SwiftUI
 
-/// Posting is a decision about the whole take, separate from editing and exporting it.
+/// What the person decided about the whole take, separate from editing and exporting it.
 struct TakeProgress: Codable, Equatable {
     var postedAt: Date?
+    /// The person said that this is a rough take: an idea talked through, to find takes in.
+    var roughAt: Date?
+    /// The rough take this one was planned from, by its name.
+    var roughTake: String?
 
     static func url(for movie: URL) -> URL {
         let folder = Package.of(movie)?.appendingPathComponent("takes") ?? movie.deletingLastPathComponent()
@@ -13,6 +17,13 @@ struct TakeProgress: Codable, Equatable {
     static func load(for movie: URL) throws -> TakeProgress {
         guard let data = try SafeFile.read(url(for: movie), works: { (try? JSONDecoder().decode(Self.self, from: $0)) != nil }) else { return .init() }
         return try JSONDecoder().decode(Self.self, from: data)
+    }
+
+    static func change(for movie: URL, _ body: (inout TakeProgress) -> Void) throws {
+        var now = try load(for: movie)
+        let was = now
+        body(&now)
+        if now != was { try now.save(for: movie) }
     }
 
     func save(for movie: URL) throws {

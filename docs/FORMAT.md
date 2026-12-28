@@ -150,6 +150,10 @@ Older versions open it as a take with two cameras.
 
 `<take>.progress.json` in `takes/` (or beside a legacy recording) has an optional `postedAt` date, encoded as seconds since the Apple reference date (2001-01-01 UTC). If absent, a take is Edited when it has a finished video export and Editing otherwise. A posted take and its finished exports are Done until reopened. Reopening saves the file with no `postedAt`. The progress file moves and goes to Trash with the take. A take without this file loads as usual. New in 1.99.15.
 
+`roughAt` is when the person said that this is a rough take, a date like `postedAt`. New in 1.111.
+
+`roughTake` is the name of the rough take this one was planned from, when it was recorded from a card in To record. New in 1.111.
+
 ## Layers
 
 `timeline.layers` is a list. Zooms are drawn first, then B-roll, pictures, graphics and captions by their `z` (or their kind), and a transition last. Every layer has `id`, `kind`, `start` and `end` (seconds in the recording, like notes) and `by`: `you`, or the id of the job that added it. `name` is optional.
@@ -223,7 +227,7 @@ The message asks Claude to save its result as a new folder `<take>_overlays_v1`,
 
 ## Feature jobs
 
-OpenCam and Footage share `~/Library/Application Support/Free the Cam/AI Jobs/AI_<uuid>/run.json`. Each run replaces its own JSON atomically. Fields include `process`, `title`, optional `take` path, `tool`, `location`, optional `model`, `pid`, `started` and optional `ended` (Unix seconds), `state` (working, done, stopped or failed), optional `result`, `tools` (calls on Home) and `dollars` (Claude plan equivalent). Home questions, answers, raw speech and images stay out. An unfinished run whose process ended shows as stopped. Feature jobs never enter the Claude queue.
+OpenCam and Footage share `~/Library/Application Support/Free the Cam/AI Jobs/AI_<uuid>/run.json`. Each run replaces its own JSON atomically. Fields include `process`, `title`, optional `take` path, `tool`, `location`, optional `model`, `pid`, `started` and optional `ended` (Unix seconds), `state` (working, done, stopped or failed), optional `result`, `tools` (calls on Home) and `dollars` (Claude plan equivalent). A Rough take run also has, since 1.111, `steps` (each a `name` and when it started, `at`), `stops` (it can be stopped from Jobs) and `toRecord` (how many takes to record it made). The ideas it made have its folder's name in `ftc_rough_set`. Home questions, answers, raw speech and images stay out. An unfinished run whose process ended shows as stopped. Feature jobs never enter the Claude queue.
 
 ## A job
 
@@ -333,13 +337,13 @@ What it learned is `clean-up/learning.jsonl` in the Training folder (see Trainin
 
 ## Scripts that were written for you, in the content library
 
-Not in a take. The content library is the folder in the app's setting `contentLibraryFolder`. When that is empty, it is the studio folder (`studioFolder`), if there is a `_Playbook` folder in it. Since 1.111. The chat about a script reads `_Playbook/script-partner/AGENTS.md`, `reads.md` beside it, and the files that lists; it writes nothing there. A generated script is an ordinary Markdown file in the scripts folder. It has no title inside: the title is the file name. A script with one part has no heading, just the spoken lines; one with several parts has a `##` heading for each part, with the spoken lines under it. Ratings are in `scripts/ratings.md` in the Training folder (see Training data below), never in the content library. An audience is `_Playbook/script-audiences/<name>.md`, read the way styles are; the app never writes there. A style saved with Save This Style is `_Playbook/script-styles/<name>.md`, and a new style never replaces one with the same name. Add to Style moves the style file you chose to the macOS Trash, then writes the new one in its place, with its front matter kept on top. When the content library folder is set and can't be found, no style is written, and no folder is made at the old path; a rating is still saved. The app reads the rest of the library and never writes in it. New in 1.40.
+Not in a take. The content library is the folder in the app's setting `contentLibraryFolder`. When that is empty, it is the studio folder (`studioFolder`), if there is a `_Playbook` folder in it. Since 1.113. The chat about a script reads `_Playbook/script-partner/AGENTS.md`, `reads.md` beside it, and the files that lists; it writes nothing there. A generated script is an ordinary Markdown file in the scripts folder. It has no title inside: the title is the file name. A script with one part has no heading, just the spoken lines; one with several parts has a `##` heading for each part, with the spoken lines under it. Ratings are in `scripts/ratings.md` in the Training folder (see Training data below), never in the content library. An audience is `_Playbook/script-audiences/<name>.md`, read the way styles are; the app never writes there. A style saved with Save This Style is `_Playbook/script-styles/<name>.md`, and a new style never replaces one with the same name. Add to Style moves the style file you chose to the macOS Trash, then writes the new one in its place, with its front matter kept on top. When the content library folder is set and can't be found, no style is written, and no folder is made at the old path; a rating is still saved. The app reads the rest of the library and never writes in it. New in 1.40.
 
 What was each generated script made from is one key, `generatedScripts`, in the app's settings: for each generated script, by its path, its type, style, audience (absent when none), length, what it was about (the first 20,000 characters), the reel's words when a style was copied (the first 20,000 characters) its links, and the id of its record in `scripts/runs/` (the generation log) when one was written. It is app state, not feedback: it only links a script file to its record. The newest 100 are kept. It is what Good and Bad, Generate Again and Save This Style read. New in 1.40.
 
 ## Chats about a script
 
-Not in a take, and never in the content library. `~/Library/Application Support/Free the Cam/Script chats/<name>-<hash>/` is one script's chat. The hash is the first 16 characters of the SHA-256 of the script file's full path, or of `title:` and the title while the script has no file. A script renamed in OpenCam takes its folder along; one renamed or moved in Finder starts a new one. Under tests it is a temporary folder. New in 1.111.
+Not in a take, and never in the content library. `~/Library/Application Support/Free the Cam/Script chats/<name>-<hash>/` is one script's chat. The hash is the first 16 characters of the SHA-256 of the script file's full path, or of `title:` and the title while the script has no file. A script renamed in OpenCam takes its folder along; one renamed or moved in Finder starts a new one. Under tests it is a temporary folder. New in 1.113.
 
 - `chat.json`: `schema` (`opencam.scriptchat/1`), `script` (the path the folder is for) and `lines`. A line has `id`, `at` (ISO 8601), `who` (`person` or `ai`), `text`, `missed` (suggestions left out because their lines were not in the script) and `suggestions`. A suggestion has `id`, `old` and `new` (lists of lines), `state` (`open`, `used` or `left`) and, when used, `swap`: `found` and `put` (the exact text taken out and put in), `version` (the file from before) and `after` (SHA-256 of the script right after).
 - `before <date>.md`: the whole script as it was before one Use this or Undo. The app never removes them.
@@ -399,7 +403,22 @@ An idea is one Markdown file with fields at its top, in a folder the person pick
 | `ftc_added` | When it was added, to the second |
 | `ftc_added_by` | The program that added it, such as Claude. Missing: the person |
 | `ftc_links` | Web addresses |
+| `ftc_pictures` | Pictures on this Mac to show on screen in this take, by where they are. They are never copied or moved. New in 1.111 |
 | `ftc_clips`, `ftc_takes`, `ftc_jobs`, `ftc_videos` | Ids of what belongs to it: clips in the library, takes, jobs, finished videos. A take's is its name, `REC_...`, without its project, so it stays when the take goes to another one |
+
+A take to record is an idea with these fields too. New in 1.111, all of them optional, and only `ftc_rough_take` makes it one:
+
+| Field | What it is |
+|---|---|
+| `ftc_rough_take` | The rough take it was found in, by its name, like `ftc_takes` |
+| `ftc_rough_set` | The run that made it. Every card of one run has the same, and a second run of the same rough take has another |
+| `ftc_length` | `long` or `short`. Anything else counts as short |
+| `ftc_seconds` | About how long it is when it is spoken |
+| `ftc_lens` | How the rough take was read, such as `Business` |
+| `ftc_hook` | The first thing to say |
+| `ftc_moments` | Where it was said, a list of `start-end` in seconds of the rough take, such as `12.0-40.5`, in the order of the script. The clock is the whole take with what was recorded after it. A line that isn't a stretch of time is left alone |
+
+`ftc_script_versions` is the scripts an idea had before, oldest first: the time another one took its place, a space, and the whole script. New in 1.111. The app adds one when a script changes, and never takes one out. The same text is kept once. While the person writes, a save follows every pause, so the script that was there is kept at the first save, and then again after ten minutes or when more than about 40 letters of it are gone. A field with this name in another shape stops the change.
 
 The lists are YAML lists, one thing on a line. `ftc_storyboard` and a heading `## Storyboard` are kept free for later.
 
@@ -408,6 +427,8 @@ The lists are YAML lists, one thing on a line. `ftc_storyboard` and a heading `#
 **Files that were there before** open as they are. They have no id, so until something is first saved they are asked for by their place, like `file:idea/<name>`. The first save adds `ftc_schema` and `ftc_id`. A save changes only the lines of what was changed: other fields, comments, empty lines, spaces and the kind of line ending all stay, byte for byte. A file with fields in another form (`+++`) is read and never changed. A `title`, `source` or `ftc_` list written in a shape the app can't read, such as `source` as a list or with fields of its own, is never written over: that change is refused and the file stays as it was. If two files have the same `ftc_id`, as when one was copied, neither is changed by that id.
 
 **Deleting.** Only the person can, in the app. The file, or the whole folder, goes to the macOS Trash. A new title never renames the file or folder, because clips name their idea by it.
+
+**Several at once.** The ideas of one run are all written under hidden names first (`.new-...`), then get their real names one after the other. If one can't, those that were made are taken away again.
 
 **Saving.** The new file is written beside the old one, forced onto the disk, and takes its place in one step, with the old one's rights, tags and date made. Programs take turns with a lock (`flock`) on the stage folders themselves, so no lock file is left. Just before the new file takes its place the old one is read again: if an editor saved meanwhile, the change is made again on what is there now. Words only take the place of words for someone who has read them: `version`, from the title, the thought, the script and `source`, has to be the one that was read.
 

@@ -35,21 +35,21 @@ final class ScriptMaker: ObservableObject {
         var trash: (URL) throws -> Void
 
         /// `folder` is the app's script folder, from `ScriptLibrary`.
-        static func live(folder: @escaping @MainActor () -> URL) -> Source {
+        static func live(folder: @escaping @MainActor () -> URL, defaults: UserDefaults = .standard) -> Source {
             Source(
-                run: { try routed(.standard, connected: AIConnections.shared.connected, key: ClaudeKey.read).run },
+                run: { try routed(defaults, connected: AIConnections.shared.connected, key: ClaudeKey.read).run },
                 ready: { await AIConnections.shared.ready() },
                 fetch: Self.page,
                 reelLink: ReelWords.words(ofLink:),
                 reelVideo: ReelWords.words(ofVideo:),
                 canPullLinks: { ReelWords.program != nil },
-                library: { .now() },
+                library: { .now(defaults) },
                 folder: folder,
-                defaults: .standard,
+                defaults: defaults,
                 today: Date.init,
                 log: .standard,
                 ratings: .standard,
-                reader: { (try? routed(.standard, connected: AIConnections.shared.connected, key: ClaudeKey.read)).map { name($0.engine) } ?? "plan" },
+                reader: { (try? routed(defaults, connected: AIConnections.shared.connected, key: ClaudeKey.read)).map { name($0.engine) } ?? "plan" },
                 trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
         }
 
