@@ -131,6 +131,7 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
             if let last = model.lastArea {
                 add(menu, "Record Same Area Again (\(Int(last.rect.width)) x \(Int(last.rect.height)))", "arrow.uturn.left", on: free) { [model] in model.recordSameArea() }
             }
+            model.app.present.fillStart(menu, with: self)
             if model.thrown != nil { add(menu, "Put Back the One You Threw Away", "arrow.uturn.backward", on: free) { [model] in model.putBack() } }
             menu.addItem(.separator())
             devices(menu, "Mic", "mic", missing: model.noMic ? "No mic connected" : nil, on: model.usesMic, all: model.mics, chosen: model.chosenMic ?? model.app.micID) { [model] id in
