@@ -40,6 +40,8 @@ final class PresentModel: ObservableObject {
     @Published private(set) var monitors: [Monitor] = []
     /// Which screen of the take each is: 0 is `screen`, the others are recorded beside it.
     private var numbers: [CGDirectDisplayID: Int] = [:]
+    /// The monitors in the take, by their number.
+    var recorded: [(number: Int, frame: CGRect)] { monitors.map { (number($0), $0.frame) } }
     /// The one the mouse is on. Your face floats there.
     private var mainID: CGDirectDisplayID?
     /// The ones ticked in the list.
