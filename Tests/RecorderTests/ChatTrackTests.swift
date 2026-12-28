@@ -110,7 +110,7 @@ final class ChatTrackTests: XCTestCase {
         engine.currentTime = 2.4
         model.stop()
         sam("While it closes")
-        try await wait("saved") { !self.model.isTaking && self.engine.state == .idle }
+        try await wait("saved") { !self.model.hasTake && self.engine.state == .idle }
         sam("After")
         let lines = try XCTUnwrap(ChatTrack.load(for: movie)).lines
         XCTAssertEqual(lines.map(\.text), ["Ready?", "One moment", "Only you"])
@@ -130,7 +130,7 @@ final class ChatTrackTests: XCTestCase {
         model.record()
         engine.currentTime = 2
         model.stop()
-        try await wait("saved") { !self.model.isTaking && self.engine.state == .idle }
+        try await wait("saved") { !self.model.hasTake && self.engine.state == .idle }
         XCTAssertTrue(ChatTrack.files(for: movie).isEmpty)
     }
 
