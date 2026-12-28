@@ -140,7 +140,7 @@ final class PresentMonitorsTests: XCTestCase {
         XCTAssertEqual(scene.sources, [.me, .screen(0), .screen(1)])
         XCTAssertEqual(scene.size(of: .screen(1)), two.frame.size)
         let movie = try XCTUnwrap(engine.currentFiles?.movie)
-        XCTAssertEqual(SceneFile.monitorURL(for: movie, 1).lastPathComponent, movie.deletingPathExtension().lastPathComponent + ".monitor2.mov")
+        XCTAssertEqual(SceneFile.monitorURL(for: movie, 1).lastPathComponent, movie.deletingPathExtension().lastPathComponent + ".monitor2.screen.mov")
         XCTAssertEqual(scene.arrangement, .round, "Follow my mouse, to begin with")
         XCTAssertEqual(shown, [.me, .screen(0)])
         XCTAssertNotNil(box)
@@ -641,7 +641,7 @@ final class PresentMonitorsTests: XCTestCase {
             movie = files.movie
             try await Task.sleep(for: .seconds(2))
         }
-        XCTAssertTrue(SceneFile.monitorURL(for: movie, 1).lastPathComponent.hasSuffix(".monitor2.mov"))
+        XCTAssertTrue(SceneFile.monitorURL(for: movie, 1).lastPathComponent.hasSuffix(".monitor2.screen.mov"))
         XCTAssertEqual(SceneFile.monitorURLs(for: movie), [[SceneFile.monitorURL(for: movie, 1)]])
         let camera = try await Self.times(movie)
         for (url, size) in [(SceneFile.screenURL(for: movie), CGSize(width: 1280, height: 720)), (SceneFile.monitorURL(for: movie, 1), CGSize(width: 800, height: 600))] {

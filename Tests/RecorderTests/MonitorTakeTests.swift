@@ -314,10 +314,11 @@ final class MonitorTakeTests: XCTestCase {
     // MARK: Its files
 
     func testScreenFileNames() {
-        for name in ["REC_1.screen.mov", "REC_1.2.screen.mov", "REC_1.monitor2.mov", "REC_1.monitor2.2.mov", "REC_1.monitor10.mov"] { XCTAssertTrue(SceneFile.isScreenFile(name), name) }
-        for name in ["REC_1.mov", "monitor2.mov", "screen.mov", "REC_1.monitor.mov", "REC_1.monitor1.mov", "My monitor2.mov", "REC_1.monitor2.WAV", "REC_1_edit_v1.mov"] { XCTAssertFalse(SceneFile.isScreenFile(name), name) }
+        for name in ["REC_1.screen.mov", "REC_1.2.screen.mov", "REC_1.monitor2.screen.mov", "REC_1.monitor2.2.screen.mov", "REC_1.monitor10.screen.mov"] { XCTAssertTrue(SceneFile.isScreenFile(name), name) }
+        for name in ["REC_1.mov", "screen.mov", "REC_1.monitor.mov", "REC_1.monitor2.mov", "My monitor2.mov", "REC_1.monitor2.WAV", "REC_1_edit_v1.mov"] { XCTAssertFalse(SceneFile.isScreenFile(name), name) }
         XCTAssertEqual(SceneFile.screenNumber(ofFile: "REC_1.2.screen.mov"), 0)
-        XCTAssertEqual(SceneFile.screenNumber(ofFile: "REC_1.monitor3.2.mov"), 2)
+        XCTAssertEqual(SceneFile.screenNumber(ofFile: "REC_1.monitor3.2.screen.mov"), 2)
+        XCTAssertTrue(["REC_1.monitor2.screen.mov", "REC_1.monitor2.2.screen.mov"].allSatisfy { $0.hasSuffix(".screen.mov") }, "Versions before 1.119 know a screen by this ending")
     }
 
     /// Lists for counting, moving and throwing away, the list of takes, and the take's document.
@@ -352,17 +353,17 @@ final class MonitorTakeTests: XCTestCase {
         try Edit().save(for: movie)
         let tracks = try await TakeTracks.of(movie).tracks.filter { $0.kind == .screen }
         XCTAssertEqual(tracks.map(\.name), ["Screen", "Screen 2", "Screen 3"])
-        XCTAssertEqual(tracks.map { $0.pieces.map(\.url.lastPathComponent) }, [["REC_1.screen.mov"], ["REC_1.monitor2.mov"], ["REC_1.monitor3.mov"]])
+        XCTAssertEqual(tracks.map { $0.pieces.map(\.url.lastPathComponent) }, [["REC_1.screen.mov"], ["REC_1.monitor2.screen.mov"], ["REC_1.monitor3.screen.mov"]])
         let media = try await EditMedia.open(movie: movie, wav: nil)
         let t = timeline([(0, lay(.monitors))])
         let raw = media.raw(t, name: "REC_1", title: "Test", words: nil)
-        XCTAssertEqual(raw.screens.map(\.file), ["REC_1.screen.mov", "REC_1.monitor2.mov", "REC_1.monitor3.mov"])
-        XCTAssertEqual(raw.parts.first?.monitors, ["REC_1.monitor2.mov", "REC_1.monitor3.mov"])
+        XCTAssertEqual(raw.screens.map(\.file), ["REC_1.screen.mov", "REC_1.monitor2.screen.mov", "REC_1.monitor3.screen.mov"])
+        XCTAssertEqual(raw.parts.first?.monitors, ["REC_1.monitor2.screen.mov", "REC_1.monitor3.screen.mov"])
         XCTAssertEqual(raw.parts.first?.screen, "REC_1.screen.mov")
         let folder = try raw.write(in: dir.appendingPathComponent("out"))
         for file in raw.screens.map(\.file) { XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("Screen/\(file)").path), file) }
         let fcp = try XMLDocument(contentsOf: folder.appendingPathComponent("edit.fcpxml"))
-        XCTAssertEqual(try fcp.nodes(forXPath: "//spine/asset-clip/asset-clip/@name").compactMap(\.stringValue), ["REC_1.screen.mov", "REC_1.monitor2.mov", "REC_1.monitor3.mov"])
+        XCTAssertEqual(try fcp.nodes(forXPath: "//spine/asset-clip/asset-clip/@name").compactMap(\.stringValue), ["REC_1.screen.mov", "REC_1.monitor2.screen.mov", "REC_1.monitor3.screen.mov"])
         let premiere = try XMLDocument(contentsOf: folder.appendingPathComponent("edit-premiere.xml"))
         XCTAssertEqual(try premiere.nodes(forXPath: "//video/track").count, 4)
         // The one that was unplugged is only as long as its file.

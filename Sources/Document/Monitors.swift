@@ -169,10 +169,10 @@ extension SceneLayout.Box {
 }
 
 extension SceneFile {
-    /// Where a monitor recorded beside the first one is. `screen` is 1 or more. It has a file for each size it had, like the first.
+    /// Where a monitor recorded beside the first one is. `screen` is 1 or more. It ends in `.screen.mov` too, so versions before 1.119 don't take it for a take. It has a file for each size it had, like the first.
     package static func monitorURL(for movie: URL, _ screen: Int, _ file: Int = 0) -> URL {
         guard screen > 0 else { return screenURL(for: movie, file) }
-        return movie.deletingPathExtension().appendingPathExtension(file == 0 ? "monitor\(screen + 1).mov" : "monitor\(screen + 1).\(file + 1).mov")
+        return movie.deletingPathExtension().appendingPathExtension(file == 0 ? "monitor\(screen + 1).screen.mov" : "monitor\(screen + 1).\(file + 1).screen.mov")
     }
 
     /// The files of each monitor beside the first one, in order. The first is `screen:1`. One without files in the middle is empty, so the rest keep their numbers.
@@ -180,7 +180,7 @@ extension SceneFile {
         let start = movie.deletingPathExtension().lastPathComponent + ".monitor"
         let names = (try? FileManager.default.contentsOfDirectory(atPath: movie.deletingLastPathComponent().path)) ?? []
         let numbers = names.compactMap { name -> Int? in
-            guard name.hasPrefix(start), name.hasSuffix(".mov") else { return nil }
+            guard name.hasPrefix(start), name.hasSuffix(".screen.mov") else { return nil }
             return name.dropFirst(start.count).split(separator: ".").first.flatMap { Int($0) }
         }
         guard let last = numbers.max(), last > 1, last < 100 else { return [] }
@@ -194,16 +194,15 @@ extension SceneFile {
     /// Every file with a screen in it, of all monitors: for copying, moving, counting and throwing away.
     package static func allScreenURLs(for movie: URL) -> [URL] { screenURLs(for: movie) + monitorURLs(for: movie).flatMap { $0 } }
 
-    /// Which screen a file holds, by its name: 0 for `X.screen.mov` and `X.2.screen.mov`, 1 for `X.monitor2.mov`. nil: it isn't one.
+    /// Which screen a file holds, by its name: 0 for `X.screen.mov` and `X.2.screen.mov`, 1 for `X.monitor2.screen.mov`. nil: it isn't one.
     package static func screenNumber(ofFile name: String) -> Int? {
-        guard name.hasSuffix(".mov") else { return nil }
-        let parts = name.dropLast(4).split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count > 1 else { return nil }
-        if parts.last == "screen" { return 0 }
+        guard name.hasSuffix(".screen.mov") else { return nil }
+        let parts = name.dropLast(11).split(separator: ".", omittingEmptySubsequences: false)
         // The number of the size comes after the monitor's.
-        let word = parts.count > 2 && Int(parts[parts.count - 1]) != nil ? parts[parts.count - 2] : parts[parts.count - 1]
-        guard word.hasPrefix("monitor"), let n = Int(word.dropFirst(7)), n > 1 else { return nil }
-        return n - 1
+        for word in parts.dropFirst().suffix(2).reversed() where word.hasPrefix("monitor") {
+            if let n = Int(word.dropFirst(7)), n > 1 { return n - 1 }
+        }
+        return 0
     }
 
     /// A screen's picture beside a take, never a take of its own.

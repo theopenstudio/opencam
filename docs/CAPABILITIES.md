@@ -176,7 +176,7 @@ Marks are notes saved with the take. They never change the video.
 
 ## Screen and frame
 
-The camera and the screen are saved as separate videos at full size (`<take>.mov` and `<take>.screen.mov`, and `<take>.monitor2.mov` and up for more monitors). Layout changes are saved with the edits. Export puts them together.
+The camera and the screen are saved as separate videos at full size (`<take>.mov` and `<take>.screen.mov`, and `<take>.monitor2.screen.mov` and up for more monitors). Layout changes are saved with the edits. Export puts them together.
 
 | What | How | Status |
 |---|---|---|
