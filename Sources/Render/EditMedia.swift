@@ -26,7 +26,18 @@ package struct EditMedia {
     }
     /// nil: that file can't be opened.
     package let screens: [Screen?]
-    package var hasScreen: Bool { screens.contains { $0 != nil } }
+    /// The files of the monitors recorded beside the first screen: `monitors[0]` is `screen:1`.
+    package let monitors: [[Screen?]]
+    package var hasScreen: Bool { !screenSources.isEmpty }
+    /// The screens recorded at the same time that have a picture: `screen:0`, then the other monitors.
+    package var screenSources: [CardSource] { (0...monitors.count).filter { n in files(of: n).contains { $0 != nil } }.map { .screen($0) } }
+    /// The files of a screen, by number.
+    package func files(of screen: Int) -> [Screen?] { screen == 0 ? screens : monitors.indices.contains(screen - 1) ? monitors[screen - 1] : [] }
+    /// The file of a screen that plays in `scene`. nil: there's none, or it can't be opened.
+    package func file(of screen: Int, in scene: SceneLayout) -> Screen? {
+        let all = files(of: screen), n = scene.file(of: screen)
+        return all.indices.contains(n) ? all[n] : nil
+    }
     // Tracks do not keep their assets alive.
     private let assets: [AVAsset]
     /// The takes recorded over parts of this one, by movie file name.
@@ -99,21 +110,27 @@ package struct EditMedia {
         let voiceRange = try await sound?.2.load(.timeRange) ?? .zero
         let length = max(videoRange.end.seconds, video == nil ? voiceRange.end.seconds : 0)
         guard length > 0 else { throw CocoaError(.fileReadCorruptFile) }
-        var screens: [Screen?] = [], screenAssets: [AVAsset] = []
-        for url in SceneFile.screenURLs(for: movie) {
+        var screenAssets: [AVAsset] = []
+        func opened(_ url: URL) async -> Screen? {
             let a = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
             if let track = try? await a.loadTracks(withMediaType: .video).first, let range = try? await track.load(.timeRange), let size = try? await track.load(.naturalSize) {
-                screens.append(Screen(url: url, track: track, range: range, size: size))
                 screenAssets.append(a)
-            } else {
-                screens.append(nil)
+                return Screen(url: url, track: track, range: range, size: size)
             }
+            return nil
+        }
+        var screens: [Screen?] = [], monitors: [[Screen?]] = []
+        for url in SceneFile.screenURLs(for: movie) { screens.append(await opened(url)) }
+        for urls in SceneFile.monitorURLs(for: movie) {
+            var one: [Screen?] = []
+            for url in urls { one.append(await opened(url)) }
+            monitors.append(one)
         }
         return EditMedia(
             movie: movie, voiceURL: sound?.0 ?? movie, ownLength: length, video: video, voice: sound?.2,
             videoRange: videoRange, voiceRange: voiceRange, transform: try await video?.load(.preferredTransform) ?? .identity,
             size: try await video?.load(.naturalSize) ?? .zero,
-            fps: try await video?.load(.nominalFrameRate) ?? 30, scenes: SceneFile.load(for: movie), screens: screens,
+            fps: try await video?.load(.nominalFrameRate) ?? 30, scenes: SceneFile.load(for: movie), screens: screens, monitors: monitors,
             assets: [asset] + screenAssets + (sound.map { [$0.1] } ?? []))
     }
 
