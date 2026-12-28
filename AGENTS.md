@@ -2,6 +2,16 @@
 
 Native Mac app for talking-head takes. Called Recorder at first: the code, the bundle id and `~/Recordings/Recorder/` keep that name, so saved takes and settings still work.
 
+## Rapid development
+
+OpenCam is in rapid development. Push, merge and test live.
+
+- When it builds and the check at the bottom of this page passes, push, merge to `main` and install it the same day. Don't wait for a review or an OK, and don't hold a change back to polish it.
+- Keep pull requests small, one thing each. The real test is using the installed app.
+- Something wrong after a merge: fix it forward with a small pull request, or revert it. Don't stop the other work for it.
+- What stays: the hard rules below, a passing check before every merge, a copy of the installed app before it is replaced, and never quitting the app while someone uses it. Fast is fine because a recording is never at risk.
+- Calls and the podcast studio are the exception: they are merged after the owner has tried them.
+
 `docs/CAPABILITIES.md` is the list of what the app does. Update it in the same commit as any change to behavior, and mark things Tested only when they were.
 
 Hard rules: record at the camera's own size (set `activeFormat`, never a session preset, never scale); never overwrite a recording, and never delete one unless the person does (then to the macOS Trash, with a way back); cut marks are metadata only; mute writes silence; no em dashes in UI text.
