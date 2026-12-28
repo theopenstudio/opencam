@@ -269,7 +269,10 @@ private struct SoundThumb: View {
         }
         .task(id: files) {
             let files = files
-            bars = await Task.detached(priority: .utility) { Self.bars(files.flatMap { (try? EditMedia.peaks(of: $0)) ?? [] }) }.value
+            bars = await Task.detached(priority: .utility) {
+                let peaks = try? await BlockingRead.run { _ in files.flatMap { (try? EditMedia.peaks(of: $0)) ?? [] } }
+                return Self.bars(peaks ?? [])
+            }.value
         }
     }
 
