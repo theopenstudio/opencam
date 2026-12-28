@@ -41,6 +41,20 @@ For a take with several monitors in it (see [Present](../recording/present.md)).
 - The small pictures of the layouts have the monitors' numbers in them, and include Monitors side by side and Monitors staggered.
 - A take with one screen has the menus it always had.
 
+## The shape of the faces
+
+Where faces float over a screen (Round me in the corner, and several monitors side by side or staggered), they are circles, squares or wide (16 to 9).
+
+- **Faces** is beside Margins: in This part, on a right-click of the picture or the Layout row, and over the Layout row of a podcast take. It is offered only where faces float.
+- It changes the part it was opened on, as one undo step, and everybody in it at once.
+- All three are as high as each other. A face that was put by hand keeps its height and its middle.
+- While recording, it is in the Screen menu, on a right-click of the picture, and in the Studio's Layout menu. The video changes at that moment.
+- Older takes keep circles. See [FORMAT.md](../../FORMAT.md).
+
+### How to
+
+Open a take with a screen and your face over it. Click This part under the video, or right-click the picture, and pick Faces.
+
 ## A row for each person and screen
 
 Under the Layout row of the timeline there is a row for each item in the take: Me, each guest by name, Camera 2 where it is part of the layout (Studio takes), and each screen. In a screen recording with your face they are Me and Screen. A take with only you has no rows, and its timeline is as it was.
@@ -83,6 +97,7 @@ To start over, pick Reset Layout there, or Reset Editor Layout in the View menu.
 | 2026-12-28 | A take can have several monitors, and what the video showed while recording may not be what is wanted. | In the layout menus: the way for the whole take, and the main monitor of one part (ARI-1244). |
 | 2026-12-28 | Following the mouse makes many short parts that all looked the same on the Screen row. | A part says its monitor, or its number when it is short. |
 | 2026-12-28 | The owner: "one screen, two screens, all different items on the screen are their own row", to select what screen is there. One row said which layout played, not who or what was in it. | A row for each person and screen under Layout: click a bar to select and hide it, click an empty stretch to switch, show or add (ARI-1282). The Screen row is called Layout in every take, and its bars are gray so color says who. |
+| 2026-12-28 | Faces over a screen could only be circles. | Faces, beside Margins: Circle, Square or Wide, for each part of the layout (ARI-1283). |
 
 ## Code
 

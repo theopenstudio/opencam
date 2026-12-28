@@ -14,6 +14,7 @@ Show a whole monitor, or several, while you talk, without OpenCam's window on th
 - If one of several monitors is unplugged, or macOS stops sharing it, the take goes on with the others and OpenCam says so: "<name> was unplugged. Your take goes on without it." One that is plugged in again is not added again by itself.
 - If the only monitor left goes, the camera and the mic go on, OpenCam comes back and says why.
 - Your face starts at the bottom right of a monitor, and after that where it was last time. Where it is on the monitor is where it is in the video, and it moves in the video when you move it. On the monitor it is a mirror. In the video it is the right way around.
+- **Face Shape**, in the menu on your face, the menu bar and the Dock, is Circle, Square or Wide, for everybody at once. It is there while faces float over a screen. All three are as high as each other, so your face never gets smaller. It keeps its middle and moves only as far as it must to stay on the monitor and off another face. The video changes at that moment, and on the monitor a face has the shape it has in the video. It is remembered for the next take.
 - With one monitor the layout is Round me in the corner, with your place in it. It is saved like any other layout, so all of it can be changed in the editor. Your camera and each monitor are saved whole, each in a file of its own. What the video shows is only the layout.
 - With several, **Show** says how they share the video. It is picked in the list once two are ticked, and remembered:
   - **Follow my mouse** (the usual one): one monitor fills the video. It goes to another monitor after the mouse stayed there about a second, so passing over one changes nothing.
@@ -65,7 +66,7 @@ Present, with people in it. All of them open one link.
 1. In Record, click Present before a take. During one, hover over the picture and click Present. In a room of the Studio, it is in the Control bar.
 2. With more than one monitor, tick the ones you want, or click All monitors. With two or more, pick Show: Follow my mouse, Side by side or Staggered. Click Present, or press Return.
 3. The first time, macOS wants its Screen Recording switch turned on. Click Open the list, switch on OpenCam, and click Present again.
-4. Drag your face to where you want it in the video. For another size, right-click it and choose Face Size.
+4. Drag your face to where you want it in the video. For another size, right-click it and choose Face Size. For a square or a wide face, choose Face Shape.
 5. Pause with `Control+Option+P`, or with the button on your face.
 6. To go on without the monitors, click OpenCam in the menu bar. The take goes on in Record.
 7. To end the take, right-click your face and choose Stop and Save, or press `Control+Option+R`.
@@ -111,6 +112,7 @@ The size of your face and where it was are remembered. The keys and the menu bar
 | 2026-12-28 | An empty block over your screen is in the way. | It comes with the first message. |
 | 2026-12-28 | Should private messages go to an editor with the raw package? | No. They stay in the take's own file. |
 | 2026-12-28 | Could the list of monitors open twice with four buttons for it? | It opens on the one that was pressed, and only there. |
+| 2026-12-28 | A circle was the only way a face could float over the screen. | Face Shape: Circle, Square or Wide, the same for everybody, changed at any time, and kept as part of the layout (ARI-1283). |
 
 ## Code
 
