@@ -272,6 +272,9 @@ final class ItemRowsModelTests: XCTestCase {
         e.pickBar(sam, at: 4)
         try await shoot(EditTimeline(edit: e), "rows-picked", size, out)
         e.pickBar(.screen(1), at: 3)
+        // The tools with a screen picked: Hide, and the other screen too.
+        try await shoot(EditorBar(model: .shared, edit: e), "tools", CGSize(width: 1100, height: 180), out)
+        try await shoot(EditorBar(model: .shared, edit: e).environment(\.tile, TileRoom(width: 400)), "tools-narrow", CGSize(width: 400, height: 260), out)
         let timeline = EditTimeline(edit: e)
         // The mouse over an empty stretch: the dashed outline says what a click does.
         timeline.hover(CGPoint(x: 80, y: timeline.itemsTop + 3.5 * EditTimeline.blurRow), 940, keys: [])
@@ -284,6 +287,16 @@ final class ItemRowsModelTests: XCTestCase {
         try await shoot(EditTimeline(edit: e), "rows-folded", size, out)
         UserDefaults.standard.removeObject(forKey: "timelineItems")
         try await shoot(EditTimeline(edit: e).environment(\.tile, TileRoom(width: 400)), "rows-narrow", CGSize(width: 400, height: 330), out)
+    }
+
+    func testShortNamesForANarrowTimeline() {
+        func short(_ name: String, screen: Bool) -> String { EditTimeline.short(.init(source: screen ? .screen(0) : sam, name: name, screen: screen, stretches: [])) }
+        XCTAssertEqual(short("sam", screen: false), "S")
+        XCTAssertEqual(short("Screen 2", screen: true), "2")
+        XCTAssertEqual(short("Screen", screen: true), "S")
+        XCTAssertEqual(short("", screen: false), "")
+        // A person's name with a number at its end is still a person.
+        XCTAssertEqual(short("Guest 2", screen: false), "G")
     }
 
     func testPictureOfACameraOnlyTake() async throws {

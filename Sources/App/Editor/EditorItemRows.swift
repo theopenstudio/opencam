@@ -164,6 +164,12 @@ extension EditTimeline {
 
     private func dot(_ row: EditorModel.ItemRow) -> some View { Circle().fill(row.screen ? Self.screen : Self.person).frame(width: 7, height: 7) }
 
+    /// S for Sam, 2 for Screen 2.
+    static func short(_ row: EditorModel.ItemRow) -> String {
+        if row.screen, let n = row.name.split(separator: " ").last, Int(n) != nil { return String(n) }
+        return row.name.first.map { String($0).uppercased() } ?? ""
+    }
+
     private func isPicked(_ source: CardSource) -> Bool { edit.selection == .card(source) }
 
     var itemLabels: some View {
@@ -178,7 +184,7 @@ extension EditTimeline {
         }
     }
 
-    /// The same on a narrow timeline: the arrow, and a dot for each.
+    /// The same on a narrow timeline: the arrow, and a letter or number for each.
     @ViewBuilder var itemMarks: some View {
         Group {
             if edit.itemRows.isEmpty {
@@ -192,7 +198,10 @@ extension EditTimeline {
             }
         }
         ForEach(shownRows, id: \.source) { row in
-            dot(row).frame(width: Self.iconsWidth, height: Self.blurRow).howTo("Timeline rows", row.name).accessibilityLabel(row.name)
+            // Its first letter, or a screen's number.
+            Text(Self.short(row)).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 16, height: 14).background(row.screen ? Self.screen : Self.person, in: RoundedRectangle(cornerRadius: 4))
+                .frame(width: Self.iconsWidth, height: Self.blurRow).howTo("Timeline rows", row.name).accessibilityLabel(row.name)
         }
     }
 
