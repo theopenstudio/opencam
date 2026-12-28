@@ -38,6 +38,9 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 |---|---|---|
 | Record the camera at its own size, never scaled | `R` | Tested with generated 4K video, and used for a real take |
 | Stop and save | `Cmd+.` | Used for a real take |
+| Open the new take in the editor after Stop, at its start | Automatic, or Settings, When you stop a take | Tested with made-up takes. Not tried with a real camera |
+| Say that the take is saved, with Continue recording, New recording and Trash, or with Open it when you stay in Record | A bar at the top, after Stop | Tested with made-up takes, buttons built |
+| Clear the timeline and the numbers in Record once a take is done | Automatic | Tested with made-up takes |
 | Pause and resume in one file, with the gap removed | `Space` | Tested |
 | Mute the mic, which writes silence so sound stays in sync | `M` | Tested |
 | Save the mic as its own 48 kHz, 24-bit WAV | Automatic | Tested |
@@ -525,7 +528,8 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Pause, Resume** (`Space`): Nothing is recorded while paused. Resume continues the same video with no gap. While a new take or continued part is paused, Space plays it back instead, and Continue recording records again.
 - **Continue recording after a pause** (`Return`): While a new take or continued part is paused, records again at the end of the take, as one video. The recording bar goes back to what you are recording.
 - **Play back while paused** (`Space`): While a new take or continued part is paused, click the recording bar where to start, then press Space or click Play. The take plays where the camera picture was, mirrored, zoomed and framed the same, with sound. With nothing clicked, or after it played to the end, it plays from the start of your last sentence. The last second or two before the pause is still being saved, so a click there plays from just before it. Press Space again to stop. Playing never records.
-- **Stop** (`Cmd .`): Ends the take and saves it.
+- **Stop** (`Cmd .`): Ends the take, saves it and opens it in the editor, at its start. While it's still saving, R goes straight on to a new take.
+- **After you stop**: The take opens, and a bar at the top says it's saved, with its name and length. Continue recording adds to the end of it. New recording goes back to Record for a new take. Trash moves it to the Mac's Trash, and Put it back gets it out again. The bar goes away with its x, with your first edit, or when you open another take. Recording many takes in a row? Pick Stay in Record in Settings, and Record says that the take is saved, with a button to open it.
 - **If something goes wrong**: Your take is saved while you record. If it ends early, reconnect the camera and click Continue Recording to carry on from the saved footage, or Go to Cut to edit it. New Recording starts a separate take. If the app or your Mac stops, open OpenCam again: the take is in the Cutting room, up to where it stopped. If the camera freezes, your sound is still saved, with the last picture held. If the mic goes quiet, a message says so. If your Mac goes to sleep or the disk is nearly full, the take is stopped and saved.
 - **Restart** (`Cmd R`): Throws away what you're recording and starts again right away, from the top of your script. The old try goes to the Trash.
 - **Cancel recording** (`Cmd Delete`): Stops and doesn't keep it. Your script goes back to the top. The recording goes to the Trash, and you can click Put it back.
@@ -1040,6 +1044,7 @@ Each file is an exact copy of what was recorded, before any cuts. If you added t
 Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.
 
 - **Where takes go**: The folder your recordings are saved in. Takes you already have stay where they are.
+- **When you stop a take**: In General. Open it in the editor shows the take you just recorded. Stay in Record is for many takes in a row: Record says that the take is saved, with a button to open it.
 - **After each take**: Copy every take to a second drive, run your own command, or do nothing.
 - **Video codec**: How the video is saved. HEVC is right for nearly everyone: at 4K a minute is about 190 MB, and it looks the same for talking to camera. HEVC, most detail is about 450 MB a minute. ProRes is 2 GB a minute or more.
 - **Ask before Record over and Insert**: On, they ask before they start. Off, they start right after the countdown. The Don't ask again box in the question does the same.
@@ -1062,6 +1067,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.110**: When you stop, your take opens. A bar at the top says it's saved, with Continue recording, New recording and Trash. Recording many takes in a row? Settings, General can keep you in Record instead.
 - **Version 1.109.2**: Plug in a camera or your iPhone and OpenCam uses it. You no longer register cameras first.
 - **Version 1.109.1**: If OpenCam asks for the Screen Recording switch while it is on, click Open the list. The old switch goes away, and the new one works.
 - **Version 1.109**: If you run your own AI gateway, OpenCam can ask Claude and ChatGPT through it. It is off, at the bottom of Connections in the AI settings.

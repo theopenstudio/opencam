@@ -234,6 +234,11 @@ struct SettingsView: View {
             .padding(.top, 12)
             Text("Takes you already have stay where they are. Pick the old folder to see them again.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            Picker("When you stop a take", selection: $model.afterStop) {
+                ForEach(AfterStop.allCases) { Text($0.label).tag($0) }
+            }
+            .howTo("When you stop a take")
+            .padding(.top, 12)
             Picker("After each take", selection: $model.afterTake) {
                 ForEach(AfterTake.choices) { Text($0.label).tag($0) }
             }
