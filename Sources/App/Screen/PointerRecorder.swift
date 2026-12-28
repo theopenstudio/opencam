@@ -206,10 +206,9 @@ final class PointerRecorder {
             }
             if let input { MainActor.assumeIsolated { heard(input) } }
         }
-        // One hears the other apps, one hears ours. The small windows over a monitor are never in the picture, so a click on them isn't either.
-        let all = [NSEvent.addGlobalMonitorForEvents(matching: mask, handler: got),
-                   NSEvent.addLocalMonitorForEvents(matching: mask) { if $0.window?.sharingType != NSWindow.SharingType.none { got($0) }; return $0 }]
-        return { all.compactMap { $0 }.forEach(NSEvent.removeMonitor) }
+        // Only the other apps' clicks: all of OpenCam is left out of the screen's video, so a click on it would be a click on nothing.
+        let others = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: got)
+        return { if let others { NSEvent.removeMonitor(others) } }
     }
 }
 

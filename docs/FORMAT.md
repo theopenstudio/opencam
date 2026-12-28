@@ -31,7 +31,7 @@ While a take is being recorded, a hidden `.recording_<take>.json` is in the reco
 
 ## The pointer
 
-`<take>.pointer.json`, beside the movie, has where the pointer was and what was clicked while a whole monitor was in the take, so zooms and highlights can be made later. The pointer is in the screen's video too, as before. `schema` is `freethecam.pointer/1`. A take with no monitor in it has no such file, and neither has one of a shared window or app, a quick screen recording, or a take from before it was there. The take opens the same without it, also when it can't be read. It has no keys, no text and no window names. It is not in the take document's `media`, so older versions still read the document.
+`<take>.pointer.json`, beside the movie, has where the pointer was and what was clicked while a whole monitor was in the take, so zooms and highlights can be made later. The pointer is in the screen's video too, as before. `schema` is `freethecam.pointer/1`. A take with no monitor in it has no such file, and neither has one of a shared window or app, a quick screen recording, or a take from before it was there. The take opens the same without it, also when it can't be read. It has no keys, no text and no window names. A click on OpenCam's own windows isn't in it: they are left out of the video. It is not in the take document's `media`, so older versions still read the document.
 
 ```json
 {
