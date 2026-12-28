@@ -30,6 +30,11 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Give Claude a take, a clip or a file to work with | Attach, under the box on Home, or drag it onto the box | What a job gets tested. The menu and dragging built, not tried by hand |
 | Answer a question about your takes, footage and ideas, with a read-only Home answer and a metadata-only job | The box on Home, with a question | Which words are a question, the list of tools and the sandbox tested with a made-up Claude. Once with the real one, with made-up footage |
 | Show the clips and takes Claude found as pictures, and open one at its moment | Under an answer on Home, and on a job's page | What is kept tested, the tiles built |
+| Show the takes to record as cards, all of them or one run's, the long one first | To record in Ideas | Order and grouping tested, pictures checked, clicking built |
+| Play the rough take where a part of a script was said, and stop at its end | A click on a part, in a card | Tested with a made-up take and no sound |
+| Keep the script an idea had before, and bring one back without losing the one that is there | Older versions, beside Script | Tested, menu built |
+| Remember links and pictures to show in a take | Show on screen, in a card | Saving tested, choosing and dropping built |
+| Say on a take that it came from a rough take | Record it, from a card | Tested without a live recording |
 | Let Claude read and add ideas, and change them if you allow it | `list_ideas`, `get_idea`, `add_idea`, `update_idea` | Tested without an AI program |
 
 ## Record
@@ -949,6 +954,10 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 - **Edit or delete an idea**: Click the three dots on an idea, on Home or in Ideas, or right-click it. Edit opens it with the cursor in its title. Move to puts it in another stage. Delete moves its file, or its whole folder, to the Trash, and Put it back undoes that. A new title is written in the file. The folder keeps its name, because your clips point at it.
 - **Script from an idea**: Write a script opens Generate Script with the idea in it. The one you use goes into the idea.
 - **Record an idea**: Record it puts the idea's script beside the camera. The take you record is linked to the idea.
+- **Takes to record**: Click To record in Ideas. Each card is a take that was found in a rough take, with its title, its first line, how long it is, how the rough take was read, and whether you recorded it. The long one comes first. Click a card for its script. Record it puts the script beside the camera, and the new take says that it came from a rough take. A card is an idea like the others, so it is a file of yours too. Only you delete one, and Put it back undoes that.
+- **Hear the original**: In a card, click a part of the script. The rough take plays where you said it, and stops where that part ends. Click it again to stop it sooner. A part with no play mark was not said, such as a note in brackets.
+- **Older versions of a script**: When an idea's script changes, the one before is kept. Older versions, beside the word Script, lists them by date. Pick one to bring it back. The one that was there is kept too, so nothing is lost.
+- **Links and pictures for a take**: In a card, under Show on screen. Add a link or a picture you want at hand for this take, or drop it there. A picture stays where it is on your Mac. Right-click one to take it off.
 - **Ideas folders**: One folder for each stage: new ideas, in progress and published. Moving an idea to another stage moves its file.
 - **Skills folder**: The folder with your Claude skills, each a folder with a SKILL.md in it. Skills shows what each one does and the lessons in it. Edit opens its file.
 - **Styles folder**: The folder with styles taken from videos you liked. Each one is a folder with a STYLE.md in it.
@@ -1067,6 +1076,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.111**: To record, in Ideas: a card for each take that came out of a rough one, with its script. Click a part of the script to hear where you said it. A script keeps its older versions.
 - **Version 1.110**: When you stop, your take opens. A bar at the top says it's saved, with Continue recording, New recording and Trash. Recording many takes in a row? Settings, General can keep you in Record instead.
 - **Version 1.109.2**: Plug in a camera or your iPhone and OpenCam uses it. You no longer register cameras first.
 - **Version 1.109.1**: If OpenCam asks for the Screen Recording switch while it is on, click Open the list. The old switch goes away, and the new one works.

@@ -16,6 +16,9 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Ask a question on Home](features/ideas.md) | The answer comes right under the box, with the clips it found as pictures. Claude can only look. Works with background work off. Jobs keeps only run metadata | Built, tested, also once with the real Claude Code |
 | [Ideas](features/ideas.md) | Your ideas from your own folders, by stage. Write the thought and the script, move it on, and see what is linked | Works |
 | [Edit or delete an idea](features/ideas.md) | The three dots on an idea, on Home and in Ideas: edit, move to another stage, show in Finder, or delete to the Trash with a way back | Built, files tested |
+| [Takes to record](features/ideas.md) | To record in Ideas: a card for each take found in a rough take, the long one first. Open one for its script, scratch pad, links and pictures, and record it | Built, tested, layout checked at 800 by 600 and 1440 by 900 |
+| [Hear the original](features/ideas.md) | Click a part of a card's script to play where it was said in the rough take | Built, tested without sound |
+| [Older versions of a script](features/ideas.md) | An idea's script keeps the ones before, and any can come back | Built, tested |
 | [Script or recording from an idea](features/ideas.md) | Generate Script with the idea in it, or its script beside the camera. The take is linked to the idea | Works |
 | [Skills](features/ideas.md) | What each of your Claude skills does, and the lessons in it | Works |
 | [Styles](features/ideas.md) | Looks taken from videos you liked, and where each came from | Works |

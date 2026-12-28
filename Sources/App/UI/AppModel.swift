@@ -1295,7 +1295,9 @@ final class AppModel: ObservableObject {
         }
         askedTitle = nil
         let id = result.files.baseName
-        if over == nil, !throwAway, result.durationSeconds > 0 { content.recorded(id, reading: prompter.script) }
+        if over == nil, !throwAway, result.durationSeconds > 0 {
+            if let rough = content.recorded(id, reading: prompter.script) { attempt { try TakeProgress.change(for: result.files.movie) { $0.roughTake = rough } } }
+        }
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
         call.takeFinished(result.files.baseName, length: result.durationSeconds, thrown: thrown || result.durationSeconds <= 0)

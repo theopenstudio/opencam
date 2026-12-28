@@ -34,6 +34,11 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 - An idea keeps a take's own name, not its project, so the link stays when the take moves.
 - Links open only if they are web pages.
 - Skills and Styles only read. Edit and Open open the file in the person's own editor. A skill shows lessons only if its file has a lessons part, else when it was last changed. Last jobs lists only jobs that really ran.
+- To record is a page in Ideas, not a room and not a list of its own: a take to record is an idea with a few fields more, so it is in the stages too. The page groups the cards by the run that made them, newest first. In each the long one comes first, then the short ones in the order they were said.
+- An open card shows the script to read, part by part. A click on a part plays the rough take where it was said, and stops at its end. Where it was said is looked up in the transcript when the card opens, so it still works after the words were changed. A part that was not said has no play mark. Edit, or a double-click, changes the words.
+- The scratch pad of a card is the idea's thought. Pictures are remembered by where they are, never copied.
+- A script never loses the one before. Every idea has this, not only cards. Bringing an old one back keeps the one that was there. There is no way to delete a version in the app.
+- A take recorded from a card is linked to it, and says on its own card in the Cutting room that it came from a rough take.
 - The person can delete an idea, from the three dots or a right-click on Home and in Ideas, or on its page. It goes to the macOS Trash whole, its file or its folder with everything in it, with Put it back. Unsaved words are saved first, and if they can't be, nothing is deleted. The takes, clips and videos it points at stay. Claude and other programs can never delete one.
 - A new title changes the words in the file. The file or folder keeps its name: Footage's clips say which idea they belong to by it.
 
@@ -48,6 +53,10 @@ Open a Home answer in Jobs to review its tools or leave feedback. The question a
 
 To edit, move or delete an idea, click the three dots on it, or right-click it, on Home or in Ideas. Put it back undoes a delete.
 
+To see the takes to record, click To record in Ideas. Click a card, then a part of its script to hear where you said it. Write in Scratch pad what you want to remember, and add links or pictures under Show on screen. Record it puts the script beside the camera.
+
+To go back to a script you had, open Older versions beside the word Script and pick one.
+
 Home shows available camera choices while the preview is off. Click one, and Record opens with your picture. While the camera is on, Home shows it too. Hover over it to choose Camera, Mic, Picture, screen or frame and speak to check the live level. Click the power icon to rest the camera and mic, or Record to open the recorder.
 
 To ask something, type a question in the box at the bottom of Home, like What have I not used yet? Click a clip in the answer to open it, or Make it a job.
@@ -60,6 +69,9 @@ Click the x on a notification about unavailable folders or jobs to hide it. Open
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-27 | A rough take gives several takes to record, and they needed a place (ARI-1240). | They are ideas, on a page of cards in Ideas. No new room, no second list, and everything an idea can do works. |
+| 2026-12-27 | A script that was changed by mistake, or by a second try, was gone. | The older ones are kept in the idea's own file, so they move with it and Claude's changes keep them too. The chat in the script panel keeps its versions apart, because those are of script files. |
+| 2026-12-27 | Which part of a script plays which moment could be saved with it, and would be wrong after the first edit. | It is looked up in the transcript, inside the moments the card came from. |
 | 2026-12-23 | Clicking a camera on Home turned it on and stayed there, so recording took another click. | Choosing a camera or Both opens Record. |
 | 2026-12-23 | Ideas could only be edited by finding out that a click opens them, and could not be deleted in the app at all. | Three dots on every idea, with Edit, Move to, Show in Finder and Delete. No question first: it goes to the Trash and can be put back. |
 | 2026-12-17 | Home and Record had different camera controls. | Both use the same preview frame with the single hover controls and automatic preview wake. |
@@ -90,4 +102,4 @@ Click the x on a notification about unavailable folders or jobs to hide it. Open
 
 ## Code
 
-`Studio` in `Ideas` looks at a place and makes what is missing, `StudioSheet` asks, and `JobStory` in `Jobs` writes a job's page, started by `JobCenter`. `IdeaStore`, `Idea` and `KnowHow` in `Ideas` read and write the files, for the app and for the MCP program. `ContentModel` in `Sources/App/Content` is what the rooms show, `IdeaDraft` the words being written, kept by `ContentModel` so they outlive the room, and `ContentRoomView` one room. `Feeds.swift` says what the rooms need from the jobs and the library: `content.jobs`, `content.starter`, `content.answerer` and `content.library`. `HomeBox.swift` has the box, the chips, the answer card and the pictures of found clips, and `Home.isQuestion` decides between an answer and a job. `QuickAsk` in `Jobs` runs Claude Code for an answer, and its `tools` are all it may use. `HomeFeeds.swift` makes them from `JobCenter` and `LibraryModel`, and `AppModel.contentFeeds` keeps them, because `ContentModel` only holds them weakly.
+`Studio` in `Ideas` looks at a place and makes what is missing, `StudioSheet` asks, and `JobStory` in `Jobs` writes a job's page, started by `JobCenter`. `IdeaStore`, `Idea` and `KnowHow` in `Ideas` read and write the files, for the app and for the MCP program. `ContentModel` in `Sources/App/Content` is what the rooms show, `ToRecord` and `CardPage` the takes to record, `HearOriginal` the playing (with `SaidIn` in `Editing`, which finds where words were said), `IdeaDraft` the words being written, kept by `ContentModel` so they outlive the room, and `ContentRoomView` one room. `Feeds.swift` says what the rooms need from the jobs and the library: `content.jobs`, `content.starter`, `content.answerer` and `content.library`. `HomeBox.swift` has the box, the chips, the answer card and the pictures of found clips, and `Home.isQuestion` decides between an answer and a job. `QuickAsk` in `Jobs` runs Claude Code for an answer, and its `tools` are all it may use. `HomeFeeds.swift` makes them from `JobCenter` and `LibraryModel`, and `AppModel.contentFeeds` keeps them, because `ContentModel` only holds them weakly.

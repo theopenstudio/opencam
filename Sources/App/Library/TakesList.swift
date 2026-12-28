@@ -155,6 +155,10 @@ struct TakesList: View {
                 .onTapGesture { click(take) }
             Text(facts(take)).font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(1).help(take.movie.path)
             if take.stage != .editing { Text(take.stage.rawValue).font(.kit(.small)).foregroundStyle(take.stage == .done ? Kit.green : Kit.quiet) }
+            if let rough = take.progress.roughTake {
+                Text("From a rough take").font(.system(size: 11)).foregroundStyle(.quiet)
+                    .howTo("Takes to record", "Planned from \u{201C}\(library.takes.first { $0.name == rough }?.title ?? rough)\u{201D}.")
+            }
             if let problem = model.takeProblems[take.name] {
                 Text(problem).font(.system(size: 11)).foregroundStyle(Kit.amber)
             }

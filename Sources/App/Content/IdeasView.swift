@@ -32,19 +32,27 @@ struct IdeasView: View {
                 .padding(.top, 12)
                 HStack(spacing: 7) {
                     ForEach(content.stages(), id: \.self) { s in
-                        Button { stage = s } label: { HStack(spacing: 7) { Text(s == .idea ? "Ideas" : s.name); CountPill(Self.found(content.ideas, s, search).count) } }
-                            .buttonStyle(.pill(on: stage == s)).accessibilityAddTraits(stage == s ? .isSelected : [])
+                        let on = content.cards == nil && stage == s
+                        Button { showStage(s) } label: { HStack(spacing: 7) { Text(s == .idea ? "Ideas" : s.name); CountPill(Self.found(content.ideas, s, search).count) } }
+                            .buttonStyle(.pill(on: on)).accessibilityAddTraits(on ? .isSelected : [])
                     }
+                    let on = content.cards != nil
+                    Button { showCards() } label: { HStack(spacing: 7) { Text("To record"); CountPill(ToRecord.batches(content.ideas, search: search).reduce(0) { $0 + $1.cards.count }) } }
+                        .buttonStyle(.pill(on: on)).accessibilityAddTraits(on ? .isSelected : []).howTo("Takes to record")
                 }
                 .padding(.top, 12)
             }
             ContentProblem(content: content)
-            GeometryReader { geo in
+            if content.cards != nil {
+                if let draft {
+                    CardPage(content: content, library: library, draft: draft, actions: actions, now: now ?? Date()) { select(nil) }.id(ObjectIdentifier(draft))
+                } else { ToRecordView(content: content, library: library, actions: actions, search: search, now: now ?? Date()) { select($0) } }
+            } else { GeometryReader { geo in
                 HStack(alignment: .top, spacing: Kit.gap) {
                     list.frame(width: min(430, geo.size.width * 0.38))
                     if let draft { IdeaPage(content: content, library: library, draft: draft, actions: actions, now: now ?? Date()).id(ObjectIdentifier(draft)) } else { Color.clear }
                 }
-            }
+            } }
         }
         .onAppear {
             content.follow()
@@ -54,7 +62,9 @@ struct IdeasView: View {
         .onDisappear { if let draft { Task { await draft.save() } } }
         .onChange(of: content.open) { _, _ in arrive() }
         .onChange(of: content.ideas) { _, _ in arrive() }
-        .onChange(of: stage) { _, _ in if draft?.idea.stage != stage { select(shown.first) } }
+        // What is looked for is among the cards.
+        .onChange(of: search) { _, _ in if content.cards != nil, draft != nil { select(nil) } }
+        .onChange(of: stage) { _, _ in if content.cards == nil, draft?.idea.stage != stage { select(shown.first) } }
     }
 
     private var list: some View {
@@ -99,6 +109,21 @@ struct IdeasView: View {
         Task { if let new = await content.add(title: title) { select(new) } }
     }
 
+    // MARK: Ideas, or takes to record
+
+    private func showStage(_ s: Idea.Stage) {
+        guard content.cards != nil else { return stage = s }
+        leave { content.cards = nil; stage = s; show(shown.first) }
+    }
+
+    private func showCards() { leave { content.cards = .init(); show(nil) } }
+
+    /// Words that can't be saved keep their page.
+    private func leave(_ then: @escaping () -> Void) {
+        guard let draft, draft.change != nil else { return then() }
+        Task { if await draft.save() { then() } }
+    }
+
     // MARK: The one that is open
 
     /// By its file: an old idea gets its id with the first save.
@@ -127,14 +152,18 @@ struct IdeasView: View {
 
     /// What was asked for from Home, or the first one. Words that aren't saved are never swapped for the file's.
     private func arrive() {
-        if let open = content.open, let idea = content.ideas.first(where: { $0.id == open }), !isOpen(idea), draft?.idea.id != open { return select(idea) }
-        guard let draft else { return select(shown.first) }
+        if let open = content.open, let idea = content.ideas.first(where: { $0.id == open }), !isOpen(idea), draft?.idea.id != open {
+            // An idea like any other isn't on the page of takes to record.
+            if content.cards != nil, idea.plan == nil { content.cards = nil }
+            return select(idea)
+        }
+        guard let draft else { return content.cards == nil ? select(shown.first) : () }
         if let now = content.ideas.first(where: { $0.id == draft.idea.id || $0.file == draft.idea.file }) {
             draft.follow(now)
             if now.stage != stage, content.open == now.id { stage = now.stage }
             // Its folder is back.
             if draft.problem != nil { Task { await draft.save() } }
-        } else if content.isRead, draft.change == nil { select(shown.first) }
+        } else if content.isRead, draft.change == nil { select(content.cards == nil ? shown.first : nil) }
     }
 }
 
@@ -159,7 +188,7 @@ private struct IdeaPage: View {
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([idea.file]) }.buttonStyle(.pill)
                         Button("Delete") { IdeaMenu.delete(idea, content, actions) }.buttonStyle(.pill).howTo("Edit or delete an idea", "Moves this idea to the Trash, with everything in its folder. You can put it back.")
                     }
-                    trouble
+                    IdeaTrouble(content: content, draft: draft)
                     TextField("Title", text: $draft.title, axis: .vertical).textFieldStyle(.plain).font(.system(size: 36 * max(fit, 0.7), weight: .light)).tracking(-0.7).padding(.top, 12).focused($inTitle)
                     stages.padding(.top, 12)
                     Words(text: $draft.thought, prompt: "Write down the thought.").padding(.top, 14)
@@ -181,12 +210,7 @@ private struct IdeaPage: View {
         .readingGlass()
         .onAppear(perform: startEditing)
         .onChange(of: content.editing) { _, _ in startEditing() }
-        // A moment after the last letter.
-        .task(id: [draft.title, draft.thought, draft.script]) {
-            guard draft.change != nil else { return }
-            try? await Task.sleep(for: .seconds(1))
-            if !Task.isCancelled { await draft.save() }
-        }
+        .modifier(IdeaAutosave(draft: draft))
     }
 
     /// Edit was chosen for this one. Another idea can still be open for a moment.
@@ -199,33 +223,6 @@ private struct IdeaPage: View {
 
     /// Nothing starts from words that aren't saved.
     private func go(_ body: @escaping (Idea) -> Void) { Task { if await draft.save() { body(draft.idea) } } }
-
-    @ViewBuilder private var trouble: some View {
-        if draft.isConflict {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("This idea's file was changed by something else while you were writing.").font(.kit(.body))
-                HStack(spacing: 8) {
-                    Button("Keep mine") { Task { await draft.settle(keepMine: true) } }.help("Saves your words over the ones in the file.")
-                    Button("Use the file's") { Task { await draft.settle(keepMine: false) } }.help("Takes the words in the file. Yours are gone.")
-                }
-                .buttonStyle(.pill)
-            }
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading).plate().padding(.top, 12)
-        } else if let problem = draft.problem {
-            VStack(alignment: .leading, spacing: 8) {
-                Label(problem, systemImage: "exclamationmark.circle.fill").font(.kit(.body))
-                if draft.change != nil {
-                    Text("What you wrote here isn't saved yet. It stays here until it is.").font(.kit(.small)).foregroundStyle(.quiet)
-                    HStack(spacing: 8) {
-                        Button("Try again") { Task { await draft.save(); await content.read() } }.help("Saves your words now.")
-                        Button("Drop my changes") { draft.drop() }.help("Goes back to what was last saved. What you wrote since is gone.")
-                    }
-                    .buttonStyle(.pill)
-                }
-            }
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading).plate().padding(.top, 12)
-        }
-    }
 
     private var stages: some View {
         HStack(spacing: 6) {
@@ -249,7 +246,7 @@ private struct IdeaPage: View {
 
     private var script: some View {
         VStack(alignment: .leading, spacing: 6) {
-            PartTitle(text: "Script")
+            Flow(spacing: 8, line: 6) { PartTitle(text: "Script"); OlderScripts(draft: draft) }
             if idea.scriptFiles.isEmpty || !idea.script.isEmpty { Words(text: $draft.script, prompt: "None yet. Write it here, or have three versions written from this idea.") }
             if !idea.scriptFiles.isEmpty, let folder = idea.folder {
                 Flow(spacing: 8, line: 8) {
@@ -284,8 +281,54 @@ private struct IdeaPage: View {
     }
 }
 
+/// Saves a moment after the last letter.
+struct IdeaAutosave: ViewModifier {
+    @ObservedObject var draft: IdeaDraft
+
+    func body(content: Content) -> some View {
+        content.task(id: [draft.title, draft.thought, draft.script]) {
+            guard draft.change != nil else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { await draft.save() }
+        }
+    }
+}
+
+/// Why the words of an idea aren't saved, and what to do about it.
+struct IdeaTrouble: View {
+    let content: ContentModel
+    @ObservedObject var draft: IdeaDraft
+
+    @ViewBuilder var body: some View {
+        if draft.isConflict {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("This idea's file was changed by something else while you were writing.").font(.kit(.body))
+                HStack(spacing: 8) {
+                    Button("Keep mine") { Task { await draft.settle(keepMine: true) } }.help("Saves your words over the ones in the file.")
+                    Button("Use the file's") { Task { await draft.settle(keepMine: false) } }.help("Takes the words in the file. Yours are gone.")
+                }
+                .buttonStyle(.pill)
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading).plate().padding(.top, 12)
+        } else if let problem = draft.problem {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(problem, systemImage: "exclamationmark.circle.fill").font(.kit(.body))
+                if draft.change != nil {
+                    Text("What you wrote here isn't saved yet. It stays here until it is.").font(.kit(.small)).foregroundStyle(.quiet)
+                    HStack(spacing: 8) {
+                        Button("Try again") { Task { await draft.save(); await content.read() } }.help("Saves your words now.")
+                        Button("Drop my changes") { draft.drop() }.help("Goes back to what was last saved. What you wrote since is gone.")
+                    }
+                    .buttonStyle(.pill)
+                }
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading).plate().padding(.top, 12)
+        }
+    }
+}
+
 /// Text to write in, as tall as what is in it.
-private struct Words: View {
+struct Words: View {
     @Binding var text: String
     let prompt: String
 

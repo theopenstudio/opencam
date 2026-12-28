@@ -59,13 +59,17 @@ package struct AgentLibrary {
 
     /// What was said in the recording itself. nil: there's no transcript yet. Parts recorded in later have their own times, so they're left out.
     func words(_ take: Take) async throws -> [Word]? {
-        var files: [(URL, Double)] = [(take.movie, .infinity)]
-        if let more = take.edit.more, !more.isEmpty {
-            files[0].1 = try await EditMedia.open(movie: take.movie, wav: EditMedia.wav(of: take.movie)).length
-            for m in more { files.append((EditMedia.find(m.file, near: take.movie) ?? take.movie.deletingLastPathComponent().appendingPathComponent(m.file), m.length)) }
+        try await Self.words(of: take.movie, more: take.edit.more ?? [], script: take.recording?.script?.lines)
+    }
+
+    /// The same for the app: the recording and what continues it, on one clock.
+    package static func words(of take: URL, more: [Edit.More], script: [String]?) async throws -> [Word]? {
+        var files: [(URL, Double)] = [(take, .infinity)]
+        if !more.isEmpty {
+            files[0].1 = try await EditMedia.open(movie: take, wav: EditMedia.wav(of: take)).length
+            for m in more { files.append((EditMedia.find(m.file, near: take) ?? take.deletingLastPathComponent().appendingPathComponent(m.file), m.length)) }
         }
         var at = 0.0, out: [Word] = [], any = false
-        let script = take.recording?.script?.lines
         for (movie, length) in files {
             if let wav = EditMedia.wav(of: movie), let saved = Transcript.saved(for: wav) {
                 any = true

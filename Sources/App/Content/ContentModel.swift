@@ -41,6 +41,8 @@ enum ContentRoom: String, CaseIterable, Identifiable {
     @Published var problem: String?
     /// The idea that is open in Ideas.
     @Published var open: String?
+    /// The takes to record are shown, instead of a stage.
+    @Published var cards: CardsPage?
     /// Edit was chosen for the idea that opens: its page starts with the cursor in the title.
     @Published var editing = false
     /// The words of the open idea. They are kept here, so they outlive the room when they can't be saved.
@@ -270,14 +272,16 @@ enum ContentRoom: String, CaseIterable, Identifiable {
         return PrompterScript(text: text, title: idea.title, url: nil)
     }
 
-    /// A new take was saved. It belongs to the idea only if the idea's script was still the one to read.
-    func recorded(_ take: String, reading script: PrompterScript?) {
-        guard let (id, name) = recording else { return }
-        guard let script, Self.isSame(script.title, name) else { return recording = nil }
+    /// A new take was saved. It belongs to the idea only if the idea's script was still the one to read. Says which rough take the idea came from, if it did.
+    @discardableResult func recorded(_ take: String, reading script: PrompterScript?) -> String? {
+        guard let (id, name) = recording else { return nil }
+        guard let script, Self.isSame(script.title, name) else { recording = nil; return nil }
+        let rough = ideas.first { $0.id == id }?.plan?.rough
         Task {
             // The first save gives an older idea its permanent id.
             if let idea = await change(id, .init(add: [.takes: [take]])), recording?.id == id { recording = (idea.id, name) }
         }
+        return rough
     }
 
     /// A script that was edited while it was read is saved as a file with the idea's title, and a number if there was one.

@@ -36,6 +36,8 @@ package struct IdeaStore: Sendable {
     var patience = 10.0
     /// For tests: runs when a new file is ready, just before the last look at the old one.
     var beforeReplacing: (@Sendable () -> Void)?
+    /// For tests: runs just before the new idea with this number gets its name.
+    var beforePlacing: (@Sendable (Int) throws -> Void)?
     /// To the macOS Trash. Says where it is now. Tests put in a folder of their own.
     package nonisolated(unsafe) static var toTrash: (URL) throws -> URL? = {
         var to: NSURL?
@@ -68,44 +70,78 @@ package struct IdeaStore: Sendable {
 
     // MARK: Writing
 
+    /// What a new idea starts with.
+    package struct New: Sendable {
+        package var title: String, thought: String, script: String, source: String?, by: String?, linked: [Idea.Link: [String]], plan: Idea.Plan?
+
+        package init(title: String, thought: String = "", script: String = "", source: String? = nil, by: String? = nil, linked: [Idea.Link: [String]] = [:], plan: Idea.Plan? = nil) {
+            self.title = title
+            self.thought = thought
+            self.script = script
+            self.source = source
+            self.by = by
+            self.linked = linked
+            self.plan = plan
+        }
+    }
+
     /// A new file among the new ideas. It never takes the place of one.
     package func add(title: String, thought: String = "", script: String = "", source: String? = nil, by: String? = nil, linked: [Idea.Link: [String]] = [:], now: Date = Date()) throws -> Idea {
+        try add([New(title: title, thought: thought, script: script, source: source, by: by, linked: linked)], now: now)[0]
+    }
+
+    /// All of them, or none. Each is written whole under a hidden name first, so a program that is quit half way leaves nothing to see.
+    package func add(_ new: [New], now: Date = Date()) throws -> [Idea] {
         guard folders[.idea] != nil else { throw Idea.Trouble.noFolder(.idea) }
-        let data = try Idea.make(title: title, thought: thought, script: script, source: source, addedBy: by, linked: linked, now: now)
-        guard data.count <= Idea.mostBytes else { throw Idea.Trouble.tooBig }
+        let all = try new.map { n in
+            let data = try Idea.make(title: n.title, thought: n.thought, script: n.script, source: n.source, addedBy: n.by, linked: n.linked, plan: n.plan, now: now)
+            guard data.count <= Idea.mostBytes else { throw Idea.Trouble.tooBig }
+            return (title: n.title, data: data)
+        }
         return try locked(LOCK_EX) {
             let there = scan(), root = try Folder(stage: .idea, in: self)
             // As the others are kept: each in a folder of its own, or as loose files.
             let inFolders = there.ideas.filter { $0.folder != nil }.count > there.ideas.filter { $0.folder == nil }.count
-            let taken = Set(folders.keys.flatMap { stage -> [String] in (try? Folder(stage: stage, in: self).names()) ?? [] }.map { $0.lowercased() })
-            let base = Self.slug(title)
-            for n in 1...10_000 {
-                let name = n == 1 ? base : "\(base)-\(n)"
-                guard !taken.contains(name), !taken.contains(name + ".md") else { continue }
-                do {
-                    if inFolders {
-                        let hidden = ".new-\(UUID().uuidString)"
-                        let folder = try root.makeFolder(hidden)
-                        do {
-                            try folder.create("index.md", data, like: nil)
-                            folder.sync()
-                            try root.move(hidden, to: root, as: name)
-                        } catch {
-                            _ = unlinkat(folder.fd, "index.md", 0)
-                            _ = unlinkat(root.fd, hidden, AT_REMOVEDIR)
-                            throw error
-                        }
-                    } else {
-                        let hidden = ".new-\(UUID().uuidString).md"
-                        try root.create(hidden, data, like: nil)
-                        do { try root.move(hidden, to: root, as: name + ".md") } catch { _ = unlinkat(root.fd, hidden, 0); throw error }
-                    }
-                } catch Idea.Trouble.taken { continue }
-                root.sync()
-                guard let made = read(stage: .idea, root, inFolders ? name : name + ".md") else { throw Idea.Trouble.disk("it can't be read back.") }
-                return made
+            var taken = Set(folders.keys.flatMap { stage -> [String] in (try? Folder(stage: stage, in: self).names()) ?? [] }.map { $0.lowercased() })
+            // The names they have now. Only what was made here is ever taken away again.
+            var made: [String] = []
+            func drop(_ name: String) {
+                guard inFolders else { _ = unlinkat(root.fd, name, 0); return }
+                if let f = try? root.inside(name) { _ = unlinkat(f.fd, "index.md", 0) }
+                _ = unlinkat(root.fd, name, AT_REMOVEDIR)
             }
-            throw Idea.Trouble.taken
+            do {
+                for one in all {
+                    let hidden = ".new-\(UUID().uuidString)" + (inFolders ? "" : ".md")
+                    if inFolders {
+                        let folder = try root.makeFolder(hidden)
+                        made.append(hidden)
+                        try folder.create("index.md", one.data, like: nil)
+                        folder.sync()
+                    } else {
+                        try root.create(hidden, one.data, like: nil)
+                        made.append(hidden)
+                    }
+                }
+                for (i, one) in all.enumerated() {
+                    let base = Self.slug(one.title)
+                    guard let name = try (1...10_000).lazy.map({ $0 == 1 ? base : "\(base)-\($0)" }).first(where: { name in
+                        guard !taken.contains(name), !taken.contains(name + ".md") else { return false }
+                        do { try beforePlacing?(i); try root.move(made[i], to: root, as: inFolders ? name : name + ".md"); return true } catch Idea.Trouble.taken { return false }
+                    }) else { throw Idea.Trouble.taken }
+                    made[i] = inFolders ? name : name + ".md"
+                    taken.insert(made[i])
+                }
+                root.sync()
+                return try made.map { name in
+                    guard let idea = read(stage: .idea, root, name) else { throw Idea.Trouble.disk("it can't be read back.") }
+                    return idea
+                }
+            } catch {
+                made.forEach(drop)
+                root.sync()
+                throw error
+            }
         }
     }
 

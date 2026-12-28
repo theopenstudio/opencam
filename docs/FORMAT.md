@@ -150,6 +150,8 @@ Older versions open it as a take with two cameras.
 
 `<take>.progress.json` in `takes/` (or beside a legacy recording) has an optional `postedAt` date, encoded as seconds since the Apple reference date (2001-01-01 UTC). If absent, a take is Edited when it has a finished video export and Editing otherwise. A posted take and its finished exports are Done until reopened. Reopening saves the file with no `postedAt`. The progress file moves and goes to Trash with the take. A take without this file loads as usual. New in 1.99.15.
 
+`roughTake` is the name of the rough take this one was planned from, when it was recorded from a card in To record. New in 1.111.
+
 ## Layers
 
 `timeline.layers` is a list. Zooms are drawn first, then B-roll, pictures, graphics and captions by their `z` (or their kind), and a transition last. Every layer has `id`, `kind`, `start` and `end` (seconds in the recording, like notes) and `by`: `you`, or the id of the job that added it. `name` is optional.
@@ -388,7 +390,22 @@ An idea is one Markdown file with fields at its top, in a folder the person pick
 | `ftc_added` | When it was added, to the second |
 | `ftc_added_by` | The program that added it, such as Claude. Missing: the person |
 | `ftc_links` | Web addresses |
+| `ftc_pictures` | Pictures on this Mac to show on screen in this take, by where they are. They are never copied or moved. New in 1.111 |
 | `ftc_clips`, `ftc_takes`, `ftc_jobs`, `ftc_videos` | Ids of what belongs to it: clips in the library, takes, jobs, finished videos. A take's is its name, `REC_...`, without its project, so it stays when the take goes to another one |
+
+A take to record is an idea with these fields too. New in 1.111, all of them optional, and only `ftc_rough_take` makes it one:
+
+| Field | What it is |
+|---|---|
+| `ftc_rough_take` | The rough take it was found in, by its name, like `ftc_takes` |
+| `ftc_rough_set` | The run that made it. Every card of one run has the same, and a second run of the same rough take has another |
+| `ftc_length` | `long` or `short`. Anything else counts as short |
+| `ftc_seconds` | About how long it is when it is spoken |
+| `ftc_lens` | How the rough take was read, such as `Business` |
+| `ftc_hook` | The first thing to say |
+| `ftc_moments` | Where it was said, a list of `start-end` in seconds of the rough take, such as `12.0-40.5`, in the order of the script. The clock is the whole take with what was recorded after it. A line that isn't a stretch of time is left alone |
+
+`ftc_script_versions` is the scripts an idea had before, oldest first: the time another one took its place, a space, and the whole script. New in 1.111. The app adds one when a script changes, and never takes one out. The same text is kept once. While the person writes, a save follows every pause, so the script that was there is kept at the first save, and then again after ten minutes or when more than about 40 letters of it are gone. A field with this name in another shape stops the change.
 
 The lists are YAML lists, one thing on a line. `ftc_storyboard` and a heading `## Storyboard` are kept free for later.
 
@@ -397,6 +414,8 @@ The lists are YAML lists, one thing on a line. `ftc_storyboard` and a heading `#
 **Files that were there before** open as they are. They have no id, so until something is first saved they are asked for by their place, like `file:idea/<name>`. The first save adds `ftc_schema` and `ftc_id`. A save changes only the lines of what was changed: other fields, comments, empty lines, spaces and the kind of line ending all stay, byte for byte. A file with fields in another form (`+++`) is read and never changed. A `title`, `source` or `ftc_` list written in a shape the app can't read, such as `source` as a list or with fields of its own, is never written over: that change is refused and the file stays as it was. If two files have the same `ftc_id`, as when one was copied, neither is changed by that id.
 
 **Deleting.** Only the person can, in the app. The file, or the whole folder, goes to the macOS Trash. A new title never renames the file or folder, because clips name their idea by it.
+
+**Several at once.** The ideas of one run are all written under hidden names first (`.new-...`), then get their real names one after the other. If one can't, those that were made are taken away again.
 
 **Saving.** The new file is written beside the old one, forced onto the disk, and takes its place in one step, with the old one's rights, tags and date made. Programs take turns with a lock (`flock`) on the stage folders themselves, so no lock file is left. Just before the new file takes its place the old one is read again: if an editor saved meanwhile, the change is made again on what is there now. Words only take the place of words for someone who has read them: `version`, from the title, the thought, the script and `source`, has to be the one that was read.
 

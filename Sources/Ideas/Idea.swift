@@ -20,7 +20,8 @@ package struct Idea: Identifiable, Equatable, Sendable {
 
     /// What an idea can point at. Each is a list in the file.
     package enum Link: String, CaseIterable, Codable, Sendable {
-        case links, clips, takes, jobs, videos
+        /// `pictures`: files on this Mac to show on screen, by where they are. They are never copied or moved.
+        case links, clips, takes, jobs, videos, pictures
         var key: String { "ftc_" + rawValue }
     }
 
@@ -47,6 +48,10 @@ package struct Idea: Identifiable, Equatable, Sendable {
     package var files: [String]
     /// Another file has the same id, so the id says neither.
     package var isDouble = false
+    /// What it was made from, when it is a take to record. nil: an idea like any other.
+    package var plan: Plan?
+    /// Scripts it had before, oldest first. None is ever taken out.
+    package var olderScripts: [OldScript] = []
 
     /// What to ask for it by. The permanent id, or where it is until it has one.
     package var id: String { permanentID.flatMap { isDouble ? nil : $0 } ?? place }
@@ -62,6 +67,71 @@ package struct Idea: Identifiable, Equatable, Sendable {
     package var scriptFiles: [String] { files.filter { $0.hasSuffix(".md") && ($0 as NSString).lastPathComponent.lowercased().contains("script") } }
     package var hasScript: Bool { !script.isEmpty || !scriptFiles.isEmpty }
 
+    /// A take to record, found in a rough take.
+    package struct Plan: Equatable, Sendable {
+        /// The rough take, by its name, as `takes` has it.
+        package var rough: String
+        /// The run that made it. One rough take can have several.
+        package var set: String?
+        package var isLong: Bool
+        /// About how long it is, spoken.
+        package var seconds: Int?
+        /// How the rough take was read, such as Business.
+        package var lens: String?
+        /// The first thing to say.
+        package var hook: String?
+        /// Where it was said in the rough take, in the order the script has it.
+        package var moments: [Moment]
+
+        package init(rough: String, set: String? = nil, isLong: Bool = false, seconds: Int? = nil, lens: String? = nil, hook: String? = nil, moments: [Moment] = []) {
+            self.rough = rough
+            self.set = set
+            self.isLong = isLong
+            self.seconds = seconds
+            self.lens = lens
+            self.hook = hook
+            self.moments = moments
+        }
+    }
+
+    /// A stretch of a take, in seconds.
+    package struct Moment: Equatable, Hashable, Codable, Sendable {
+        package var start: Double, end: Double
+
+        package init(start: Double, end: Double) {
+            self.start = start
+            self.end = end
+        }
+
+        var text: String { "\(Self.short(start))-\(Self.short(end))" }
+        private static func short(_ s: Double) -> String { String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), s) }
+
+        init?(_ text: String) {
+            let parts = text.split(separator: "-").map { Double($0.trimmingCharacters(in: .whitespaces)) }
+            guard parts.count == 2, let a = parts[0], let b = parts[1], a.isFinite, b.isFinite, a >= 0, b > a else { return nil }
+            (start, end) = (a, b)
+        }
+    }
+
+    package struct OldScript: Equatable, Sendable {
+        /// When another one took its place.
+        package var until: Date
+        package var text: String
+
+        package init(until: Date, text: String) {
+            self.until = until
+            self.text = text
+        }
+
+        var line: String { until.formatted(.iso8601) + " " + text }
+
+        /// nil: not written by the app. It is left where it is.
+        init?(_ line: String) {
+            guard let gap = line.firstIndex(of: " "), let at = try? Date(String(line[..<gap]), strategy: .iso8601) else { return nil }
+            (until, text) = (at, String(line[line.index(after: gap)...]))
+        }
+    }
+
     /// What is different. Links are added and taken away one by one, so two who link at once both get theirs.
     package struct Change: Equatable, Sendable {
         package var title: String?, thought: String?, script: String?, source: String?
@@ -69,6 +139,8 @@ package struct Idea: Identifiable, Equatable, Sendable {
         package var add: [Link: [String]], remove: [Link: [String]]
         /// The `version` that was read before. Needed to put other words in place of words.
         package var seen: String?
+        /// The script that was there is kept as an older version. Off only between two moments of the same writing.
+        package var keepsScript = true
 
         package init(title: String? = nil, thought: String? = nil, script: String? = nil, source: String? = nil, stage: Stage? = nil,
                      add: [Link: [String]] = [:], remove: [Link: [String]] = [:], seen: String? = nil) {
@@ -186,7 +258,26 @@ extension Idea {
                     thought: thought, script: p.script.map(words) ?? "", rest: words(p.rest),
                     source: f.string("source"), addedBy: f.string("ftc_added_by"),
                     added: (f.string("ftc_added") ?? f.string("created") ?? f.string("date")).flatMap(date) ?? born, changed: changed,
-                    linked: Link.allCases.reduce(into: [:]) { let l = f.list($1.key); if !l.isEmpty { $0[$1] = l } }, files: files)
+                    linked: Link.allCases.reduce(into: [:]) { let l = f.list($1.key); if !l.isEmpty { $0[$1] = l } }, files: files,
+                    plan: plan(f), olderScripts: f.list(versionsKey).compactMap(OldScript.init))
+    }
+
+    static let versionsKey = "ftc_script_versions"
+
+    private static func plan(_ f: MarkdownFile) -> Plan? {
+        guard let rough = f.string("ftc_rough_take") else { return nil }
+        return Plan(rough: rough, set: f.string("ftc_rough_set"), isLong: f.string("ftc_length") == "long", seconds: f.string("ftc_seconds").flatMap { Int($0) }.flatMap { (1...36_000).contains($0) ? $0 : nil },
+                    lens: f.string("ftc_lens"), hook: f.string("ftc_hook"), moments: f.list("ftc_moments").compactMap(Moment.init))
+    }
+
+    private static func write(_ p: Plan, to f: inout MarkdownFile) {
+        f.set("ftc_rough_take", .text(oneLine(p.rough)))
+        if let set = p.set { f.set("ftc_rough_set", .text(oneLine(set))) }
+        f.set("ftc_length", .text(p.isLong ? "long" : "short"))
+        if let s = p.seconds { f.set("ftc_seconds", .text("\(s)")) }
+        if let lens = p.lens.map(oneLine), !lens.isEmpty { f.set("ftc_lens", .text(lens)) }
+        if let hook = p.hook.map(oneLine), !hook.isEmpty { f.set("ftc_hook", .text(hook)) }
+        if !p.moments.isEmpty { f.set("ftc_moments", .list(p.moments.map(\.text))) }
     }
 
     static func date(_ s: String) -> Date? {
@@ -198,7 +289,7 @@ extension Idea {
     }
 
     /// Makes the change in the file's bytes, and gives it an id if it has none. `name`: its title when the file says none.
-    static func apply(_ c: Change, to f: inout MarkdownFile, named name: String, newID: () -> String = Idea.newID) throws {
+    static func apply(_ c: Change, to f: inout MarkdownFile, named name: String, now moment: Date = Date(), newID: () -> String = Idea.newID) throws {
         if let schema = f.string("ftc_schema"), schema != schemaName { throw Trouble.newer }
         if f.hasForeignFields { throw Trouble.foreign }
         func now(_ f: MarkdownFile) -> Idea { read(f, stage: .idea, file: URL(fileURLWithPath: "/").appendingPathComponent(name + ".md"), folder: nil, born: .distantPast, changed: .distantPast) }
@@ -241,6 +332,11 @@ extension Idea {
         }
         if let script, script != was.script {
             guard !script.split(separator: "\n").contains(where: { $0.trimmingCharacters(in: .whitespaces) == endOfScript }) else { throw Trouble.words("A script can't have the line \(endOfScript) in it.") }
+            if c.keepsScript, !was.script.isEmpty {
+                // Every line that is there stays, also one this version of the app can't read.
+                if f.has(versionsKey), f.value(versionsKey) == nil { throw Trouble.odd(versionsKey) }
+                if !was.olderScripts.contains(where: { $0.text == was.script }) { f.set(versionsKey, .list(f.list(versionsKey) + [OldScript(until: moment, text: was.script).line])) }
+            }
             if parts(f).script == nil { f.append(["## Script", ""]) }
             f.replace(parts(f).script!, with: script)
             mark(&f, script)
@@ -265,7 +361,7 @@ extension Idea {
         f.insert(endOfScript, at: min(f.lines.count, start + count))
     }
 
-    static func make(title: String, thought: String, script: String, source: String?, addedBy: String?, linked: [Link: [String]], now: Date) throws -> Data {
+    static func make(title: String, thought: String, script: String, source: String?, addedBy: String?, linked: [Link: [String]], plan: Plan? = nil, now: Date) throws -> Data {
         var f = MarkdownFile(Data())
         f.set("type", .text("idea"))
         f.set("title", .text(oneLine(title)))
@@ -275,6 +371,7 @@ extension Idea {
         f.set("created", .text(day.string(from: now)))
         f.set("ftc_added", .text(now.formatted(.iso8601)))
         if let by = addedBy.map(oneLine), !by.isEmpty { f.set("ftc_added_by", .text(by)) }
+        if let plan { write(plan, to: &f) }
         try apply(.init(title: title, thought: thought, script: script, source: source.flatMap { oneLine($0).isEmpty ? nil : $0 }, add: linked), to: &f, named: "")
         return f.data
     }
