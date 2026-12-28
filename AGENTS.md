@@ -6,10 +6,10 @@ Native Mac app for talking-head takes. Called Recorder at first: the code, the b
 
 OpenCam is in rapid development. Push, merge and test live.
 
-- When it builds and the check at the bottom of this page passes, push, merge to `main` and install it the same day. Don't wait for a review or an OK, and don't hold a change back to polish it.
+- When it builds and the check at the bottom of this page passes, always merge to `main` and install it, in one go. Never ask first, don't wait for a review, and don't hold a change back to polish it.
 - Keep pull requests small, one thing each. The real test is using the installed app.
 - Something wrong after a merge: fix it forward with a small pull request, or revert it. Don't stop the other work for it.
-- What stays: the hard rules below, a passing check before every merge, a copy of the installed app before it is replaced, and never quitting the app while someone uses it. Fast is fine because a recording is never at risk.
+- What stays: the hard rules below, a passing check before every merge, and a copy of the installed app before it is replaced. If the app is open, quit it the normal way for the install and open it again, but never during a recording or an export. Fast is fine because a recording is never at risk.
 - Calls and the podcast studio are the exception: they are merged after the owner has tried them.
 
 `docs/CAPABILITIES.md` is the list of what the app does. Update it in the same commit as any change to behavior, and mark things Tested only when they were.
