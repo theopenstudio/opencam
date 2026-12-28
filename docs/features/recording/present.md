@@ -43,10 +43,10 @@ Present, with people in it. All of them open one link.
 - **Stream** asks for the monitors as Present does, copies the link, takes OpenCam's window away and runs the take. Before it can, guest calls have to be on and set up: if not, Stream says what is missing and opens that place in Settings. Present always works.
 - It can start in the middle of a take, and while you present: **Let Someone Join** in the menu. The take goes on in the same file.
 - Who opens the link waits. A card on your monitor shows their picture and name: **Let in** or **Not now**. Nobody comes in without Let in.
-- People can join at any time, also in the middle of a take, with the same link. Each is let in, floats beside the others, has a place of their own in the video and a recording of their own from when they came. Up to four are in the picture at once. Anyone after that is heard and recorded, and is not in the picture.
+- People can join at any time, also in the middle of a take, with the same link. Each is let in, floats beside the others, has a place of their own in the video and a recording of their own from when they came. Up to four are in the picture at once. Anyone after that is heard and recorded, and is not in the picture. With three or four their faces are smaller, also when yours is large.
 - They see the monitor you are on, live, and never one that isn't ticked.
 - **View**, switched while recording: Faces Over the Screen, Faces Beside the Screen, Faces Above the Screen, Just Us (Just Me with nobody there) and Only the Screen.
-- A take is never ended, cut or lost by any of this. If the call can't open, the take and Present go on without it, and one line says why.
+- A take is never ended, cut or lost by any of this. If a stream can't open, Stream starts nothing and says why while OpenCam's window is still there. While you present already, the take goes on, and a small card near your face says why.
 - Back to OpenCam lands in the Studio with everybody still there. Stop saves the take, and the call goes on until you leave the room.
 - Saved, each on its own: each camera, each mic, each monitor, each guest's own recording, and where the pointer was and what was clicked, in `<take>.pointer.json`. No keys are ever recorded. The pointer is still drawn in the screen's video.
 
