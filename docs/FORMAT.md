@@ -73,7 +73,7 @@ While the take records, `<take>.pointer.log` gets the same things a line at a ti
 }
 ```
 
-`t` is the take's time, as in the pointer file: seconds from the start, with pauses left out. A line written while the take was paused has the time it is paused at. `at` is the clock time. `from` is the guest who wrote it, missing when it was you. `only` is true for a private line, between you and one guest: the one in `to` when you wrote it, the one in `from` when they did. The words are as other people wrote them, only without control characters and at most 1000 characters. It has names and private messages in it, so look before you pass a take or its raw package on. In a raw package it is in `Chat/`.
+`t` is the take's time, as in the pointer file: seconds from the start, with pauses left out. A line written while the take was paused has the time it is paused at. `at` is the clock time. `from` is the guest who wrote it, missing when it was you. `only` is true for a private line, between you and one guest: the one in `to` when you wrote it, the one in `from` when they did. The words are as other people wrote them, only without control characters and at most 1000 characters. It has names and private messages in it, so look before you pass a take on. In a raw package it is in `Chat/`, without the private lines.
 
 
 `schema` is `freethecam.project/1`. Also `id`, `name` and `created_at`.

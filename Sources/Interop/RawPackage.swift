@@ -115,7 +115,7 @@ package struct RawPackage {
     /// Where the pointer was in each recording that has it. See `PointerTrack`.
     var pointers: [URL] = []
     /// What was written in the call's chat during each recording that has it. See `ChatTrack`.
-    var chats: [URL] = []
+    var chats: [(file: URL, track: ChatTrack)] = []
     package var hasTranscript: Bool { transcript != nil }
 
     // MARK: Writing
@@ -143,10 +143,16 @@ package struct RawPackage {
                     try fm.copyItem(at: f.url, to: to.appendingPathComponent(f.file))
                 }
             }
-            for (folder, files) in [("Pointer", pointers), ("Chat", chats)] where !files.isEmpty {
-                let to = work.appendingPathComponent(folder)
+            if !pointers.isEmpty {
+                let to = work.appendingPathComponent("Pointer")
                 try fm.createDirectory(at: to, withIntermediateDirectories: true)
-                for file in files { try fm.copyItem(at: file, to: to.appendingPathComponent(file.lastPathComponent)) }
+                for file in pointers { try fm.copyItem(at: file, to: to.appendingPathComponent(file.lastPathComponent)) }
+            }
+            if !chats.isEmpty {
+                let to = work.appendingPathComponent("Chat")
+                try fm.createDirectory(at: to, withIntermediateDirectories: true)
+                // The package goes to other people, so what was only between two stays here.
+                for (file, track) in chats { try track.write(to: to.appendingPathComponent(file.lastPathComponent)) }
             }
             let target = Self.folder(name, title: fileTitle, in: place)
             let saved = edit.room.flatMap { Rooms.find($0.id) }
@@ -547,8 +553,8 @@ package struct RawPackage {
             lines += pointers.map { "    \($0.lastPathComponent)" }
         }
         if !chats.isEmpty {
-            lines.append("Chat/  what was written in the call's chat while recording, private messages too, in each recording's own seconds")
-            lines += chats.map { "    \($0.lastPathComponent)" }
+            lines.append("Chat/  what was written in the call's chat while recording, without private messages, in each recording's own seconds")
+            lines += chats.map { "    \($0.file.lastPathComponent)" }
         }
         list("Audio", audios, people.isEmpty ? "the mic, 48 kHz" : "the mic and each guest's voice, 48 kHz, one file each")
         lines += [

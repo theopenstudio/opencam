@@ -65,6 +65,15 @@ final class ChatTrackTests: XCTestCase {
     private func sam(_ text: String, only: Bool = false) { page.onMessage?(.chat(guest: "guest-sam", text: text, only: only)) }
     private var exists: Bool { FileManager.default.fileExists(atPath: ChatTrack.url(for: movie).path) }
 
+    /// The package for an editor goes to other people.
+    func testPrivateLinesStayOutOfThePackage() {
+        var track = ChatTrack()
+        track.lines = [.init(t: 1, at: Date(), from: "a", to: nil, name: "Sam", text: "hi", only: false), .init(t: 2, at: Date(), from: "a", to: nil, name: "Sam", text: "psst", only: true)]
+        XCTAssertEqual(track.open?.lines.map(\.text), ["hi"])
+        track.lines.removeFirst()
+        XCTAssertNil(track.open)
+    }
+
     func testRoundTrip() throws {
         var track = ChatTrack()
         let at = Date(timeIntervalSince1970: 1_796_000_000)

@@ -43,12 +43,21 @@ package struct ChatTrack: Codable, Equatable {
         (try? SafeFile.read(url(for: movie), works: { read($0) != nil })).flatMap { $0 }.flatMap(read)
     }
 
+    /// Without what was only between two people. nil: nothing is left.
+    package var open: ChatTrack? {
+        var new = self
+        new.lines.removeAll(where: \.only)
+        return new.lines.isEmpty ? nil : new
+    }
+
     /// Whole or not at all.
-    package func save(for movie: URL) throws {
+    package func save(for movie: URL) throws { try write(to: Self.url(for: movie)) }
+
+    package func write(to file: URL) throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        try SafeFile.write(encoder.encode(self), to: Self.url(for: movie))
+        try SafeFile.write(encoder.encode(self), to: file)
     }
 
     /// Nothing is after the video's end. What somebody said is kept, at the end.
