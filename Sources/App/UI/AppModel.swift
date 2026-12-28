@@ -108,7 +108,11 @@ final class AppModel: ObservableObject {
     let scripts = ScriptLibrary()
     /// Writes scripts for the Generate Script sheet.
     let scriptMaker: ScriptMaker
-    let scriptChat = ScriptChatModel(source: .live())
+    /// The chat about the script you read from.
+    let scriptChat: ScriptChatModel
+    /// The chat about the open take's script. Where both are about the same script, it is one chat.
+    let editorChat: EditorChat
+    private var chatWatch: Set<AnyCancellable> = []
     /// Finds takes to record in a rough one.
     let rough: RoughMaker
     /// What goes on once the studio has a place.
@@ -159,6 +163,7 @@ final class AppModel: ObservableObject {
         didSet {
             jobs.recording(state != .idle)
             scriptChat.engine(state)
+            editorChat.model.engine(state)
             if state != .idle {
                 tour.cancel()
                 // No script is written during a take. A cancelled one makes no file.
@@ -521,14 +526,21 @@ final class AppModel: ObservableObject {
     private var whenFinished: (() -> Void)?
 
     /// The app has one. Tests make their own, with a camera that isn't real.
-    init(engine: CaptureControlling = CaptureEngine()) {
+    init(engine: CaptureControlling = CaptureEngine(), chats: ScriptChatModel.Source? = nil) {
         self.engine = engine
+        let chats = chats ?? .live(), talks = ScriptTalks()
+        scriptChat = ScriptChatModel(source: chats, talks: talks)
+        editorChat = EditorChat(source: chats, talks: talks)
         voice = VoiceFollower(prompter: prompter)
         live = LiveWords { [engine = engine] in engine.fileTime?.seconds }
         scriptMaker = ScriptMaker(source: .live(folder: { [scripts] in scripts.folder }))
         rough = RoughMaker(source: .live(folder: { [scripts] in scripts.folder }, library: library, store: { [content] in content.store }))
         scriptChat.watch(prompter)
         scriptChat.change = { [weak self] in try self?.changeScript($0) }
+        editorChat.change = { [weak self] in try self?.changeScript(at: $0, $1) }
+        $edit.sink { [weak self] now in MainActor.assumeIsolated { self?.editorChat.follow(now) } }.store(in: &chatWatch)
+        // The script was changed in Record, and the take's may be the same one.
+        prompter.$script.dropFirst().sink { [weak self] _ in MainActor.assumeIsolated { self?.editorChat.readIfShown() } }.store(in: &chatWatch)
         // Starts the first check of what AI is connected, so the first run after launch knows.
         _ = AIConnections.shared
         engine.delegate = self
@@ -604,6 +616,7 @@ final class AppModel: ObservableObject {
                 self?.library.reload()
                 self?.checkFootage()
                 self?.checkCameraFiles()
+                self?.editorChat.readIfShown()
             }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
@@ -2919,6 +2932,26 @@ final class AppModel: ObservableObject {
         guard save(draft) else { throw Trouble("The script could not be saved, so nothing was changed.") }
     }
 
+    /// The same for a script that may not be the open one: the open take's. It never makes a new file. When it can't be saved, it throws and nothing was changed.
+    func changeScript(at file: URL, _ make: (String) throws -> String) throws {
+        func isOpen() -> Bool { prompter.script?.url.map { ScriptChatStore.Key(url: $0, title: "") == ScriptChatStore.Key(url: file, title: "") } ?? false }
+        if isOpen(), !endScriptEdit(keep: true) { throw Trouble("The line you are editing could not be saved, so nothing was changed.") }
+        let script = try ScriptFile(file), new = try make(script.text)
+        guard !PrompterScript(text: new, title: "", url: nil).lines.isEmpty else { throw Trouble("That would leave nothing to read, so nothing was changed.") }
+        try script.save(new)
+        // The reader has it too: it shows there, at the same place.
+        guard isOpen(), let old = prompter.script else { return }
+        let now = PrompterScript(text: new, title: old.title, url: old.url)
+        use(now, line: ScriptFile.place(of: prompter.currentLine, from: old.lines, to: now.lines))
+    }
+
+    /// Opens or closes the chat about the open take's script.
+    func toggleEditorChat() {
+        guard let edit else { return }
+        editorChat.model.wantsTyping = edit.inspector != .chat
+        edit.toggleChat()
+    }
+
     private func use(_ script: PrompterScript, line: Int) {
         scriptChat.follow(script)
         prompter.load(script, line: line)
@@ -3035,7 +3068,7 @@ final class AppModel: ObservableObject {
     // MARK: Hotkeys
 
     /// True when the key was ours.
-    private func handleKey(_ event: NSEvent) -> Bool {
+    func handleKey(_ event: NSEvent) -> Bool {
         // A part of the editor being dragged goes back.
         if event.keyCode == 53, event.window === window, edit?.tiling.cancel() == true { return true }
         // While the guide is open its keys page through it, and none reach the recording commands.

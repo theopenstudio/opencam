@@ -71,7 +71,7 @@ final class TileShots: XCTestCase {
 
     private typealias Row = EditorTiles.Row
     /// Every part at full width, half, a third and small, in as few layouts as it takes.
-    private static let layouts: [(String, EditorTiles)] = [
+    static let layouts: [(String, EditorTiles)] = [
         ("halves", EditorTiles(rows: [Row(tiles: [.picture, .words], even: true), Row(tiles: [.inspector, .timeline], even: true), Row(tiles: [.tools])])),
         ("halves2", EditorTiles(rows: [Row(tiles: [.picture, .inspector], even: true), Row(tiles: [.timeline, .tools], even: true), Row(tiles: [.words])])),
         ("thirds", EditorTiles(rows: [Row(tiles: [.words, .picture, .timeline], even: true), Row(tiles: [.inspector, .tools], even: true)])),

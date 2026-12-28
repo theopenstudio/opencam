@@ -4,16 +4,28 @@ import Foundation
 package enum ScriptPartner {
     /// The script as it is now.
     package struct Script: Equatable, Sendable {
+        /// What the words are.
+        package enum Kind: Sendable {
+            /// A script that can be changed.
+            case script
+            /// The lines a take was read from. Its file isn't there, so they stay as they are.
+            case recorded
+            /// What was said in a take that has no script.
+            case said
+        }
+
         package var title: String
         /// As it was written, without what is at the top of the file.
         package var text: String
         /// Read aloud.
         package var words: Int
+        package var kind: Kind
 
-        package init(title: String, text: String, words: Int) {
+        package init(title: String, text: String, words: Int, kind: Kind = .script) {
             self.title = title
             self.text = text
             self.words = words
+            self.kind = kind
         }
     }
 
@@ -77,8 +89,13 @@ package enum ScriptPartner {
 
     package static func text(_ script: Script, chat: [ScriptChat.Line], message: String) -> String {
         let seconds = script.words * 60 / 150
-        let title = script.title.isEmpty ? "" : "The script is called \(held(script.title)). "
-        var out = "\(title)It has \(script.words) words, about \(seconds) seconds read aloud.\n\n<script>\n\(held(script.text))\n</script>"
+        let title = script.title.isEmpty ? "" : "\(script.kind == .said ? "The take" : "The script") is called \(held(script.title)). "
+        let what = switch script.kind {
+        case .script: ""
+        case .recorded: "These are the lines they already recorded a take with. The app can't change them, so a suggestion is for the next time they record it. "
+        case .said: "There is no script. This is what they said in a take they already recorded, as text made from the sound, without the parts they cut. It can have words that were heard wrong. The app can't change it, so a suggestion is for the next time they say it. "
+        }
+        var out = "\(what)\(title)It has \(script.words) words, about \(seconds) seconds read aloud.\n\n<script>\n\(held(script.text))\n</script>"
         var said = chat.map(line)
         var count = said.reduce(0) { $0 + $1.count }
         while count > chatSent, !said.isEmpty { count -= said.removeFirst().count }

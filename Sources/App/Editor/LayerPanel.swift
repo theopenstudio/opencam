@@ -5,7 +5,7 @@ import Render
 import SwiftUI
 
 /// What the panel beside the words shows. One thing at a time.
-enum Inspector: Equatable { case layers, footage }
+enum Inspector: Equatable { case layers, footage, chat }
 
 struct InspectorPanel: View {
     let model: AppModel
@@ -16,10 +16,12 @@ struct InspectorPanel: View {
             switch edit.inspector {
             case .layers?: LayerPanel(model: model, edit: edit)
             case .footage?: FootagePanel(model: model, edit: edit, library: model.footageRoom, jobs: model.jobs)
+            // It has its own edges, so what was said scrolls right up to them.
+            case .chat?: ScriptChatView(chat: model.editorChat.model, pause: { if model.state == .recording { model.togglePause() } }) { edit.toggleChat() }
             case nil: EmptyView()
             }
         }
-        .padding(14)
+        .padding(edit.inspector == .chat ? 0 : 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .buttonStyle(.pill)
         .glass()
@@ -31,6 +33,7 @@ extension EditorModel {
         switch inspector {
         case .layers?: return timeline.layers?.contains { $0.isUsable } == true && !original
         case .footage?: return !original
+        case .chat?: return true
         case nil: return false
         }
     }

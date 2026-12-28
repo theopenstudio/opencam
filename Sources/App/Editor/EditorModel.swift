@@ -49,7 +49,7 @@ final class EditorModel: ObservableObject {
     /// How far looking for the person's face is, to place captions by it. nil: not looking.
     @Published var placing: Double?
     /// What the panel beside the words shows.
-    @Published var inspector: Inspector? = EditorModel.footageStays ? .footage : .layers
+    @Published var inspector: Inspector? = EditorModel.stays ?? .layers
     /// What the person added to the project, newest first, and how many files are being copied in. See EditorModel+Assets.
     @Published var assets: [EditorAsset] = []
     @Published var copying = 0
@@ -1090,7 +1090,7 @@ final class EditorModel: ObservableObject {
         change(fills.count > 1 ? "Insert \(fills.count) Clips" : "Insert Clip") { new = $0.insert(fills, before: target, in: length) }
         if let id = new.first { show(part: id) }
         // The panel stays for the next one.
-        if panel == .footage { inspector = .footage }
+        if panel == .footage || panel == .chat { inspector = panel }
         onSay?(fills.count > 1 ? "\(fills.count) clips went in, one after the other. What follows plays later" : "\(first.name) went in. What follows plays later")
         for (file, part) in added where part.hasVoice && partPeaks[file] == nil {
             if let found = try? await Task.detached(operation: { try EditMedia.peaks(of: part.voiceURL) }).value { partPeaks[file] = found }
@@ -1572,7 +1572,7 @@ final class EditorModel: ObservableObject {
         if !card, cropping { cropping = false }
         guard !picking else { return }
         pickedTries = []
-        if case .layer? = selection { inspector = .layers } else if selection == nil || card, inspector == .layers, Self.footageStays { inspector = .footage }
+        if case .layer? = selection { inspector = .layers } else if selection == nil || card, inspector == .layers, let stays = Self.stays { inspector = stays }
         switch selection {
         case let .cut(id)?:
             guard let cut = timeline.cuts.first(where: { $0.id == id }) ?? finds?.cuts?.first(where: { $0.id == id }) else { return picked = [] }

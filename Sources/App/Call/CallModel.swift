@@ -977,6 +977,10 @@ final class CallModel: ObservableObject {
             for s in record.segments where s.at != nil || s.mime != nil { all.insert(.init(kind: .full, take: take, guest: guest, part: s.part, segment: s.segment)) }
             var whole = !all.isEmpty && !unsent.contains(guest)
             for id in all where whole { whole = await store.pieces(id)?.whole == true }
+            // The call saw them in a part that nothing of their own is from.
+            for id in await store.segments(take: take, guest: guest, kind: .backup) where whole && !all.contains(where: { $0.part == id.part }) {
+                whole = await store.pieces(id)?.bytes == 0
+            }
             guard whole || over, let place = record.room.isEmpty ? room : record.room else { continue }
             onArrived(place, guest, take, whole)
         }

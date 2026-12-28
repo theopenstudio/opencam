@@ -666,6 +666,13 @@ final class CallTests: XCTestCase {
             call.tick((host: 1000, file: 0))
         }
 
+        /// Pause, and at once Resume.
+        func resume(at time: Double) {
+            call.partEnded(at: time)
+            call.partStarted("REC_1", at: time)
+            call.tick((host: 1000 + time, file: time))
+        }
+
         /// A whole segment: what is in it, and the last piece. `at`: the Mac's clock, in seconds.
         func send(_ guest: String, _ kind: Piece.Kind, _ segment: Int, part: Int = 0, at: Double, _ data: String) {
             let start = offset + at * 1000
@@ -722,6 +729,32 @@ final class CallTests: XCTestCase {
         for (i, at) in [1002.0, 1030].enumerated() { c.send("guest-sam", .backup, i, at: at, "visit \(i)") }
         let two = try await c.copies("guest-sam", 2)
         XCTAssertEqual(two.count, 2)
+        let whole = try await c.finish("guest-sam")
+        XCTAssertEqual(whole, true)
+    }
+
+    /// A pause, and then the call has a copy of the new part and nothing of their own came, not even word that it started.
+    @MainActor func testAPartWithOnlyTheCallsCopyIsMissing() async throws {
+        let c = try await RecordedCall(try madeUpCall(html: Self.clockPage), in: try temp())
+        c.send("guest-sam", .full, 0, at: 1001, "own")
+        c.send("guest-sam", .backup, 0, at: 1002, "copy")
+        c.resume(at: 100)
+        c.send("guest-sam", .backup, 1, part: 1, at: 1102, "copy")
+        let two = try await c.copies("guest-sam", 2)
+        XCTAssertEqual(two.map(\.part), [0, 1])
+        let whole = try await c.finish("guest-sam")
+        XCTAssertEqual(whole, false)
+    }
+
+    @MainActor func testAfterAPauseAllOfItIsHere() async throws {
+        let c = try await RecordedCall(try madeUpCall(html: Self.clockPage), in: try temp())
+        for part in 0..<2 {
+            if part == 1 { c.resume(at: 100) }
+            c.send("guest-sam", .full, 0, part: part, at: 1001 + Double(part) * 100, "own")
+            c.send("guest-sam", .backup, part, part: part, at: 1002 + Double(part) * 100, "copy")
+        }
+        let two = try await c.copies("guest-sam", 2)
+        XCTAssertEqual(two.map(\.part), [0, 1])
         let whole = try await c.finish("guest-sam")
         XCTAssertEqual(whole, true)
     }

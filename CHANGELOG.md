@@ -2,12 +2,20 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.115.1 (2026-12-27)
+## 1.116.1 (2026-12-28)
 
 - Guest calls: a guest who drops out or reloads and comes back while the same part records has a call copy for each visit. Before, the copy ended where they dropped, and for a guest whose browser can't record itself that was all there was (ARI-1102).
 - Guest calls: each call copy says when it started, so Separate Tracks puts it at its own place in the take and not at the start of the part. The copy of a guest whose browser can't record itself is in that list too. Takes from before stay as they are.
-- Guest calls: one more call copy, after a return or a pause, no longer makes OpenCam say that some of a guest's own recording is missing.
+- Guest calls: one more call copy, after a return or a pause, no longer makes OpenCam say that some of a guest's own recording is missing. It still says so for a part that only the call has a copy of. That can be a guest whose camera and mic were both off for all of it.
 - Under the hood: `npm run build -- --check` in `Web/`, also part of `npm test`, fails when the call page in the app is not what `Web/` builds.
+
+## 1.116 (2026-12-27)
+
+- The script chat is in the editor too (ARI-1241). Click Chat above the words and ask about the script of the take you are cutting, or for a better line. It opens in the side panel, beside the words, moves and sizes like every other part, and stays open in the next take.
+- It is the same chat as in Record. What you asked in one place is there in the other, and each has its own box for what you are typing. Use this changes the script's file and keeps the old version first. It never touches the video, its words or its cuts, and the chat says so under the suggestion.
+- If the script's file isn't there any more, the chat is about the lines you recorded with. With no script, it is about what you say in the video, as it is cut now. Both only answer: the panel says Read only, and there is no Use this.
+- In Record: a question you are typing now stays with its script when you open another one, and an answer on its way goes on and lands in the chat it was asked in. Before, it was stopped.
+- In a small window the transcript's text size buttons are in its three dots when they don't fit beside Chat, so the words keep their lines.
 
 ## 1.115 (2026-12-27)
 
