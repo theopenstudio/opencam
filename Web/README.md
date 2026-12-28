@@ -176,7 +176,7 @@ To OpenCam:
 | `guestRecording` | A guest's segment started: take, part, segment, `at` (on the host page's clock), `error`, mime, width, height. |
 | `guestStopped` | A guest's segment stopped: pieces, bytes, why. |
 | `full` | One piece of a guest's own recording: `guest`, `key`, the `ChunkInfo` fields, and `data` in base64. Write it, then `ack` it. |
-| `backup` | One piece of the call quality copy this page records of a guest: take, part, segment, seq, final, mime, `at` (host page clock), width, height, `data` in base64. No ack. |
+| `backup` | One piece of the call quality copy this page records of a guest: take, part, segment, seq, final, mime, `at` (when the segment started, on the host page's clock), width, height, `data` in base64. No ack. Segments are counted for each guest while this page is open, so one who comes back in the same part gets a new one. |
 | `react` | A guest sent a reaction: `guest`, `emoji`. |
 | `knock` | How somebody who waits looks now: `guest`, and `picture`, a small JPEG in base64. |
 | `levels` | How loud each guest is, 0 to 1, a few times a second while somebody can be heard. |
@@ -265,6 +265,7 @@ npm run test:unit    # 80 tests, no browser
 npm run build        # dist/site (guest page), dist/vercel (short links) and dist/host (host page)
 npm run test:e2e     # real Chrome and a LiveKit server on this computer
 npm run build -- --app   # also copies the host and guest pages into ../Resources/Call
+npm run build -- --check # fails if ../Resources/Call is not what this folder builds
 ```
 
 The end to end tests need Google Chrome and `livekit-server` (from [LiveKit's releases](https://github.com/livekit/livekit/releases)) on the PATH, or `LIVEKIT_SERVER` set to it. They start both themselves. Chrome runs headless, with a fake camera and mic, and muted: nothing plays out loud.
@@ -273,7 +274,7 @@ Six tests run at a time, in rooms of their own on the same two servers. A test t
 
 The page server is on port 4173 and LiveKit on 7880 to 7882. A server already on those ports is used as it is, even one from another copy of this folder. To run beside another run, pick free ports: `TEST_PAGE_PORT=4273 TEST_CALL_PORT=7990 npm run test:e2e` (LiveKit takes the port you give and the two after it).
 
-After changing anything in `src/host` or `src/core`, run `npm run build -- --app` and commit `Resources/Call` with it, so the app builds without Node.
+After changing anything in `src/host` or `src/core`, run `npm run build -- --app` and commit `Resources/Call` with it, so the app builds without Node. `npm test` fails when that was forgotten.
 
 ## Publishing the guest page
 

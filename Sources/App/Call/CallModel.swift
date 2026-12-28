@@ -885,7 +885,8 @@ final class CallModel: ObservableObject {
         guard waits.pieces < savingMost.pieces, waits.bytes + size <= savingMost.bytes else { return }
         saving[p.guest] = (waits.pieces + 1, waits.bytes + size)
         let movie = t.movie, store = storage(for: movie), id = GuestStore.SegmentID(kind: p.kind, take: p.take, guest: p.guest, part: p.part, segment: p.segment)
-        let started = p.kind == .full && p.seq == 0 ? guestClocks[p.guest].map { p.at + $0 } : nil
+        // The call's copy is timed by the host page itself.
+        let started = p.seq != 0 ? nil : p.kind == .backup ? p.at : guestClocks[p.guest].map { p.at + $0 }
         Task { [weak self] in
             defer { if let now = self?.saving[p.guest] { self?.saving[p.guest] = now.pieces > 1 ? (now.pieces - 1, now.bytes - size) : nil } }
             do {
@@ -913,15 +914,18 @@ final class CallModel: ObservableObject {
             : "\(name(of: p.guest)) sent more than \(size(Int64(limits.most))) for one take, so OpenCam stopped saving it. What came is kept, and the rest stays on their computer.")
     }
 
-    /// When the start of a segment wasn't heard, its first piece says it, on the guest's clock.
+    /// When the start of a segment wasn't heard, its first piece says it, on the guest's clock. For the call's copy that is the only word of it.
     private func noteStart(_ id: GuestStore.SegmentID, hostPage at: Double, of movie: URL) {
-        let store = storage(for: movie)
+        let store = storage(for: movie), name = known[id.guest] ?? "", room = room ?? ""
         later { [weak self] in
             guard let self, let offset = await self.offset() else { return }
             let parts = self.takes[id.take]?.parts ?? []
-            _ = try? await store.change(take: id.take, guest: id.guest) { r in
+            _ = try? await store.change(take: id.take, guest: id.guest, name: name, room: room) { r in
                 if r.parts.isEmpty { r.parts = parts }
-                r.segment(id.part, id.segment) { g in if g.at == nil { g.at = (at - offset) / 1000 } }
+                r.segment(id.part, id.segment) { g in
+                    let at = (at - offset) / 1000
+                    if id.kind == .backup { g.backupAt = g.backupAt ?? at } else { g.at = g.at ?? at }
+                }
             }
         }
     }
@@ -932,10 +936,17 @@ final class CallModel: ObservableObject {
         let store = storage(for: t.movie)
         if id.kind == .backup {
             // The call quality copy: joined and kept beside the guest's own, as a spare.
+            let name = known[id.guest] ?? "", room = room ?? ""
             later { [weak self] in
                 do {
                     guard let joined = try await store.join(id) else { return }
-                    try await store.change(take: id.take, guest: id.guest) { r in r.segment(id.part, id.segment) { $0.backup = joined.lastPathComponent } }
+                    let parts = self?.takes[id.take]?.parts ?? []
+                    try await store.change(take: id.take, guest: id.guest, name: name, room: room) { r in
+                        // A guest whose browser records nothing has only this to say which movie it goes with, and where.
+                        r.movie = r.movie ?? t.movie.lastPathComponent
+                        if !parts.isEmpty { r.parts = parts }
+                        r.segment(id.part, id.segment) { $0.backup = joined.lastPathComponent }
+                    }
                 } catch {
                     self?.onProblem("The call's copy of your guest could not be joined: \(error.localizedDescription)")
                 }
@@ -962,9 +973,14 @@ final class CallModel: ObservableObject {
         for guest in t.guests.sorted() {
             guard let record = await store.record(take: take, guest: guest) else { continue }
             var all = Set(await store.segments(take: take, guest: guest, kind: .full))
-            for s in record.segments { all.insert(.init(kind: .full, take: take, guest: guest, part: s.part, segment: s.segment)) }
+            // One with only the call's copy isn't a recording of theirs: the two are counted apart.
+            for s in record.segments where s.at != nil || s.mime != nil { all.insert(.init(kind: .full, take: take, guest: guest, part: s.part, segment: s.segment)) }
             var whole = !all.isEmpty && !unsent.contains(guest)
             for id in all where whole { whole = await store.pieces(id)?.whole == true }
+            // The call saw them in a part that nothing of their own is from.
+            for id in await store.segments(take: take, guest: guest, kind: .backup) where whole && !all.contains(where: { $0.part == id.part }) {
+                whole = await store.pieces(id)?.bytes == 0
+            }
             guard whole || over, let place = record.room.isEmpty ? room : record.room else { continue }
             onArrived(place, guest, take, whole)
         }

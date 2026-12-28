@@ -63,7 +63,8 @@ package struct GuestSegment: Codable, Equatable {
     package var length: Double?
     /// The movie made of it in the project, once it is in the take.
     package var added: String?
-    /// The call quality copy of the same stretch, joined, and when it started.
+    /// The call quality copy with this number, joined, and when it started, in seconds on the Mac's clock. Its segments are counted
+    /// apart from the guest's own, so it can be of another stretch of the part.
     package var backup: String?
     package var backupAt: Double?
 

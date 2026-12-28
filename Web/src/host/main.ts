@@ -147,6 +147,8 @@ const page = {
   recording: null as RecordOrder | null,
   ended: false,
   guests: new Map<string, Guest>(),
+  /** The next segment of each guest's call copy. It outlives their visits, so one who comes back in the same part gets new names. */
+  copySegments: new Map<string, number>(),
   /** Who opened their link and isn't let in yet: only OpenCam sees them. */
   knocks: new Map<string, Knock>(),
   why: '' as string,
@@ -527,7 +529,7 @@ function addGuest(participant: RemoteParticipant): Guest {
     reacted: [],
   };
   tile.hidden = guest.removed;
-  guest.copy = new CallCopy(video, () => guestName(guest), () => showsPicture(guest), {
+  guest.copy = new CallCopy(video, () => guestName(guest), () => showsPicture(guest), () => nextCopySegment(guest.identity), {
     started(segment, at, mime, width, height) {
       const part = guest.copyPart;
       if (part) guest.copyRuns.set(segment, { ...part, at, mime, width, height });
@@ -757,6 +759,12 @@ async function stop(take: string, part: number): Promise<void> {
       await stopCopy(guest);
     }),
   );
+}
+
+function nextCopySegment(identity: string): number {
+  const next = page.copySegments.get(identity) ?? 0;
+  page.copySegments.set(identity, next + 1);
+  return next;
 }
 
 function startCopy(guest: Guest): void {

@@ -142,15 +142,17 @@ final class TakeTracksTests: XCTestCase {
         let folder = dir.appendingPathComponent("Inbox.ftc/guests/take-1/guest-ab")
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         try fm.copyItem(at: sam, to: folder.appendingPathComponent("backup-p1-s0.mp4"))
-        let note = #"{"guest":"guest-ab","name":"Sam","room":"r","take":"take-1","movie":"\#(file)","parts":[{"part":1,"start":0.5,"clock":10}],"segments":[{"part":1,"segment":0,"backup":"backup-p1-s0.mp4"},{"part":1,"segment":1,"backup":"../guest.json"}]}"#
+        // They dropped out and came back in the same part.
+        try fm.copyItem(at: sam, to: folder.appendingPathComponent("backup-p1-s2.mp4"))
+        let note = #"{"guest":"guest-ab","name":"Sam","room":"r","take":"take-1","movie":"\#(file)","parts":[{"part":1,"start":0.5,"clock":10}],"segments":[{"part":1,"segment":0,"backup":"backup-p1-s0.mp4"},{"part":1,"segment":1,"backup":"../guest.json"},{"part":1,"segment":2,"backup":"backup-p1-s2.mp4","backupAt":15}]}"#
         try Data(note.utf8).write(to: folder.appendingPathComponent("guest.json"))
         let all = try await tracks(movie)
         XCTAssertEqual(Array(names(all).prefix(3)), ["Everyone together", "Camera", "Microphone"], "yours first")
         XCTAssertEqual(try track("Sam, camera", all).pieces.map(\.url.lastPathComponent), [sam.lastPathComponent])
         XCTAssertEqual(try track("Sam, camera", all).pieces[0].start, 1)
         let copy = try track("Sam, call copy", all)
-        XCTAssertEqual(copy.pieces.map(\.url.lastPathComponent), ["backup-p1-s0.mp4"], "nothing outside the guest's own folder")
-        XCTAssertEqual(copy.pieces[0].start, 0.5)
+        XCTAssertEqual(copy.pieces.map(\.url.lastPathComponent), ["backup-p1-s0.mp4", "backup-p1-s2.mp4"], "nothing outside the guest's own folder")
+        XCTAssertEqual(copy.pieces.map(\.start), [0.5, 5], "by the clock when it is known, else where the part starts")
         XCTAssertTrue(copy.canSave)
         XCTAssertTrue(all.tracks.contains { $0.who == "two" && $0.kind == .sound && $0.pieces.map(\.url.lastPathComponent) == [voice.lastPathComponent] })
         XCTAssertEqual(Set(all.tracks.map(\.id)).count, all.tracks.count, "two with the same name stay two")

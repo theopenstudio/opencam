@@ -10,7 +10,7 @@
     "check": "tsc --noEmit",
     "test:unit": "node --experimental-strip-types --no-warnings --test test/unit/*.test.ts",
     "test:e2e": "playwright test",
-    "test": "npm run check && npm run test:unit && npm run build && npm run test:e2e"
+    "test": "npm run check && npm run test:unit && npm run build -- --check && npm run test:e2e"
   },
   "dependencies": {
     "livekit-client": "^2.26.3"

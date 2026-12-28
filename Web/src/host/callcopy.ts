@@ -19,16 +19,18 @@ export class CallCopy {
   private recorder: PieceRecorder | null = null;
   private canvasTrack: MediaStreamTrack | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
-  private segment = -1;
   private readonly video: HTMLVideoElement;
   private readonly name: () => string;
   private readonly showsPicture: () => boolean;
+  private readonly nextSegment: () => number;
   private readonly events: CopyEvents;
 
-  constructor(video: HTMLVideoElement, name: () => string, showsPicture: () => boolean, events: CopyEvents) {
+  /** `nextSegment` counts on when the guest comes back: a number used before is a file OpenCam has already. */
+  constructor(video: HTMLVideoElement, name: () => string, showsPicture: () => boolean, nextSegment: () => number, events: CopyEvents) {
     this.video = video;
     this.name = name;
     this.showsPicture = showsPicture;
+    this.nextSegment = nextSegment;
     this.events = events;
   }
 
@@ -47,7 +49,7 @@ export class CallCopy {
     const stream = this.canvas.captureStream(30);
     this.canvasTrack = stream.getVideoTracks()[0];
     if (audio && audio.readyState === 'live') stream.addTrack(audio);
-    const segment = ++this.segment;
+    const segment = this.nextSegment();
     this.recorder = new PieceRecorder(
       stream,
       { mime: this.mime, videoBitsPerSecond: 2_500_000, audioBitsPerSecond: 128_000 },
