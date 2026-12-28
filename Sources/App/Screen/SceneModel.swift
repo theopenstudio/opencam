@@ -1,5 +1,6 @@
 import Capture
 import Carbon.HIToolbox
+import CoreMedia
 import Document
 import Editing
 import SwiftUI
@@ -8,6 +9,21 @@ import SwiftUI
 @MainActor
 final class SceneModel: ObservableObject {
     let screen = ScreenCapture()
+    /// The monitors recorded at the same time as `screen`, one capture each, by their number from 1. A number is never used twice in a take.
+    private(set) var monitors: [Int: ScreenCapture] = [:]
+    /// The size of each that has a picture.
+    @Published private(set) var monitorSizes: [Int: CGSize] = [:]
+    /// Stopped in the middle of a take. Their files are closed with it, so each is as long as the take, like the first one's.
+    private var stopped: [Int: ScreenCapture] = [:]
+    private var nextMonitor = 1
+    /// The take they write beside, and its clock. nil: none.
+    private var taking: (movie: URL, time: () -> CMTime?)?
+    /// Which file of each is being written, when they changed, and when their sizes did.
+    private var monitorFiles: [Int: Int] = [:]
+    private var monitorSwitches: [(at: Double, number: Int, file: Int)] = []
+    private var monitorResized: [Int: Double] = [:]
+    /// The screen the mouse is on, for when the main one goes away.
+    var preferred: (() -> CardSource?)?
 
     @Published var frame = FrameShape(rawValue: UserDefaults.standard.string(forKey: "frame") ?? "") ?? .native {
         didSet {
@@ -31,7 +47,7 @@ final class SceneModel: ObservableObject {
             if podcast { if let kept, time?() == nil { lay(kept) } } else if arrangement != nil, cards?.contains(where: { $0.source != .me && !$0.source.isScreen }) == true || !choices.contains(where: \.on) {
                 // One that Record has too stays. With the others in it, or not in Record's row, it waits for the Studio.
                 kept = scene
-                lay(SceneLayout(mode: screenSize == nil || mode == .camera ? .camera : mode))
+                lay(SceneLayout(mode: !hasScreen || mode == .camera ? .camera : mode))
             } else { kept = nil }
             if podcast { callCame() }
             soundChanged()
@@ -93,7 +109,7 @@ final class SceneModel: ObservableObject {
     /// Something behind the tiles can be seen, as it is laid out now.
     var showsBehind: Bool {
         let there = sources, camera = CGSize(width: 16, height: 9), size = picture?.size ?? frame.size(camera: camera)
-        return scene.showsBehind(in: size) { !there.contains($0) ? nil : $0.isScreen ? screenSize : $0 == .camera2 ? secondSize : camera }
+        return scene.showsBehind(in: size) { !there.contains($0) ? nil : $0.isScreen ? self.size(of: $0) : $0 == .camera2 ? secondSize : camera }
     }
 
     /// Picked by the person. It needs room around the tiles, so Margins goes on. One step to undo.
@@ -133,7 +149,7 @@ final class SceneModel: ObservableObject {
 
     /// Back to how it was, as if it never changed.
     func restore(_ old: Saved) {
-        guard old.mode == .camera || screenSize != nil else { return }
+        guard old.mode == .camera || hasScreen else { return }
         mode = old.mode
         arrangement = old.arrangement
         cards = old.cards
@@ -153,6 +169,7 @@ final class SceneModel: ObservableObject {
             now.crop = s.crop
             file.add(now, at: s.at)
         }
+        for s in monitorSwitches where s.at > last { file.use(s.file, crop: nil, of: s.number, from: s.at) }
         onLayout?()
     }
 
@@ -176,7 +193,7 @@ final class SceneModel: ObservableObject {
     }
 
     var scene: SceneLayout {
-        SceneLayout(mode: mode, box: box, crop: crop, fill: (arrangement != nil || mode == .background) && fill ? true : nil, source: source,
+        SceneLayout(mode: mode, box: box, crop: crop, fill: (arrangement != nil || mode == .background) && fill ? true : nil, source: source, files: fileNumbers,
                     zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil,
                     stack: stacked ? stack : nil, arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide, gaps: arrangement == nil ? nil : gaps, behind: podcast ? ground?.file : nil)
     }
@@ -185,7 +202,26 @@ final class SceneModel: ObservableObject {
     /// Who else the room has: camera 2 and guests. The room says so, and the layouts follow.
     @Published private(set) var others: [CardSource] = []
     /// What there is to lay out: you, the others in the room, and the screen.
-    var sources: [CardSource] { [.me] + others + (screenSize == nil ? [] : [.screen(0)]) }
+    var sources: [CardSource] { [.me] + others + (screenSize == nil ? [] : [.screen(0)]) + monitorSizes.keys.sorted().map { .screen($0) } }
+    /// A screen, window or monitor is in the take.
+    var hasScreen: Bool { screenSize != nil || !monitorSizes.isEmpty }
+    /// The picture of a screen.
+    func size(of source: CardSource) -> CGSize? {
+        guard case let .screen(n) = source else { return nil }
+        return n == 0 ? screenSize : monitorSizes[n]
+    }
+    /// The one the layout is about, and its picture.
+    private var main: (source: CardSource, size: CGSize)? {
+        for source in [scene.mainScreen].compactMap({ $0 }) + sources where source.isScreen {
+            if let size = size(of: source) { return (source, size) }
+        }
+        return nil
+    }
+    var mainSize: CGSize? { main?.size }
+    private var fileNumbers: [Int]? {
+        guard let last = monitorFiles.filter({ $0.value != 0 }).keys.max() else { return nil }
+        return (1...last).map { monitorFiles[$0] ?? 0 }
+    }
     private func follow() {
         let now: [CardSource] = podcast ? (secondSize == nil ? [] : [.camera2]) + (linked.map { [.guest($0)] } ?? []) : []
         if now != others { others = now }
@@ -208,6 +244,14 @@ final class SceneModel: ObservableObject {
     func use(_ new: SceneLayout) {
         guard new.look != scene.look else { return }
         willChange?(false)
+        lay(new)
+        changed()
+        if arrangement != nil { onArranged?() }
+    }
+
+    /// A layout nobody picked, so there is nothing to undo: the mouse went to another monitor.
+    func arrange(_ new: SceneLayout) {
+        guard new.mode != mode || new.arrangement != arrangement || new.cards != cards else { return }
         lay(new)
         changed()
         if arrangement != nil { onArranged?() }
@@ -287,7 +331,7 @@ final class SceneModel: ObservableObject {
         changed()
     }
     /// How big the screen is in its video.
-    var recorded: CGSize? { screenSize.map { scene.visible($0).size } }
+    var recorded: CGSize? { main.map { scene.visible($0.size, of: $0.source).size } }
     /// Where the button to remove the screen goes, in the preview.
     @Published var corner: CGPoint?
     /// Where the whole frame is, in the preview.
@@ -398,18 +442,16 @@ final class SceneModel: ObservableObject {
 
     private func screenChanged(_ size: CGSize?, _ new: CGRect?) {
         if size != screenSize { resized = time?() }
+        let had = sources, others = monitorSizes.isEmpty
         // The others stay as they are. With only you left, it is just you.
-        if size == nil { lay(arrangement != nil && !others.isEmpty ? scene.hiding(.screen(0), has: sources, frame) : SceneLayout()) }
+        if size == nil, others { lay(arrangement != nil && !self.others.isEmpty ? scene.hiding(.screen(0), has: sources, frame) : SceneLayout()) }
         crop = new
         let first = screenSize == nil
         screenSize = size
         if let t = time?() { switches.append((t, source, new)) }
         if size == nil {
-            keys = nil
-            pick = ScreenPick()
-            laidCall = false
-            wantsSound = false
-            soundChanged()
+            // With other monitors still in the take, only this one's card goes.
+            if others { soundAndKeysOff() } else if !first { gone(.screen(0), had: had) }
         } else {
             if let wanted { lay(wanted) } else if first, arrangement != nil { lay(scene.showing(.screen(0), has: sources, frame)) }
             wanted = nil
@@ -425,6 +467,143 @@ final class SceneModel: ObservableObject {
         }
         changed()
         onShared?()
+    }
+
+    private func soundAndKeysOff() {
+        keys = nil
+        pick = ScreenPick()
+        laidCall = false
+        wantsSound = false
+        soundChanged()
+    }
+
+    // MARK: More monitors
+
+    /// Another monitor, recorded beside `screen` in a file of its own. `share` gets its capture going. Returns its number.
+    func addMonitor(_ share: (ScreenCapture) async throws -> Void) async throws -> Int {
+        let n = nextMonitor, capture = ScreenCapture()
+        nextMonitor += 1
+        capture.onChange = { [weak self, weak capture] size, _ in MainActor.assumeIsolated { self?.monitorChanged(n, capture, size) } }
+        capture.onSource = { [weak self] file, t, _ in MainActor.assumeIsolated { self?.monitorSource(n, file, t) } }
+        // Whatever goes wrong with one, the camera and the other monitors are left alone.
+        capture.onProblem = { [weak self] why in MainActor.assumeIsolated { self?.onProblem?("Monitor \(n + 1): \(why) The rest is recorded as before.") } }
+        monitors[n] = capture
+        record(n, capture)
+        do { try await share(capture) } catch {
+            removeMonitor(n)
+            throw error
+        }
+        return n
+    }
+
+    private func record(_ n: Int, _ capture: ScreenCapture) {
+        guard let taking else { return }
+        capture.begin({ SceneFile.monitorURL(for: taking.movie, n, $0) }, time: taking.time)
+    }
+
+    private func monitorChanged(_ n: Int, _ capture: ScreenCapture?, _ size: CGSize?) {
+        guard let capture, monitors[n] === capture else { return }
+        guard let size else { return dropMonitor(n) }
+        if monitorSizes[n] != size { monitorResized[n] = time?() }
+        monitorSizes[n] = size
+        onLayout?()
+    }
+
+    private func monitorSource(_ n: Int, _ new: Int, _ t: Double) {
+        monitorFiles[n] = new
+        // What was noted since the size changed was about this file already.
+        let from = monitorResized[n].map { t - $0 < 0.5 ? min($0, t) : t } ?? t
+        monitorResized[n] = nil
+        monitorSwitches.append((from, n, new))
+        file.use(new, crop: nil, of: n, from: from)
+        onLayout?()
+    }
+
+    /// It stopped. Its card is hidden from now on, and if it was the main one another is.
+    private func dropMonitor(_ n: Int) {
+        guard let capture = monitors[n] else { return }
+        let had = sources, shown = monitorSizes[n] != nil
+        monitors[n] = nil
+        monitorSizes[n] = nil
+        if taking != nil { stopped[n] = capture }
+        guard shown else { return }
+        if hasScreen { gone(.screen(n), had: had) } else { noScreenLeft() }
+        changed()
+    }
+
+    func removeMonitor(_ n: Int) {
+        guard let capture = monitors[n] else { return }
+        capture.onChange = nil
+        capture.stop()
+        dropMonitor(n)
+    }
+
+    /// All the monitors beside `screen`. The layout is left to what happens to `screen`: it is stopped after this, or has stopped already.
+    func removeMonitors() {
+        let had = !monitorSizes.isEmpty
+        for (n, capture) in monitors {
+            capture.onChange = nil
+            capture.stop()
+            if taking != nil { stopped[n] = capture }
+        }
+        monitors = [:]
+        monitorSizes = [:]
+        if taking == nil { nextMonitor = 1 }
+        if had, screenSize == nil {
+            noScreenLeft()
+            changed()
+        }
+    }
+
+    /// Remove screen: every screen there is.
+    func removeScreens() {
+        removeMonitors()
+        screen.stop()
+    }
+
+    private func noScreenLeft() {
+        lay(arrangement != nil && !others.isEmpty ? scene.hiding(.screen(0), has: sources + [.screen(0)], frame) : SceneLayout())
+        soundAndKeysOff()
+        onShared?()
+    }
+
+    /// One screen of several went away. `had`: what there was with it.
+    private func gone(_ one: CardSource, had: [CardSource]) {
+        let left = had.filter { $0.isScreen && $0 != one && size(of: $0) != nil }
+        guard let first = left.first else { return }
+        var new = scene
+        if new.mainScreen == one {
+            let to = preferred?().flatMap { left.contains($0) ? $0 : nil } ?? first
+            if new.arrangement != nil { new = new.turned(to: to) } else if new.shows(one) { new = new.arranged(.round, has: [.me, to], main: to, frame) }
+        }
+        lay(new.hiding(one, has: had, frame))
+    }
+
+    /// The take has begun: each monitor beside `screen` is written too, on the same clock.
+    func beginMonitors(_ movie: URL, time: @escaping () -> CMTime?) {
+        taking = (movie, time)
+        for (n, capture) in monitors { record(n, capture) }
+    }
+
+    /// Closes the files of every screen. `done` hears on the main thread what went wrong with `screen`, with its sound, and with another monitor.
+    func finish(at end: Double, done: @escaping (String?, String?, String?) -> Void) {
+        let all = monitors.merging(stopped) { a, _ in a }
+        taking = nil
+        stopped = [:]
+        nextMonitor = (monitors.keys.max() ?? 0) + 1
+        guard !all.isEmpty else { return screen.finish(at: end) { done($0, $1, nil) } }
+        let group = DispatchGroup()
+        var why: String?, unheard: String?, other: String?
+        group.enter()
+        screen.finish(at: end) { why = $0; unheard = $1; group.leave() }
+        for (n, capture) in all.sorted(by: { $0.key < $1.key }) {
+            group.enter()
+            capture.finish(at: end) { problem, _ in
+                if let problem, other == nil { other = "Monitor \(n + 1) was not saved: \(problem) The rest is fine." }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) { done(why, unheard, other) }
     }
 
     private func sourceChanged(_ n: Int, _ t: Double, _ new: CGRect?) {
@@ -449,6 +628,11 @@ final class SceneModel: ObservableObject {
         source = nil
         switches = []
         resized = nil
+        monitorFiles = [:]
+        monitorSwitches = []
+        monitorResized = [:]
+        stopped = [:]
+        nextMonitor = (monitors.keys.max() ?? 0) + 1
         file = SceneFile(frame: frame, smooth: true)
         file.add(scene, at: 0)
     }
@@ -463,7 +647,7 @@ struct ScreenMenu: View {
         let fills = LayoutChoices.canFill(scene.scene)
         PillMenu {
             Button("Change screen...") { scene.chooseScreen() }
-            Button("Remove screen") { scene.screen.stop() }
+            Button("Remove screen") { scene.removeScreens() }
             if scene.podcast { Toggle("Record its sound", isOn: Binding(get: { scene.wantsSound }, set: { _ in scene.toggleSound() })) }
             Divider()
             ForEach(scene.choices) { choice in Toggle(choice.title, isOn: Binding(get: { choice.on }, set: { _ in scene.use(choice.scene) })) }
@@ -487,7 +671,7 @@ struct RemoveScreenButton: View {
 
     var body: some View {
         if let at = scene.corner {
-            Button { scene.screen.stop() } label: {
+            Button { scene.removeScreens() } label: {
                 Image(systemName: "xmark.circle.fill").font(.system(size: 22)).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.7))
             }
             .buttonStyle(.plain).focusable(false)
@@ -544,7 +728,7 @@ struct SceneBar: View {
 
     var body: some View {
         HStack(spacing: compact ? 4 : 7) {
-            if scene.screenSize == nil {
+            if !scene.hasScreen {
                 Button { scene.chooseScreen() } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "display")

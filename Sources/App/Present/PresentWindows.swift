@@ -3,11 +3,13 @@ import AVFoundation
 import Capture
 import SwiftUI
 
-/// Your face and the rim, on the monitor that is presented. `sync` makes them what the model says. Neither is ever in the recording: all of OpenCam is left out of it.
+/// Your face, and a rim on every monitor that is recorded. `sync` makes them what the model says. Neither is ever in the recording: all of OpenCam is left out of it.
 @MainActor
 final class PresentWindows: NSObject, NSWindowDelegate {
     private unowned let model: PresentModel
-    private(set) var rim: SnippetPanel?, face: SnippetPanel?
+    /// By the monitor each is on.
+    private(set) var rims: [CGDirectDisplayID: SnippetPanel] = [:]
+    private(set) var face: SnippetPanel?
     private var placing = false, isHidden = false
     private var settling: Timer?
     private var back: NSObjectProtocol?
@@ -21,32 +23,52 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     init(_ model: PresentModel) { self.model = model }
 
+    /// What there should be: a rim around each recorded monitor, and one face.
+    var wanted: (rims: [CGDirectDisplayID: CGRect], face: CGRect?) {
+        guard model.isOn else { return ([:], nil) }
+        return (Dictionary(model.monitors.map { ($0.id, $0.frame) }) { a, _ in a }, model.showsFace ? model.circle : nil)
+    }
+
+    /// It is being dragged, or was a moment ago.
+    var isDragging: Bool { settling?.isValid == true }
+
     func sync() {
         camera?.showsFace = model.showsFace
         guard !SnippetWindows.isOff else { return }
-        guard model.isOn, let monitor = model.monitor else { return close() }
-        let edge = rim ?? Self.makeRim()
-        if edge.frame != monitor.frame || rim == nil { edge.setFrame(monitor.frame, display: true) }
-        edge.orderFrontRegardless()
-        rim = edge
-        guard model.showsFace else { face?.orderOut(nil); return }
+        guard model.isOn else { return close() }
+        let wanted = wanted
+        for (id, edge) in rims where wanted.rims[id] == nil {
+            remove(edge)
+            rims[id] = nil
+        }
+        for (id, frame) in wanted.rims {
+            let old = rims[id], edge = old ?? Self.makeRim()
+            if old == nil || edge.frame != frame { edge.setFrame(frame, display: true) }
+            edge.orderFrontRegardless()
+            rims[id] = edge
+        }
+        guard let at = wanted.face else { face?.orderOut(nil); return }
         let circle = face ?? makeFace(picture)
         circle.delegate = self
         placing = true
-        circle.setFrame(model.circle, display: true)
+        circle.setFrame(at, display: true)
         placing = false
         circle.orderFrontRegardless()
         face = circle
+    }
+
+    private func remove(_ rim: SnippetPanel) {
+        (rim.contentView as? PresentRim)?.stop()
+        rim.orderOut(nil)
     }
 
     /// The big window first, so there is always one.
     private func close() {
         settling?.invalidate()
         if isHidden || back != nil { showMain() }
-        (rim?.contentView as? PresentRim)?.stop()
-        rim?.orderOut(nil)
+        for edge in rims.values { remove(edge) }
         face?.orderOut(nil)
-        (rim, face) = (nil, nil)
+        (rims, face) = ([:], nil)
     }
 
     /// Over everything on that monitor, and every click goes through it.
