@@ -66,7 +66,7 @@ package struct TakeTracks: Equatable, Sendable {
             switch (kind, origin) {
             case (.everyone, _): return "Everyone together"
             case (.transcript, _): return "Transcript"
-            case (.screen, _): plain = "Screen"
+            case (.screen, _): plain = number == 1 ? "Screen" : "Screen \(number)"
             case (.camera, .card): plain = "Camera file"
             case (.camera, .call): plain = "Call copy"
             case (.camera, _): plain = number == 1 ? "Camera" : "Camera \(number)"
@@ -255,9 +255,13 @@ package struct TakeTracks: Equatable, Sendable {
             put(picture, .camera, number, origin, take?.camera == "Imported" ? nil : take?.camera, guest)
 
             // Those that were recorded, also if one of them is gone.
-            var screens = SceneFile.screenURLs(for: movie)
+            var screens = SceneFile.allScreenURLs(for: movie)
             for file in noted where file.role == .screen { screens.append(movie.deletingLastPathComponent().appendingPathComponent(file.file)) }
-            for (i, url) in screens.enumerated() where !screens[..<i].contains(url) { put(await read(url), .screen, number, origin, nil, guest) }
+            for (i, url) in screens.enumerated() where !screens[..<i].contains(url) {
+                // Each monitor is a track of its own. The first screen goes by the camera's number, as it always did.
+                let monitor = SceneFile.screenNumber(ofFile: url.lastPathComponent) ?? 0
+                put(await read(url), .screen, monitor == 0 ? number : monitor + 1, origin, nil, guest)
+            }
 
             let wav = movie.deletingPathExtension().appendingPathExtension("WAV")
             let device = take?.audio.device, own = device == Take.ownSound

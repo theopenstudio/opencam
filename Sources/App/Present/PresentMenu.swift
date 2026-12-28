@@ -1,4 +1,5 @@
 import AppKit
+import Document
 
 extension PresentModel {
     /// The same menu on your face, in the menu bar and on the Dock icon.
@@ -17,13 +18,29 @@ extension PresentModel {
         let shown = showsFace
         kit.add(menu, shown ? "Hide My Face" : "Show My Face", shown ? "eye.slash" : "eye") { [weak self] in self?.showFace(!shown) }
         let all = there()
-        if all.count > 1 {
+        if monitors.count > 1 {
+            sub(menu, "Show", "display.2") { list in
+                for way in MonitorWay.allCases { kit.add(list, way.menuTitle, nil, checked: way == shownWay) { [weak self] in self?.setWay(way) } }
+            }
+        } else if all.count > 1 {
             sub(menu, "Monitor", "display.2") { list in
                 for one in all { kit.add(list, one.name, nil, checked: one.id == monitor?.id) { [weak self] in self?.move(to: one) } }
             }
         }
         menu.addItem(.separator())
         kit.add(menu, "Back to OpenCam", "macwindow.on.rectangle") { [weak self] in self?.back() }
+    }
+
+    /// Before presenting, with several monitors: which to start on, and how they show. From a right-click on the button, the menu bar and the Dock.
+    func fillStart(_ menu: NSMenu, with kit: SnippetMenu) {
+        let all = there()
+        guard phase == .off, all.count > 1 else { return }
+        sub(menu, "Present", "rectangle.inset.filled.and.person.filled") { list in
+            for one in all { kit.add(list, one.name, nil) { [weak self] in self?.start(on: one) } }
+            kit.add(list, "All Monitors", nil) { [weak self] in self?.start(on: all) }
+            list.addItem(.separator())
+            for new in MonitorWay.allCases { kit.add(list, new.menuTitle, nil, checked: new == way) { [weak self] in self?.setWay(new) } }
+        }
     }
 
     private func sub(_ menu: NSMenu, _ title: String, _ icon: String, _ fill: (NSMenu) -> Void) {

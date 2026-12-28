@@ -18,6 +18,7 @@ struct LayoutChoicesMenu: View {
         let more = edit.moreLayouts(at: time)
         if !more.isEmpty { Divider() }
         ForEach(more) { item($0) }
+        MonitorItems(edit: edit, time: time)
         let on = edit.fills(at: time), gaps = edit.gaps(at: time), swaps = edit.canSwap(at: time)
         if swaps || on != nil || gaps != nil || edit.canBack(at: time) { Divider() }
         if swaps { Button("Swap Sides") { edit.swapSides(at: time) } }
@@ -93,6 +94,16 @@ struct LayoutPicker: View {
     }
 }
 
+private struct ScreenShapesKey: EnvironmentKey { static let defaultValue: [CardSource: CGSize] = [:] }
+
+extension EnvironmentValues {
+    /// The shape of each monitor's picture, where a take has several.
+    var screenShapes: [CardSource: CGSize] {
+        get { self[ScreenShapesKey.self] }
+        set { self[ScreenShapesKey.self] = newValue }
+    }
+}
+
 /// A small drawing of a layout, from the same sums as the real one.
 struct LayoutSketch: View {
     /// `frame`: the shape of the finished picture. `camera` and `screen`: the shapes of what is in it.
@@ -100,6 +111,7 @@ struct LayoutSketch: View {
     var camera = CGSize(width: 16, height: 9), screen = CGSize(width: 16, height: 9)
     /// The main picture is a screen, and camera 2 is you.
     var ofScreen = false
+    @Environment(\.screenShapes) private var shapes
 
     private func isScreen(_ s: CardSource) -> Bool { s.isScreen || ofScreen && s == .me }
 
@@ -121,7 +133,7 @@ struct LayoutSketch: View {
             c.fill(Path(all), with: .color(.black.opacity(0.45)))
             var boxes: [(source: CardSource, box: CGRect, round: Bool)]
             if scene.arrangement != nil {
-                boxes = scene.places(in: f) { has.contains($0) ? $0.isScreen ? screen : camera : nil }.map { ($0.source, $0.box, $0.radius > min($0.box.width, $0.box.height) * 0.49) }
+                boxes = scene.places(in: f) { has.contains($0) ? $0.isScreen ? shapes[$0] ?? screen : camera : nil }.map { ($0.source, $0.box, $0.radius > min($0.box.width, $0.box.height) * 0.49) }
             } else {
                 let p = scene.place(in: f, camera: camera, screen: screen)
                 boxes = [(.me, p.cameraClip ?? p.camera, false)]
@@ -133,8 +145,11 @@ struct LayoutSketch: View {
                 c.fill(path, with: .color(Self.color(ofScreen ? one.source == .me ? .screen(0) : .me : one.source)))
                 // So one over the other can be told apart.
                 c.stroke(path, with: .color(.black.opacity(0.55)), lineWidth: 0.75)
-                if min(r.width, r.height) > 9 {
-                    c.draw(Text(Image(systemName: isScreen(one.source) ? "display" : "person.fill")).font(.system(size: min(min(r.width, r.height) * 0.5, 16))).foregroundColor(.white), at: CGPoint(x: r.midX, y: r.midY))
+                // Several monitors have their numbers, so they can be told apart.
+                let number = has.filter(\.isScreen).count > 1 ? one.source.screenNumber : nil
+                if min(r.width, r.height) > (number == nil ? 9 : 6) {
+                    let mark = number.map { Text("\($0 + 1)").bold() } ?? Text(Image(systemName: isScreen(one.source) ? "display" : "person.fill"))
+                    c.draw(mark.font(.system(size: min(max(min(r.width, r.height) * (number == nil ? 0.5 : 0.65), number == nil ? 0 : 8), 16))).foregroundColor(.white), at: CGPoint(x: r.midX, y: r.midY))
                 }
             }
         }

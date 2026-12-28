@@ -38,7 +38,7 @@ package struct Glide {
         func core(_ s: SceneLayout) -> SceneLayout {
             var s = s
             // What the screen's file is, where the face is and how far the camera is zoomed are no moves.
-            (s.crop, s.source, s.zoom, s.panX, s.panY) = (nil, nil, nil, nil, nil)
+            (s.crop, s.source, s.files, s.zoom, s.panX, s.panY) = (nil, nil, nil, nil, nil, nil)
             if let cards = s.cards { s.cards = cards.map { var c = $0; c.face = nil; return c } }
             return s
         }
@@ -78,6 +78,7 @@ package struct Glide {
             }
         }
         // The part of the screen there is now is the part to show, also in a layout from before.
+        if let now = out.last?.scene { for i in out.indices { out[i].scene.files = now.files } }
         if let now = out.last?.scene, now.shows(.screen(0)) { for i in out.indices { (out[i].scene.crop, out[i].scene.source) = (now.crop, now.source) } }
         return out
     }

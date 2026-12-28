@@ -27,6 +27,8 @@ struct CardTrack {
     /// How it is turned, and its color, from when. In time order.
     let turns: [(at: Double, transform: CGAffineTransform)]
     let cubes: [(at: Double, cube: Data?)]
+    /// A monitor's: when it has a picture. nil: whenever its track gives one.
+    var has: [CMTimeRange]? = nil
 }
 
 /// The layouts a mask was drawn over.
@@ -44,6 +46,8 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     package let requiredSourceTrackIDs: [NSValue]?
     package let passthroughTrackID: CMPersistentTrackID
     let camera: CMPersistentTrackID, screen: CMPersistentTrackID?
+    /// With several monitors, when the first one has a picture. nil: whenever its track gives one.
+    let screenHas: [CMTimeRange]?
     /// How the camera is turned, from when. In time order.
     let turns: [(at: Double, transform: CGAffineTransform)]
     let scenes: [SceneFile.Change]
@@ -75,7 +79,7 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     let grounds: [String: CIImage]
 
     /// `scenes` in time order, in the edited video's time.
-    init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
+    init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, screenHas: [CMTimeRange]? = nil, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
          blurs: [Blur] = [], before: [UUID: MasksBefore] = [:], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], room: RoomLook? = nil,
          second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil, layers: [LayerDraw] = [], cards: [CardTrack] = [], flipped: Bool = false, chosen: Bool = false, glides: [Glide.Step] = [], stills: [CardSource: CMPersistentTrackID] = [:], grounds: [String: CIImage] = [:]) {
         self.grounds = grounds
@@ -96,6 +100,7 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
         timeRange = range
         self.camera = camera
         self.screen = screen
+        self.screenHas = screenHas
         self.turns = turns
         self.scenes = scenes
         requiredSourceTrackIDs = passthrough == nil ? ([camera, screen].compactMap { $0 } + cards.map(\.track) + stills.values.sorted() + Set(layers.compactMap { if case let .track(id, _) = $0.source { id } else { nil } }).sorted()).map { NSNumber(value: $0) } : nil
@@ -106,6 +111,9 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
 
     /// Camera 2 is drawn at `t` of the edited video.
     func secondCamera(at t: Double) -> Bool { second.contains { t >= $0.at - ShapeRun.slack && t < $0.end - ShapeRun.slack } }
+
+    /// An export holds the last frame of a track that ended, so what was unplugged is told by the times.
+    static func has(_ all: [CMTimeRange]?, at t: Double) -> Bool { all?.contains { t >= $0.start.seconds - 0.002 && t < $0.end.seconds - 0.0005 } ?? true }
 
     func turn(at t: Double) -> CGAffineTransform { turns.last { $0.at <= t + 0.0005 }?.transform ?? turns.first?.transform ?? .identity }
 
@@ -155,11 +163,12 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             var others: [CardSource: CIImage] = [:]
             for card in plan.cards where scene.arrangement != nil && scene.shows(card.source) || left(card.source) != nil {
                 let went = left(card.source), now = went ?? now
+                if went == nil, !SceneInstruction.has(card.has, at: now) { continue }
                 guard let frame = image(went == nil ? card.track : plan.stills[card.source]) else { continue }
                 let up = Self.upright(frame, card.turns.last { $0.at <= now + 0.0005 }?.transform ?? card.turns.first?.transform ?? .identity)
                 others[card.source] = card.cubes.last { $0.at <= now + 0.0005 }?.cube.map { GradeTools.apply(cube: $0, to: up) } ?? up
             }
-            let screen = image(left(.screen(0)) == nil ? plan.screen : plan.stills[.screen(0)]), recorded = plan.blurs.isEmpty ? 0 : Timeline.recorded(now, plan.pieces)
+            let screen = image(left(.screen(0)) != nil ? plan.stills[.screen(0)] : SceneInstruction.has(plan.screenHas, at: now) ? plan.screen : nil), recorded = plan.blurs.isEmpty ? 0 : Timeline.recorded(now, plan.pieces)
             var parts: [UUID: [MaskPart]] = [:]
             for b in plan.blurs where b.covers(recorded) {
                 guard let before = plan.before[b.id] else { continue }
@@ -315,7 +324,8 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
         for p in scene.places(in: size, mirrored: flipped ? [.me, .camera2] : [], size: { pictures[$0]?.extent.size }) {
             guard let image = pictures[p.source] else { continue }
             let screen = p.source.isScreen
-            var one = fit(screen ? cropped(image, scene) : image, p.picture, size: size, round: 0, sharp: screen, careful: chosen)
+            // Only the first screen can be a shared window, smaller than its file.
+            var one = fit(p.source == .screen(0) ? cropped(image, scene) : image, p.picture, size: size, round: 0, sharp: screen, careful: chosen)
             let box = CGRect(x: p.box.minX, y: size.height - p.box.maxY, width: p.box.width, height: p.box.height)
             if p.radius > 0 {
                 one = rounded(one, box, p.radius)

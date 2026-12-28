@@ -83,7 +83,7 @@ extension SceneLayout {
     /// `other`'s layout, with this one's own screen file and the part of it that has something in it.
     package func laidOut(as other: SceneLayout) -> SceneLayout {
         var new = other
-        (new.crop, new.source) = (crop, source)
+        (new.crop, new.source, new.files) = (crop, source, files)
         return new
     }
 }

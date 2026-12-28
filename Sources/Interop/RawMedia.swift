@@ -49,6 +49,10 @@ extension EditMedia {
                 // Nor does a part go past where one of a guest's files starts or ends.
                 let theirs = m.map { m in people.flatMap { guestVoice($0, of: m, in: r) + guestShots($0, t, of: m, in: r) } } ?? []
                 for (source, r, shot, two) in runs.flatMap({ source, r, shot in Self.split(r, by: seconds).flatMap { r, two in Self.split(r, by: theirs).map { (source, $0.0, shot, two) } } }) {
+                    // A monitor's file can be another one partway through.
+                    let beside = m.map { m in m.monitors.indices.map { i in m.layouts(t).sources(in: r, of: i + 1) } } ?? []
+                    let marks = Set([r.start, r.end] + beside.flatMap { $0.map(\.range.start) }).sorted()
+                    for r in zip(marks, marks.dropFirst()).map({ Timeline.Range(start: $0, end: $1) }) {
                     let shift = r.start - at
                     let screen = m.flatMap { $0.screens.indices.contains(source) ? $0.screens[source] : nil }
                     func here(_ audible: [Timeline.Range]) -> [Timeline.Range] {
@@ -66,6 +70,12 @@ extension EditMedia {
                         part.videoShift = shot.shift
                         if shot.sound { part.audioShift = shot.shift }
                     }
+                    if let m, !m.monitors.isEmpty {
+                        part.monitors = m.monitors.indices.map { i in
+                            let file = beside[i].last { $0.range.start <= r.start }?.source ?? 0, all = m.files(of: i + 1)
+                            return all.indices.contains(file) ? all[file].flatMap { $0.range.end.seconds > r.start ? $0.url.lastPathComponent : nil } : nil
+                        }
+                    }
                     if let two {
                         part.camera2 = two.media.movie.lastPathComponent
                         if two.shift != 0 { part.camera2Shift = two.shift }
@@ -81,6 +91,7 @@ extension EditMedia {
                     }
                     parts.append(part)
                     at += r.length
+                    }
                 }
             }
         }
@@ -93,7 +104,7 @@ extension EditMedia {
                 return one
             },
             audios: (all + theirs).compactMap { m in m.wav.map { source($0, m.ownLength) } },
-            screens: all.flatMap { $0.screens.compactMap { $0 } }.map { source($0.url, $0.range.end.seconds, $0.size) },
+            screens: all.flatMap { ($0.screens + $0.monitors.flatMap { $0 }).compactMap { $0 } }.map { source($0.url, $0.range.end.seconds, $0.size) },
             parts: parts, edit: t, transcript: words.map { RawPackage.transcript($0, t, pieces) }, missing: missing,
             notes: t.placedNotes(in: length, files: Set(fills.keys), minimum: kit.minimumNoteLength), general: kit.exportedGeneral(t), kit: kit, fileTitle: fileTitle)
     }

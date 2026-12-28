@@ -31,6 +31,16 @@ What each one shows with little room:
 | Timeline | Every row, with its name | Icons for the names of the rows, and Settings behind one button | The same with lower rows, and the rest scrolls |
 | Tools | Buttons with their name and key | Two lines of buttons, or icons only | Icons only. The name shows when the mouse rests on one |
 
+## Several monitors
+
+For a take with several monitors in it (see [Present](../recording/present.md)). Every one is whole in its own file, so all of this only changes layouts, and each change can be undone.
+
+- The layout menus, under This part and on a right-click of the Screen row, have **Monitors, Whole Take**: Follow My Mouse, Side by Side and Staggered. It changes the way everywhere in the take and keeps when each monitor was the main one.
+- **Main Monitor, This Part** picks which monitor the part at the playhead is about: the one that fills the picture, or the big one in Staggered. The monitors are called Screen, Screen 2 and so on.
+- The Screen row says the monitor's name on a part that follows the mouse, "Staggered, screen 2 big" for a staggered one, and Monitors side by side for the third way. A part too short for the words says the number.
+- The small pictures of the layouts have the monitors' numbers in them, and include Monitors side by side and Monitors staggered.
+- A take with one screen has the menus it always had.
+
 ## How to
 
 Move the mouse over a part of the editor. A small grip with four dots shows in its upper edge. Under the picture it is in the gap. Drag it: the white bar and the small map show where the part goes. Let go to put it there, or press Esc to leave it.
@@ -49,7 +59,11 @@ To start over, pick Reset Layout there, or Reset Editor Layout in the View menu.
 | 2026-12-27 | Where the script chat goes: a sixth tile, or something the side panel shows. | In the side panel, next to Footage. Three rows of three would be full in a small window with a sixth, and saved layouts stay as they are. So the chat moves and sizes with the side panel, and it and Footage take turns. A selected layer's settings take its place, and it comes back. |
 | 2026-12-27 | Where its button goes. The header has enough buttons. | Chat, above the words, as it is above the script in Record. With little room it is in the three dots there. |
 | 2026-12-27 | In the smallest window, with the Footage panel open, the video was about 20 points high. | The play bar takes one line there, with the less used buttons behind three dots. This is the one change for someone who never moves anything. |
+| 2026-12-28 | A take can have several monitors, and what the video showed while recording may not be what is wanted. | In the layout menus: the way for the whole take, and the main monitor of one part (ARI-1244). |
+| 2026-12-28 | Following the mouse makes many short parts that all looked the same on the Screen row. | A part says its monitor, or its number when it is short. |
 
 ## Code
 
 `EditorTiles.swift` has the rules, with no drawing in it: `EditorPart` is the list of tiles with the least and the small size of each, `EditorTiles` is a layout (what can move where, and `plan`, the sums), and `EditorTileStore` keeps it, see [FORMAT.md](../../FORMAT.md). `EditorTileViews.swift` draws it: `TileLayout` places, `TileGrip` and `TileMenu` move, `TileHandle` resizes, and `TileDragMarks` is what shows during a drag. A part reads how much room it has from `\.tile`. Tests: `EditorTilesTests` for the rules, with 8,000 made-up moves in a row and each layout checked in the smallest window and a large one, `TileUITests` with made-up mouse moves, and `TileShots`, which draws every tile in every size when `TILE_SHOTS` names a folder.
+
+Several monitors: `EditorModel+Monitors.swift` and `Sources/Document/Monitors.swift`, tested in `EditorMonitorsTests`.

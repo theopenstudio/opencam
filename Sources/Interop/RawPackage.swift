@@ -21,6 +21,8 @@ package struct RawPackage {
         var camera2: String?, camera2Shift: Double?
         /// The other people, where they are heard or seen. New in 1.100.
         var guests: [GuestPart]?
+        /// The monitors recorded beside the screen: the file of the second one, of the third, and so on. null: it has none here.
+        var monitors: [String?]?
     }
 
     /// Another person during a part. Times in their files are this much later.
@@ -349,6 +351,13 @@ package struct RawPackage {
         return (Double(fill), Double(fill / min(x, y)))
     }
 
+    /// How many of `length` frames from `from` a screen's file has. nil: none.
+    private func within(_ file: String, _ from: Int, _ length: Int) -> Int? {
+        guard let f = screens.first(where: { $0.file == file }) else { return nil }
+        let n = min(length, max(1, frames(f.length)) - from)
+        return n > 0 ? n : nil
+    }
+
     private static func xml(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
             .replacingOccurrences(of: "\"", with: "&quot;")
@@ -410,6 +419,10 @@ package struct RawPackage {
             }
             if let two = c.part.camera2 { over("Video/\(two)", two, 2, c.from, c.length, c.second) }
             if let s = c.part.screen { over("Screen/\(s)", s, 1, c.from, c.length) }
+            // Above the people's lanes. One whose file ends early is only as long as its file.
+            for (i, m) in (c.part.monitors ?? []).enumerated() {
+                if let m, let length = within(m, c.from, c.length) { over("Screen/\(m)", m, 3 + people.count + i, c.from, length) }
+            }
             if let a = c.part.audio { for h in c.heard { over("Audio/\(a)", a, -1, h.from, h.length, c.audio) } }
             // Each person in a lane and a role of their own, so they can be mixed apart.
             for g in c.guests {
@@ -448,11 +461,15 @@ package struct RawPackage {
                 + "<start>\(at)</start><end>\(at + length)</end><in>\(from)</in><out>\(from + length)</out>\(file(place, f, picture: picture))\(scale)\(track)</clipitem>\n"
         }
         var camera = "", screen = "", second = "", voice = ""
+        var monitors = [String](repeating: "", count: clips.map { $0.part.monitors?.count ?? 0 }.max() ?? 0)
         var seenGuests = [String](repeating: "", count: people.count), heardGuests = seenGuests
         for c in clips {
             camera += item("Video", videos, c.part.video, at: c.at, from: c.from + c.video, length: c.length, picture: true)
             screen += item("Screen", screens, c.part.screen, at: c.at, from: c.from, length: c.length, picture: true)
             second += item("Video", videos, c.part.camera2, at: c.at, from: c.from + c.second, length: c.length, picture: true)
+            for (i, m) in (c.part.monitors ?? []).enumerated() {
+                if let m, let length = within(m, c.from, c.length) { monitors[i] += item("Screen", screens, m, at: c.at, from: c.from, length: length, picture: true) }
+            }
             for h in c.heard { voice += item("Audio", audios, c.part.audio, at: c.at + h.from - c.from, from: h.from + c.audio, length: h.length, picture: false) }
             for g in c.guests {
                 guard let n = people.firstIndex(of: g.part.id) else { continue }
@@ -473,7 +490,7 @@ package struct RawPackage {
                 <track>
         \(camera)        </track>
                 <track>
-        \(screen)        </track>\(second.isEmpty ? "" : "\n        <track>\n\(second)        </track>")\(tracks(seenGuests))
+        \(screen)        </track>\(tracks(monitors))\(second.isEmpty ? "" : "\n        <track>\n\(second)        </track>")\(tracks(seenGuests))
               </video>
               <audio>
                 <track>
@@ -526,7 +543,9 @@ package struct RawPackage {
             "cuts.json has the same cuts for other software. Times are in seconds.",
         ]
         if transcript != nil { lines.append("transcript.txt is what was said. Words in [brackets] were cut.") }
-        if !screens.isEmpty { lines.append("The screen is on its own track, above the camera, at full size.") }
+        if parts.contains(where: { $0.monitors != nil }) {
+            lines.append("Each monitor was recorded whole. Each is on a track of its own, at full size. How they shared the picture is in cuts.json.")
+        } else if !screens.isEmpty { lines.append("The screen is on its own track, above the camera, at full size.") }
         if parts.contains(where: { $0.camera2 != nil }) { lines.append("Where camera 2 shows beside the first camera, it's on a track of its own, above both. Arrange them as you like: the layout is in cuts.json.") }
         if let names = edit.guests?.map(\.name), !names.isEmpty { lines.append("\(names.joined(separator: " and ")): each voice is on a track of its own, lined up with yours.") }
         if !notes.isEmpty { lines.append("notes.json and shot-list.md are what was written on the picture while editing, with times in the edited video. The notes are also markers in edit.fcpxml.") }

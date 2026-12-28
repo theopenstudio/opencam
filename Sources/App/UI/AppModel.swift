@@ -829,7 +829,7 @@ final class AppModel: ObservableObject {
             var new = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
             let layouts = new.scenes?[take.movie.lastPathComponent] ?? SceneFile.load(for: take.movie)?.changes ?? []
             // Cards stay where they are when their pictures are flipped.
-            let screen = !SceneFile.screenURLs(for: take.movie).isEmpty || layouts.contains { $0.scene.arrangement != nil }
+            let screen = !SceneFile.allScreenURLs(for: take.movie).isEmpty || layouts.contains { $0.scene.arrangement != nil }
             new.flip(blurs: !screen)
             edit.step("Flip Picture")
             edit.timeline = new
@@ -1079,6 +1079,7 @@ final class AppModel: ObservableObject {
             scene.begin()
             let voice = inPodcast ? (engine as? CaptureEngine)?.voiceWriter(to: Guest.voiceURL(for: files.movie)) : nil
             scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }, voice: voice) { [engine] in engine.fileTime }
+            scene.beginMonitors(files.movie) { [engine] in engine.fileTime }
             let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
             let session = TakeSession(
                 info: .init(
@@ -1192,7 +1193,7 @@ final class AppModel: ObservableObject {
         guard let current = active else { return }
         active?.lastSave = Date()
         saveScene(current.files.movie)
-        let files = [current.files.movie, current.files.wav] + SceneFile.screenURLs(for: current.files.movie) + Guest.voiceURLs(for: current.files.movie) + [(engine as? CaptureEngine)?.secondFile?.file, current.note?.url].compactMap { $0 }
+        let files = [current.files.movie, current.files.wav] + SceneFile.allScreenURLs(for: current.files.movie) + Guest.voiceURLs(for: current.files.movie) + [(engine as? CaptureEngine)?.secondFile?.file, current.note?.url].compactMap { $0 }
         current.writer.saveSoon(current.session.take(at: engine.currentTime))
         Disk.flushSoon(files)
     }
@@ -1268,7 +1269,7 @@ final class AppModel: ObservableObject {
 
     private func saveScene(_ movie: URL) {
         // With a screen beside it, also when only you showed: the layouts can come later.
-        guard !scene.file.isPlain || FileManager.default.fileExists(atPath: SceneFile.screenURL(for: movie).path) else { return }
+        guard !scene.file.isPlain || !SceneFile.allScreenURLs(for: movie).isEmpty else { return }
         do { try scene.file.save(for: movie) } catch { problem = "Could not save the layout: \(error.localizedDescription)" }
     }
 
@@ -1429,7 +1430,7 @@ final class AppModel: ObservableObject {
         let words = afterTake.words(
             movie: movie, wav: sound, take: json, project: TakeLibrary.project(of: movie),
             folder: backupFolder, command: afterCommand, footage: FootageHandoff.findTool(),
-            extras: ([TakeStore.url(for: movie) ?? SceneFile.url(for: movie)] + SceneFile.screenURLs(for: movie) + Guest.voiceURLs(for: movie)).filter { fm.fileExists(atPath: $0.path) })
+            extras: ([TakeStore.url(for: movie) ?? SceneFile.url(for: movie)] + SceneFile.allScreenURLs(for: movie) + Guest.voiceURLs(for: movie)).filter { fm.fileExists(atPath: $0.path) })
         if let words {
             takeAfter[id] = afterTake
             handoff.enqueue(.init(id: id, movie: movie, wav: sound, take: json, words: words))
@@ -3504,9 +3505,10 @@ extension AppModel: CaptureEngineDelegate {
 
     nonisolated func engine(didFinishTake result: TakeResult) {
         MainActor.assumeIsolated {
-            scene.screen.finish(at: result.durationSeconds) { [self] why, unheard in
+            scene.finish(at: result.durationSeconds) { [self] why, unheard, monitor in
                 MainActor.assumeIsolated {
                     finished(result)
+                    if let monitor { problem = monitor }
                     if let unheard { problem = unheard + " Your own voice and video are fine." }
                     if let why { problem = "The screen was not saved: \(why) The camera video is fine." }
                 }
