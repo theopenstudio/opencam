@@ -159,7 +159,7 @@ final class AppModel: ObservableObject {
     }
     @Published var cameras: [DeviceInfo] = []
     @Published private(set) var detectedCameras: [DeviceInfo] = []
-    @Published private(set) var registeredCameras: [DeviceInfo] = []
+    @Published private(set) var hiddenCameras: Set<String> = []
     /// What Camera settings can offer for this camera.
     @Published private(set) var look = CameraLook()
     @Published private(set) var mics: [DeviceInfo] = []
@@ -821,9 +821,9 @@ final class AppModel: ObservableObject {
         if noReference != engine.noReference { noReference = engine.noReference }
         cameras = engine.videoDevices
         let detected = (engine as? CaptureEngine)?.detectedVideoDevices ?? cameras
-        let registered = (engine as? CaptureEngine)?.registeredVideoDevices ?? cameras
+        let hidden = (engine as? CaptureEngine)?.hiddenCameras ?? []
         if detectedCameras != detected { detectedCameras = detected }
-        if registeredCameras != registered { registeredCameras = registered }
+        if hiddenCameras != hidden { hiddenCameras = hidden }
         mics = engine.audioDevices
         if cameraID != engine.selectedVideoID { cameraID = engine.selectedVideoID; loadZoom() }
         refreshLook()
@@ -902,20 +902,19 @@ final class AppModel: ObservableObject {
         turnOn()
     }
 
-    func registerCamera(_ id: String) { (engine as? CaptureEngine)?.registerCamera(id) }
-    /// One that is plugged in and was never registered: one click uses it.
-    func useNewCamera(_ id: String) {
-        registerCamera(id)
+    func showCamera(_ id: String) { (engine as? CaptureEngine)?.showCamera(id) }
+    /// One that is plugged in but hidden: one click shows it again and uses it.
+    func useHiddenCamera(_ id: String) {
+        showCamera(id)
         choosePreviewCamera(id)
     }
     /// Why there is no camera to choose, in words.
     var noCameraText: String {
-        let known = registeredCameras.map(\.name)
         if !detectedCameras.isEmpty { return "Click a camera to use it." }
-        return known.isEmpty ? "Plug one in, or bring your iPhone near. It shows up here by itself."
-            : "\(known.formatted(.list(type: .or))) isn't connected. Plug it in, or bring your iPhone near. It shows up here by itself."
+        let away = (engine as? CaptureEngine)?.chosenCameraName.map { "\($0) isn't connected. Plug it in" } ?? "Plug one in"
+        return "\(away), or bring your iPhone near. It shows up here by itself."
     }
-    func forgetCamera(_ id: String) { (engine as? CaptureEngine)?.forgetCamera(id) }
+    func hideCamera(_ id: String) { (engine as? CaptureEngine)?.hideCamera(id) }
 
     /// The central preview chooser and the status menu select one camera, or a pair of distinct cameras. On Home that opens Record.
     func choosePreviewCamera(_ first: String, second: String? = nil) {

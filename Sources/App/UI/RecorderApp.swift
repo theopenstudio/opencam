@@ -194,7 +194,7 @@ struct SettingsView: View {
             Group {
                 switch tab {
                 case .general: general.settingsPanel()
-                case .cameras: CameraRegistrationSettings(model: model).settingsPanel()
+                case .cameras: CameraSettings(model: model).settingsPanel()
                 case .sound: SoundSettings().settingsPanel()
                 case .storage:
                     StorageSettings(recordings: library, library: model.footageRoom) {

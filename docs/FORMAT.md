@@ -307,9 +307,11 @@ The number at the end of `schema` goes up only when older versions could misread
 
 Before projects, each take was files side by side in an ordinary folder: `.mov`, `.WAV`, `.take.json` (recording), `.edit.json`, `.scene.json` and `.screen.mov`. The folder was the project, or the date. OpenCam still reads and edits them there.
 
-## Registered cameras, in the app's settings
+## Cameras, in the app's settings
 
-The `registeredCameras` key is a dictionary of capture-device unique ids to their last known localized names. When missing, the explicitly saved `videoID`, `secondID` and `referenceID` choices are registered, or the first available default camera on a new installation. An empty dictionary means the person forgot all cameras. Availability is discovered separately. New in 1.99.12.
+`hiddenCameras` is a list of capture-device unique ids the person hid. Every other camera macOS reports is used. New in 1.109.2.
+
+`registeredCameras` is a dictionary of unique ids to the last known name of each camera seen, to name one that is away. From 1.99.12 to 1.109.1 it was the list of cameras that could be used. It no longer decides that.
 
 ## Registered storage, in the app's settings
 
