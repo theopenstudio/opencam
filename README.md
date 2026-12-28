@@ -40,6 +40,7 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 
 - **Scrap.** Press `X` and the sentence you just flubbed is cut. Press it again for the one before.
 - **Go back and fix it.** Pause, play it back, record over a part, then carry on. If a take ends early, Continue Recording lets you reconnect and append to it, or Go to Cut opens it for editing.
+- **Your take opens when you stop.** A bar says it's saved, and lets you continue it, record a new one or put it in the Trash. Or stay in Record, if you make many in a row.
 - **Teleprompter.** Read your script beside the picture or over it. It scrolls as you talk.
 - **Script chat.** Ask about the script you have open, or for a better line. You see the old and the new words, and nothing changes until you say so.
 - **Script writer.** Give it a link or your notes, and get a script to read. Rate it, and the next one is closer to how you talk.
@@ -130,7 +131,7 @@ You can do all of it without the mouse. In the app, click How to for what every 
 |---|---|
 | `R` | Record at your camera's own size |
 | `Space` | Pause and resume, all in one video |
-| `Cmd+.` | Stop and save |
+| `Cmd+.` | Stop and save. The take opens, ready to edit |
 | `Cmd+R` | Restart: throw this try away and go again |
 | `Cmd+Delete` | Cancel: stop and don't keep it |
 | `E` | Go back and edit, right now |

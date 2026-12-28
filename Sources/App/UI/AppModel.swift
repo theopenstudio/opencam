@@ -40,7 +40,7 @@ final class ClockModel: ObservableObject {
     @Published var height = 0
     @Published var fileSize: Int64 = 0
     @Published var freeSpace: Int64?
-    /// The take so far, for the timeline strip. Stays up after stop.
+    /// The take so far, for the timeline strip. Gone once the take is saved.
     @Published var take: Take?
     /// The mark that can be adjusted right now.
     @Published var selected: ClosedRange<Double>?
@@ -54,7 +54,7 @@ final class ClockModel: ObservableObject {
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
-    let engine: CaptureControlling = CaptureEngine()
+    let engine: CaptureControlling
     let prompter = PrompterModel()
     let voice: VoiceFollower
     private let live: LiveWords
@@ -204,6 +204,12 @@ final class AppModel: ObservableObject {
     @Published var afterTake = AfterTake.saved(UserDefaults.standard.string(forKey: "afterTake")) {
         didSet { UserDefaults.standard.set(afterTake.rawValue, forKey: "afterTake") }
     }
+    /// What is on screen once a new take is stopped.
+    @Published var afterStop = AfterStop.saved() {
+        didSet { UserDefaults.standard.set(afterStop.rawValue, forKey: AfterStop.key) }
+    }
+    /// The new take that was just saved: the editor and Record say so.
+    @Published var savedTake: SavedTake?
     /// Takes go to Footage only when asked, unless this is on.
     @Published var autoFootage = UserDefaults.standard.bool(forKey: "autoFootage") {
         didSet { UserDefaults.standard.set(autoFootage, forKey: "autoFootage") }
@@ -506,7 +512,9 @@ final class AppModel: ObservableObject {
     private var lastMove = Date.distantPast
     private var whenFinished: (() -> Void)?
 
-    private init() {
+    /// The app has one. Tests make their own, with a camera that isn't real.
+    init(engine: CaptureControlling = CaptureEngine()) {
+        self.engine = engine
         voice = VoiceFollower(prompter: prompter)
         live = LiveWords { [engine = engine] in engine.fileTime?.seconds }
         scriptMaker = ScriptMaker(source: .live(folder: { [scripts] in scripts.folder }))
@@ -1081,13 +1089,9 @@ final class AppModel: ObservableObject {
         problem = nil
         showHelp = false
         showWhatsNew = false
-        clock.bar = RecordingBar(words: clock.bar.words)
-        if !clock.place.whole { clock.place.live() }
+        clearClock()
         live.start { [weak self] words in MainActor.assumeIsolated { self?.clock.bar.said = WordsToGetRight.apply(words, script: nil) } }
         Task { clock.bar.words = await Transcriber.ready(.apple) }
-        clock.time = 0
-        clock.fileSize = 0
-        clock.dropped = 0
         awake = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiated, .idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "Recording")
         clockTimer = repeating(0.1) { [weak self] in self?.tick() }
@@ -1242,6 +1246,8 @@ final class AppModel: ObservableObject {
         // The take can end by itself, in the middle of a note.
         keepTakeNote()
         guard let done = active, done.files == result.files else { return }
+        // The Studio says what it saved itself, and keeps its bar.
+        let inStudio = inPodcast
         let notes = liveNotes
         liveNotes = []
         done.session.info = .init(
@@ -1338,6 +1344,7 @@ final class AppModel: ObservableObject {
             Task {
                 defer {
                     placing = false
+                    if !inStudio { clearClock() }
                     library.live = nil
                     library.reload()
                     if json != nil { done.note?.done() }
@@ -1367,16 +1374,13 @@ final class AppModel: ObservableObject {
                 showInterruptedTake(over.take.movie)
             }
         }
-        else if editAfter, !thrown, !again, interruptedMovie == nil, result.durationSeconds > 0 {
-            let movie = result.files.movie, end = result.durationSeconds
-            Task {
-                let item = await TakeLibrary.item(movie)
-                guard state == .idle, active == nil, edit == nil else { return }
-                openEditor(item)
-                edit?.start(at: max(0, end - 5))
-            }
+        else if !thrown, !again, interruptedMovie == nil, whenFinished == nil, result.durationSeconds > 0, fm.fileExists(atPath: result.files.movie.path) {
+            // E goes back to fix what was just said. Stop is for looking at the take, from its start.
+            let opens = !inStudio && !waits && afterStop == .open
+            saved(result.files.movie, openAt: editAfter ? max(0, result.durationSeconds - 5) : opens ? 0 : nil, says: !inStudio)
         }
         editAfter = false
+        if !placing, !inStudio { clearClock() }
         if !placing { tellFinished() }
         // The engine is still telling everyone it is done.
         DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated {
@@ -1600,6 +1604,16 @@ final class AppModel: ObservableObject {
         if footageRoom.shown != nil { footageRoom.reload() }
     }
 
+    /// The bar and the numbers are only for the take being recorded. A finished one never looks as if it went on.
+    private func clearClock() {
+        clock.take = nil
+        clock.time = 0
+        clock.fileSize = 0
+        clock.dropped = 0
+        clock.bar = RecordingBar(words: clock.bar.words)
+        if !clock.place.whole { clock.place.live() }
+    }
+
     private func stopClock() {
         clockTimer?.invalidate()
         clockTimer = nil
@@ -1665,7 +1679,10 @@ final class AppModel: ObservableObject {
         tour.cancel()
         stopWarming()
         restCamera()
-        new.onSaved = { [weak self] in self?.library.reload() }
+        new.onSaved = { [weak self, weak new] in
+            self?.library.reload()
+            if new?.canUndo == true { self?.savedTake = nil }  // the first edit
+        }
         new.onSay = { [weak self] in self?.say($0) }
         new.studioBackgrounds = { [weak self] in self.map { app in app.onScreen.kit.backgrounds.reversed().compactMap { item in app.onScreen.url(item).map { (item.label, $0) } } } ?? [] }
         edit = new
@@ -1679,6 +1696,7 @@ final class AppModel: ObservableObject {
         versionAsk = nil
         edit?.close()
         edit = nil
+        savedTake = nil
     }
 
     // MARK: Rooms
@@ -1871,6 +1889,7 @@ final class AppModel: ObservableObject {
             return SnippetModel.shared.add(to: new)
         }
         let take = new.take
+        savedTake = nil
         over = new
         if new.kind == .more { room = new.take.podcast ? .podcast : .record }
         edit.pause()

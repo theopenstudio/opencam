@@ -2,12 +2,20 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.110 (2026-12-27)
+## 1.111 (2026-12-27)
 
 - Chat with an AI about the script that is open (ARI-1241). Chat, above the script, opens it beside or under the script. It knows the script and what was said before. A suggestion shows the old and the new lines, and nothing changes until you click Use this. Undo takes it back, and the whole script from before each change is kept. If the old lines are not there any more, it says so and changes nothing.
 - The chat works with no take running and in a paused take. While the camera rolls you can read it, and Pause is right there. Each script has its own chat, kept after a restart. Clear chat has a way back.
 - Your own instructions for it: `_Playbook/script-partner/` in your content library, with `AGENTS.md` and `reads.md`. Only .md and .txt files inside the library are read. Settings, AI, Scripts lists what is read and what was left out.
 - Scripts are written from your studio folder when you picked no content library folder and the studio has a `_Playbook` folder in it. Until now your types, styles, audiences, playbook and voice were skipped without a word (ARI-1242). A folder you picked always wins, also when it can't be found. Settings, AI, Scripts says which folder is used and why.
+
+## 1.110 (2026-12-27)
+
+- Stop opens the take you just recorded in the editor, at its start (ARI-1237). Before, Record showed "Choose a camera" with the finished take's timeline and numbers still there, and nothing said that the take was saved.
+- A bar over the editor says that the take is saved, with its name and length, and offers Continue recording, New recording and Trash. It goes away with its x, with the first edit, or when another take is opened.
+- Record is clear once a take is done: its timeline, time and size are gone.
+- Settings, General, When you stop a take: open it in the editor, or stay in Record. In Record, a line says that the take is saved, with a button to open it.
+- Restart, Cancel, Insert, Record over, continued takes, takes that ended early and the Studio work as before. `R` while a take is still saving goes straight on to the next one.
 
 ## 1.109.2 (2026-12-27)
 

@@ -360,6 +360,7 @@ private struct Notices: View {
             if let problem = model.problem {
                 notice(problem, .bad, onDismiss: { model.problem = nil }) {}
             }
+            SavedTakeNotice(model: model)
             LostClearVoiceNotice()
             if let text = model.pictureNotice {
                 notice(text, .careful) { EmptyView() }
