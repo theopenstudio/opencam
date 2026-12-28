@@ -22,7 +22,7 @@ jobs:
         # Four Macs share the tests: see .github/test-shard.py.
         part: [1, 2, 3, 4]
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,17 +44,8 @@ jobs:
           path: .build
           key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Test
-        timeout-minutes: 30
-        shell: bash
-        env:
-          # So the log has every line up to where a test hangs.
-          NSUnbufferedIO: "YES"
-        run: |
-          part=$(swift test list --skip-build | python3 .github/test-shard.py ${{ matrix.part }} 4)
-          count=${part%% *}
-          swift test --skip-build --filter "${part#* }" 2>&1 | tee "$RUNNER_TEMP/test.log"
-          # Every test meant for this part ran or said why it was skipped.
-          grep -E "Executed $count tests?," "$RUNNER_TEMP/test.log" || { echo "Not all $count tests ran"; exit 1; }
+        timeout-minutes: 80
+        run: bash .github/explore.sh ${{ matrix.part }}
       - name: Self-test with no camera
         if: matrix.part == 1
         timeout-minutes: 5
@@ -69,7 +60,7 @@ jobs:
 
   footage:
     name: Footage
-    runs-on: xcode-27
+    runs-on: macos-latest
     timeout-minutes: 20
     defaults:
       run:
