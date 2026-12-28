@@ -68,19 +68,21 @@ package extension LayerCheck {
     private static func samples(_ t: Timeline, _ media: EditMedia, _ start: Double, _ end: Double) async throws -> [Float] {
         let built = try media.build(t, pieces: media.pieces(t), picture: true, voice: true), tracks = try await built.asset.loadTracks(withMediaType: .audio)
         guard !tracks.isEmpty else { return [] }
-        let reader = try AVAssetReader(asset: built.asset)
-        let out = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 1, AVSampleRateKey: 48000])
-        out.audioMix = built.mix
-        reader.add(out)
-        reader.timeRange = CMTimeRange(start: EditMedia.time(start), end: EditMedia.time(end))
-        guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
-        var all: [Float] = []
-        while let s = out.copyNextSampleBuffer() {
-            guard let d = CMSampleBufferGetDataBuffer(s) else { continue }
-            var x = [Float](repeating: 0, count: CMBlockBufferGetDataLength(d) / 4)
-            x.withUnsafeMutableBytes { _ = CMBlockBufferCopyDataBytes(d, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!) }
-            all += x
+        return try await BlockingRead.run { _ in
+            let reader = try AVAssetReader(asset: built.asset)
+            let out = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 1, AVSampleRateKey: 48000])
+            out.audioMix = built.mix
+            reader.add(out)
+            reader.timeRange = CMTimeRange(start: EditMedia.time(start), end: EditMedia.time(end))
+            guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
+            var all: [Float] = []
+            while let s = out.copyNextSampleBuffer() {
+                guard let d = CMSampleBufferGetDataBuffer(s) else { continue }
+                var x = [Float](repeating: 0, count: CMBlockBufferGetDataLength(d) / 4)
+                x.withUnsafeMutableBytes { _ = CMBlockBufferCopyDataBytes(d, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!) }
+                all += x
+            }
+            return all
         }
-        return all
     }
 }

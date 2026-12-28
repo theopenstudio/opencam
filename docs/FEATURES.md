@@ -2,7 +2,7 @@
 
 Every feature of OpenCam, one line each, grouped by area. This is the tracked list: a new or changed feature updates its line here and its **How to** in the same commit.
 
-**Status.** *Built* means the code is in and automated tests cover it. *Built, checked by hand* means [CAPABILITIES.md](CAPABILITIES.md) records that it was also tried for real. Line by line, with what is not checked yet: [CAPABILITIES.md](CAPABILITIES.md). What changed, by version: [CHANGELOG.md](../CHANGELOG.md). Where the app saves things: [FORMAT.md](FORMAT.md).
+**Status.** *Built* means the code is in and automated tests cover it. *Built, checked by hand* means [CAPABILITIES.md](CAPABILITIES.md) records that it was also tried for real. *Planned* means it is on the list and nothing is built. Line by line, with what is not checked yet: [CAPABILITIES.md](CAPABILITIES.md). What changed, by version: [CHANGELOG.md](../CHANGELOG.md). Where the app saves things: [FORMAT.md](FORMAT.md).
 
 Each feature links to its page in [docs/features](features/README.md). The page has the rules, why it works that way, and a short **How to** where there are steps.
 
@@ -88,6 +88,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Studio settings](features/recording/podcast.md) | Size, frames a second, codec, Clear voice and full screen when recording starts, behind the gear beside the tabs. The same settings as everywhere else | Built |
 | [Hear and mute your guests](features/recording/podcast.md) | A sound meter and a volume for each guest, Mute for one or for all | Built |
 | [Your guest sees your screen](features/recording/podcast.md) | The screen you share goes to your guests, sharp, and each picks how they see it | Built |
+| [Two mice on one screen](superpowers/specs/2026-12-28-two-pointers-scope.md) | A guest has a pointer of their own on the screen you share, with their name and color. You both see both, and so does the video. Pointing first, really clicking on your Mac maybe later | Planned |
 | [What your guest can set](features/recording/podcast.md) | Camera, mic and speaker, before joining and in the call, held while you record | Built |
 | [Guests on a phone](features/recording/podcast.md) | Sideways, your screen fills their phone and two fingers zoom in. They move or hide the small pictures of the two of you. Their recording goes on after a lock | Built |
 | [The Studio in full screen](features/recording/podcast.md) | Record's full screen, with the Side panel beside it. The panel can be resized or hidden | Built |

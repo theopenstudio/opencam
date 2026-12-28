@@ -622,9 +622,9 @@ final class EditorModel: ObservableObject {
     func hearPeaks(_ opened: EditMedia? = nil) async {
         guard let media = opened ?? media else { return }
         let t = timeline, some = t.guests?.isEmpty == false
-        if media.hasVoice || some, let found = try? await Task.detached(operation: { try Self.peaks(media, t) }).value { peaks = found }
+        if media.hasVoice || some, let found = try? await BlockingRead.run({ _ in try Self.peaks(media, t) }) { peaks = found }
         for (file, part) in media.fills where (part.hasVoice || some) && !closed {
-            if let found = try? await Task.detached(operation: { try Self.peaks(of: part, media, t) }).value { partPeaks[file] = found }
+            if let found = try? await BlockingRead.run({ _ in try Self.peaks(of: part, media, t) }) { partPeaks[file] = found }
         }
     }
 
@@ -632,7 +632,8 @@ final class EditorModel: ObservableObject {
     nonisolated static func opened(_ take: TakeItem, room withRoom: Bool = true) async throws -> (EditMedia, Timeline) {
         let edit = try Edit.load(for: take.movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
         let choice = t.voiceChoice(for: wavs(of: take.movie, wav: take.wav, files: t.files + (edit.more ?? []).map(\.file)))
-        let voice = try take.wav.flatMap { try cleaned($0, voice: choice, main: $0) }
+        var voice: URL?
+        if let wav = take.wav { voice = try await cleaned(wav, voice: choice, main: wav) }
         var media = try await EditMedia.open(movie: take.movie, wav: take.wav, voice: voice)
         media.said = take.wav.flatMap(Transcript.saved) ?? []
         media.fills = try await openFills(Set(t.files), near: take.movie, voice: choice, original: true)
@@ -666,7 +667,8 @@ final class EditorModel: ObservableObject {
             }
             guard let url = EditMedia.find(file, near: movie) else { continue }
             let wav = EditMedia.wav(of: url)
-            let voice = try wav.flatMap { try cleaned($0, voice: choice, main: EditMedia.wav(of: movie), stop: stop, clearing: clearing) }
+            var voice: URL?
+            if let wav { voice = try await cleaned(wav, voice: choice, main: EditMedia.wav(of: movie), stop: stop, clearing: clearing) }
             if let media = try? await EditMedia.open(movie: url, wav: wav, voice: voice) { out[file] = media }
         }
         return out
@@ -688,7 +690,7 @@ final class EditorModel: ObservableObject {
     /// `main` is the take's own recording: every part gets its tone, so an insert sounds like the take around it.
     /// A part gets its own tone only when `main` has too little speech to tell. Stops before it starts on a file once its task is cancelled,
     /// and `stop` stops it in the middle of one, leaving nothing behind.
-    nonisolated static func cleaned(_ wav: URL, voice choice: VoiceChoice, main: URL?, stop: VoiceSound.Stop? = nil, clearing: VoiceSound.Stop? = nil) throws -> URL? {
+    nonisolated static func cleaned(_ wav: URL, voice choice: VoiceChoice, main: URL?, stop: VoiceSound.Stop? = nil, clearing: VoiceSound.Stop? = nil) async throws -> URL? {
         let bytes = Int64((try? wav.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         let target = voiceURL(for: wav, bytes: bytes, choice, main: main)
         guard target != wav else { return nil }
@@ -702,7 +704,7 @@ final class EditorModel: ObservableObject {
             if let sound = choice.sound {
                 let main = try main.map { try self.source(for: $0, clear: choice.clear, stop: stop, clearing: clearing) }
                 // The sound starts from the recording, or its copy with no noise: it runs Clean's rumble cut and room gate itself, and its compressor takes the place of Clean's.
-                try VoiceSound.render(source, to: target, sound: sound, tone: soundTone(for: source, main: main), stop: stop ?? VoiceSound.Stop())
+                try VoiceSound.render(source, to: target, sound: sound, tone: await soundTone(for: source, main: main), stop: stop ?? VoiceSound.Stop())
             } else {
                 try VoiceCleaner.clean(source, to: target)
             }
@@ -804,7 +806,7 @@ final class EditorModel: ObservableObject {
         let work = Task.detached(priority: .userInitiated) {
             // Never two at once on the same file: Clean's voice made ahead is finished first, then found here.
             await prep?.value
-            var new = try await EditMedia.open(movie: movie, wav: wav, voice: try Self.cleaned(wav, voice: choice, main: wav, stop: stop, clearing: clearing))
+            var new = try await EditMedia.open(movie: movie, wav: wav, voice: try await Self.cleaned(wav, voice: choice, main: wav, stop: stop, clearing: clearing))
             new.fills = try await Self.openFills(files, near: movie, voice: choice, stop: stop, clearing: clearing)
             new.more = try await Self.openMore(more, near: movie, voice: choice, stop: stop, clearing: clearing)
             guard Self.same(new.voiceFiles, Self.voiceFiles(new, choice)) else { throw CocoaError(.fileReadUnknown) }
@@ -1067,8 +1069,8 @@ final class EditorModel: ObservableObject {
         shown()
         if let media, media.hasVoice {
             let t = timeline
-            if let found = try? await Task.detached(operation: { try Self.peaks(media, t) }).value { peaks = found }
-            if let part = media.fills[file], part.hasVoice, let found = try? await Task.detached(operation: { try Self.peaks(of: part, media, t) }).value { partPeaks[file] = found }
+            if let found = try? await BlockingRead.run({ _ in try Self.peaks(media, t) }) { peaks = found }
+            if let part = media.fills[file], part.hasVoice, let found = try? await BlockingRead.run({ _ in try Self.peaks(of: part, media, t) }) { partPeaks[file] = found }
         }
         await loadPartPictures()
         if more.contains(where: { $0.file == file }) { await loadPictures() }
@@ -1100,7 +1102,7 @@ final class EditorModel: ObservableObject {
         if panel == .footage || panel == .chat { inspector = panel }
         onSay?(fills.count > 1 ? "\(fills.count) clips went in, one after the other. What follows plays later" : "\(first.name) went in. What follows plays later")
         for (file, part) in added where part.hasVoice && partPeaks[file] == nil {
-            if let found = try? await Task.detached(operation: { try EditMedia.peaks(of: part.voiceURL) }).value { partPeaks[file] = found }
+            if let found = try? await BlockingRead.run({ _ in try EditMedia.peaks(of: part.voiceURL) }) { partPeaks[file] = found }
         }
         await loadPartPictures()
     }
@@ -1760,9 +1762,12 @@ final class EditorModel: ObservableObject {
             t.append(marks, splits: splits, removed: removed, at: length)
             after = (edit.more ?? []) + [.init(file: movie.lastPathComponent, length: new.length)]
         } else {
-            var peaks = try EditMedia.peaks(of: new.voiceURL)
             // Nothing is taken for silence while the guest talks.
-            if let call { for (i, p) in try EditMedia.peaks(of: call).enumerated() where i < peaks.count { peaks[i] = max(peaks[i], p) } }
+            let peaks = try await BlockingRead.run { _ in
+                var peaks = try EditMedia.peaks(of: new.voiceURL)
+                if let call { for (i, p) in try EditMedia.peaks(of: call).enumerated() where i < peaks.count { peaks[i] = max(peaks[i], p) } }
+                return peaks
+            }
             var parts = Timeline.fillParts(marks: marks, peaks: peaks, rate: EditMedia.peakRate, length: new.length)
             if parts.isEmpty { parts = [.init(start: 0, end: new.length)] }
             let fill = Timeline.Fill(file: movie.lastPathComponent, parts: parts)

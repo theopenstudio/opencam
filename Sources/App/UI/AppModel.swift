@@ -1615,7 +1615,7 @@ final class AppModel: ObservableObject {
             repeat {
                 let at = library.now(movie)
                 movie = at
-                turns = await Task.detached(priority: .utility) { Turns.hear(heard, at) }.value
+                turns = await Task.detached(priority: .utility) { try? await BlockingRead.run { _ in Turns.hear(heard, at) } }.value
             } while library.now(movie) != movie
             guard let turns else { return }
             // Opened meanwhile: the editor saves them, or its next save would drop them.

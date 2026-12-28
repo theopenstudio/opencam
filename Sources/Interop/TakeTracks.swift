@@ -150,7 +150,7 @@ package struct TakeTracks: Equatable, Sendable {
             everyone.size = size.size(of: await frame(t, movie, own))
         }
         tracks.insert(everyone, at: 0)
-        if own.state != .recording, let text = said(t, pieces, voices: voices, parts: parts, movie: movie, words: words) {
+        if own.state != .recording, let text = await said(t, pieces, voices: voices, parts: parts, movie: movie, words: words) {
             var transcript = Track(kind: .transcript)
             transcript.text = text
             transcript.length = everyone.length
@@ -200,20 +200,21 @@ package struct TakeTracks: Equatable, Sendable {
     }
 
     /// What is said in the finished video. nil unless every sound in it has a transcript.
-    private static func said(_ t: Timeline, _ pieces: [Timeline.Piece], voices: [(url: URL, start: Double, length: Double)], parts: [URL], movie: URL, words: (URL) -> [Word]?) -> String? {
-        func settled(_ url: URL) -> [Word]?? {
+    private static func said(_ t: Timeline, _ pieces: [Timeline.Piece], voices: [(url: URL, start: Double, length: Double)], parts: [URL], movie: URL, words: (URL) -> [Word]?) async -> String? {
+        func settled(_ url: URL) async -> [Word]?? {
             guard let wav = EditMedia.wav(of: url) else { return .some(nil) }
             guard let found = words(wav) else { return nil }
-            return .some(WordTimes.settled(found, peaks: (try? EditMedia.peaks(of: wav)) ?? [], rate: EditMedia.peakRate))
+            let peaks = try? await BlockingRead.run { _ in try EditMedia.peaks(of: wav) }
+            return .some(WordTimes.settled(found, peaks: peaks ?? [], rate: EditMedia.peakRate))
         }
         var main: [Word] = [], added: [String: [Word]] = [:], any = false
         for v in voices {
-            guard let found = settled(v.url) else { return nil }
+            guard let found = await settled(v.url) else { return nil }
             any = any || found != nil
             main += (found ?? []).filter { $0.start < v.length }.map { Word(text: $0.text, start: $0.start + v.start, end: min($0.end, v.length) + v.start) }
         }
         for url in parts {
-            guard let found = settled(url) else { return nil }
+            guard let found = await settled(url) else { return nil }
             any = any || found != nil
             added[url.lastPathComponent] = found
         }

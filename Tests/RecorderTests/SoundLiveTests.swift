@@ -194,7 +194,7 @@ final class SoundLiveTests: XCTestCase {
     }
 
     /// A short part put in is made with the main take's tone, as the whole voice of that part is.
-    func testStretchOfAShortInsertUsesTheMainTone() throws {
+    func testStretchOfAShortInsertUsesTheMainTone() async throws {
         let main = hissy, mainTone = VoiceTone.tone(main, rate: rate)
         let part = Array(SoundFixture.speechLike().suffix(Int(6 * rate))).map { $0 * 0.7 }
         let sound = sounds()[2]
@@ -205,7 +205,8 @@ final class SoundLiveTests: XCTestCase {
         // The editor gives a part the main take's tone.
         let m = try SoundFixture.wav(main, in: dir, name: "main.wav"), p = try SoundFixture.wav(part, in: dir, name: "part.wav")
         let mainBytes = Int64(try XCTUnwrap(m.resourceValues(forKeys: [.fileSizeKey]).fileSize))
-        XCTAssertEqual(EditorModel.soundTone(for: p, main: m), EditorModel.tone(of: m, bytes: mainBytes))
+        let fitted = await EditorModel.soundTone(for: p, main: m), own = await EditorModel.tone(of: m, bytes: mainBytes)
+        XCTAssertEqual(fitted, own)
     }
 
     /// The next 10 seconds of a 10 minute take: measured with the sound once, then each stretch on its own.
@@ -236,10 +237,10 @@ final class SoundLiveTests: XCTestCase {
 
     /// Read-only and silent, on a real take named by REAL_TAKE (release build): how long from a tile click to its first 10 seconds,
     /// cold (nothing read), with the take read but the tile not measured, and measured ahead. Nothing is written next to it.
-    func testTileClicksOnARealTake() throws {
+    func testTileClicksOnARealTake() async throws {
         guard let path = ProcessInfo.processInfo.environment["REAL_TAKE"] else { throw XCTSkip("set REAL_TAKE to a recording's WAV") }
         let wav = URL(fileURLWithPath: path)
-        let tone = EditorModel.soundTone(for: wav, main: wav)  // kept in the test's own caches folder
+        let tone = await EditorModel.soundTone(for: wav, main: wav)  // kept in the test's own caches folder
         func time(_ body: () throws -> Void) rethrows -> Double {
             let t = Date()
             try body()
@@ -403,7 +404,7 @@ final class SoundLiveTests: XCTestCase {
         XCTAssertFalse(edit.soundUpdating)
         let wav = try XCTUnwrap(edit.take.wav)
         let fresh = dir.appendingPathComponent("fresh.wav")
-        try VoiceSound.render(wav, to: fresh, sound: sound, tone: EditorModel.soundTone(for: wav, main: wav))
+        try VoiceSound.render(wav, to: fresh, sound: sound, tone: await EditorModel.soundTone(for: wav, main: wav))
         XCTAssertEqual(try Data(contentsOf: edit.media!.voiceFiles[0]), try Data(contentsOf: fresh))
     }
 
@@ -537,7 +538,7 @@ final class SoundLiveTests: XCTestCase {
         defer { edit.close() }
         await edit.soundWarmed()
         let wav = try XCTUnwrap(edit.take.wav), take = try XCTUnwrap(edit.takes.known(wav), "read ahead")
-        let tone = EditorModel.soundTone(for: wav, main: wav)
+        let tone = await EditorModel.soundTone(for: wav, main: wav)
         for preset in edit.presets { XCTAssertTrue(take.knows(preset.sound, tone: tone), preset.name) }
         let measured = take.measures
         XCTAssertNil(edit.timeline.sound, "from None")
