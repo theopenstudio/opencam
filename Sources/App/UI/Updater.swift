@@ -138,14 +138,14 @@ struct UpdateNotice: View {
 }
 
 extension AppModel {
-    /// What a restart for an update waits for: everything it would stop, or that isn't saved yet. A job that waits for the person doesn't count.
+    /// What a restart for an update waits for: everything it would stop, or that isn't saved yet. A job that only waits doesn't count.
     var cantRestart: Bool {
         state != .idle || mustFinish || warming || countdown != nil || present.keepsOpen
             || call.isOn || closingCall
             || exporting || importing?.running == true || rough.runs.count > 0
             || SnippetModel.shared.isOn || SnippetModel.shared.isMaking
             || !AddOnStore.shared.adding.isEmpty
-            || jobs.all.contains { [.working, .waiting].contains($0.job.state) }
+            || jobs.all.contains { $0.job.state == .working }
             || prompter.draft?.changed == true
     }
 }
