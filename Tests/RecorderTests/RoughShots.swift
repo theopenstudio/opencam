@@ -85,14 +85,29 @@ import XCTest
         }
         model.jobs.close()
         now.finish("Stopped", stopped: true)
-        // The bar over a new take, at its narrowest.
+        // The bar over a new take, at its narrowest. Unsorted, and in a project with a long name.
         let item = try XCTUnwrap(model.library.takes.first)
         model.openEditor(item)
         for _ in 0..<200 where model.edit?.media == nil { try await Task.sleep(for: .milliseconds(20)) }
-        model.savedTake = SavedTake(movie: item.movie, title: item.title, length: item.length)
-        for (width, n) in [(1190.0, ""), (700.0, "-small")] {
-            try await Shots.picture(VStack { SavedTakeNotice(model: model); Spacer(minLength: 0) }.padding(8).background(WallpaperView()).foregroundStyle(.white), CGSize(width: width, height: 90), "rough-in-the-bar" + n, out)
+        let inProject = Package.url("A launch video for the spring course", in: root.appendingPathComponent("takes")).appendingPathComponent("media/" + item.movie.lastPathComponent)
+        func bar(_ name: String) async throws {
+            for (width, n) in [(1190.0, ""), (700.0, "-small"), (560.0, "-narrow")] {
+                try await Shots.picture(VStack { SavedTakeNotice(model: model); Spacer(minLength: 0) }.padding(8).background(WallpaperView()).foregroundStyle(.white), CGSize(width: width, height: 100), name + n, out)
+            }
         }
+        model.savedTake = SavedTake(movie: item.movie, title: item.title, length: item.length)
+        try await bar("rough-in-the-bar")
+        let filed = UserDefaults.standard.object(forKey: "project")
+        defer { UserDefaults.standard.set(filed, forKey: "project") }
+        await model.startProject("A launch video for the spring course", from: item.movie)
+        XCTAssertEqual(model.problem, nil)
+        for _ in 0..<200 where model.edit?.media == nil { try await Task.sleep(for: .milliseconds(20)) }
+        try await bar("saved-bar-in-project")
+        // The line in Record, for a take that is in a project.
+        model.closeEditor()
+        model.go(.record)
+        model.savedTake = SavedTake(movie: inProject, title: item.title, length: item.length)
+        try await bar("saved-in-record")
         model.tell(.init(text: "4 takes to record from Thoughts on a first camera.", cards: done.id), stays: true)
         model.savedTake = nil
         model.closeEditor()

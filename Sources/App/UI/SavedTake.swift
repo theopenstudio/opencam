@@ -58,17 +58,68 @@ extension AppModel {
 /// Says that the new take is saved: over the editor with what to do next, and in Record with a button to open it.
 struct SavedTakeNotice: View {
     @ObservedObject var model: AppModel
+    /// The take a project is being named for.
+    @State private var naming: URL?
+    @State private var name = ""
 
     var body: some View {
+        VStack(spacing: 0) { line }
+            .alert("New project from this take", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
+                TextField("Name", text: $name)
+                Button("Save") {
+                    guard let movie = naming else { return }
+                    let name = name
+                    Task { await model.startProject(name, from: movie) }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+    }
+
+    @ViewBuilder private var line: some View {
         if let saved = model.savedTake, model.over == nil {
             if let edit = model.edit {
-                if edit.take.movie == saved.movie { SavedTakeBar(model: model, edit: edit, saved: saved) }
+                if edit.take.movie == saved.movie { SavedTakeBar(model: model, edit: edit, saved: saved) { ask(saved.movie, edit.take.title) } }
             } else if model.recording, model.state == .idle {
                 SavedTakeRow(model: model, title: saved.title, saved: saved) {
-                    Button("Open it") { model.openSaved() }.focusable(false).howTo("After you stop", "Opens this take in the editor.")
+                    HStack(spacing: 8) {
+                        Button("Open it") { model.openSaved() }.focusable(false).howTo("After you stop", "Opens this take in the editor.")
+                        TakeProjectMenu(model: model, library: model.library, movie: saved.movie) { ask(saved.movie, saved.title) }
+                    }
                 }
             }
         }
+    }
+
+    private func ask(_ movie: URL, _ title: String) { (naming, name) = (movie, title) }
+}
+
+/// Which project the new take is in, to put it in another or in one made for it.
+private struct TakeProjectMenu: View {
+    let model: AppModel
+    @ObservedObject var library: TakeLibrary
+    let movie: URL
+    /// The longest project name on its face.
+    var most = 18
+    let new: () -> Void
+
+    var body: some View {
+        let project = TakeLibrary.project(of: movie)
+        PillMenu {
+            Picker("Project", selection: Binding(get: { project }, set: { to in Task { await model.fileTake(movie, in: to) } })) {
+                Text(TakeLibrary.unsorted).tag(String?.none)
+                ForEach(library.projects, id: \.self) { Text($0).tag(String?.some($0)) }
+            }
+            .pickerStyle(.inline).labelsHidden()
+            Divider()
+            Button("New project from this...", action: new)
+        } face: {
+            Image(systemName: "folder")
+            let name = project ?? "Project"
+            Text(name.count > most ? name.prefix(most - 1) + "\u{2026}" : name)
+        }
+        .fixedSize().focusable(false)
+        .howTo("After you stop", "Puts this take in a project, or makes a new project that starts from it.")
+        .accessibilityLabel(project.map { "Project: \($0)" } ?? "Project, none selected")
     }
 }
 
@@ -77,19 +128,28 @@ private struct SavedTakeBar: View {
     /// It may be renamed, and can be continued once it has loaded.
     @ObservedObject var edit: EditorModel
     let saved: SavedTake
+    let newProject: () -> Void
 
     var body: some View {
         SavedTakeRow(model: model, title: edit.take.title, saved: saved) {
-            // What to do with a new take. Another button goes in this row.
-            HStack(spacing: 8) {
-                RoughButton(rough: model.rough, take: edit.take.name) { model.roughTake(edit.take) }
-                Button("Continue recording") { model.recordMore() }.disabled(edit.media == nil)
-                    .focusable(false).howTo("After you stop", "Records more at the end of this take. Or press E.")
-                Button("New recording") { model.newRecording() }
-                    .focusable(false).howTo("After you stop", "Goes back to Record for a new take. Or press R.")
-                Button("Trash") { model.trashSaved() }
-                    .focusable(false).howTo("After you stop", "Moves this take to the Mac's Trash. You can put it back.")
+            ViewThatFits(in: .horizontal) {
+                buttons(short: false)
+                buttons(short: true)
             }
+        }
+    }
+
+    /// What to do with a new take. Another button goes in this row. Short words for the narrowest window.
+    private func buttons(short: Bool) -> some View {
+        HStack(spacing: 8) {
+            RoughButton(rough: model.rough, take: edit.take.name) { model.roughTake(edit.take) }
+            Button(short ? "Continue" : "Continue recording") { model.recordMore() }.disabled(edit.media == nil)
+                .focusable(false).howTo("After you stop", "Records more at the end of this take. Or press E.")
+            Button("New recording") { model.newRecording() }
+                .focusable(false).howTo("After you stop", "Goes back to Record for a new take. Or press R.")
+            TakeProjectMenu(model: model, library: model.library, movie: saved.movie, most: short ? 10 : 18, new: newProject)
+            Button("Trash") { model.trashSaved() }
+                .focusable(false).howTo("After you stop", "Moves this take to the Mac's Trash. You can put it back.")
         }
     }
 }

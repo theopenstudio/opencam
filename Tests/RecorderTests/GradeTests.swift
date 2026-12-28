@@ -249,10 +249,15 @@ final class GradeTests: XCTestCase {
         var g = Grade()
         g.look = .tealOrange
         g.contrast = 0.2; g.saturation = 0.1; g.warmth = 0.1
-        let start = Date()
-        for i in 0..<5 { g.exposure = 0.1 + Double(i) / 100; _ = GradeTools.cube(g) }
-        let each = Date().timeIntervalSince(start) / 5
-        XCTAssertLessThan(each, 0.5)
+        // Every point of a cube on this thread, by the time it got: a busy Mac, or cores in each other's way in a debug build, say nothing about the work.
+        func used() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9 }
+        let run = GradeTools.Pipeline(g), n = GradeTools.points, start = used()
+        for b in 0..<n { for gr in 0..<n { for r in 0..<n { _ = run(V(Float(r), Float(gr), Float(b)) / Float(n - 1)) } } }
+        XCTAssertLessThan(used() - start, 0.5)
+        // Baked for real, a few times over.
+        let wall = Date()
+        for i in 0..<5 { g.exposure = 0.1 + Double(i) / 100; XCTAssertNotNil(GradeTools.cube(g)) }
+        XCTAssertLessThan(Date().timeIntervalSince(wall) / 5, 5)
     }
 
     // MARK: LUT files

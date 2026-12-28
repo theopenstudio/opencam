@@ -35,14 +35,130 @@ extension AppModel {
         let takes = takes.filter { $0.project != project }
         guard !takes.isEmpty else { return }
         attempt {
-            let all = allOf(takes)
-            if let why = busy(all) { throw TakeLibrary.Problem(why) }
-            try release(all)
-            let moved = try library.move(all, to: project)
-            pickNone()
+            let moved = try shift(allOf(takes), to: project)
             let what = takes.count == 1 ? "\(takes[0].title) is" : "\(takes.count) takes are"
             offerBack(.init(message: "\(what) in \(project ?? TakeLibrary.unsorted) now.", moved: moved, elsewhere: true))
         }
+    }
+
+    /// Checks, then renames. `all`: the takes with their parts.
+    private func shift(_ all: [TakeItem], to project: String?) throws -> [TakeLibrary.Moved] {
+        if let why = busy(all) { throw TakeLibrary.Problem(why) }
+        try release(all)
+        let moved = try library.move(all, to: project)
+        pickNone()
+        return moved
+    }
+
+    /// Files of `moving` are about to move. When one is the open take: what was changed is saved first, the old editor writes nothing more,
+    /// and it opens again where the take is then, at the same place, moved or not. The line over a new take stays.
+    private func carrying<T>(_ moving: [URL], _ body: () throws -> T) throws -> T {
+        func moves(_ movie: URL) -> Bool { moving.contains { TakeLibrary.same($0, movie) } }
+        let line = savedTake.flatMap { moves($0.movie) ? $0 : nil }, open = edit.flatMap { moves($0.take.movie) ? $0 : nil }
+        if let open, open.isReadable, open.settled() == nil { throw TakeLibrary.Problem(open.problem ?? "Could not save the edit, so the take stays where it is.") }
+        let at = open?.head.time ?? 0
+        var done = false
+        defer {
+            if let open {
+                if done, edit === open { closeEditor() }
+                if edit !== open { open.stopSaving() }
+                if edit == nil {
+                    openEditor(library.now(open.take))
+                    edit?.start(at: at)
+                }
+            }
+            if let line { savedTake = SavedTake(movie: library.now(line.movie), title: line.title, length: line.length) }
+        }
+        let out = try body()
+        done = true
+        return out
+    }
+
+    // MARK: A new take into a project
+
+    /// What Move back also takes back, after a new take was put somewhere.
+    struct Filed {
+        /// The project new takes went to before, and after.
+        let was: String?, now: String?
+        /// The project made for it.
+        var made: String?
+        /// The take, marked as a rough draft by it.
+        var marked: TakeItem?
+    }
+
+    /// From the line over a new take: into `project`, nil for Unsorted. New takes go there too.
+    func fileTake(_ movie: URL, in project: String?) async {
+        if TakeLibrary.project(of: library.now(movie)) == project { return library.current = project }
+        await file(movie, in: project)
+    }
+
+    /// Into a project made for it, with the take as its rough draft. Nothing is sent anywhere.
+    func startProject(_ name: String, from movie: URL) async { await file(movie, new: name, draft: true) }
+
+    /// The take's title, with a number when a project has it.
+    func freeProject(_ title: String) -> String {
+        let base = String(title.prefix(75))
+        return (1...99).lazy.compactMap { try? TakeLibrary.checkName($0 == 1 ? base : "\(base) \($0)", in: self.library.root) }.first ?? base
+    }
+
+    /// `new`: a project of this name is made for it. Returns the take where it is now. nil: it stayed, and `problem` says why.
+    @discardableResult func file(_ movie: URL, in project: String? = nil, new: String? = nil, draft: Bool = false) async -> TakeItem? {
+        let name = movie.deletingPathExtension().lastPathComponent
+        guard filing.insert(name).inserted else { return nil }
+        defer { filing.remove(name) }
+        let root = library.root, at = library.now(movie)
+        // As on disk now: right after Stop the list may not have it yet, or its second camera.
+        let here = await Task.detached { await TakeLibrary.beside(at) }.value
+        guard root == library.root else { return nil }
+        guard let take = here.first(where: { $0.name == name }), TakeLibrary.same(library.now(movie), at) else {
+            problem = "That take isn't where it was. Nothing was moved."
+            return nil
+        }
+        let others = library.takes.filter { !TakeLibrary.same($0.movie.deletingLastPathComponent(), at.deletingLastPathComponent()) }
+        let all = [take] + TakeLibrary.parts(of: take, in: here.filter { $0.name != name } + others)
+        do {
+            if let why = busy(all) { throw TakeLibrary.Problem(why) }
+            let was = library.current
+            let made = try new.map { try library.addProject($0, open: false) }
+            let to = made ?? project
+            let moved: [TakeLibrary.Moved]
+            do { moved = try carrying(all.map(\.movie)) { try shift(all, to: to) } } catch {
+                if let made { library.removeEmptyProject(made) }
+                throw error
+            }
+            library.current = to
+            let there = library.now(take)
+            let marked = draft && library.setRough(true, for: there)
+            offerBack(.init(message: "\(take.title) is in \(to ?? TakeLibrary.unsorted) now.", moved: moved, elsewhere: true,
+                            filed: .init(was: was, now: to, made: made, marked: marked ? there : nil)))
+            return library.now(take)
+        } catch {
+            problem = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Move back. false: nothing moved.
+    func moveBack(_ old: Trashed) -> Bool {
+        let there = old.moved.map(\.to)
+        func moves(_ movie: URL) -> Bool { there.contains { TakeLibrary.same($0, movie) } }
+        // The open one too, when the list hasn't caught up with the move.
+        var held = library.takes.filter { moves($0.movie) }
+        if let open = edit?.take, moves(open.movie), !held.contains(where: { TakeLibrary.same($0.movie, open.movie) }) { held.append(open) }
+        do {
+            try carrying(there) {
+                try release(held)
+                try library.undo(old.moved)
+            }
+        } catch {
+            problem = error.localizedDescription
+            return false
+        }
+        guard let filed = old.filed else { return true }
+        if let marked = filed.marked { _ = library.setRough(false, for: library.now(marked)) }
+        if library.current == filed.now { library.current = filed.was }
+        if let made = filed.made { library.removeEmptyProject(made) }
+        return true
     }
 
     // MARK: A whole project to the Trash

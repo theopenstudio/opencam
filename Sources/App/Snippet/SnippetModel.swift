@@ -914,7 +914,7 @@ final class SnippetModel: ObservableObject {
         guard case .saved(let s)? = card else { return }
         show(nil)
         windows.openMain()
-        Task { app.openEditor(await TakeLibrary.item(s.movie)) }
+        Task { app.openEditor(await TakeLibrary.item(app.library.now(s.movie))) }
     }
 
     func trash() {

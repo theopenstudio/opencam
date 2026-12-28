@@ -242,7 +242,22 @@ import Transcription
 
 extension RoughMaker.Source {
     @MainActor static func live(folder: @escaping @MainActor () -> URL, library: TakeLibrary, store: @escaping @MainActor () -> IdeaStore?) -> Self {
-        .init(writer: .live(folder: folder), said: said, listen: listen, store: store, mark: { library.setRough($1, for: $0) })
+        // A take can move while a run is on it, so each step asks where it is.
+        .init(writer: .live(folder: folder), said: { try await said($0, now: library.now) }, listen: { try await listen($0, now: library.now) }, store: store,
+              mark: { library.setRough($1, for: library.now($0)) })
+    }
+
+    /// The same, asked again when the take moved meanwhile. `from`: what reads it, which tests change.
+    static func said(_ take: TakeItem, now: @MainActor (TakeItem) -> TakeItem, from read: (TakeItem) async throws -> [Word]? = { try await said($0) }) async throws -> [Word]? {
+        while true {
+            let at = await now(take)
+            do {
+                let words = try await read(at)
+                if await now(take).movie == at.movie { return words }
+            } catch {
+                if await now(take).movie == at.movie { throw error }
+            }
+        }
     }
 
     /// The recordings of a take with sound: the first, and what continues it.
@@ -270,16 +285,27 @@ extension RoughMaker.Source {
         return words.filter { w in !out.contains { $0.start <= (w.start + w.end) / 2 && (w.start + w.end) / 2 < $0.end } }
     }
 
-    static func listen(_ take: TakeItem) async throws {
+    static func listen(_ take: TakeItem, now: @escaping @MainActor (TakeItem) -> TakeItem = { $0 },
+                       hear: @escaping @Sendable (URL, URL) async throws -> [Word] = { try await Transcriber.words(of: $0, take: $1) }) async throws {
         if needsAddOn {
             let store = await AddOnStore.shared
             guard await store.add(.transcripts).value else { throw Trouble(await store.problems[.transcripts] ?? "Transcripts weren't added.") }
         }
-        let movie = take.movie
-        for wav in sounds(take) where Transcript.saved(for: wav) == nil {
+        var heard: Set<String> = []
+        while true {
+            let at = await now(take)
+            guard let wav = sounds(at).first(where: { !heard.contains($0.lastPathComponent) && Transcript.saved(for: $0) == nil }) else { return }
             try Task.checkCancellation()
-            let words = try await Task.detached(priority: .utility) { try await Transcriber.words(of: wav, take: movie) }.value
-            Transcript.save(words, for: wav)
+            do {
+                let words = try await Task.detached(priority: .utility) { try await hear(wav, at.movie) }.value
+                // Words are kept by the file's size, so they are saved where the file is now. Moves happen on the main thread too.
+                await MainActor.run {
+                    if let file = sounds(now(take)).first(where: { $0.lastPathComponent == wav.lastPathComponent }) { Transcript.save(words, for: file) }
+                }
+                heard.insert(wav.lastPathComponent)
+            } catch {
+                guard await now(take).movie != at.movie else { throw error }
+            }
         }
     }
 

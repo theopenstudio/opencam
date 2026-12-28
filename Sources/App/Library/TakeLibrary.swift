@@ -8,10 +8,11 @@ import SwiftUI
 struct TakeItem: Identifiable, Equatable {
     var id: String { movie.path }
     let name: String  // REC_...
-    let movie: URL
-    let wav: URL?
+    // Where it is. Only `TakeLibrary.now` changes these.
+    var movie: URL
+    var wav: URL?
     /// nil is the Inbox.
-    let project: String?
+    var project: String?
     var title: String
     let date: Date
     let length: Double
@@ -98,6 +99,7 @@ final class TakeLibrary: ObservableObject {
 
     func use(_ new: URL) {
         root = new
+        places = [:]
         UserDefaults.standard.set(new.path, forKey: "recordingsFolder")
         current = nil
         takes = []
@@ -177,8 +179,7 @@ final class TakeLibrary: ObservableObject {
             let project = Self.project(of: media.appendingPathComponent("x.mov"))
             if let project, !projects.contains(project) { projects.append(project) }
             let files = (try? fm.contentsOfDirectory(at: media, includingPropertiesForKeys: [.fileSizeKey, .creationDateKey])) ?? []
-            for movie in files where movie.pathExtension == "mov" && !movie.lastPathComponent.contains("_edit_v")
-                && !movie.lastPathComponent.hasSuffix(".screen.mov") {
+            for movie in files where isTake(movie) {
                 takes.append(await read(movie, files, project))
             }
         }
@@ -290,6 +291,7 @@ final class TakeLibrary: ObservableObject {
         let moves = [(Package.url(old, in: root), packed), (root.appendingPathComponent(old), root.appendingPathComponent(name))]
             .filter { fm.fileExists(atPath: $0.0.path) }
         var done: [(URL, URL)] = []
+        let held = takes.filter { $0.project == old }
         do {
             for (from, to) in moves {
                 try fm.moveItem(at: from, to: to)
@@ -300,6 +302,11 @@ final class TakeLibrary: ObservableObject {
             throw error
         }
         if fm.fileExists(atPath: packed.path) { try Package.rename(packed, to: name) }
+        for take in held {
+            if let (from, to) = done.first(where: { take.movie.path.hasPrefix($0.0.path + "/") }) {
+                remember(take.movie, URL(fileURLWithPath: to.path + take.movie.path.dropFirst(from.path.count)))
+            }
+        }
         projects = projects.map { $0 == old ? name : $0 }
         if current == old { current = name }
         reload()
@@ -374,7 +381,82 @@ final class TakeLibrary: ObservableObject {
         return plan
     }
 
-    func undo(_ moved: [Moved]) throws { try carryOut(moved.map { Moved(from: $0.to, to: $0.from) }) }
+    /// With what was made of a take since it moved, so nothing of it is left behind.
+    func undo(_ moved: [Moved]) throws {
+        var plan = moved.map { Moved(from: $0.to, to: $0.from) }
+        func key(_ url: URL) -> String { url.pathComponents.suffix(3).joined(separator: "/") }
+        var had = Set(plan.map { key($0.from) })
+        for video in plan where video.from.pathExtension == "mov" && FileManager.default.fileExists(atPath: video.from.path) {
+            guard Package.of(video.from) != nil, let home = Package.of(video.to) else { continue }
+            for file in try Self.files(of: video.from) where had.insert(key(file)).inserted {
+                let to = home.appendingPathComponent(file.deletingLastPathComponent().lastPathComponent).appendingPathComponent(file.lastPathComponent)
+                if !FileManager.default.fileExists(atPath: to.path) { plan.append(.init(from: file, to: to)) }
+            }
+        }
+        try carryOut(plan)
+    }
+
+    // MARK: Where a take is now
+
+    /// Where the moves since the app opened left each video, by where it was. Kept at once, so whoever holds an old place can ask.
+    private var places: [String: URL] = [:]
+
+    private nonisolated static func key(_ url: URL) -> String {
+        let path = url.standardizedFileURL.path
+        return path.hasPrefix("/private/") ? String(path.dropFirst(8)) : path
+    }
+
+    nonisolated static func same(_ a: URL, _ b: URL) -> Bool { key(a) == key(b) }
+
+    func now(_ movie: URL) -> URL { places[Self.key(movie)] ?? movie }
+
+    func now(_ take: TakeItem) -> TakeItem {
+        let movie = now(take.movie)
+        guard movie != take.movie else { return take }
+        var take = take
+        take.wav = take.wav.map { movie.deletingLastPathComponent().appendingPathComponent($0.lastPathComponent) }
+        take.movie = movie
+        take.project = Self.project(of: movie)
+        return take
+    }
+
+    private func remember(_ from: URL, _ to: URL) {
+        let was = Self.key(from)
+        for (old, place) in places where Self.key(place) == was { places[old] = to }
+        places[was] = to
+        places[Self.key(to)] = nil
+    }
+
+    /// A project with nothing in it but what a new one has, gone. With anything else in it, it stays.
+    func removeEmptyProject(_ name: String) {
+        let fm = FileManager.default, found = folders(of: name)
+        let empty = found.allSatisfy { folder in
+            guard let inside = fm.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey]) else { return false }
+            while let url = inside.nextObject() as? URL {
+                let file = url.lastPathComponent, isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+                if file == ".DS_Store" { continue }
+                guard inside.level == 1, isFolder ? ["media", "takes", "exports", "cache"].contains(file) : file == "project.json" else { return false }
+            }
+            return true
+        }
+        guard empty else { return }
+        for folder in found { try? fm.removeItem(at: folder) }
+        projects.removeAll { $0 == name }
+        if current == name { current = nil }
+        reload()
+    }
+
+    /// The takes in the folder `movie` is in, as they are on disk this moment.
+    nonisolated static func beside(_ movie: URL) async -> [TakeItem] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: movie.deletingLastPathComponent(), includingPropertiesForKeys: [.fileSizeKey, .creationDateKey])) ?? []
+        var takes: [TakeItem] = []
+        for video in files where isTake(video) { takes.append(await read(video, files, project(of: video))) }
+        return takes
+    }
+
+    private nonisolated static func isTake(_ file: URL) -> Bool {
+        file.pathExtension == "mov" && !file.lastPathComponent.contains("_edit_v") && !file.lastPathComponent.hasSuffix(".screen.mov")
+    }
 
     private func carryOut(_ plan: [Moved]) throws {
         guard !plan.isEmpty else { return }
@@ -397,6 +479,7 @@ final class TakeLibrary: ObservableObject {
             throw error
         }
         try? FileManager.default.removeItem(at: note)
+        for file in plan where file.to.pathExtension == "mov" { remember(file.from, file.to) }
         reload()
     }
 

@@ -114,7 +114,8 @@ final class AppModel: ObservableObject {
     let editorChat: EditorChat
     private var chatWatch: Set<AnyCancellable> = []
     /// Finds takes to record in a rough one.
-    let rough: RoughMaker
+    /// Tests give it made-up answers.
+    var rough: RoughMaker
     /// What goes on once the studio has a place.
     var afterStudio: (() -> Void)?
     @Published var showGenerate = false
@@ -223,6 +224,8 @@ final class AppModel: ObservableObject {
     }
     /// The new take that was just saved: the editor and Record say so.
     @Published var savedTake: SavedTake?
+    /// Takes being put into a project right now, so two clicks make one.
+    var filing: Set<String> = []
     /// Takes go to Footage only when asked, unless this is on.
     @Published var autoFootage = UserDefaults.standard.bool(forKey: "autoFootage") {
         didSet { UserDefaults.standard.set(autoFootage, forKey: "autoFootage") }
@@ -497,6 +500,8 @@ final class AppModel: ObservableObject {
         var receipt: String?
         /// Moved to another project, and not to the Trash.
         var elsewhere = false
+        /// What else Move back takes back.
+        var filed: Filed?
         /// The How to entry about it.
         var help = "Trash a take"
     }
@@ -1553,7 +1558,14 @@ final class AppModel: ObservableObject {
     private func hearTurns(_ movie: URL) {
         guard let heard = try? Edit.load(for: movie), heard.timeline?.guests?.isEmpty == false else { return }
         Task {
-            guard let turns = await Task.detached(priority: .utility, operation: { Turns.hear(heard, movie) }).value else { return }
+            // Moved while it listened: it listens again where the take is then.
+            var movie = movie, turns: [String: [Turn]]?
+            repeat {
+                let at = library.now(movie)
+                movie = at
+                turns = await Task.detached(priority: .utility) { Turns.hear(heard, at) }.value
+            } while library.now(movie) != movie
+            guard let turns else { return }
             // Opened meanwhile: the editor saves them, or its next save would drop them.
             if let edit, edit.take.movie == movie { return edit.keep(turns: turns) }
             guard FileManager.default.fileExists(atPath: movie.path), var now = try? Edit.load(for: movie), now.timeline?.guests == heard.timeline?.guests else { return }
@@ -1615,10 +1627,16 @@ final class AppModel: ObservableObject {
 
     func putBack() {
         guard let old = trashed else { return }
-        let there = Set(old.moved.map(\.to))
-        do { try release(library.takes.filter { there.contains($0.movie) }) } catch { return problem = error.localizedDescription }
-        trashed = nil
-        attempt { try old.elsewhere ? library.undo(old.moved) : TakeLibrary.putBack(old.moved) }
+        if old.elsewhere {
+            // What stayed can be tried again.
+            guard moveBack(old) else { return }
+            if trashed?.id == old.id { trashed = nil }
+        } else {
+            let there = Set(old.moved.map(\.to))
+            do { try release(library.takes.filter { there.contains($0.movie) }) } catch { return problem = error.localizedDescription }
+            trashed = nil
+            attempt { try TakeLibrary.putBack(old.moved) }
+        }
         if let receipt = old.receipt, let tool = FootageHandoff.findTool() {
             Task {
                 do { try await Everywhere.putBack(receipt, tool: tool) } catch { problem = "Footage's copy wasn't put back. \(error.localizedDescription)" }
@@ -2117,6 +2135,12 @@ final class AppModel: ObservableObject {
             if let why = SnippetModel.shared.holds(take.movie) { throw TakeLibrary.Problem(why) }
             if isBusy(take.name) { throw TakeLibrary.Problem("This take is still being copied or sent. You can move it when that's done, and you can keep recording.") }
             if isExporting(take) { throw TakeLibrary.Problem("This take is being exported. Try again when it is done.") }
+        }
+        // A guest's own recording is written where the take was when the call started it.
+        if call.isOn, takes.contains(where: \.podcast) { throw TakeLibrary.Problem("Leave the call first. A guest's own recording may still be arriving for this take.") }
+        if let edit, takes.contains(where: { $0.id == edit.take.id }) {
+            if edit.rooming.busy { throw TakeLibrary.Problem("A frame expansion is being made for this take. Try again when it is done.") }
+            if edit.copying > 0 { throw TakeLibrary.Problem("Files are still being copied into this take's project. Try again when they're in.") }
         }
         if let waiting = over?.take, takes.contains(where: { $0.id == waiting.id }) { over = nil }
         if let open = edit?.take, takes.contains(where: { $0.id == open.id }) { closeEditor() }
