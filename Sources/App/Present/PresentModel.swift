@@ -36,8 +36,14 @@ final class PresentModel: ObservableObject {
     }
 
     @Published private(set) var phase = Phase.off
-    /// What is in the take now. One for now. It's a list so there can be more.
+    /// The monitors in the take now, in the order of their numbers.
     @Published private(set) var monitors: [Monitor] = []
+    /// Which screen of the take each is: 0 is `screen`, the others are recorded beside it.
+    private var numbers: [CGDirectDisplayID: Int] = [:]
+    /// The one the mouse is on. Your face floats there.
+    private var mainID: CGDirectDisplayID?
+    /// The ones ticked in the list.
+    @Published var ticked: Set<CGDirectDisplayID> = []
     /// More than one is connected, and the person is picking.
     @Published var choosing = false { didSet { if choosing != oldValue { app.objectWillChange.send() } } }
     @Published private(set) var choices: [Monitor] = []
@@ -55,6 +61,12 @@ final class PresentModel: ObservableObject {
     var menu: SnippetMenu { SnippetModel.shared.windows.menu }
     /// Another monitor is on its way.
     private var moving = false
+    /// Asks where the mouse is, only while several monitors are recorded.
+    private var timer: Timer?
+    /// Another monitor the mouse is on, and since when.
+    private var pending: (id: CGDirectDisplayID, since: Double)?
+    /// How long the mouse stays on a monitor before the video goes there.
+    static let dwell = 1.0
     private var watching: Set<AnyCancellable> = []
     private var work: Task<Void, Never>?
 
@@ -63,6 +75,9 @@ final class PresentModel: ObservableObject {
     var isAllowed: () -> Bool = { CGPreflightScreenCaptureAccess() }
     lazy var share: (CGDirectDisplayID) async throws -> Void = { [weak self] in try await self?.app.scene.screen.share($0) }
     lazy var unshare: () -> Void = { [weak self] in self?.app.scene.screen.stop() }
+    var shareMore: (CGDirectDisplayID, ScreenCapture) async throws -> Void = { try await $1.share($0) }
+    var mouse: () -> CGPoint = { NSEvent.mouseLocation }
+    var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
     lazy var inCall: () -> Bool = { [weak self] in self?.app.call.isOn == true }
     var still: (Monitor) async -> CGImage? = { SnippetWindows.isOff ? nil : await ScreenCapture.still(of: $0.id, width: 440) }
 
@@ -75,7 +90,12 @@ final class PresentModel: ObservableObject {
     private var always: Set<AnyCancellable> = []
 
     var isOn: Bool { phase == .on }
-    var monitor: Monitor? { monitors.first }
+    /// The one your face is on: the one the mouse is on, of those recorded.
+    var monitor: Monitor? { monitors.first { $0.id == mainID } ?? monitors.first }
+    var isWatchingMouse: Bool { timer != nil }
+    private func number(_ one: Monitor) -> Int { numbers[one.id] ?? 0 }
+    private func source(_ one: Monitor) -> CardSource { .screen(number(one)) }
+    private func under(_ at: CGPoint) -> Monitor? { monitors.first { NSMouseInRect(at, $0.frame, false) } }
     var isPaused: Bool { app.state == .paused }
     var seconds: Double { app.clock.time }
     /// Your face floats while it is in the picture.
@@ -100,8 +120,36 @@ final class PresentModel: ObservableObject {
             if let one = choices.first { start(on: one) } else { app.problem = "OpenCam can't find a monitor to present." }
             return
         }
+        // The same ones as the last time, so it's two clicks.
+        let last = Set((store.array(forKey: "presentMonitors") as? [Int] ?? []).map { CGDirectDisplayID($0) })
+        ticked = last.intersection(choices.map(\.id))
+        if ticked.isEmpty { ticked = [choices[0].id] }
         choosing = true
         for one in choices { Task { if let picture = await still(one) { pictures[one.id] = picture } } }
+    }
+
+    func tick(_ one: Monitor) { ticked.formSymmetricDifference([one.id]) }
+    var allTicked: Bool { !choices.isEmpty && choices.allSatisfy { ticked.contains($0.id) } }
+    func tickAll() { ticked = allTicked ? [] : Set(choices.map(\.id)) }
+    func startTicked() { start(on: choices.filter { ticked.contains($0.id) }) }
+
+    /// How several monitors show. Remembered.
+    var way: MonitorWay { store.string(forKey: "presentWay").flatMap(MonitorWay.init) ?? .follow }
+    /// What is ticked in the menu: how it is now, else what is remembered.
+    var shownWay: MonitorWay { isOn ? app.scene.scene.way ?? way : way }
+
+    /// Also in the middle of a take.
+    func setWay(_ new: MonitorWay) {
+        objectWillChange.send()
+        store.set(new.rawValue, forKey: "presentWay")
+        guard isOn, monitors.count > 1, let monitor else { return }
+        let scene = app.scene, now = scene.scene
+        guard now.way != new else { return }
+        let camera = size
+        var next = now.showing(new, has: scene.sources, scene.frame, in: camera) { scene.size(of: $0) ?? camera }
+        // A layout without a monitor in it has no way of its own: it is laid out as at the start.
+        if next == now { next = layout(new, on: monitor) }
+        scene.use(next)
     }
 
     private func isFree() -> Bool {
@@ -115,24 +163,36 @@ final class PresentModel: ObservableObject {
         return false
     }
 
-    /// The window stays until the monitor is in the take, so a failure is said where the person is looking.
-    func start(on new: Monitor) {
+    func start(on one: Monitor) { start(on: [one]) }
+
+    /// The window stays until the monitors are in the take, so a failure is said where the person is looking.
+    /// In the order given they are `screen`, then the ones recorded beside it.
+    func start(on chosen: [Monitor]) {
         choosing = false
-        guard phase == .off, isFree() else { return }
+        guard phase == .off, let first = chosen.first, isFree() else { return }
+        store.set(chosen.map { Int($0.id) }, forKey: "presentMonitors")
         phase = .starting
         let had = app.isTaking
         work = Task {
-            circle = spot(on: new)
-            app.scene.expect(round(on: new))
-            do { try await share(new.id) } catch { return fail("OpenCam could not record that monitor: \(error.localizedDescription)") }
+            let main = chosen.count > 1 ? chosen.first { NSMouseInRect(mouse(), $0.frame, false) } ?? first : first
+            numbers = [first.id: 0]
+            mainID = main.id
+            // The ones beside it first, so all are there when the first comes and lays them out.
+            for one in chosen.dropFirst() {
+                do { numbers[one.id] = try await app.scene.addMonitor { try await shareMore(one.id, $0) } }
+                catch { return fail("OpenCam could not record \(one.name): \(error.localizedDescription)") }
+            }
+            circle = spot(on: main)
+            app.scene.expect(chosen.count > 1 ? layout(way, on: main, among: chosen) : round(on: main))
+            do { try await share(first.id) } catch { return fail("OpenCam could not record that monitor: \(error.localizedDescription)") }
             // Stopped by hand meanwhile: that is what the person wants.
             if had { guard app.isTaking else { return fail(nil) } } else {
                 app.recordNew()
                 await started()
                 guard app.isTaking else { return fail(nil) }
             }
-            guard app.scene.screenSize != nil else { return fail(Self.lost(new, there())) }
-            begin(new)
+            guard app.scene.screenSize != nil else { return fail(Self.lost(first, there())) }
+            begin(chosen)
         }
     }
 
@@ -144,13 +204,15 @@ final class PresentModel: ObservableObject {
 
     private func fail(_ why: String?) {
         app.scene.expect(nil)
+        app.scene.removeMonitors()
         if app.scene.screenSize != nil { unshare() }
+        numbers = [:]
         phase = .off
         if let why { app.problem = why }
     }
 
-    private func begin(_ new: Monitor) {
-        monitors = [new]
+    private func begin(_ chosen: [Monitor]) {
+        monitors = chosen
         phase = .on
         keepsOpen = true
         menu.present = self
@@ -162,12 +224,20 @@ final class PresentModel: ObservableObject {
         }
         watch(app.$state) { $0.stateChanged() }
         watch(app.clock.$time) { $0.menu.tick() }
-        watch(app.scene.$screenSize) { $0.screenChanged() }
+        watch(app.scene.$screenSize) { $0.screensStopped() }
+        watch(app.scene.$monitorSizes) { $0.screensStopped() }
         watch(app.scene.$cards) { $0.layoutChanged() }
         watch(app.scene.$mode) { $0.layoutChanged() }
+        app.scene.preferred = { [weak self] in
+            guard let self, let on = under(mouse()) else { return nil }
+            return source(on)
+        }
         app.scene.onArranged?()
         windows.sync()
         windows.hideMain()
+        watchMouse()
+        // One may have stopped while the camera was starting.
+        screensStopped()
     }
 
     // MARK: While it's on
@@ -187,9 +257,14 @@ final class PresentModel: ObservableObject {
         phase = .off
         watching = []
         monitors = []
+        numbers = [:]
+        watchMouse()
+        app.scene.preferred = nil
         windows.sync()
         menu.present = nil
-        if app.scene.screenSize != nil { unshare() }
+        let had = app.scene.screenSize != nil
+        app.scene.removeMonitors()
+        if had { unshare() }
         // Its last small window closes a moment before the big one is up.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if self?.phase == .off { self?.keepsOpen = false } }
     }
@@ -199,34 +274,70 @@ final class PresentModel: ObservableObject {
         menu.changed()
     }
 
-    private func screenChanged() {
-        guard app.scene.screenSize == nil, !moving, let monitor else { return }
-        back(Self.lost(monitor, there()))
+    /// A monitor's picture stopped. With others left the take goes on with them. With none, OpenCam comes back.
+    private func screensStopped() {
+        guard isOn, !moving else { return }
+        let lost = monitors.filter { app.scene.size(of: source($0)) == nil }
+        guard let first = lost.first else { return }
+        let now = there()
+        guard lost.count < monitors.count else { return back(Self.lost(first, now)) }
+        let was = monitor
+        monitors.removeAll { one in lost.contains { $0.id == one.id } }
+        for one in lost { numbers[one.id] = nil }
+        app.problem = lost.map { Self.dropped($0, now) }.joined(separator: " ")
+        pending = nil
+        if let was, lost.contains(where: { $0.id == was.id }), let next = under(mouse()) ?? monitors.first {
+            mainID = next.id
+            circle = spot(on: next)
+        }
+        // A layout with a card less starts its places anew, so your face is put back where it is.
+        let layout = app.scene.scene
+        if let monitor, layout.floats, layout.shows(.me) { app.scene.arrange(boxed(layout, on: monitor)) }
+        windows.sync()
+        watchMouse()
     }
 
     static func lost(_ one: Monitor, _ there: [Monitor]) -> String {
         there.contains { $0.id == one.id } ? "macOS stopped sharing your monitor. Your take goes on with just you." : "\(one.name) was unplugged. Your take goes on with just you."
     }
 
-    /// One was plugged in, taken out or changed.
+    /// One of several.
+    static func dropped(_ one: Monitor, _ there: [Monitor]) -> String {
+        there.contains { $0.id == one.id } ? "macOS stopped sharing \(one.name). Your take goes on without it." : "\(one.name) was unplugged. Your take goes on without it."
+    }
+
+    /// One was plugged in, taken out or changed. One that comes back is not added again by itself.
     func screensChanged() {
         let now = there()
-        if choosing { choices = now }
-        guard isOn, !moving, let monitor else { return }
-        guard let same = now.first(where: { $0.id == monitor.id }) else { return back(Self.lost(monitor, now)) }
-        guard same != monitor else { return }
-        monitors = [same]
-        circle = spot(on: same)
+        if choosing {
+            choices = now
+            ticked.formIntersection(now.map(\.id))
+        }
+        guard isOn, !moving, let first = monitors.first else { return }
+        let gone = monitors.filter { one in !now.contains { $0.id == one.id } }
+        guard gone.count < monitors.count else { return back(Self.lost(monitor ?? first, now)) }
+        for one in gone {
+            if number(one) == 0 { unshare() } else { app.scene.removeMonitor(number(one)) }
+        }
+        if !gone.isEmpty { screensStopped() }
+        var changed = false
+        for i in monitors.indices {
+            guard let same = now.first(where: { $0.id == monitors[i].id }), same != monitors[i] else { continue }
+            monitors[i] = same
+            changed = true
+        }
+        guard changed, let monitor else { return }
+        circle = spot(on: monitor)
         windows.sync()
         placeFace()
     }
 
-    /// The take goes on, on this one.
+    /// The take goes on, on this one. Only with one monitor in it.
     func move(to new: Monitor) {
-        guard isOn, !moving, new.id != monitor?.id else { return }
+        guard isOn, !moving, monitors.count == 1, let old = monitor, new.id != old.id else { return }
         moving = true
-        let spot = spot(on: new)
-        app.scene.expect(app.scene.arrangement == .round ? round(on: new, at: spot) : app.scene.scene)
+        let spot = spot(on: new), had = number(old)
+        app.scene.expect(had != 0 || app.scene.arrangement == .round ? round(on: new, at: spot, screen: 0) : app.scene.scene)
         work = Task {
             defer { moving = false }
             do { try await share(new.id) } catch {
@@ -235,10 +346,69 @@ final class PresentModel: ObservableObject {
             }
             guard isOn else { return }
             guard app.scene.screenSize != nil else { return back(Self.lost(new, there())) }
+            // The one that was left was recorded beside `screen`.
+            if had != 0 { app.scene.removeMonitor(had) }
             monitors = [new]
+            numbers = [new.id: 0]
+            mainID = new.id
             circle = spot
             windows.sync()
         }
+    }
+
+    // MARK: Following the mouse
+
+    /// A few times a second, only with several monitors.
+    private func watchMouse() {
+        guard isOn, monitors.count > 1 else {
+            timer?.invalidate()
+            (timer, pending) = (nil, nil)
+            return
+        }
+        guard timer == nil else { return }
+        let new = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
+        RunLoop.main.add(new, forMode: .common)
+        timer = new
+    }
+
+    /// The video goes to another monitor only after the mouse has stayed there: passing over one changes nothing.
+    func look() {
+        guard isOn, !moving, !windows.isDragging else { return }
+        guard let over = under(mouse()), over.id != monitor?.id else { pending = nil; return }
+        guard let waiting = pending, waiting.id == over.id else { pending = (over.id, now()); return }
+        guard now() - waiting.since >= Self.dwell else { return }
+        turn(to: over)
+    }
+
+    /// This one is the main one now. It is noted in every way of showing them, so the way can be changed later.
+    private func turn(to one: Monitor, moving face: Bool = true) {
+        guard app.scene.size(of: source(one)) != nil else { return }
+        pending = nil
+        mainID = one.id
+        if face { circle = spot(on: one) }
+        var new = app.scene.scene.turned(to: source(one))
+        if new.floats, new.shows(.me) { new = boxed(new, on: one) }
+        app.scene.arrange(new)
+        if face { windows.sync() }
+    }
+
+    /// All of them, laid out a way, with `main` as the main one.
+    private func layout(_ way: MonitorWay, on main: Monitor, among all: [Monitor]? = nil) -> SceneLayout {
+        let all = all ?? monitors
+        let new = app.scene.scene.arranged(way.arrangement, has: [.me] + all.map(source), main: source(main), app.scene.frame)
+        return boxed(new, on: main, among: all)
+    }
+
+    /// With your card where the circle is on `monitor`, over the main screen of the layout.
+    private func boxed(_ layout: SceneLayout, on monitor: Monitor, among all: [Monitor]? = nil, at spot: CGRect? = nil) -> SceneLayout {
+        let sizes = Dictionary((all ?? monitors).map { (source($0), $0.frame.size) }) { a, _ in a }
+        var box = PresentPlaces.box(spot ?? circle, on: monitor.frame, in: layout, frame: size, sizes: sizes)
+        // Side by side a monitor is small, and your face on it must still be seen.
+        if layout.arrangement != .round {
+            box.width = max(box.width, 0.08)
+            if let seen = layout.ownPlaces(in: size, size: { $0.isScreen ? sizes[$0] : size }).first(where: { $0.source == layout.mainScreen })?.box { box = box.kept(in: seen, size) }
+        }
+        return layout.with(.me) { $0.box = box }
     }
 
     // MARK: Your face
@@ -264,38 +434,49 @@ final class PresentModel: ObservableObject {
         return SnippetPlaces.kept(CGRect(x: r.minX + at[0] * r.width - d / 2, y: r.maxY - at[1] * r.height - d / 2, width: d, height: d), in: r)
     }
 
-    /// It was dragged. In the video it goes along.
+    /// It was dragged. In the video it goes along. Onto another recorded monitor, that one is the main one.
     func faceMoved(to new: CGRect) {
-        guard let monitor, new != circle else { return }
+        guard var monitor, new != circle else { return }
+        let other = under(CGPoint(x: new.midX, y: new.midY)).flatMap { $0.id == monitor.id ? nil : $0 }
+        monitor = other ?? monitor
         circle = SnippetPlaces.kept(new, in: monitor.frame)
         let at = SnippetPlaces.card(circle, on: monitor.frame)
         store.set([at.x, at.y], forKey: "presentFacePlace")
-        placeFace()
+        // The window is where it was dragged to already.
+        if let other { turn(to: other, moving: false) } else { placeFace() }
     }
 
     /// Hidden is a layout too: only the monitor. The camera is still recorded.
     func showFace(_ on: Bool) {
         guard let monitor else { return }
-        let scene = app.scene
-        scene.use(on ? round(on: monitor) : scene.scene.arranged(.solo, has: scene.sources, main: .screen(0), scene.frame))
+        let scene = app.scene, now = scene.scene, way = now.way ?? self.way
+        if on {
+            scene.use(monitors.count > 1 ? layout(way, on: monitor) : round(on: monitor))
+        } else if monitors.count > 1, way != .follow {
+            scene.use(now.hiding(.me, has: scene.sources, scene.frame))
+        } else {
+            scene.use(now.arranged(.solo, has: scene.sources, main: source(monitor), scene.frame))
+        }
         windows.sync()
     }
 
     /// Round me in the corner, with the circle where it is on the monitor.
-    private func round(on m: Monitor, at spot: CGRect? = nil) -> SceneLayout {
-        let new = app.scene.scene.arranged(.round, has: [.me, .screen(0)], app.scene.frame)
+    private func round(on m: Monitor, at spot: CGRect? = nil, screen: Int? = nil) -> SceneLayout {
+        let one = CardSource.screen(screen ?? number(m))
+        let new = app.scene.scene.arranged(.round, has: [.me, one], main: one, app.scene.frame)
         return new.with(.me) { $0.box = PresentPlaces.box(spot ?? circle, on: m.frame, in: new, frame: size) }
     }
 
-    /// Only in the round layout is it where you see it. In another one, the layout says where you are.
+    /// Only where your face floats over a monitor is it where you see it. In another layout, the layout says where you are.
     private func placeFace() {
-        guard let monitor, app.scene.arrangement == .round else { return }
-        app.scene.place(.me, at: PresentPlaces.box(circle, on: monitor.frame, in: app.scene.scene, frame: size))
+        let layout = app.scene.scene
+        guard let monitor, layout.floats, layout.shows(.me), let box = boxed(layout, on: monitor).card(.me)?.box else { return }
+        app.scene.place(.me, at: box)
     }
 
     /// Another layout was picked with the keys.
     private func layoutChanged() {
-        if app.scene.arrangement == .round, app.scene.scene.card(.me)?.box == nil { placeFace() }
+        if app.scene.scene.floats, app.scene.scene.card(.me)?.box == nil { placeFace() }
         windows.sync()
     }
 
@@ -309,12 +490,13 @@ final class PresentModel: ObservableObject {
 /// Only sums, so they are tested without a screen.
 enum PresentPlaces {
     /// A circle on the monitor as the place of your card in the video, wherever that layout shows the monitor: with bars around it, or cut off by Fill.
-    static func box(_ circle: CGRect, on monitor: CGRect, in layout: SceneLayout, frame: CGSize) -> SceneLayout.Box {
+    /// `sizes`: of each screen in the layout, where they differ. The circle goes over the main one.
+    static func box(_ circle: CGRect, on monitor: CGRect, in layout: SceneLayout, frame: CGSize, sizes: [CardSource: CGSize] = [:]) -> SceneLayout.Box {
         let at = SnippetPlaces.card(circle, on: monitor)
         var whole = layout
         whole.crop = nil
         guard frame.width > 0, frame.height > 0,
-              let seen = whole.ownPlaces(in: frame, size: { $0.isScreen ? monitor.size : frame }).first(where: \.source.isScreen)?.picture else { return at }
+              let seen = whole.ownPlaces(in: frame, size: { $0.isScreen ? sizes[$0] ?? monitor.size : frame }).first(where: { $0.source == whole.mainScreen })?.picture else { return at }
         // In a vertical video the monitor is a narrow band, and your face would be a dot.
         let least = frame.height > frame.width ? 0.3 : 0
         return .init(x: (seen.minX + at.x * seen.width) / frame.width, y: (seen.minY + at.y * seen.height) / frame.height, width: max(least, at.width * seen.width / frame.width))

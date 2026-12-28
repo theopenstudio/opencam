@@ -27,10 +27,10 @@ extension EditorModel {
         guard let media, !original, timeline.pictureOn, frameSize.width > 0, !inOtherPart else { return nil }
         let t = head.recorded
         guard let s = layout(at: t) else { return nil }
-        let file = s.media.movie.lastPathComponent, local = t - s.offset, at = s.scene.source ?? 0
+        let file = s.media.movie.lastPathComponent, local = t - s.offset
         var sizes: [CardSource: CGSize] = [:]
         sizes[.me] = media.cameraSize(timeline, file: file, at: local, camera: cameraAtHead)
-        if s.media.screens.indices.contains(at), let screen = s.media.screens[at], screen.range.containsTime(EditMedia.time(local)) { sizes[.screen(0)] = screen.size }
+        if let screen = s.media.file(of: 0, in: s.scene), screen.range.containsTime(EditMedia.time(local)) { sizes[.screen(0)] = screen.size }
         sizes.merge(otherSizes(at: t)) { $1 }
         var frame = frameSize, area = CGRect(x: 0, y: 0, width: 1, height: 1), fixed: Set<CardSource> = []
         if blursInRoom, let look = media.room(timeline), let camera = sizes[.me] {
@@ -44,10 +44,11 @@ extension EditorModel {
         return CardStage(scene: s.scene, frame: frame, area: area, sizes: sizes, mirrored: timeline.flipped == true ? [.me, .camera2] : [], fixed: fixed)
     }
 
-    /// How big the pictures of camera 2 and the guests are at `t`, of those there are.
+    /// How big the pictures of camera 2, the guests and the other monitors are at `t`, of those there are.
     func otherSizes(at t: Double) -> [CardSource: CGSize] {
-        guard podcast, let s = layout(at: t) else { return [:] }
-        return media?.cardSizes(timeline, file: s.media.movie.lastPathComponent, from: t - s.offset, to: t - s.offset + 0.01) ?? [:]
+        guard let s = layout(at: t) else { return [:] }
+        let people = podcast ? media?.cardSizes(timeline, file: s.media.movie.lastPathComponent, from: t - s.offset, to: t - s.offset + 0.01) ?? [:] : [:]
+        return people.merging(monitorSizes(s.media, s.scene, at: t - s.offset)) { $1 }
     }
 
     /// The file with the picture of camera 2 or a guest at a time of a recording, and how far ahead of the recording it is.
@@ -210,13 +211,12 @@ extension EditorModel {
             return try? await maker.image(at: EditMedia.time(max(0, t + other.shift))).image
         }
         guard source.isScreen else { return source != .me ? nil : await media.cameraFrame(timeline, file: s.media.movie.lastPathComponent, at: t, camera: cameraAtHead, maxWidth: 1280) }
-        let at = s.scene.source ?? 0
-        guard s.media.screens.indices.contains(at), let screen = s.media.screens[at] else { return nil }
+        guard let n = source.screenNumber, let screen = s.media.file(of: n, in: s.scene) else { return nil }
         let maker = AVAssetImageGenerator(asset: AVURLAsset(url: screen.url))
         maker.maximumSize = CGSize(width: 1600, height: 1600)
         maker.requestedTimeToleranceBefore = EditMedia.time(0.5)
         maker.requestedTimeToleranceAfter = EditMedia.time(0.5)
         guard let image = try? await maker.image(at: EditMedia.time(t)).image else { return nil }
-        return image.cropping(to: s.scene.visible(CGSize(width: image.width, height: image.height))) ?? image
+        return image.cropping(to: s.scene.visible(CGSize(width: image.width, height: image.height), of: source)) ?? image
     }
 }

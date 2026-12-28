@@ -23,7 +23,7 @@ package enum LayoutChoices {
         func make(_ a: Arrangement, _ main: CardSource? = nil) -> SceneLayout { now.arranged(a, has: has, main: main, shape) }
 
         var first = [one("Just Me", now.inMode(.camera, shape))]
-        if screen { first += [one("Screen Over Me", now.inMode(.overlay, shape)), one("Me Over Screen", now.inMode(.background, shape))] }
+        if has.contains(.screen(0)) { first += [one("Screen Over Me", now.inMode(.overlay, shape)), one("Me Over Screen", now.inMode(.background, shape))] }
 
         var second: [LayoutChoice]
         if let about {
@@ -35,6 +35,7 @@ package enum LayoutChoices {
             second += has.map { one("Speaker, \(SceneLayout.name($0)) Big", make(.speaker, $0)) }
             second += has.filter { $0 != .me }.map { one("Only \(SceneLayout.name($0))", make(.solo, $0)) }
         }
+        if has.filter(\.isScreen).count > 1 { second += [one("Monitors Side by Side", make(.monitors)), one("Monitors Staggered", make(.staggered))] }
         if screen { second += [one("Screen Beside", make(.beside)), one("Screen Stage", make(.stage))] }
         // The same two cards can be arranged by hand into what is offered already.
         let shown = now.shownCards.filter { has.contains($0) }
@@ -62,6 +63,15 @@ package enum LayoutChoices {
         }
         func make(_ a: Arrangement, _ main: CardSource? = nil) -> SceneLayout { now.arranged(a, has: has, main: main, shape) }
         var out = [one(now.inMode(.camera, shape))]
+        let screens = has.filter(\.isScreen)
+        if let first = screens.first, screens.count > 1 || first != .screen(0) {
+            // Monitors recorded at the same time, or what is left of them. Each layout is about the main one.
+            let main = now.mainScreen.flatMap { has.contains($0) ? $0 : nil } ?? first
+            out.append(one(make(.round)))
+            if screens.count > 1 { out += [one(make(.monitors)), one(make(.staggered))] }
+            if !tall { out += [.beside, .side, .wider, .edge].map { one(make($0)) } }
+            return out + [one(make(.solo, main))]
+        }
         if screen { out += [one(now.inMode(.overlay, shape)), one(now.inMode(.background, shape))] }
         if let other {
             if screen { out.append(one(make(.beside))) }

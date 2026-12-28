@@ -4,6 +4,7 @@ import Foundation
 /// Command-line checks: `Recorder --selftest synthetic <dir>` (no camera needed), add `hold` to record until killed
 /// and `--selftest recover <dir>` to finish what that left, as the app does when it opens,
 /// or `Recorder --selftest live <dir>` (real camera and mic: record 20, pause 5, record 20 with a 5 s mute).
+/// `Recorder --selftest monitors <dir>` records a camera and two monitors at once and counts what was lost: `MonitorCheck`.
 /// `Recorder --selftest mics` lists the mics, what each is, and the one OpenCam would record with. It opens none.
 package enum SelfTest {
     package static func run(_ args: [String]) -> Never {
@@ -18,6 +19,7 @@ package enum SelfTest {
         let root = URL(fileURLWithPath: rest.count > 1 ? rest[1] : NSTemporaryDirectory())
         if mode == "live" { live(root) }
         if mode == "recover" { recover(root) }
+        if mode == "monitors" { MonitorCheck.run(root, Array(rest.dropFirst(2))) }
         synthetic(root, hold: rest.contains("hold"))
     }
 
@@ -97,6 +99,10 @@ package enum SelfTest {
                    CVPixelBufferGetBytesPerRowOfPlane(pb, p) * CVPixelBufferGetHeightOfPlane(pb, p))
         }
         CVPixelBufferUnlockBaseAddress(pb, [])
+        return sample(pb, pts)
+    }
+
+    static func sample(_ pb: CVPixelBuffer, _ pts: CMTime) -> CMSampleBuffer? {
         var fmt: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: pb, formatDescriptionOut: &fmt)
         var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: pts, decodeTimeStamp: .invalid)

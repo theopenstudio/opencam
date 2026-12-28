@@ -104,6 +104,10 @@ package enum Arrangement: String, Codable, CaseIterable, Hashable {
     case round
     /// The screen a little smaller, the people upright over its edge.
     case edge
+    /// Several monitors, the same size, the people in circles over the main one. New in 1.119, like the one after it.
+    case monitors
+    /// The main monitor big, the others smaller over its corner, the people in circles over the main one.
+    case staggered
 
     package var label: String {
         switch self {
@@ -116,6 +120,8 @@ package enum Arrangement: String, Codable, CaseIterable, Hashable {
         case .wider: "Side by side, screen wider"
         case .round: "Round in the corner"
         case .edge: "On the edge"
+        case .monitors: "Monitors side by side"
+        case .staggered: "Monitors staggered"
         }
     }
 }
@@ -193,7 +199,7 @@ extension SceneLayout {
         switch source {
         case .me: "Me"
         case .camera2: "Camera 2"
-        case .screen: "Screen"
+        case let .screen(n): n == 0 ? "Screen" : "Screen \(n + 1)"
         case .guest: "Guest"
         }
     }
@@ -219,12 +225,16 @@ extension SceneLayout {
         let order = Self.ordered(has)
         guard order.count > 1 else { return inMode(.camera, shape) }
         let main = main.flatMap { order.contains($0) ? $0 : nil }
+        // Only two layouts show more than one screen. The others show the main one.
+        let shared = main?.isScreen == true ? main : mainScreen.flatMap { order.contains($0) ? $0 : nil } ?? order.first(where: \.isScreen)
+        let one = order.filter { !$0.isScreen || $0 == shared }
         var on: [CardSource]
         switch arrangement {
         case .solo: on = [main ?? .me]
-        case .side, .stack: on = [.me, main.flatMap { $0 == .me ? nil : $0 } ?? Self.partner(order)]
-        case .speaker: on = [main ?? .me]; on += order.filter { $0 != on[0] }
-        case .stage, .beside, .wider, .round, .edge: on = order
+        case .side, .stack: on = [.me, main.flatMap { $0 == .me ? nil : $0 } ?? Self.partner(one)]
+        case .speaker: on = [main ?? .me]; on += one.filter { $0 != on[0] }
+        case .stage, .beside, .wider, .round, .edge: on = one
+        case .monitors, .staggered: on = one + order.filter { $0.isScreen && $0 != shared }
         }
         if on == [.me] { return inMode(.camera, shape) }
         return with(arrangement, on, off: order.filter { !on.contains($0) }, shape)
@@ -236,7 +246,9 @@ extension SceneLayout {
         guard left.count < on.count else { return self }
         if left.isEmpty { return source == .me ? self : inMode(.camera, shape) }
         if left == [.me] { return inMode(.camera, shape) }
-        return with(left.count == 1 ? .solo : arrangement ?? .side, left, off: Self.ordered(has).filter { !left.contains($0) }, shape)
+        // One monitor that is left fills the picture, with you in the corner.
+        let several = arrangement == .monitors || arrangement == .staggered, next = several && left.filter(\.isScreen).count == 1 ? Arrangement.round : arrangement ?? .side
+        return with(left.count == 1 ? .solo : next, left, off: Self.ordered(has).filter { !left.contains($0) }, shape)
     }
 
     /// With a card that was hidden, or wasn't there.
@@ -245,6 +257,7 @@ extension SceneLayout {
         guard has.contains(source), !on.contains(source) else { return self }
         let all = on + [source]
         var next = arrangement == nil || arrangement == .solo ? (shape == .tall ? .stack : .side) : arrangement!
+        if source.isScreen, on.contains(where: \.isScreen), next != .monitors, next != .staggered { next = .monitors }
         // Two people and a screen in equal shares would leave the screen too small to read.
         if next == .side || next == .stack, all.contains(where: \.isScreen), all.filter({ !$0.isScreen }).count > 1 { next = .beside }
         return with(next, next == .speaker ? all : Self.ordered(all), off: Self.ordered(has).filter { !all.contains($0) }, shape)
@@ -254,7 +267,7 @@ extension SceneLayout {
     package func screenPlace(tall: Bool) -> (side: ScreenSide, upright: Bool)? {
         guard let arrangement, shownCards.count > 1, shownCards.contains(where: \.isScreen) else { return nil }
         switch arrangement {
-        case .solo, .speaker: return nil
+        case .solo, .speaker, .monitors, .staggered: return nil
         case .side: return (screenSide ?? .last, false)
         case .stack, .stage: return (screenSide ?? .last, true)
         case .beside, .wider, .edge: return (screenSide ?? .first, tall)
@@ -275,7 +288,7 @@ extension SceneLayout {
         guard let arrangement, shownCards.count > 1 else { return false }
         switch arrangement {
         case .side, .stack, .wider: return true
-        case .solo, .speaker: return false
+        case .solo, .speaker, .monitors, .staggered: return false
         // Without a screen, or without people, these are a row.
         case .stage, .beside, .round, .edge: return !shownCards.contains(where: \.isScreen) || shownCards.allSatisfy(\.isScreen)
         }
@@ -346,7 +359,7 @@ extension SceneLayout {
         if arrangement == nil { return modePlaces(in: frame, size: size) }
         func real(_ s: CardSource) -> CGSize? {
             guard let whole = size(s), whole.width > 0, whole.height > 0 else { return nil }
-            return s.isScreen ? visible(whole).size : whole
+            return s.isScreen ? visible(whole, of: s).size : whole
         }
         var there = shownCards.compactMap { s in real(s).map { (source: s, size: $0) } }
         // Never an empty picture while the camera is there.
@@ -483,6 +496,9 @@ extension SceneLayout {
                 let from = edge + (d + edge) * CGFloat(i)
                 return put(card, CGRect(x: screenSide == .last ? from : W - from - d, y: y, width: d, height: d), radius: d / 2)
             }
+        case .monitors, .staggered:
+            guard there.contains(where: \.source.isScreen) else { return row(!tall) }
+            return monitorPlaces(there, in: frame) { put($0, $1, radius: $2, padded: false) }
         case .edge:
             let people = there.filter { !$0.source.isScreen }
             guard let screen = there.first(where: \.source.isScreen), !people.isEmpty else { return row(!tall) }

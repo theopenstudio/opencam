@@ -33,6 +33,8 @@ package final class ScreenCapture: NSObject {
     /// The take's screen carries on in another file: which, since when, and the part with something in it.
     package var onSource: ((Int, Double, CGRect?) -> Void)?
     private var finishing = DispatchGroup()  // queue
+    /// Pictures the files could not take in time, since `begin`. Read it once `finish` is done.
+    private(set) var lost = 0  // queue
     private var troubles: [String] = []  // queue
     /// More than anyone needs. After that, one size for the rest of the take.
     private static let most = 24
@@ -302,6 +304,7 @@ package final class ScreenCapture: NSObject {
             writer = ScreenWriter(url: url(0))
             finishing = DispatchGroup()
             troubles = []
+            lost = 0
             var source = 0
             let t = DispatchSource.makeTimerSource(queue: queue)
             t.schedule(deadline: .now(), repeating: 1.0 / 30)
@@ -361,6 +364,7 @@ package final class ScreenCapture: NSObject {
     private func close(_ w: ScreenWriter, at end: Double) {
         finishing.enter()
         let group = finishing
+        lost += w.lost
         w.finish(at: end) { [queue] problem in
             queue.async {
                 if let problem { self.troubles.append(problem) }
@@ -423,6 +427,8 @@ extension ScreenCapture: SCStreamDelegate, SCStreamOutput {
 package final class ScreenWriter {
     private(set) var last = -1.0
     private(set) var count = 0
+    /// Pictures that came while the encoder was still busy.
+    private(set) var lost = 0
     private(set) var size: CGSize?
     private let url: URL
     private var writer: AVAssetWriter?
@@ -446,7 +452,8 @@ package final class ScreenWriter {
     }
 
     private func put(_ image: CVPixelBuffer, _ t: CMTime) {
-        guard let input, let adaptor, t.seconds > last, input.isReadyForMoreMediaData else { return }
+        guard let input, let adaptor, t.seconds > last else { return }
+        guard input.isReadyForMoreMediaData else { lost += 1; return }
         if adaptor.append(image, withPresentationTime: t) {
             last = t.seconds
             held = image

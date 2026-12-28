@@ -1140,14 +1140,19 @@ struct EditTimeline: View {
           }
         }
         if edit.hasLayouts {
+            let monitors = edit.hasMonitors
             if edit.podcast { c.fill(Path(roundedRect: CGRect(x: 0, y: layoutTop, width: width, height: Self.blurRow - 2), cornerRadius: 4), with: .color(.gray.opacity(0.18))) }
             for part in edit.layoutParts { for r in spans(part.range.start, part.range.end, layoutTop, Self.blurRow - 2) {
                 c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color((part.shown.scene.arrangement != nil ? Color.blue : part.shown.scene.mode == .overlay ? .teal : .indigo).opacity(0.8)))
                 // The part that a change on the picture is for.
                 if edit.pickedCard != nil, part.range.contains(edit.head.recorded) { c.stroke(Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4), with: .color(.white), lineWidth: 2) }
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
-                if seen.width > 100 {
-                    c.draw(Text(edit.layoutName(part.shown.scene)).font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
+                // Many switches between monitors make short parts: they say their monitor's number.
+                let number = monitors ? part.shown.scene.mainScreen?.screenNumber : nil, name = edit.layoutName(part.shown.scene)
+                if number == nil ? seen.width > 100 : seen.width > Double(name.count) * 6 + 12 {
+                    c.draw(Text(name).font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
+                } else if let number, seen.width > 12 {
+                    c.draw(Text("\(number + 1)").font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
                 }
             } }
         }

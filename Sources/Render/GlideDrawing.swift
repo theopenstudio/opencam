@@ -40,7 +40,7 @@ extension SceneCompositor {
         for (source, tile) in now.tiles where tile.seen > 0.001 {
             guard let image = pictures[source], let scene = stops.last(where: { $0.scene.shows(source) })?.scene, tile.place.box.width > 0.5, tile.place.box.height > 0.5 else { continue }
             let p = tile.place, box = CGRect(x: p.box.minX, y: size.height - p.box.maxY, width: p.box.width, height: p.box.height)
-            var one = fit(source.isScreen ? cropped(image, scene) : image, p.picture, size: size, round: 0, sharp: source.isScreen, careful: chosen)
+            var one = fit(source == .screen(0) ? cropped(image, scene) : image, p.picture, size: size, round: 0, sharp: source.isScreen, careful: chosen)
             one = p.radius > 0.01 ? rounded(one, box, p.radius) : one.cropped(to: box)
             if tile.seen < 0.999 { one = one.applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: tile.seen)]) }
             drawn[source] = one

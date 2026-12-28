@@ -61,7 +61,7 @@ final class CardTests: XCTestCase {
                                 if p.source.isScreen, fill == nil { XCTAssertEqual(p.box, p.picture, "\(what): all of the screen shows") }
                             }
                             for (i, a) in places.enumerated() {
-                                for b in places.dropFirst(i + 1) where ![.round, .edge].contains(arrangement) && (arrangement != .speaker || i > 0) { XCTAssertFalse(a.box.insetBy(dx: 0.01, dy: 0.01).intersects(b.box), "\(what): \(a.source) and \(b.source) overlap") }
+                                for b in places.dropFirst(i + 1) where ![.round, .edge, .monitors, .staggered].contains(arrangement) && (arrangement != .speaker || i > 0) { XCTAssertFalse(a.box.insetBy(dx: 0.01, dy: 0.01).intersects(b.box), "\(what): \(a.source) and \(b.source) overlap") }
                             }
                             for card in scene.shownCards where scene.shownCards.count > 1 {
                                 let less = scene.hiding(card, has: has, shape)
@@ -336,7 +336,7 @@ final class CardTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let wrong = try await LayoutCheck.check(dir)
         XCTAssertEqual(wrong, [])
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 84)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 102)
     }
 
     // MARK: In the editor and the live picture

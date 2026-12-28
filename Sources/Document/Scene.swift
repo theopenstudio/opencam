@@ -72,6 +72,8 @@ package struct SceneLayout: Codable, Equatable {
     package var stack: Stack?
     /// Which of the take's screen files, from 0. nil: the first.
     package var source: Int?
+    /// The same for the monitors recorded beside the first screen, from `screen:1`. nil: the first file of each. New in 1.119.
+    package var files: [Int]?
     /// How far the camera's picture is zoomed in. nil, or 1: not at all. The recording is never cropped; only the finished picture is. New in 1.41.
     package var zoom: Double?
     /// Where the zoomed picture is looked at, from -1 (left, top) to 1 (right, bottom). nil: the middle. New in 1.41.
@@ -91,7 +93,7 @@ package struct SceneLayout: Codable, Equatable {
     package var isZoomed: Bool { (zoom ?? 1) > 1.0001 }
     package static let mostZoom = 4.0
 
-    package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil, source: Int? = nil,
+    package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil, source: Int? = nil, files: [Int]? = nil,
                  zoom: Double? = nil, panX: Double? = nil, panY: Double? = nil, stack: Stack? = nil,
                  arrangement: Arrangement? = nil, cards: [Card]? = nil, screenSide: ScreenSide? = nil, gaps: Bool? = nil, behind: String? = nil) {
         self.behind = behind
@@ -103,6 +105,7 @@ package struct SceneLayout: Codable, Equatable {
         self.panX = panX
         self.panY = panY
         self.source = source
+        self.files = files
         self.mode = mode
         self.box = box
         self.crop = crop
@@ -119,6 +122,7 @@ package struct SceneLayout: Codable, Equatable {
         fill = try c.decodeIfPresent(Bool.self, forKey: .fill)
         stack = try c.decodeIfPresent(Stack.self, forKey: .stack)
         source = try c.decodeIfPresent(Int.self, forKey: .source)
+        files = try? c.decodeIfPresent([Int].self, forKey: .files)
         zoom = try c.decodeIfPresent(Double.self, forKey: .zoom)
         panX = try c.decodeIfPresent(Double.self, forKey: .panX)
         panY = try c.decodeIfPresent(Double.self, forKey: .panY)
@@ -261,11 +265,11 @@ package struct SceneFile: Codable, Equatable {
         }
     }
 
-    /// Which screen file plays when, during `r`.
-    package func sources(in r: Timeline.Range) -> [(source: Int, range: Timeline.Range)] {
-        var out = [(source: scene(at: r.start).source ?? 0, range: r)]
+    /// Which file of a screen plays when, during `r`.
+    package func sources(in r: Timeline.Range, of screen: Int = 0) -> [(source: Int, range: Timeline.Range)] {
+        var out = [(source: scene(at: r.start).file(of: screen), range: r)]
         for c in changes where c.at > r.start && c.at < r.end {
-            let source = c.scene.source ?? 0
+            let source = c.scene.file(of: screen)
             guard source != out[out.count - 1].source else { continue }
             out[out.count - 1].range.end = c.at
             out.append((source, .init(start: c.at, end: r.end)))
@@ -274,14 +278,15 @@ package struct SceneFile: Codable, Equatable {
     }
 
     /// From `t` on, the screen is another file. Its picture is there from the start of the take, so `t` can be a little early.
-    package mutating func use(_ source: Int, crop: CGRect?, from t: Double) {
-        var now = scene(at: t)
-        now.source = source
-        now.crop = crop
-        for i in changes.indices where changes[i].at >= t {
-            changes[i].scene.source = source
-            changes[i].scene.crop = crop
+    package mutating func use(_ source: Int, crop: CGRect?, of screen: Int = 0, from t: Double) {
+        func used(_ scene: SceneLayout) -> SceneLayout {
+            var new = scene
+            new.use(file: source, of: screen)
+            if screen == 0 { new.crop = crop }
+            return new
         }
+        let now = used(scene(at: t))
+        for i in changes.indices where changes[i].at >= t { changes[i].scene = used(changes[i].scene) }
         if changes.last(where: { $0.at <= t })?.scene != now {
             changes.append(.init(at: t, scene: now))
             changes.sort { $0.at < $1.at }

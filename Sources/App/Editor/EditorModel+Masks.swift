@@ -8,9 +8,9 @@ extension EditorModel {
     /// The layout at the playhead, and where everything is in any layout there. nil: something else plays there, and a mask is where it was put.
     private var maskStage: (now: SceneLayout, space: (SceneLayout) -> MaskSpace)? {
         guard let media, frameSize.width > 0, !inOtherPart, let s = layout(at: head.recorded) else { return nil }
-        let t = head.recorded - s.offset, at = s.scene.source ?? 0, size = frameSize, others = otherSizes(at: head.recorded), flipped = timeline.flipped == true, room = cameraAtHead == 2 ? nil : media.room(timeline)
+        let t = head.recorded - s.offset, size = frameSize, others = otherSizes(at: head.recorded), flipped = timeline.flipped == true, room = cameraAtHead == 2 ? nil : media.room(timeline)
         let camera = media.cameraSize(timeline, file: s.media.movie.lastPathComponent, at: t, camera: cameraAtHead)
-        let shared = s.media.screens.indices.contains(at) ? s.media.screens[at].flatMap { $0.range.containsTime(EditMedia.time(t)) ? $0.size : nil } : nil
+        let shared = s.media.file(of: 0, in: s.scene).flatMap { $0.range.containsTime(EditMedia.time(t)) ? $0.size : nil }
         return (s.scene, { SceneCompositor.space($0, size: size, camera: camera, screen: shared, others: others, room: room, flipped: flipped) })
     }
 
