@@ -13,11 +13,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         didSet { if state != oldValue { delegate?.engine(didChangeState: state) } }
     }
     package private(set) var videoDevices: [DeviceInfo] = []
-    /// Physically available devices, including ones the person has not registered.
+    /// Physically available devices, including ones the person hid.
     package private(set) var detectedVideoDevices: [DeviceInfo] = []
-    package var registeredVideoDevices: [DeviceInfo] {
-        (registeredNames ?? [:]).map { DeviceInfo(id: $0.key, name: $0.value) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
     package private(set) var audioDevices: [DeviceInfo] = []
     /// What each connected mic is: one of its own, a camera's, the Mac's.
     package private(set) var micFacts: [MicFacts] = []
@@ -204,9 +201,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         isOn = true
         if ownCard {
             quiet = nil
-            useCamera(pickCamera(cameraOK ? registeredCameras() : []))
+            useCamera(pickCamera(cameraOK ? usableCameras() : []))
         } else {
-            useCamera(registeredCameras().first { $0.uniqueID == selectedVideoID }, format: activeFormat?.id)
+            useCamera(usableCameras().first { $0.uniqueID == selectedVideoID }, format: activeFormat?.id)
         }
         useMic(Self.mics().first { $0.uniqueID == selectedAudioID })
         updateStandIn()
@@ -363,7 +360,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     static let cameraTypes: [AVCaptureDevice.DeviceType] = [.external, .builtInWideAngleCamera, .continuityCamera]
 
-    /// Every camera there is now, registered or not.
+    /// Every camera there is now, hidden or not.
     package static func present() -> [DeviceInfo] { cameras().map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) } }
 
     private static func cameras() -> [AVCaptureDevice] {
@@ -384,43 +381,41 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         return (IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? NSNumber)?.boolValue ?? false
     }
 
-    private static let registeredKey = "registeredCameras"
-    private var registeredNames: [String: String]? { UserDefaults.standard.dictionary(forKey: Self.registeredKey) as? [String: String] }
-
-    private func registeredCameras() -> [AVCaptureDevice] {
-        let names = registeredNames ?? [:]
-        return Self.cameras().filter { names[$0.uniqueID] != nil }
+    private static let namesKey = "registeredCameras", hiddenKey = "hiddenCameras"
+    /// The name of each camera seen so far, to name one that is away. The key is from when cameras had to be registered.
+    private var cameraNames: [String: String] { UserDefaults.standard.dictionary(forKey: Self.namesKey) as? [String: String] ?? [:] }
+    package private(set) var hiddenCameras: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: Self.hiddenKey) ?? []) }
+        set { UserDefaults.standard.set(newValue.sorted(), forKey: Self.hiddenKey) }
     }
 
-    /// On the first launch with registration, retain explicit selections. A new installation registers its first default camera.
-    private func rememberCameras(_ available: [AVCaptureDevice]) {
-        var names = registeredNames
-        if names == nil {
-            let saved = ["videoID", "secondID", "referenceID"].compactMap { UserDefaults.standard.string(forKey: $0) }.filter { !$0.isEmpty }
-            let ids = saved.isEmpty ? pickCamera(available).map { [$0.uniqueID] } ?? [] : saved
-            guard !ids.isEmpty else { return }
-            names = [:]
-            for id in ids { names?[id] = available.first(where: { $0.uniqueID == id })?.localizedName ?? "Saved camera" }
-        }
-        guard var names else { return }
-        for camera in available where names[camera.uniqueID] != nil { names[camera.uniqueID] = camera.localizedName }
-        if names != registeredNames { UserDefaults.standard.set(names, forKey: Self.registeredKey) }
+    /// Every camera there is now, without the ones the person hid. A new one needs no setting up.
+    private func usableCameras() -> [AVCaptureDevice] {
+        let hidden = hiddenCameras
+        return Self.cameras().filter { !hidden.contains($0.uniqueID) }
     }
 
-    package func registerCamera(_ id: String) {
-        guard state == .idle, let device = Self.cameras().first(where: { $0.uniqueID == id }) else { return }
-        var names = registeredNames ?? [:]
-        names[id] = device.localizedName
-        UserDefaults.standard.set(names, forKey: Self.registeredKey)
+    private func rememberNames(_ available: [AVCaptureDevice]) {
+        var names = cameraNames
+        for camera in available { names[camera.uniqueID] = camera.localizedName }
+        if names != cameraNames { UserDefaults.standard.set(names, forKey: Self.namesKey) }
+    }
+
+    /// The name of the camera the person chose, also while it is away. nil: none yet.
+    package var chosenCameraName: String? {
+        UserDefaults.standard.string(forKey: ownCard ? "referenceID" : "videoID").flatMap { cameraNames[$0] }
+    }
+
+    package func hideCamera(_ id: String) {
+        guard state == .idle else { return }
+        hiddenCameras.insert(id)
+        if secondID == id { selectSecond(nil) }
         devicesChanged()
     }
 
-    package func forgetCamera(_ id: String) {
+    package func showCamera(_ id: String) {
         guard state == .idle else { return }
-        var names = registeredNames ?? [:]
-        names[id] = nil
-        UserDefaults.standard.set(names, forKey: Self.registeredKey)
-        if secondID == id { selectSecond(nil) }
+        hiddenCameras.remove(id)
         devicesChanged()
     }
 
@@ -467,7 +462,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         ).devices
     }
 
-    private static func isOsmo(_ name: String) -> Bool {
+    static func isOsmo(_ name: String) -> Bool {
         let n = name.lowercased()
         return n.contains("osmo") || n.contains("dji")
     }
@@ -481,8 +476,12 @@ package final class CaptureEngine: NSObject, CaptureControlling {
             return found?.uniqueID == quiet ? nil : found
         }
         let saved = UserDefaults.standard.string(forKey: "videoID")
-        return all.first { $0.uniqueID == saved } ?? all.first { Self.isOsmo($0.localizedName) }
-            ?? all.first { $0.deviceType == .external } ?? all.first { $0.deviceType == .builtInWideAngleCamera } ?? all.first
+        let facts = all.map {
+            CameraFacts(id: $0.uniqueID, name: $0.localizedName,
+                        kind: $0.isContinuityCamera ? .iPhone : $0.deviceType == .builtInWideAngleCamera ? .builtIn : .external)
+        }
+        let pick = CameraFacts.pick(facts, saved: saved, hidden: hiddenCameras)
+        return all.first { $0.uniqueID == pick?.id }
     }
 
     /// The mic that was chosen, its name, whether it is a mic of its own, and a lesser mic the person keeps though a better one is connected.
@@ -557,9 +556,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private func devicesChanged(gone: String? = nil) {
         let detected = cameraOK ? Self.cameras() : [], mics = micOK ? Self.mics() : []
         detectedVideoDevices = detected.map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) }
-        rememberCameras(detected)
-        let names = registeredNames ?? [:]
-        let cams = detected.filter { names[$0.uniqueID] != nil }
+        rememberNames(detected)
+        let hidden = hiddenCameras
+        let cams = detected.filter { !hidden.contains($0.uniqueID) }
         videoDevices = cams.map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) }
         audioDevices = mics.map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) }
         micFacts = Self.facts(mics)
@@ -597,7 +596,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     }
 
     package func selectVideo(_ id: String) {
-        guard state == .idle, let d = registeredCameras().first(where: { $0.uniqueID == id }) else { return }
+        guard state == .idle, let d = usableCameras().first(where: { $0.uniqueID == id }) else { return }
         if secondID == id { selectSecond(nil) }
         UserDefaults.standard.set(id, forKey: "videoID")
         useCamera(d)
@@ -1041,7 +1040,7 @@ extension CaptureEngine {
 
     /// The second camera runs when the first does, and only for a camera of the Mac's own recording. Called whenever something changes.
     func syncSecond() {
-        let device = secondID.flatMap { id in registeredCameras().first { $0.uniqueID == id } }
+        let device = secondID.flatMap { id in usableCameras().first { $0.uniqueID == id } }
         let want = isOn && !ownCard && secondID != selectedVideoID ? device : nil
         if let want {
             if second == nil {

@@ -121,7 +121,7 @@ struct WindowStatus: View {
             Menu {
                 if model.cameras.isEmpty {
                     if !model.prepared { Text("Checking cameras") } else if model.detectedCameras.isEmpty { Text("No camera connected") }
-                    ForEach(model.detectedCameras) { camera in Button(camera.name) { model.useNewCamera(camera.id) }.disabled(model.state != .idle) }
+                    ForEach(model.detectedCameras) { camera in Button(camera.name) { model.useHiddenCamera(camera.id) }.disabled(model.state != .idle) }
                 }
                 else {
                     ForEach(model.cameras) { camera in

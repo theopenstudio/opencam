@@ -158,7 +158,7 @@ import XCTest
         }
         let settingsSize = CGSize(width: 688, height: 480)
         try await picture(StorageSettings(recordings: model.library, library: model.footageRoom).background(Color(white: 0.16)).environment(\.colorScheme, .dark), settingsSize, "settings-storage", out)
-        try await picture(CameraRegistrationSettings(model: model).background(Color(white: 0.16)).environment(\.colorScheme, .dark), settingsSize, "settings-cameras", out)
+        try await picture(CameraSettings(model: model).background(Color(white: 0.16)).environment(\.colorScheme, .dark), settingsSize, "settings-cameras", out)
         // What Record it does: its script beside the camera, with nothing recording.
         XCTAssertTrue(model.read(try XCTUnwrap(model.content.ideas.first { $0.hasScript })))
         model.go(.record)

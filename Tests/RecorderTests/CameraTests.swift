@@ -6,6 +6,23 @@ import XCTest
 @testable import Render
 
 final class CameraTests: XCTestCase {
+    /// A camera nobody has seen before is used by itself, when the chosen one isn't there (ARI-1228).
+    func testANewCameraIsUsedByItself() {
+        let osmo = CameraFacts(id: "usb-2", name: "OsmoPocket3", kind: .external)
+        let phone = CameraFacts(id: "phone", name: "iPhone Camera", kind: .iPhone)
+        let mac = CameraFacts(id: "mac", name: "FaceTime HD Camera", kind: .builtIn)
+        XCTAssertEqual(CameraFacts.pick([phone], saved: "usb-1", hidden: [])?.id, "phone")
+        XCTAssertEqual(CameraFacts.pick([phone], saved: nil, hidden: [])?.id, "phone")
+        // The chosen one comes first when it is there.
+        XCTAssertEqual(CameraFacts.pick([osmo, phone, mac], saved: "phone", hidden: [])?.id, "phone")
+        // An Osmo at another USB port has another id (ARI-982).
+        XCTAssertEqual(CameraFacts.pick([mac, phone, osmo], saved: "usb-1", hidden: [])?.id, "usb-2")
+        // One the person hid is never picked.
+        XCTAssertNil(CameraFacts.pick([phone], saved: "phone", hidden: ["phone"]))
+        XCTAssertEqual(CameraFacts.pick([osmo, mac], saved: "usb-2", hidden: ["usb-2"])?.id, "mac")
+        XCTAssertNil(CameraFacts.pick([], saved: "usb-1", hidden: []))
+    }
+
     func testUnavailableCamerasAreExcluded() {
         XCTAssertFalse(CaptureEngine.cameraAvailable(connected: true, suspended: false, builtIn: true, lidClosed: true))
         XCTAssertFalse(CaptureEngine.cameraAvailable(connected: true, suspended: true, builtIn: false, lidClosed: false))

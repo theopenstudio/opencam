@@ -72,7 +72,7 @@ final class SnippetModel: ObservableObject {
     @Published private(set) var changing = false
     /// The recording this one goes into.
     @Published private(set) var into: AppModel.Over?
-    /// The cameras there are now, registered or not.
+    /// The cameras there are now, hidden or not.
     @Published private(set) var cameras: [DeviceInfo] = []
 
     // MARK: What to record with

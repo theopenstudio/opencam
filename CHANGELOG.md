@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.109.2 (2026-12-27)
+
+- Any camera you plug in, or an iPhone, is there by itself. Since 1.99.12 a new camera had to be registered first, so an iPhone that was plugged in was not used (ARI-1228), and an Osmo at another USB port was gone (ARI-982).
+- The camera you chose still comes first. When it isn't connected, OpenCam uses another one that is.
+- Settings, Cameras lists what is connected. Hide keeps one out of the way, and Show brings it back. This replaces Register and Forget.
+
 ## 1.109.1 (2026-12-27)
 
 - Quick screen recording: OpenCam kept asking for macOS's Screen Recording switch after an update, while the list showed it on. macOS had kept the switch for the build before. Open the list now clears that old entry first, once for each build, so the switch you turn on is the right one (ARI-1195).
