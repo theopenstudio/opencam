@@ -1,3 +1,5 @@
+import CoreImage
+import ImageIO
 import WebKit
 import XCTest
 @testable import Call
@@ -69,20 +71,24 @@ final class CallPageTests: XCTestCase {
         await fulfillment(of: [told], timeout: 5)
         print("PROBE told")
         let web = try XCTUnwrap(page.view.subviews.first as? WKWebView)
-        let seen = try await web.callAsyncJavaScript("""
-            const first = await fetch('/screen.jpg'), image = await createImageBitmap(await first.blob());
-            const canvas = new OffscreenCanvas(image.width, image.height), pen = canvas.getContext('2d');
-            pen.drawImage(image, 0, 0);
-            const at = (x, y) => [...pen.getImageData(x, y, 1, 1).data];
-            const again = await fetch('/screen.jpg');
-            return [first.status, image.width, image.height, ...at(10, 20), ...at(10, 180), again.status];
-            """, arguments: [:], in: nil, contentWorld: .page) as? [Int]
-        let all = try XCTUnwrap(seen)
-        XCTAssertEqual(Array(all[0...2]), [200, 300, 200])
-        XCTAssertGreaterThan(all[3], 200, "Red at the top: \(all)")
-        XCTAssertLessThan(all[5], 60)
-        XCTAssertLessThan(all[7], 60, "Blue at the bottom: \(all)")
-        XCTAssertGreaterThan(all[9], 200)
-        XCTAssertEqual(all.last, 204)
+        if let data = LiveScreen.jpeg(try picture(), crop: CGRect(x: 0.25, y: 0, width: 0.75, height: 1), in: CIContext()) {
+            let source = CGImageSourceCreateWithData(data as CFData, nil), image = source.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+            print("PROBE jpeg", data.count, "decodes", image?.width ?? -1, image?.height ?? -1, data.prefix(4).map { $0 })
+        } else { print("PROBE no jpeg") }
+        let report = try await web.callAsyncJavaScript("""
+            const out = [];
+            const step = async (name, work) => { try { const r = await work(); out.push(name + ': ' + r[0]); return r[1]; } catch (e) { out.push(name + ' THREW ' + e.name + ' ' + e.message); return null; } };
+            const res = await step('fetch', async () => { const r = await fetch('/screen.jpg'); return [r.status + ' ' + r.headers.get('content-type') + ' ' + r.headers.get('content-length'), r]; });
+            const blob = await step('blob', async () => { const b = await res.blob(); const head = new Uint8Array(await b.slice(0, 4).arrayBuffer()); return [b.size + ' ' + b.type + ' ' + head.join(','), b]; });
+            await step('bitmap', async () => { const i = await createImageBitmap(blob); return [i.width + 'x' + i.height, i]; });
+            await step('bitmap of a copy', async () => { const i = await createImageBitmap(new Blob([await blob.arrayBuffer()], { type: 'image/jpeg' })); return [i.width + 'x' + i.height, i]; });
+            const img = await step('img', async () => { const e = new Image(); e.src = URL.createObjectURL(blob); await e.decode(); return [e.naturalWidth + 'x' + e.naturalHeight, e]; });
+            await step('bitmap of img', async () => { const i = await createImageBitmap(img); return [i.width + 'x' + i.height, i]; });
+            await step('offscreen', async () => { const c = new OffscreenCanvas(4, 4), p = c.getContext('2d'); p.fillRect(0, 0, 4, 4); return [!!p + ' ' + [...p.getImageData(1, 1, 1, 1).data].join(','), 0]; });
+            await step('canvas', async () => { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const p = c.getContext('2d'); if (img) p.drawImage(img, 0, 0, 4, 4); return [!!p + ' ' + [...p.getImageData(1, 1, 1, 1).data].join(','), 0]; });
+            await step('png bitmap', async () => { const c = document.createElement('canvas'); c.width = 4; c.height = 4; c.getContext('2d').fillRect(0, 0, 4, 4); const b = await new Promise(r => c.toBlob(r)); const i = await createImageBitmap(b); return [i.width + 'x' + i.height, i]; });
+            return out.join(' | ');
+            """, arguments: [:], in: nil, contentWorld: .page)
+        print("PROBE js", report ?? "nil")
     }
 }

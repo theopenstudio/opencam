@@ -75,6 +75,7 @@ package final class SnippetRecorder: NSObject {
     private var voice: VoiceWriter?
     private var level: Float = 0, levelAt = Date.distantPast
     private var told = false
+    private var probeTicks = 0, probeLast = 0.0, probeGap = 0.0, probeWorst = 0.0, probeSum = 0.0
 
     package override init() {
         super.init()
@@ -312,6 +313,15 @@ package final class SnippetRecorder: NSObject {
     /// On `work`. A picture thirty times a second, also of a screen where nothing moves: macOS sends only what changed.
     private func tick() {
         guard let latest, let take else { return }
+        let began = ProcessInfo.processInfo.systemUptime
+        if probeLast > 0 { probeGap = max(probeGap, began - probeLast) }
+        probeLast = began
+        probeTicks += 1
+        defer {
+            let took = ProcessInfo.processInfo.systemUptime - began
+            probeWorst = max(probeWorst, took); probeSum += took
+            if probeTicks % 10 == 0 { print("PROBE ticks", probeTicks, "longest gap", probeGap, "worst tick", probeWorst, "mean", probeSum / Double(probeTicks)) }
+        }
         if format.map({ !CMVideoFormatDescriptionMatchesImageBuffer($0, imageBuffer: latest) }) ?? true {
             format = nil
             CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: latest, formatDescriptionOut: &format)
