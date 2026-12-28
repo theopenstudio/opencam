@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.110 (2026-12-27)
+
+- Stop opens the take you just recorded in the editor, at its start (ARI-1237). Before, Record showed "Choose a camera" with the finished take's timeline and numbers still there, and nothing said that the take was saved.
+- A bar over the editor says that the take is saved, with its name and length, and offers Continue recording, New recording and Trash. It goes away with its x, with the first edit, or when another take is opened.
+- Record is clear once a take is done: its timeline, time and size are gone.
+- Settings, General, When you stop a take: open it in the editor, or stay in Record. In Record, a line says that the take is saved, with a button to open it.
+- Restart, Cancel, Insert, Record over, continued takes, takes that ended early and the Studio work as before. `R` while a take is still saving goes straight on to the next one.
+
 ## 1.109.2 (2026-12-27)
 
 - Any camera you plug in, or an iPhone, is there by itself. Since 1.99.12 a new camera had to be registered first, so an iPhone that was plugged in was not used (ARI-1228), and an Osmo at another USB port was gone (ARI-982).
