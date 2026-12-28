@@ -19,7 +19,7 @@ import XCTest
             defaults.set(root.appendingPathComponent(f).path, forKey: key)
         }
         let movie = try await DrawnTakes.make(root.appendingPathComponent("takes"), 4, title: "Thoughts on a first camera", wide: true, seconds: 24), name = movie.deletingPathExtension().lastPathComponent
-        let library = TakeLibrary(root: root.appendingPathComponent("takes")), content = ContentModel(defaults: defaults), a = ContentActions()
+        let library = TakeLibrary(root: root.appendingPathComponent("takes")), content = ContentModel(defaults: defaults), a = ContentActions(rough: RoughMaker(source: .live(folder: { root }, library: TakeLibrary(root: root), store: { nil })))
         library.reload()
         for _ in 0..<200 where library.takes.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
         await content.read()
@@ -51,6 +51,51 @@ import XCTest
         content.cards = .init()
         content.open = cards[0].id
         try await shot("record-card-open")
+    }
+
+    func testJobs() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("rough-jobs-" + UUID().uuidString), dir = root.appendingPathComponent("jobs"), was = UserDefaults.standard.object(forKey: "recordingsFolder")
+        defer { try? FileManager.default.removeItem(at: root); UserDefaults.standard.set(was, forKey: "recordingsFolder") }
+        let movie = try await DrawnTakes.make(root.appendingPathComponent("takes"), 4, title: "Thoughts on a first camera", wide: true, seconds: 24)
+        let model = AIActivity.$root.withValue(dir) { AppModel() }
+        model.library.use(root.appendingPathComponent("takes"))
+        model.jobs.use(root.appendingPathComponent("takes"))
+        defer { model.jobs.quit() }
+        func run(_ title: String) -> AIActivity {
+            let a = AIActivity.$root.withValue(dir) { AIActivity("Rough take", title: "Rough take \u{00B7} " + title, take: movie, tool: "Claude Code", location: "Third party \u{00B7} Anthropic", model: "sonnet", stops: true) }
+            a.step("Listening"); a.step("Finding the story")
+            return a
+        }
+        let short = run("A test of the mic"), done = run("Thoughts on a first camera"), now = run("Thoughts on a first camera")
+        short.finish(RoughMaker.tooShort)
+        done.step("Writing"); done.finish(RoughMaker.words(long: true, shorts: 3), toRecord: 4)
+        now.step("Writing")
+        for _ in 0..<200 where model.jobs.all.count < 3 || model.library.takes.isEmpty || model.jobs.all.filter({ $0.job.state == .done }).count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(model.jobs.all.count, 3)
+        func shot(_ name: String) async throws {
+            for (size, n, side) in sizes { try await Shots.picture(Shots.room(JobsRoom(model: model), size, side: side), size, name + n, out) }
+        }
+        try await shot("jobs-rough-going-and-done")
+        for (a, name) in [(now, "job-rough-going"), (done, "job-rough-done")] {
+            model.jobs.open(a.id)
+            try await Task.sleep(for: .milliseconds(300))
+            try await shot(name)
+        }
+        model.jobs.close()
+        now.finish("Stopped", stopped: true)
+        // The bar over a new take, at its narrowest.
+        let item = try XCTUnwrap(model.library.takes.first)
+        model.openEditor(item)
+        for _ in 0..<200 where model.edit?.media == nil { try await Task.sleep(for: .milliseconds(20)) }
+        model.savedTake = SavedTake(movie: item.movie, title: item.title, length: item.length)
+        for (width, n) in [(1190.0, ""), (700.0, "-small")] {
+            try await Shots.picture(VStack { SavedTakeNotice(model: model); Spacer(minLength: 0) }.padding(8).background(WallpaperView()).foregroundStyle(.white), CGSize(width: width, height: 90), "rough-in-the-bar" + n, out)
+        }
+        model.tell(.init(text: "4 takes to record from Thoughts on a first camera.", cards: done.id), stays: true)
+        model.savedTake = nil
+        model.closeEditor()
     }
 }
 

@@ -4,6 +4,9 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.111 (2026-12-27)
 
+- Rough take (ARI-1239): talk an idea through, click Rough take in the bar after you stop or in the take's menu, and get one long take and a few short ones to record, each with a script in your own words. The AI picked for Scripts does it, and only gets the words. Jobs shows Listening, Finding the story and Writing, can stop it, and opens the cards when it's done.
+- The lens says how a rough take was read: Business, Educational, Point of view, or a type or audience from your content library. Pick another above the cards for a new set.
+- A rough take run waits while you record and goes on after. Stopped, failed or quit half way, it leaves nothing.
 - To record, a page of cards in Ideas (ARI-1240): the takes that were found in a rough take, the long one first. A card says how long it is, how the rough take was read and whether it is recorded. Open one for its script, a scratch pad, and links and pictures to show on screen.
 - Hear the original: click a part of a card's script, and the rough take plays where you said it.
 - An idea's script keeps its older versions. Older versions, beside the word Script, brings one back, and keeps the one that was there.

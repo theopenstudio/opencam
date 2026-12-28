@@ -42,6 +42,24 @@ enum ToRecord {
     static func isRecorded(_ idea: Idea) -> Bool { !(idea.linked[.takes] ?? []).isEmpty }
 }
 
+/// How the rough take was read. Picking one looks again, and what was made before stays.
+private struct LensMenu: View {
+    @ObservedObject var rough: RoughMaker
+    let take: TakeItem, lens: String?
+    let again: (String) -> Void
+
+    var body: some View {
+        if let run = rough.run(on: take.name) {
+            HStack(spacing: 6) { ProgressView().controlSize(.mini); Text(run.step.rawValue).font(.kit(.small)) }.foregroundStyle(.quiet)
+        } else {
+            PillMenu {
+                Section("Make a new set, read as") { ForEach(rough.lenses, id: \.self) { l in Button(l) { again(l) } } }
+            } face: { Text(lens ?? "Lens") }
+                .fixedSize().howTo("Lens", "How the rough take was read. Pick one to look again. You get a new set, and these cards stay.")
+        }
+    }
+}
+
 /// The takes to record, as cards. One opens with a click.
 struct ToRecordView: View {
     @ObservedObject var content: ContentModel
@@ -76,6 +94,7 @@ struct ToRecordView: View {
         return Flow(spacing: 8, line: 6) {
             Text(take.map { "From \($0.title)" } ?? "From a rough take").font(.kit(.title)).lineLimit(1).accessibilityAddTraits(.isHeader)
             Text("Made \(Home.day(batch.added, now: now))").font(.kit(.small)).foregroundStyle(.quiet)
+            if let take, let rough = actions.rough { LensMenu(rough: rough, take: take, lens: batch.lens) { actions.again(take, $0) } }
             if let take { Button("Open the rough take") { actions.openTake(take) }.buttonStyle(.pill).help("Opens the recording these were found in. It was not changed.") }
         }
         .padding(.horizontal, 4)
@@ -108,7 +127,7 @@ struct ToRecordView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(search.isEmpty ? "Nothing to record yet" : "No card has those words").font(.system(size: 22, weight: .light))
             if search.isEmpty {
-                Text("Talk an idea through in one take, without a script. Then right-click it in the Cutting room and choose Rough take. You get back one long take and a few short ones, each with a script.")
+                Text("Talk an idea through in one take, without a script. Then click Rough take, or choose it in the take's menu. You get back one long take and a few short ones, each with a script.")
                     .font(.kit(.body)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 520, alignment: .leading)
             }
         }

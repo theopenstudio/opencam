@@ -4,6 +4,8 @@ import SwiftUI
 /// What the person decided about the whole take, separate from editing and exporting it.
 struct TakeProgress: Codable, Equatable {
     var postedAt: Date?
+    /// The person said that this is a rough take: an idea talked through, to find takes in.
+    var roughAt: Date?
     /// The rough take this one was planned from, by its name.
     var roughTake: String?
 

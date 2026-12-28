@@ -367,6 +367,12 @@ private struct Notices: View {
             }
             if let told = model.overlayNotice {
                 notice(told.text, .plain, identity: told.id, onDismiss: { model.tell(nil) }) {
+                    if let run = told.cards {
+                        Button("See them") {
+                            model.tell(nil)
+                            model.openCards(run)
+                        }.focusable(false).howTo("Takes to record", "Shows their cards, in Ideas.")
+                    }
                     if let job = told.job {
                         Button("Open in Jobs") {
                             model.tell(nil)

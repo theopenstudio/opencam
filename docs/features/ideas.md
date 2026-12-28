@@ -35,6 +35,7 @@ Where a video starts: what needs you, what you want to make, and what Claude kno
 - Links open only if they are web pages.
 - Skills and Styles only read. Edit and Open open the file in the person's own editor. A skill shows lessons only if its file has a lessons part, else when it was last changed. Last jobs lists only jobs that really ran.
 - To record is a page in Ideas, not a room and not a list of its own: a take to record is an idea with a few fields more, so it is in the stages too. The page groups the cards by the run that made them, newest first. In each the long one comes first, then the short ones in the order they were said.
+- Above each set is its lens, how the rough take was read. Picking another looks again and adds a set. [Rough take](rough-take.md).
 - An open card shows the script to read, part by part. A click on a part plays the rough take where it was said, and stops at its end. Where it was said is looked up in the transcript when the card opens, so it still works after the words were changed. A part that was not said has no play mark. Edit, or a double-click, changes the words.
 - The scratch pad of a card is the idea's thought. Pictures are remembered by where they are, never copied.
 - A script never loses the one before. Every idea has this, not only cards. Bringing an old one back keeps the one that was there. There is no way to delete a version in the app.

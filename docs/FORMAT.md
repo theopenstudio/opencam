@@ -150,6 +150,8 @@ Older versions open it as a take with two cameras.
 
 `<take>.progress.json` in `takes/` (or beside a legacy recording) has an optional `postedAt` date, encoded as seconds since the Apple reference date (2001-01-01 UTC). If absent, a take is Edited when it has a finished video export and Editing otherwise. A posted take and its finished exports are Done until reopened. Reopening saves the file with no `postedAt`. The progress file moves and goes to Trash with the take. A take without this file loads as usual. New in 1.99.15.
 
+`roughAt` is when the person said that this is a rough take, a date like `postedAt`. New in 1.111.
+
 `roughTake` is the name of the rough take this one was planned from, when it was recorded from a card in To record. New in 1.111.
 
 ## Layers
@@ -225,7 +227,7 @@ The message asks Claude to save its result as a new folder `<take>_overlays_v1`,
 
 ## Feature jobs
 
-OpenCam and Footage share `~/Library/Application Support/Free the Cam/AI Jobs/AI_<uuid>/run.json`. Each run replaces its own JSON atomically. Fields include `process`, `title`, optional `take` path, `tool`, `location`, optional `model`, `pid`, `started` and optional `ended` (Unix seconds), `state` (working, done, stopped or failed), optional `result`, `tools` (calls on Home) and `dollars` (Claude plan equivalent). Home questions, answers, raw speech and images stay out. An unfinished run whose process ended shows as stopped. Feature jobs never enter the Claude queue.
+OpenCam and Footage share `~/Library/Application Support/Free the Cam/AI Jobs/AI_<uuid>/run.json`. Each run replaces its own JSON atomically. Fields include `process`, `title`, optional `take` path, `tool`, `location`, optional `model`, `pid`, `started` and optional `ended` (Unix seconds), `state` (working, done, stopped or failed), optional `result`, `tools` (calls on Home) and `dollars` (Claude plan equivalent). A Rough take run also has, since 1.111, `steps` (each a `name` and when it started, `at`), `stops` (it can be stopped from Jobs) and `toRecord` (how many takes to record it made). The ideas it made have its folder's name in `ftc_rough_set`. Home questions, answers, raw speech and images stay out. An unfinished run whose process ended shows as stopped. Feature jobs never enter the Claude queue.
 
 ## A job
 

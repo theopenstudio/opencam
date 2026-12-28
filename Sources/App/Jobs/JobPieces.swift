@@ -13,7 +13,7 @@ struct StopButton: View {
             Image(systemName: "stop.fill").font(.system(size: 10)).frame(width: 28, height: 28).background(Kit.stop, in: Circle()).contentShape(Circle())
         }
         .buttonStyle(.plain).focusable(false)
-        .help(many ? "Stops the jobs of this request that aren't done. What was made is kept." : job.outside ? "Tells the session that does this job to stop. What was made is kept." : "Stops only this job. What was made is kept.").accessibilityLabel(many ? "Stop these jobs" : "Stop the job")
+        .help(job.activity != nil ? "Stops this. Nothing is saved from it." : many ? "Stops the jobs of this request that aren't done. What was made is kept." : job.outside ? "Tells the session that does this job to stop. What was made is kept." : "Stops only this job. What was made is kept.").accessibilityLabel(many ? "Stop these jobs" : "Stop the job")
     }
 }
 
@@ -122,6 +122,7 @@ struct JobMenu: View {
 
     var body: some View {
         let job = found.job
+        if job.hasTakesToRecord { Button("See Takes to Record") { model.openCards(job.id) } }
         if job.state == .toReview { Button("Looks Good") { jobs.approve(job.id) } }
         if job.canStop { Button("Stop") { jobs.stop(job.id) } }
         if job.canContinue { Button("Continue") { jobs.carryOn(job.id) } }

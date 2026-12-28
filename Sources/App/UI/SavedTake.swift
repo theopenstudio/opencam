@@ -82,6 +82,7 @@ private struct SavedTakeBar: View {
         SavedTakeRow(model: model, title: edit.take.title, saved: saved) {
             // What to do with a new take. Another button goes in this row.
             HStack(spacing: 8) {
+                RoughButton(rough: model.rough, take: edit.take.name) { model.roughTake(edit.take) }
                 Button("Continue recording") { model.recordMore() }.disabled(edit.media == nil)
                     .focusable(false).howTo("After you stop", "Records more at the end of this take. Or press E.")
                 Button("New recording") { model.newRecording() }

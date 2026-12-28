@@ -62,6 +62,7 @@ struct IdeasView: View {
         .onDisappear { if let draft { Task { await draft.save() } } }
         .onChange(of: content.open) { _, _ in arrive() }
         .onChange(of: content.ideas) { _, _ in arrive() }
+        .onChange(of: content.cards) { _, now in if now?.run != nil { search = "" } }
         // What is looked for is among the cards.
         .onChange(of: search) { _, _ in if content.cards != nil, draft != nil { select(nil) } }
         .onChange(of: stage) { _, _ in if content.cards == nil, draft?.idea.stage != stage { select(shown.first) } }

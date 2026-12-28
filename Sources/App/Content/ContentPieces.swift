@@ -11,6 +11,10 @@ struct ContentActions {
     var record: (Idea) -> Void = { _ in }
     /// Opens Generate Script with an idea in it.
     var write: (Idea) -> Void = { _ in }
+    /// Looks for takes to record in a rough take again, with this lens.
+    var again: (TakeItem, String) -> Void = { _, _ in }
+    /// What runs on rough takes now, and the lenses there are.
+    var rough: RoughMaker?
     /// Says that an idea went to the Trash, with a way back.
     var trashed: (Idea, TakeLibrary.Moved) -> Void = { _, _ in }
 }

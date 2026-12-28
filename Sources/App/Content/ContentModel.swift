@@ -123,6 +123,14 @@ enum ContentRoom: String, CaseIterable, Identifiable {
         Task { await read() }
     }
 
+    /// The page of cards one run made. Words of an open idea are saved first, and if they can't be, its page stays open.
+    func showCards(of run: String) async {
+        if let draft, draft.change != nil { _ = await draft.save() }
+        if draft?.change == nil { (draft, open) = (nil, nil) }
+        cards = .init(run: run)
+        await read()
+    }
+
     func read() async {
         reading += 1
         let mine = reading, store = store, s = ContentFolders.folder(ContentFolders.skills, defaults), t = ContentFolders.folder(ContentFolders.styles, defaults)
