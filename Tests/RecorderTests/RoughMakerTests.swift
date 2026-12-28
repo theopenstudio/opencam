@@ -54,10 +54,10 @@ import XCTest
         TakeItem(name: "REC_1", movie: root.appendingPathComponent("REC_1.mov"), wav: nil, project: nil, title: "A secret title", date: Date(), length: 80, bytes: 1, width: 16, height: 9, marks: [], cuts: 0, stars: 0)
     }
 
-    private func maker(_ words: [Word]? = RoughMakerTests.words, listen: ((TakeItem) async throws -> Void)? = nil, run: (@MainActor () throws -> ClaudeCode.Run)? = nil) -> RoughMaker {
+    private func maker(_ words: [Word]? = RoughMakerTests.words, library: @escaping () -> ContentLibrary = { ContentLibrary(folder: nil) }, listen: ((TakeItem) async throws -> Void)? = nil, run: (@MainActor () throws -> ClaudeCode.Run)? = nil) -> RoughMaker {
         let asked = asked, defaults = defaults, root = root
         let writer = ScriptMaker.Source(run: run ?? { { s, t, _ in try await asked.answer(s, t) } }, fetch: { _ in "" }, reelLink: { _ in "" }, reelVideo: { _ in "" }, canPullLinks: { false },
-                                        library: { ContentLibrary(folder: nil) }, folder: { root }, defaults: defaults, today: Date.init,
+                                        library: library, folder: { root }, defaults: defaults, today: Date.init,
                                         log: GenerationLog(folder: root.appendingPathComponent("log")), ratings: ScriptFeedback(file: root.appendingPathComponent("ratings.md")), reader: { "plan" }, trash: { _ in })
         let m = RoughMaker(source: .init(writer: writer, said: { _ in words }, listen: listen ?? { _ in }, store: { ContentFolders.ideas(defaults) }, mark: { [unowned self] in marks.append($1); return true }))
         m.ended = { [unowned self] in ends.append($1) }
@@ -112,6 +112,29 @@ import XCTest
         await m.done(m.start(take, lens: "Not there")!)
         XCTAssertEqual(ends.last, .failed("Not there isn't in your content library any more. Pick another."))
         XCTAssertEqual(ToRecord.batches(saved).count, 2)
+    }
+
+    /// The library is the one the app really gives it, so this also holds for Generate Script.
+    func testItReadsTheStudioFolderWhenNoLibraryIsPicked() async throws {
+        let studio = root.appendingPathComponent("studio")
+        for (path, text) in ["script-types/Rant.md": "HOW TO RANT", "script-audiences/Founders.md": "WHO FOUNDERS ARE", "scripts.md": "MY PLAYBOOK"] {
+            let file = studio.appendingPathComponent("_Playbook/" + path)
+            try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try text.write(to: file, atomically: true, encoding: .utf8)
+        }
+        let live = ScriptMaker.Source.live(folder: { [root] in root }, defaults: defaults).library
+        XCTAssertFalse(maker(library: live).lenses.contains("Rant"), "No studio folder yet")
+        defaults.set(studio.path, forKey: Studio.key)
+        let m = maker(library: live)
+        XCTAssertTrue(Set(m.lenses).isSuperset(of: ["Business", "Rant", "Founders"]))
+        await m.done(m.start(take, lens: "Rant")!)
+        XCTAssertEqual(ends, [.made(long: true, shorts: 2)])
+        let writes = asked.sent.filter { !$0.text.hasPrefix("<rough_take>") }.map { $0.system + $0.text }
+        XCTAssertEqual(writes.count, 3)
+        for sent in writes { for part in ["HOW TO RANT", "MY PLAYBOOK"] { XCTAssertTrue(sent.contains(part), part) } }
+        // A folder that was picked still wins.
+        defaults.set(root.appendingPathComponent("mine").path, forKey: ContentLibrary.key)
+        XCTAssertFalse(m.lenses.contains("Rant"))
     }
 
     func testTooShortAndNoIdeaMakeNothing() async throws {

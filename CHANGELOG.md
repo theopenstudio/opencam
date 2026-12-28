@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.113 (2026-12-27)
+
+- Chat with an AI about the script that is open (ARI-1241). Chat, above the script, opens it beside or under the script. It knows the script and what was said before. A suggestion shows the old and the new lines, and nothing changes until you click Use this. Undo takes it back, and the whole script from before each change is kept. If the old lines are not there any more, it says so and changes nothing.
+- The chat works with no take running and in a paused take. While the camera rolls you can read it, and Pause is right there. Each script has its own chat, kept after a restart. Clear chat has a way back.
+- Your own instructions for it: `_Playbook/script-partner/` in your content library, with `AGENTS.md` and `reads.md`. Only .md and .txt files inside the library are read. Settings, AI, Scripts lists what is read and what was left out.
+- Scripts are written from your studio folder when you picked no content library folder and the studio has a `_Playbook` folder in it. Until now your types, styles, audiences, playbook and voice were skipped without a word (ARI-1242). Rough take reads them from there too. A folder you picked always wins, also when it can't be found. Settings, AI, Scripts says which folder is used and why.
+
 ## 1.111 (2026-12-27)
 
 - Rough take (ARI-1239): talk an idea through, click Rough take in the bar after you stop or in the take's menu, and get one long take and a few short ones to record, each with a script in your own words. The AI picked for Scripts does it, and only gets the words. Jobs shows Listening, Finding the story and Writing, can stop it, and opens the cards when it's done.

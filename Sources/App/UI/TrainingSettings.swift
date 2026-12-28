@@ -7,6 +7,7 @@ import SwiftUI
 enum Training {
     /// Moves the places older versions wrote in, once. Cheap when there is nothing to move. Never stops the app: what can't be moved stays and is tried next time.
     static func migrate() {
+        // Only a library the person picked ever got ratings, so nothing is moved out of a studio folder.
         let library = ContentLibrary.picked().folder
         // Off the main thread: the library may be on a slow or gone volume. Nothing records at launch, so nothing meets it half way.
         Task.detached(priority: .utility) {

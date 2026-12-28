@@ -35,21 +35,21 @@ final class ScriptMaker: ObservableObject {
         var trash: (URL) throws -> Void
 
         /// `folder` is the app's script folder, from `ScriptLibrary`.
-        static func live(folder: @escaping @MainActor () -> URL) -> Source {
+        static func live(folder: @escaping @MainActor () -> URL, defaults: UserDefaults = .standard) -> Source {
             Source(
-                run: { try routed(.standard, connected: AIConnections.shared.connected, key: ClaudeKey.read).run },
+                run: { try routed(defaults, connected: AIConnections.shared.connected, key: ClaudeKey.read).run },
                 ready: { await AIConnections.shared.ready() },
                 fetch: Self.page,
                 reelLink: ReelWords.words(ofLink:),
                 reelVideo: ReelWords.words(ofVideo:),
                 canPullLinks: { ReelWords.program != nil },
-                library: { ContentLibrary.picked(.standard) },
+                library: { .now(defaults) },
                 folder: folder,
-                defaults: .standard,
+                defaults: defaults,
                 today: Date.init,
                 log: .standard,
                 ratings: .standard,
-                reader: { (try? routed(.standard, connected: AIConnections.shared.connected, key: ClaudeKey.read)).map { name($0.engine) } ?? "plan" },
+                reader: { (try? routed(defaults, connected: AIConnections.shared.connected, key: ClaudeKey.read)).map { name($0.engine) } ?? "plan" },
                 trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
         }
 
@@ -58,8 +58,8 @@ final class ScriptMaker: ObservableObject {
             return AIActivity(process, title: title, tool: engine.jobTool, location: engine.location, model: AIRoute.model(.scripts, engine, defaults))
         }
 
-        /// Who writes scripts now, with the model picked for them, and how to ask it.
-        @MainActor static func routed(_ d: UserDefaults, connected: Set<AIEngine>?, key: () -> String?) throws -> (engine: AIEngine, run: ClaudeCode.Run) {
+        /// Who writes scripts now, with the model picked for them, and how to ask it. The chat about a script asks the same one.
+        @MainActor static func routed(_ d: UserDefaults, connected: Set<AIEngine>?, key: () -> String?, label: String = AIFeature.scripts.title) throws -> (engine: AIEngine, run: ClaudeCode.Run) {
             let result = AIRoute.resolve(.scripts, d, connected: connected)
             if connected == nil, result == .needsConnection {
                 throw Trouble("Still checking what is connected. Try again in a moment.")
@@ -68,7 +68,7 @@ final class ScriptMaker: ObservableObject {
                 throw Trouble("Scripts need Claude or ChatGPT. Connect one in Settings, AI, Connections.")
             }
             let model = AIRoute.model(.scripts, e, d)
-            if let way = Gateway.way(e, model: model, label: AIFeature.scripts.title, d) { return (e, way) }
+            if let way = Gateway.way(e, model: model, label: label, d) { return (e, way) }
             switch e {
             case .chatgpt: return (e, Codex.run(model: model))
             case .claude:
