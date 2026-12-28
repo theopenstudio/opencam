@@ -176,7 +176,7 @@ Marks are notes saved with the take. They never change the video.
 
 ## Screen and frame
 
-The camera and the screen are saved as separate videos at full size (`<take>.mov` and `<take>.screen.mov`). Layout changes are saved with the edits. Export puts them together.
+The camera and the screen are saved as separate videos at full size (`<take>.mov` and `<take>.screen.mov`, and `<take>.monitor2.mov` and up for more monitors). Layout changes are saved with the edits. Export puts them together.
 
 | What | How | Status |
 |---|---|---|
@@ -219,19 +219,25 @@ With Add screen, OpenCam's own window shows up if you record the whole screen it
 
 ## Present
 
-A whole monitor in your take, with OpenCam's window out of the way. Tested with a made-up camera and made-up monitors. **A real monitor has not been tried yet.**
+A whole monitor, or several, in your take, with OpenCam's window out of the way. Tested with a made-up camera and made-up monitors. **Real monitors with a real camera have not been tried yet.**
 
 | What | How | Status |
 |---|---|---|
-| Present a monitor, before or during a take. The same take goes on in the same file | Present, beside Add screen | Tested, the window going away built |
-| Pick from a picture and the name of each monitor, the one OpenCam is on first | A click, with more than one monitor | Tested, the pictures built |
-| Your face in a circle on the monitor, in the video where it is on the monitor | Drag it | Its place in the layout tested, dragging built |
-| Three sizes of your face, hiding it, going over to another monitor | Right-click your face, the menu bar or the Dock | Tested |
+| Present one or more monitors, before or during a take. The same take goes on in the same file | Present, beside Add screen | Tested, the window going away built |
+| Tick monitors in a list with a picture and the name of each, or All monitors. Ticks are remembered | Click, then Present or Return, with more than one monitor | Tested, the pictures built |
+| Every chosen monitor saved whole, in a file of its own | Automatic | Tested with made-up monitors |
+| Show them Follow my mouse (the video goes where the mouse stayed about a second), Side by side, or Staggered | The list, or Show in the menu while recording | Tested with a made-up mouse |
+| Your face in a circle on the monitor the mouse is on, in the video where it is on the monitor. Dragged to another monitor, that one is the main one | Drag it | Its place in the layout tested, dragging built |
+| Three sizes of your face, hiding it, going over to another monitor while one is recorded | Right-click your face, the menu bar or the Dock | Tested |
 | Pause, stop and the mic | The same menu, `Control+Option+P`, `Control+Option+R`, or the buttons on your face | Tested, buttons built |
-| A soft moving line around the monitor. It takes no clicks, and stands still with Reduce Motion | Automatic | Tested |
+| A soft moving line around each recorded monitor. It takes no clicks, and stands still with Reduce Motion | Automatic | Tested |
 | The time in the menu bar, red, or orange when paused | Automatic | Built |
 | Go back to Record with the take still going and only you in it | A click on OpenCam in the menu bar | Tested, the window coming back built |
-| Go on with camera and mic when the monitor is unplugged or macOS stops sharing it, and say why | Automatic | Tested |
+| With several, go on with the others when one is unplugged or macOS stops sharing it, and say which. It is not added again by itself | Automatic | Tested with made-up monitors |
+| Go on with camera and mic when the last monitor is unplugged or macOS stops sharing it, and say why | Automatic | Tested |
+| Not start at all if one of the chosen monitors can't be recorded, and say why | Automatic | Tested with made-up monitors |
+| After recording: the way for the whole take, and the main monitor of a part | The layout menus, Monitors, Whole Take and Main Monitor, This Part | Tested with made-up monitors |
+| Each monitor as a track of its own in Separate Tracks and the raw package | Export | Tested with made-up monitors |
 | Say what is in the way before the window goes: macOS's switch, a call, a quick screen recording, a take still being saved | Automatic | Tested |
 | Leave all of OpenCam out of the picture | Automatic | Built |
 
@@ -527,7 +533,7 @@ Everything the app does, by area. Click a row to read how.
 
 - **Recording and fixing as you go**: Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.
 - **Screen sharing**: Show a window or app while you talk, over you, under you or side by side. Switch any time, even while recording.
-- **Present a whole monitor**: OpenCam gets out of the way, your face floats on the monitor, and both go into your take.
+- **Present a whole monitor**: OpenCam gets out of the way, your face floats on the monitor, and both go into your take. With several monitors, take more than one.
 - **Quick screen recording**: Record an area, a window or a whole screen from the menu bar, and drag the video into a message.
 - **Import a video you filmed separately**: Bring in a video from another camera and line it up with the mic recorded here.
 - **Editing: insert, record over, masking**: Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.
@@ -665,21 +671,23 @@ To change when it shows, open the take and use the Screen row of the timeline.
 - **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows. Right-click a bar for the other layouts, only you, or only the screen. Right-click an empty part of the row to show your screen there.
 - **Move your face and the screen** (`Arrows`): After recording, open the take and click your face or the screen on the picture. Drag it to move it, or drag a corner to resize it. It snaps to the edges, the middle and the margins: hold Command to turn that off. The arrow keys move it a little, and with Shift more. Crop zooms in and lets you drag what shows inside. To front, Hide and Reset are next to it, and in the right-click menu. Delete hides it. Your recordings never change.
 - **Layout for a part or the whole take**: The small pictures under the video choose what shows: only you, only the screen, or both. Click one, or press its number. It changes the part of the Screen row at the playhead. In This part, choose Use for the Whole Take to change all of it, or Split Here to change only what comes after the playhead. Reset Places puts everything back where the layout has it.
+- **Monitors after recording**: For a take with several monitors. Under the video, open This part, or right-click a bar on the Screen row. Under Monitors, Whole Take, pick Follow My Mouse, Side by Side or Staggered. Under Main Monitor, This Part, pick the monitor that part is about. The Screen row says which monitor each part shows.
 - **Layout Changes**: How one layout becomes the next in the finished video. Smooth moves you and your screen to their new places in under half a second, and what comes or goes fades. Cut switches at once. After recording, right-click a bar on the Screen row, or use This part under the video. It's one choice for the whole take. New recordings start on Smooth, and older takes stay on Cut until you change it. While you record, the picture always switches at once.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
 
 #### Present
 
-Show a whole monitor while you talk, without OpenCam's window on it. Your face floats on that monitor, and in the video it is where you put it.
+Show a whole monitor, or several, while you talk, without OpenCam's window on them. Your face floats on a monitor, and in the video it is where you put it.
 
 - **Present, step by step**: 1. Hover over the picture and click Present, beside Add screen. You can do this before or during a take.
-2. With more than one monitor, click the one you want. The first is the one OpenCam is on.
-3. OpenCam's window goes away, a soft moving line runs around the monitor, and you are recording. If you already were, the same take goes on.
+2. With more than one monitor, tick the ones you present, or click All monitors, then click Present or press Return. Your ticks are remembered.
+3. OpenCam's window goes away, a soft moving line runs around each monitor, and you are recording. If you already were, the same take goes on.
 4. Drag your face to where you want it in the video.
-5. To end the take, right-click your face and choose Stop and Save. To go on without the monitor, click OpenCam in the menu bar.
-- **Present**: Puts a whole monitor in your take. OpenCam's window goes away and your face floats on that monitor. With no take running, it starts one.
-- **While you present** (`Control Option R`, `Control Option P`): Move your mouse over your face for stop and pause. Right-click it for the mic, the size of your face, Hide My Face, another monitor and Back to OpenCam. The menu bar shows the time, with a red dot, or an orange one when it's paused. Right-click it for the same menu. Control Option R stops and saves, and Control Option P pauses. The line, your face as you see it and the menu are never in the video.
-- **Back to OpenCam**: Click OpenCam in the menu bar. Your take goes on in Record with just you, and the monitor is no longer in it. The same happens when the monitor is unplugged or macOS stops sharing it, and OpenCam says so. To change where you and the monitor are after recording, open the take and use the Screen row.
+5. To end the take, right-click your face and choose Stop and Save. To go on without the monitors, click OpenCam in the menu bar.
+- **Present**: Puts a whole monitor, or several, in your take. OpenCam's window goes away and your face floats on a monitor. With no take running, it starts one.
+- **Several monitors**: Each is saved whole in its own file. With two or more ticked, pick Show. Follow my mouse shows the monitor the mouse stayed on for about a second. Side by side shows all of them the same size. Staggered shows the mouse's monitor big and the others over its corner. Change it while recording under Show, in the menu on your face, in the menu bar or in the Dock. Your face moves with the mouse, and dragging it to another monitor makes that one the main one. If one is unplugged, your take goes on without it, and it isn't added again when you plug it back in. If one can't be recorded at the start, presenting doesn't start and says why.
+- **While you present** (`Control Option R`, `Control Option P`): Move your mouse over your face for stop and pause. Right-click it for the mic, the size of your face, Hide My Face, another monitor (or Show, with several) and Back to OpenCam. The menu bar shows the time, with a red dot, or an orange one when it's paused. Right-click it for the same menu. Control Option R stops and saves, and Control Option P pauses. The lines, your face as you see it and the menu are never in the video.
+- **Back to OpenCam**: Click OpenCam in the menu bar. Your take goes on in Record with just you, and no monitor is in it any more. The same happens when the last monitor is unplugged or macOS stops sharing it, and OpenCam says so. To change where you and the monitors are after recording, open the take and use the Screen row.
 
 #### Quick screen recording
 
@@ -1133,6 +1141,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.119**: Present several monitors at once. Tick them, or All monitors. Each is saved whole, and the video follows your mouse, or shows them side by side or staggered. Change it while recording or later in the editor.
 - **Version 1.118**: Right after you stop, click Project in the bar to put the take in a project, or make a new project that starts from it. Rough take on a take in no project makes its project first, and takes you record from its cards go there.
 - **Version 1.116**: The script chat is in the editor too. Click Chat above the words and ask about the script of the take you are cutting. It is the same chat as in Record, and Use this changes the script, never the video.
 - **Version 1.115**: Present. Click it beside Add screen and OpenCam's window goes away. Your take has the whole monitor in it, and your face floats where you drag it. Click OpenCam in the menu bar to come back. Right-click your face to pause, stop or hide it.

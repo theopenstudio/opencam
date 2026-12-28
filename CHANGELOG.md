@@ -2,6 +2,16 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.119 (2026-12-28)
+
+- Present several monitors at once (ARI-1244): tick one or more, or All monitors, then Present. Your ticks are remembered. Each monitor is saved whole in its own file.
+- Show them three ways: Follow my mouse (the usual one), Side by side, or Staggered. Switch while recording under Show, on your face, in the menu bar or in the Dock.
+- Your face floats on the monitor the mouse is on and moves with it, and dragging it to another monitor makes that one the main one. A soft line runs around each recorded monitor.
+- One unplugged: the take goes on with the others and says so. If one can't be recorded at the start, presenting doesn't start and says why.
+- In the editor, the layout menus have Monitors, Whole Take and Main Monitor, This Part. Separate Tracks and the raw package have each monitor on a track of its own. Older takes are unchanged.
+- Under the hood: `--selftest monitors` records a camera and two monitors at once and counts lost pictures.
+- Tested with made-up monitors. Two real monitors with a real camera have not been tried yet.
+
 ## 1.118 (2026-12-28)
 
 - Right after you stop, a Project menu in the bar, and in the line in Record, puts the new take in a project or in Unsorted. The take stays open. Your next takes go to that project too, and Move back undoes it (ARI-1264).
