@@ -257,6 +257,7 @@ final class CallModel: ObservableObject {
         (expected, present, drawn) = ([:], [:], [])
         joined = false
         chat.clear()
+        chat.there = { [weak self] in self?.guests.map(\.id) ?? [] }
         (came, placed) = ([], (nil, false))
         (meters, volumes) = ([:], [:])
         chat.send = { [weak self] in self?.page?.send($0) }
