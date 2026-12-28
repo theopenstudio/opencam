@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.111 (2026-12-27)
+
+- Present (ARI-1243): show a whole monitor without OpenCam's window on it. The button is beside Add screen, before or during a take. With more than one monitor it shows a picture of each to pick from.
+- The window goes away and the same take goes on, with that monitor as its screen. Your face floats on it in a circle, and where you drag it is where it is in the video. It is saved as the layout Round me in the corner, so the editor can change it. Saved files are as before.
+- A soft moving line around the monitor shows what is recorded. It takes no clicks, and stands still with Reduce Motion. The menu bar shows the time.
+- Right-click your face, the menu bar or the Dock for pause, stop, the mic, the size of your face, Hide My Face, another monitor and Back to OpenCam. `Control+Option+R` and `Control+Option+P` stop and pause.
+- A click on OpenCam in the menu bar goes back to Record, with the take still going. If the monitor is unplugged or macOS stops sharing it, OpenCam comes back by itself and says why.
+
 ## 1.110 (2026-12-27)
 
 - Stop opens the take you just recorded in the editor, at its start (ARI-1237). Before, Record showed "Choose a camera" with the finished take's timeline and numbers still there, and nothing said that the take was saved.

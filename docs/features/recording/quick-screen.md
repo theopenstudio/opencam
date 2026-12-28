@@ -1,6 +1,6 @@
 # Quick screen recording
 
-Record a piece of your screen to send to somebody. From any app, in a few seconds, without opening OpenCam's window. To show your screen while you talk to the camera, see [Screen sharing](screen-sharing.md).
+Record a piece of your screen to send to somebody. From any app, in a few seconds, without opening OpenCam's window. To show your screen while you talk to the camera, see [Screen sharing](screen-sharing.md), or [Present](present.md) for a whole monitor with your face on it.
 
 ## Rules
 
@@ -28,7 +28,7 @@ Record a piece of your screen to send to somebody. From any app, in a few second
 - In the editor, the + at the end of one says Continue as a screen recording. OpenCam's window steps aside, the picker opens the way it was the last time, and the new part goes to the end of that recording by itself. Then OpenCam comes back with it open. The window stays if it was in the picture itself. A part that can't be added is kept as a recording of its own.
 - The card goes by itself 12 seconds after the video is ready, never while the mouse is on it.
 - Throw away and Start over put what was recorded in the Trash. The card after Throw away has Put it back, and so has the menu, also after Start over, until OpenCam quits. Put it back brings its card back too. Throwing away a part that was being added leaves the recording before it as it was.
-- It doesn't start while a take is being recorded, on a call in the Studio, or with less than 2 GB free. While it records, Record doesn't start a take.
+- It doesn't start while a take is being recorded or [presented](present.md), on a call in the Studio, or with less than 2 GB free. While it records, Record doesn't start a take.
 - After each take, in Settings, is done for these too, but not for ones you cancel.
 - While one is recorded, or its video is being made, its project can't be renamed and its files can't be moved. The trash can on the card works then too: the video stops being made first.
 - If macOS doesn't let OpenCam use the mic or the camera, the picker says so and has the way to the switch.

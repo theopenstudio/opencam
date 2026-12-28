@@ -55,7 +55,7 @@ struct CameraSurface<Picture: View>: View {
     /// Under the bar.
     private var under: Double { fills ? StageLayout.Kind.over.bar : 56 }
 
-    private var controlsVisible: Bool { (full.on ? full.shown : hovering) || model.showCamera || model.tour.isOpen }
+    private var controlsVisible: Bool { (full.on ? full.shown : hovering) || model.showCamera || model.tour.isOpen || model.present.choosing }
 
     private var pictureInspector: some View {
         GeometryReader { geo in
@@ -153,7 +153,7 @@ struct CameraControls: View {
                 }
                 .buttonStyle(.pill(on: true)).accessibilityLabel("Open Record").howTo("1. Record")
             }
-            SceneBar(model: model, scene: scene, compact: compact)
+            SceneBar(model: model, scene: scene, compact: compact, presents: !home && !model.inPodcast)
         }
     }
 }

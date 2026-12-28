@@ -354,6 +354,17 @@ final class SceneModel: ObservableObject {
         screen.choose()
     }
 
+    /// The next screen that comes is laid out like this. nil: none is coming after all.
+    func expect(_ new: SceneLayout?) { wanted = new }
+
+    /// Puts one card where it was dragged to outside the window. One drag is one step to undo.
+    func place(_ source: CardSource, at box: SceneLayout.Box) {
+        guard arrangement != nil, scene.shows(source), scene.card(source)?.box != box else { return }
+        willChange?(true)
+        cards = scene.with(source) { $0.box = box }.cards
+        changed()
+    }
+
     private func picked(_ new: ScreenPick) {
         pick = new
         laidCall = false
@@ -528,6 +539,8 @@ struct SceneBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var scene: SceneModel
     var compact = false
+    /// Record has it. Home and the Studio don't.
+    var presents = false
 
     var body: some View {
         HStack(spacing: compact ? 4 : 7) {
@@ -542,6 +555,7 @@ struct SceneBar: View {
             } else {
                 ScreenMenu(scene: scene, compact: compact)
             }
+            if presents { PresentButton(present: model.present, compact: compact) }
             PillMenu {
                 Picker("Frame", selection: $scene.frame) { ForEach(FrameShape.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.inline).labelsHidden()

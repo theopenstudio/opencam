@@ -65,6 +65,8 @@ final class SnippetModel: ObservableObject {
     /// Said on the pill while it records.
     @Published private(set) var trouble: String?
     @Published private(set) var card: Card?
+    /// Who else asked for the Screen Recording switch.
+    private(set) var waiting: (() -> Void)?
     @Published private(set) var copied = false
     /// X was pressed. It's paused, and asks what to do with what there is. Nothing is thrown away without a yes.
     @Published private(set) var asks = false
@@ -381,18 +383,27 @@ final class SnippetModel: ObservableObject {
 
     // MARK: Permission
 
-    private func askPermission() {
+    /// `then`: something else than a quick recording waits for it.
+    func askPermission(then: (() -> Void)? = nil) {
+        waiting = then
         show(.permission)
         asking?.invalidate()
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 guard case .permission? = self.card else { self.asking?.invalidate(); return }
-                if CGPreflightScreenCaptureAccess() { self.asking?.invalidate(); self.open() }
+                if CGPreflightScreenCaptureAccess() { self.asking?.invalidate(); self.allowed() }
             }
         }
         RunLoop.main.add(timer, forMode: .common)
         asking = timer
+    }
+
+    private func allowed() {
+        guard let then = waiting else { return open() }
+        waiting = nil
+        show(nil)
+        then()
     }
 
     /// macOS puts OpenCam in its list once it has asked.

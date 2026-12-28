@@ -87,6 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// With OpenCam in the menu bar it stays, for the next quick recording. A take that is recording ends with its window, as always.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         let model = AppModel.shared
+        // The window is only hidden, and the take goes on.
+        if model.present.keepsOpen { return false }
         // A call, or a take that is about to start, isn't left running without a window.
         return model.mustFinish || model.call.isOn || model.call.isLive || model.warming || model.countdown != nil || !SnippetMenu.isShown && !SnippetModel.shared.isOn
     }

@@ -184,6 +184,12 @@ Going over to another area or window keeps the writer and its files. `SnippetRec
 
 *Instead of:* a file type of its own. Cutting, captions and export would have to be made twice.
 
+### 19. Present is the take that is going on
+
+`PresentModel` (in `Sources/App/Present`) records nothing. It gives `ScreenCapture` a monitor instead of what the macOS picker gives it, sets the layout Round me in the corner in `SceneModel`, and hides the window. So the take, its files and the editor are the same as with Add screen, and whatever goes wrong with the monitor can't reach the camera or the mic. It uses the small windows, the menu and the keys of quick screen recording, and only one of the two can be on.
+
+*Instead of:* a quick screen recording with the face on. That is another recorder and another kind of take, and it can't start in the middle of one.
+
 ### Shared camera preview
 
 `PreviewArea` uses `CameraSurface` on Home and Record. The native `PreviewNSView` and its capture session stay alive; only the active host attaches the view. `PreviewHost` takes it only when `AppModel.previewAtHome` says its screen is showing, and looks again on every change of the model, because SwiftUI updates the screen being left after the new one has the view. `CameraControls` and the draggable inline `CameraPanel` belong to the frame. Record metadata and script controls live in their respective components. CaptureEngine offers every connected, non-suspended camera the person has not hidden (`CameraFacts.pick` chooses), excluding the notebook camera when its lid is closed. In the idle visible preview AppModel retries a silent camera after allowing the engine its format fallback. PreviewCameraChoices offers the available cameras directly and reuses the existing second-camera capture. Full screen (`FullPicture`) is one more `StageLayout` state with that same view in it, so it never touches the session or a recording.

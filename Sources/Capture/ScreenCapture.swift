@@ -53,6 +53,31 @@ package final class ScreenCapture: NSObject {
         picker.present()
     }
 
+    /// Shares a whole display without the picker, with every window of OpenCam left out of it, also ones that open later. macOS has to allow OpenCam to record the screen.
+    /// Returns once it is shared. When it can't be, it says why and nothing is shared any more.
+    @MainActor package func share(_ display: CGDirectDisplayID) async throws {
+        let filter = try await Self.whole(display)
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            start(filter) { error in if let error { done.resume(throwing: error) } else { done.resume() } }
+        }
+    }
+
+    private static func whole(_ display: CGDirectDisplayID) async throws -> SCContentFilter {
+        let all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false), us = ProcessInfo.processInfo.processIdentifier
+        guard let one = all.displays.first(where: { $0.displayID == display }) else { throw RecorderError("That monitor is not connected any more.") }
+        return SCContentFilter(display: one, excludingApplications: all.applications.filter { $0.processID == us }, exceptingWindows: [])
+    }
+
+    /// What is on a display now, small and without OpenCam, to pick it by.
+    package static func still(of display: CGDirectDisplayID, width: Int) async -> CGImage? {
+        guard let filter = try? await whole(display), filter.contentRect.width > 0 else { return nil }
+        let setup = SCStreamConfiguration()
+        setup.width = width
+        setup.height = Int(Double(width) * filter.contentRect.height / filter.contentRect.width)
+        setup.showsCursor = false
+        return try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: setup)
+    }
+
     package func stop() {
         stream?.stopCapture { _ in }
         ended()
@@ -95,11 +120,12 @@ package final class ScreenCapture: NSObject {
         return setup
     }
 
-    private func start(_ filter: SCContentFilter) {
+    /// `done` hears how it went. Without it, `onProblem` does.
+    private func start(_ filter: SCContentFilter, done: ((Error?) -> Void)? = nil) {
         let scale = CGFloat(filter.pointPixelScale)
         var size = Self.even(CGSize(width: filter.contentRect.width * scale, height: filter.contentRect.height * scale))
         if let fileSize { size = fileSize }
-        guard size.width >= 2, size.height >= 2 else { return }
+        guard size.width >= 2, size.height >= 2 else { done?(RecorderError("macOS sent no picture of it.")); return }
         onPicked?(Self.picked(filter))
         let sound = sound, setup = Self.setup(size, sound: sound)
         running = false
@@ -111,7 +137,7 @@ package final class ScreenCapture: NSObject {
         stream?.stopCapture { _ in }
         let new = SCStream(filter: filter, configuration: setup, delegate: self)
         do { try new.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue) } catch {
-            onProblem?("Could not record the screen: \(error.localizedDescription)")
+            if let done { done(error) } else { onProblem?("Could not record the screen: \(error.localizedDescription)") }
             return
         }
         listening = false
@@ -120,10 +146,10 @@ package final class ScreenCapture: NSObject {
         picked = filter
         new.startCapture { [weak self] error in
             DispatchQueue.main.async {
-                guard let self, self.stream === new else { return }
+                guard let self, self.stream === new else { done?(error ?? CancellationError()); return }
                 if let error {
                     self.ended()
-                    self.onProblem?("Could not record the screen: \(error.localizedDescription)")
+                    if let done { done(error) } else { self.onProblem?("Could not record the screen: \(error.localizedDescription)") }
                 } else {
                     self.size = size
                     self.asked = size
@@ -131,6 +157,7 @@ package final class ScreenCapture: NSObject {
                     if self.hidesOwnApp { self.hideOwnApp(in: filter) }
                     if self.sound != sound { self.tellSound() }
                     if self.shown == nil { self.onChange?(size, nil) }
+                    done?(nil)
                 }
             }
         }

@@ -246,6 +246,10 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
 /// Your camera in a circle, the way you see yourself in a mirror. The video has it the right way around.
 final class SnippetFaceView: NSView {
     private let picture: AVSampleBufferDisplayLayer
+    /// What a right-click opens.
+    var makeMenu: (() -> NSMenu)?
+    /// Comes up while the mouse is on it.
+    var controls: NSView? { didSet { oldValue?.removeFromSuperview(); if let controls { controls.isHidden = true; addSubview(controls) } } }
 
     init(_ picture: AVSampleBufferDisplayLayer) {
         self.picture = picture
@@ -264,9 +268,22 @@ final class SnippetFaceView: NSView {
     required init?(coder: NSCoder) { nil }
     override var mouseDownCanMoveWindow: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func menu(for event: NSEvent) -> NSMenu? { makeMenu?() }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        if controls != nil { addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)) }
+    }
+    override func mouseEntered(with event: NSEvent) { controls?.isHidden = false }
+    override func mouseExited(with event: NSEvent) { controls?.isHidden = true }
 
     override func layout() {
         super.layout()
+        if let controls {
+            let size = controls.fittingSize
+            controls.frame = CGRect(x: (bounds.width - size.width) / 2, y: bounds.height * 0.1, width: size.width, height: size.height)
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer?.cornerRadius = bounds.width / 2
