@@ -239,7 +239,7 @@ final class PresentGuestTests: XCTestCase {
                         let mine = CGRect(x: monitor.frame.minX + x * (monitor.frame.width - face), y: y * (monitor.frame.height - face), width: face, height: face)
                         for n in 1...4 {
                             for at in [nil, CGPoint(x: mine.midX, y: mine.midY), CGPoint(x: monitor.frame.minX, y: monitor.frame.midY)] {
-                                let row = PresentPlaces.row(n, size: face * (n > 2 ? 0.8 : 1), at: at, beside: mine, in: monitor.frame)
+                                let row = PresentPlaces.row(n, size: PresentPlaces.guest(n, face: face, in: monitor.frame), at: at, beside: mine, in: monitor.frame)
                                 let say = "\(monitor.name) face \(face) at \(x),\(y) with \(n)"
                                 XCTAssertEqual(row.circles.count, n, say)
                                 XCTAssertTrue(row.isFree(of: mine), say)
@@ -251,6 +251,14 @@ final class PresentGuestTests: XCTestCase {
                     }
                 }
             }
+        }
+    }
+
+    func testManyGuestsDontCoverTheMonitor() {
+        XCTAssertEqual(PresentPlaces.guest(2, face: 378, in: small.frame), 378)
+        for monitor in [small, one, two] {
+            let d = PresentPlaces.guest(4, face: 378, in: monitor.frame), all = monitor.frame.width * monitor.frame.height
+            XCTAssertLessThan(4 * d * d / all, 0.16, monitor.name)
         }
     }
 

@@ -676,8 +676,7 @@ final class PresentModel: ObservableObject {
     /// The first one where it was the last time, else to the left of yours, and the others on from there, away from you. Never over yours.
     private func guestRow(on m: Monitor, beside face: CGRect? = nil) -> PresentPlaces.Row {
         let n = max(1, guestIDs.count), r = m.frame
-        // With three or four each is a bit smaller.
-        let d = diameter(on: m) * (n > 2 ? 0.8 : 1)
+        let d = PresentPlaces.guest(n, face: diameter(on: m), in: r)
         let kept = (store.array(forKey: "presentGuestPlace") as? [Double]).flatMap { $0.count == 2 ? CGPoint(x: r.minX + $0[0] * r.width, y: r.maxY - $0[1] * r.height) : nil }
         return PresentPlaces.row(n, size: d, at: kept, beside: face ?? circle, in: r)
     }
@@ -758,6 +757,11 @@ enum PresentPlaces {
         func moved(by d: CGSize) -> Row { Row(circles: circles.map { $0.offsetBy(dx: d.width, dy: d.height) }) }
         /// None of them is over your face. Two circles are apart by their middles.
         func isFree(of face: CGRect) -> Bool { circles.allSatisfy { hypot($0.midX - face.midX, $0.midY - face.midY) >= ($0.width + face.width) / 2 - 0.5 } }
+    }
+
+    /// How big each guest is: as you, and smaller with three or four, so a large face of yours doesn't cover the monitor with theirs.
+    static func guest(_ count: Int, face: Double, in monitor: CGRect) -> Double {
+        count > 2 ? min(face * 0.8, min(monitor.width, monitor.height) * 0.22) : face
     }
 
     /// `count` circles. The first is at `middle` when that is free, else beside your face, left of it first. The others go on from it, away from your face:

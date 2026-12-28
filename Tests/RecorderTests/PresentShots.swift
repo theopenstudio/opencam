@@ -195,7 +195,7 @@ final class PresentShots: XCTestCase {
         defer { keep.forEach { $0.close() } }
         let view = PresentGuestView(), page = NSView()
         if guests > 0 {
-            let row = PresentPlaces.row(guests, size: d * (guests > 2 ? 0.8 : 1), at: nil, beside: mine, in: screen), all = row.rect
+            let row = PresentPlaces.row(guests, size: PresentPlaces.guest(guests, face: d, in: screen), at: nil, beside: mine, in: screen), all = row.rect
             circles = row.circles
             // What the page draws: each guest in their place, and nothing between.
             let pictures = try Self.hues.prefix(guests).map { try person(hue: $0) }
