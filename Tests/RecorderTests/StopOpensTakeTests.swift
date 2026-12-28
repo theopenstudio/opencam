@@ -277,6 +277,37 @@ final class StopOpensTakeTests: XCTestCase {
 
     // MARK: Stay in Record
 
+    func testARoughTakeRunWaitsWhileYouRecordAndSaysWhatItMade() async throws {
+        XCTAssertFalse(model.rough.isTaking)
+        model.record()
+        XCTAssertTrue(model.rough.isTaking)
+        let item = await TakeLibrary.item(engine.currentFiles!.movie), run = RoughMaker.Run(id: "AI_1", take: item, lens: nil)
+        model.roughEnded(run, .made(long: true, shorts: 2))
+        XCTAssertNil(model.overlayNotice, "Nothing comes over a take")
+        model.stop()
+        try await wait("closed") { !self.model.hasTake && self.model.state == .idle }
+        XCTAssertFalse(model.rough.isTaking)
+        model.roughEnded(run, .made(long: true, shorts: 2))
+        XCTAssertEqual(model.overlayNotice?.text, "\(item.title): 3 takes to record.")
+        XCTAssertEqual(model.overlayNotice?.cards, "AI_1")
+        model.roughEnded(run, .nothing(RoughMaker.tooShort))
+        XCTAssertEqual(model.overlayNotice?.text, RoughMaker.tooShort)
+        XCTAssertNil(model.overlayNotice?.cards)
+    }
+
+    func testWhatWaitedForTheStudioGoesOnOnce() {
+        var went = 0
+        model.afterStudio = { went += 1 }
+        model.studioPicked()
+        model.studioClosed()
+        model.studioPicked()
+        XCTAssertEqual(went, 1)
+        model.afterStudio = { went += 1 }
+        model.studioClosed()
+        model.studioPicked()
+        XCTAssertEqual(went, 1, "Closed without a place: nothing starts later")
+    }
+
     func testStayInRecordSaysItIsSavedAndOpensIt() async throws {
         model.afterStop = .stay
         let movie = try await take()

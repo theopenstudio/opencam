@@ -115,6 +115,52 @@ final class ContentLibraryTests: XCTestCase {
         XCTAssertEqual(ContentLibrary.picked(defaults).folder?.path, dir.path)
     }
 
+    // MARK: Which folder
+
+    private func defaults() throws -> UserDefaults {
+        let suite = "ftc-library-\(UUID().uuidString)"
+        let d = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { d.removePersistentDomain(forName: suite) }
+        return d
+    }
+
+    func testTheStudioFolderIsUsedWhenNoneIsPickedAndItHasAPlaybook() throws {
+        let d = try defaults(), studio = dir.appendingPathComponent("Studio")
+        XCTAssertEqual(ContentLibrary.current(d, studio: nil).origin, .none)
+        XCTAssertNil(ContentLibrary.current(d, studio: studio).folder, "a studio that isn't there")
+        try write("Studio/00-ideas/a.md", "x")
+        XCTAssertNil(ContentLibrary.current(d, studio: studio).folder, "no _Playbook in it")
+        try write("Studio/_Playbook/script-types/Rant.md", "Rant text")
+        let library = ContentLibrary.current(d, studio: studio)
+        XCTAssertEqual(library.folder?.path, studio.path)
+        XCTAssertEqual(library.origin, .studio)
+        XCTAssertFalse(library.missing)
+        XCTAssertEqual(library.types().map(\.name), ["Rant"])
+        d.set("", forKey: ContentLibrary.key)
+        XCTAssertEqual(ContentLibrary.current(d, studio: studio).origin, .studio, "Clear leaves an empty path")
+    }
+
+    func testAPlaybookThatIsAFileDoesNotCount() throws {
+        try write("Studio/_Playbook", "not a folder")
+        XCTAssertEqual(ContentLibrary.current(try defaults(), studio: dir.appendingPathComponent("Studio")).origin, .none)
+    }
+
+    func testAPickedLibraryAlwaysWins() throws {
+        let d = try defaults(), studio = dir.appendingPathComponent("Studio")
+        try write("Studio/_Playbook/scripts.md", "STUDIO")
+        try write("Mine/_Playbook/scripts.md", "MINE")
+        d.set(dir.appendingPathComponent("Mine").path, forKey: ContentLibrary.key)
+        let mine = ContentLibrary.current(d, studio: studio)
+        XCTAssertEqual(mine.origin, .picked)
+        XCTAssertEqual(mine.doctrine(short: true).map(\.text), ["MINE"])
+        // Also when it is gone: it says so, and nothing else is read in its place.
+        d.set(dir.appendingPathComponent("gone").path, forKey: ContentLibrary.key)
+        let gone = ContentLibrary.current(d, studio: studio)
+        XCTAssertEqual(gone.origin, .picked)
+        XCTAssertTrue(gone.missing)
+        XCTAssertTrue(gone.doctrine(short: true).isEmpty)
+    }
+
     func testAudiencesComeFromTheirFolder() throws {
         try write("_Playbook/script-audiences/Founders.md", "Founders text")
         try write("_Playbook/script-audiences/agencies.txt", "Agencies text")

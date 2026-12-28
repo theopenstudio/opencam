@@ -132,6 +132,8 @@ struct AIPageView: View {
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         case .scripts:
             AIUsesRow(feature: .scripts, connections: connections)
+            Text("Generate Script, Rough take and the chat about your script ask this AI. For a rough take it gets the words you said, never the video, the sound or a file path.")
+                .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             section("Library")
             ScriptSettings()
         case .transcripts:

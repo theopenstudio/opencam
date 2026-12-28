@@ -325,6 +325,14 @@ final class TakeLibrary: ObservableObject {
         }
     }
 
+    /// True: that is new. Only the mark beside the take changes.
+    func setRough(_ rough: Bool, for take: TakeItem) -> Bool {
+        guard FileManager.default.fileExists(atPath: take.movie.path), let was = try? TakeProgress.load(for: take.movie), (was.roughAt != nil) != rough,
+              (try? TakeProgress.change(for: take.movie) { $0.roughAt = rough ? Date() : nil }) != nil else { return false }
+        if let i = takes.firstIndex(where: { $0.id == take.id }) { takes[i].progress.roughAt = rough ? Date() : nil }
+        return true
+    }
+
     /// The video and everything made from it.
     nonisolated static func files(of movie: URL) throws -> [URL] {
         let name = movie.deletingPathExtension().lastPathComponent

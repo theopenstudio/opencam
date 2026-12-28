@@ -10,6 +10,9 @@ struct PrompterScript {
 
     static let maxWords = 12
 
+    /// Read aloud.
+    var words: Int { lines.reduce(0) { $0 + $1.split(separator: " ").count } }
+
     init(text: String, title: String, url: URL?) {
         self.url = url
         self.title = title
@@ -98,6 +101,15 @@ struct PrompterScript {
         }
         flush()
         return out
+    }
+
+    /// How many characters are before the script itself: what is at the top of the file isn't read.
+    static func start(of raw: String) -> Int {
+        // One line break is one Character, whichever kind it is.
+        var text = raw.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        let all = text.count
+        if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
+        return all - stripFrontMatter(text).count
     }
 
     private static func stripFrontMatter(_ text: String) -> String {

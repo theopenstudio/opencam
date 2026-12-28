@@ -16,7 +16,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Saving:** [Takes and projects](saving/takes.md) · [Import](saving/import.md) · [Export](saving/export.md) · [Training data](saving/training-data.md)
 
-**Before you record:** [Home, Ideas, Skills and Styles](ideas.md)
+**Before you record:** [Home, Ideas, Skills and Styles](ideas.md) · [Rough take](rough-take.md)
 
 **Library:** [Library](library.md)
 

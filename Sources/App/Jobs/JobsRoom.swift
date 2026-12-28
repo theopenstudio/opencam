@@ -172,6 +172,7 @@ private struct JobRowView: View {
             HStack(spacing: 6) {
                 if let part = row.progress, fit > 0.8 { ProgressLine(part: part) } else { StatePill(state: job.state) }
                 if job.canContinue { Button("Continue") { jobs.carryOn(job.id) }.buttonStyle(.pill) }
+                if job.hasTakesToRecord { Button("See them") { model.openCards(job.id) }.buttonStyle(.pill).howTo("Takes to record", "Shows their cards, in Ideas.") }
             }
             .frame(width: fit > 0.8 ? 210 : nil, alignment: .leading)
             TimelineView(.periodic(from: .now, by: job.state == .working ? 1 : 3600)) { t in

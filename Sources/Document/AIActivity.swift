@@ -17,21 +17,35 @@ package final class AIActivity: @unchecked Sendable {
         package var result: String?
         package var tools: [String]?
         package var dollars: Double?
+        /// What it does now and did before, for a run that has parts.
+        package var steps: [Step]?
+        /// It can be stopped from Jobs, while the app that runs it is open.
+        package var stops: Bool?
+        /// How many takes to record it made. They have this run's id as their set.
+        package var toRecord: Int?
+    }
+
+    package struct Step: Codable, Equatable, Sendable {
+        package let name: String
+        package let at: Double
     }
 
     /// Footage also writes this format, even while the window is closed.
     @TaskLocal package static var root: URL? = NSClassFromString("XCTestCase") == nil
         ? TrainingFolder.standard.root.deletingLastPathComponent().appendingPathComponent("AI Jobs", isDirectory: true) : nil
 
+    /// Its folder's name, and its id in Jobs.
+    package let id = "AI_" + UUID().uuidString.lowercased()
     private let file: URL?
     private let lock = NSLock()
     private var record: Record
 
-    package init(_ process: String, title: String? = nil, take: URL? = nil, tool: String, location: String = "On this Mac", model: String? = nil) {
-        file = Self.root?.appendingPathComponent("AI_" + UUID().uuidString.lowercased()).appendingPathComponent("run.json")
+    package init(_ process: String, title: String? = nil, take: URL? = nil, tool: String, location: String = "On this Mac", model: String? = nil, stops: Bool = false) {
+        file = Self.root?.appendingPathComponent(id).appendingPathComponent("run.json")
         let label = title ?? take.map { process + " · " + $0.deletingPathExtension().lastPathComponent } ?? process
         record = Record(process: process, title: LogRedaction.strip(String(label.prefix(240))), take: take?.path,
                         tool: tool, location: location, model: model.map(LogRedaction.strip), pid: getpid(), started: Date().timeIntervalSince1970)
+        if stops { record.stops = true }
         write()
     }
 
@@ -57,13 +71,23 @@ package final class AIActivity: @unchecked Sendable {
         }
     }
 
-    package func finish(_ result: String = "Completed", failed: Bool = false, stopped: Bool = false, dollars: Double? = nil) {
+    /// What it does from now on, in words for the person. Never what was said in a take.
+    package func step(_ name: String) {
+        lock.withLock {
+            guard record.ended == nil, record.steps?.last?.name != name else { return }
+            record.steps = (record.steps ?? []) + [.init(name: LogRedaction.strip(name), at: Date().timeIntervalSince1970)]
+            write()
+        }
+    }
+
+    package func finish(_ result: String = "Completed", failed: Bool = false, stopped: Bool = false, dollars: Double? = nil, toRecord: Int? = nil) {
         lock.withLock {
             guard record.ended == nil else { return }
             record.ended = Date().timeIntervalSince1970
             record.state = stopped ? "stopped" : failed ? "failed" : "done"
             record.result = LogRedaction.strip(String(result.prefix(500)))
             record.dollars = dollars
+            record.toRecord = toRecord
             write()
         }
     }

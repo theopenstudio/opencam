@@ -24,7 +24,7 @@ Nothing you say or film leaves your Mac for these.
 | Apple's Vision | Finds your face, so captions stay off it | Comes with macOS | | |
 | Apple's AI | Finds lines you said twice, when no other AI is connected | Comes with macOS 26, with Apple Intelligence on | | |
 | [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) 0.5.6 | Clear voice: takes the noise out from under your words | An add-on: Settings, Add-ons. To work on OpenCam from source, `scripts/get-deep-filter.sh` | 28 MB | MIT or Apache 2.0 |
-| [Ollama](https://ollama.com), with a model you choose | Clean up, fillers and repeats. It doesn't write scripts | Install Ollama, then get a model in it | Depends on the model | Depends on the model |
+| [Ollama](https://ollama.com), with a model you choose | Clean up, fillers and repeats. It doesn't write scripts or talk about them | Install Ollama, then get a model in it | Depends on the model | Depends on the model |
 
 ## With your own account
 
@@ -32,11 +32,15 @@ These run on the company's servers. You pick them in Settings, AI.
 
 | AI | What it does | What is sent | How to get it |
 |---|---|---|---|
-| Claude, through [Claude Code](https://code.claude.com/docs/en/setup) and your Claude plan | Titles, descriptions and sections for your footage, with Claude Sonnet unless you pick another. Clean up, fillers and repeats, scripts, overlays and jobs. Answers to questions on Home, with Claude Sonnet | Words. For a clip in your footage, also four still pictures. Never the video, except that a job may look at pictures from your take | `scripts/setup-ai.sh`, then `claude auth login` |
-| ChatGPT, through [Codex](https://github.com/openai/codex) and your ChatGPT plan | Clean up, fillers and repeats, scripts | Words | Install Codex and sign in |
-| Claude, with an API key | Clean up, fillers and repeats, scripts | Words | Put the key in Settings, AI. Anthropic charges for each use |
+| Claude, through [Claude Code](https://code.claude.com/docs/en/setup) and your Claude plan | Titles, descriptions and sections for your footage, with Claude Sonnet unless you pick another. Clean up, fillers and repeats, scripts and the chat about them, overlays and jobs. Answers to questions on Home, with Claude Sonnet | Words. For a clip in your footage, also four still pictures. Never the video, except that a job may look at pictures from your take | `scripts/setup-ai.sh`, then `claude auth login` |
+| ChatGPT, through [Codex](https://github.com/openai/codex) and your ChatGPT plan | Clean up, fillers and repeats, scripts and the chat about them | Words | Install Codex and sign in |
+| Claude, with an API key | Clean up, fillers and repeats, scripts and the chat about them | Words | Put the key in Settings, AI. Anthropic charges for each use |
 | GPT Image 2.6 or Nano Banana 3, through [KIE](https://kie.ai) | Paints the room in Frame expansion | A still picture from your take | Put a KIE key in Settings, AI. A room costs about 25 to 50 cents |
 | Kling 3.0, through [KIE](https://kie.ai) | Makes a B-roll clip when none of yours fits | The words that say what the clip should show | The same KIE key. About 10 cents a second, and you see the likely cost first |
+
+## What a rough take sends
+
+Rough take uses the AI picked for Scripts, in Settings, AI, Scripts. First it gets the words of the take, one numbered line for each sentence, and the lenses to choose from. Then, for each take it found, only the lines that take is made of, with your playbook, voice, ratings and trained scripts, as Generate Script does. The words come from the transcript, which is made on your Mac. The video, the sound, the take's title and file paths are never sent. Nothing is asked while you record, and the Claude API key is used only if you picked it.
 
 ## Your own AI gateway
 
@@ -57,7 +61,7 @@ What it has to answer, both with `Authorization: Bearer <key>`:
 
 ## Reviewing runs
 
-Open Jobs to filter by process, tool, skill or type and leave feedback on any run. Feature runs include live speech sessions, transcription, face placement, script and style generation, cleanup passes, Home answers and room expansion. Footage records Whisper batches, descriptions and section sorting. Background jobs include overlays and generated clips. A tool an outside session reports appears as reported. Logging adds no model calls. Ratings stay in Training until you move or clear them.
+Open Jobs to filter by process, tool, skill or type and leave feedback on any run. Feature runs include rough takes, live speech sessions, transcription, face placement, script and style generation, cleanup passes, Home answers and room expansion. Footage records Whisper batches, descriptions and section sorting. Background jobs include overlays and generated clips. A tool an outside session reports appears as reported. Logging adds no model calls. Ratings stay in Training until you move or clear them.
 
 ## Who decides what runs
 

@@ -96,7 +96,14 @@ enum IdeaTools {
     private static func short(_ i: Idea, _ takes: () -> [String] = { [] }) -> [String: Any] {
         var out: [String: Any] = ["id": i.id, "title": i.title, "stage": i.stage.rawValue, "has_script": i.hasScript, "added": ISO8601DateFormatter().string(from: i.added)]
         if let by = i.addedBy { out["added_by"] = by }
-        for (kind, ids) in i.linked { out[kind.rawValue] = ids }
+        for (kind, ids) in i.linked where kind != .pictures { out[kind.rawValue] = ids }
+        if let p = i.plan {
+            var from: [String: Any] = ["rough_take": p.rough, "length": p.isLong ? "long" : "short", "moments": p.moments.map { [$0.start, $0.end] }]
+            if let s = p.seconds { from["seconds"] = s }
+            if let l = p.lens { from["lens"] = l }
+            if let h = p.hook { from["hook"] = h }
+            out["to_record"] = from
+        }
         if let names = i.linked[.takes] {
             let there = Dictionary(takes().map { (($0 as NSString).lastPathComponent, $0) }) { a, _ in a }
             out[Idea.Link.takes.rawValue] = names.map { there[$0] ?? $0 }
