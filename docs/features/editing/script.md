@@ -20,7 +20,7 @@ Write a script, or fix it as you go. To read one, see [Reading a script](../reco
 - Only what you typed, the text of pages you linked, a reel's words and your content library's text are sent to Claude. No take, transcript or file path. Claude has no tools and no web access: the app fetches the links.
 - It uses the AI picked on Settings, AI, Scripts: the Claude plan, ChatGPT through Codex, or a Claude key, with the model picked there. With no pick it follows the default, but never lands on the Claude key unless the key was picked. Ollama and Apple's AI can't write scripts.
 - Learn from my scripts, on Settings, AI, Learning, is on at first. Off, neither the past ratings nor the scripts trained on are sent. Every run is still kept in the Training folder.
-- The content library folder is read each time and never copied. The app writes only one thing there: when you save a style, a file in `_Playbook/script-styles/`. Your ratings are not kept there: they are in the Training folder (see [Training data](../saving/training-data.md)). With no folder set, the built-in types (Educational, Story, News take) are used.
+- The content library folder is read each time and never copied. The app writes only one thing there: when you save a style, a file in `_Playbook/script-styles/`. Your ratings are not kept there: they are in the Training folder (see [Training data](../saving/training-data.md)). With no folder picked, the studio folder is the content library if it has a `_Playbook` folder in it. A picked folder always wins, also when it can't be found: nothing else is read in its place. Settings, AI, Scripts says which folder is used and why. With neither, the built-in types (Educational, Story, News take) are used.
 - An audience is a Markdown file in `_Playbook/script-audiences/`, read each time like a type or a style. It is sent in its own tag with one rule: write for them, pull from the source what they care about, speak the way the file says, never say what it says never to say, and never override the type, the length or the no-invention rule. Ratings and the log carry its name, and a rating is read back with the same audience first. Save This Style and Add to Style do not include it.
 - If the feedback file is there but cannot be read, a rating is not saved and the file is left alone.
 - If the content library folder is set but can't be found, ratings, Save This Style and Add to Style say "Your content library folder can't be found. Pick it again in Settings." and write nothing. No folder is made at the old path.
@@ -54,7 +54,7 @@ To have one written for you:
 6. When a script is how you want it, after you edit it, click Train on this, with a reason in the Why box if you like. Click it again later to keep a newer version. The next scripts are written like your trained ones.
 7. Your data: every run is one file in `scripts/runs/` in the Training folder (`~/Library/Application Support/Free the Cam/Training/`), with a README at its top that says what each field means. Your ratings are in `scripts/ratings.md`. Settings, AI, Learning, under Training data, Export... copies the whole folder, with the runs also as one `.jsonl` file, one run on each line, newest last. The originals are not touched.
 8. To add another reel to a saved style, open a script made from that reel, click the `...` above it, and pick the style under Add to Style. Click Add.
-9. To point it at your content library, choose the folder in Settings, AI, Scripts, or click the gear in the Generate Script sheet.
+9. To point it at your content library, choose the folder in Settings, AI, Scripts, or click the gear in the Generate Script sheet. If you have a studio folder with a `_Playbook` folder in it, it is used by itself, and the page says so.
 
 ## Decisions
 
@@ -79,6 +79,7 @@ To have one written for you:
 | 2026-12-13 | Ariel: one folder for all AI feedback. The records were in `Generations`, and ratings in the library's `_Playbook`, or a folder named Recorder with no library, so they were never together. | Records are in `scripts/runs/` and ratings always in `scripts/ratings.md`, in the Training folder. Export Training Data... is now Export... under Training data, and covers every AI feature. Older files are moved in at launch. |
 | 2026-12-13 | Scripts always went to Claude, even for a person on ChatGPT, and there was no way to stop sending past ratings. | Scripts has its own page with Uses and Model (Claude and ChatGPT), and Learning has Learn from my scripts. The Training data folder is on Learning too. |
 | 2026-12-17 | Individual script passes were missing from Jobs. | Track each angle and later AI call. |
+| 2026-12-27 | Someone with a studio folder and no content library folder got scripts without their types, styles and voice, and nothing said so. | The studio folder is used when it has a `_Playbook` folder, and the settings say which folder is used and why. Old ratings are still only moved out of a library the person picked. |
 
 ## Code
 

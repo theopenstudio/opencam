@@ -120,6 +120,7 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Good or Bad with a reason, kept in `scripts/ratings.md` in the Training folder and used for the next script | Above a generated script | Built, not tried with Claude |
 | Copy a style from a reel's link, a dropped video or its pasted words, and save it in `_Playbook/script-styles/`. Add to Style asks first and moves the old version to the Trash | Style, From a link or video | Built. A link needs `yt-dlp` |
 | Read types and styles from your content library folder each time, never copy it | Settings, AI, Scripts | Built |
+| Use the studio folder as the content library when no folder is picked and it has a `_Playbook` folder. A picked folder always wins, also when it can't be found. The page says which is used and why | Automatic. Settings, AI, Scripts | Tested with made-up folders |
 | Keep every generated script in the Training folder on this Mac, `scripts/runs/`: what you put in, what was pulled in, what was sent, what came out and each rating, one file each, never deleted by the app | Settings, AI, Training data, Show in Finder | Built |
 | Keep everything the AI features learn from you in one folder on this Mac, a folder for each, with a README. Show it, export a copy (with the script runs as one .jsonl file), or clear it to the Trash. Older places are moved in at launch | Settings, AI, Training data | Moving in, export, clear and the README tested with made-up files. The buttons not tried by hand |
 
@@ -582,7 +583,7 @@ Read from a script while you record. You can fix the words as you go.
 - **Rate a script**: Click Good or Bad above a script that was written for you, and say why. It is kept in your training data, and the next one takes it into account.
 - **Train on this**: Under a script that was written for you, click Train on this when it is how you want it, after you have edited it. Type why in the Why box first if you like. It keeps the script as it is now, what you changed from the version you picked, and your reason, in your training data on this Mac. Click it again later to keep a newer version. The next scripts are written with your trained ones as examples. Settings, AI, Learning, under Training data has Export... to copy everything for you to use. Nothing is sent anywhere.
 - **Copy a style**: In Generate Script, pick Style, From a link or video. Paste a reel's link or drop its video in, or paste its words. The script copies how that reel is written, never its words. Save This Style keeps it in the Style menu. Add to Style adds the reel to a saved style. It asks first, and the old version goes to the Trash.
-- **Content library folder**: In Settings, AI, Scripts. Your playbook, script types and styles are read from this folder each time. Leave it empty to use the built-in types. Every script the app writes is also kept in your training data, with what went in and how you rated it. Your ratings are kept there too, never in this folder. Settings, AI, Learning, under Training data has Show in Finder for it.
+- **Content library folder**: In Settings, AI, Scripts. Your playbook, script types and styles are read from this folder each time. If you pick none, your studio folder is used when it has a _Playbook folder in it. With neither, the built-in types are used. The page says which folder is used and why. Every script the app writes is also kept in your training data, with what went in and how you rated it. Your ratings are kept there too, never in this folder. Settings, AI, Learning, under Training data has Show in Finder for it.
 - **Edit Script** (`Cmd E`): Double-click a line and type. You can do it while recording too. Click away or press Cmd Return to save, or Esc to go back to how it was. Follow Voice waits until you're done.
 - **Open Script** (`Cmd O`): Opens a text or Markdown file. Recent ones are in the Script menu.
 - **Name a script**: Click its name, above the script. Files you keep in other folders can't be renamed here.
@@ -1062,6 +1063,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.110**: Scripts use the playbook and styles in your studio folder when you picked no content library.
 - **Version 1.109.2**: Plug in a camera or your iPhone and OpenCam uses it. You no longer register cameras first.
 - **Version 1.109.1**: If OpenCam asks for the Screen Recording switch while it is on, click Open the list. The old switch goes away, and the new one works.
 - **Version 1.109**: If you run your own AI gateway, OpenCam can ask Claude and ChatGPT through it. It is off, at the bottom of Connections in the AI settings.

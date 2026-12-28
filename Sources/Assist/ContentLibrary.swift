@@ -7,21 +7,39 @@ package struct ContentLibrary: Sendable {
     /// Bytes. A bigger file is left out.
     package static let largest = 200_000
 
+    /// Why this folder is the one that is read.
+    package enum Origin: Sendable { case none, picked, studio }
+
     package let folder: URL?
+    package let origin: Origin
 
-    package init(folder: URL?) { self.folder = folder }
+    package init(folder: URL?, origin: Origin = .picked) {
+        self.folder = folder
+        self.origin = folder == nil ? .none : origin
+    }
 
-    /// The folder the person picked, if any.
+    /// Only the folder the person picked, if any. What reads the library asks `current`.
     package static func picked(_ defaults: UserDefaults = .standard) -> ContentLibrary {
         let path = defaults.string(forKey: key) ?? ""
         return ContentLibrary(folder: path.isEmpty ? nil : URL(fileURLWithPath: path, isDirectory: true))
     }
 
+    /// The folder to read: the picked one, also when it is gone, else the studio folder if it has a `_Playbook` folder in it.
+    package static func current(_ defaults: UserDefaults, studio: URL?) -> ContentLibrary {
+        let own = picked(defaults)
+        guard own.folder == nil, let studio, isFolder(studio.appendingPathComponent("_Playbook")) else { return own }
+        return ContentLibrary(folder: studio, origin: .studio)
+    }
+
+    private static func isFolder(_ url: URL) -> Bool {
+        var isFolder: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) && isFolder.boolValue
+    }
+
     /// The folder is set and is not there.
     package var missing: Bool {
         guard let folder else { return false }
-        var isFolder: ObjCBool = false
-        return !(FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder) && isFolder.boolValue)
+        return !Self.isFolder(folder)
     }
 
     /// One file the person can pick: its name without the extension, and what it says.

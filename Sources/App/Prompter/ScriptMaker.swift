@@ -43,7 +43,7 @@ final class ScriptMaker: ObservableObject {
                 reelLink: ReelWords.words(ofLink:),
                 reelVideo: ReelWords.words(ofVideo:),
                 canPullLinks: { ReelWords.program != nil },
-                library: { ContentLibrary.picked(.standard) },
+                library: { .now() },
                 folder: folder,
                 defaults: .standard,
                 today: Date.init,

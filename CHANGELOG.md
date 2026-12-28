@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.110 (2026-12-27)
+
+- Scripts are written from your studio folder when you picked no content library folder and the studio has a `_Playbook` folder in it. Until now your types, styles, audiences, playbook and voice were skipped without a word (ARI-1242). A folder you picked always wins, also when it can't be found. Settings, AI, Scripts says which folder is used and why.
+
 ## 1.109.2 (2026-12-27)
 
 - Any camera you plug in, or an iPhone, is there by itself. Since 1.99.12 a new camera had to be registered first, so an iPhone that was plugged in was not used (ARI-1228), and an Osmo at another USB port was gone (ARI-982).

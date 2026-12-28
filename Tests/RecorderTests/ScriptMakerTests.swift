@@ -1,4 +1,5 @@
 @testable import Assist
+@testable import Ideas
 @testable import Recorder
 import XCTest
 
@@ -686,6 +687,24 @@ final class ScriptMakerTests: XCTestCase {
         m.about = "notes"
         let url = await one(m)
         XCTAssertNotNil(url)
+    }
+
+    /// Which folder the writer reads, and that the settings say it and why.
+    func testTheStudioFolderIsReadAndSettingsSaysSo() throws {
+        let studio = dir.appendingPathComponent("My Studio"), types = studio.appendingPathComponent("_Playbook/script-types")
+        XCTAssertTrue(ScriptSettings.why(.now(defaults)).contains("built-in"))
+        try FileManager.default.createDirectory(at: types, withIntermediateDirectories: true)
+        try Data("RANT".utf8).write(to: types.appendingPathComponent("Rant.md"))
+        defaults.set(studio.path, forKey: Studio.key)
+        XCTAssertEqual(ContentLibrary.now(defaults).types().map(\.name), ["Rant"])
+        XCTAssertTrue(ScriptSettings.why(.now(defaults)).contains("your studio folder"), ScriptSettings.why(.now(defaults)))
+        defaults.set(dir.appendingPathComponent("gone").path, forKey: ContentLibrary.key)
+        XCTAssertTrue(ScriptSettings.why(.now(defaults)).contains("can't be found"))
+        try FileManager.default.createDirectory(at: dir.appendingPathComponent("gone"), withIntermediateDirectories: true)
+        XCTAssertTrue(ScriptSettings.why(.now(defaults)).contains("you picked"))
+        // Old ratings are only moved out of a library the person picked.
+        defaults.removeObject(forKey: ContentLibrary.key)
+        XCTAssertNil(ContentLibrary.picked(defaults).folder)
     }
 
     func testCancel() async throws {
