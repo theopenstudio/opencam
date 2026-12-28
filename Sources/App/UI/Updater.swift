@@ -3,11 +3,15 @@ import Document
 import Security
 import SwiftUI
 
-/// Switches to a newer version that was put in a folder on this Mac. Downloads nothing.
+/// Switches to a newer version that was put in a folder on this Mac: `scripts/bundle.sh` does that when OpenCam is open. Downloads nothing.
 @MainActor
 final class Updater: ObservableObject {
     /// The version that's ready.
     @Published private(set) var ready: String?
+    /// Something is running that a restart would end.
+    @Published private(set) var busy = false
+    /// Is something like that running now?
+    var isBusy: () -> Bool = { false }
     private var timer: Timer?
     private var restart = false
 
@@ -25,6 +29,7 @@ final class Updater: ObservableObject {
     }
 
     private func look() {
+        askBusy()
         let app = app, known = ready
         Task {
             let found = await Task.detached { Self.update(in: Self.folder, for: app, known: known) }.value
@@ -32,7 +37,15 @@ final class Updater: ObservableObject {
         }
     }
 
+    @discardableResult func askBusy() -> Bool {
+        let now = isBusy()
+        if busy != now { busy = now }
+        return now
+    }
+
     func restartNow() {
+        // It began since the button was drawn. The button goes, and comes back when it's done.
+        guard !askBusy() else { return }
         restart = true
         NSApp.terminate(nil)
         restart = false  // it was cancelled
@@ -114,9 +127,25 @@ struct UpdateNotice: View {
     @ObservedObject var model: AppModel
     @ObservedObject var updater: Updater
 
+    static let button = "Update ready, restart"
+    static func message(_ version: String) -> String { "New version: OpenCam \(version)." }
+
     var body: some View {
         if let version = updater.ready {
-            NoticeRow(message: "OpenCam \(version) is ready.", kind: .plain, visible: model.state == .idle, extra: Button("Restart now") { updater.restartNow() }.focusable(false).howTo("Restart now"))
+            NoticeRow(message: Self.message(version), kind: .success, visible: !updater.busy && !model.cantRestart, extra: Button(Self.button) { updater.restartNow() }.focusable(false).howTo(Self.button))
         }
+    }
+}
+
+extension AppModel {
+    /// What a restart for an update waits for: everything it would stop, or that isn't saved yet. A job that only waits doesn't count.
+    var cantRestart: Bool {
+        state != .idle || mustFinish || warming || countdown != nil || present.keepsOpen
+            || call.isOn || closingCall
+            || exporting || importing?.running == true || rough.runs.count > 0
+            || SnippetModel.shared.isOn || SnippetModel.shared.isMaking
+            || !AddOnStore.shared.adding.isEmpty
+            || jobs.all.contains { $0.job.state == .working }
+            || prompter.draft?.changed == true
     }
 }

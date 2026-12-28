@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.117 (2026-12-28)
+
+- Update ready, restart (ARI-1260): when a newer OpenCam is built while yours is open, it waits, and a button at the top of the window switches to it. It is in the menu bar's menu too. Click it and OpenCam closes and opens again as the new version. Or just quit, and you have it next time.
+- The button stays away while you record, export, import, are in a call, or a job is working, and comes back when that is done.
+- `scripts/bundle.sh` no longer stops when OpenCam is open. With OpenCam closed it installs at once, as before.
+
 ## 1.116 (2026-12-27)
 
 - The script chat is in the editor too (ARI-1241). Click Chat above the words and ask about the script of the take you are cutting, or for a better line. It opens in the side panel, beside the words, moves and sizes like every other part, and stays open in the next take.

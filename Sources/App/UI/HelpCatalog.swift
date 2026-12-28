@@ -500,7 +500,7 @@ enum HelpCatalog {
             .init(name: "Video codec", text: "How the video is saved. HEVC is right for nearly everyone: at 4K a minute is about 190 MB, and it looks the same for talking to camera. HEVC, most detail is about 450 MB a minute. ProRes is 2 GB a minute or more."),
             .init(name: "Ask before Record over and Insert", text: "On, they ask before they start. Off, they start right after the countdown. The Don't ask again box in the question does the same."),
             .init(name: "Undo steps", text: "How many changes you can take back in each take. They're kept after you quit."),
-            .init(name: "Restart now", text: "Shows up when a newer OpenCam is ready on your Mac. Click it to switch. Or just quit, and you have it next time."),
+            .init(name: "Update ready, restart", text: "Shows up at the top of the window, and in the menu bar, when a newer OpenCam is ready on your Mac. Click it: OpenCam closes and opens again as the new version. Or just quit, and you have it next time. It stays away while you record, export or something else is still running."),
             .init(name: "Scripts", text: "The folder new scripts go in, and whether recording pauses while you edit one."),
             .init(name: "Menu bar and the screen recording keys", text: "In General. Show OpenCam in the menu bar keeps it there for quick screen recordings, also when its window is closed. Turned off, closing the window quits OpenCam. The other switch is for the keys that record your screen from any app. At first they are Control Option R, and Control Option P to pause. To use others, click them and press the keys you want. Both switches are on at first.", go: "OpenCam in the menu bar"),
         ]),

@@ -230,7 +230,7 @@ scripts/bundle.sh
 open ~/Applications/"OpenCam.app"
 ```
 
-macOS may ask for the camera and mic again after you rebuild.
+macOS may ask for the camera and mic again after you rebuild. If OpenCam is open while you build, it stays open and shows Update ready, restart when the new version is there.
 
 ### Get Footage and the AI tools
 
