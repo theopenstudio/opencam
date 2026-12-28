@@ -321,6 +321,13 @@ export interface MicSource {
   label?: string;
 }
 
+export interface Place {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** What OpenCam tells the host page, with `window.opencam.receive(message)`. */
 export type FromApp =
   | { type: 'connect'; url: string; token: string; camera: CameraSource; mic: MicSource | null; fit?: Fit; name?: string }
@@ -335,6 +342,8 @@ export type FromApp =
   /** Turns the mic off for one guest, or for everyone when null. */
   | { type: 'hush'; guest: string | null }
   | { type: 'fit'; fit: Fit }
+  /** Where to draw each guest, as fractions of the page from its top left, and in circles or not. Whoever has no place is not drawn and is heard all the same. null: all of them in a grid. */
+  | { type: 'places'; places: Record<string, Place> | null; round: boolean }
   /** What the host shares now, sent to the guests as a picture of its own. null: nothing. */
   | { type: 'screen'; screen: ScreenSource | null }
   /** There is a new picture of it. OpenCam says so, as a covered page's own timers are slowed down. */

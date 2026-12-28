@@ -182,7 +182,7 @@ final class StreamTests: XCTestCase {
         let n = try await scene.addMonitor { $0.onChange?(self.two.frame.size, nil) }
         scene.use(SceneLayout().arranged(.round, has: [.me, .screen(n)], main: .screen(n), .native))
         XCTAssertEqual(scene.scene.mainScreen, .screen(n))
-        scene.linkedChanged("guest-a")
+        scene.linkedChanged(["guest-a"])
         XCTAssertTrue(scene.scene.shows(.guest("guest-a")))
         XCTAssertTrue(scene.scene.shows(.screen(n)))
         XCTAssertFalse(scene.scene.shows(.screen(0)))
@@ -225,6 +225,26 @@ final class StreamTests: XCTestCase {
         try FileManager.default.createDirectory(at: own.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data([2]).write(to: own)
         XCTAssertEqual(model.call.findTake("REC_20261228_120000")?.standardizedFileURL, own.standardizedFileURL)
+    }
+
+    /// Present in a room of the Studio is for the people who are there: no other room is opened, and nothing refuses.
+    func testPresentingFromAStudioRoomKeepsThatRoomAndItsPeople() async throws {
+        model.go(.podcast)
+        let id = try rooms.create("Show")
+        model.enterRoom(id)
+        model.call.admit("guest-a")
+        page.onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: "guest-a", name: "Ana")])))
+        XCTAssertNil(present.inTheWay, "In the Studio, during a call")
+        XCTAssertTrue(model.openStream())
+        XCTAssertEqual(rooms.here, id)
+        XCTAssertEqual(rooms.all.count, 1)
+        XCTAssertNil(rooms.now?.room.stream)
+        present.start(on: [one])
+        try await wait("presenting") { self.present.phase == .on }
+        XCTAssertEqual(rooms.here, id)
+        XCTAssertEqual(rooms.all.count, 1)
+        XCTAssertEqual(model.call.cards, ["guest-a"])
+        XCTAssertNil(model.problem)
     }
 
     func testARoomFromBeforeHasNoStream() throws {

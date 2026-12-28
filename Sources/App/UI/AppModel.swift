@@ -1533,7 +1533,7 @@ final class AppModel: ObservableObject {
         }
         call.onShow = { [weak self] in self?.show($0) }
         call.onShots = { [weak self] movie, id, name, shots in self?.addLinkGuest(movie, id, name, shots) ?? false }
-        call.onShown = { [weak self] in self?.scene.linkedChanged($0) }
+        call.onCards = { [weak self] in self?.scene.linkedChanged($0) }
         call.onLayout = { [weak self] in self?.preview.needsLayout = true }
     }
 

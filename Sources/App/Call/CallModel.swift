@@ -25,12 +25,16 @@ final class CallModel: ObservableObject {
     @Published private(set) var here: [String: Int] = [:]
     /// The pieces counted in `here`: one that is sent again counts once.
     private var counted: Set<String> = []
-    /// The guest whose card shows the call: the first one who came.
+    /// The first guest with a card in the picture.
     @Published private(set) var shown: String?
     /// The guests with a card in the picture, in the order they came. People can come at any time, also in the middle of a take.
     @Published private(set) var cards: [String] = []
     /// The most that fit in the picture. Everybody else is seen by nobody but you, and is heard and recorded all the same.
     static let mostCards = 4
+    /// Everybody who was in the call, in the order they came.
+    private var came: [String] = []
+    /// What the page was told last about where to draw them. Told again when it loads again.
+    private var placed: (places: [String: CGRect]?, round: Bool) = (nil, false)
     private(set) var page: CallPage?
     private(set) var room: String?
     /// Each guest's picture, as their recorder said.
@@ -158,8 +162,8 @@ final class CallModel: ObservableObject {
     var onShots: (URL, String, String, [Timeline.Picture]) -> Bool = { _, _, _, _ in false }
     /// A call was opened. A take that is already recording joins it.
     var onStarted: () -> Void = {}
-    /// The card that shows the call came or went.
-    var onShown: (String?) -> Void = { _ in }
+    /// Who has a card in the picture changed.
+    var onCards: ([String]) -> Void = { _ in }
     /// The picture has to be laid out again.
     var onLayout: () -> Void = {}
 
@@ -180,7 +184,7 @@ final class CallModel: ObservableObject {
 
     /// The guest's card size in the picture. nil: it isn't there.
     func size(of guest: String) -> CGSize? {
-        guard page != nil, guest == shown else { return nil }
+        guard page != nil, cards.contains(guest) else { return nil }
         return sizes[guest] ?? CGSize(width: 16, height: 9)
     }
 
@@ -193,7 +197,25 @@ final class CallModel: ObservableObject {
     }
 
     /// Where the page draws each guest in its view, as fractions from the top left. nil: in a grid. `round`: in circles.
-    func place(_ places: [String: CGRect]?, round: Bool = false) {}
+    func place(_ places: [String: CGRect]?, round: Bool = false) {
+        let new = places?.isEmpty == false ? places : nil, round = new != nil && round
+        guard new != placed.places || round != placed.round else { return }
+        placed = (new, round)
+        page?.send(.places(new, round: round))
+    }
+
+    /// Places go by who came first. Somebody who dropped out keeps theirs, unless somebody who is here has none.
+    private func seat() {
+        let here = guests.map(\.id)
+        came += here.filter { !came.contains($0) }
+        let may = came.filter { !removed.contains($0) }
+        let seated = Set((may.filter(here.contains) + may.filter { !here.contains($0) }).prefix(Self.mostCards))
+        let new = may.filter(seated.contains)
+        guard new != cards else { return }
+        cards = new
+        shown = new.first
+        onCards(new)
+    }
 
     // MARK: Starting and ending
 
@@ -235,6 +257,7 @@ final class CallModel: ObservableObject {
         (expected, present, drawn) = ([:], [:], [])
         joined = false
         chat.clear()
+        (came, placed) = ([], (nil, false))
         (meters, volumes) = ([:], [:])
         chat.send = { [weak self] in self?.page?.send($0) }
         phase = .on
@@ -482,11 +505,9 @@ final class CallModel: ObservableObject {
         removedAt[guest] = ProcessInfo.processInfo.systemUptime
         // The server does it, so it holds whatever their page does.
         quiet(guest)
-        if shown == guest {
-            shown = guests.first?.id
-            onShown(shown)
-            onLayout()
-        }
+        let had = cards
+        seat()
+        if cards != had { onLayout() }
         dropSoon(guest)
     }
 
@@ -619,8 +640,9 @@ final class CallModel: ObservableObject {
         measuring?.cancel()
         measuring = nil
         pageOffset = nil
-        shown = nil
-        onShown(nil)
+        (came, placed) = ([], (nil, false))
+        (cards, shown) = ([], nil)
+        onCards([])
         onLayout()
         let all = Array(takes.keys)
         later { [weak self] in
@@ -755,10 +777,7 @@ final class CallModel: ObservableObject {
             let new = atTheDoor(all)
             state = new
             for g in new.guests where !g.name.isEmpty { known[g.id] = g.name }
-            if shown == nil, let first = guests.first {
-                shown = first.id
-                onShown(first.id)
-            }
+            seat()
             left = left.filter { $0.value > 0 }
             if let room { onState(room, new) }
             if phase == .on { onKnock(new.waiting) }
@@ -814,6 +833,7 @@ final class CallModel: ObservableObject {
         page.send(.letIn(letIn))
         page.send(.connect(server: place.server, token: token, camera: d.camera, mic: d.mic, fit: .cover, name: d.name))
         if let shared { page.send(.screen(shared)) }
+        if let places = placed.places { page.send(.places(places, round: placed.round)) }
         for guest in removed { page.send(.remove(guest: guest)) }
         if phase == .ending { page.send(.end(open: staysOpen)) }
         measureClock()

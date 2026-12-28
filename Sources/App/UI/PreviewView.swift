@@ -243,36 +243,54 @@ final class PreviewNSView: NSView {
         return behind?.image
     }
 
-    /// The call's page, in its guest's card: a view of its own over the picture, with the cards in front of it cut out of it, so
+    /// The call's page, in its guests' cards: a view of its own over the picture, with the cards in front of it cut out of it, so
     /// they show. It goes beside this view, not in it: this one holds its own layers, which can't hold views. With no card it
     /// waits under the picture, where it can't be seen and the call isn't slowed down.
     private func placeCall(_ places: [SceneLayout.Place]) {
         // While presenting it is in a small window of Present's. The first layout after that takes it back.
         guard !model.present.holdsCall, let view = model.call.page?.view, let holder = superview else { return }
-        let i = model.call.shown.flatMap { id in places.firstIndex { $0.source == .guest(id) } }
+        let call = model.call
+        let guests = places.indices.filter { if case let .guest(id) = places[$0].source { call.cards.contains(id) } else { false } }
         let over = (holder.subviews.firstIndex(of: view) ?? -1) > (holder.subviews.firstIndex(of: self) ?? -1)
-        if view.superview !== holder || over != (i != nil) { holder.addSubview(view, positioned: i != nil ? .above : .below, relativeTo: self) }
+        if view.superview !== holder || over == guests.isEmpty { holder.addSubview(view, positioned: guests.isEmpty ? .below : .above, relativeTo: self) }
         // Views count from the bottom left, the cards from the top left.
         func inHolder(_ r: CGRect) -> CGRect { holder.convert(CGRect(x: r.minX, y: bounds.height - r.maxY, width: r.width, height: r.height), from: self) }
-        guard let i else {
+        guard let first = guests.first else {
+            call.place(nil)
             view.frame = inHolder(shown.width >= 2 && shown.height >= 2 ? shown : CGRect(x: 0, y: 0, width: 320, height: 180))
             view.layer?.cornerRadius = 0
             view.layer?.mask = nil
             return
         }
-        let box = places[i].box.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown)
+        func tileOf(_ i: Int) -> CGRect { places[i].box.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown) }
+        // The page covers the box around all of them, and draws each in its own place in it. One alone in the call is all of it.
+        let box = guests.map(tileOf).reduce(tileOf(first)) { $0.union($1) }
+        let own = guests.count > 1 || call.guests.count > 1
         view.frame = inHolder(box)
-        view.layer?.cornerRadius = places[i].radius
-        let front = places[(i + 1)...].map { $0.box.offsetBy(dx: shown.minX, dy: shown.minY) }.filter { $0.intersects(box) }
-        guard !front.isEmpty else { view.layer?.mask = nil; return }
-        let path = CGMutablePath()
-        path.addRect(CGRect(origin: .zero, size: box.size))
+        call.place(!own || box.isEmpty ? nil : Dictionary(uniqueKeysWithValues: guests.compactMap { i in
+            guard case let .guest(id) = places[i].source else { return nil }
+            let r = tileOf(i)
+            return (id, CGRect(x: (r.minX - box.minX) / box.width, y: (r.minY - box.minY) / box.height, width: r.width / box.width, height: r.height / box.height))
+        }))
         // In the page's own layer, from its bottom left.
-        for r in front { path.addRect(CGRect(x: r.minX - box.minX, y: box.maxY - r.maxY, width: r.width, height: r.height)) }
+        func inPage(_ r: CGRect) -> CGRect { CGRect(x: r.minX - box.minX, y: box.maxY - r.maxY, width: r.width, height: r.height) }
+        func front(_ i: Int) -> [CGRect] {
+            places[(i + 1)...].filter { if case .guest = $0.source { false } else { true } }
+                .map { $0.box.offsetBy(dx: shown.minX, dy: shown.minY) }.filter { $0.intersects(tileOf(i)) }
+        }
+        view.layer?.cornerRadius = guests.count == 1 ? places[first].radius : 0
+        if guests.count == 1, front(first).isEmpty { view.layer?.mask = nil; return }
+        // Only the guests' tiles show, without the cards in front of each.
+        var path = CGMutablePath() as CGPath
+        for i in guests {
+            let tile = inPage(tileOf(i)), radius = guests.count == 1 ? 0 : min(places[i].radius, tile.width / 2, tile.height / 2)
+            var one = CGPath(roundedRect: tile, cornerWidth: radius, cornerHeight: radius, transform: nil)
+            for r in front(i) { one = one.subtracting(CGPath(rect: inPage(r), transform: nil)) }
+            path = path.union(one)
+        }
         let mask = CAShapeLayer()
         mask.frame = CGRect(origin: .zero, size: box.size)
         mask.path = path
-        mask.fillRule = .evenOdd
         view.layer?.mask = mask
     }
 
@@ -441,7 +459,7 @@ final class PreviewNSView: NSView {
         if case .guest = card, model.call.isOn {
             let call = model.call
             add("Copy Link", enabled: model.rooms.here != nil) { [model] in if let id = model.rooms.here { model.copyLink(id) } }
-            if case .guest = card, let id = call.shown { add("Remove \(call.name(of: id))...") { [model] in model.removeGuest(id) } }
+            if case let .guest(id) = card { add("Remove \(call.name(of: id))...") { [model] in model.removeGuest(id) } }
             add("Leave Room", enabled: call.phase == .on && model.leaving == nil) { [model] in model.leaveRoom() }
             menu.addItem(.separator())
         }

@@ -15,6 +15,8 @@ package enum FromApp: Equatable {
     /// How loud guests play, 0 to 1.
     case volume(Double)
     case fit(Fit)
+    /// Where the page draws each guest, as fractions of its view from the top left, and in circles or not. nil: in a grid.
+    case places([String: CGRect]?, round: Bool)
     /// What is shared now goes to the guests as a picture of its own. nil: nothing is.
     case screen(Screen?)
     /// There is a new picture of it.
@@ -91,6 +93,9 @@ package enum FromApp: Equatable {
             let value: Double = v.isFinite ? min(max(v, 0), 1) : 1
             return ["type": "volume", "value": value]
         case let .fit(fit): return ["type": "fit", "fit": fit.rawValue]
+        case let .places(places, round):
+            let rects = places?.mapValues { ["x": Double($0.minX), "y": Double($0.minY), "width": Double($0.width), "height": Double($0.height)] }
+            return ["type": "places", "places": rects.map { $0 as Any } ?? NSNull(), "round": round]
         case let .screen(s): return ["type": "screen", "screen": s.map { ["url": $0.url, "width": $0.width, "height": $0.height, "fps": $0.fps] as [String: Any] } ?? NSNull()]
         case .picture: return ["type": "picture"]
         case let .chat(to, but, name, text):
