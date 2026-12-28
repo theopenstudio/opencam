@@ -20,3 +20,23 @@ package enum FaceShape: String, Codable, CaseIterable, Identifiable {
     /// Its corners, at this height.
     package func radius(_ height: CGFloat) -> CGFloat { height * (self == .circle ? 0.5 : 0.16) }
 }
+
+extension SceneLayout {
+    /// Faces float over a screen here, so their shape shows.
+    package var floatsFaces: Bool { floats && shownCards.contains(where: \.isScreen) && shownCards.contains { !$0.isScreen } }
+
+    /// The same layout with the faces that float over a screen cut another way. One that was put by hand keeps its height and middle: only its width changes.
+    /// Where nobody floats, the boxes are tiles and stay.
+    package func shaped(_ new: FaceShape) -> SceneLayout {
+        let old = faces ?? .circle
+        var out = self
+        out.faces = new == .circle ? nil : new
+        guard floats, old.ratio != new.ratio, let all = cards else { return out }
+        out.cards = all.map { card in
+            var one = card
+            if !card.source.isScreen { one.box?.width *= Double(new.ratio / old.ratio) }
+            return one
+        }
+        return out
+    }
+}

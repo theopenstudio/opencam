@@ -213,6 +213,7 @@ extension SceneLayout {
         new.cards = nil
         new.screenSide = nil
         new.gaps = nil
+        new.faces = nil
         new.mode = mode
         new.box = Self.box(for: mode, shape)
         if mode != .camera, shape == .tall, stack == nil { new.stack = .init() }
@@ -488,13 +489,14 @@ extension SceneLayout {
         case .round:
             let people = there.filter { !$0.source.isScreen }
             guard let screen = there.first(where: \.source.isScreen), !people.isEmpty else { return row(!tall) }
-            let back = put(screen, whole, padded: false), n = CGFloat(people.count), edge = gap * 1.5
-            let d = min(least * (tall ? 0.4 : 0.3), (W - edge * (n + 1)) / n)
-            // In a vertical frame a whole screen is a band in the middle: the circle hangs on its corner, not far under it.
+            let back = put(screen, whole, padded: false), n = CGFloat(people.count), edge = gap * 1.5, shape = faces ?? .circle
+            // Every shape is as high as the circle. Wide ones that don't fit beside each other get smaller, all the same.
+            let d = min(least * (tall ? 0.4 : 0.3), (W - edge * (n + 1)) / n / shape.ratio), w = d * shape.ratio
+            // In a vertical frame a whole screen is a band in the middle: the face hangs on its corner, not far under it.
             let y = tall ? min(H - edge - d, back.box.maxY - d * 0.3) : H - edge - d
             return [back] + people.enumerated().map { i, card in
-                let from = edge + (d + edge) * CGFloat(i)
-                return put(card, CGRect(x: screenSide == .last ? from : W - from - d, y: y, width: d, height: d), radius: d / 2)
+                let from = edge + (w + edge) * CGFloat(i)
+                return put(card, CGRect(x: screenSide == .last ? from : W - from - w, y: y, width: w, height: d), radius: shape.radius(d))
             }
         case .monitors, .staggered:
             guard there.contains(where: \.source.isScreen) else { return row(!tall) }
