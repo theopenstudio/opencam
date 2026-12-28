@@ -213,6 +213,14 @@ With several monitors, each has its own capture and writer: `SceneModel` keeps o
 
 *Instead of:* a quick screen recording with the face on. That is another recorder and another kind of take, and it can't start in the middle of one.
 
+### 21. A stream is the Studio's call and the take's recording
+
+Stream is Present with people in it (see [Present](features/recording/present.md#stream)). There is one call system, the Studio's: a stream is a room that OpenCam makes and uses again (`StreamFlow`), so the door, the guests' own recordings and their transfer are the same code. There is one recording, the take's. Present only changes how it is shown.
+
+The call is a web page in WebKit, and WebKit slows pages it thinks nobody sees. Measured with a hidden app on 2026-12-28: a page in a hidden window runs its timers at half speed or less and draws nothing. In a panel with `canHide = false`, also a see-through one, it runs at full speed. So while you present, the call's page is always in a window that stays, moved there before OpenCam's window hides.
+
+*Instead of:* a call of its own inside Present, which would be a second door, a second recorder and a second set of files. Or inviting only from a room of the Studio, where one has to know beforehand that somebody comes.
+
 ### Shared camera preview
 
 `PreviewArea` uses `CameraSurface` on Home and Record. The native `PreviewNSView` and its capture session stay alive; only the active host attaches the view. `PreviewHost` takes it only when `AppModel.previewAtHome` says its screen is showing, and looks again on every change of the model, because SwiftUI updates the screen being left after the new one has the view. `CameraControls` and the draggable inline `CameraPanel` belong to the frame. Record metadata and script controls live in their respective components. CaptureEngine offers every connected, non-suspended camera the person has not hidden (`CameraFacts.pick` chooses), excluding the notebook camera when its lid is closed. In the idle visible preview AppModel retries a silent camera after allowing the engine its format fallback. PreviewCameraChoices offers the available cameras directly and reuses the existing second-camera capture. Full screen (`FullPicture`) is one more `StageLayout` state with that same view in it, so it never touches the session or a recording.

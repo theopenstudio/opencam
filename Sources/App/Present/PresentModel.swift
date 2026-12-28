@@ -104,7 +104,7 @@ final class PresentModel: ObservableObject {
     // MARK: A stream
 
     /// The Stream button was pressed: once the monitors are picked, people can join by a link.
-    @Published private(set) var streams = false
+    @Published var streams = false
     /// The monitor you are on, which is what guests see. nil: not presenting.
     var liveSource: CardSource? { isOn ? monitor.map(source) : nil }
     /// The call's page is in a small window of Present's, not in OpenCam's own.
