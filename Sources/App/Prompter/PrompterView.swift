@@ -5,6 +5,7 @@ import SwiftUI
 struct PrompterView: View {
     @ObservedObject var model: PrompterModel
     let overlay: Bool
+    var chat: ScriptChatModel = AppModel.shared.scriptChat
     @ObservedObject private var maker = AppModel.shared.scriptMaker
     @ObservedObject private var app = AppModel.shared
 
@@ -17,8 +18,10 @@ struct PrompterView: View {
             } else if let choices = maker.choices, model.draft == nil, app.state == .idle, !overlay {
                 // Held by the script maker, so it is still here after a take. Never shown during one.
                 PickOne(maker: maker, choices: choices)
-            } else {
+            } else if overlay {
                 content
+            } else {
+                ScriptWithChat(chat: chat, pause: { if app.state == .recording { app.togglePause() } }) { content }
             }
         }
         .background(overlay ? Color.clear : Color.black.opacity(0.28))

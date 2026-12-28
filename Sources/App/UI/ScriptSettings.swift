@@ -42,6 +42,8 @@ struct ScriptSettings: View {
                 Button("Generate Script") { AppModel.shared.openHowTo("Generate Script") }
                     .buttonStyle(.kitLink).help("Opens the How to card in the main window.")
             }
+            KitLine().padding(.vertical, 8)
+            ScriptChatReads(library: library).id(path)
         }
     }
 
@@ -51,5 +53,47 @@ struct ScriptSettings: View {
         panel.canChooseDirectories = true
         if !folder.isEmpty { panel.directoryURL = URL(fileURLWithPath: folder, isDirectory: true) }
         if panel.runModal() == .OK, let url = panel.url { folder = url.path }
+    }
+}
+
+/// What the chat about a script reads, and what it was told to read and didn't.
+private struct ScriptChatReads: View {
+    let library: ContentLibrary
+    /// nil: still looking.
+    @State private var reads: PartnerReads?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent("Script chat instructions") {
+                Text(reads == nil ? "" : reads?.instructions == nil ? "Built in" : PartnerReads.instructionsPath).lineLimit(1).truncationMode(.middle)
+            }
+            if let reads {
+                if reads.files.isEmpty, reads.left.isEmpty {
+                    Text(reads.instructions == nil ? "To tell the chat about your script how to behave, and what else to read, add the folder \(PartnerReads.folder) to your content library."
+                         : "It reads nothing else. To have it read more, list the files in \(PartnerReads.listPath).")
+                        .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                }
+                group("Read for every script", reads.files.filter { $0.when == .always }.map(\.path))
+                group("Read for scripts of 90 seconds or less", reads.files.filter { $0.when == .short }.map(\.path))
+                group("Read for longer scripts", reads.files.filter { $0.when == .long }.map(\.path))
+                group("Not read", reads.left.map { "\($0.path): \($0.why.label)" }, color: Kit.amber)
+            }
+            LabeledContent("How to") {
+                Button("What the script chat reads") { AppModel.shared.openHowTo("What the script chat reads") }
+                    .buttonStyle(.kitLink).help("Opens the How to card in the main window.")
+            }
+        }
+        // Read again each time the page opens, as the chat reads them each time.
+        .task { [library] in reads = await Task.detached { library.partnerOverview() }.value }
+    }
+
+    @ViewBuilder private func group(_ title: String, _ lines: [String], color: Color = Kit.quiet) -> some View {
+        if !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.callout.weight(.semibold))
+                ForEach(lines, id: \.self) { Text(verbatim: $0).font(.callout).foregroundStyle(color).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
+            }
+            .padding(.top, 2)
+        }
     }
 }

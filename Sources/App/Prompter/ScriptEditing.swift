@@ -146,10 +146,12 @@ struct PrompterHeader: View {
     let model: AppModel
     @ObservedObject var prompter: PrompterModel
     @ObservedObject var voice: VoiceFollower
+    @ObservedObject var chat: ScriptChatModel
     @State private var title: String?
 
-    init(model: AppModel) {
+    init(model: AppModel, chat: ScriptChatModel? = nil) {
         self.model = model
+        self.chat = chat ?? model.scriptChat
         prompter = model.prompter
         voice = model.voice
     }
@@ -186,6 +188,10 @@ struct PrompterHeader: View {
         if prompter.script != nil {
             Button { model.editScript() } label: { Image(systemName: "pencil") }.focusable(false).howTo("Edit Script")
         }
+        Button("Chat") { model.toggleScriptChat() }
+            .buttonStyle(.pill(on: chat.isOpen && prompter.layout == .side)).fixedSize().focusable(false)
+            .howTo(ScriptChatView.help, "Ask an AI about this script, or for a better line.")
+            .accessibilityAddTraits(chat.isOpen && prompter.layout == .side ? .isSelected : [])
     }
 
     /// Every script action belongs to the script's own header, whether beside or over the picture.

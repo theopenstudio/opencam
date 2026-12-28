@@ -90,7 +90,7 @@ package struct ContentLibrary: Sendable {
     }
 
     /// UTF-8 text, not empty, not over `largest`, with any front matter taken off.
-    private static func read(_ file: URL) -> String? {
+    static func read(_ file: URL) -> String? {
         guard let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size > 0, size <= largest,
               let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
         let clean = withoutFrontMatter(text).trimmingCharacters(in: .whitespacesAndNewlines)

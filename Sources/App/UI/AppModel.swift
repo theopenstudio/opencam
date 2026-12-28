@@ -1,6 +1,7 @@
 import AVFoundation
 import Agents
 import AppKit
+import Assist
 import Call
 import Capture
 import Combine
@@ -107,6 +108,7 @@ final class AppModel: ObservableObject {
     let scripts = ScriptLibrary()
     /// Writes scripts for the Generate Script sheet.
     let scriptMaker: ScriptMaker
+    let scriptChat = ScriptChatModel(source: .live())
     @Published var showGenerate = false
     /// Where should your studio live?
     @Published var showStudio = false
@@ -150,6 +152,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var state: EngineState = .idle {
         didSet {
             jobs.recording(state != .idle)
+            scriptChat.engine(state)
             if state != .idle {
                 tour.cancel()
                 // No script is written during a take. A cancelled one makes no file.
@@ -507,6 +510,8 @@ final class AppModel: ObservableObject {
         voice = VoiceFollower(prompter: prompter)
         live = LiveWords { [engine = engine] in engine.fileTime?.seconds }
         scriptMaker = ScriptMaker(source: .live(folder: { [scripts] in scripts.folder }))
+        scriptChat.watch(prompter)
+        scriptChat.change = { [weak self] in try self?.changeScript($0) }
         // Starts the first check of what AI is connected, so the first run after launch knows.
         _ = AIConnections.shared
         engine.delegate = self
@@ -2866,7 +2871,19 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Changes the open script the way a line edit does: the same save, and the reader's place is kept. `make` gets the script as it is now.
+    /// When it throws, nothing was changed.
+    func changeScript(_ make: (String) throws -> String) throws {
+        guard endScriptEdit(keep: true) else { throw Trouble("The line you are editing could not be saved, so nothing was changed.") }
+        guard let script = prompter.script else { throw Trouble("There is no script open.") }
+        let draft = ScriptDraft(file: try script.url.map(ScriptFile.init), text: script.text)
+        draft.text = try make(draft.text)
+        guard !PrompterScript(text: draft.text, title: "", url: nil).lines.isEmpty else { throw Trouble("That would leave nothing to read, so nothing was changed.") }
+        guard save(draft) else { throw Trouble("The script could not be saved, so nothing was changed.") }
+    }
+
     private func use(_ script: PrompterScript, line: Int) {
+        scriptChat.follow(script)
         prompter.load(script, line: line)
         active?.session.edited(.init(path: script.url?.path, title: script.title, lines: script.lines), line: prompter.currentLine, at: engine.currentTime)
     }
@@ -2924,6 +2941,14 @@ final class AppModel: ObservableObject {
     func closeScript() {
         guard canSwitch, endScriptEdit(keep: true) else { return }
         prompter.clear()
+    }
+
+    /// The chat is in the script's own panel, so with the script over the picture it moves to the side.
+    func toggleScriptChat() {
+        let shown = scriptChat.isOpen && prompter.layout == .side
+        if !shown, prompter.layout != .side { setScriptLayout(.side) }
+        scriptChat.wantsTyping = !shown
+        scriptChat.isOpen = !shown
     }
 
     func setScriptLayout(_ layout: PrompterLayout) { guard endScriptEdit(keep: true) else { return }; prompter.layout = layout }
