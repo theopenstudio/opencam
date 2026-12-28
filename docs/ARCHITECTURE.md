@@ -8,7 +8,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 
 | Part | Job | Uses |
 |---|---|---|
-| `Document` | What is saved: projects, takes, the edit and its undo history, and the Training folder: the one home of what the AI features learn from the person (where it is, its README, moving the old places in, export and clear). Also the list of add-ons, and adding and removing them | Nothing |
+| `Document` | What is saved: projects, takes, the edit and its undo history, and the Training folder: the one home of what the AI features learn from the person (where it is, its README, moving the old places in, export and clear). Also the list of add-ons, and adding and removing them. And `BlockingRead`: a Swift task never reads samples with `AVAssetReader` itself, it goes through this, on a thread of its own, or the app can stop for good on a Mac with few cores | Nothing |
 | `Editing` | Every way to change an edit: cuts, words, blurs | `Document` |
 | `Capture` | Camera, mic and screen, written as files on one timeline, and the marks made meanwhile | `Document` |
 | `Call` | A call with guests who join from a link: the short links and the call's passes, what the call page and OpenCam tell each other (checked here, since guests' names become folders), each guest's own recording kept piece by piece as it arrives and joined when whole, and lining it up with the take by the Mac's clock | `Document` |

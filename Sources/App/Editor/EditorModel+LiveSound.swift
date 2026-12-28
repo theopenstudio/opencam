@@ -100,7 +100,7 @@ extension EditorModel {
                     guard wavs.indices.contains(p.wav), let source = from(wavs[p.wav]), let take = try? takes.take(source, stop: stop), take.rate == LiveVoice.rate else { continue }
                     let r = max(0, p.range.lowerBound)..<min(take.count, p.range.upperBound)
                     guard !r.isEmpty else { continue }
-                    let tone = Self.soundTone(for: source, main: main.flatMap(from))
+                    let tone = await Self.soundTone(for: source, main: main.flatMap(from))
                     guard let samples = try? take.stretch(r, sound: sound, tone: tone, stop: stop) else { return nil }
                     out.append(.init(wav: p.wav, start: r.lowerBound, samples: samples))
                 }
@@ -170,7 +170,7 @@ extension EditorModel {
         soundWarm = Task.detached(priority: .utility) {
             await before?.value
             guard let source = try? Self.source(for: wav, clear: clear, stop: stop, clearing: clearing), let take = try? takes.take(source, stop: stop), take.rate == LiveVoice.rate else { return }
-            let tone = Self.soundTone(for: source, main: source)
+            let tone = await Self.soundTone(for: source, main: source)
             for sound in sounds {
                 guard !stop.isStopped else { return }
                 try? take.prepare(sound, tone: tone, stop: stop)

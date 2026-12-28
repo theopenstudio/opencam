@@ -185,7 +185,7 @@ final class ClearVoiceTests: XCTestCase {
 
     /// Silent, on a copy of a real take named by CLEAR_TAKE: what each choice does to it, with a sound made from the recordings in
     /// CLEAR_LIKE (paths with ":" between them, newest first), and how a take made in pieces compares with one made whole.
-    func testARealTake() throws {
+    func testARealTake() async throws {
         VoiceClear.programForTests = nil
         let env = ProcessInfo.processInfo.environment
         guard let path = env["CLEAR_TAKE"], VoiceClear.isHere else { throw XCTSkip("set CLEAR_TAKE to a copy of a recording's WAV") }
@@ -225,7 +225,10 @@ final class ClearVoiceTests: XCTestCase {
         report("recording", raw)
         var choices: [(String, VoiceChoice)] = [("Remove noise", .init(clean: true, sound: nil)), ("Clear voice", .init(clean: true, sound: nil, clear: true))]
         if let sound = TakeSound.average(Array(liked)) { choices.append(("Clear voice and the sound", .init(clean: true, sound: sound, clear: true))) }
-        for (name, choice) in choices { report(name, try VoiceClear.mono(XCTUnwrap(EditorModel.cleaned(wav, voice: choice, main: wav))).samples) }
+        for (name, choice) in choices {
+            let made = try await EditorModel.cleaned(wav, voice: choice, main: wav)
+            report(name, try VoiceClear.mono(XCTUnwrap(made)).samples)
+        }
     }
 
     // MARK: Names, saving, settings

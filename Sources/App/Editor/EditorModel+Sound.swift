@@ -194,12 +194,12 @@ extension EditorModel {
     private struct Measured: Codable { var tone: [Double]? }
 
     /// The tone of the voice in `wav`, measured over its speech once and kept beside its made voices. nil: too little speech to tell.
-    nonisolated static func tone(of wav: URL, bytes: Int64) -> [Double]? {
+    nonisolated static func tone(of wav: URL, bytes: Int64) async -> [Double]? {
         let kept = caches.appendingPathComponent("\(wav.deletingPathExtension().lastPathComponent)-\(bytes)-tone1.json")
         if let data = try? Data(contentsOf: kept), let saved = try? JSONDecoder().decode(Measured.self, from: data) {
             return saved.tone.flatMap { $0.count == Sound.bands.count && $0.allSatisfy(\.isFinite) ? $0 : nil }
         }
-        guard let samples = try? VoiceTone.read(wav) else { return nil }  // not kept: it may read next time
+        guard let samples = try? await BlockingRead.run({ _ in try VoiceTone.read(wav) }) else { return nil }  // not kept: it may read next time
         let tone = VoiceTone.tone(samples, rate: 48000)
         try? FileManager.default.createDirectory(at: caches, withIntermediateDirectories: true)
         try? JSONEncoder().encode(Measured(tone: tone)).write(to: kept, options: .atomic)
@@ -208,9 +208,9 @@ extension EditorModel {
 
     /// The tone a sound is fitted to for `wav`: the take's own recording's, so every part sounds like the take around it,
     /// or its own when the take has too little speech to tell. Each is what the voice is made from: see `source`.
-    nonisolated static func soundTone(for wav: URL, main: URL?) -> [Double]? {
-        let measured = main.flatMap { m in tone(of: m, bytes: size(of: m)) }
-        return measured ?? tone(of: wav, bytes: size(of: wav))
+    nonisolated static func soundTone(for wav: URL, main: URL?) async -> [Double]? {
+        if let main, let measured = await tone(of: main, bytes: size(of: main)) { return measured }
+        return await tone(of: wav, bytes: size(of: wav))
     }
 
     // MARK: Choosing a sound
@@ -347,7 +347,7 @@ extension EditorModel {
 
     /// Measures the voice in a recording the person likes, keeps it as a preset named after the file, and uses it.
     func addPreset(from url: URL) async throws {
-        let measured = try await Task.detached(priority: .userInitiated) { try Sounds.fromRecording(url) }.value
+        let measured = try await BlockingRead.run { _ in try Sounds.fromRecording(url) }
         var sound = measured
         sound.name = try Sounds.save(measured, named: measured.name ?? "Sound")
         refreshPresets()
@@ -424,7 +424,7 @@ extension EditorModel {
         toneClear = clear
         let tone = await Task.detached(priority: .utility) { () -> [Double]? in
             guard let from = try? Self.source(for: wav, clear: clear, clearing: clearing) else { return nil }
-            return Self.tone(of: from, bytes: Self.size(of: from))
+            return await Self.tone(of: from, bytes: Self.size(of: from))
         }.value
         guard clear == toneClear else { return }  // measured again since
         if tone == nil { toneMeasured = false }  // it may read next time
@@ -443,7 +443,7 @@ extension EditorModel {
         voicePrep = Task.detached(priority: .utility) {
             await before?.value
             _ = try? await making?.value
-            for wav in wavs where !Task.isCancelled { _ = try? Self.cleaned(wav, voice: .init(clean: true, sound: nil, clear: clear), main: nil, clearing: clearing) }
+            for wav in wavs where !Task.isCancelled { _ = try? await Self.cleaned(wav, voice: .init(clean: true, sound: nil, clear: clear), main: nil, clearing: clearing) }
         }
     }
 

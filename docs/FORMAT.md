@@ -17,6 +17,7 @@ Course.ftc/
     REC_20261206_171430.monitor2.2.screen.mov the second monitor at another size, later
     REC_20261206_171430.monitor3.screen.mov   a third monitor, and so on
     REC_20261206_171430.pointer.json where the pointer was and what was clicked, if a monitor was recorded
+    REC_20261206_171430.chat.json    what was written in the call's chat during the take, if anything was
   takes/
     REC_20261206_171430.json         the take's document
     REC_20261206_171430.progress.json  posting status, when set
@@ -58,7 +59,22 @@ Only what happened over a recorded monitor is there, so a drag that ends elsewhe
 
 While the take records, `<take>.pointer.log` gets the same things a line at a time, at least once a second: `s n from w h` (a monitor comes), `e n to` (it goes), `m t n x y`, and `c t kind n x y button count dx dy`. Stop makes the `.json` from it and removes it. A take that was cut short gets its `.json` at the next start, ending where the video ends. In a raw package both are in `Pointer/`.
 
-## project.json
+## The chat of a take
+
+`<take>.chat.json`, beside the movie, has what you and your guests wrote in the call's chat while the take ran. `schema` is `freethecam.chat/1`. A take where nothing was written has no such file. What is written outside a take is only in the room (`room.json`, which also still keeps all of it). A take in Record that becomes a stream in the middle has its chat from then on. Like the pointer file it is not in the take document's `media`.
+
+```json
+{
+  "schema": "freethecam.chat/1",
+  "lines": [
+    {"t": 12.4, "at": "2026-12-28T15:02:11Z", "from": "guest-4f2a", "name": "Sam", "text": "Can you hear the fan?", "only": false},
+    {"t": 15, "at": "2026-12-28T15:02:14Z", "to": "guest-4f2a", "name": "Ariel", "text": "A little", "only": true}
+  ]
+}
+```
+
+`t` is the take's time, as in the pointer file: seconds from the start, with pauses left out. A line written while the take was paused has the time it is paused at. `at` is the clock time. `from` is the guest who wrote it, missing when it was you. `only` is true for a private line, between you and one guest: the one in `to` when you wrote it, the one in `from` when they did. The words are as other people wrote them, only without control characters and at most 1000 characters. It has names and private messages in it, so look before you pass a take on. In a raw package it is in `Chat/`, without the private lines.
+
 
 `schema` is `freethecam.project/1`. Also `id`, `name` and `created_at`.
 

@@ -71,6 +71,10 @@ final class PresentModel: ObservableObject {
     private var notice: Door?
     private var noticeEnds: Task<Void, Never>?
     var noticeFor = 5.0
+    /// Hide Chat or Show Chat was picked, and in which stream. nil: it comes with the first message.
+    var chatPick: (stream: String, shown: Bool)?
+    /// Where the chat is, as fractions of the monitor, before it was ever moved.
+    var chatStart: [Double]?
     /// The app has no window on the screen, and must not quit because of that.
     private(set) var keepsOpen = false
 
@@ -110,6 +114,11 @@ final class PresentModel: ObservableObject {
     lazy var placePage: ([String: CGRect]?, Bool) -> Void = { [weak self] in self?.app.call.place($0, round: $1) }
     /// Who has a place in the picture.
     lazy var cards: () -> [String] = { [weak self] in self?.app.call.cards ?? [] }
+    /// There is a call, so there is a chat.
+    lazy var inStream: () -> Bool = { [weak self] in self?.app.call.isOn == true }
+    lazy var streamName: () -> String = { [weak self] in self?.app.call.room ?? "" }
+    /// To everyone. false: it could not be sent.
+    lazy var say: (String) -> Bool = { [weak self] in self?.app.call.say($0, to: nil) == true }
     var still: (Monitor) async -> CGImage? = { SnippetWindows.isOff ? nil : await ScreenCapture.still(of: $0.id, width: 440) }
 
     init(_ app: AppModel) {
@@ -390,6 +399,8 @@ final class PresentModel: ObservableObject {
         watch(app.call.$state) { $0.callChanged() }
         watch(app.call.$shown) { $0.callChanged() }
         watch(app.call.$cards) { $0.guestsChanged() }
+        watch(app.call.chat.$lines) { $0.chatChanged() }
+        watch(app.call.chat.$unread) { $0.chatChanged() }
         watch(app.rooms.$here) { if $0.app.rooms.here != nil { $0.linkCopied() } }
         app.rooms.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
             MainActor.assumeIsolated { if let self, self.isOn { self.windows.sync() } }
@@ -440,6 +451,7 @@ final class PresentModel: ObservableObject {
         numbers = [:]
         noticeEnds?.cancel()
         (notice, last, hid) = (nil, nil, false)
+        chatStart = nil
         watchMouse()
         app.scene.preferred = nil
         windows.sync()
@@ -672,6 +684,7 @@ final class PresentModel: ObservableObject {
         // The window is where it was dragged to already.
         if let other { turn(to: other, moving: false) } else { placeFace() }
         windows.syncGuest()
+        if other != nil { windows.syncChat() }
     }
 
     // MARK: Your guests' faces

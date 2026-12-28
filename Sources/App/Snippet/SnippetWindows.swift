@@ -251,6 +251,19 @@ final class SnippetFaceView: NSView {
     /// Comes up while the mouse is on it.
     var controls: NSView? { didSet { oldValue?.removeFromSuperview(); if let controls { controls.isHidden = true; addSubview(controls) } } }
 
+    /// A small number high on the circle, seen without the mouse there. 0: none.
+    var badge = 0 {
+        didSet {
+            guard badge != oldValue else { return }
+            number.stringValue = badge > 99 ? "99+" : "\(badge)"
+            plate.isHidden = badge == 0
+            setAccessibilityValue(badge == 0 ? "" : badge == 1 ? "1 new message" : "\(badge) new messages")
+            needsLayout = true
+        }
+    }
+    private let number = NSTextField(labelWithString: ""), plate = NSView()
+    var shownBadge: String? { plate.isHidden ? nil : number.stringValue }
+
     init(_ picture: AVSampleBufferDisplayLayer) {
         self.picture = picture
         super.init(frame: CGRect(x: 0, y: 0, width: 160, height: 160))
@@ -261,6 +274,18 @@ final class SnippetFaceView: NSView {
         layer?.borderWidth = 2
         layer?.addSublayer(picture)
         toolTip = "Drag your face to where you want it in the video."
+        number.font = .monospacedDigitSystemFont(ofSize: 12, weight: .bold)
+        number.textColor = .white
+        number.alignment = .center
+        plate.wantsLayer = true
+        plate.layer?.backgroundColor = NSColor(srgbRed: 0.91, green: 0.27, blue: 0.36, alpha: 1).cgColor
+        plate.layer?.cornerRadius = 11
+        plate.layer?.borderColor = NSColor.white.withAlphaComponent(0.85).cgColor
+        plate.layer?.borderWidth = 1.5
+        plate.layer?.zPosition = 10
+        plate.isHidden = true
+        plate.addSubview(number)
+        addSubview(plate)
         setAccessibilityElement(true)
         setAccessibilityLabel("Your camera. Drag it to where you want it in the video.")
     }
@@ -282,8 +307,16 @@ final class SnippetFaceView: NSView {
         super.layout()
         if let controls {
             let size = controls.fittingSize
-            controls.frame = CGRect(x: (bounds.width - size.width) / 2, y: bounds.height * 0.1, width: size.width, height: size.height)
+            // High enough that the round ends stay inside the circle, also with four on a small face.
+            let r = bounds.width / 2, out = max(0, (size.width - size.height) / 2), room = max(0, r - size.height / 2 - 3)
+            let fits = r - (max(0, room * room - out * out)).squareRoot() - size.height / 2
+            controls.frame = CGRect(x: (bounds.width - size.width) / 2, y: max(bounds.height * 0.1, min(fits, r - size.height / 2)), width: size.width, height: size.height)
         }
+        // On the circle's edge at the top right, just inside it.
+        let width = max(22, number.intrinsicContentSize.width + 12), out = (bounds.width / 2 - 17) * 0.707
+        plate.frame = CGRect(x: bounds.midX + out - width / 2, y: bounds.midY + out - 11, width: width, height: 22)
+        let text = number.intrinsicContentSize.height
+        number.frame = CGRect(x: 0, y: (22 - text) / 2, width: width, height: text)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer?.cornerRadius = bounds.width / 2

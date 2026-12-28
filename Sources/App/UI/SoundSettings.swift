@@ -111,7 +111,7 @@ enum TakeSound {
     static func make(mic: String?, in root: URL) async throws -> String {
         guard let mic else { throw RecorderError("Choose a mic in Record first.") }
         let takes = await TakeLibrary.scan(root).0
-        return try await Task.detached(priority: .userInitiated) {
+        return try await BlockingRead.run { _ in
             var found: [Sound] = []
             for take in takes where found.count < most {
                 guard let wav = take.wav, Take.load(for: take.movie)?.audio.device == mic, let sound = try? Sounds.fromRecording(wav) else { continue }
@@ -119,7 +119,7 @@ enum TakeSound {
             }
             guard let sound = average(found) else { throw RecorderError("No take recorded with \(mic) has 30 seconds of clear talking yet.") }
             return try Sounds.save(sound, named: mic)
-        }.value
+        }
     }
 
     static func average(_ sounds: [Sound]) -> Sound? {

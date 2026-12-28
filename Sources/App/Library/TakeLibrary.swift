@@ -204,7 +204,7 @@ final class TakeLibrary: ObservableObject {
         let wav = files.first { $0.lastPathComponent == name + ".WAV" }
         let take = Take.load(for: movie)
         let edit = try? Edit.load(for: movie), versions = try? FilmVersions.load(for: movie)
-        let bytes = ([movie, wav].compactMap { $0 } + SceneFile.allScreenURLs(for: movie) + Guest.voiceURLs(for: movie) + PointerTrack.files(for: movie)).reduce(Int64(0)) {
+        let bytes = ([movie, wav].compactMap { $0 } + SceneFile.allScreenURLs(for: movie) + Guest.voiceURLs(for: movie) + PointerTrack.files(for: movie) + ChatTrack.files(for: movie)).reduce(Int64(0)) {
             $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
         var length = take?.duration ?? 0
