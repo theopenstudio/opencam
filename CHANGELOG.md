@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.119.1 (2026-12-28)
+
+- On a Mac with few cores, reading several sounds at once could stop for good: a take that never finished opening, or a timeline with no waveform, until OpenCam was quit. Sound is now read on threads of its own, four at a time (ARI-1277).
+
 ## 1.119 (2026-12-28)
 
 - For people working on OpenCam: GitHub now runs the tests on every pull request (ARI-1273). Nothing in the app changes.

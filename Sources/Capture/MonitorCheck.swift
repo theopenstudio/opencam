@@ -74,12 +74,14 @@ enum MonitorCheck {
     private static func times(_ url: URL) async throws -> [Double] {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { return [] }
-        let reader = try AVAssetReader(asset: asset), out = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
-        reader.add(out)
-        reader.startReading()
-        var all: [Double] = []
-        while let sb = out.copyNextSampleBuffer() { if CMSampleBufferGetNumSamples(sb) > 0 { all.append(CMSampleBufferGetPresentationTimeStamp(sb).seconds) } }
-        return all.sorted()
+        return try await BlockingRead.run { _ in
+            let reader = try AVAssetReader(asset: asset), out = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+            reader.add(out)
+            reader.startReading()
+            var all: [Double] = []
+            while let sb = out.copyNextSampleBuffer() { if CMSampleBufferGetNumSamples(sb) > 0 { all.append(CMSampleBufferGetPresentationTimeStamp(sb).seconds) } }
+            return all.sorted()
+        }
     }
 
     /// Eight different noisy pictures.

@@ -411,33 +411,39 @@ extension SoundTests {
         XCTAssertEqual(EditorModel.voiceURL(for: wav, bytes: 10, .init(clean: false, sound: nil)), wav)
     }
 
-    func testAToneIsMeasuredOnceAndKept() throws {
+    func testAToneIsMeasuredOnceAndKept() async throws {
         let wav = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000 * 8)), in: dir, name: SoundFixture.stem(dir) + "_1.WAV")
         let bytes = Int64(try XCTUnwrap(wav.resourceValues(forKeys: [.fileSizeKey]).fileSize))
-        let tone = try XCTUnwrap(EditorModel.tone(of: wav, bytes: bytes))
+        let measured = await EditorModel.tone(of: wav, bytes: bytes)
+        let tone = try XCTUnwrap(measured)
         XCTAssertEqual(tone.count, Sound.bands.count)
         let kept = EditorModel.voiceURL(for: wav, bytes: bytes, .init(clean: true, sound: nil)).deletingLastPathComponent()
             .appendingPathComponent(SoundFixture.stem(dir) + "_1-\(bytes)-tone1.json")
         XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path))
         // Read back from the file, not measured again.
         try Data(#"{"tone":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26]}"#.utf8).write(to: kept)
-        XCTAssertEqual(EditorModel.tone(of: wav, bytes: bytes)?.first, 1)
+        let again = await EditorModel.tone(of: wav, bytes: bytes)
+        XCTAssertEqual(again?.first, 1)
         // Too little speech: nothing to measure, and that is kept too.
         let quiet = try SoundFixture.wav([Float](repeating: 0, count: 48000 * 2), in: dir, name: SoundFixture.stem(dir) + "_2.WAV")
-        XCTAssertNil(EditorModel.tone(of: quiet, bytes: 7))
+        let none = await EditorModel.tone(of: quiet, bytes: 7)
+        XCTAssertNil(none)
         XCTAssertTrue(FileManager.default.fileExists(atPath: kept.deletingLastPathComponent().appendingPathComponent(SoundFixture.stem(dir) + "_2-7-tone1.json").path))
     }
 
     /// One tone per take: a part of 2 s has too little speech for a tone of its own, so it gets the same EQ as the take around it.
-    func testAShortPartGetsTheTakesTone() throws {
+    func testAShortPartGetsTheTakesTone() async throws {
         let stem = SoundFixture.stem(dir)
         let main = try SoundFixture.wav(Array(SoundFixture.speechLike().prefix(48000 * 8)), in: dir, name: stem + "_1.WAV")
         let part = try SoundFixture.wav(Array(SoundFixture.speechLike().suffix(48000 * 2)), in: dir, name: stem + "_2.WAV")
         func bytes(_ url: URL) throws -> Int64 { Int64(try XCTUnwrap(url.resourceValues(forKeys: [.fileSizeKey]).fileSize)) }
-        XCTAssertNil(EditorModel.tone(of: part, bytes: try bytes(part)), "too little speech of its own")
-        let tone = try XCTUnwrap(EditorModel.tone(of: main, bytes: try bytes(main)))
+        let own = await EditorModel.tone(of: part, bytes: try bytes(part))
+        XCTAssertNil(own, "too little speech of its own")
+        let measured = await EditorModel.tone(of: main, bytes: try bytes(main))
+        let tone = try XCTUnwrap(measured)
         let sound = Sound.builtIn[2]
-        let made = try XCTUnwrap(EditorModel.cleaned(part, voice: .init(clean: true, sound: sound), main: main))
+        let cleaned = try await EditorModel.cleaned(part, voice: .init(clean: true, sound: sound), main: main)
+        let made = try XCTUnwrap(cleaned)
         XCTAssertTrue(made.lastPathComponent.hasSuffix("-sound1-\(sound.fingerprint)-on-\(stem)_1-\(try bytes(main)).wav"), made.lastPathComponent)
         var expected = try VoiceTone.read(part)
         VoiceSound.process(&expected, rate: 48000, sound: sound, tone: tone)
@@ -448,7 +454,8 @@ extension SoundTests {
         VoiceSound.process(&plain, rate: 48000, sound: sound, tone: nil)
         XCTAssertGreaterThan(zip(got, plain).map { abs($0 - $1) }.max() ?? 0, 0.01, "without the take's tone there would be no EQ")
         // The take's own recording is named as before, and a part with no main falls back to its own name and tone.
-        XCTAssertFalse(try XCTUnwrap(EditorModel.cleaned(main, voice: .init(clean: true, sound: sound), main: main)).lastPathComponent.contains("-on-"))
+        let ownMain = try await EditorModel.cleaned(main, voice: .init(clean: true, sound: sound), main: main)
+        XCTAssertFalse(try XCTUnwrap(ownMain).lastPathComponent.contains("-on-"))
         XCTAssertFalse(EditorModel.voiceURL(for: part, bytes: 1, .init(clean: true, sound: sound), main: nil).lastPathComponent.contains("-on-"))
     }
 

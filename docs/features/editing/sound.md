@@ -63,6 +63,7 @@ Settings: Sound, in Settings, is for new takes. Remove noise, beside the timelin
 | 2026-12-24 | A take recorded by the camera's own mic was muffled and hissy. Remove noise only turns the room down between words, so the noise under them stayed. Ariel, on a copy of it with the noise taken out first: "this is great! wht did you do differnetly!!! amazing", then "this needs to be added to the settings." | Clear voice, in the Sound tab and for new takes in a new Sound page in Settings. It runs before Remove noise and the sound. At most 24 dB is taken away. It is off until it is turned on, so no take changes by itself. |
 | 2026-12-24 | With Clear voice and a sound, a dull recording still came out less bright than the EQ alone would make it. | Kept as it is. "S" sounds stay held to their own level with Clear voice on, because letting them up is what made them harsh before. On one real take the hold took back about 4 dB between 5 and 10 kHz. |
 | 2026-12-24 | Clear voice came inside the app, for everyone, and a copy without it could only say so. | It is an [add-on](../add-ons.md), found as soon as it is added, also in an open take. |
+| 2026-12-28 | On a Mac with 3 cores, reading three sounds at once from Swift tasks never ended: the reader needs one of the tasks' threads to make the data, and they were all waiting inside reads. | Every `AVAssetReader` read that can run in a task goes through `BlockingRead` in `Document`, on a thread of its own, four at a time. A new one goes through it too. |
 
 ## Code
 

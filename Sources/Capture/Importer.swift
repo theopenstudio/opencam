@@ -118,33 +118,35 @@ package enum Importer {
         guard let track = try await asset.loadTracks(withMediaType: .audio).first,
               let basic = try await track.load(.formatDescriptions).first.flatMap({ CMAudioFormatDescriptionGetStreamBasicDescription($0)?.pointee }) else { return false }
         let channels = min(2, max(1, Int(basic.mChannelsPerFrame)))
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false,
-            AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: channels, AVSampleRateKey: 48000,
-        ])
-        output.alwaysCopiesSampleData = false
-        reader.add(output)
-        guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
-        let wav = try WavFile(url: url, channels: channels)
-        while let sample = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
-            guard let data = CMSampleBufferGetDataBuffer(sample) else { continue }
-            var values = [Float](repeating: 0, count: CMBlockBufferGetDataLength(data) / 4)
-            values.withUnsafeMutableBytes { _ = CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!) }
-            let at = Int((CMSampleBufferGetPresentationTimeStamp(sample).seconds * 48000).rounded())
-            if at > wav.frames + 480 {  // starts late, or has a hole
-                let gap = [Float](repeating: 0, count: 48000 * channels)
-                while at > wav.frames {
-                    let part = min(48000, at - wav.frames) * channels
-                    try gap.withUnsafeBufferPointer { try wav.append(.init(rebasing: $0[..<part])) }
+        return try await BlockingRead.run { check in
+            let reader = try AVAssetReader(asset: asset)
+            let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: channels, AVSampleRateKey: 48000,
+            ])
+            output.alwaysCopiesSampleData = false
+            reader.add(output)
+            guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
+            let wav = try WavFile(url: url, channels: channels)
+            while let sample = output.copyNextSampleBuffer() {
+                try check()
+                guard let data = CMSampleBufferGetDataBuffer(sample) else { continue }
+                var values = [Float](repeating: 0, count: CMBlockBufferGetDataLength(data) / 4)
+                values.withUnsafeMutableBytes { _ = CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!) }
+                let at = Int((CMSampleBufferGetPresentationTimeStamp(sample).seconds * 48000).rounded())
+                if at > wav.frames + 480 {  // starts late, or has a hole
+                    let gap = [Float](repeating: 0, count: 48000 * channels)
+                    while at > wav.frames {
+                        let part = min(48000, at - wav.frames) * channels
+                        try gap.withUnsafeBufferPointer { try wav.append(.init(rebasing: $0[..<part])) }
+                    }
                 }
+                try values.withUnsafeBufferPointer { try wav.append($0) }
             }
-            try values.withUnsafeBufferPointer { try wav.append($0) }
+            try wav.close()
+            if reader.status == .failed { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
+            return wav.frames > 0
         }
-        try wav.close()
-        if reader.status == .failed { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
-        return wav.frames > 0
     }
 
     private static func fourCC(_ c: FourCharCode) -> String {
