@@ -12,12 +12,18 @@ private struct FitKey: EnvironmentKey { static let defaultValue = 1.0 }
 private struct StubKey: EnvironmentKey { static let defaultValue: UserDefaults? = nil }
 private struct StackedKey: EnvironmentKey { static let defaultValue = false }
 private struct TallKey: EnvironmentKey { static let defaultValue = false }
+private struct IconsKey: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {
     /// Icon over name, the way every button in a `ButtonRow` looks.
     var stackedControls: Bool {
         get { self[StackedKey.self] }
         set { self[StackedKey.self] = newValue }
+    }
+    /// Only the icon: the name is its tooltip. For a row with little room.
+    var iconControls: Bool {
+        get { self[IconsKey.self] }
+        set { self[IconsKey.self] = newValue }
     }
     /// No button in this row has a key, so none keeps room for one.
     var keylessControls: Bool {
@@ -89,21 +95,23 @@ struct Flow: Layout {
 /// Buttons that are all the same size. Put a button in a `ButtonRow` and it gets an equal share: never give one its own width.
 struct ButtonRow<Content: View>: View {
     var spacing = 6.0
+    /// The narrowest a button gets before there is another line, and how many lines there can be.
+    var least = 60.0, most = 2
     @ViewBuilder let content: Content
 
     var body: some View {
-        EvenRow(spacing: spacing) { content }.environment(\.stackedControls, true)
+        EvenRow(spacing: spacing, least: least, most: most) { content }.environment(\.stackedControls, true)
     }
 }
 
 /// Every view gets the same width. Below `least` for each, they go onto a second line, still all the same width.
 struct EvenRow: Layout {
-    var spacing = 6.0, least = 60.0
+    var spacing = 6.0, least = 60.0, most = 2
 
     func grid(_ count: Int, _ width: Double) -> (columns: Int, rows: Int, cell: Double) {
         guard count > 0, width.isFinite else { return (max(1, count), 1, least) }
         let room = max(1, Int(min(Double(count), (width + spacing) / (least + spacing))))
-        let rows = min(2, (count + room - 1) / room), columns = (count + rows - 1) / rows
+        let rows = min(most, (count + room - 1) / room), columns = (count + rows - 1) / rows
         return (columns, rows, max(0, (width - spacing * Double(columns - 1)) / Double(columns)))
     }
 

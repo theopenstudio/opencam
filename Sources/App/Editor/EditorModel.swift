@@ -42,6 +42,8 @@ final class EditorModel: ObservableObject {
     let live = LiveBlur()
     let color = ColorState()
     let grip = EditTimeline.Grip()
+    /// A part of the editor being moved.
+    let tiling = TileDrag()
     /// Layers being opened, and the real files for the next export. See EditorModel+Layers.
     let laying = Laying()
     /// How far looking for the person's face is, to place captions by it. nil: not looking.

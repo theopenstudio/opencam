@@ -22,6 +22,8 @@ Hard rules: record at the camera's own size (set `activeFormat`, never a session
 
 Keep the window simple. Controls that act on a specific component belong inside its own frame or header: camera controls in the shared camera preview, script controls in the script component. Reuse the component across screens. A selection pill shows the chosen value; if nothing is selected, use the category name as the prompt (Project). The rooms are in the sidebar, and only rooms that work are listed, never "coming soon". Inside a room, no new top-level button unless it is essential: group related actions into menus, dropdowns and right-click menus. Show an option only when it matters (camera 2 only with two cameras). Every feature links to its settings and its how-to, and settings link back. Before a release, look at every changed screen for clutter.
 
+Every part of the editor is a tile and must work at full width, half, a third and small. A new part that doesn't isn't finished. The rules are in `docs/features/editing/layout.md`, and how to add one is in `docs/ARCHITECTURE.md`, decision 19.
+
 The look comes from one kit, `Sources/App/Look`: the wallpaper, `.glass()`, `.pill`, `RoomTitle`, `KitLabel`, `KitTabs`, `.kitField()`, `CornerPill`. No screen draws its own glass, and nothing is ever drawn over or behind the camera's picture that tints it.
 
 `docs/AI.md` lists every AI the app uses, and `scripts/setup-ai.sh` gets them. A new model, or a changed default, updates both in the same commit.

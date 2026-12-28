@@ -82,8 +82,11 @@ import XCTest
         try put("skills/cut/SKILL.md", "---\nname: cut\ndescription: Cuts.\n---\n")
         try put("styles/bold/STYLE.md", "# Bold\n\nBig words.\n")
         await c.read()
+        // Picking the folders starts a read too. When that one is the newest, this one leaves the result to it.
+        try await until("the skills and styles are there") { c.shows(.skills) && c.shows(.styles) }
         XCTAssertEqual(ContentRoom.allCases.filter(c.shows), [.ideas, .skills, .styles], "Nothing to show at Home yet")
         _ = await c.add(title: "Water")
+        try await until("the idea is there") { c.shows(.home) }
         XCTAssertEqual(ContentRoom.allCases.filter(c.shows), ContentRoom.allCases)
         c.keepHome()
         XCTAssertTrue(ContentModel(defaults: defaults).homeWasThere)

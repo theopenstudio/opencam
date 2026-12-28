@@ -16,6 +16,8 @@ struct FootagePanel: View {
     @State private var making: Bool
     @State private var tipping: Bool
 
+    @Environment(\.tile) private var tile
+
     enum Tab { case all, assets, mine }
 
     /// `tab`, `making` and `tipping`: for pictures of the panel.
@@ -33,7 +35,7 @@ struct FootagePanel: View {
         let used = edit.usedClips
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("Footage").font(.kit(.title)).howTo("Footage beside the editor")
+                if low { tabs(used.count) } else { Text("Footage").font(.kit(.title)).howTo("Footage beside the editor") }
                 // The help is out of the clips' way, and shows at once.
                 Button { model.explain("Footage beside the editor") } label: { Image(systemName: "questionmark") }.buttonStyle(.round(20)).focusable(false)
                     .onHover { tipping = $0 }.accessibilityLabel("How this works").accessibilityHint(tip)
@@ -50,7 +52,7 @@ struct FootagePanel: View {
                         .offset(y: 30).allowsHitTesting(false)
                 }
             }
-            KitTabs(tabs: [(.all, "All footage", "film.stack"), (.assets, "Assets \(edit.assets.count)", "photo.on.rectangle"), (.mine, "In this video \(used.count)", "play.rectangle")], picked: $tab)
+            if !low { tabs(used.count) }
             switch tab {
             case .all: all
             case .assets: assets
@@ -68,6 +70,13 @@ struct FootagePanel: View {
         }
         // What was just dropped shows.
         .onChange(of: edit.assets.count) { old, new in if new > old, edit.copying > 0 { tab = .assets } }
+    }
+
+    /// In a low panel the clips get the room: the tabs are in the first row, and the search scrolls with the clips.
+    private var low: Bool { tile.height < 260 }
+
+    private func tabs(_ used: Int) -> some View {
+        KitTabs(tabs: [(.all, "All footage", "film.stack"), (.assets, "Assets \(edit.assets.count)", "photo.on.rectangle"), (.mine, "In this video \(used)", "play.rectangle")], picked: $tab)
     }
 
     private var tip: String {
@@ -104,7 +113,7 @@ struct FootagePanel: View {
 
     // MARK: All footage
 
-    @ViewBuilder private var all: some View {
+    @ViewBuilder private var finders: some View {
         HStack(spacing: 6) {
             LibrarySearchField(library: library)
             Button { making.toggle() } label: { Image(systemName: "sparkles") }.buttonStyle(.round(28)).focusable(false)
@@ -114,13 +123,22 @@ struct FootagePanel: View {
         if making { MakeClip(model: model, edit: edit, jobs: jobs, open: $making) }
         ArchiveBar(library: library, small: true)
         SectionPills(library: library, place: .all, small: true).controlSize(.small)
+    }
+
+    @ViewBuilder private var all: some View {
+        if !low { finders }
         // Your own takes have no id without Footage, and this take can't cover itself.
         let rows = library.rows(.all, asSources: true).filter { $0.clip.cover() != nil && $0.clip.take != edit.take.name }
         if rows.isEmpty {
-            ApartDrives(library: library, place: .all, small: true)
-            empty
+            if low {
+                ScrollView { VStack(alignment: .leading, spacing: 8) { finders; ApartDrives(library: library, place: .all, small: true); empty } }.scrollIndicators(.never)
+            } else {
+                ApartDrives(library: library, place: .all, small: true)
+                empty
+            }
         } else {
             ScrollView {
+                if low { VStack(alignment: .leading, spacing: 8) { finders }.padding(.bottom, 6) }
                 ApartDrives(library: library, place: .all, small: true).padding(.bottom, 6)
                 LazyVGrid(columns: Self.columns, spacing: 12) {
                     ForEach(rows, id: \.clip.id) { hit in

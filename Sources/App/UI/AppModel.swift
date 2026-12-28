@@ -3036,6 +3036,8 @@ final class AppModel: ObservableObject {
 
     /// True when the key was ours.
     private func handleKey(_ event: NSEvent) -> Bool {
+        // A part of the editor being dragged goes back.
+        if event.keyCode == 53, event.window === window, edit?.tiling.cancel() == true { return true }
         // While the guide is open its keys page through it, and none reach the recording commands.
         if showWhatsNew, asked == nil, event.window === window, window?.attachedSheet == nil {
             if event.modifierFlags.contains(.command) { return false }

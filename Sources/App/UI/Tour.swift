@@ -22,8 +22,9 @@ private struct TourAnchorKey: PreferenceKey {
 
 extension View {
     /// Marks a real part of the window, so the tour can light it up wherever it is.
-    func tourStop(_ area: TourArea) -> some View {
-        anchorPreference(key: TourAnchorKey.self, value: .bounds) { [area: [$0]] }
+    /// `when` is false while something else is in front of it.
+    func tourStop(_ area: TourArea, when shows: Bool = true) -> some View {
+        anchorPreference(key: TourAnchorKey.self, value: .bounds) { shows ? [area: [$0]] : [:] }
     }
 
     /// Reads the marked parts and draws the tour over them.

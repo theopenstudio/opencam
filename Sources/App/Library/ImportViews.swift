@@ -82,7 +82,6 @@ struct GuestItems: View {
 /// Beside the frame, in a podcast take.
 struct GuestPill: View {
     @ObservedObject var edit: EditorModel
-    @State private var name = ""
 
     var body: some View {
         PillMenu { GuestItems(model: .shared, edit: edit) } face: {
@@ -90,6 +89,17 @@ struct GuestPill: View {
             Text(edit.guests.first?.name ?? "Guest").lineLimit(1)
         }
         .fixedSize().focusable(false).howTo("Your guest's voice")
+        .modifier(GuestNaming(edit: edit))
+    }
+}
+
+/// Asks for a guest's name.
+struct GuestNaming: ViewModifier {
+    @ObservedObject var edit: EditorModel
+    @State private var name = ""
+
+    func body(content: Content) -> some View {
+        content
         .onChange(of: edit.renaming) { name = edit.renaming.map { $0.name == Guest.unnamed ? "" : $0.name } ?? "" }
         .alert("Your guest's name", isPresented: Binding(get: { edit.renaming != nil }, set: { if !$0 { edit.renaming = nil } })) {
             TextField("Name", text: $name)

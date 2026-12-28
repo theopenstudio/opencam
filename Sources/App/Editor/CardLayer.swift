@@ -53,15 +53,25 @@ struct EditorLayoutMenu: View {
     @ObservedObject var head: Playhead
 
     var body: some View {
-        if let stage = edit.cardStage {
-            PillMenu {
-                ForEach(edit.layoutChoices(at: head.recorded)) { choice in
-                    Toggle(choice.menuTitle, isOn: Binding(get: { choice.on }, set: { _ in edit.pickLayout(choice) }))
-                }
-                Divider()
-                LayoutPartMenu(edit: edit, time: head.recorded, scene: stage.scene)
-            } face: { Text("Layout") }
+        if edit.cardStage != nil {
+            PillMenu { EditorLayoutItems(edit: edit, head: head) } face: { Text("Layout") }
                 .fixedSize().focusable(false).howTo("Layout for a part or the whole take")
+        }
+    }
+}
+
+/// What is in that menu.
+struct EditorLayoutItems: View {
+    @ObservedObject var edit: EditorModel
+    @ObservedObject var head: Playhead
+
+    var body: some View {
+        if let stage = edit.cardStage {
+            ForEach(edit.layoutChoices(at: head.recorded)) { choice in
+                Toggle(choice.menuTitle, isOn: Binding(get: { choice.on }, set: { _ in edit.pickLayout(choice) }))
+            }
+            Divider()
+            LayoutPartMenu(edit: edit, time: head.recorded, scene: stage.scene)
         }
     }
 }
