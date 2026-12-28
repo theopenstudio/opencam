@@ -184,6 +184,25 @@ Going over to another area or window keeps the writer and its files. `SnippetRec
 
 *Instead of:* a file type of its own. Cutting, captions and export would have to be made twice.
 
+### 19. The editor is made of tiles
+
+Everything under the editor's header is a tile. `EditorTiles` is a value with the whole layout and its rules: up to three rows of up to three, and at most one tile beside several rows. It says what each move makes of it, or that it can't be done, and `plan` works out every frame. It knows nothing of views, so the tests can make thousands of moves and check each layout. `TileLayout`, a SwiftUI `Layout`, only places what `plan` says.
+
+The tiles are always the same views in the same order in one container. Only their places change, so a move never makes the player, a list or a text field anew. For the same reason a side panel that covers the words leaves them there, out of sight.
+
+*Instead of:* stacks in stacks, one for each arrangement. Moving a view to another stack makes it a new view, which stops the video and loses what was typed.
+
+*Instead of:* a grid with a size for every tile. A few rows and shares fit any window by themselves, and there is no layout with a hole in it.
+
+To add a tile:
+
+1. Add a case to `EditorPart` in `EditorTiles.swift`, with its `name`, the `least` it works in and its `small` size, whether it `hugs` (is only as high as what is in it), and its place in `fillers`. Three of them must still fit beside and over each other in 800 by 600, and `testNoMoveEverLosesAPart` says if they don't.
+2. Put it in `EditorTiles.usual` for wide and for tall. Layouts that were saved before get it by themselves, from `completed`: at the bottom, or say in `adding` where it belongs.
+3. Add its view to `EditorTilesView` with `FlexibleTile`, or `HuggingTile` for one that hugs. The grip, the menu, the handles and VoiceOver come with it.
+4. In the view, read `\.tile` for how much room there is, and show the essentials when it is `small`, `slim` or low. Never measure the window.
+5. Look at it at every size: `TILE_SHOTS=<folder> swift test --filter TileShots` draws each tile at full width, half, a third and small, in a small and a large window. Fix what is cut off.
+6. Add a line for it to the table in [Rearrange the editor](features/editing/layout.md).
+
 ### Shared camera preview
 
 `PreviewArea` uses `CameraSurface` on Home and Record. The native `PreviewNSView` and its capture session stay alive; only the active host attaches the view. `PreviewHost` takes it only when `AppModel.previewAtHome` says its screen is showing, and looks again on every change of the model, because SwiftUI updates the screen being left after the new one has the view. `CameraControls` and the draggable inline `CameraPanel` belong to the frame. Record metadata and script controls live in their respective components. CaptureEngine offers every connected, non-suspended camera the person has not hidden (`CameraFacts.pick` chooses), excluding the notebook camera when its lid is closed. In the idle visible preview AppModel retries a silent camera after allowing the engine its format fallback. PreviewCameraChoices offers the available cameras directly and reuses the existing second-camera capture. Full screen (`FullPicture`) is one more `StageLayout` state with that same view in it, so it never touches the session or a recording.

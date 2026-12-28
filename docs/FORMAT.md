@@ -313,6 +313,16 @@ Before projects, each take was files side by side in an ordinary folder: `.mov`,
 
 `registeredCameras` is a dictionary of unique ids to the last known name of each camera seen, to name one that is away. From 1.99.12 to 1.109.1 it was the list of cameras that could be used. It no longer decides that.
 
+## The editor's layout, in the app's settings
+
+Not in a take. `editorTilesWide` and `editorTilesTall` hold JSON, the layout for wide and for tall videos: `version` (1) and `tiles`, with
+
+- `rows`: one to three, each with `tiles` (one to three of `words`, `picture`, `inspector`, `timeline`, `tools`), `even` (they share the row equally) and, once a handle was dragged, `height` (how much it gets of the height that rows share, as a weight).
+- `beside`: missing, or the one that stands beside several rows: `tile`, `leading`, and the `first` and `last` row.
+- `sizes`: for each tile that was given one, `small`, `share` (a part of the row) or `points` (what a handle was dragged to).
+
+A key is missing until something was moved. One that can't be read, or makes no sense, counts as missing. A tile that is missing in it gets a place by itself. The widths dragged in a layout nobody moved stay where they were, in `editorWordsWidth`, `editorTallWidth` and `editorPanelWidth`, and the timeline's height is `timelineSize` in every layout. New in 1.110.
+
 ## Registered storage, in the app's settings
 
 The `registeredStorage` key holds JSON, a list of disks explicitly registered in Settings, Storage. Each entry has `id` (the volume UUID when available, otherwise the mount path) and `name` (its last known display name). The value is missing or empty before a disk is registered. Configured recording and Footage destinations are derived from their own settings; nothing about the recording format changes. New in 1.99.12.

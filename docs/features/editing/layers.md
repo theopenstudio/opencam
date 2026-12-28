@@ -28,6 +28,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 - A clip from the library that is dropped keeps its id and isn't copied.
 - Cover lays a clip over the words that are selected, takes the place of the B-roll that is selected, or else covers the sentence at the playhead. A part that was cut or added can't be covered, and a click says so.
 - The clips get the panel. Nothing explains itself in a line that is always there: the help is behind the ? at the top, the tags are one row that scrolls sideways, Cover is on the clip's picture, and a running job is one line.
+- Where the words, the video, the panel and the timeline are can be changed too: [Rearrange the editor](layout.md).
 - The words, the video and the panel are resized with a handle in the gap between them, and the timeline with the one above it. All of them look the same: a white bar that shows on any wallpaper, brighter and thicker under the mouse and while it is dragged. Sizes stay from take to take, no part gets too narrow to use, and a double-click puts back the usual size.
 - Dragging a clip onto the words marks the sentence it would cover. Nothing else that is dragged there is taken.
 - One sentence has one clip over the same seconds: another takes its place. A clip that is shorter than the sentence covers its first part, and the app says so. It never loops or slows down.
@@ -106,7 +107,7 @@ B-roll: `Cover.swift` in `Editing` is a clip laid over a sentence. In the app, `
 
 Dropping: `ProjectAssets.swift` in `Document` keeps the files, `EditorModel+Assets.swift` is the drops and where each thing goes, and `Timeline.place` in `Layers.swift` finds the 10 seconds. Tests: `DropTests`.
 
-Sizes: `EditorColumns.swift` has the widths and the handle, and `StageLayout` keeps them within the window. Tests: `ColumnTests`.
+Sizes: `EditorColumns.swift` has the widths and how a handle looks, and `EditorTiles` keeps them within the window. Tests: `ColumnTests`.
 
 Transitions: `FilmTransition.swift` in `Document`, drawn in `LayerDrawing.swift`. Tests: `OverlayGuardTests`.
 

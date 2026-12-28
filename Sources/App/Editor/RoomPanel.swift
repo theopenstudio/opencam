@@ -231,6 +231,8 @@ struct RoomPanel: View {
 
     static let cost = "One still frame of your camera, with your blurs on it, and the words for it go to KIE. About 25 cents (up to 50)."
 
+    @Environment(\.tile) private var tile
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
@@ -290,7 +292,7 @@ struct RoomPanel: View {
 
     @ViewBuilder private var expand: some View {
         if !keyThere {
-            AISettingsButton(page: .connections) { Text("Add your KIE key in Settings, AI, Connections") }
+            AISettingsButton(page: .connections) { Text(tile.width < 250 ? "Add your KIE key" : "Add your KIE key in Settings, AI, Connections") }
                 .howTo("Frame expansion", "Opens the AI settings, where the KIE key goes.")
         } else {
             Button { job.start(edit, size: size) } label: { Text("Expand the Frame").frame(maxWidth: .infinity) }
@@ -319,7 +321,7 @@ struct RoomPanel: View {
         }
         .font(.system(size: 12))
         .howTo("Frame expansion", "What a new expansion looks like, and how big you are in it.")
-        Text("Pick a moment where you sit still with your arms in.").font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(1).minimumScaleFactor(0.8)
+        Text("Pick a moment where you sit still with your arms in.").font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(tile.width < 250 ? 2 : 1).minimumScaleFactor(0.8)
         if keyThere { progress }
     }
 

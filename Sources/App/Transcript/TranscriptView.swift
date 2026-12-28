@@ -16,6 +16,9 @@ struct TranscriptPanel: View {
     private static let allSizes = 9.0...40.0
     @FocusState private var searching: Bool
     @Environment(\.fit) private var fit
+    @Environment(\.tile) private var tile
+    /// Search was picked from the menu, where there is no room for its field all the time.
+    @State private var finding = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -49,7 +52,7 @@ struct TranscriptPanel: View {
     private func hint(_ text: String) -> some View { Text(text).font(.callout).foregroundStyle(.quiet) }
 
     @ViewBuilder private func tools(_ words: [Word]) -> some View {
-        HStack(spacing: 8) {
+        if !flat || finding || !search.isEmpty { HStack(spacing: 8) {
             TextField("Search", text: $search)
                 .focused($searching).howTo("Search")
                 .onChange(of: search) {
@@ -57,12 +60,13 @@ struct TranscriptPanel: View {
                     show(0)
                 }
                 .onSubmit { show(match + 1); searching = matches.count > 1 }
-                .onExitCommand { search = ""; searching = false }
+                .onExitCommand { search = ""; searching = false; finding = false }
+                .onAppear { if finding { searching = true } }
                 .kitField("magnifyingglass")
-            if tight { more } else { sizes }
-        }
+            if low { if !flat { more } } else if tight { more } else { sizes }
+        } }
         if !search.isEmpty { hint(matches.isEmpty ? "Not found" : "\(match + 1) of \(matches.count). Return for the next one.") }
-        Flow {
+        if !low { Flow {
             Button("Clean up...") { panel = "cuts" }
             .howTo("Clean up")
             if tight {
@@ -72,16 +76,28 @@ struct TranscriptPanel: View {
                 AISettingsButton.gear(.transcripts)
             }
         }
-        .focusable(false)
-        TranscriptText(edit: edit, words: words, size: size).help(tight ? Self.how : "")
-        if !tight { Text(Self.how).font(.system(size: 11)).foregroundStyle(.quiet) }
+        .focusable(false) }
+        // Always at the same place in here, so it is never made again and stays scrolled to where it was.
+        TranscriptText(edit: edit, words: words, size: size).help(tight || low ? Self.how : "")
+            .padding(.trailing, flat ? 34 : 0).overlay(alignment: .topTrailing) { if flat { more } }
+        if !tight, !low { Text(Self.how).font(.system(size: 11)).foregroundStyle(.quiet) }
     }
 
     private static let how = "Click a word to go there. Select words and press Delete to cut them. Click a cut word to put it back."
     /// A small window: the words get the room.
     private var tight: Bool { fit < 0.75 }
+    /// A low panel: one row of controls, the others are in the menu. Then none.
+    private var low: Bool { tile.height < (tight && !tile.small ? 170 : 250) }
+    private var flat: Bool { tile.height < (tight ? 150 : 200) }
     private var more: some View {
         Menu {
+            if low {
+                if flat { Button("Search") { finding = true } }
+                Button("Clean Up...") { panel = "cuts" }
+                Button("Larger Text") { resize(1) }
+                Button("Smaller Text") { resize(-1) }
+                Divider()
+            }
             Button("Make it again") { edit.transcribe(again: true) }
             AISettingsButton(page: .transcripts) { Text("Transcript settings...") }
         } label: { Image(systemName: "ellipsis") }

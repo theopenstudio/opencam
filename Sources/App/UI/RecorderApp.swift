@@ -35,7 +35,7 @@ struct RecorderApp: App {
             CommandGroup(replacing: .undoRedo) {
                 UndoMenu(model: model)
             }
-            CommandGroup(before: .sidebar) { FoldMenu() }
+            CommandGroup(before: .sidebar) { FoldMenu(); LayoutMenu(model: model) }
             CommandMenu("Timeline") { TimelineMenu(model: model) }
             CommandGroup(replacing: .help) {
                 Button("How to Use OpenCam") { model.showHelp = true }.help("Or press ?")
@@ -304,6 +304,16 @@ struct SettingsView: View {
             Text("You can use {video}, {wav}, {take}, {project} and {folder}. No quotes needed around them.")
                 .font(.callout).foregroundStyle(.quiet)
         }
+    }
+}
+
+/// In the View menu.
+private struct LayoutMenu: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Button("Reset Editor Layout") { if let edit = model.edit { EditorTileStore.reset(tall: EditorView.kind(edit) == .tall) } }
+            .disabled(model.edit == nil).help(HelpCatalog.tip("Rearrange the editor"))
     }
 }
 

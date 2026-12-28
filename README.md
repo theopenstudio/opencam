@@ -60,6 +60,7 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 - **Transcript.** Delete words to cut them from the video. Click a crossed-out word to restore it.
 - **Timeline.** Cut, split, move, trim and duplicate parts. Press H to hide cuts and scrub through what stays. Undo anything, even after you quit.
 - **Versions.** Save the film as it is, try another cut, and go back and forth. Switching never loses anything.
+- **Your own layout.** Drag the words, the picture, the timeline and the tools where you want them: side by side, on top of each other, or small at the bottom. The editor remembers it.
 - **Insert, continue and record over.** Forgot a line? Add it where it belongs. Use the timeline + to return to the Recorder and add to the end with all your recording controls.
 - **Bring in other footage.** Filmed on a real camera? Drop the file in. It's lined up by sound with the mic you recorded here.
 
