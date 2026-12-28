@@ -87,12 +87,6 @@ jobs:
         run: |
           mkdir -p bin && printf '#!/bin/sh\nexit 1\n' > bin/claude && chmod +x bin/claude
           echo "$PWD/bin" >> "$GITHUB_PATH"
-      # Footage describes clips with the `claude` command. The tests never start it, but they need
-      # there to be one. This one only fails.
-      - working-directory: ${{ runner.temp }}
-        run: |
-          mkdir -p bin && printf '#!/bin/sh\nexit 1\n' > bin/claude && chmod +x bin/claude
-          echo "$PWD/bin" >> "$GITHUB_PATH"
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run pytest -q
