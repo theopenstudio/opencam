@@ -342,8 +342,19 @@ final class EditorModel: ObservableObject {
         var sections: [Timeline.Block]?
         var blocks: [Timeline.Range]?
         var editedLength: Double?
+        var items: ItemData?
     }
     private var layout = Layout()
+
+    /// What the rows of items are worked out from, asked for all the time while the timeline draws.
+    var itemData: ItemData {
+        if let items = layout.items { return items }
+        let value = makeItemData()
+        layout.items = value
+        return value
+    }
+    /// When in the recording the selected item was picked, so its bar stays the picked one while the playhead moves on.
+    @Published var pickedAt = 0.0
 
     var editedLength: Double {
         if let length = layout.editedLength { return length }
@@ -1575,6 +1586,7 @@ final class EditorModel: ObservableObject {
         endNudge()
         var card = false
         if case .card? = selection { card = true }
+        if card { pickedAt = head.recorded }
         if card || selectedBlur != nil { waitForMove() }
         if !card, cropping { cropping = false }
         guard !picking else { return }
