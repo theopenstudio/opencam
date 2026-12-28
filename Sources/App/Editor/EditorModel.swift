@@ -463,7 +463,10 @@ final class EditorModel: ObservableObject {
         func placed(_ was: SceneLayout) -> SceneLayout {
             // Its own crop, file and zoom, as they were at that moment.
             var new = was
-            (new.mode, new.box, new.arrangement, new.cards, new.stack, new.gaps) = (scene.mode, scene.box, scene.arrangement, scene.cards, scene.stack, scene.gaps)
+            // Each moment keeps the shape its faces had, and one that had no layout takes the picked one's.
+            let shape = (was.arrangement == nil ? scene.faces : was.faces) ?? .circle
+            (new.mode, new.box, new.arrangement, new.cards, new.stack, new.gaps) = (scene.mode, scene.box, scene.arrangement, scene.shaped(shape).cards, scene.stack, scene.gaps)
+            new.faces = new.arrangement == nil || shape == .circle ? nil : shape
             if new.arrangement == nil { new.screenSide = nil }
             if new.arrangement == nil, new.mode != .background { new.fill = nil }
             for (source, face) in faces { new = new.knowing(face, in: source) }
@@ -504,6 +507,13 @@ final class EditorModel: ObservableObject {
     func toggleGaps(at t: Double) {
         guard let on = gaps(at: t), let part = layoutPart(at: t) else { return }
         change("Margins") { relayout(&$0, part.file) { $0.change(part.shown) { var new = $0; new.gaps = !on; return new } } }
+    }
+
+    /// The shape of the faces there. nil: none floats over a screen.
+    func faces(at t: Double) -> FaceShape? { layout(at: t).flatMap { $0.scene.floatsFaces ? $0.scene.faces ?? .circle : nil } }
+    func setFaces(_ new: FaceShape, at t: Double) {
+        guard faces(at: t) != nil, let part = layoutPart(at: t) else { return }
+        change("Faces") { relayout(&$0, part.file) { $0.change(part.shown) { $0.shaped(new) } } }
     }
 
     /// The Studio's backgrounds, newest first.
