@@ -101,6 +101,15 @@ final class PresentModel: ObservableObject {
     /// Your face floats while it is in the picture.
     var showsFace: Bool { isOn && app.scene.scene.shows(.me) }
 
+    // MARK: A stream
+
+    /// The Stream button was pressed: once the monitors are picked, people can join by a link.
+    @Published private(set) var streams = false
+    /// The monitor you are on, which is what guests see. nil: not presenting.
+    var liveSource: CardSource? { isOn ? monitor.map(source) : nil }
+    /// The call's page is in a small window of Present's, not in OpenCam's own.
+    var holdsCall: Bool { isOn }
+
     // MARK: Starting
 
     /// What is in the way of it, in one line. nil: nothing.
@@ -113,8 +122,9 @@ final class PresentModel: ObservableObject {
     }
 
     /// The button.
-    func press() {
+    func press(streams: Bool = false) {
         guard phase == .off, isFree() else { return }
+        self.streams = streams
         choices = there()
         guard choices.count > 1 else {
             if let one = choices.first { start(on: one) } else { app.problem = "OpenCam can't find a monitor to present." }
