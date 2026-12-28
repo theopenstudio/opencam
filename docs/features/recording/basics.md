@@ -5,6 +5,7 @@ Record, pause, stop, mute, throw away.
 ## Rules
 
 - One key for each thing, and it works without clicking anywhere first.
+- When nothing records, Record's Control bar has three big ways to start: Record, [Present and Stream](present.md), each with one line that says what it is. Pause, Scrap, Cut in, Cut out, Star and Undo show only during a take. The bar keeps its height.
 - The picture is recorded at the camera's own size. Nothing is scaled.
 - HEVC is saved at 25 Mb/s for 4K at 30 frames a second, about 190 MB a minute, and less for smaller pictures (never under 8 Mb/s). HEVC, most detail is 60 Mb/s, about 450 MB a minute. A second camera is saved like HEVC.
 - Auto uses the biggest picture that works. It goes to a smaller one only when nothing arrives, and says so.
@@ -116,6 +117,7 @@ Record, pause, stop, mute, throw away.
 | 2026-12-14 | An iPhone couldn't be set to 0.5x: the phone's screen has no lens choice, the app had no button for it, and no click on 0.5 had reached the phone. The first zoom button was called Wide, so there was no 1x to go back to, and it was greyed out when in use. | A 0.5x button for iPhones with two lenses, Wide is now 1x, and the one in use is filled in. |
 | 2026-12-15 | Whatever happens mid-take, nothing may be lost. After a crash the video played, but up to 2 seconds were gone, its length was wrong, the second camera wasn't attached and nothing said so. When the camera froze, what was said after it was not in the video. Sleep during a take did nothing. | Half-second pieces, silence for a mic that stopped, a note that lets the next start finish the take, the last picture held, and a stop before sleep. Carrying on after waking was left out: the camera can come back as another one. |
 | 2026-12-15 | 0.5x stayed filled in while the picture had gone back to a closer view, and clicking it did nothing, so the only way out was 1x and then 0.5x. The phone's own camera restarts (a pause on the phone is one way) without the app being told, and it only hears a lens when the Mac's choice changes. | Picks the other lens and then the right one, a second apart, once the picture has been steady for 2 seconds after a start or a pause, and when the filled-in button is clicked. A short switch in the preview is the price. Reading the lens back from the phone isn't possible: the app only sees what the Mac remembers. |
+| 2026-12-28 | It was not clear how to record and how to present. | The idle bar has Record, Present and Stream, big, with a line each. The buttons of a take show during a take. |
 
 ## Code
 

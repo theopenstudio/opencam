@@ -2,6 +2,17 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.120 (2026-12-28)
+
+- Stream (ARI-1278): present, and people join by a link. You let each one in from a card on your monitor, and they see the monitor you are on.
+- Several people can join, at any time, also in the middle of a take, all with the same link. Each floats beside the others, has a place of their own in the video and a recording of their own. Up to four are in the picture at once: anyone after that is heard and recorded.
+- View, switched while recording: faces over, beside or above the screen, only the people, or only the screen.
+- A stream can start in the middle of a take. If guest calls are off or not set up, Stream says what is missing and opens that place in Settings.
+- Where your mouse pointer was and what you clicked is saved beside the take. No keys.
+- Record's bar, when nothing records: three big buttons, Record, Present and Stream, each with a line that says what it is. The buttons of a take show only during one, and the bar keeps its height.
+- Present is in the Studio's Control bar, and the people of the room come along. The small Present button over the picture shows only during a take.
+- Not tried with real people yet.
+
 ## 1.119 (2026-12-28)
 
 - Present several monitors at once (ARI-1244): tick one or more, or All monitors, then Present. Your ticks are remembered. Each monitor is saved whole in its own file.

@@ -723,7 +723,7 @@ struct SceneBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var scene: SceneModel
     var compact = false
-    /// Record has it. Home and the Studio don't.
+    /// Home doesn't have it.
     var presents = false
 
     var body: some View {
@@ -739,7 +739,8 @@ struct SceneBar: View {
             } else {
                 ScreenMenu(scene: scene, compact: compact)
             }
-            if presents { PresentButton(present: model.present, compact: compact) }
+            // Before a take, the big buttons below start it.
+            if presents, model.isTaking, !model.inLobby { PresentButton(present: model.present, compact: compact) }
             PillMenu {
                 Picker("Frame", selection: $scene.frame) { ForEach(FrameShape.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.inline).labelsHidden()

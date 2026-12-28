@@ -1,14 +1,15 @@
 # Present
 
-Show a whole monitor, or several, while you talk, without OpenCam's window on them. Your face floats on a monitor, and the take has both. To show one window or app and stay in Record, see [Screen sharing](screen-sharing.md). To send somebody a piece of your screen, see [Quick screen recording](quick-screen.md).
+Show a whole monitor, or several, while you talk, without OpenCam's window on them. Your face floats on a monitor, and the take has both. With Stream, people join by a link: see [Stream](#stream). To show one window or app and stay in Record, see [Screen sharing](screen-sharing.md). To send somebody a piece of your screen, see [Quick screen recording](quick-screen.md).
 
 ## Rules
 
 - **A take is never ended, cut or lost by it.** Present and Back to OpenCam only add the monitors to the take that is going on, and take them out again. The recording goes on in the same file, without a gap.
-- The Present button is beside Add screen on the bar over the picture, in Record only. With one monitor, a click starts it. With more, it asks **Which monitors do you present?** with a picture and the name of each. Tick one or more, or click All monitors, then Present. Return does the same. Your ticks are remembered. The first time, the monitor OpenCam's window is on is ticked, and it comes first.
-- With two or more monitors connected, a right-click on the button, the menu bar icon or the Dock icon also starts on one of them or on all, without the list.
+- **How to start is in plain sight.** When nothing records, Record's Control bar has three big buttons: **Record** (You, on camera), **Present** (Your screen, with your face on it) and **Stream** (Present, and people join by link), then Mute, Script and Full screen. The lines under the names go first in a small window. What works only during a take (Pause, Scrap, Cut in, Cut out, Star, Undo) is not there before one. The bar is as high as during a take, so the picture doesn't jump when recording starts.
+- During a take, Present is a button beside Add screen on the bar over the picture, in Record and in a room of the Studio. A room's Control bar has it too, before and during a take. There is none in the lobby. With one monitor, a click starts it. With more, it asks **Which monitors do you present?** with a picture and the name of each. Tick one or more, or click All monitors, then Present. Return does the same. Your ticks are remembered. The list opens on the button you pressed. During a take in Record it also has **Just me** and **People can join**. The first time, the monitor OpenCam's window is on is ticked, and it comes first.
+- With two or more monitors connected, a right-click on the Present or Stream button also starts on one of them or on all, without the list. So does a right-click on the menu bar icon or the Dock icon, for Present.
 - With no take running, it starts one the normal way. A paused take stays paused.
-- Everything that can be in the way is checked while OpenCam's window is still there: macOS's Screen Recording switch, a call or the Studio, a quick screen recording, recording into a take, and a take that is still being saved. One line says what it is. The window goes away only once the monitors are in the take. If one of the monitors you chose can't be recorded, presenting doesn't start, and OpenCam says which one and why.
+- Everything that can be in the way is checked while OpenCam's window is still there: macOS's Screen Recording switch, the lobby of the Studio, a quick screen recording, recording into a take, and a take that is still being saved. One line says what it is. The window goes away only once the monitors are in the take. If one of the monitors you chose can't be recorded, presenting doesn't start, and OpenCam says which one and why.
 - OpenCam's window is hidden, never closed. If it fills the display, it leaves that first.
 - If one of several monitors is unplugged, or macOS stops sharing it, the take goes on with the others and OpenCam says so: "<name> was unplugged. Your take goes on without it." One that is plugged in again is not added again by itself.
 - If the only monitor left goes, the camera and the mic go on, OpenCam comes back and says why.
@@ -33,11 +34,25 @@ Show a whole monitor, or several, while you talk, without OpenCam's window on th
 - The small windows never take the front from the app you are in, and are on every desktop and over apps that fill the display. Clicks go through the lines.
 - There is one line around each monitor that is recorded. It is thin, soft and slow. With Reduce Motion it stands still. macOS turns its colors, OpenCam draws nothing for each frame, and nothing runs when it isn't shown.
 
-Not in it: several monitors in the Studio, a call or a quick screen recording, adding a monitor to several while you record, and changing the camera in the middle of a take.
+Not in it: several monitors in a quick screen recording, adding a monitor to several while you record, and changing the camera in the middle of a take.
+
+## Stream
+
+Present, with people in it. All of them open one link.
+
+- **Stream** asks for the monitors as Present does, copies the link, takes OpenCam's window away and runs the take. Before it can, guest calls have to be on and set up: if not, Stream says what is missing and opens that place in Settings. Present always works.
+- It can start in the middle of a take, and while you present: **Let Someone Join** in the menu. The take goes on in the same file.
+- Who opens the link waits. A card on your monitor shows their picture and name: **Let in** or **Not now**. Nobody comes in without Let in.
+- People can join at any time, also in the middle of a take, with the same link. Each is let in, floats beside the others, has a place of their own in the video and a recording of their own from when they came. Up to four are in the picture at once. Anyone after that is heard and recorded, and is not in the picture.
+- They see the monitor you are on, live, and never one that isn't ticked.
+- **View**, switched while recording: Faces Over the Screen, Faces Beside the Screen, Faces Above the Screen, Just Us (Just Me with nobody there) and Only the Screen.
+- A take is never ended, cut or lost by any of this. If the call can't open, the take and Present go on without it, and one line says why.
+- Back to OpenCam lands in the Studio with everybody still there. Stop saves the take, and the call goes on until you leave the room.
+- Saved, each on its own: each camera, each mic, each monitor, each guest's own recording, and where the pointer was and what was clicked, in `<take>.pointer.json`. No keys are ever recorded. The pointer is still drawn in the screen's video.
 
 ## How to
 
-1. In Record, hover over the picture and click Present, before or during a take.
+1. In Record, click Present before a take. During one, hover over the picture and click Present. In a room of the Studio, it is in the Control bar.
 2. With more than one monitor, tick the ones you want, or click All monitors. With two or more, pick Show: Follow my mouse, Side by side or Staggered. Click Present, or press Return.
 3. The first time, macOS wants its Screen Recording switch turned on. Click Open the list, switch on OpenCam, and click Present again.
 4. Drag your face to where you want it in the video. For another size, right-click it and choose Face Size.
@@ -47,11 +62,19 @@ Not in it: several monitors in the Studio, a call or a quick screen recording, a
 8. To change where you and the monitors are, open the take and use the Screen row. See [Screen sharing](screen-sharing.md).
 9. With several monitors, the layout menus there also have **Monitors, Whole Take** and **Main Monitor, This Part**. See [Rearrange the editor](../editing/layout.md#several-monitors).
 
+To stream:
+
+1. Set up guest calls once, in Settings, Calls. See [Studio](podcast.md).
+2. In Record, click Stream. With more than one monitor, tick yours and click Start Stream.
+3. The link is copied. Send it to everyone you want.
+4. Click Let in on each card. During a take, to let people join, choose Let Someone Join in the menu, or click Present and pick People can join.
+5. Change how you all show under View. Stop and Save ends the take. Leave the room to end the call.
+
 The size of your face and where it was are remembered. The keys and the menu bar are in Settings, General.
 
 ## Not checked yet
 
-All of it is tested with a made-up camera and made-up monitors, and the pictures were drawn in memory. **Two real monitors with a real camera have not been tried yet.** On a real Mac, still to try: that the recorded monitors have none of OpenCam in them, the window going away and coming back, also from full screen, your face over an app that fills the display, dragging it, also to another monitor, the video following the mouse, unplugging a monitor, and what the lines and several recordings at once cost.
+**A stream has not been tried with real people on a real Mac.** Still to try: the link, the card at the door, several people joining at different moments, what they see, and each one's recording. Present is tested with a made-up camera and made-up monitors, and the pictures were drawn in memory. **Two real monitors with a real camera have not been tried yet.** On a real Mac, still to try: that the recorded monitors have none of OpenCam in them, the window going away and coming back, also from full screen, your face over an app that fills the display, dragging it, also to another monitor, the video following the mouse, unplugging a monitor, and what the lines and several recordings at once cost.
 
 ## Decisions
 
@@ -69,7 +92,12 @@ All of it is tested with a made-up camera and made-up monitors, and the pictures
 | 2026-12-28 | A mouse that only passes over a monitor would make the video jump. | It goes over after the mouse stayed about a second. |
 | 2026-12-28 | One of several monitors can be unplugged in the middle. | The take goes on with the others and says so. One that comes back is not added by itself. |
 | 2026-12-28 | Starting with fewer monitors than were ticked would be a surprise found only later. | If one can't be recorded at the start, presenting doesn't start and says why. |
+| 2026-12-28 | "Make the UI more understandable for how to record and how to enter presenter mode, maybe it should be in record." Present was a small button that showed only under the mouse. | Three big buttons in Record when nothing records: Record, Present and Stream, each with a line that says what it is. The small Present button shows only during a take. |
+| 2026-12-28 | Before a take, six buttons of the bar did nothing. | They show only during a take. The bar keeps its height, so the picture doesn't jump. |
+| 2026-12-28 | "Discord style: someone can join a stream. Stream is the word." | Stream: Present, and people join by one link. A room of the Studio that OpenCam makes and uses again, so there is one call system and one recording. Instead of a call of its own inside Present. |
+| 2026-12-28 | Several people can join a stream, at any time, also in the middle of a take. | All with the same link, each let in, each with a place and a recording of their own. Four fit in the picture. |
+| 2026-12-28 | Could the list of monitors open twice with four buttons for it? | It opens on the one that was pressed, and only there. |
 
 ## Code
 
-`Sources/App/Present`: `PresentModel` has the steps, what can be in the way, following the mouse, and the sums for the place of your face (`PresentPlaces`). It owns no recording: `AppModel` has the take and `SceneModel` the screens and the layout, with one `ScreenCapture` for each monitor. `PresentWindows` has the face and a line for each monitor, and hides the big window, `PresentRim` draws a line, `PresentMenu` is the menu, and `PresentButton` the button and the list of monitors. The ways and the places of several monitors are in `Sources/Document/Monitors.swift`. From `Sources/App/Snippet` it uses `SnippetPanel`, `SnippetFaceView`, `SnippetMenu`, `SnippetPlaces`, the stop and pause buttons, and the card about macOS's switch. In `Capture`, `ScreenCapture.share` takes a monitor without the picker, and `CaptureEngine.faceDisplay` shows the camera a second time. Tests: `PresentMonitorsTests`, `MonitorTakeTests` and `EditorMonitorsTests`.
+`Sources/App/Present`: `PresentModel` has the steps, what can be in the way, following the mouse, and the sums for the place of your face (`PresentPlaces`). It owns no recording: `AppModel` has the take and `SceneModel` the screens and the layout, with one `ScreenCapture` for each monitor. `PresentWindows` has the face and a line for each monitor, and hides the big window, `PresentRim` draws a line, `PresentMenu` is the menu, and `PresentButton` the small button, the list of monitors, what is missing for a stream, and which button the list opens on. The big buttons are `ControlBar` in `Sources/App/UI/ContentView.swift`, and `StreamFlow` opens the stream's room. The ways and the places of several monitors are in `Sources/Document/Monitors.swift`. From `Sources/App/Snippet` it uses `SnippetPanel`, `SnippetFaceView`, `SnippetMenu`, `SnippetPlaces`, the stop and pause buttons, and the card about macOS's switch. In `Capture`, `ScreenCapture.share` takes a monitor without the picker, and `CaptureEngine.faceDisplay` shows the camera a second time. Tests: `StreamStartTests`, `PresentMonitorsTests`, `MonitorTakeTests` and `EditorMonitorsTests`.

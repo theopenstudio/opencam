@@ -1,28 +1,174 @@
 import Document
 import SwiftUI
 
-/// Beside Add screen, in Record. With more than one monitor it asks which.
+/// The buttons the list of monitors can open on. Only one of them has it at a time, or SwiftUI opens two.
+enum PresentSpot: Equatable {
+    /// Record's big Present and Stream, the pill on the picture during a take, and the button in the Studio's Control bar.
+    case present, stream, pill, studio
+
+    /// The one it opens on: the one that was pressed while it is there, else the one the window has now.
+    static func at(_ pressed: PresentSpot?, studio: Bool, taking: Bool, streams: Bool) -> PresentSpot {
+        let there: [PresentSpot] = studio ? (taking ? [.studio, .pill] : [.studio]) : taking ? [.pill] : streams ? [.stream, .present] : [.present, .stream]
+        return pressed.flatMap { there.contains($0) ? $0 : nil } ?? there[0]
+    }
+}
+
+/// Which button was pressed last.
+@MainActor final class PresentPress: ObservableObject {
+    static let shared = PresentPress()
+    @Published var spot: PresentSpot?
+}
+
+/// The list of monitors on a button, or what is missing for a stream. One popover for both, as two on one view don't both open.
+struct PresentPopover: ViewModifier {
+    @ObservedObject var present: PresentModel
+    @ObservedObject private var press = PresentPress.shared
+    let spot: PresentSpot
+    var edge = Edge.bottom
+    var missing: Binding<String?> = .constant(nil)
+
+    private var lists: Bool {
+        present.choosing && PresentSpot.at(press.spot, studio: present.app.inPodcast, taking: present.app.isTaking, streams: present.streams) == spot
+    }
+
+    func body(content: Content) -> some View {
+        content.popover(isPresented: Binding(get: { missing.wrappedValue != nil || lists }, set: { shown in
+            guard !shown else { return }
+            missing.wrappedValue = nil
+            if lists { present.choosing = false }
+        }), arrowEdge: edge) {
+            if let why = missing.wrappedValue { StreamNeeds(app: present.app, why: why) { missing.wrappedValue = nil } } else { PresentChoices(present: present) }
+        }
+    }
+}
+
+/// On a right-click, with more than one monitor: start on one or on all without the list.
+struct PresentStarts: View {
+    @ObservedObject var present: PresentModel
+    let streams: Bool
+    /// A stream that can't start says why on the button.
+    var missing: Binding<String?> = .constant(nil)
+
+    var body: some View {
+        if present.phase == .off, present.there().count > 1 {
+            ForEach(present.there()) { one in Button("\(verb) \(one.name)") { go([one]) } }
+            Button("\(verb) All Monitors") { go(present.there()) }
+            Divider()
+            ForEach(MonitorWay.allCases) { way in Toggle(way.menuTitle, isOn: Binding(get: { present.way == way }, set: { _ in present.setWay(way) })) }
+        }
+    }
+
+    private var verb: String { streams ? "Stream" : "Present" }
+
+    private func go(_ monitors: [Monitor]) {
+        if streams, let why = present.app.streamMissing { return missing.wrappedValue = why }
+        present.streams = streams
+        present.start(on: monitors)
+    }
+}
+
+/// The big Stream button of an idle Record.
+struct StreamButton: View {
+    @ObservedObject var present: PresentModel
+    let title: String
+    var line: String?
+    @State private var missing: String?
+
+    var body: some View {
+        StartButton(title: title, line: line, icon: "person.2.wave.2.fill", help: "Stream") {
+            if let why = present.app.streamMissing { return missing = why }
+            PresentPress.shared.spot = .stream
+            present.press(streams: true)
+        }
+        .disabled(present.phase != .off)
+        .modifier(PresentPopover(present: present, spot: .stream, edge: .top, missing: $missing))
+        .contextMenu { PresentStarts(present: present, streams: true, missing: $missing) }
+    }
+}
+
+/// What is missing before somebody can join, and the way to the place in Settings.
+struct StreamNeeds: View {
+    let app: AppModel
+    let why: String
+    var done: () -> Void = {}
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Before somebody can join").font(.kit(.title))
+            Text(why).font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            StreamSettingsButton(app: app, done: done)
+        }
+        .padding(16).frame(width: 300, alignment: .leading)
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Guest calls that are off are turned on under Add-ons. Everything else is under Calls.
+struct StreamSettingsButton: View {
+    let app: AppModel
+    var done: () -> Void = {}
+    @Environment(\.openSettings) private var openSettings
+
+    static func tab(callsAdded: Bool) -> SettingsTab { callsAdded ? .calls : .addOns }
+
+    var body: some View {
+        let tab = Self.tab(callsAdded: app.call.isAdded())
+        Button(tab == .calls ? "Open Calls Settings" : "Open Add-ons") {
+            done()
+            tab.pick()
+            NSApp.activate(ignoringOtherApps: true)
+            openSettings()
+        }
+        .buttonStyle(.pillMain).focusable(false)
+    }
+}
+
+/// On the picture during a take, beside Add screen. With more than one monitor it asks which.
 struct PresentButton: View {
     @ObservedObject var present: PresentModel
     var compact = false
+    @State private var missing: String?
 
     var body: some View {
-        Button { present.press() } label: {
+        Button {
+            PresentPress.shared.spot = .pill
+            present.press()
+        } label: {
             HStack(spacing: 5) {
                 Image(systemName: "rectangle.inset.filled.and.person.filled")
                 if !compact { Text(present.phase == .starting ? "Starting" : "Present") }
             }
         }
         .buttonStyle(.pill).disabled(present.phase != .off).accessibilityLabel("Present").howTo("Present")
-        .popover(isPresented: $present.choosing, arrowEdge: .bottom) { PresentChoices(present: present) }
+        .modifier(PresentPopover(present: present, spot: .pill, missing: $missing))
         .contextMenu {
-            if present.phase == .off, present.there().count > 1 {
-                ForEach(present.there()) { one in Button("Present \(one.name)") { present.start(on: one) } }
-                Button("Present All Monitors") { present.start(on: present.there()) }
-                Divider()
-                ForEach(MonitorWay.allCases) { way in Toggle(way.menuTitle, isOn: Binding(get: { present.way == way }, set: { _ in present.setWay(way) })) }
+            // In the Studio the room's people are there already.
+            if present.phase == .off, !present.app.inPodcast {
+                Button("Start a Stream") {
+                    if let why = present.app.streamMissing { return missing = why }
+                    PresentPress.shared.spot = .pill
+                    present.press(streams: true)
+                }
+                if present.there().count > 1 { Divider() }
             }
+            PresentStarts(present: present, streams: false)
         }
+    }
+}
+
+/// Present in the Studio's Control bar.
+struct StudioPresent: View {
+    @ObservedObject var present: PresentModel
+
+    var body: some View {
+        ControlButton(present.phase == .starting ? "Starting" : "Present", "", "rectangle.inset.filled.and.person.filled", help: "Present") {
+            PresentPress.shared.spot = .studio
+            present.press()
+        }
+        .disabled(present.phase != .off)
+        .modifier(PresentPopover(present: present, spot: .studio, edge: .top))
+        .contextMenu { PresentStarts(present: present, streams: false) }
     }
 }
 
@@ -31,9 +177,24 @@ struct PresentChoices: View {
     @ObservedObject var present: PresentModel
     private static let width = 190.0
 
+    /// In the Studio nobody joins this way: they are in the room.
+    private var stream: Bool { present.streams && !present.app.inPodcast }
+
     var body: some View {
+        let missing = stream ? present.app.streamMissing : nil
         VStack(alignment: .leading, spacing: 12) {
-            Text("Which monitors do you present?").font(.kit(.title))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(stream ? "Start a stream" : "Which monitors do you present?").font(.kit(.title))
+                if stream {
+                    Text("OpenCam copies a link. People open it, you let them in, and they see the monitor you are on.")
+                        .font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            // In the middle of a take the other way is a click away. Before one it has its own button.
+            if present.app.isTaking, !present.app.inPodcast {
+                KitTabs(tabs: [(tag: false, name: "Just me", icon: "person.fill"), (tag: true, name: "People can join", icon: "person.2.fill")], picked: $present.streams)
+                    .accessibilityElement(children: .contain).accessibilityLabel("Who sees it")
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.width), spacing: 12, alignment: .top), count: min(3, max(1, present.choices.count))), alignment: .leading, spacing: 12) {
                 ForEach(present.choices) { one in
                     let on = present.ticked.contains(one.id)
@@ -49,10 +210,15 @@ struct PresentChoices: View {
                         .accessibilityElement(children: .contain).accessibilityLabel("How the monitors show")
                 }
             }
+            if let missing {
+                Text(missing).font(.kit(.small)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true)
+                StreamSettingsButton(app: present.app) { present.choosing = false }
+            }
             HStack(spacing: 8) {
                 Button("All monitors") { present.tickAll() }.buttonStyle(.pill(on: present.allTicked)).accessibilityAddTraits(present.allTicked ? .isSelected : [])
                 Spacer(minLength: 12)
-                Button("Present") { present.startTicked() }.buttonStyle(.pillMain).keyboardShortcut(.defaultAction).disabled(present.ticked.isEmpty)
+                Button(stream ? "Start Stream" : "Present") { present.startTicked() }.buttonStyle(.pillMain).keyboardShortcut(.defaultAction)
+                    .disabled(present.ticked.isEmpty || missing != nil)
             }
         }
         .padding(16).fixedSize(horizontal: false, vertical: true)
