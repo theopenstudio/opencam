@@ -17,14 +17,27 @@ extension PresentModel {
         }
         let shown = showsFace
         kit.add(menu, shown ? "Hide My Face" : "Show My Face", shown ? "eye.slash" : "eye") { [weak self] in self?.showFace(!shown) }
+        sub(menu, "View", "rectangle.3.group") { list in
+            let picked = shownView, guest = hasGuest
+            for one in PresentView.allCases { kit.add(list, one.label(guest: guest), one.icon, checked: one == picked) { [weak self] in self?.setView(one) } }
+        }
         let all = there()
         if monitors.count > 1 {
-            sub(menu, "Show", "display.2") { list in
+            // Only over the screen is there more than one monitor to show.
+            if view == .over || shownView == .over { sub(menu, "Show", "display.2") { list in
                 for way in MonitorWay.allCases { kit.add(list, way.menuTitle, nil, checked: way == shownWay) { [weak self] in self?.setWay(way) } }
-            }
+            } }
         } else if all.count > 1 {
             sub(menu, "Monitor", "display.2") { list in
                 for one in all { kit.add(list, one.name, nil, checked: one.id == monitor?.id) { [weak self] in self?.move(to: one) } }
+            }
+        }
+        menu.addItem(.separator())
+        kit.add(menu, isStreaming() ? "Copy Stream Link" : "Let Someone Join", isStreaming() ? "link" : "person.badge.plus") { [weak self] in self?.invite() }
+        // The main window is hidden and can't ask, so the menu's second step does.
+        for one in app.call.guests {
+            sub(menu, app.call.name(of: one.id), "person.crop.circle") { list in
+                kit.add(list, "Take Out of the Stream", "person.crop.circle.badge.xmark") { [weak self] in self?.app.call.remove(one.id) }
             }
         }
         menu.addItem(.separator())
