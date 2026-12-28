@@ -88,11 +88,11 @@ package extension EditMedia {
             }
         }
         func up(_ s: ExportSize) -> Double { s.size(of: frame).width / frame.width }
-        func compare(_ scene: SceneLayout, _ camera: CGSize, _ screen: CGSize?, second: Bool) {
-            let sizes = [CardSource.me: camera, .screen(0): screen].compactMapValues { $0 }
+        func compare(_ scene: SceneLayout, _ camera: CGSize, _ screens: [CardSource: CGSize], second: Bool) {
+            let sizes = screens.merging([.me: camera]) { $1 }
             func real(_ s: CardSource) -> Double {
                 guard let whole = sizes[s] else { return 0 }
-                return s.isScreen ? scene.visible(whole).width : whole.width
+                return s.isScreen ? scene.visible(whole, of: s).width : whole.width
             }
             if let look = room, !second, scene.takesRoom(tall: tall) {
                 // The take's own picture is made first, at the camera's size, and put in the room. At a chosen size it is made as big as it shows.
@@ -101,7 +101,8 @@ package extension EditMedia {
             } else {
                 for p in scene.places(in: frame, size: { sizes[$0] }) { add(p.source.isScreen, real(p.source)) { p.picture.width * up($0) } }
             }
-            if let screen, scene.shows(.screen(0)) || scene.shownCards.contains(where: \.isScreen) {
+            // The biggest screen that shows. With one screen, that is it.
+            for (source, screen) in screens where scene.shows(source) || screens.count == 1 && scene.shownCards.contains(where: \.isScreen) {
                 out.screenIsSharper = out.screenIsSharper || max(screen.width, screen.height) > max(frame.width, frame.height) * 1.05
             }
         }
@@ -114,8 +115,8 @@ package extension EditMedia {
                     let turned = shot.media.size.applying(shot.media.transform), camera = CGSize(width: abs(turned.width), height: abs(turned.height))
                     let second = shot.media.isFootage || t.angles?[from.movie.lastPathComponent]?.contains { $0.file == shot.media.movie.lastPathComponent } == true
                     for scene in scenes {
-                        let n = scene.source ?? 0
-                        compare(scene, camera, from.screens.indices.contains(n) ? from.screens[n]?.size : nil, second: second)
+                        let screens = (0...from.monitors.count).compactMap { n in from.file(of: n, in: scene).map { (CardSource.screen(n), $0.size) } }
+                        compare(scene, camera, Dictionary(screens) { $1 }, second: second)
                     }
                 }
             }

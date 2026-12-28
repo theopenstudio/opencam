@@ -180,6 +180,21 @@ extension SceneFile {
     /// Every file with a screen in it, of all monitors: for copying, moving, counting and throwing away.
     package static func allScreenURLs(for movie: URL) -> [URL] { screenURLs(for: movie) + monitorURLs(for: movie).flatMap { $0 } }
 
+    /// Which screen a file holds, by its name: 0 for `X.screen.mov` and `X.2.screen.mov`, 1 for `X.monitor2.mov`. nil: it isn't one.
+    package static func screenNumber(ofFile name: String) -> Int? {
+        guard name.hasSuffix(".mov") else { return nil }
+        let parts = name.dropLast(4).split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count > 1 else { return nil }
+        if parts.last == "screen" { return 0 }
+        // The number of the size comes after the monitor's.
+        let word = parts.count > 2 && Int(parts[parts.count - 1]) != nil ? parts[parts.count - 2] : parts[parts.count - 1]
+        guard word.hasPrefix("monitor"), let n = Int(word.dropFirst(7)), n > 1 else { return nil }
+        return n - 1
+    }
+
+    /// A screen's picture beside a take, never a take of its own.
+    package static func isScreenFile(_ name: String) -> Bool { screenNumber(ofFile: name) != nil }
+
     /// All monitors in the take another way, everywhere they show. When each was the main one stays.
     package mutating func show(_ way: MonitorWay, has: [CardSource], in size: CGSize, picture: (CardSource) -> CGSize?) {
         for i in changes.indices { changes[i].scene = changes[i].scene.showing(way, has: has, frame, in: size, size: picture) }

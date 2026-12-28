@@ -130,6 +130,7 @@ extension Timeline {
         let file = movie.lastPathComponent
         return [.me] + (guests ?? []).filter { $0.pictures?[file]?.isEmpty == false }.map { .guest($0.id) }
             + (angles?[file]?.isEmpty == false ? [.camera2] : []) + (SceneFile.screenURLs(for: movie).isEmpty ? [] : [.screen(0)])
+            + SceneFile.monitorURLs(for: movie).enumerated().compactMap { $0.element.isEmpty ? nil : .screen($0.offset + 1) }
     }
 }
 

@@ -3,7 +3,7 @@ import AVFoundation
 import Document
 import Render
 
-/// `--selftest layouts <folder>`: makes a take with two cameras and a screen, exports it in every layout and frame, and looks at the pixels.
+/// `--selftest layouts <folder>`: makes a take with two cameras and two monitors, exports it in every layout and frame, and looks at the pixels.
 /// Leaves a picture of each layout in the folder. No camera, no window and no sound.
 enum LayoutCheck {
     static func run(_ args: [String]) -> Never {
@@ -22,8 +22,8 @@ enum LayoutCheck {
         exit(1)
     }
 
-    static let colors: [CardSource: (CGFloat, CGFloat, CGFloat)] = [.me: (0.85, 0.2, 0.2), .camera2: (0.2, 0.7, 0.25), .screen(0): (0.2, 0.35, 0.9)]
-    static let sizes: [CardSource: CGSize] = [.me: CGSize(width: 1280, height: 720), .camera2: CGSize(width: 960, height: 720), .screen(0): CGSize(width: 1440, height: 900)]
+    static let colors: [CardSource: (CGFloat, CGFloat, CGFloat)] = [.me: (0.85, 0.2, 0.2), .camera2: (0.2, 0.7, 0.25), .screen(0): (0.2, 0.35, 0.9), .screen(1): (0.85, 0.75, 0.2)]
+    static let sizes: [CardSource: CGSize] = [.me: CGSize(width: 1280, height: 720), .camera2: CGSize(width: 960, height: 720), .screen(0): CGSize(width: 1440, height: 900), .screen(1): CGSize(width: 1280, height: 720)]
 
     static func check(_ folder: URL) async throws -> [String] {
         let fm = FileManager.default, work = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -33,6 +33,11 @@ enum LayoutCheck {
         let movie = work.appendingPathComponent("REC_1.mov"), has: [CardSource] = [.me, .screen(0)], all: [CardSource] = [.me, .camera2, .screen(0)]
         func one(_ arrangement: Arrangement, side: ScreenSide? = nil, fill: Bool? = nil) -> (FrameShape) -> SceneLayout {
             { var s = SceneLayout().arranged(arrangement, has: has, $0); (s.screenSide, s.fill) = (side, fill); return s }
+        }
+        let monitors: [CardSource] = [.me, .screen(0), .screen(1)]
+        /// Two monitors, each way, with your face or without it.
+        func several(_ arrangement: Arrangement, main: Int, face: Bool = true) -> (FrameShape) -> SceneLayout {
+            { let s = SceneLayout().arranged(arrangement, has: monitors, main: .screen(main), $0); return face ? s : s.hiding(.me, has: monitors, $0) }
         }
         let layouts: [(name: String, make: (FrameShape) -> SceneLayout)] = [
             ("1-just-me", { SceneLayout().inMode(.camera, $0) }), ("2-screen-over-me", { SceneLayout().inMode(.overlay, $0) }), ("3-me-over-screen", { SceneLayout().inMode(.background, $0) }),
@@ -45,11 +50,15 @@ enum LayoutCheck {
             ("two-speaker-screen", { SceneLayout().arranged(.speaker, has: all, main: .screen(0), $0) }), ("two-stage", { SceneLayout().arranged(.stage, has: all, $0) }),
             ("two-stage-swapped", { var s = SceneLayout().arranged(.stage, has: all, $0); s.screenSide = .first; return s }),
             ("two-beside", { SceneLayout().arranged(.beside, has: all, $0) }), ("two-beside-swapped", { var s = SceneLayout().arranged(.beside, has: all, $0); s.screenSide = .last; return s }),
+            ("monitors-follow", several(.round, main: 1)), ("monitors-follow-alone", several(.solo, main: 1)),
+            ("monitors-side", several(.monitors, main: 0)), ("monitors-side-alone", several(.monitors, main: 0, face: false)),
+            ("monitors-staggered", several(.staggered, main: 1)), ("monitors-staggered-alone", several(.staggered, main: 1, face: false)),
         ]
         let length = Double(layouts.count)
         try await write(movie, .me, seconds: length)
         try await write(work.appendingPathComponent("REC_2.mov"), .camera2, seconds: length)
         try await write(SceneFile.screenURL(for: movie), .screen(0), seconds: length)
+        try await write(SceneFile.monitorURL(for: movie, 1), .screen(1), seconds: length)
         var media = try await EditMedia.open(movie: movie, wav: nil)
         media.fills["REC_2.mov"] = try await EditMedia.open(movie: work.appendingPathComponent("REC_2.mov"), wav: nil)
 

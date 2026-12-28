@@ -36,7 +36,7 @@ package struct AgentLibrary {
             let media = folder.pathExtension == Package.ext ? folder.appendingPathComponent("media") : folder
             for movie in (try? fm.contentsOfDirectory(at: media, includingPropertiesForKeys: nil)) ?? [] where movie.pathExtension == "mov" {
                 let name = movie.lastPathComponent
-                guard !name.contains("_edit_v"), !name.hasSuffix(".screen.mov"), let edit = try? Edit.load(for: movie) else { continue }
+                guard !name.contains("_edit_v"), !SceneFile.isScreenFile(name), let edit = try? Edit.load(for: movie) else { continue }
                 all.append(.init(movie: movie, project: Self.project(of: movie), edit: edit, recording: Document.Take.load(for: movie)))
             }
         }
