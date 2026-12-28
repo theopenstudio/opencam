@@ -662,6 +662,17 @@ final class PresentModel: ObservableObject {
         }
     }
 
+    /// How your face and your guests' are cut, on the monitor and in the video. Also in the middle of a take.
+    var faceShape: FaceShape {
+        get { app.scene.faces }
+        set {
+            guard newValue != app.scene.faces else { return }
+            objectWillChange.send()
+            app.scene.faces = newValue
+            windows.sync()
+        }
+    }
+
     private func diameter(on m: Monitor) -> Double { min(SnippetPlaces.face(on: m.frame) * faceSize.scale, min(m.frame.width, m.frame.height) * 0.8) }
 
     /// Where it was the last time, else at the bottom right, where the layout has it too.

@@ -9,15 +9,15 @@ extension AppModel {
     /// There is a room, so people can join by its link.
     var isStreaming: Bool { inPodcast && rooms.here != nil && call.isLive }
 
-    /// Opens the stream's room, or stays in the room you are in, and copies its link. Also in the middle of a take, which goes on in its file.
+    /// Opens the stream's room, or stays in the room you are in, and copies its link, unless the invite did that already (`copies`). Also in the middle of a take, which goes on in its file.
     /// false: it couldn't, and why was said. The take is never touched by that.
-    @discardableResult func openStream() -> Bool {
+    @discardableResult func openStream(copies: Bool = true) -> Bool {
         // All of it is looked at before anything changes.
         if let why = streamMissing ?? streamBlocked {
             problem = why
             return false
         }
-        if rooms.here != nil { return copyRoomLink() }
+        if rooms.here != nil { return !copies || copyRoomLink() }
         let id: String
         do { id = try rooms.streamRoom() } catch {
             problem = error.localizedDescription
@@ -31,7 +31,19 @@ extension AppModel {
             enterRoom(id)
         }
         guard rooms.here == id else { return false }
-        return copyRoomLink()
+        return !copies || copyRoomLink()
+    }
+
+    /// The room a stream will be in, with its link, before anything starts: for the invite. You are not in it yet. nil: why was said.
+    func streamInvite() -> (room: String, link: String)? {
+        if let why = streamMissing ?? streamBlocked { problem = why; return nil }
+        do {
+            let id = try rooms.here ?? rooms.streamRoom()
+            return rooms.roomLink(id).map { (id, $0) }
+        } catch {
+            problem = error.localizedDescription
+            return nil
+        }
     }
 
     private var streamBlocked: String? {

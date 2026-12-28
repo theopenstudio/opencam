@@ -95,6 +95,14 @@ final class SceneModel: ObservableObject {
             if !restoring { changed() }
         }
     }
+    /// How the faces that float over a screen are cut. The same for everybody.
+    @Published var faces = UserDefaults.standard.string(forKey: "faceShape").flatMap(FaceShape.init) ?? .circle {
+        willSet { if newValue != faces, !restoring { willChange?(false) } }
+        didSet {
+            UserDefaults.standard.set(faces.rawValue, forKey: "faceShape")
+            if !restoring { changed() }
+        }
+    }
     /// The picture behind the tiles in the Studio.
     struct Ground: Equatable {
         /// Which one it is, in the Studio's list, and where that is.
@@ -149,8 +157,8 @@ final class SceneModel: ObservableObject {
     /// Before something changes. true: something is being dragged.
     var willChange: ((Bool) -> Void)?
 
-    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, gaps: Bool, ground: Ground?, screenSide: ScreenSide?, file: SceneFile }
-    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, gaps: gaps, ground: ground, screenSide: screenSide, file: file) }
+    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, gaps: Bool, faces: FaceShape, ground: Ground?, screenSide: ScreenSide?, file: SceneFile }
+    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, gaps: gaps, faces: faces, ground: ground, screenSide: screenSide, file: file) }
 
     /// Back to how it was, as if it never changed.
     func restore(_ old: Saved) {
@@ -162,6 +170,7 @@ final class SceneModel: ObservableObject {
         restoring = true
         if fill != old.fill { fill = old.fill }
         if gaps != old.gaps { gaps = old.gaps }
+        if faces != old.faces { faces = old.faces }
         restoring = false
         ground = old.ground
         boxes = old.boxes
@@ -200,7 +209,7 @@ final class SceneModel: ObservableObject {
     var scene: SceneLayout {
         SceneLayout(mode: mode, box: box, crop: crop, fill: (arrangement != nil || mode == .background) && fill ? true : nil, source: source, files: fileNumbers,
                     zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil,
-                    stack: stacked ? stack : nil, arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide, gaps: arrangement == nil ? nil : gaps, behind: podcast ? ground?.file : nil)
+                    stack: stacked ? stack : nil, arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide, gaps: arrangement == nil ? nil : gaps, faces: arrangement == nil || faces == .circle ? nil : faces, behind: podcast ? ground?.file : nil)
     }
     var stacked: Bool { frame == .tall && arrangement == nil && mode != .camera }
     func isMode(_ one: SceneLayout.Mode) -> Bool { arrangement == nil && mode == one }
