@@ -97,7 +97,7 @@ extension SceneLayout {
         guard let from = on(self), let to = on(other), from.width > 0, from.height > 0, let p = places(in: frame, size: size).first(where: { $0.source == source })?.box else { return nil }
         let x = to.minX + (p.midX - from.minX) / from.width * to.width, y = to.minY + (p.midY - from.minY) / from.height * to.height
         let width = p.width / from.width * to.width / frame.width
-        return Box(x: Double(x / frame.width), y: Double(y / frame.height), width: max(frame.height > frame.width ? 0.3 : 0.08, Double(width)))
+        return Box(x: Double(x / frame.width), y: Double(y / frame.height), width: max(frame.height > frame.width ? 0.3 : 0.08, Double(width))).kept(in: to, frame)
     }
 
     /// The places of `monitors` and `staggered`: the screens, and people in circles over the main one. `there`: what has a picture, in the layout's order.
@@ -151,6 +151,20 @@ extension SceneLayout {
         let n = CGFloat(people.count), edge = min(under.width, under.height) * 0.04
         let d = min(min(under.width, under.height) * 0.34, (under.width - edge * (n + 1)) / n)
         return out + people.enumerated().map { i, one in put(one, CGRect(x: under.maxX - (d + edge) * CGFloat(i + 1), y: under.maxY - edge - d, width: d, height: d), d / 2) }
+    }
+}
+
+extension SceneLayout.Box {
+    /// The circle moved so all of it is in `r`, as far as it fits.
+    package func kept(in r: CGRect, _ frame: CGSize) -> Self {
+        guard frame.width > 0, frame.height > 0 else { return self }
+        func at(_ v: Double, _ low: CGFloat, _ high: CGFloat, _ whole: CGFloat) -> Double {
+            let half = CGFloat(width) * frame.width / 2
+            return Double((high - low < half * 2 ? (low + high) / 2 : min(max(CGFloat(v) * whole, low + half), high - half)) / whole)
+        }
+        var new = self
+        (new.x, new.y) = (at(x, r.minX, r.maxX, frame.width), at(y, r.minY, r.maxY, frame.height))
+        return new
     }
 }
 

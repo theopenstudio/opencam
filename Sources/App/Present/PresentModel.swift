@@ -404,7 +404,10 @@ final class PresentModel: ObservableObject {
         let sizes = Dictionary((all ?? monitors).map { (source($0), $0.frame.size) }) { a, _ in a }
         var box = PresentPlaces.box(spot ?? circle, on: monitor.frame, in: layout, frame: size, sizes: sizes)
         // Side by side a monitor is small, and your face on it must still be seen.
-        if layout.arrangement != .round { box.width = max(box.width, 0.08) }
+        if layout.arrangement != .round {
+            box.width = max(box.width, 0.08)
+            if let seen = layout.ownPlaces(in: size, size: { $0.isScreen ? sizes[$0] : size }).first(where: { $0.source == layout.mainScreen })?.box { box = box.kept(in: seen, size) }
+        }
         return layout.with(.me) { $0.box = box }
     }
 
