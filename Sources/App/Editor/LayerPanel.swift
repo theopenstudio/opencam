@@ -36,26 +36,6 @@ extension EditorModel {
     }
 }
 
-/// The words, and the panel beside them. In a narrow window the panel takes their place while something is selected, or while the library is open.
-struct WithInspector<Content: View>: View {
-    let model: AppModel
-    @ObservedObject var edit: EditorModel
-    let gap: Double
-    @ViewBuilder let content: Content
-    @AppStorage(EditorColumns.panel) private var panel = 0.0
-
-    var body: some View {
-        GeometryReader { geo in
-            let wide = geo.size.width >= 560, side = EditorColumns.panel(panel, usual: min(340, geo.size.width * 0.44), room: geo.size.width, gap: gap)
-            HStack(spacing: gap) {
-                let instead = !wide && edit.showsInspector && (edit.selectedLayer != nil || edit.inspector == .footage)
-                if !instead { content }
-                if edit.showsInspector, wide { InspectorPanel(model: model, edit: edit).frame(width: side).modifier(ColumnGrip(EditorColumns.panel, edge: .leading, gap: gap)) } else if instead { InspectorPanel(model: model, edit: edit) }
-            }
-        }
-    }
-}
-
 /// The selected layer's settings, and what each job added.
 struct LayerPanel: View {
     let model: AppModel

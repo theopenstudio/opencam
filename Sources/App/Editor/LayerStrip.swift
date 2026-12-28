@@ -6,7 +6,17 @@ import SwiftUI
 struct LayerStrip: View {
     @ObservedObject var edit: EditorModel
     @Environment(\.fit) private var fit
+    @Environment(\.tile) private var tile
     private static let gap = 3.0
+
+    /// One row, and how many show before they scroll. The words need the room in a smaller window.
+    private static func rows(_ fit: Double) -> (height: Double, most: Int) { (fit < 0.8 ? 18 : 22, fit < 0.8 ? 2 : fit < 0.95 ? 3 : 6) }
+
+    /// How high it is, with the gap over it. 0 without layers.
+    @MainActor static func height(_ edit: EditorModel, _ fit: Double, gap over: Double) -> Double {
+        let kinds = kinds(edit.timeline).count, (row, most) = rows(fit)
+        return kinds == 0 || edit.original ? 0 : Double(min(kinds, most)) * (row + gap) - gap + over
+    }
 
     static func kinds(_ t: Timeline) -> [Layer.Kind] {
         let there = Set((t.layers ?? []).filter(\.isUsable).compactMap(\.kind))
@@ -16,16 +26,20 @@ struct LayerStrip: View {
     var body: some View {
         let kinds = Self.kinds(edit.timeline)
         if !kinds.isEmpty, !edit.original {
-            // The words need the room in a smaller window, so more rows than this scroll.
-            let row = fit < 0.8 ? 18.0 : 22, most = fit < 0.8 ? 2 : fit < 0.95 ? 3 : 6
+            let (row, most) = Self.rows(fit)
             let all = Double(kinds.count) * (row + Self.gap) - Self.gap, shown = Double(min(kinds.count, most)) * (row + Self.gap) - Self.gap
             ScrollViewReader { reader in
             ScrollView(.vertical, showsIndicators: kinds.count > most) {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: Self.gap) {
-                        ForEach(kinds, id: \.self) { Text($0.row).font(.system(size: fit < 0.8 ? 11 : 12)).lineLimit(1).frame(height: row).id($0) }
+                        ForEach(kinds, id: \.self) { kind in
+                            Group {
+                                if tile.slim { Circle().fill(kind.color).frame(width: 9, height: 9).help(kind.row).accessibilityLabel(kind.row) } else { Text(kind.row).font(.system(size: fit < 0.8 ? 11 : 12)).lineLimit(1) }
+                            }
+                            .frame(height: row).id(kind)
+                        }
                     }
-                    .frame(width: max(116, 140 * fit), alignment: .leading)
+                    .frame(width: tile.slim ? EditTimeline.iconsWidth : max(116, 140 * fit), alignment: tile.slim ? .center : .leading)
                     .howTo("Layers")
                     GeometryReader { geo in
                         let per = max(edit.span, 0.1) / edit.zoom / max(geo.size.width, 1)

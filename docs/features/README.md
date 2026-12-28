@@ -10,7 +10,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 
 **Recording:** [Basic controls](recording/basics.md) · [Camera records to its own card](recording/own-card.md) · [Screen sharing](recording/screen-sharing.md) · [Quick screen recording](recording/quick-screen.md) · [Studio](recording/podcast.md) · [Reading a script and Follow Voice](recording/teleprompter.md) · [Marking mistakes](recording/marks.md) · [Notes while you record](recording/notes.md)
 
-**Editing:** [Editing basics](editing/basics.md) · [Versions](editing/versions.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Two camera angles](editing/angles.md) · [Fix Stretched Picture](editing/fix-stretched-picture.md) · [Items](editing/items.md) · [AI instructions and learning](editing/ai-instructions.md) · [Transcript](editing/transcript.md) · [Frame expansion](editing/rooms.md) · [Blur](editing/blur.md) · [Notes](editing/notes.md) · [Color](editing/color.md) · [Sound](editing/sound.md) · [Script](editing/script.md) · [Overlays](editing/overlays.md) · [Captions](editing/captions.md) · [Layers](editing/layers.md) · [Agents](editing/agents.md)
+**Editing:** [Editing basics](editing/basics.md) · [Rearrange the editor](editing/layout.md) · [Versions](editing/versions.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Two camera angles](editing/angles.md) · [Fix Stretched Picture](editing/fix-stretched-picture.md) · [Items](editing/items.md) · [AI instructions and learning](editing/ai-instructions.md) · [Transcript](editing/transcript.md) · [Frame expansion](editing/rooms.md) · [Blur](editing/blur.md) · [Notes](editing/notes.md) · [Color](editing/color.md) · [Sound](editing/sound.md) · [Script](editing/script.md) · [Overlays](editing/overlays.md) · [Captions](editing/captions.md) · [Layers](editing/layers.md) · [Agents](editing/agents.md)
 
 **Jobs:** [Jobs](jobs.md)
 
@@ -42,6 +42,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | Color | Palettes, per camera, per part, undo, save, the held key, no new player while it plays | How it looks with the real color engine, dragging by hand |
 | Sound | Picking, strength, undo, save, rename, delete, use for new takes, the raw package, the cache | How it sounds by ear, the held key by hand |
 | Editing basics | Cuts, undo, playing, clean voice | Dragging with a mouse |
+| Rearrange the editor | 8,000 made-up moves in a row, each layout in the smallest window and a large one. Dragging, Esc, handles and VoiceOver with made-up mouse moves, saving | Dragging with a real mouse, the menu by hand |
 | Versions | Saving, switching, renaming, deleting, damaged files, which recordings stay, in the editor and in both kinds of folder | Clicking through the menu and the questions by hand, Claude's tools with the app open |
 | Arrange | Moving, copying, trimming, hiding cuts, playing, raw package | Using a real mouse, and how it feels |
 | Add to a take | Saving, playing, export, where the new part goes | Recording with a live camera |

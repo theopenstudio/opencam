@@ -731,6 +731,7 @@ struct ControlFace: View {
     @Environment(\.stackedControls) private var stacked
     @Environment(\.tallControls) private var tall
     @Environment(\.keylessControls) private var keyless
+    @Environment(\.iconControls) private var icons
     @Environment(\.isEnabled) private var enabled
     @State private var over = false
 
@@ -738,7 +739,9 @@ struct ControlFace: View {
 
     var body: some View {
         VStack(spacing: 5 * fit) {
-            if stacked {
+            if icons {
+                Image(systemName: icon).font(.system(size: 15)).foregroundStyle(filled ? textColor : tint).accessibilityLabel(title)
+            } else if stacked {
                 VStack(spacing: 3 * fit) {
                     Image(systemName: icon).font(.system(size: 20 * max(fit, 0.8))).frame(height: 22 * max(fit, 0.8))
                         .foregroundStyle(filled ? textColor : tint)
@@ -756,19 +759,19 @@ struct ControlFace: View {
                     }
                 }
             }
-            if !key.isEmpty { KeyCap(key) } else if !keyless { KeyCap("M").hidden() }
+            if icons {} else if !key.isEmpty { KeyCap(key) } else if !keyless { KeyCap("M").hidden() }
         }
         .foregroundStyle(textColor)
-        .padding(.horizontal, 3)
+        .padding(.horizontal, icons ? 0 : 3)
         .frame(maxWidth: .infinity)
-        .frame(height: ControlButton.height(fit, tall: tall))
+        .frame(height: icons ? 34 : ControlButton.height(fit, tall: tall))
         .background(filled ? tint == .red ? Kit.stop : tint == .yellow ? Kit.amber : tint : over && enabled ? .white.opacity(0.2) : Kit.fill, in: shape)
         .overlay(shape.strokeBorder(.white.opacity(filled ? 0.3 : 0.14)))
         .contentShape(shape)
         .onHover { over = $0 }
     }
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous) }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: icons ? Kit.Corner.small : Kit.Corner.card, style: .continuous) }
 }
 
 private struct SettingsOnRightClick: ViewModifier {

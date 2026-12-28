@@ -16,6 +16,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 - Leaving Record or the Home device check for another room rests the camera. Coming back shows camera choices when the preview is off, and selecting a camera or pressing `R` wakes it. During a take the rooms can't be changed.
 
 - Nothing is cut off, and no control is hidden, at any size down to 800 by 600. The window can't be made smaller.
+- In the editor every part is a tile that can be moved and resized: [Rearrange the editor](editing/layout.md).
 - On the editor's bottom bar every button is the same size, with its icon over its name and key. A new button goes in that row (`ButtonRow`) and shares the space by itself. In a small window the row becomes two lines, still all one size.
 - The bottom bar holds no button for something that has a tab on the words panel, or a place by the picture: Play, the frame and the cuts are under the picture, and Export is at the top.
 - When there is less room, in this order: text, buttons and panels shrink, then rows of controls go onto more lines. The picture gives up its room first.

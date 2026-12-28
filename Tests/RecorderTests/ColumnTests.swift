@@ -24,10 +24,6 @@ final class ColumnTests: XCTestCase {
     }
 
     func testThePanelStaysWithinTheWindow() {
-        XCTAssertEqual(EditorColumns.panel(0, usual: 320, room: 1000, gap: 12), 320, "not dragged")
-        XCTAssertEqual(EditorColumns.panel(500, usual: 320, room: 1000, gap: 12), 500)
-        XCTAssertEqual(EditorColumns.panel(900, usual: 320, room: 1000, gap: 12), 728, "the video keeps some room")
-        XCTAssertEqual(EditorColumns.panel(500, usual: 320, room: 300, gap: 12), 240, "a smaller window")
         XCTAssertEqual(ColumnGrip.dragged(from: 300, by: 50, edge: .trailing), 350)
         XCTAssertEqual(ColumnGrip.dragged(from: 300, by: 50, edge: .leading), 250)
         XCTAssertEqual(ColumnGrip.dragged(from: 300, by: 500, edge: .leading), 240)

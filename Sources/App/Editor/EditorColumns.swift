@@ -12,14 +12,9 @@ enum EditorColumns {
     static func key(_ kind: StageLayout.Kind) -> String { kind == .tall ? tall : words }
 
     /// What was dragged for this key. nil: never, or put back.
-    static func picked(_ key: String) -> Double? {
-        let w = UserDefaults.standard.double(forKey: key)
+    static func picked(_ key: String, _ defaults: UserDefaults = .standard) -> Double? {
+        let w = defaults.double(forKey: key)
         return w > 0 ? w : nil
-    }
-
-    /// The panel's width with this much room for it and what's beside it. `usual` is its width until it's dragged.
-    static func panel(_ picked: Double, usual: Double, room: Double, gap: Double) -> Double {
-        picked > 0 ? max(least, min(picked, room - gap - rest)) : usual
     }
 }
 
@@ -81,29 +76,6 @@ struct ColumnGrip: ViewModifier {
                     .howTo(help, "Drag to make this side wider or narrower. Double-click for the usual size.")
                     .offset(x: edge == .trailing ? geo.size.width + (gap - GripBar.reach) / 2 : -(gap + GripBar.reach) / 2)
             }
-        }
-    }
-}
-
-/// The handle above the timeline, in the gap over it. Drag up for a taller timeline, double-click for the usual height.
-struct TimelineGrip: ViewModifier {
-    let gap: Double
-    @Environment(\.fit) private var fit
-    @AppStorage("timelineSize") private var scale = 1.0
-    @State private var start: Double?
-
-    func body(content: Content) -> some View {
-        content.overlay(alignment: .top) {
-            GripBar(upright: false, held: start != nil)
-                .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { g in
-                        if start == nil { start = scale }
-                        scale = min(max((start ?? 1) - g.translation.height / (124 * fit), 0.6), 2)
-                    }
-                    .onEnded { _ in start = nil })
-                .onTapGesture(count: 2) { scale = 1 }
-                .howTo("Resize the editor's parts", "Drag up for a taller timeline, or down for a bigger picture. Double-click for the usual size.")
-                .offset(y: -(gap + GripBar.reach) / 2)
         }
     }
 }
