@@ -150,7 +150,7 @@ Older versions open it as a take with two cameras.
 
 `<take>.progress.json` in `takes/` (or beside a legacy recording) has an optional `postedAt` date, encoded as seconds since the Apple reference date (2001-01-01 UTC). If absent, a take is Edited when it has a finished video export and Editing otherwise. A posted take and its finished exports are Done until reopened. Reopening saves the file with no `postedAt`. The progress file moves and goes to Trash with the take. A take without this file loads as usual. New in 1.99.15.
 
-`roughAt` is when the person said that this is a rough take, a date like `postedAt`. New in 1.111.
+`roughAt` is when the person said that this is a rough draft, a date like `postedAt`: with Rough take, or, since 1.118, with New project from this... right after stopping. It does not say that takes to record were looked for in it. New in 1.111.
 
 `roughTake` is the name of the rough take this one was planned from, when it was recorded from a card in To record. New in 1.111.
 

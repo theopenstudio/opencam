@@ -21,6 +21,12 @@ Find, name, sort and trash what you recorded.
 - Parts recorded into a take are not takes of their own.
 - Right-clicking a take and its "..." button show the same menu. With several selected, it applies to all of them. A project has one too.
 - Moving takes to another project moves their parts, edits and exports, also what another program exported from them, like a reel from Claude. Files are renamed, never copied, all or nothing. If the Mac stops halfway, the next start puts them back. Move back undoes it.
+- Right after you stop, one Project menu puts the new take in a project, in Unsorted, or in a new project made from it. It is in the bar over the editor and in the line in Record, and its face shows the project's name.
+- New project from this... asks for a name, filled with the take's name. The take moves in and is marked as the project's rough draft (the Rough take mark). Nothing is sent to an AI.
+- Picking or making a project there also picks it for the next takes.
+- The take stays open while it moves, at the same place, with the bar. An edit made just before is saved first, and later ones are saved where the take is now.
+- Move back undoes it: the take, the mark if this put it there, the project that was picked before, and a project made only for this, if nothing at all is left in it.
+- A move that can't be done leaves the take where it was and says why: no name, a name that is taken, a file in the way, or the take still being used (a video being made, a copy or send, a job, a frame expansion, files being copied in, or a call that is on, for a call's take). No empty project is left behind.
 - Deleting a project asks first. It is refused while a take in another project plays something in it.
 - Projects are folders in a row at the top of the Cutting room: All Takes, Unsorted, each project, then New Project. Each says how many takes it has. The one shown is filled.
 - A take is in exactly one project, because a project is a real folder on disk. Overlap, like a series that is also motivational, is what tags are for.
@@ -43,11 +49,13 @@ In Record, edit the suggested next take name before recording. Click the folder 
 5. To trash the take you are editing, click the trash can beside its name. To trash one from the list, click the trash can in the Cutting room or right-click an original take in All footage and choose Delete. You are asked first, and Put it back brings it back. For a filed copy in All footage, open the original in the Cutting room to delete it.
 
 6. Click the x to dismiss a move or Trash confirmation. Undo in the Cutting room still works while the confirmation is recent.
+7. Right after you stop, click **Project** in the bar at the top (or in the line in Record). Pick a project, or **New project from this...** and name it. Click Move back to undo.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-28 | A new take could only be filed by going to the Cutting room and dragging it onto a folder, and a new project had to be made first, apart from the take. | A Project menu right after Stop, with New project from this... (ARI-1264). The project picked there is also where the next takes go. |
 | 2026-12-27 | The take that was open in the editor could not be deleted there. You had to go back and find it. | A trash can beside its name, with the same question. |
 | 2026-12-18 | Posted takes cluttered ongoing work. | A take can be marked as posted and reopened, with matching workflow views across the Cutting room, All footage and Finished videos. |
 | 2026-12-17 | Unsorted on the recording bar described storage but did not invite a project choice. | Project is the empty selection prompt; a selected folder shows its own name, and the take title can be edited before recording. |

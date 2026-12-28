@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.118 (2026-12-28)
+
+- Right after you stop, a Project menu in the bar, and in the line in Record, puts the new take in a project or in Unsorted. The take stays open. Your next takes go to that project too, and Move back undoes it (ARI-1264).
+- New project from this...: name a project and the take moves into it, marked as its rough draft. Nothing is sent to an AI.
+- Rough take on a take in no project makes a project named after it first. A take recorded from one of its cards goes to that project.
+- A take is no longer moved, renamed into another project or dragged away while a frame expansion is being made for it, files are being copied into its project, or, for a call's take, while the call is on.
+
 ## 1.117.1 (2026-12-28)
 
 - Guest calls: a guest who drops out or reloads and comes back while the same part records has a call copy for each visit. Before, the copy ended where they dropped, and for a guest whose browser can't record itself that was all there was (ARI-1102).

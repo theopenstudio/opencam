@@ -21,6 +21,17 @@ extension AppModel {
     }
 
     private func startRough(_ take: TakeItem, _ lens: String?) {
+        // It may have moved while a question was up.
+        let take = library.now(take)
+        guard take.project == nil, rough.run(on: take.name) == nil, !filing.contains(take.name) else { return look(take, lens) }
+        // A take in no project gets one first. When that fails, nothing is started and nothing is sent.
+        Task {
+            guard library.now(take).project == nil, let moved = await file(take.movie, new: freeProject(take.title)) else { return }
+            look(moved, lens)
+        }
+    }
+
+    private func look(_ take: TakeItem, _ lens: String?) {
         guard let id = rough.start(take, lens: lens) else { return }
         tell(.init(text: "Looking for takes to record in \(take.title). You can go on meanwhile.", job: id))
     }
@@ -62,6 +73,6 @@ struct RoughMark: View {
     let take: String
 
     var body: some View {
-        Text(rough.run(on: take)?.step.rawValue ?? "Rough take").font(.system(size: 11)).foregroundStyle(.quiet).howTo("Rough take", "Takes to record were looked for in this one. It was not changed.")
+        Text(rough.run(on: take)?.step.rawValue ?? "Rough take").font(.system(size: 11)).foregroundStyle(.quiet).howTo("Rough take", "A rough draft: a project was started from it, or takes to record were looked for in it. Its recording was not changed.")
     }
 }

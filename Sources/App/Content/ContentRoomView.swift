@@ -34,6 +34,8 @@ extension AppModel {
         guard endScriptEdit(keep: true) else { return false }
         prompter.load(content.script(for: idea))
         if prompter.layout == .hidden { prompter.layout = .side }
+        // Recorded from a card: it goes where the rough take it came from is.
+        if let rough = idea.plan?.rough, let project = library.takes.first(where: { $0.name == rough })?.project { library.current = project }
         return true
     }
 
