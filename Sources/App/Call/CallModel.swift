@@ -27,6 +27,10 @@ final class CallModel: ObservableObject {
     private var counted: Set<String> = []
     /// The guest whose card shows the call: the first one who came.
     @Published private(set) var shown: String?
+    /// The guests with a card in the picture, in the order they came. People can come at any time, also in the middle of a take.
+    @Published private(set) var cards: [String] = []
+    /// The most that fit in the picture. Everybody else is seen by nobody but you, and is heard and recorded all the same.
+    static let mostCards = 4
     private(set) var page: CallPage?
     private(set) var room: String?
     /// Each guest's picture, as their recorder said.
@@ -187,6 +191,9 @@ final class CallModel: ObservableObject {
         let name = known[guest]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return name.isEmpty ? "Your guest" : name
     }
+
+    /// Where the page draws each guest in its view, as fractions from the top left. nil: in a grid. `round`: in circles.
+    func place(_ places: [String: CGRect]?, round: Bool = false) {}
 
     // MARK: Starting and ending
 
