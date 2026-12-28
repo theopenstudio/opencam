@@ -312,7 +312,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Delete](features/saving/takes.md) | Trash the take you are editing with the trash can beside its name, a take or several from the Cutting room, or original takes from All footage, or a project from the Cutting room. Delete Everywhere also trashes Footage's copies, and Put it back brings both back | Built |
 | [Takes in Footage](features/saving/takes.md) | Footage lists every take where it is, so it can be searched, with nothing copied. A switch in Settings, on at first. Another, off at first, also copies every take there. Only when Footage is installed | Built, tested |
 | [After each take](features/saving/takes.md) | Copy each take to a second folder, run your own command, or do nothing | Built |
-| [Updates](features/window.md) | A Restart now button switches to a newer version that is ready on your Mac | Built |
+| [Updates](features/window.md) | An Update ready, restart button switches to a newer version that is ready on your Mac. A build made while OpenCam is open waits for it | Built |
 | [One at a time](features/window.md) | Opening OpenCam when it is open brings its window to the front, also from another copy of the app | Built |
 | [Dismiss notifications](features/window.md) | Every notification banner has an x to hide it and may offer actions or settings. The 4K reminder stays hidden for the current camera and size | Built |
 | [Rooms](features/window.md) | A sidebar with Record, the Cutting room and the Library, the last take, How to and Settings. Only icons in a small window | Built |

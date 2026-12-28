@@ -641,6 +641,7 @@ final class AppModel: ObservableObject {
             MainActor.assumeIsolated { self?.goingToSleep(); self?.restCamera(asked: true) }
         }
         checkDisk()
+        updater.isBusy = { [weak self] in self?.cantRestart ?? false }
         updater.begin()
         engine.prepare { [weak self] camera, mic in
             MainActor.assumeIsolated {

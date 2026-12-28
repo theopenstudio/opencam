@@ -1,5 +1,6 @@
 @testable import Capture
 @testable import Recorder
+import SwiftUI
 import XCTest
 
 final class UpdaterTests: XCTestCase {
@@ -40,6 +41,35 @@ final class UpdaterTests: XCTestCase {
         XCTAssertTrue(Updater.isWhole(app))
         XCTAssertFalse(Updater.install(from: folder, over: app), "Nothing to switch to")
         XCTAssertTrue(Updater.isWhole(app), "It's put back")
+    }
+
+    /// Something began since the button was drawn: nothing quits, and the button goes.
+    @MainActor func testWaitsForWork() {
+        let updater = Updater()
+        var busy = true
+        updater.isBusy = { busy }
+        updater.restartNow()
+        XCTAssertTrue(updater.busy, "And this test still runs")
+        busy = false
+        XCTAssertFalse(updater.askBusy())
+        XCTAssertFalse(updater.busy)
+    }
+
+    /// The words that were asked for, and its help is there.
+    @MainActor func testButton() throws {
+        XCTAssertEqual(UpdateNotice.button, "Update ready, restart")
+        XCTAssertFalse(HelpCatalog.tip(UpdateNotice.button).isEmpty)
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { return }
+        for (name, width) in [("update-ready", 900.0), ("update-ready-small", 560)] {
+            let view = NoticeRow(message: UpdateNotice.message("1.118"), kind: .success, extra: Button(UpdateNotice.button) {}.focusable(false))
+                .padding(12).frame(width: width, height: 80).background(Color(white: 0.12)).environment(\.colorScheme, .dark)
+            let host = NSHostingView(rootView: view)
+            host.frame = NSRect(x: 0, y: 0, width: width, height: 80)
+            host.layoutSubtreeIfNeeded()
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+        }
     }
 
     func testNewName() throws {

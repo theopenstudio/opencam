@@ -143,6 +143,11 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
             }
             add(menu, "Mac Sound", "speaker.wave.2", checked: model.usesSound) { [model] in model.usesSound.toggle() }
         }
+        // Also here, for when the window is closed.
+        if model.app.updater.ready != nil, !model.app.cantRestart {
+            menu.addItem(.separator())
+            add(menu, UpdateNotice.button, "arrow.clockwise") { [model] in model.app.updater.restartNow() }
+        }
         // The Dock adds its own Show and Quit.
         guard !dock else { return }
         menu.addItem(.separator())
