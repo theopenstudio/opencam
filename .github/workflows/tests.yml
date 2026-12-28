@@ -66,6 +66,12 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: command -v ffmpeg || brew install ffmpeg
+      # Footage describes clips with the `claude` command. The tests never start it, but they need
+      # there to be one. This one only fails.
+      - working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p bin && printf '#!/bin/sh\nexit 1\n' > bin/claude && chmod +x bin/claude
+          echo "$PWD/bin" >> "$GITHUB_PATH"
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run pytest -q
