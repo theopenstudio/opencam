@@ -190,6 +190,8 @@ Everything under the editor's header is a tile. `EditorTiles` is a value with th
 
 The tiles are always the same views in the same order in one container. Only their places change, so a move never makes the player, a list or a text field anew. For the same reason a side panel that covers the words leaves them there, out of sight.
 
+What the side panel shows is `Inspector`: a layer's settings, Footage or the script chat. Something new that is read beside the words goes there before it becomes a sixth tile.
+
 *Instead of:* stacks in stacks, one for each arrangement. Moving a view to another stack makes it a new view, which stops the video and loses what was typed.
 
 *Instead of:* a grid with a size for every tile. A few rows and shares fit any window by themselves, and there is no layout with a hole in it.

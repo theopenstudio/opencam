@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.116 (2026-12-27)
+
+- The script chat is in the editor too (ARI-1241). Click Chat above the words and ask about the script of the take you are cutting, or for a better line. It opens in the side panel, beside the words, moves and sizes like every other part, and stays open in the next take.
+- It is the same chat as in Record. What you asked in one place is there in the other, and each has its own box for what you are typing. Use this changes the script's file and keeps the old version first. It never touches the video, its words or its cuts, and the chat says so under the suggestion.
+- If the script's file isn't there any more, the chat is about the lines you recorded with. With no script, it is about what you say in the video, as it is cut now. Both only answer: the panel says Read only, and there is no Use this.
+- In Record: a question you are typing now stays with its script when you open another one, and an answer on its way goes on and lands in the chat it was asked in. Before, it was stopped.
+- In a small window the transcript's text size buttons are in its three dots when they don't fit beside Chat, so the words keep their lines.
+
 ## 1.115 (2026-12-27)
 
 - Present (ARI-1243): show a whole monitor without OpenCam's window on it. The button is beside Add screen, before or during a take. With more than one monitor it shows a picture of each to pick from.

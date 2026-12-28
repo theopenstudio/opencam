@@ -77,7 +77,7 @@ package struct ScriptChatStore: Sendable {
     package static let standard = ScriptChatStore(root: TrainingFolder.standard.root.deletingLastPathComponent()
         .appendingPathComponent(NSClassFromString("XCTestCase") == nil ? "Script chats" : "ftc-test-script-chats", isDirectory: true))
 
-    /// A script: its file, or its title while it has none.
+    /// A script: its file, or its title while it has none. Or a take.
     package struct Key: Equatable, Sendable {
         package let id: String
         package let name: String
@@ -86,6 +86,12 @@ package struct ScriptChatStore: Sendable {
             name = url?.deletingPathExtension().lastPathComponent ?? title
             // The folder is followed through links. The file may be gone already, after a rename.
             id = url.map { $0.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent($0.lastPathComponent).path } ?? "title:" + title
+        }
+
+        /// A take that has no script to go by: its file name, which stays when the take gets a title or moves to another project.
+        package init(take: String) {
+            name = take
+            id = "take:" + take
         }
     }
 

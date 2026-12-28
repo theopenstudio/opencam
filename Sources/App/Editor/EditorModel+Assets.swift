@@ -183,7 +183,7 @@ extension EditorModel {
         change(new.count > 1 ? "Add \(new.count) Layers" : "Add \(first.kind?.title ?? "Layer")") { t in new.forEach { t.addLayer($0) } }
         selectLayer(first.id)
         // The panel stays for the next one.
-        if panel == .footage { inspector = .footage }
+        if panel == .footage || panel == .chat { inspector = panel }
         onSay?(new.count > 1 ? "\(new.count) layers added, one after the other" : "\(first.label) shows from \(Layer.clock(first.start)) to \(Layer.clock(first.end)). Drag it to move it")
     }
 }
