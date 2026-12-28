@@ -34,6 +34,10 @@ extension PresentModel {
         }
         menu.addItem(.separator())
         kit.add(menu, isStreaming() ? "Copy Stream Link" : "Let Someone Join", isStreaming() ? "link" : "person.badge.plus") { [weak self] in self?.invite() }
+        if inStream() {
+            let up = chatUp, new = chatNew
+            kit.add(menu, up ? "Hide Chat" : new > 0 ? "Show Chat (\(new) new)" : "Show Chat", up ? "bubble.left.and.text.bubble.right" : "bubble.left.fill") { [weak self] in self?.showChat(!up) }
+        }
         // The main window is hidden and can't ask, so the menu's second step does.
         for one in app.call.guests {
             sub(menu, app.call.name(of: one.id), "person.crop.circle") { list in

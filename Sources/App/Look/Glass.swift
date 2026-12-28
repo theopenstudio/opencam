@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The sizes everything is made from. A screen never makes up its own.
@@ -127,6 +128,55 @@ private struct GlassBack: View {
             shape.strokeBorder(LinearGradient(colors: [.white.opacity(strong ? 0.7 : 0.36), .white.opacity(strong ? 0.6 : 0.2)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// Frosted glass with soft edges, for a window of its own over other apps: what is behind the window shows through, blurred, and it melts into it.
+final class IcedGlass: NSView {
+    static let corner = 30.0, feather = 12.0
+    /// Over the blur, so white words read over a white page too.
+    static let tint = NSColor(srgbRed: 0.06, green: 0.07, blue: 0.1, alpha: 0.5)
+    private let blur = NSVisualEffectView(), shade = NSView()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        blur.material = .hudWindow
+        blur.blendingMode = .behindWindow
+        // The app is never in front while it shows.
+        blur.state = .active
+        blur.appearance = NSAppearance(named: .vibrantDark)
+        blur.maskImage = Self.mask()
+        shade.wantsLayer = true
+        shade.layer?.backgroundColor = Self.tint.cgColor
+        blur.addSubview(shade)
+        addSubview(blur)
+    }
+
+    required init?(coder: NSCoder) { nil }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        blur.frame = bounds
+        shade.frame = blur.bounds
+    }
+
+    /// A rounded block whose edges fade out. It stretches to any size from its middle.
+    static func mask() -> NSImage {
+        let cap = corner + feather * 2, side = cap * 2 + 1
+        let image = NSImage(size: CGSize(width: side, height: side), flipped: false) { all in
+            guard let c = NSGraphicsContext.current?.cgContext else { return false }
+            // Only the soft shadow of a block drawn far outside lands here, which is a blurred block.
+            let far = 4000.0, block = all.insetBy(dx: feather, dy: feather)
+            let scale = c.ctm.a
+            c.setShadow(offset: CGSize(width: far * scale, height: 0), blur: feather * scale, color: NSColor.black.cgColor)
+            c.addPath(CGPath(roundedRect: block.offsetBy(dx: -far, dy: 0), cornerWidth: corner, cornerHeight: corner, transform: nil))
+            c.fillPath()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: cap, left: cap, bottom: cap, right: cap)
+        image.resizingMode = .stretch
+        return image
     }
 }
 
