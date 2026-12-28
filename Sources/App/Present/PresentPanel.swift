@@ -224,7 +224,11 @@ struct PresentPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             header.frame(height: PanelPlaces.row)
             transport.frame(height: PanelPlaces.row).padding(.top, 8)
-            if scrolls { ScrollView { list }.scrollIndicators(.never).scrollBounceBehavior(.basedOnSize) } else { list }
+            // A list that goes on below fades out there, so it is seen to scroll.
+            if scrolls {
+                ScrollView { list.padding(.bottom, PanelPlaces.bottom) }.scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+                    .mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: PanelPlaces.bottom) } }
+            } else { list }
         }
         .frame(width: PanelPlaces.content, alignment: .leading)
         .padding(.top, PanelPlaces.top)
@@ -367,10 +371,15 @@ struct PresentPanel: View {
             }
             .frame(height: PanelPlaces.row).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).focusable(false).disabled(one.fixed)
+        .buttonStyle(BareStyle()).focusable(false).disabled(one.fixed)
         .help(one.on ? one.fixed ? "The last screen stays on." : "Take this screen out of the video." : "Add this screen to the video.")
         .accessibilityLabel("Screen \(one.monitor.name)").accessibilityValue(one.on ? "On" : "Off")
     }
+}
+
+/// A row as it is, also when it can't be switched: a screen that is on must not look off.
+private struct BareStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.7 : 1) }
 }
 
 /// A red dot and the time, orange while paused. Only this is drawn again as the time goes.
@@ -552,7 +561,7 @@ final class PanelGlass: NSView {
     static func mask(right: Bool, strength: Double) -> NSImage {
         let fade = 32.0, width = PanelPlaces.width
         // How strong from the inner edge on, as a part of the width.
-        let across: [(at: Double, a: Double)] = [(0, 0), (0.07, 0.34), (0.17, 0.84), (0.3, 0.95), (1, 1)]
+        let across: [(at: Double, a: Double)] = [(0, 0), (0.05, 0.1), (0.11, 0.42), (0.18, 0.82), (0.3, 0.95), (1, 1)]
         let down: [(at: Double, a: Double)] = [(0, 0), (0.25, 0.14), (0.5, 0.45), (0.75, 0.82), (1, 1)]
         func curve(_ stops: [(at: Double, a: Double)], _ v: Double) -> Double {
             guard let next = stops.firstIndex(where: { $0.at >= v }), next > 0 else { return v <= 0 ? stops[0].a : stops[stops.count - 1].a }
