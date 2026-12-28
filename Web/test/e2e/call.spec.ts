@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { makeCode } from '../../src/server/invite.ts';
 import { emailProof } from '../../src/core/email.ts';
 import { token } from '../token.ts';
-import { SERVER, BASE, roomName, openHost, guestLink, openGuest, join, toPage, messages, lastState, guestState, joinPieces, probe, complete, shareScreen, serverAsks, admit, openInvited, ask, waiting, letIn, inCall } from './pages.ts';
+import { SERVER, BASE, roomName, openHost, guestLink, openGuest, join, toPage, messages, lastState, guestState, joinPieces, probe, complete, shareScreen, serverAsks, admit, openInvited, ask, waiting, letIn, inCall, type Message } from './pages.ts';
 
 test('chat goes to everyone, or to one', async ({ browser }) => {
   const room = roomName();
@@ -222,6 +222,111 @@ test('a guest who reloads in the middle loses only a moment, and sends the rest'
 
   await guest.context.close();
   await host.context.close();
+});
+
+/**
+ * The spare copies of a guest, by when each started, as that tells two apart whatever they are called. Their sound can come in a
+ * moment after their picture, which ends one copy with next to nothing in it, so only those with a few pieces are looked at.
+ */
+async function copies(host: Page, guest = 'guest-1', after = 0): Promise<Message[][]> {
+  const all = (await messages(host, 'backup')).filter((m) => m.guest === guest && m.at > after);
+  return [...new Set(all.map((m) => m.at as number))].map((at) => all.filter((m) => m.at === at)).filter((own) => own.filter((m) => m.data).length >= 2);
+}
+
+/** OpenCam writes a name once: one that comes again with something else in it would be lost. */
+async function eachPieceHasItsOwnName(host: Page): Promise<void> {
+  const names = (await messages(host, 'backup')).map((m) => `${m.guest}/${m.take}/${m.part}/${m.segment}/${m.seq}`);
+  expect(new Set(names).size).toBe(names.length);
+}
+
+function plays(own: Message[]): void {
+  expect(new Set(own.map((m) => m.segment)).size).toBe(1);
+  const { file, seqs, final } = joinPieces(own, 'spare.mp4');
+  expect(complete(seqs) && final).toBe(true);
+  expect(probe(file).video).toBe('h264');
+}
+
+const hostTime = (host: Page) => host.evaluate(() => performance.timeOrigin + performance.now());
+
+test('a guest who reloads in the same part gets a second spare copy, beside the first', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const guest = await openGuest(browser, room);
+  await toPage(host.page, { type: 'record', take: 'REC_1', part: 0 });
+  await expect.poll(async () => (await copies(host.page)).length, { timeout: 30_000 }).toBe(1);
+  const left = await hostTime(host.page);
+  await guest.page.reload();
+  await join(guest.page);
+  await expect.poll(async () => (await copies(host.page, 'guest-1', left)).length, { timeout: 30_000 }).toBe(1);
+  await toPage(host.page, { type: 'stop', take: 'REC_1', part: 0 });
+  await expect.poll(async () => (await copies(host.page)).map((own) => own.at(-1)!.final), { timeout: 30_000 }).toEqual([true, true]);
+  await eachPieceHasItsOwnName(host.page);
+  for (const own of await copies(host.page)) plays(own);
+  await Promise.all([host, guest].map((p) => p.context.close()));
+});
+
+test('a guest who is away for longer, twice, has three spare copies, and the one who stayed has one', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const stays = await openGuest(browser, room, 'guest-sam');
+  await toPage(host.page, { type: 'record', take: 'REC_1', part: 0 });
+  await expect.poll(async () => (await copies(host.page, 'guest-sam')).length, { timeout: 30_000 }).toBe(1);
+  let left = 0;
+  for (const visit of [1, 2, 3]) {
+    const lee = await openGuest(browser, room, 'guest-lee');
+    await expect.poll(async () => (await copies(host.page, 'guest-lee', left)).length, { timeout: 30_000 }).toBe(1);
+    left = await hostTime(host.page);
+    if (visit === 3) await toPage(host.page, { type: 'stop', take: 'REC_1', part: 0 });
+    else {
+      await lee.context.close();
+      await expect.poll(async () => (await lastState(host.page))?.guests?.length, { timeout: 40_000 }).toBe(1);
+      await host.page.waitForTimeout(5000);
+    }
+    await expect.poll(async () => (await copies(host.page, 'guest-lee')).map((own) => own.at(-1)!.final), { timeout: 30_000 }).toEqual(Array(visit).fill(true));
+    if (visit === 3) await lee.context.close();
+  }
+  await expect.poll(async () => (await copies(host.page, 'guest-sam')).map((own) => own.at(-1)!.final), { timeout: 30_000 }).toEqual([true]);
+  await eachPieceHasItsOwnName(host.page);
+  for (const own of [...(await copies(host.page, 'guest-lee')), ...(await copies(host.page, 'guest-sam'))]) plays(own);
+  await Promise.all([host, stays].map((p) => p.context.close()));
+});
+
+test('a short blip in the connection keeps the same spare copy, and a new part gets one of its own', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const context = await browser.newContext(), page = await context.newPage();
+  await page.addInitScript(() => {
+    const open: WebSocket[] = [];
+    const Real = window.WebSocket;
+    (window as any).WebSocket = class extends Real {
+      constructor(...a: ConstructorParameters<typeof WebSocket>) {
+        super(...a);
+        open.push(this);
+      }
+    };
+    (window as any).__sockets = () => open.length;
+    (window as any).__blip = () => open.forEach((s) => s.close());
+  });
+  await page.goto(guestLink(room, 'guest-1'));
+  await join(page);
+  await toPage(host.page, { type: 'record', take: 'REC_1', part: 0 });
+  await expect.poll(async () => (await copies(host.page)).length, { timeout: 30_000 }).toBe(1);
+  const visit = await inCall(host.page, 'guest-1'), sockets = await page.evaluate(() => (window as any).__sockets());
+  expect(visit).toBeTruthy();
+  const had = (await copies(host.page))[0]!.length;
+  await page.evaluate(() => (window as any).__blip());
+  await expect.poll(() => page.evaluate(() => (window as any).__sockets())).toBeGreaterThan(sockets);
+  await expect.poll(async () => (await copies(host.page))[0]!.length, { timeout: 30_000 }).toBeGreaterThan(had + 2);
+  expect(await inCall(host.page, 'guest-1')).toBe(visit);
+  await toPage(host.page, { type: 'stop', take: 'REC_1', part: 0 });
+  await expect.poll(async () => (await copies(host.page)).map((own) => own.at(-1)!.final), { timeout: 30_000 }).toEqual([true]);
+  await toPage(host.page, { type: 'record', take: 'REC_1', part: 1 });
+  await expect.poll(async () => (await copies(host.page)).map((own) => own[0]!.part), { timeout: 30_000 }).toEqual([0, 1]);
+  await toPage(host.page, { type: 'stop', take: 'REC_1', part: 1 });
+  await expect.poll(async () => (await copies(host.page)).map((own) => own.at(-1)!.final), { timeout: 30_000 }).toEqual([true, true]);
+  await eachPieceHasItsOwnName(host.page);
+  for (const own of await copies(host.page)) plays(own);
+  await Promise.all([host.context, context].map((c) => c.close()));
 });
 
 test('pieces wait while the host is away, and arrive once it is back', async ({ browser }) => {

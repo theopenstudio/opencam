@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.115.1 (2026-12-27)
+
+- Guest calls: a guest who drops out or reloads and comes back while the same part records has a call copy for each visit. Before, the copy ended where they dropped, and for a guest whose browser can't record itself that was all there was (ARI-1102).
+- Guest calls: each call copy says when it started, so Separate Tracks puts it at its own place in the take and not at the start of the part. The copy of a guest whose browser can't record itself is in that list too. Takes from before stay as they are.
+- Guest calls: one more call copy, after a return or a pause, no longer makes OpenCam say that some of a guest's own recording is missing.
+- Under the hood: `npm run build -- --check` in `Web/`, also part of `npm test`, fails when the call page in the app is not what `Web/` builds.
+
 ## 1.115 (2026-12-27)
 
 - Present (ARI-1243): show a whole monitor without OpenCam's window on it. The button is beside Add screen, before or during a take. With more than one monitor it shows a picture of each to pick from.

@@ -64,7 +64,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 - A phone takes the camera away when it is locked or another app is in front, and no page can stop that. The page asks the phone to stay awake, says plainly what happened, and goes on in a new piece. A mic or camera the guest turned off stays off. It asks the host first, and records only what the host still records.
 - The guest's page never says Recording when nothing comes out of the recorder. On a phone it tries once more by itself, then says so and has a button.
 - Full screen is Record's. The Side panel can stay beside the picture there, is as wide as it was dragged, and never takes more than half.
-- Separate Tracks lists everyone: yours first, then each guest's camera and sound by name, and the copy the call kept of them.
+- Separate Tracks lists everyone: yours first, then each guest's camera and sound by name, and the copy the call kept of them. A guest who came back in the same part has a copy for each visit, each at its own place.
 - In the editor a guest's picture is moved, resized, cropped and masked by hand as yours is. A mask on a person stays on them when the layout changes.
 - No pause is cut while somebody talks, and the transcript says who said what. Each voice is listened to by itself.
 - Who talks when is worked out when the take ends and saved with it. Nothing is cut or switched by it yet.
@@ -160,6 +160,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 | 2026-12-24 | Ariel: a watermark for the Studio's videos, with the ones already added in a small row and a choice of where it goes, and a background picture behind the margins, the screen and the people. Templates were left out for now. | The logo became the watermark, so there is one system, not two. The background is one name in the layout, not a second recording or a layer: a layer would lie over the cards, and changing it afterwards would not follow the layout. |
 | 2026-12-25 | Each guest needed a link of their own, made by typing their email and name, and had to type that email again. Ariel asked for one link to share, with Let in as the only check. | One link for each room, copied in one click, and Let in as the only check. This replaces the links tied to an email from the day before. As anybody can have the link, guests now wait in a waiting room of their own: in the call's room, a changed page could read the names of who is there. A cap on that room can't lock anybody out of the call. Kept out: a list of links to manage, and a lock, as New Link does the same. |
 | 2026-12-25 | New room opened a form for a name, in the panel far from the button, and the list of rooms had no way to add one. Ariel: "why can't it be easier to create rooms?" | One click makes it, from the Control bar or the list, with a name that can be changed. The form is gone. |
+| 2026-12-27 | A review: the copy the call keeps of a guest was numbered from 0 at each visit. Whoever came back in the same part got names that were on the disk already, so the rest was not kept. | The host page counts on for each guest, for as long as the call is open. Nothing on the disk is written over or renamed, and each copy is placed by when it started. |
 
 ## Code
 

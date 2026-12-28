@@ -381,9 +381,9 @@ final class CallTests: XCTestCase {
 
     /// A call that has joined, with a made-up server. What it asks that server is kept, and never sent.
     /// `letIn`: who was let in already, so the server isn't asked about them again.
-    @MainActor private func madeUpCall(letIn: [String: String] = ["guest-dana": "", "guest-sam": ""]) throws -> (CallModel, CallPage, () -> [String]) {
+    @MainActor private func madeUpCall(letIn: [String: String] = ["guest-dana": "", "guest-sam": ""], html: String = "<!doctype html>") throws -> (CallModel, CallPage, () -> [String]) {
         final class Asked { var paths: [String] = [] }
-        let call = CallModel(), asked = Asked(), page = try quietPage()
+        let call = CallModel(), asked = Asked(), page = try quietPage(html)
         call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: "https://guests.example.com") }
         call.secret = { "hush" }
         call.ask = { request in await MainActor.run { asked.paths.append(request.url?.lastPathComponent ?? "") } }
@@ -648,6 +648,98 @@ final class CallTests: XCTestCase {
         await call.settled()
     }
 
+    /// A made-up call that records one part from the Mac's clock at 1000 seconds, with a page that only tells the time.
+    @MainActor private final class RecordedCall {
+        let call: CallModel, page: CallPage, folder: URL, offset: Double
+        private(set) var arrived: [String: Bool] = [:]
+
+        init(_ made: (CallModel, CallPage, () -> [String]), in dir: URL) async throws {
+            (call, page) = (made.0, made.1)
+            folder = dir.appendingPathComponent("guests/REC_1")
+            var read: Double?
+            for _ in 0..<250 where read == nil { read = await made.1.clockOffset(); if read == nil { try await Task.sleep(for: .milliseconds(20)) } }
+            offset = try XCTUnwrap(read)
+            call.onArrived = { [weak self] in self?.arrived[$1] = $3 }
+            call.takeStarted("REC_1", movie: dir.appendingPathComponent("REC_1.mov"))
+            page.onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: "guest-dana", name: "Dana"), CallGuest(id: "guest-sam", name: "Sam")])))
+            call.partStarted("REC_1", at: 0)
+            call.tick((host: 1000, file: 0))
+        }
+
+        /// A whole segment: what is in it, and the last piece. `at`: the Mac's clock, in seconds.
+        func send(_ guest: String, _ kind: Piece.Kind, _ segment: Int, part: Int = 0, at: Double, _ data: String) {
+            let start = offset + at * 1000
+            if kind == .full { page.onMessage?(.guestRecording(.init(guest: guest, take: "REC_1", part: part, segment: segment, at: start, error: 1, mime: "video/mp4", width: 640, height: 360))) }
+            for (seq, data) in [data, ""].enumerated() {
+                page.onMessage?(.piece(.init(kind: kind, guest: guest, take: "REC_1", part: part, segment: segment, seq: seq, final: seq == 1, at: start, data: Data(data.utf8))))
+            }
+        }
+
+        func note(_ guest: String) -> GuestRecord? { try? JSONDecoder().decode(GuestRecord.self, from: Data(contentsOf: folder.appendingPathComponent("\(guest)/guest.json"))) }
+
+        /// The call's copies of a guest that are joined and written down, once there are this many. What there is after five seconds if not.
+        func copies(_ guest: String, _ count: Int) async throws -> [GuestSegment] {
+            func have() -> [GuestSegment] { (note(guest)?.segments ?? []).filter { $0.backup != nil } }
+            for _ in 0..<250 where have().count < count { try await Task.sleep(for: .milliseconds(20)) }
+            return have()
+        }
+
+        func text(_ guest: String, _ file: String?) throws -> String { try String(contentsOf: folder.appendingPathComponent("\(guest)/\(XCTUnwrap(file))"), encoding: .utf8) }
+
+        func finish(_ guest: String) async throws -> Bool? {
+            call.takeFinished("REC_1", length: 1000, thrown: false)
+            for _ in 0..<250 where arrived[guest] == nil { try await Task.sleep(for: .milliseconds(20)) }
+            call.leave()
+            await call.settled()
+            return arrived[guest]
+        }
+    }
+
+    private static let clockPage = "<!doctype html><script>window.opencam = { now: () => performance.timeOrigin + performance.now(), receive() {} }</script>"
+
+    /// Dana's browser records nothing, so the call's copy is all there is. They drop out twice, once for long, and each visit is kept at its own time.
+    @MainActor func testTheCallsCopyOfEachVisitIsKeptAndLinedUp() async throws {
+        let c = try await RecordedCall(try madeUpCall(html: Self.clockPage), in: try temp())
+        c.send("guest-sam", .backup, 0, at: 1002, "sam")
+        for (i, at) in [1002.0, 1030, 1900].enumerated() { c.send("guest-dana", .backup, i, at: at, "visit \(i)") }
+        let three = try await c.copies("guest-dana", 3), one = try await c.copies("guest-sam", 1)
+        XCTAssertEqual(three.map(\.backup), ["backup-p0-s0.mp4", "backup-p0-s1.mp4", "backup-p0-s2.mp4"])
+        XCTAssertEqual(try three.map { try c.text("guest-dana", $0.backup) }, ["visit 0", "visit 1", "visit 2"])
+        XCTAssertEqual(try one.map { try c.text("guest-sam", $0.backup) }, ["sam"], "The one who stayed has one")
+        // Two readings of the page's clock, so not to the millisecond.
+        for (copy, at) in zip(three + one, [1002.0, 1030, 1900, 1002]) { XCTAssertEqual(try XCTUnwrap(copy.backupAt), at, accuracy: 0.1) }
+        let dana = try XCTUnwrap(c.note("guest-dana"))
+        XCTAssertEqual([dana.name, dana.movie], ["Dana", "REC_1.mov"], "Without the movie, Separate Tracks can't show it")
+        XCTAssertEqual(dana.parts.first?.clock, 1000)
+        c.call.leave()
+        await c.call.settled()
+    }
+
+    /// The call's copies are counted apart from their own recording, so one more of them is nothing of theirs to wait for.
+    @MainActor func testASecondCopyIsNotAMissingRecording() async throws {
+        let c = try await RecordedCall(try madeUpCall(html: Self.clockPage), in: try temp())
+        c.send("guest-sam", .full, 0, at: 1001, "own")
+        for (i, at) in [1002.0, 1030].enumerated() { c.send("guest-sam", .backup, i, at: at, "visit \(i)") }
+        let two = try await c.copies("guest-sam", 2)
+        XCTAssertEqual(two.count, 2)
+        let whole = try await c.finish("guest-sam")
+        XCTAssertEqual(whole, true)
+    }
+
+    /// One visit: their own recording and one copy of it, both kept as they came.
+    @MainActor func testOneVisitHasTheirOwnRecordingAndOneCopy() async throws {
+        let c = try await RecordedCall(try madeUpCall(html: Self.clockPage), in: try temp())
+        c.send("guest-sam", .full, 0, at: 1001, "own")
+        c.send("guest-sam", .backup, 0, at: 1002, "copy")
+        let one = try await c.copies("guest-sam", 1)
+        XCTAssertEqual(one.map(\.segment), [0])
+        XCTAssertEqual(try c.text("guest-sam", one.first?.backup), "copy")
+        XCTAssertEqual(try XCTUnwrap(one.first?.at), 1001, accuracy: 0.1, "When their own started, not the copy")
+        XCTAssertEqual(try c.text("guest-sam", "full/0/0/0.part"), "own")
+        let whole = try await c.finish("guest-sam")
+        XCTAssertEqual(whole, true)
+    }
+
     func testThePageIsToldWhoWasLetInAndSaysWhichVisitItIs() {
         XCTAssertEqual(FromApp.letIn(["guest-b": "PA_2", "guest-a": "PA_1"]).message as NSDictionary, ["type": "let", "guests": [["guest": "guest-a", "visit": "PA_1"], ["guest": "guest-b", "visit": "PA_2"]]])
         XCTAssertEqual(read(#"{"type":"state","room":"connected","guests":[{"identity":"guest-a","visit":"PA_1"}]}"#),
@@ -866,6 +958,10 @@ final class CallTests: XCTestCase {
         // Nothing half written is left beside it.
         let names = try FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)
         XCTAssertEqual(names, ["0.part"])
+        // The call's copy the same way, and the same number in another segment is another piece.
+        var copies: [GuestStore.Saved] = []
+        for (segment, text) in [(0, "first"), (0, "first"), (1, "second"), (1, "second")] { copies.append(try await store.save(piece(0, text, segment: segment, kind: .backup))) }
+        XCTAssertEqual(copies, [.new, .again, .new, .again])
     }
 
     func testBadNamesNeverBecomePaths() async throws {
@@ -982,9 +1078,9 @@ final class CallTests: XCTestCase {
     }
 
     /// A call's page that never loads anything: no server, no camera, no mic and no window.
-    @MainActor private func quietPage() throws -> CallPage {
+    @MainActor private func quietPage(_ html: String = "<!doctype html>") throws -> CallPage {
         let folder = try temp()
-        try Data("<!doctype html>".utf8).write(to: folder.appendingPathComponent("index.html"))
+        try Data(html.utf8).write(to: folder.appendingPathComponent("index.html"))
         return try XCTUnwrap(CallPage(files: folder))
     }
 

@@ -5,15 +5,16 @@
 //                           dist/host     the call inside OpenCam
 //   node build.mjs --app    the same, then copies dist/host into ../Resources/Call, where the app finds it,
 //                           with the guest page in Resources/Call/guest, for trying a call on one Mac
+//   node build.mjs --check  the same as without, then fails if ../Resources/Call isn't what was just built
 
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, 'dist');
-const app = process.argv.includes('--app');
+const app = process.argv.includes('--app'), check = process.argv.includes('--check');
 const version = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version;
 const note = `/* OpenCam call ${version}. Built from Web/ in https://github.com/theopenstudio/opencam with build.mjs. Do not edit. */`;
 
@@ -84,13 +85,23 @@ writeFileSync(
   ) + '\n',
 );
 
+const into = join(here, '../Resources/Call'), guestFiles = ['app.js', 'index.html', 'style.css', 'icon.svg'];
 if (app) {
-  const into = join(here, '../Resources/Call');
   rmSync(into, { recursive: true, force: true });
   cpSync(host, into, { recursive: true });
   const intoGuest = join(into, 'guest');
   mkdirSync(intoGuest, { recursive: true });
-  for (const file of ['app.js', 'index.html', 'style.css', 'icon.svg']) cpSync(join(guest, file), join(intoGuest, file));
+  for (const file of guestFiles) cpSync(join(guest, file), join(intoGuest, file));
   console.log(`Copied the call page and the guest page into ${into}`);
 }
 console.log('Built dist/site, dist/vercel and dist/host');
+
+if (check) {
+  const built = [...['host.js', 'index.html', 'host.css'].map((f) => [join(host, f), f]), ...guestFiles.map((f) => [join(guest, f), join('guest', f)])];
+  const old = built.filter(([file, f]) => !existsSync(join(into, f)) || !readFileSync(file).equals(readFileSync(join(into, f)))).map(([, f]) => f);
+  if (old.length) {
+    console.error(`Resources/Call is not what Web/ builds: ${old.join(', ')}. Run npm run build -- --app and commit it.`);
+    process.exit(1);
+  }
+  console.log('Resources/Call is what Web/ builds');
+}
