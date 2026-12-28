@@ -310,12 +310,12 @@ final class StreamTests: XCTestCase {
         page.onMessage?(.chat(guest: "guest-a", text: "Can you zoom in?", only: false))
         try await wait("the block") { self.present.chatUp }
         engine.currentTime = 7
-        XCTAssertTrue(model.call.say("Sure"))
+        XCTAssertTrue(present.say("Sure"))
         model.stop()
         try await wait("saved") { !self.model.hasTake }
         let lines = try XCTUnwrap(ChatTrack.load(for: movie)?.lines)
         XCTAssertEqual(lines.map(\.text), ["Can you zoom in?", "Sure"])
-        XCTAssertEqual(lines.map(\.t), [3, 3], "Made-up takes are three seconds long, and nothing is after the end")
+        XCTAssertEqual(lines.map(\.t), [5, 7], "The time in the take")
         XCTAssertEqual(lines.map(\.from), ["guest-a", nil])
     }
 
