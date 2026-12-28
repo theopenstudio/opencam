@@ -16,6 +16,7 @@ Course.ftc/
     REC_20261206_171430.monitor2.screen.mov   a second monitor, recorded at the same time as .screen.mov
     REC_20261206_171430.monitor2.2.screen.mov the second monitor at another size, later
     REC_20261206_171430.monitor3.screen.mov   a third monitor, and so on
+    REC_20261206_171430.pointer.json where the pointer was and what was clicked, if a monitor was recorded
   takes/
     REC_20261206_171430.json         the take's document
     REC_20261206_171430.progress.json  posting status, when set
@@ -27,6 +28,35 @@ Course.ftc/
 Takes with no project are in `Inbox.ftc`, which the app shows as Unsorted. A project is an ordinary folder that you can copy or back up.
 
 While a take is being recorded, a hidden `.recording_<take>.json` is in the recordings folder, beside the projects. It has the movie's path, the camera and mic, the second camera's file and its time against the take, the take it goes into, the notes written on the picture so far (`notes`, as in the take's timeline), and which app on which Mac is recording it (for disks that can't lock files). It is gone once the take is saved. One that is left over is a take that was cut short: the app finishes it at the next start, so leave it there.
+
+## The pointer
+
+`<take>.pointer.json`, beside the movie, has where the pointer was and what was clicked while a whole monitor was in the take, so zooms and highlights can be made later. The pointer is in the screen's video too, as before. `schema` is `freethecam.pointer/1`. A take with no monitor in it has no such file, and neither has one of a shared window or app, a quick screen recording, or a take from before it was there. The take opens the same without it, also when it can't be read. It has no keys, no text and no window names. It is not in the take document's `media`, so older versions still read the document.
+
+```json
+{
+  "schema": "freethecam.pointer/1",
+  "screens": [{"n": 0, "from": 0, "to": 42.5, "w": 1920, "h": 1080}],
+  "moves": {"t": [1.017, 1.033, 6.2], "n": [0, 0, -1], "x": [0.5, 0.5042, 0], "y": [0.25, 0.2556, 0]},
+  "events": [
+    {"t": 2.4, "k": "down", "n": 0, "x": 0.5042, "y": 0.2556, "b": 0, "c": 1},
+    {"t": 2.5, "k": "up", "n": 0, "x": 0.5042, "y": 0.2556, "b": 0, "c": 1},
+    {"t": 3.1, "k": "scroll", "n": 0, "x": 0.5042, "y": 0.2556, "dx": 0, "dy": -48}
+  ]
+}
+```
+
+Times are the take's: seconds from the start, with pauses left out, to the millisecond. `n` is which monitor, as the screen files are numbered: 0 is `.screen.mov`, 1 is `.monitor2.screen.mov`. `x` and `y` are fractions of that monitor from its top left, 0 to 1.
+
+| Key | What it is |
+|---|---|
+| `screens` | Each stretch a monitor was recorded: `n`, `from`, `to`, and its size in points, `w` and `h`. One that goes and comes back, or changes size, has another entry |
+| `moves` | Four lists of the same length, one place in each for a sample. Up to 60 a second, and only when the pointer moved more than half a point. An `n` of -1: it left every recorded monitor, and nothing about it is kept until it is back. Between two samples at most 0.1 s apart it moved from one to the other; further apart, it stood where the first says |
+| `events` | In order of `t`. `k` is `down`, `up` or `scroll`. Of a button, `b` is 0 left, 1 right, 2 another, and `c` how many clicks, 2 for a double click. A scroll is one entry for a whole burst (less than 0.25 s between its steps), with where and when it began, and `dx` and `dy` added up as macOS gave them |
+
+Only what happened over a recorded monitor is there, so a drag that ends elsewhere has no `up`. Clicks on OpenCam's own windows are there too, though those windows are not in the screen's video.
+
+While the take records, `<take>.pointer.log` gets the same things a line at a time, at least once a second: `s n from w h` (a monitor comes), `e n to` (it goes), `m t n x y`, and `c t kind n x y button count dx dy`. Stop makes the `.json` from it and removes it. A take that was cut short gets its `.json` at the next start, ending where the video ends. In a raw package both are in `Pointer/`.
 
 ## project.json
 

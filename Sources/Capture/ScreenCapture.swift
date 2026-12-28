@@ -170,7 +170,16 @@ package final class ScreenCapture: NSObject {
     package var hidesOwnApp = false {
         didSet { if hidesOwnApp != oldValue, stream != nil, let picked { hideOwnApp(in: picked) } }
     }
-    private var picked: SCContentFilter?  // main
+    private var picked: SCContentFilter? { didSet { monitorID = picked.flatMap(Self.monitor) } }  // main
+    /// The monitor that is shared whole. nil: none, or a window or an app. Main thread.
+    package private(set) var monitorID: CGDirectDisplayID?
+
+    private static func monitor(_ filter: SCContentFilter) -> CGDirectDisplayID? {
+        guard filter.style == .display else { return nil }
+        if #available(macOS 15.2, *), let id = filter.includedDisplays.first?.displayID { return id }
+        var id = CGDirectDisplayID(), found: UInt32 = 0
+        return CGGetDisplaysWithRect(filter.contentRect, 1, &id, &found) == .success && found == 1 && CGDisplayBounds(id) == filter.contentRect ? id : nil
+    }
     /// A whole display is shared with OpenCam on it. Main thread.
     package var onOwnApp: (() -> Void)?
 

@@ -169,6 +169,7 @@ package struct CutShort {
             let facts = note.facts, movie = LiveNote.url(facts.movie, in: root)
             // Nothing playable came, it was thrown away, or it did get into the take it was for.
             guard let found = await measure(movie), (try? Edit.load(for: movie))?.partOf == nil else { note.done(); continue }
+            PointerTrack.mend(for: movie, end: found.seconds)
             let name = movie.deletingPathExtension().lastPathComponent, folder = movie.deletingLastPathComponent()
             if let host = facts.host.map({ LiveNote.url($0, in: root) }), isIn(host, movie) {
                 // It did get into the older take. Only what comes after that is missing.
