@@ -7,7 +7,7 @@ Everything under the editor's header is a tile: the words (with the other tabs),
 - There are up to three rows, and a row holds one, two or three tiles. By default two share a row as halves and three as thirds. A fourth tile in a row, or a fourth row, is never offered.
 - One tile can stand at the left or the right of two rows, or of all of them. That is where a tall picture is until it is moved.
 - Any tile can be small: as narrow and as low as it still works, with its essentials. In a row of its own it is low, beside others it is narrow.
-- The header stays at the top. The side panel is only there while something is open in it. While it is closed the others share its room, and it never stands in the way of a move.
+- The header stays at the top. The side panel is only there while something is open in it: Footage, the chat about the take's script, or a selected layer's settings. While it is closed the others share its room, and it never stands in the way of a move.
 - Each tile has a small grip with four dots in its upper edge, which shows while the mouse is on the tile. The picture's grip is in the gap under it. Drag it to move the tile.
 - While you drag, a white bar shows in the gap where the tile lands, and a small map beside the mouse shows what the editor becomes. Neither goes over the picture. Where it can't land the map says Stays here. Esc puts it back.
 - Right-click the grip for the same without dragging: Move Left, Move Right, Move Up, Move Down, Full Width, Half, Third, Small, Full Height, Two Rows High and Reset Layout. What can't be done is dimmed, and a tick shows what it is now. VoiceOver has the same list, as actions of the grip.
@@ -27,7 +27,7 @@ What each one shows with little room:
 |---|---|---|---|
 | Words and the other tabs | Everything | The tabs and the search share fewer lines | The tabs, and what is in them scrolls |
 | Picture | The video, with all of the play bar | The play bar without its less used buttons, which are behind three dots | The video, with Play, the time and the three dots |
-| Side panel | Everything | The same, it was always this wide | Footage has its tabs and search in one line. The rest scrolls |
+| Side panel | Everything | The same, it was always this wide | Footage has its tabs and search in one line. The chat has its name, its box and what was said last. The rest scrolls |
 | Timeline | Every row, with its name | Icons for the names of the rows, and Settings behind one button | The same with lower rows, and the rest scrolls |
 | Tools | Buttons with their name and key | Two lines of buttons, or icons only | Icons only. The name shows when the mouse rests on one |
 
@@ -46,6 +46,8 @@ To start over, pick Reset Layout there, or Reset Editor Layout in the View menu.
 | 2026-12-27 | Ariel: "In edit, for the editor, I should be able to rearrange the screen. I should always be able to place every item either as a small item on the bottom, half, or left, right, or a third item, up to three rows. It should be Bento-style." Only the widths and the timeline's height could change. | Every part is a tile that can be moved, and be full, a half, a third or small. |
 | 2026-12-27 | A tall video stands beside all three rows, which rows alone can't say. | One tile may stand beside two or all of the rows, and the menu has Full Height and Two Rows High for it. |
 | 2026-12-27 | A see-through copy of the tile under the mouse would lie over the picture. | A bar in the gap and a small map that keeps off the picture. |
+| 2026-12-27 | Where the script chat goes: a sixth tile, or something the side panel shows. | In the side panel, next to Footage. Three rows of three would be full in a small window with a sixth, and saved layouts stay as they are. So the chat moves and sizes with the side panel, and it and Footage take turns. A selected layer's settings take its place, and it comes back. |
+| 2026-12-27 | Where its button goes. The header has enough buttons. | Chat, above the words, as it is above the script in Record. With little room it is in the three dots there. |
 | 2026-12-27 | In the smallest window, with the Footage panel open, the video was about 20 points high. | The play bar takes one line there, with the less used buttons behind three dots. This is the one change for someone who never moves anything. |
 
 ## Code

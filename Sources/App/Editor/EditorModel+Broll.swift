@@ -58,12 +58,14 @@ extension EditorModel {
     /// Beside the words: the library, or what was there before.
     func toggleFootage() {
         Self.footageStays = inspector != .footage
+        Self.chatStays = false
         inspector = Self.footageStays ? .footage : .layers
     }
 
     /// Open, also the next time a take is opened.
     func openFootage() {
         Self.footageStays = true
+        Self.chatStays = false
         inspector = .footage
     }
 

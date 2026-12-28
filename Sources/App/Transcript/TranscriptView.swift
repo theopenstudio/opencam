@@ -45,9 +45,21 @@ struct TranscriptPanel: View {
             case .ready(let words) where words.isEmpty: hint("No speech found in this take. Was the right mic picked?")
             case .ready(let words): tools(words)
             }
+            // With words it is beside Clean up.
+            if !hasWords, edit.words != .waiting { chat }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+
+    private var hasWords: Bool { if case let .ready(words) = edit.words { !words.isEmpty } else { false } }
+
+    /// As above the script in Record. It opens in the side panel, so the words stay in view.
+    private var chat: some View {
+        Button("Chat") { model.toggleEditorChat() }.buttonStyle(.pill(on: edit.inspector == .chat)).fixedSize().focusable(false)
+            .howTo(EditorChat.help, "Ask an AI about this take's script, or for a better line.").accessibilityAddTraits(edit.inspector == .chat ? .isSelected : [])
+    }
+
+    private var cleanUp: some View { Button("Clean up...") { panel = "cuts" }.howTo("Clean up").fixedSize() }
 
     private func hint(_ text: String) -> some View { Text(text).font(.callout).foregroundStyle(.quiet) }
 
@@ -66,14 +78,20 @@ struct TranscriptPanel: View {
             if low { if !flat { more } } else if tight { more } else { sizes }
         } }
         if !search.isEmpty { hint(matches.isEmpty ? "Not found" : "\(match + 1) of \(matches.count). Return for the next one.") }
-        if !low { Flow {
-            Button("Clean up...") { panel = "cuts" }
-            .howTo("Clean up")
+        if !low { Group {
             if tight {
-                sizes
+                // On one line, so the words keep theirs. The sizes are in the menu too.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { cleanUp; chat; sizes }
+                    HStack(spacing: 8) { cleanUp; chat }
+                }
             } else {
-                Button("Make it again") { edit.transcribe(again: true) }.howTo("Make it again")
-                AISettingsButton.gear(.transcripts)
+                Flow {
+                    cleanUp
+                    chat
+                    Button("Make it again") { edit.transcribe(again: true) }.howTo("Make it again")
+                    AISettingsButton.gear(.transcripts)
+                }
             }
         }
         .focusable(false) }
@@ -94,6 +112,9 @@ struct TranscriptPanel: View {
             if low {
                 if flat { Button("Search") { finding = true } }
                 Button("Clean Up...") { panel = "cuts" }
+                Toggle("Chat", isOn: Binding(get: { edit.inspector == .chat }, set: { _ in model.toggleEditorChat() }))
+            }
+            if low || tight {
                 Button("Larger Text") { resize(1) }
                 Button("Smaller Text") { resize(-1) }
                 Divider()

@@ -110,7 +110,7 @@ struct EditorTilesView: View {
         let _ = (wideTiles, tallTiles, words, tallWidth, panel)
         let tall = EditorView.kind(edit) == .tall, tiles = EditorTileStore.load(tall: tall), inspects = edit.showsInspector
         let room = EditorTiles.Room(size: size, gap: gap, fit: fit, shown: Set(EditorPart.allCases).subtracting(inspects ? [] : [.inspector]),
-                                    waits: edit.selectedLayer == nil && edit.inspector != .footage)
+                                    waits: edit.selectedLayer == nil && edit.inspector != .footage && edit.inspector != .chat)
         // Which handles there are and what is covered doesn't depend on how high anything is.
         let sketch = tiles.plan(in: room) { _, _ in 100 }
         let host = TileHost(drag: edit.tiling, tiles: tiles, room: room, tall: tall, last: last)
