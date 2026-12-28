@@ -375,7 +375,7 @@ final class EditorModel: ObservableObject {
     var podcast: Bool { take.podcast || take.ofScreen }
 
     /// The files in this take with something to lay out, and where they start.
-    private var laid: [(media: EditMedia, offset: Double, length: Double)] {
+    var laid: [(media: EditMedia, offset: Double, length: Double)] {
         var at = 0.0, out: [(media: EditMedia, offset: Double, length: Double)] = []
         for part in media?.files(in: .init(start: 0, end: length)) ?? [] {
             if let m = part.media, cards(m).count > 1 { out.append((m, at, part.range.length)) }
@@ -390,7 +390,7 @@ final class EditorModel: ObservableObject {
     func cards(_ m: EditMedia, _ t: Timeline? = nil) -> [CardSource] {
         let t = t ?? timeline, file = m.movie.lastPathComponent
         let people: [CardSource] = podcast ? (t.guests ?? []).filter { $0.pictures?[file]?.isEmpty == false }.map { .guest($0.id) } : []
-        return [.me] + people + (podcast && t.angles?[file]?.isEmpty == false ? [.camera2] : []) + (m.hasScreen ? [.screen(0)] : [])
+        return [.me] + people + (podcast && t.angles?[file]?.isEmpty == false ? [.camera2] : []) + m.screenSources
     }
 
     private func laid(at t: Double) -> (media: EditMedia, offset: Double, length: Double)? { laid.first { t >= $0.offset && t < $0.offset + $0.length } }
@@ -417,7 +417,14 @@ final class EditorModel: ObservableObject {
         layout(at: t).map { isScreenAndMe($0.media) ? LayoutChoices.ofScreen($0.scene, frame) : LayoutChoices.row($0.scene, has: cards($0.media), frame) } ?? []
     }
 
-    func layoutName(_ scene: SceneLayout) -> String { (take.ofScreen ? LayoutChoices.ofScreenName(scene) : nil) ?? scene.label(tall: frame == .tall) }
+    func layoutName(_ scene: SceneLayout) -> String {
+        // With several monitors the row says which one, so the switches can be told apart.
+        if hasMonitors, scene.way != nil, let main = scene.mainScreen {
+            if scene.arrangement == .round { return SceneLayout.name(main) }
+            if scene.arrangement == .staggered { return "Staggered, \(SceneLayout.name(main).lowercased()) big" }
+        }
+        return (take.ofScreen ? LayoutChoices.ofScreenName(scene) : nil) ?? scene.label(tall: frame == .tall)
+    }
 
     /// A screen recording with your face on it, and nobody else.
     func isScreenAndMe(_ media: EditMedia) -> Bool { take.ofScreen && cards(media) == [.me, .camera2] }
@@ -2159,6 +2166,8 @@ final class EditorModel: ObservableObject {
         let t = head.recorded
         guard let s = laid(at: t) else { return (SceneLayout(), nil) }
         let scene = s.media.layouts(timeline).scene(at: t - s.offset), at = scene.source ?? 0
+        // With several monitors, the first one can be unplugged while the take goes on.
+        if !s.media.monitors.isEmpty, let first = s.media.file(of: 0, in: scene), !first.range.containsTime(EditMedia.time(t - s.offset)) { return (scene, nil) }
         return (scene, (s.media.screens.indices.contains(at) ? s.media.screens[at] : nil)?.size ?? s.media.screens.compactMap { $0 }.first?.size)
     }
 
