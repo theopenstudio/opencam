@@ -71,9 +71,10 @@ enum SnippetPlaces {
     static func face(on r: CGRect) -> Double { min(max(min(r.width, r.height) * 0.28, 72), 240, min(r.width, r.height) * 0.8) }
 
     /// The circle where nobody moved it yet: the bottom left, where a page or an app has the least to say.
-    static func faceStart(on r: CGRect) -> CGRect {
-        let d = face(on: r), gap = max(12, d * 0.12)
-        return kept(CGRect(x: r.minX + gap, y: r.minY + gap, width: d, height: d), in: r)
+    /// `right`: at the other end, where the layout Round me in the corner has it. `size`: another size than its own.
+    static func faceStart(on r: CGRect, right: Bool = false, size: Double? = nil) -> CGRect {
+        let d = size ?? face(on: r), gap = max(12, d * 0.12)
+        return kept(CGRect(x: right ? r.maxX - gap - d : r.minX + gap, y: r.minY + gap, width: d, height: d), in: r)
     }
 
     /// The circle on the screen as the place of the card in the video, so the video has it where you saw it. Outside what is recorded it comes in.

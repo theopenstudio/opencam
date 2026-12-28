@@ -101,7 +101,7 @@ enum DrawnTakes {
         c.move(to: CGPoint(x: x - 0.17 * w, y: y + 0.21 * f)); c.addQuadCurve(to: CGPoint(x: x + 0.17 * w, y: y + 0.21 * f), control: CGPoint(x: x, y: y + 0.185 * f)); c.strokePath()
     }
 
-    private static func person(_ c: CGContext, _ s: CGSize, hue: Double, sway: Double) {
+    static func person(_ c: CGContext, _ s: CGSize, hue: Double, sway: Double) {
         func color(_ h: Double, _ sat: Double, _ b: Double) -> CGColor { NSColor(hue: h.truncatingRemainder(dividingBy: 1), saturation: sat, brightness: b, alpha: 1).usingColorSpace(.sRGB)!.cgColor }
         let k = min(s.width, s.height) / 720, x = s.width / 2 + sway, base = s.height * 0.1
         c.drawLinearGradient(CGGradient(colorsSpace: nil, colors: [color(hue, 0.35, 0.35), color(hue + 0.08, 0.3, 0.72)] as CFArray, locations: nil)!, start: .zero, end: CGPoint(x: s.width, y: s.height), options: [])

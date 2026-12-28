@@ -156,24 +156,8 @@ struct SnippetPill: View {
         .focusable(false).padding(.top, 2)
     }
 
-    /// The one that matters is red and first.
-    private var stop: some View {
-        Button { model.stop() } label: {
-            RoundedRectangle(cornerRadius: 2.5).fill(.white).frame(width: 11, height: 11).frame(width: 30, height: 30).background(Kit.stop, in: Circle()).contentShape(Circle())
-        }
-        .buttonStyle(.plain).focusable(false).help("Stop and save. Or press \(SnippetKey.record.shown).").accessibilityLabel("Stop and save")
-    }
-
-    /// Orange while it's paused, so it can't be missed that nothing is recorded.
-    private var pause: some View {
-        Button { model.togglePause() } label: {
-            Image(systemName: paused ? "play.fill" : "pause.fill").font(.system(size: 12.5, weight: .bold)).foregroundStyle(paused ? .black.opacity(0.8) : .white)
-                .frame(width: 30, height: 30).background(paused ? Self.orange : Kit.fill, in: Circle()).overlay(Circle().strokeBorder(paused ? .clear : Kit.line)).contentShape(Circle())
-        }
-        .buttonStyle(.plain).focusable(false)
-        .help(paused ? "Go on recording. Or press \(SnippetKey.pause.shown)." : "Pause. Nothing is recorded until you go on. Or press \(SnippetKey.pause.shown).").accessibilityLabel(paused ? "Go on recording" : "Pause")
-    }
-    private static let orange = Color(hex: 0xff9f2e)
+    private var stop: some View { RecordStop(tip: "Stop and save. Or press \(SnippetKey.record.shown).") { model.stop() } }
+    private var pause: some View { RecordPause(paused: paused) { model.togglePause() } }
 
     /// Fills with your voice, so you see that it's heard.
     private var mic: some View {
@@ -191,6 +175,35 @@ struct SnippetPill: View {
     private func button(_ icon: String, _ name: String, _ help: String, _ body: @escaping () -> Void) -> some View {
         Button(action: body) { Image(systemName: icon) }.buttonStyle(.round(30)).focusable(false).help("\(name). \(help)").accessibilityLabel(name)
     }
+}
+
+/// The one that matters is red and first.
+struct RecordStop: View {
+    let tip: String, action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            RoundedRectangle(cornerRadius: 2.5).fill(.white).frame(width: 11, height: 11).frame(width: 30, height: 30).background(Kit.stop, in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain).focusable(false).help(tip).accessibilityLabel("Stop and save")
+    }
+}
+
+/// Orange while it's paused, so it can't be missed that nothing is recorded.
+struct RecordPause: View {
+    let paused: Bool
+    var back = Kit.fill
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: paused ? "play.fill" : "pause.fill").font(.system(size: 12.5, weight: .bold)).foregroundStyle(paused ? .black.opacity(0.8) : .white)
+                .frame(width: 30, height: 30).background(paused ? Self.orange : back, in: Circle()).overlay(Circle().strokeBorder(paused ? .clear : Kit.line)).contentShape(Circle())
+        }
+        .buttonStyle(.plain).focusable(false)
+        .help(paused ? "Go on recording. Or press \(SnippetKey.pause.shown)." : "Pause. Nothing is recorded until you go on. Or press \(SnippetKey.pause.shown).").accessibilityLabel(paused ? "Go on recording" : "Pause")
+    }
+    private static let orange = Color(hex: 0xff9f2e)
 }
 
 /// Comes up when it's saved, in the corner, and goes by itself.
@@ -281,8 +294,10 @@ struct SnippetCard: View {
             Text("macOS lets OpenCam record your screen only after you turn it on. In the list that opens, switch on OpenCam, also if you did that before an update. If macOS asks to reopen it, say yes.")
                 .font(.kit(.body)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             Button("Open the list") { model.openPermission() }.buttonStyle(.pillMain)
-            Button("Or pick one window, without the switch") { model.pickWithApple() }.buttonStyle(.kitLink).font(.kit(.small))
-                .help("Opens macOS's own list of windows. An area or a whole screen needs the switch.")
+            if model.waiting == nil {
+                Button("Or pick one window, without the switch") { model.pickWithApple() }.buttonStyle(.kitLink).font(.kit(.small))
+                    .help("Opens macOS's own list of windows. An area or a whole screen needs the switch.")
+            }
         }
     }
 

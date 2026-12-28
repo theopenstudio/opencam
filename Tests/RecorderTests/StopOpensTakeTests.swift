@@ -8,7 +8,7 @@ import SwiftUI
 import XCTest
 
 /// Stands in for the camera and the mic. Each recording is a drawn video that is already in the folder.
-private final class PretendEngine: CaptureControlling {
+final class PretendEngine: CaptureControlling {
     weak var delegate: CaptureEngineDelegate?
     let session = AVCaptureSession()
     private(set) var state = EngineState.idle { didSet { if state != oldValue { delegate?.engine(didChangeState: state) } } }

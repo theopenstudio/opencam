@@ -135,6 +135,8 @@ final class AppModel: ObservableObject {
     /// The take that was just recorded in the Studio, until the next one or until it is put away.
     @Published var studioTake: URL?
     let scene = SceneModel()
+    /// The take goes on with a whole monitor in it, and OpenCam out of the way.
+    private(set) lazy var present = PresentModel(self)
     /// A call with guests who came by link, in the Studio.
     let call = CallModel()
     /// The Studio's rooms, and the one you are in.

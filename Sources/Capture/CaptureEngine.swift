@@ -81,6 +81,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private var _tap: ((CMSampleBuffer) -> Void)?
     private var _pictures: ((CGImage, Double) -> Void)?
     private var lastPicture = -10.0
+    private var face: AVSampleBufferDisplayLayer?
     private let small = SmallPictures()
     private var liveWriter: TakeWriter?
     private var liveSecond: SecondWriter?
@@ -106,6 +107,17 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package let secondDisplay = AVSampleBufferDisplayLayer()
     /// Main thread.
     package var showsSecond = false { didSet { if showsSecond != oldValue { syncSecondDisplay() } } }
+
+    /// Shows the first camera outside the window, while something asks for it. Fed with the frames that come anyway: a second preview in the session would disturb the take.
+    package let faceDisplay = AVSampleBufferDisplayLayer()
+    /// Main thread.
+    package var showsFace = false {
+        didSet {
+            guard showsFace != oldValue else { return }
+            lock.withLock { face = showsFace ? faceDisplay : nil }
+            if !showsFace { faceDisplay.flushAndRemoveImage() }
+        }
+    }
 
     package var pictureTap: ((CGImage, Double) -> Void)? {
         get { lock.withLock { _pictures } }
@@ -972,6 +984,7 @@ extension CaptureEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCapture
             }
         }
         take?.appendVideo(sb)
+        if let face = lock.withLock({ face }), let pixels = CMSampleBufferGetImageBuffer(sb) { SecondCapture.show(pixels, in: face) }
         if let done = lock.withLock({ defer { wantsFrame = nil }; return wantsFrame }), let pixels = CMSampleBufferGetImageBuffer(sb) { done(pixels) }
         if let take, let pixels = CMSampleBufferGetImageBuffer(sb), let tap = pictureTap,
            let t = take.map(CMSampleBufferGetPresentationTimeStamp(sb))?.seconds,

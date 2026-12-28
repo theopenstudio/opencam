@@ -224,7 +224,7 @@ package final class SecondCapture: NSObject, AVCaptureVideoDataOutputSampleBuffe
     }
 
     /// The same pixels in a buffer of their own, so the one being recorded is not touched.
-    private static func show(_ pixels: CVPixelBuffer, in layer: AVSampleBufferDisplayLayer) {
+    static func show(_ pixels: CVPixelBuffer, in layer: AVSampleBufferDisplayLayer) {
         var format: CMVideoFormatDescription?, copy: CMSampleBuffer?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: pixels, formatDescriptionOut: &format)
         guard let format else { return }

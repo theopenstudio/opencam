@@ -10,6 +10,13 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
     private unowned let model: SnippetModel
     private var item: NSStatusItem?
     private var keys: GlobalKeys?, pauseKey: GlobalKeys?
+    private lazy var menu: NSMenu = {
+        let menu = NSMenu()
+        menu.delegate = self
+        return menu
+    }()
+    /// While a take is presented, the item, the menu and the two keys are about that take.
+    weak var present: PresentModel? { didSet { if SnippetWindows.isOff { changed() } else { install() } } }
 
     init(_ model: SnippetModel) { self.model = model }
 
@@ -19,22 +26,22 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
 
     /// When the app opens, and after a change in Settings.
     func install() {
-        if Self.isShown, item == nil {
+        // Without it there would be no way back while the face is hidden.
+        let shown = Self.isShown || present != nil
+        if shown, item == nil {
             let new = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
             new.autosaveName = "OpenCam"
             new.button?.toolTip = "OpenCam: record your screen"
             new.button?.setAccessibilityLabel("OpenCam")
-            let menu = NSMenu()
-            menu.delegate = self
-            new.menu = menu
             item = new
-        } else if !Self.isShown, let old = item {
+        } else if !shown, let old = item {
             NSStatusBar.system.removeStatusItem(old)
             item = nil
         }
         if Self.hasKey, keys == nil {
-            keys = GlobalKeys([SnippetKey.record.code], first: 100, with: SnippetKey.record.modifiers) { [weak self] _ in self?.model.key() }
+            keys = GlobalKeys([SnippetKey.record.code], first: 100, with: SnippetKey.record.modifiers) { [weak self] _ in self?.recordKey() }
         } else if !Self.hasKey { keys = nil }
+        wire()
         changed()
     }
 
@@ -44,16 +51,42 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
         if !resting { install() }
     }
 
+    func recordKey() { if let present { present.stop() } else { model.key() } }
+    func pressPause() { if let present { present.togglePause() } else { model.togglePause() } }
+
+    /// While presenting, a click goes back to OpenCam, and a right-click opens the menu. Else any click opens it.
+    private func wire() {
+        guard let item else { return }
+        item.menu = present == nil ? menu : nil
+        item.button?.target = present == nil ? nil : self
+        item.button?.action = present == nil ? nil : #selector(clicked)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        item.button?.toolTip = present == nil ? "OpenCam: record your screen" : "Click to go back to OpenCam. Your take goes on. Right-click for more."
+    }
+
+    @objc private func clicked() {
+        let event = NSApp.currentEvent
+        press(right: event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true)
+    }
+
+    func press(right: Bool) {
+        guard right else { present?.back(); return }
+        guard let item else { return }
+        item.menu = menu
+        item.button?.performClick(nil)
+        wire()
+    }
+
     func changed() {
-        let on = model.isRecording
+        let on = model.isRecording || present != nil, paused = present?.isPaused ?? (model.phase == .paused)
         if on, keys != nil, pauseKey == nil {
-            pauseKey = GlobalKeys([SnippetKey.pause.code], first: 110, with: SnippetKey.pause.modifiers) { [weak self] _ in self?.model.togglePause() }
+            pauseKey = GlobalKeys([SnippetKey.pause.code], first: 110, with: SnippetKey.pause.modifiers) { [weak self] _ in self?.pressPause() }
         } else if !on { pauseKey = nil }
         guard let button = item?.button else { return }
-        let image = NSImage(systemSymbolName: on ? model.phase == .paused ? "pause.circle" : "record.circle.fill" : "video", accessibilityDescription: "OpenCam")
+        let image = NSImage(systemSymbolName: on ? paused ? "pause.circle" : "record.circle.fill" : "video", accessibilityDescription: "OpenCam")
         image?.isTemplate = true
         button.image = image
-        button.contentTintColor = on && model.phase != .paused ? .systemRed : nil
+        button.contentTintColor = on && !paused ? .systemRed : on && present != nil ? .systemOrange : nil
         button.imagePosition = .imageLeading
         button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         tick()
@@ -61,7 +94,7 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
 
     func tick() {
         guard let button = item?.button else { return }
-        let title = model.isRecording ? " " + SnippetPlaces.clock(model.seconds) : ""
+        let title = present.map { " " + SnippetPlaces.clock($0.seconds) } ?? (model.isRecording ? " " + SnippetPlaces.clock(model.seconds) : "")
         if button.title != title { button.title = title }
     }
 
@@ -81,6 +114,7 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
 
     private func fill(_ menu: NSMenu, dock: Bool) {
         menu.autoenablesItems = false
+        if let present { return present.fill(menu, with: self) }
         if model.isRecording {
             add(menu, "Stop and Save", "stop.fill", key: .record) { [model] in model.stop() }
             add(menu, model.phase == .paused ? "Go On" : "Pause", model.phase == .paused ? "play.fill" : "pause.fill", key: .pause) { [model] in model.togglePause() }
@@ -137,7 +171,7 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
         menu.addItem(item)
     }
 
-    private func add(_ menu: NSMenu, _ title: String, _ icon: String?, key: SnippetKey.Use? = nil, on: Bool = true, checked: Bool = false, _ body: @escaping @MainActor () -> Void) {
+    func add(_ menu: NSMenu, _ title: String, _ icon: String?, key: SnippetKey.Use? = nil, on: Bool = true, checked: Bool = false, _ body: @escaping @MainActor () -> Void) {
         let item = SnippetMenuItem(title, key: Self.hasKey ? key.map(SnippetKey.saved) : nil, body)
         item.image = icon.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         item.isEnabled = on

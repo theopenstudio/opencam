@@ -1,6 +1,6 @@
 # Screen sharing
 
-Show your screen while you talk. Everything about the shared screen is here, also what you can change afterwards in the editor.
+Show your screen while you talk. Everything about the shared screen is here, also what you can change afterwards in the editor. To show a whole monitor with OpenCam's window out of the way, see [Present](present.md).
 
 ## Rules
 
