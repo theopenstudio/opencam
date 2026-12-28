@@ -248,6 +248,8 @@ Present, with people who join by a link. **Not tried with real people yet.**
 |---|---|---|
 | Start a stream, before a take or in the middle of one. The link is copied | Stream, or Let Someone Join in the menu, or People can join in the list of monitors | Built |
 | Say what is missing when guest calls are off or not set up, and open that place in Settings. Present still works | Stream | Tested, opening Settings built |
+| See and write the chat on your monitor while you present: names in colors, the time, dragged, resized and hidden, with a count of what is new | By itself with the first message, the chat button on your face, or Show Chat in the menu | Tested with made-up people, pictures looked at. The real blur and typing over another app not tried |
+| Keep the chat of each take in a file of its own, with the clock time and the time in the take. Private messages stay out of the raw package | Automatic | Tested with made-up people |
 | Several people join with the same link, at any time, also in the middle of a take. Each waits until you let them in | The card: Let in or Not now | Built |
 | Each person let in floats beside the others and has a place of their own in the video. Up to four at once, the others are heard and recorded | Automatic | Built |
 | Faces over, beside or above the screen, only the people, or only the screen, switched while recording | View in the menu | Built |

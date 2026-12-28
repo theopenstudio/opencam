@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.121 (2026-12-28)
+
+- Chat while you stream (ARI-1280): a small frosted block on your monitor with what everyone writes, each name in a color of its own, and the time. Write back in it without leaving the app you are in.
+- Drag it, resize it from any side, hide it. It comes up with the first message. While it is hidden, a small number at your face counts what is new. It is never in the video.
+- Each take keeps the chat written while it ran in a file of its own beside it, with the clock time and the time in the take. The raw package has it too, without private messages.
+- The Studio's chat has the same colors, and the time.
+- Not tried with real people yet.
+
 ## 1.120 (2026-12-28)
 
 - Stream (ARI-1278): present, and people join by a link. You let each one in from a card on your monitor, and they see the monitor you are on.
