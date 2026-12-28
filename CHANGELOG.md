@@ -2,13 +2,21 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.110 (2026-12-27)
+## 1.111 (2026-12-27)
 
 - Rearrange the editor (ARI-1238). The words, the picture, the side panel, the timeline and the tools are tiles now. Drag the small grip on one to put it beside, over or under another, in up to three rows of up to three, or at the side of two or all of the rows. A white bar and a small map show where it lands, and Esc puts it back.
 - Right-click the grip for the same without dragging: move it, Full Width, Half, Third, Small, Full Height, Two Rows High and Reset Layout. VoiceOver has the same list. View has Reset Editor Layout.
 - The layout is remembered for every take, once for wide videos and once for tall ones. Until you move something the editor is as it was, and the widths you dragged before stay.
 - Every part works at full width, as a half, as a third and small: with little room the play bar, the timeline and the tools show their essentials.
 - In the smallest windows with the Footage panel open, the video was about 20 points high. It is about 125 now: the play bar takes one line, with the less used buttons behind three dots.
+
+## 1.110 (2026-12-27)
+
+- Stop opens the take you just recorded in the editor, at its start (ARI-1237). Before, Record showed "Choose a camera" with the finished take's timeline and numbers still there, and nothing said that the take was saved.
+- A bar over the editor says that the take is saved, with its name and length, and offers Continue recording, New recording and Trash. It goes away with its x, with the first edit, or when another take is opened.
+- Record is clear once a take is done: its timeline, time and size are gone.
+- Settings, General, When you stop a take: open it in the editor, or stay in Record. In Record, a line says that the take is saved, with a button to open it.
+- Restart, Cancel, Insert, Record over, continued takes, takes that ended early and the Studio work as before. `R` while a take is still saving goes straight on to the next one.
 
 ## 1.109.2 (2026-12-27)
 

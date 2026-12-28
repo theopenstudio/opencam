@@ -141,6 +141,17 @@ final class TileShots: XCTestCase {
         UserDefaults.standard.set("transcript", forKey: "editTab")
     }
 
+    /// A new take's bar is over the parts, and they share what is left.
+    func testUnderTheSavedBar() async throws {
+        let model = AppModel.shared, three = EditorTiles(rows: [Row(tiles: [.picture, .words], even: true), Row(tiles: [.inspector, .timeline], even: true), Row(tiles: [.tools])])
+        func bar() throws { let t = try XCTUnwrap(edits["wide"]).take; model.savedTake = SavedTake(movie: t.movie, title: t.title, length: 24) }
+        defer { model.savedTake = nil }
+        for size in [CGSize(width: 1400, height: 880), Fit.smallest] {
+            for footage in [false, true] { try bar(); try await shoot("saved-\(Int(size.width))\(footage ? "-footage" : "")", "wide", size, footage: footage) }
+            try await with(three) { try bar(); try await shoot("saved-\(Int(size.width))-three", "wide", size, footage: true) }
+        }
+    }
+
     func testDefaults() async throws {
         for size in Self.sizes { for kind in ["wide", "tall"] { for footage in [false, true] {
             try await shoot("default-\(kind)-\(Int(size.width))\(footage ? "-footage" : "")", kind, size, footage: footage)

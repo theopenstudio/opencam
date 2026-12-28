@@ -321,7 +321,7 @@ Not in a take. `editorTilesWide` and `editorTilesTall` hold JSON, the layout for
 - `beside`: missing, or the one that stands beside several rows: `tile`, `leading`, and the `first` and `last` row.
 - `sizes`: for each tile that was given one, `small`, `share` (a part of the row) or `points` (what a handle was dragged to).
 
-A key is missing until something was moved. One that can't be read, or makes no sense, counts as missing. A tile that is missing in it gets a place by itself. The widths dragged in a layout nobody moved stay where they were, in `editorWordsWidth`, `editorTallWidth` and `editorPanelWidth`, and the timeline's height is `timelineSize` in every layout. New in 1.110.
+A key is missing until something was moved. One that can't be read, or makes no sense, counts as missing. A tile that is missing in it gets a place by itself. The widths dragged in a layout nobody moved stay where they were, in `editorWordsWidth`, `editorTallWidth` and `editorPanelWidth`, and the timeline's height is `timelineSize` in every layout. New in 1.111.
 
 ## Registered storage, in the app's settings
 

@@ -11,7 +11,7 @@ Everything under the editor's header is a tile: the words (with the other tabs),
 - Each tile has a small grip with four dots in its upper edge, which shows while the mouse is on the tile. The picture's grip is in the gap under it. Drag it to move the tile.
 - While you drag, a white bar shows in the gap where the tile lands, and a small map beside the mouse shows what the editor becomes. Neither goes over the picture. Where it can't land the map says Stays here. Esc puts it back.
 - Right-click the grip for the same without dragging: Move Left, Move Right, Move Up, Move Down, Full Width, Half, Third, Small, Full Height, Two Rows High and Reset Layout. What can't be done is dimmed, and a tick shows what it is now. VoiceOver has the same list, as actions of the grip.
-- The handles in the gaps are the ones that were there before. They trade room between two tiles, and double-click puts the usual size back. A layout nobody changed keeps the widths and the timeline's height that were dragged before 1.110.
+- The handles in the gaps are the ones that were there before. They trade room between two tiles, and double-click puts the usual size back. A layout nobody changed keeps the widths and the timeline's height that were dragged before 1.111.
 - The layout is remembered, once for wide videos and once for tall ones, in every take and after a restart. A take never holds a layout.
 - Until something is moved the editor is as it always was. Reset Layout, in the grip's menu, or Reset Editor Layout in the View menu, goes back to that, sizes included.
 - Moving a tile never stops the video, and what you typed and where you scrolled to stay.
