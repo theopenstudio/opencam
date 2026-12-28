@@ -2,13 +2,24 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.111 (2026-12-27)
+## 1.112 (2026-12-27)
 
 - Rearrange the editor (ARI-1238). The words, the picture, the side panel, the timeline and the tools are tiles now. Drag the small grip on one to put it beside, over or under another, in up to three rows of up to three, or at the side of two or all of the rows. A white bar and a small map show where it lands, and Esc puts it back.
 - Right-click the grip for the same without dragging: move it, Full Width, Half, Third, Small, Full Height, Two Rows High and Reset Layout. VoiceOver has the same list. View has Reset Editor Layout.
 - The layout is remembered for every take, once for wide videos and once for tall ones. Until you move something the editor is as it was, and the widths you dragged before stay.
 - Every part works at full width, as a half, as a third and small: with little room the play bar, the timeline and the tools show their essentials.
 - In the smallest windows with the Footage panel open, the video was about 20 points high. It is about 125 now: the play bar takes one line, with the less used buttons behind three dots.
+
+## 1.111 (2026-12-27)
+
+- Rough take (ARI-1239): talk an idea through, click Rough take in the bar after you stop or in the take's menu, and get one long take and a few short ones to record, each with a script in your own words. The AI picked for Scripts does it, and only gets the words. Jobs shows Listening, Finding the story and Writing, can stop it, and opens the cards when it's done.
+- The lens says how a rough take was read: Business, Educational, Point of view, or a type or audience from your content library. Pick another above the cards for a new set.
+- A rough take run waits while you record and goes on after. Stopped, failed or quit half way, it leaves nothing.
+- To record, a page of cards in Ideas (ARI-1240): the takes that were found in a rough take, the long one first. A card says how long it is, how the rough take was read and whether it is recorded. Open one for its script, a scratch pad, and links and pictures to show on screen.
+- Hear the original: click a part of a card's script, and the rough take plays where you said it.
+- An idea's script keeps its older versions. Older versions, beside the word Script, brings one back, and keeps the one that was there.
+- A take recorded from a card says that it came from a rough take.
+- Under the hood: new `ftc_` fields in an idea's file. Files that are there stay as they are, and a whole set of ideas is saved together or not at all.
 
 ## 1.110 (2026-12-27)
 

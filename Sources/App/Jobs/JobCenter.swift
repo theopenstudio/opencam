@@ -240,7 +240,9 @@ final class JobCenter: ObservableObject, JobStarter {
         refresh()
     }
 
-    func stop(_ id: String) { attempt { $0.stop(id) } }
+    /// Stops what a feature runs. The app sets it.
+    var stopRun: (String) -> Void = { _ in }
+    func stop(_ id: String) { if found(id)?.job.activity != nil { stopRun(id) } else { attempt { $0.stop(id) } } }
     func answer(_ id: String, _ text: String) { attempt { try $0.answer(id, text) } }
     func answer(_ id: String, file: URL) { attempt { try $0.answer(id, file: file) } }
     func allow(_ id: String, _ yes: Bool) { attempt { try $0.allow(id, yes) } }

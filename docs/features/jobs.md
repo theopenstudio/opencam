@@ -1,10 +1,11 @@
 # Jobs
 
-Every AI feature run is a job. Jobs brings the work of OpenCam, Footage, background Claude and connected sessions together. The feature that starts a run keeps control of it.
+Every AI feature run is a job. Jobs brings the work of OpenCam, Footage, background Claude and connected sessions together. The feature that starts a run keeps control of it. Only a Rough take, which goes on in the background, can be stopped here.
 
 ## Feature runs
 
 - Frame expansion is one run for the room options from each request. Each script angle, continuation and style request has a record. Clean up, custom cuts, repeats, fillers, transcripts, caption face checks, live words, Follow Voice and Home answers appear as they run. A live speech session gets one record. No speech, images or Home conversations go into these records.
+- A Rough take is one run with its steps: Listening, Finding the story, Writing, and Waits until your take is over. It is the one feature run that can be stopped here. Done, it says how many takes to record there are, and See them opens their cards. [Rough take](rough-take.md).
 - Footage writes a job per transcription batch, description and section sorting batch. The app reads them even if it was closed during import.
 - The page and studio log list distinct tools and skills with a path, service or location when known. Reported entries come from the agent. An approved budget alone never counts as use. An external session can only show what it reports. A missing cost is marked unavailable.
 - Each rating goes to Training, independent of approving a version or sending a change. Moving an example to Current or Past records how you organize training. It does not train a model.
@@ -95,6 +96,7 @@ A job can ask the app for a short video clip: what it shows, how many seconds an
 | 2026-12-17 | Every job failed with "isn't signed in" some hours after Claude Code was last used. It can read its sign-in inside the walls, but renewing goes through a shell, and no shell may go near the keychain there. | The walls stay. OpenCam starts Claude Code once outside, with no tools and nothing to do, so it renews. Then the job goes on by itself, once. Only for a sign-in that ran out (ARI-722). |
 | 2026-12-17 | Jobs could reach seven sites, and each new kind of thing needed a door of its own. Ariel: "Your Claude should know how to do all this with the internet." | Open downloads, block sending (ARI-734). A wider list couldn't do that: a secure connection hides whether a program gets or sends. So the app does the asking. What is left open: an address itself can carry some words out (2000 characters at most), as a web search always could. The job is told never to do that, and every address is kept. WebFetch stays off, since it goes around the app. |
 | 2026-12-17 | AI work outside the Claude queue was missing. | Feature runs, process and usage filters and independent staged feedback on every job. |
+| 2026-12-27 | A run with parts only said what it was, and what it made was somewhere else (ARI-1239). | A run can name its steps, be stopped from here and open what it made. |
 
 ## Code
 

@@ -38,6 +38,10 @@ These run on the company's servers. You pick them in Settings, AI.
 | GPT Image 2.6 or Nano Banana 3, through [KIE](https://kie.ai) | Paints the room in Frame expansion | A still picture from your take | Put a KIE key in Settings, AI. A room costs about 25 to 50 cents |
 | Kling 3.0, through [KIE](https://kie.ai) | Makes a B-roll clip when none of yours fits | The words that say what the clip should show | The same KIE key. About 10 cents a second, and you see the likely cost first |
 
+## What a rough take sends
+
+Rough take uses the AI picked for Scripts, in Settings, AI, Scripts. First it gets the words of the take, one numbered line for each sentence, and the lenses to choose from. Then, for each take it found, only the lines that take is made of, with your playbook, voice, ratings and trained scripts, as Generate Script does. The words come from the transcript, which is made on your Mac. The video, the sound, the take's title and file paths are never sent. Nothing is asked while you record, and the Claude API key is used only if you picked it.
+
 ## Your own AI gateway
 
 Off unless you turn it on. If you run one address that asks AI for all your own apps, OpenCam can use it: Settings, AI, Connections, Use my own AI gateway. Then Clean up, fillers and repeats, scripts and footage descriptions go through it instead of Claude Code and Codex. The same words are sent, and for a clip in your footage the same four still pictures. Your gateway may keep a log of them. Overlays, jobs, answers on Home, an API key of your own, KIE and everything on your Mac don't go through it.
@@ -57,7 +61,7 @@ What it has to answer, both with `Authorization: Bearer <key>`:
 
 ## Reviewing runs
 
-Open Jobs to filter by process, tool, skill or type and leave feedback on any run. Feature runs include live speech sessions, transcription, face placement, script and style generation, cleanup passes, Home answers and room expansion. Footage records Whisper batches, descriptions and section sorting. Background jobs include overlays and generated clips. A tool an outside session reports appears as reported. Logging adds no model calls. Ratings stay in Training until you move or clear them.
+Open Jobs to filter by process, tool, skill or type and leave feedback on any run. Feature runs include rough takes, live speech sessions, transcription, face placement, script and style generation, cleanup passes, Home answers and room expansion. Footage records Whisper batches, descriptions and section sorting. Background jobs include overlays and generated clips. A tool an outside session reports appears as reported. Logging adds no model calls. Ratings stay in Training until you move or clear them.
 
 ## Who decides what runs
 

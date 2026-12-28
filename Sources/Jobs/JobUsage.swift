@@ -126,6 +126,9 @@ package extension Job {
     var skillsUsed: Set<String> { Set(usage.filter { $0.kind == .skill }.map(\.name) + [skill?.name].compactMap { $0 }) }
     var toolsUsed: Set<String> { Set(usage.filter { $0.kind == .tool }.map(\.name)) }
     var canContinue: Bool { activity == nil && !outside && (state == .stopped || state == .failed) }
-    var canStop: Bool { activity == nil && !state.isOver }
+    /// A feature's run stops only in the app that runs it.
+    var canStop: Bool { activity.map { $0.stops == true && $0.pid == getpid() && state == .working } ?? !state.isOver }
+    /// It made takes to record, and they can be shown.
+    var hasTakesToRecord: Bool { (activity?.toRecord ?? 0) > 0 }
     var costKnown: Bool { activity == nil || activity?.dollars != nil }
 }

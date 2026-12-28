@@ -18,8 +18,12 @@ struct ScriptSettings: View {
             Text("Generate Script reads your playbook, types, styles and audiences from here each time. Nothing is copied.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             LabeledContent("How to") {
-                Button("Generate Script") { AppModel.shared.openHowTo("Generate Script") }
-                    .buttonStyle(.kitLink).help("Opens the How to card in the main window.")
+                HStack {
+                    Button("Rough take") { AppModel.shared.openHowTo("Rough take") }
+                        .buttonStyle(.kitLink).help("Opens the How to card in the main window.")
+                    Button("Generate Script") { AppModel.shared.openHowTo("Generate Script") }
+                        .buttonStyle(.kitLink).help("Opens the How to card in the main window.")
+                }
             }
         }
     }

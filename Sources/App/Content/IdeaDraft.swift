@@ -13,6 +13,8 @@ import SwiftUI
     @Published private(set) var problem: String?
     private let store: IdeaStore
     private var saving: Task<Bool, Never>?
+    /// Since the script that was there was last kept as an older version: when that was, and how many letters of it are gone since.
+    private var kept: (at: Date, lost: Int)?
 
     init(_ idea: Idea, store: IdeaStore) {
         self.idea = idea
@@ -47,9 +49,10 @@ import SwiftUI
     private func write() async -> Bool {
         guard !isConflict else { return false }
         while let change {
-            let id = idea.id, store = store
-            switch await Task.detached(priority: .userInitiated, operation: { Result { try store.update(id, change) } }).value {
+            let id = idea.id, store = store, sent = keeping(change)
+            switch await Task.detached(priority: .userInitiated, operation: { Result { try store.update(id, sent) } }).value {
             case .success(let new):
+                saved(sent)
                 // The title as a heading isn't kept in the thought too. If nothing was typed meanwhile, the page shows what was kept.
                 if let sent = change.thought, thought == sent, Idea.clean(sent) != new.thought { thought = new.thought }
                 idea = new
@@ -67,7 +70,36 @@ import SwiftUI
 
     /// The app quits: there is no moment after. What something else changed meanwhile stays as it is.
     func saveNow() {
-        if !isConflict, let change, let new = try? store.update(idea.id, change) { idea = new }
+        if !isConflict, let change, let new = try? store.update(idea.id, keeping(change)) { saved(keeping(change)); idea = new }
+    }
+
+    // MARK: Older versions
+
+    /// Every pause while writing saves. The script that was there becomes an older version at the first save, then again when ten minutes went by or more than a few words of it are gone.
+    private func keeping(_ change: Idea.Change, now: Date = Date()) -> Idea.Change {
+        var change = change
+        if let new = change.script, let kept { change.keepsScript = now.timeIntervalSince(kept.at) > 600 || kept.lost + Self.lost(idea.script, Idea.clean(new)) > 40 }
+        return change
+    }
+
+    private func saved(_ change: Idea.Change) {
+        guard let new = change.script else { return }
+        kept = change.keepsScript ? (Date(), 0) : kept.map { ($0.at, $0.lost + Self.lost(idea.script, Idea.clean(new))) }
+    }
+
+    /// How many letters of the old one the new one doesn't have, when one stretch was changed.
+    nonisolated static func lost(_ old: String, _ new: String) -> Int {
+        let start = zip(old, new).prefix { $0 == $1 }.count
+        let end = zip(old.dropFirst(start).reversed(), new.dropFirst(start).reversed()).prefix { $0 == $1 }.count
+        return old.count - start - end
+    }
+
+    /// An older script takes the place of this one, which is kept too. false: it wasn't saved, and the page says why.
+    @discardableResult func bringBack(_ old: Idea.OldScript) async -> Bool {
+        guard await save() else { return false }
+        kept = nil
+        script = old.text
+        return await save()
     }
 
     /// The file was read again. Words the person hasn't touched follow it.
@@ -86,6 +118,7 @@ import SwiftUI
     }
 
     private func take(_ new: Idea) {
+        if new.script != idea.script { kept = nil }
         if title != new.title { title = new.title }
         if Idea.clean(thought) != new.thought { thought = new.thought }
         if Idea.clean(script) != new.script { script = new.script }
@@ -97,6 +130,7 @@ import SwiftUI
         let id = idea.id, store = store
         guard case .success(let now) = await Task.detached(operation: { Result { try store.get(id) } }).value else { problem = "The idea's file can't be opened."; return }
         isConflict = false
+        kept = nil
         if keepMine { idea = now; await save() } else { take(now) }
     }
 }
