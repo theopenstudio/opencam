@@ -3,6 +3,8 @@ import Foundation
 /// One thing somebody wrote in the call's chat.
 package struct ChatLine: Equatable, Identifiable {
     package let id = UUID()
+    /// When it was written.
+    package var at: Date
     /// nil: you.
     package var from: String?
     /// The one guest it is for. nil: everyone. A guest's own private line is only for you.
@@ -13,8 +15,8 @@ package struct ChatLine: Equatable, Identifiable {
     /// Only for one person: `to`, or you.
     package var only: Bool
 
-    package init(from: String?, to: String?, name: String, text: String, only: Bool) {
-        (self.from, self.to, self.name, self.text, self.only) = (from, to, name, text, only)
+    package init(at: Date = Date(), from: String?, to: String?, name: String, text: String, only: Bool) {
+        (self.at, self.from, self.to, self.name, self.text, self.only) = (at, from, to, name, text, only)
     }
 
     package static let most = 1000

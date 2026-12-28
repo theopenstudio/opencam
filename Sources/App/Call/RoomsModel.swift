@@ -131,7 +131,7 @@ final class RoomsModel: ObservableObject {
     }
 
     private func openCall(_ room: CallRoom) {
-        call.enter(room.id, chat: room.chat.map { ChatLine(from: $0.from, to: $0.to, name: $0.name, text: $0.text, only: $0.only) })
+        call.enter(room.id, chat: room.chat.map { ChatLine(at: $0.at, from: $0.from, to: $0.to, name: $0.name, text: $0.text, only: $0.only) })
     }
 
     // MARK: The list
@@ -584,7 +584,7 @@ final class RoomsModel: ObservableObject {
 
     private func said(_ line: ChatLine) {
         guard let id = here else { return }
-        attempt { try change(id) { $0.chat.append(CallRoom.Said(at: Date(), from: line.from, to: line.to, name: line.name, text: line.text, only: line.only)) } }
+        attempt { try change(id) { $0.chat.append(CallRoom.Said(at: line.at, from: line.from, to: line.to, name: line.name, text: line.text, only: line.only)) } }
     }
 
     // MARK: The session log
