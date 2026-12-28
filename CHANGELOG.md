@@ -2,12 +2,18 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.116.1 (2026-12-28)
+## 1.117.1 (2026-12-28)
 
 - Guest calls: a guest who drops out or reloads and comes back while the same part records has a call copy for each visit. Before, the copy ended where they dropped, and for a guest whose browser can't record itself that was all there was (ARI-1102).
 - Guest calls: each call copy says when it started, so Separate Tracks puts it at its own place in the take and not at the start of the part. The copy of a guest whose browser can't record itself is in that list too. Takes from before stay as they are.
 - Guest calls: one more call copy, after a return or a pause, no longer makes OpenCam say that some of a guest's own recording is missing. It still says so for a part that only the call has a copy of. That can be a guest whose camera and mic were both off for all of it.
 - Under the hood: `npm run build -- --check` in `Web/`, also part of `npm test`, fails when the call page in the app is not what `Web/` builds.
+
+## 1.117 (2026-12-28)
+
+- Update ready, restart (ARI-1260): when a newer OpenCam is built while yours is open, it waits, and a button at the top of the window switches to it. It is in the menu bar's menu too. Click it and OpenCam closes and opens again as the new version. Or just quit, and you have it next time.
+- The button stays away while you record, export, import, are in a call, or a job is working, and comes back when that is done.
+- `scripts/bundle.sh` no longer stops when OpenCam is open. With OpenCam closed it installs at once, as before.
 
 ## 1.116 (2026-12-27)
 

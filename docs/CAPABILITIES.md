@@ -1,6 +1,6 @@
 # What OpenCam can do
 
-The one list of what the app does today. Updated with every change. Last updated 2026-12-26.
+The one list of what the app does today. Updated with every change. Last updated 2026-12-28.
 
 **Status words:** *Tested* means checked by automated tests or a generated test recording. *Built* means the code is in but nobody has confirmed it in real use. The first real take (70 seconds from a phone camera, with pauses and marks) was recorded on 2026-12-06.
 
@@ -1112,7 +1112,7 @@ Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. Fo
 - **Video codec**: How the video is saved. HEVC is right for nearly everyone: at 4K a minute is about 190 MB, and it looks the same for talking to camera. HEVC, most detail is about 450 MB a minute. ProRes is 2 GB a minute or more.
 - **Ask before Record over and Insert**: On, they ask before they start. Off, they start right after the countdown. The Don't ask again box in the question does the same.
 - **Undo steps**: How many changes you can take back in each take. They're kept after you quit.
-- **Restart now**: Shows up when a newer OpenCam is ready on your Mac. Click it to switch. Or just quit, and you have it next time.
+- **Update ready, restart**: Shows up at the top of the window, and in the menu bar, when a newer OpenCam is ready on your Mac. Click it: OpenCam closes and opens again as the new version. Or just quit, and you have it next time. It stays away while you record, export or something else is still running.
 - **Scripts**: The folder new scripts go in, and whether recording pauses while you edit one.
 - **Menu bar and the screen recording keys**: In General. Show OpenCam in the menu bar keeps it there for quick screen recordings, also when its window is closed. Turned off, closing the window quits OpenCam. The other switch is for the keys that record your screen from any app. At first they are Control Option R, and Control Option P to pause. To use others, click them and press the keys you want. Both switches are on at first.
 
