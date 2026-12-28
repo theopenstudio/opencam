@@ -1108,7 +1108,8 @@ final class AppModel: ObservableObject {
                 if engine.state == .recording { call.partStarted(files.baseName, at: 0) }
                 // What is up already is there from the start.
                 for item in onScreen.showing { attempt { session.show(item.id, try onScreen.layer(item, for: files.movie, in: scene.picture?.size), at: 0) } }
-                if StudioSettings.fullWhenRecording, !full.on { toggleFull() }
+                // Presenting puts the window away, so it isn't made full.
+                if StudioSettings.fullWhenRecording, !full.on, present.phase == .off { toggleFull() }
             }
             if engine.state == .recording { rooms.rolls(over?.take.name ?? files.baseName) }
         } catch {
@@ -1475,6 +1476,10 @@ final class AppModel: ObservableObject {
     }
 
     private var roomWatch: AnyCancellable?
+    private var presentWatch: AnyCancellable?
+    /// What the guests see now. Only this one is watched.
+    private(set) var watched: ScreenCapture?
+    private var watchedSize: CGSize?, watchedCrop: CGRect?
 
     private func wireCall() {
         call.devices = { [weak self] in
@@ -1488,14 +1493,19 @@ final class AppModel: ObservableObject {
         call.onProblem = { [weak self] in self?.problem = $0 }
         rooms.onProblem = { [weak self] in self?.problem = $0 }
         rooms.onShow = { [weak self] in self?.show($0) }
-        rooms.sharesScreen = { [weak self] in self?.scene.screenSize != nil }
+        rooms.sharesScreen = { [weak self] in self?.scene.hasScreen == true }
         // Going in or out changes the whole window: the lobby, the Take bar and the Control bar.
         roomWatch = rooms.$here.removeDuplicates().dropFirst().sink { [weak self] _ in MainActor.assumeIsolated { self?.objectWillChange.send() } }
         call.findTake = { [weak self] take in
             guard let self, let room = call.room, let name = rooms.find(room)?.name else { return nil }
-            let movie = Package.url(name, in: library.root).appendingPathComponent("media/\(take).mov")
-            return FileManager.default.fileExists(atPath: movie.path) ? movie : nil
+            return Self.movie(of: take, first: Package.url(name, in: library.root), in: library.root)
         }
+        // Presenting began, ended or lost a monitor: the guests see another one, and the call's page may be back.
+        presentWatch = present.$phase.map { _ in () }.dropFirst().merge(with: present.$monitors.map { _ in () }.dropFirst())
+            .receive(on: DispatchQueue.main).sink { [weak self] in MainActor.assumeIsolated {
+                self?.shareAgain()
+                self?.preview.needsLayout = true
+            } }
         if room == .podcast { rooms.reload(); rooms.watch(true) }
         onScreen.onProblem = { [weak self] in self?.problem = $0 }
         onScreen.onChange = { [weak self] in self?.noteShown($0, $1) }
@@ -1527,16 +1537,51 @@ final class AppModel: ObservableObject {
         call.onLayout = { [weak self] in self?.preview.needsLayout = true }
     }
 
-    /// What you share goes to the guests too, while there is a call.
-    private func shareScreen(_ on: Bool) {
+    /// What you share goes to the guests too, while there is a call: the monitor you are on while presenting, else the main screen of the layout.
+    func shareScreen(_ on: Bool) {
         scene.screen.hidesOwnApp = on
-        guard on, let size = scene.screenSize else {
-            scene.screen.watch(nil)
+        let source = on ? [present.liveSource, scene.scene.mainScreen, .screen(0)].compactMap { $0 }.first { scene.capture(of: $0) != nil } : nil
+        guard let source, let capture = scene.capture(of: source), let size = scene.size(of: source) else {
+            watched?.watch(nil)
+            (watched, watchedSize, watchedCrop) = (nil, nil, nil)
             return call.share(nil, crop: nil)
         }
-        call.share(size, crop: scene.crop)
-        let live = call.live
-        scene.screen.watch { live.got($0, crop: $1) }
+        // Only a window or app has a part with something in it. A monitor is all picture.
+        let crop = capture === scene.screen ? scene.crop : nil
+        guard capture !== watched || size != watchedSize || crop != watchedCrop else { return }
+        if capture !== watched {
+            watched?.watch(nil)
+            let live = call.live
+            capture.watch { live.got($0, crop: $1) }
+        }
+        (watched, watchedSize, watchedCrop) = (capture, size, crop)
+        call.share(size, crop: crop)
+    }
+
+    /// A take of the stream may have begun before the stream did, so it lives in that project: the room's own is looked in first, then the others.
+    private static func movie(of take: String, first: URL, in root: URL) -> URL? {
+        let all = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+        return ([first] + all.filter { $0.pathExtension == Package.ext }).map { $0.appendingPathComponent("media/\(take).mov") }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Stream was pressed in the middle of a take in Record: the same take goes on in the same file, now in the Studio and in this room.
+    func takeIntoStudio(_ id: String) {
+        guard over == nil, isTaking, let movie = active?.files.movie else { return }
+        // A guest's voice file is only made as a take starts, so the sound of what is shared can't begin now.
+        if scene.wantsSound { scene.toggleSound() }
+        studioTake = nil
+        rooms.form = nil
+        // Before the room: its call joins the take as it opens, and only one for two people.
+        active?.session.podcast = true
+        room = .podcast
+        if let g = scene.ground, let kept = withFile(g, for: movie) { scene.keep(ground: kept) }
+        // What is up already shows from here.
+        for item in onScreen.showing { attempt { active?.session.show(item.id, try onScreen.layer(item, for: movie, in: scene.picture?.size), at: engine.currentTime) } }
+        rooms.enter(id, keepsProject: true)
+        if engine.state == .recording { rooms.rolls(movie.deletingPathExtension().lastPathComponent) }
+        autosave()
+        StudioPanel.show(.people, self)
     }
 
     /// A guest's own recording from a call link goes into their take: through the editor when it's open, so its next save keeps it.

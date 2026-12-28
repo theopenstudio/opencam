@@ -1,0 +1,240 @@
+import AppKit
+@testable import Call
+@testable import Capture
+@testable import Document
+@testable import Recorder
+import XCTest
+
+/// Stream, with a made-up camera, monitors and call server. Nothing is on the screen, and nothing goes out.
+@MainActor
+final class StreamTests: XCTestCase {
+    private var dir: URL!, model: AppModel!, engine: PretendEngine!, page: CallPage!
+    private var was: [(String, Any?)] = []
+    private var copied: [String] = []
+    private let keys = ["recordingsFolder", "project", "projectBeforeRoom", "frame", "screenFill", AfterStop.key, "afterTake", StudioSettings.fullKey]
+    private var present: PresentModel { model.present }
+    private var rooms: RoomsModel { model.rooms }
+    private let one = Monitor(id: 91, name: "Desk", frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), room: CGRect(x: 0, y: 70, width: 1920, height: 985))
+    private let two = Monitor(id: 92, name: "Wall", frame: CGRect(x: 1920, y: 0, width: 2560, height: 1600), room: CGRect(x: 1920, y: 0, width: 2560, height: 1575))
+
+    override func setUp() async throws {
+        _ = NSApplication.shared
+        XCTAssertTrue(SnippetWindows.isOff)
+        let d = UserDefaults.standard
+        was = keys.map { ($0, d.object(forKey: $0)) }
+        for key in keys { d.removeObject(forKey: key) }
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent("stream-\(UUID().uuidString)")
+        engine = PretendEngine()
+        model = AppModel(engine: engine)
+        model.library.use(dir)
+        engine.movies = [try await DrawnTakes.make(dir, 1, title: "x", wide: true, seconds: 3), try await DrawnTakes.make(dir, 2, title: "y", wide: true, seconds: 3)]
+        engine.turnOn()
+
+        let folder = dir.appendingPathComponent("page")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("<!doctype html>".utf8).write(to: folder.appendingPathComponent("index.html"))
+        page = try XCTUnwrap(CallPage(files: folder))
+        let call = model.call
+        call.isAdded = { true }
+        call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: "https://guests.example.com") }
+        call.secret = { "hush" }
+        call.hasSecret = { true }
+        call.ask = { _ in }
+        call.makePage = { [unowned self] _ in page }
+        rooms.read = { _ in nil }
+        copied = []
+        rooms.copyText = { [unowned self] in copied.append($0) }
+
+        present.there = { [unowned self] in [one, two] }
+        present.isAllowed = { true }
+        present.still = { _ in nil }
+        present.share = { [unowned self] id in
+            await Task.yield()
+            model.scene.screen.onChange?([one, two].first { $0.id == id }!.frame.size, nil)
+        }
+        present.shareMore = { [unowned self] id, capture in
+            await Task.yield()
+            capture.onChange?([one, two].first { $0.id == id }!.frame.size, nil)
+        }
+        present.unshare = { [unowned self] in model.scene.screen.onChange?(nil, nil) }
+    }
+
+    override func tearDown() async throws {
+        if model.isTaking { model.cancelTake() }
+        try? await Task.sleep(for: .milliseconds(100))
+        rooms.leave()
+        rooms.watch(false)
+        model.call.leave()
+        await model.call.settled()
+        model.putBack()
+        model.closeEditor()
+        present.menu.present = nil
+        SnippetModel.shared.pose(.idle)
+        for (key, value) in was { UserDefaults.standard.set(value, forKey: key) }
+        for key in ["presentFacePlace", "presentFaceSize", "presentMonitors", "presentWay"] { UserDefaults.standard.removeObject(forKey: key) }
+        try? FileManager.default.removeItem(at: dir)
+        (model, engine, page) = (nil, nil, nil)
+    }
+
+    private func wait(_ what: String, _ until: () -> Bool) async throws {
+        for _ in 0..<400 where !until() { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(until(), "Never: \(what)")
+    }
+
+    func testFromRecordItEntersTheStreamRoomAndUsesItAgain() throws {
+        XCTAssertTrue(model.openStream())
+        let first = try XCTUnwrap(rooms.now)
+        XCTAssertEqual(first.name, "Stream")
+        XCTAssertEqual(first.room.stream, true)
+        XCTAssertNil(rooms.fresh)
+        XCTAssertTrue(model.inPodcast)
+        XCTAssertFalse(model.inLobby)
+        XCTAssertTrue(model.isStreaming)
+        XCTAssertEqual(model.library.current, "Stream")
+        XCTAssertEqual(copied.count, 1)
+        // Again, while in it: only the link.
+        XCTAssertTrue(model.openStream())
+        model.copyStreamLink()
+        XCTAssertEqual(copied, [copied[0], copied[0], copied[0]])
+        rooms.leave()
+        XCTAssertNil(model.library.current)
+        model.room = .record
+        XCTAssertTrue(model.openStream())
+        XCTAssertEqual(rooms.here, first.id)
+        XCTAssertEqual(rooms.all.count, 1)
+    }
+
+    func testInTheMiddleOfATakeItIsTheSameTake() async throws {
+        try model.library.addProject("Mine")
+        model.record()
+        let files = try XCTUnwrap(engine.currentFiles)
+        engine.currentTime = 2
+        XCTAssertTrue(model.openStream())
+        XCTAssertEqual(engine.started, 1)
+        XCTAssertEqual(engine.currentFiles, files)
+        XCTAssertEqual(model.state, .recording)
+        XCTAssertEqual(model.room, .podcast)
+        XCTAssertTrue(model.inPodcast)
+        XCTAssertFalse(model.inLobby)
+        XCTAssertEqual(rooms.now?.name, "Stream")
+        XCTAssertEqual(model.library.current, "Mine", "The take stays where it began")
+        // The call joined it, from where it is now.
+        XCTAssertEqual(model.call.parts(of: files.baseName).map(\.start), [2])
+        let events = rooms.now?.room.events ?? []
+        XCTAssertEqual(events.last { $0.kind == "record" }?.take, files.baseName)
+        model.stop()
+        try await wait("saved") { !self.model.hasTake }
+        XCTAssertEqual(Take.load(for: files.movie)?.podcast, true)
+        rooms.leave()
+        XCTAssertEqual(model.library.current, "Mine")
+    }
+
+    func testAPausedTakeStaysPausedAndIsJoinedWithResume() throws {
+        model.record()
+        let files = try XCTUnwrap(engine.currentFiles)
+        model.togglePause()
+        XCTAssertTrue(model.openStream())
+        XCTAssertEqual(model.state, .paused)
+        XCTAssertEqual(model.call.parts(of: files.baseName).count, 0)
+        engine.currentTime = 4
+        model.togglePause()
+        XCTAssertEqual(model.call.parts(of: files.baseName).map(\.start), [4])
+    }
+
+    func testWithoutCallsNothingChanges() throws {
+        model.call.hasSecret = { false }
+        model.record()
+        let files = engine.currentFiles
+        XCTAssertFalse(model.openStream())
+        XCTAssertEqual(model.problem, model.streamMissing)
+        XCTAssertEqual(model.state, .recording)
+        XCTAssertEqual(engine.currentFiles, files)
+        XCTAssertEqual(model.room, .record)
+        XCTAssertFalse(model.inPodcast)
+        XCTAssertNil(rooms.here)
+        XCTAssertTrue(copied.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: Package.url("Stream", in: dir).path))
+    }
+
+    func testNotDuringAQuickRecording() {
+        SnippetModel.shared.pose(.recording)
+        XCTAssertFalse(model.openStream())
+        XCTAssertNil(rooms.here)
+        XCTAssertNotNil(model.problem)
+    }
+
+    func testItWorksWithFiveRoomsOpen() throws {
+        rooms.reload()
+        for _ in 0..<CallRoom.most { try rooms.create() }
+        XCTAssertTrue(rooms.isFull)
+        XCTAssertTrue(model.openStream())
+        XCTAssertEqual(rooms.now?.room.stream, true)
+        XCTAssertEqual(rooms.active.count, CallRoom.most + 1)
+        // Closing one of the five makes room again: the stream's doesn't count.
+        rooms.close(try XCTUnwrap(rooms.active.first { $0.room.stream != true }).id)
+        XCTAssertFalse(rooms.isFull)
+    }
+
+    func testAGuestKeepsTheMonitorThatShows() async throws {
+        let scene = model.scene
+        scene.podcast = true
+        scene.screen.onChange?(one.frame.size, nil)
+        let n = try await scene.addMonitor { $0.onChange?(self.two.frame.size, nil) }
+        scene.use(SceneLayout().arranged(.round, has: [.me, .screen(n)], main: .screen(n), .native))
+        XCTAssertEqual(scene.scene.mainScreen, .screen(n))
+        scene.linkedChanged("guest-a")
+        XCTAssertTrue(scene.scene.shows(.guest("guest-a")))
+        XCTAssertTrue(scene.scene.shows(.screen(n)))
+        XCTAssertFalse(scene.scene.shows(.screen(0)))
+        // It goes, and no card of it is left.
+        scene.screen.onChange?(nil, nil)
+        scene.removeMonitor(n)
+        XCTAssertFalse(scene.scene.shownCards.contains(where: \.isScreen))
+        XCTAssertTrue(scene.scene.shows(.guest("guest-a")))
+    }
+
+    func testGuestsSeeTheMonitorYouAreOnAndOnlyThatOneIsWatched() async throws {
+        XCTAssertTrue(model.openStream())
+        var mouse = CGPoint(x: 10, y: 10), now = 0.0
+        present.mouse = { mouse }
+        present.now = { now }
+        present.start(on: [one, two])
+        try await wait("presenting") { self.present.isOn }
+        XCTAssertIdentical(model.watched, model.scene.screen)
+        mouse = CGPoint(x: 2000, y: 10)
+        present.look()
+        now = 2
+        present.look()
+        XCTAssertEqual(present.liveSource, .screen(1))
+        model.shareAgain()
+        XCTAssertIdentical(model.watched, model.scene.monitors[1])
+        present.back()
+        XCTAssertNil(model.watched)
+    }
+
+    func testARecordingFromAnotherProjectIsFound() throws {
+        XCTAssertTrue(model.openStream())
+        try model.library.addProject("Mine", open: false)
+        let movie = Package.url("Mine", in: dir).appendingPathComponent("media/REC_20261228_120000.mov")
+        try FileManager.default.createDirectory(at: movie.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data([1]).write(to: movie)
+        XCTAssertEqual(model.call.findTake("REC_20261228_120000")?.standardizedFileURL, movie.standardizedFileURL)
+        XCTAssertNil(model.call.findTake("REC_20261228_120001"))
+        // The room's own comes first.
+        let own = Package.url("Stream", in: dir).appendingPathComponent("media/REC_20261228_120000.mov")
+        try FileManager.default.createDirectory(at: own.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data([2]).write(to: own)
+        XCTAssertEqual(model.call.findTake("REC_20261228_120000")?.standardizedFileURL, own.standardizedFileURL)
+    }
+
+    func testARoomFromBeforeHasNoStream() throws {
+        let project = dir.appendingPathComponent("old")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        try Data(#"{"chat":[],"id":"oc-0123456789abcdef","invites":[],"made":"2026-12-01T10:00:00Z","schema":"freethecam.room/1","state":"active"}"#.utf8)
+            .write(to: project.appendingPathComponent(CallRoom.fileName))
+        let room = try XCTUnwrap(CallRoom.read(in: project))
+        XCTAssertNil(room.stream)
+        try room.write(in: project)
+        XCTAssertFalse(try String(contentsOf: project.appendingPathComponent(CallRoom.fileName), encoding: .utf8).contains("stream"))
+    }
+}

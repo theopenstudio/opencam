@@ -78,7 +78,6 @@ final class PresentModel: ObservableObject {
     var shareMore: (CGDirectDisplayID, ScreenCapture) async throws -> Void = { try await $1.share($0) }
     var mouse: () -> CGPoint = { NSEvent.mouseLocation }
     var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
-    lazy var inCall: () -> Bool = { [weak self] in self?.app.call.isOn == true }
     var still: (Monitor) async -> CGImage? = { SnippetWindows.isOff ? nil : await ScreenCapture.still(of: $0.id, width: 440) }
 
     init(_ app: AppModel) {
@@ -115,7 +114,7 @@ final class PresentModel: ObservableObject {
     /// What is in the way of it, in one line. nil: nothing.
     var inTheWay: String? {
         if SnippetModel.shared.isOn { return "OpenCam is recording your screen. Stop that first, then present." }
-        if inCall() || app.inPodcast { return "You can't present during a call. Leave it first, then present." }
+        if app.inLobby { return "Enter a room first, then present." }
         if app.over != nil { return "You're recording into a take. Finish that first, then present." }
         if app.state == .finishing || app.hasTake && !app.isTaking { return "Your last take is still being saved. Try again in a moment." }
         return nil

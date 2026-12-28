@@ -247,7 +247,8 @@ final class PreviewNSView: NSView {
     /// they show. It goes beside this view, not in it: this one holds its own layers, which can't hold views. With no card it
     /// waits under the picture, where it can't be seen and the call isn't slowed down.
     private func placeCall(_ places: [SceneLayout.Place]) {
-        guard let view = model.call.page?.view, let holder = superview else { return }
+        // While presenting it is in a small window of Present's. The first layout after that takes it back.
+        guard !model.present.holdsCall, let view = model.call.page?.view, let holder = superview else { return }
         let i = model.call.shown.flatMap { id in places.firstIndex { $0.source == .guest(id) } }
         let over = (holder.subviews.firstIndex(of: view) ?? -1) > (holder.subviews.firstIndex(of: self) ?? -1)
         if view.superview !== holder || over != (i != nil) { holder.addSubview(view, positioned: i != nil ? .above : .below, relativeTo: self) }

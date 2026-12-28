@@ -219,14 +219,15 @@ final class PresentTests: XCTestCase {
         XCTAssertEqual(engine.started, 0)
     }
 
-    func testNotInACall() {
-        present.inCall = { true }
-        model.record()
+    func testNotInTheStudiosLobby() {
+        model.room = .podcast
+        defer { model.room = .record }
+        XCTAssertTrue(model.inLobby)
         present.press()
         XCTAssertEqual(present.phase, .off)
         XCTAssertEqual(shared, [])
-        XCTAssertTrue(model.problem?.contains("during a call") == true)
-        XCTAssertEqual(model.state, .recording)
+        XCTAssertEqual(model.problem, "Enter a room first, then present.")
+        XCTAssertEqual(engine.started, 0)
     }
 
     func testAMonitorThatCantBeRecordedLeavesTheTake() async throws {
