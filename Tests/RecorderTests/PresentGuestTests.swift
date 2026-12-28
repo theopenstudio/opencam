@@ -84,7 +84,7 @@ final class PresentGuestTests: XCTestCase {
     /// These are in the call now, as the call would say it.
     private func people(_ now: [String]) async throws {
         ids = now
-        scene.linkedChanged(now.first)
+        scene.linkedChanged(now)
         present.guestsChanged()
         try await settle()
         engine.currentTime += 1
@@ -164,7 +164,7 @@ final class PresentGuestTests: XCTestCase {
     func testANewTakeStartsWithTheViewPickedLast() async throws {
         UserDefaults.standard.set(PresentView.above.rawValue, forKey: "presentView")
         ids = ["guest-a"]
-        scene.linkedChanged("guest-a")
+        scene.linkedChanged(ids)
         try await presenting()
         XCTAssertEqual(present.shownView, .above)
         XCTAssertTrue(shown.contains(.guest("guest-a")))
@@ -369,7 +369,7 @@ final class PresentGuestTests: XCTestCase {
         page.wantsLayer = true
         present.pageView = { page }
         ids = ["guest-a", "guest-b"]
-        scene.linkedChanged("guest-a")
+        scene.linkedChanged(ids)
         var atHide: [NSView?] = []
         present.windows.willHide = { [unowned self] in atHide.append(page.superview === present.windows.guestView ? page : nil) }
         try await presenting()
@@ -449,14 +449,24 @@ final class PresentGuestTests: XCTestCase {
         XCTAssertNil(present.door)
     }
 
-    func testAStreamThatCantOpenStillPresents() async throws {
+    /// The window is still there, so why is said where you look.
+    func testAStreamThatCantOpenStartsNothing() async throws {
         present.openStream = { [unowned self] in model.problem = "Set up calls first."; return false }
         engine.turnOff()
         present.press(streams: true)
-        try await wait("presenting") { self.present.isOn }
-        XCTAssertTrue(model.isTaking)
+        XCTAssertEqual(present.phase, .starting)
+        try await wait("it stopped") { self.present.phase == .off }
+        XCTAssertFalse(model.isTaking)
+        XCTAssertNil(scene.screenSize)
         XCTAssertEqual(model.problem, "Set up calls first.")
-        XCTAssertNil(present.door)
+    }
+
+    func testWhyNobodyCanJoinIsSaidNearYourFace() async throws {
+        present.openStream = { [unowned self] in model.problem = "Set up calls first."; return false }
+        try await presenting()
+        present.invite()
+        XCTAssertEqual(present.door, .cant("Set up calls first."))
+        XCTAssertTrue(model.isTaking)
     }
 
     func testPickingNoMonitorForgetsTheStream() {

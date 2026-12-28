@@ -67,8 +67,8 @@ final class PresentModel: ObservableObject {
     private var last: PresentView?
     /// Hide My Face was picked. It holds through a guest coming or going.
     private var hid = false
-    /// The line that says the link is copied is up.
-    private var notice = false
+    /// A line that is up for a few seconds: the link is copied, or why it can't be.
+    private var notice: Door?
     private var noticeEnds: Task<Void, Never>?
     var noticeFor = 5.0
     /// The app has no window on the screen, and must not quit because of that.
@@ -98,7 +98,6 @@ final class PresentModel: ObservableObject {
     var shareMore: (CGDirectDisplayID, ScreenCapture) async throws -> Void = { try await $1.share($0) }
     var mouse: () -> CGPoint = { NSEvent.mouseLocation }
     var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
-    lazy var inCall: () -> Bool = { [weak self] in self?.app.call.isOn == true }
     // The stream, for tests too.
     lazy var openStream: () -> Bool = { [weak self] in self?.app.openStream() == true }
     lazy var copyStreamLink: () -> Void = { [weak self] in self?.app.copyStreamLink() }
@@ -147,7 +146,7 @@ final class PresentModel: ObservableObject {
     /// Who has a circle beside yours, in the order they came.
     var guestIDs: [String] {
         let all = cards()
-        return all.isEmpty ? app.scene.linked.map { [$0] } ?? [] : Array(all.prefix(CallModel.mostCards))
+        return Array((all.isEmpty ? app.scene.linked : all).prefix(CallModel.mostCards))
     }
     var hasGuest: Bool { !guestIDs.isEmpty }
     /// Under the mouse.
@@ -163,31 +162,34 @@ final class PresentModel: ObservableObject {
     enum Door: Equatable {
         case knock(CallKnock, more: Int, letting: Bool)
         case copied
+        case cant(String)
     }
 
     var door: Door? {
         guard isOn else { return nil }
         let all = knocks()
         if let one = all.first { return .knock(one, more: all.count - 1, letting: app.rooms.letting[one.id] != nil) }
-        return notice ? .copied : nil
+        return notice
     }
 
     /// The button on your face, and the menu: a stream is opened, or its link is copied again.
     func invite() {
-        if isStreaming() { copyStreamLink() } else if !openStream() { return }
+        if isStreaming() { copyStreamLink() } else if !openStream() { return say(.cant(app.problem ?? "The stream could not be opened.")) }
         linkCopied()
     }
 
     /// Said for a few seconds, as the window that would say it is hidden.
-    func linkCopied() {
+    func linkCopied() { say(.copied) }
+
+    private func say(_ what: Door) {
         guard isOn else { return }
-        notice = true
+        notice = what
         windows.sync()
         noticeEnds?.cancel()
         noticeEnds = Task { [weak self] in
             try? await Task.sleep(for: .seconds(self?.noticeFor ?? 0))
             guard let self, !Task.isCancelled else { return }
-            notice = false
+            notice = nil
             windows.sync()
         }
     }
@@ -245,7 +247,7 @@ final class PresentModel: ObservableObject {
     /// What is in the way of it, in one line. nil: nothing.
     var inTheWay: String? {
         if SnippetModel.shared.isOn { return "OpenCam is recording your screen. Stop that first, then present." }
-        if inCall() || app.inPodcast { return "You can't present during a call. Leave it first, then present." }
+        if app.inLobby { return "Enter a room first, then present." }
         if app.over != nil { return "You're recording into a take. Finish that first, then present." }
         if app.state == .finishing || app.hasTake && !app.isTaking { return "Your last take is still being saved. Try again in a moment." }
         return nil
@@ -330,8 +332,9 @@ final class PresentModel: ObservableObject {
             do { try await share(first.id) } catch { return fail("OpenCam could not record that monitor: \(error.localizedDescription)") }
             // Stopped by hand meanwhile: that is what the person wants.
             if had, !app.isTaking { return fail(nil) }
-            // The room is opened while the window is still there. When it can't be, it says why, and you present without it.
+            // The room is opened while the window is still there. When it can't be, why is said there, and nothing starts: a stream is what was asked for.
             let opened = wantsStream && openStream()
+            if wantsStream, !opened { return fail(app.problem ?? "The stream could not be opened. Try again.") }
             if !had {
                 // Opening the room can lay out the Studio's own again.
                 if opened { app.scene.arrange(layout(view, on: main, among: chosen)) }
@@ -436,7 +439,7 @@ final class PresentModel: ObservableObject {
         monitors = []
         numbers = [:]
         noticeEnds?.cancel()
-        (notice, last, hid) = (false, nil, false)
+        (notice, last, hid) = (nil, nil, false)
         watchMouse()
         app.scene.preferred = nil
         windows.sync()

@@ -39,7 +39,8 @@ final class CallPage: NSObject, WKUIDelegate, WKNavigationDelegate {
         handler.page = self
         web.uiDelegate = self
         web.navigationDelegate = self
-        web.underPageBackgroundColor = .black
+        // See-through where the page draws nothing: with guests in places of their own, what is under shows between them.
+        web.underPageBackgroundColor = .clear
         web.autoresizingMask = [.width, .height]
         web.frame = view.bounds
         view.addSubview(web)
@@ -56,6 +57,7 @@ final class CallPage: NSObject, WKUIDelegate, WKNavigationDelegate {
             guard object.responds(to: selector), let method = object.method(for: selector) else { return NSLog("OpenCam call: WebKit has no %@", name) }
             unsafeBitCast(method, to: (@convention(c) (NSObject, Selector, Bool) -> Void).self)(object, selector, on)
         }
+        set(web, "_setDrawsBackground:", false)
         set(web, "_setWindowOcclusionDetectionEnabled:", false)
         let preferences = web.configuration.preferences
         preferences.inactiveSchedulingPolicy = .none

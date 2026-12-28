@@ -65,9 +65,9 @@ final class SceneModel: ObservableObject {
     private var laidCall = false
     /// The Studio's layout, while another room is on.
     private var kept: SceneLayout?
-    /// A guest who came by link: their card shows the call. Only in the Studio.
-    @Published private(set) var linked: String?
-    /// The guest who came by link was laid out beside you. Once a call, so it never undoes what the person picks after.
+    /// The guests who came by link and have a card, in the order they came: the cards show the call. Only in the Studio.
+    @Published private(set) var linked: [String] = []
+    /// The first guest who came by link was laid out beside you. Once a call, so it never undoes what the person picks after.
     private var laidLink = false
     /// Camera 2's picture, when it is on. Only its shape matters.
     @Published private(set) var secondSize: CGSize?
@@ -127,6 +127,11 @@ final class SceneModel: ObservableObject {
     func start(ground new: Ground?) {
         ground = new
         onLayout?()
+    }
+    /// A take went to the Studio while it ran: the picture behind the tiles is part of it from here.
+    func keep(ground new: Ground) {
+        ground = new
+        changed()
     }
     /// Which end the shared screen is at, in a layout where it can be at either. nil: the layout's own way.
     @Published private(set) var screenSide: ScreenSide?
@@ -218,12 +223,17 @@ final class SceneModel: ObservableObject {
         return nil
     }
     var mainSize: CGSize? { main?.size }
+    /// What records a screen, once it has a picture.
+    func capture(of source: CardSource) -> ScreenCapture? {
+        guard case let .screen(n) = source, size(of: source) != nil else { return nil }
+        return n == 0 ? screen : monitors[n]
+    }
     private var fileNumbers: [Int]? {
         guard let last = monitorFiles.filter({ $0.value != 0 }).keys.max() else { return nil }
         return (1...last).map { monitorFiles[$0] ?? 0 }
     }
     private func follow() {
-        let now: [CardSource] = podcast ? (secondSize == nil ? [] : [.camera2]) + (linked.map { [.guest($0)] } ?? []) : []
+        let now: [CardSource] = podcast ? (secondSize == nil ? [] : [.camera2]) + linked.map { .guest($0) } : []
         if now != others { others = now }
     }
     /// Camera 2 shows in the picture.
@@ -247,6 +257,8 @@ final class SceneModel: ObservableObject {
         lay(new)
         changed()
         if arrangement != nil { onArranged?() }
+        // Its main screen may be another one, which the guests see.
+        onShared?()
     }
 
     /// A layout nobody picked, so there is nothing to undo: the mouse went to another monitor.
@@ -255,6 +267,7 @@ final class SceneModel: ObservableObject {
         lay(new)
         changed()
         if arrangement != nil { onArranged?() }
+        onShared?()
     }
 
     /// The layout on this number. False: there is none.
@@ -301,25 +314,32 @@ final class SceneModel: ObservableObject {
         onLayout?()
     }
 
-    /// The call's guest came, or the call is over. The first one is laid out beside you, as a call's window is.
-    /// When they go, their card stays in the layout and the others take its place, so it's back when they are.
-    func linkedChanged(_ id: String?) {
-        guard id != linked else { return }
-        linked = id
+    /// Who has a card from the call changed. The first one is laid out beside you, as a call's window is, and each next one joins
+    /// what is there. Whoever goes keeps their card in the layout and the others take its place, so it's back when they are.
+    func linkedChanged(_ ids: [String]) {
+        guard ids != linked else { return }
+        let had = linked
+        linked = ids
         follow()
-        guard let id else {
+        guard let first = ids.first else {
             laidLink = false
             return
         }
-        if podcast, !laidLink {
+        guard podcast else { onLayout?(); return }
+        var new = scene, coming = ids.filter { !had.contains($0) }
+        if !laidLink {
             laidLink = true
-            // With a screen in the picture they join it. The screen stays.
-            lay(scene.shows(.screen(0)) ? scene.showing(.guest(id), has: sources, frame) : scene.arranged(frame == .tall ? .stack : .side, has: sources, main: .guest(id), frame))
-            changed()
-            onArranged?()
-        } else {
-            onLayout?()
+            // With a screen in the picture they join it. The screen stays, whichever monitor it is.
+            new = new.shownCards.contains { $0.isScreen && sources.contains($0) } ? new.showing(.guest(first), has: sources, frame)
+                : new.arranged(frame == .tall ? .stack : .side, has: sources, main: .guest(first), frame)
+            coming = ids.filter { $0 != first }
         }
+        // Whoever has a card already is as you left it.
+        for id in coming where new.cards?.contains(where: { $0.source == .guest(id) }) != true { new = new.showing(.guest(id), has: sources, frame) }
+        guard new != scene else { onLayout?(); return }
+        lay(new)
+        changed()
+        onArranged?()
     }
 
     /// No second camera is picked any more.
@@ -507,6 +527,7 @@ final class SceneModel: ObservableObject {
         if monitorSizes[n] != size { monitorResized[n] = time?() }
         monitorSizes[n] = size
         onLayout?()
+        onShared?()
     }
 
     private func monitorSource(_ n: Int, _ new: Int, _ t: Double) {
@@ -529,6 +550,7 @@ final class SceneModel: ObservableObject {
         guard shown else { return }
         if hasScreen { gone(.screen(n), had: had) } else { noScreenLeft() }
         changed()
+        onShared?()
     }
 
     func removeMonitor(_ n: Int) {
@@ -552,6 +574,8 @@ final class SceneModel: ObservableObject {
         if had, screenSize == nil {
             noScreenLeft()
             changed()
+        } else if had {
+            onShared?()
         }
     }
 
@@ -562,7 +586,11 @@ final class SceneModel: ObservableObject {
     }
 
     private func noScreenLeft() {
-        lay(arrangement != nil && !others.isEmpty ? scene.hiding(.screen(0), has: sources + [.screen(0)], frame) : SceneLayout())
+        // The card that shows may be a monitor's, not the first screen's. Those are gone from `sources` already.
+        let cards = scene.shownCards.filter(\.isScreen)
+        var new = scene
+        for one in cards { new = new.hiding(one, has: sources + cards, frame) }
+        lay(arrangement != nil && !others.isEmpty ? new : SceneLayout())
         soundAndKeysOff()
         onShared?()
     }

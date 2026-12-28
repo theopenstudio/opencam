@@ -138,7 +138,8 @@ final class RoomsModel: ObservableObject {
 
     var active: [Listed] { all.filter { $0.room.state == .active }.sorted { ($0.room.last ?? $0.room.made) > ($1.room.last ?? $1.room.made) } }
     var closed: [Listed] { all.filter { $0.room.state == .closed }.sorted { ($0.room.closed ?? .distantPast) > ($1.room.closed ?? .distantPast) } }
-    var isFull: Bool { active.count >= CallRoom.most }
+    /// The stream's own room is made by OpenCam, so it takes none of the five.
+    var isFull: Bool { active.filter { $0.room.stream != true }.count >= CallRoom.most }
     var now: Listed? { here.flatMap(find) }
     /// Everybody who waits in a room you aren't in.
     var waitingElsewhere: Int { others.values.reduce(0) { $0 + $1.waiting.count } }
@@ -178,8 +179,8 @@ final class RoomsModel: ObservableObject {
     }
 
     /// A new room, with a project of its own. `name` empty: Room 1, 2 and so on.
-    @discardableResult func create(_ name: String = "") throws -> String {
-        guard !isFull else { throw TakeLibrary.Problem("Five rooms are open. Close one first. Closing keeps everything in it.") }
+    @discardableResult func create(_ name: String = "", stream: Bool = false) throws -> String {
+        guard stream || !isFull else { throw TakeLibrary.Problem("Five rooms are open. Close one first. Closing keeps everything in it.") }
         let typed = name.trimmingCharacters(in: .whitespacesAndNewlines), base = typed.isEmpty ? "Room" : typed
         // A guest you met before gets a room with a number, never the old one's folder.
         var made: String?, first: Error?
@@ -187,12 +188,21 @@ final class RoomsModel: ObservableObject {
             do { made = try library.addProject(typed.isEmpty ? "\(base) \(n)" : n == 1 ? base : "\(base) \(n)", open: false); break } catch { if first == nil { first = error } }
         }
         guard let made else { throw first ?? TakeLibrary.Problem("The room could not be made.") }
-        let room = CallRoom()
+        var room = CallRoom()
+        if stream { room.stream = true }
         try room.write(in: Package.url(made, in: library.root))
         all.append(.init(room: room, name: made))
         picked = room.id
         fresh = typed.isEmpty ? room.id : nil
         return room.id
+    }
+
+    /// The room Stream uses, made the first time and used again after that.
+    func streamRoom() throws -> String {
+        // The list is empty until the Studio was opened, and a second one would be made.
+        reload()
+        if let one = active.first(where: { $0.room.stream == true }) { return one.id }
+        return try create("Stream", stream: true)
     }
 
     func rename(_ id: String, to name: String) throws {
@@ -221,10 +231,11 @@ final class RoomsModel: ObservableObject {
         return true
     }
 
-    func copyLink(in id: String) {
-        guard canCall(id), let link = roomLink(id) else { return }
+    @discardableResult func copyLink(in id: String) -> Bool {
+        guard canCall(id), let link = roomLink(id) else { return false }
         copyText(link)
         onShow("Link copied")
+        return true
     }
 
     /// A mail with the link, in your mail app. You type who it goes to, and send it.
@@ -287,11 +298,12 @@ final class RoomsModel: ObservableObject {
     // MARK: In and out
 
     /// Goes into a room: your camera and mic are live, and its takes go in its project.
-    func enter(_ id: String) {
+    /// `keepsProject`: a take is running, and new takes go on going where they did. Leaving then has nothing to put back.
+    func enter(_ id: String, keepsProject: Bool = false) {
         guard here != id, let room = find(id), room.room.state == .active else { return }
-        if UserDefaults.standard.object(forKey: Self.beforeKey) == nil { UserDefaults.standard.set(library.current ?? "", forKey: Self.beforeKey) }
+        if !keepsProject, UserDefaults.standard.object(forKey: Self.beforeKey) == nil { UserDefaults.standard.set(library.current ?? "", forKey: Self.beforeKey) }
         visit()
-        library.current = room.name
+        if !keepsProject { library.current = room.name }
         attempt { try change(id) { $0.last = Date() } }
         (here, picked) = (id, id)
         if fresh == id { fresh = nil }

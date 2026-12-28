@@ -834,3 +834,40 @@ test('leaving keeps the link, closing the room ends it', async ({ browser }) => 
   await expect(sam.page.locator('#message-title')).toHaveText('This room is closed');
   await sam.context.close();
 });
+
+test('a second guest in the middle of a part records it, and each is drawn where OpenCam says', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const sam = await openGuest(browser, room, 'guest-sam');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.[0]?.canRecord).toBe(true);
+  await toPage(host.page, { type: 'record', take: 'REC_7', part: 2 });
+  await expect(sam.page.locator('#rec')).toHaveClass(/on/);
+  const lee = await openGuest(browser, room, 'guest-lee');
+  await expect(lee.page.locator('#rec')).toHaveClass(/on/);
+  await expect.poll(async () => (await messages(host.page, 'guestRecording')).map((m) => [m.guest, m.take, m.part]).sort()).toEqual([
+    ['guest-lee', 'REC_7', 2],
+    ['guest-sam', 'REC_7', 2],
+  ]);
+
+  const tiles = () =>
+    host.page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.tile')].map((t) => {
+        const r = t.getBoundingClientRect();
+        return [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight].map((v) => Math.round(v * 100) / 100);
+      }),
+    );
+  const background = () => host.page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await toPage(host.page, { type: 'places', places: { 'guest-lee': { x: 0.5, y: 0.25, width: 0.25, height: 0.5 } }, round: true });
+  // Sam came first. With no place of their own they are not drawn, and still heard.
+  await expect.poll(async () => (await tiles())[1]).toEqual([0.5, 0.25, 0.25, 0.5]);
+  expect((await tiles())[0]![2]).toBeLessThan(0.02);
+  await expect(host.page.locator('audio')).toHaveCount(2);
+  expect(await background()).toBe('rgba(0, 0, 0, 0)');
+  expect(await host.page.locator('.tile').nth(1).evaluate((t) => getComputedStyle(t).borderRadius)).toBe('50%');
+
+  await toPage(host.page, { type: 'places', places: null, round: false });
+  await expect.poll(async () => (await tiles()).map((t) => t[3])).toEqual([1, 1]);
+  expect(await background()).not.toBe('rgba(0, 0, 0, 0)');
+  await toPage(host.page, { type: 'stop', take: 'REC_7', part: 2 });
+  await Promise.all([host, sam, lee].map((p) => p.context.close()));
+});

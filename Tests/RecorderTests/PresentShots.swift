@@ -242,6 +242,7 @@ final class PresentShots: XCTestCase {
         let sam = CallKnock(id: "visitor-a", name: "Sam", proof: "", visit: "1"), long = CallKnock(id: "visitor-b", name: "Alexandra Montgomery-Whitfield", proof: "", visit: "2")
         let face = NSImage(cgImage: try person(hue: 0.08), size: CGSize(width: 160, height: 90))
         try await scene("people-1-door", big, 1, face: 270, door: .knock(sam, more: 0, letting: false), faces: face, hover: 0, folder)
+        try await scene("people-0-cant", big, 0, face: 270, door: .cant("Add a call server in Settings before people can join."), folder)
         try await scene("people-0-copied", big, 0, face: 270, door: .copied, folder)
         try await scene("people-2-letting", big, 2, face: 270, door: .knock(long, more: 2, letting: true), folder)
         try await scene("people-4-small-large", small, 4, face: 378, door: .knock(sam, more: 1, letting: false), faces: face, folder)
@@ -278,7 +279,7 @@ final class PresentShots: XCTestCase {
         let size = CGSize(width: 960, height: 540), all = ["guest-a", "guest-b", "guest-c", "guest-d"]
         for n in [1, 2, 4] {
             ids = Array(all.prefix(n))
-            model.scene.linkedChanged(ids.first)
+            model.scene.linkedChanged(ids)
             present.guestsChanged()
             try await Task.sleep(for: .milliseconds(50))
             for view in PresentView.allCases {
