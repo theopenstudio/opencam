@@ -107,6 +107,10 @@ final class AppModel: ObservableObject {
     let scripts = ScriptLibrary()
     /// Writes scripts for the Generate Script sheet.
     let scriptMaker: ScriptMaker
+    /// Finds takes to record in a rough one.
+    let rough: RoughMaker
+    /// What goes on once the studio has a place.
+    var afterStudio: (() -> Void)?
     @Published var showGenerate = false
     /// Where should your studio live?
     @Published var showStudio = false
@@ -155,6 +159,8 @@ final class AppModel: ObservableObject {
                 // No script is written during a take. A cancelled one makes no file.
                 scriptMaker.cancel()
             }
+            // A run on a rough take waits, and goes on after it.
+            rough.taking(state != .idle)
         }
     }
     @Published var cameras: [DeviceInfo] = []
@@ -515,9 +521,12 @@ final class AppModel: ObservableObject {
         voice = VoiceFollower(prompter: prompter)
         live = LiveWords { [engine = engine] in engine.fileTime?.seconds }
         scriptMaker = ScriptMaker(source: .live(folder: { [scripts] in scripts.folder }))
+        rough = RoughMaker(source: .live(folder: { [scripts] in scripts.folder }, library: library, store: { [content] in content.store }))
         // Starts the first check of what AI is connected, so the first run after launch knows.
         _ = AIConnections.shared
         engine.delegate = self
+        rough.ended = { [weak self] in self?.roughEnded($0, $1) }
+        jobs.stopRun = { [rough] in rough.stop($0) }
         full.holds = { [weak self] in self?.keepsButtons ?? false }
         // Published values are sent just before they change, so look once they have.
         leavesFull = Publishers.CombineLatest3($room, $over, $edit).receive(on: DispatchQueue.main).sink { [weak self] _ in
@@ -1295,7 +1304,9 @@ final class AppModel: ObservableObject {
         }
         askedTitle = nil
         let id = result.files.baseName
-        if over == nil, !throwAway, result.durationSeconds > 0 { content.recorded(id, reading: prompter.script) }
+        if over == nil, !throwAway, result.durationSeconds > 0 {
+            if let rough = content.recorded(id, reading: prompter.script) { attempt { try TakeProgress.change(for: result.files.movie) { $0.roughTake = rough } } }
+        }
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
         call.takeFinished(result.files.baseName, length: result.durationSeconds, thrown: thrown || result.durationSeconds <= 0)
@@ -1760,9 +1771,13 @@ final class AppModel: ObservableObject {
         content.follow()
         jobs.refresh()
         show("Your studio is ready")
+        let then = afterStudio
+        afterStudio = nil
+        then?()
     }
 
     func studioClosed() {
+        afterStudio = nil
         guard tourAfterStudio else { return }
         tourAfterStudio = false
         if !showHelp { addOnsThenAround() }
@@ -2236,6 +2251,7 @@ final class AppModel: ObservableObject {
 
     func willQuit() {
         rooms.leave()
+        rough.quit()
         jobs.quit()
         handoff.detachPending()
     }

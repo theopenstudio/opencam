@@ -2,6 +2,17 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.111 (2026-12-27)
+
+- Rough take (ARI-1239): talk an idea through, click Rough take in the bar after you stop or in the take's menu, and get one long take and a few short ones to record, each with a script in your own words. The AI picked for Scripts does it, and only gets the words. Jobs shows Listening, Finding the story and Writing, can stop it, and opens the cards when it's done.
+- The lens says how a rough take was read: Business, Educational, Point of view, or a type or audience from your content library. Pick another above the cards for a new set.
+- A rough take run waits while you record and goes on after. Stopped, failed or quit half way, it leaves nothing.
+- To record, a page of cards in Ideas (ARI-1240): the takes that were found in a rough take, the long one first. A card says how long it is, how the rough take was read and whether it is recorded. Open one for its script, a scratch pad, and links and pictures to show on screen.
+- Hear the original: click a part of a card's script, and the rough take plays where you said it.
+- An idea's script keeps its older versions. Older versions, beside the word Script, brings one back, and keeps the one that was there.
+- A take recorded from a card says that it came from a rough take.
+- Under the hood: new `ftc_` fields in an idea's file. Files that are there stay as they are, and a whole set of ideas is saved together or not at all.
+
 ## 1.110 (2026-12-27)
 
 - Stop opens the take you just recorded in the editor, at its start (ARI-1237). Before, Record showed "Choose a camera" with the finished take's timeline and numbers still there, and nothing said that the take was saved.

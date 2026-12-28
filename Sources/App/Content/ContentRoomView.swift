@@ -9,6 +9,7 @@ struct ContentRoomView: View {
 
     var body: some View {
         let actions = ContentActions(go: go, say: { model.show($0) }, openTake: toTake, record: { if model.read($0) { toRecord() } }, write: { model.writeScript(for: $0) },
+                                     again: { model.roughTake($0, lens: $1) }, rough: model.rough,
                                      trashed: { model.offerBack($0, $1) })
         switch room {
         case .home: HomeView(content: model.content, library: model.library, actions: actions, model: model)

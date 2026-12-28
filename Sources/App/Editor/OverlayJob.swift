@@ -24,6 +24,8 @@ extension AppModel {
         let text: String
         /// The job it opens.
         var job: String?
+        /// The run whose takes to record it opens.
+        var cards: String?
     }
 
     /// From the Overlays tab, the button over the picture and the Export menu. It shows what Claude will get, or says why not.
