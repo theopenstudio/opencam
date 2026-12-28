@@ -9,8 +9,8 @@ struct PresentDoor: View {
     var face: NSImage?
     var letIn: () -> Void = {}
     var deny: () -> Void = {}
-    /// Around the card, for its shadow.
-    static let room = 24.0
+    /// Around the card, so its shadow fades out before the window ends.
+    static let room = 48.0
 
     var body: some View {
         card

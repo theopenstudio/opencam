@@ -14,6 +14,8 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     private(set) var guest: SnippetPanel?
     private(set) lazy var guestView = PresentGuestView()
     private var held: NSView?
+    /// Where the page was last told to draw each guest.
+    private var placed: [String: CGRect]?
     private var card: SnippetPanel?, cardView: SnippetHost<PresentDoor>?
     /// For tests, as nothing is hidden there.
     var willHide: (() -> Void)?
@@ -39,7 +41,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     /// With nobody in yet the page still has a window, the size of a small picture, where nobody sees it.
     private var guestFrame: CGRect {
-        let at = model.guestCircle
+        let at = model.row.rect
         guard !model.hasGuest, let monitor = model.monitor else { return at }
         return SnippetPlaces.kept(CGRect(x: at.midX - 160, y: at.midY - 90, width: 320, height: 180), in: monitor.frame)
     }
@@ -51,6 +53,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         camera?.showsFace = model.showsFace
         // First, so the page is in its window before the big one hides, and out of it before the big one is back.
         hold()
+        arrangeGuests()
         guard !SnippetWindows.isOff else { return }
         guard model.isOn else { return close() }
         let wanted = wanted
@@ -75,7 +78,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         } else {
             face?.orderOut(nil)
         }
-        syncGuest()
+        showGuests()
         syncCard(wanted.door)
     }
 
@@ -91,24 +94,44 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     private func letGo() {
         guard held != nil else { return }
         held = nil
+        // The main window has its own places.
+        if placed != nil { model.placePage(nil, false) }
+        placed = nil
         guard guestView.letGo() else { return }
         model.app.preview.needsLayout = true
     }
 
     func syncGuest() {
-        let nobody = !model.hasGuest
-        guestView.show(round: model.guestIDs.count == 1, name: nobody ? "" : model.guestNames)
+        arrangeGuests()
+        showGuests()
+    }
+
+    private func showGuests() {
         guard !SnippetWindows.isOff else { return }
         guard let at = wanted.guest else { guest?.orderOut(nil); return }
         let panel = guest ?? makeGuest()
         guest = panel
         panel.delegate = self
+        let nobody = !model.hasGuest
         panel.ignoresMouseEvents = nobody
         panel.alphaValue = nobody ? 0 : 1
         placing = true
         panel.setFrame(at, display: true)
         placing = false
         panel.orderFrontRegardless()
+    }
+
+    /// The circles in the window, and where the page draws each guest.
+    private func arrangeGuests() {
+        let all = model.row.rect, there = model.hasGuest && all.width > 0 && all.height > 0
+        let circles = there ? Array(zip(model.guestIDs, model.row.circles)) : []
+        /// As fractions of the window from the top left.
+        func part(_ c: CGRect) -> CGRect { CGRect(x: (c.minX - all.minX) / all.width, y: (all.maxY - c.maxY) / all.height, width: c.width / all.width, height: c.height / all.height) }
+        guestView.show(circles.map { (name: model.guestName($0.0), part: part($0.1)) })
+        let places = circles.isEmpty ? nil : Dictionary(circles.map { ($0.0, part($0.1)) }) { a, _ in a }
+        guard held != nil, places != placed else { return }
+        placed = places
+        model.placePage(places, places != nil)
     }
 
     /// The same level as your face, and every desktop.
@@ -133,10 +156,12 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         card = panel
         host.layoutSubtreeIfNeeded()
         let size = host.fittingSize, pad = PresentDoor.room
-        let faces = [model.showsFace ? model.circle : nil, model.hasGuest ? model.guestCircle : nil].compactMap { $0 }
+        let faces = (model.showsFace ? [model.circle] : []) + (model.hasGuest ? model.row.circles : [])
         let at = PresentPlaces.card(CGSize(width: size.width - pad * 2, height: size.height - pad * 2), near: model.circle, over: faces, in: monitor.room)
         panel.setFrame(at.insetBy(dx: -pad, dy: -pad), display: true)
         panel.orderFrontRegardless()
+        // Its clear edge must not take the clicks meant for your face.
+        if let face, face.isVisible { panel.order(.below, relativeTo: face.windowNumber) }
     }
 
     private func doorView(_ says: PresentModel.Door) -> PresentDoor {
@@ -233,20 +258,15 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     }
 }
 
-/// The guest's window: the call's page, round like your face, or wide with more than one of them. The page takes no clicks,
-/// so a view over it takes the dragging and the right-click, and says who it is.
+/// The guests' window: the call's page, cut to a circle for each of them. The page takes no clicks,
+/// so a view over it takes the dragging and the right-click, and says who is who. Between the circles there is nothing.
 final class PresentGuestView: NSView {
     let grip = PresentGrip()
     private weak var page: NSView?
-    private var isRound = true
 
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 180))
         wantsLayer = true
-        layer?.backgroundColor = NSColor.black.cgColor
-        layer?.masksToBounds = true
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.7).cgColor
-        layer?.borderWidth = 2
         addSubview(grip)
     }
 
@@ -255,7 +275,7 @@ final class PresentGuestView: NSView {
     func hold(_ view: NSView) {
         addSubview(view, positioned: .below, relativeTo: grip)
         page = view
-        view.layer?.mask = nil
+        view.layer?.cornerRadius = 0
         arrange()
     }
 
@@ -263,14 +283,14 @@ final class PresentGuestView: NSView {
     func letGo() -> Bool {
         guard let page, page.superview === self else { return false }
         page.removeFromSuperview()
-        page.layer?.cornerRadius = 0
+        page.layer?.mask = nil
         self.page = nil
         return true
     }
 
-    func show(round: Bool, name: String) {
-        isRound = round
-        grip.name = name
+    /// `part`: as fractions of this view from the top left.
+    func show(_ guests: [(name: String, part: CGRect)]) {
+        grip.guests = guests
         arrange()
     }
 
@@ -280,35 +300,44 @@ final class PresentGuestView: NSView {
     }
 
     private func arrange() {
-        let radius = isRound ? bounds.height / 2 : Kit.Corner.card
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         grip.frame = bounds
-        layer?.cornerRadius = radius
+        grip.draw()
         if let page, page.superview === self {
             page.frame = bounds
-            page.layer?.cornerRadius = radius
+            if grip.guests.isEmpty { page.layer?.mask = nil } else {
+                let mask = CAShapeLayer()
+                mask.frame = bounds
+                mask.path = grip.path(inset: 0)
+                page.layer?.mask = mask
+            }
         }
         CATransaction.commit()
     }
 }
 
-/// Over the page: drag it, right-click it, and the name comes up under the mouse.
+/// Over the page: drag it, right-click it, and a name comes up under the mouse.
 final class PresentGrip: NSView {
     var makeMenu: (() -> NSMenu)?
-    private let label = NSTextField(labelWithString: "")
-    private let plate = NSView()
-    var name = "" {
+    var guests: [(name: String, part: CGRect)] = [] {
         didSet {
-            label.stringValue = name
-            setAccessibilityLabel(name.isEmpty ? "Your guest" : "\(name). Drag them to where you want them in the video.")
-            needsLayout = true
+            setAccessibilityLabel(guests.isEmpty ? "Your guest" : "\(guests.map(\.name).formatted(.list(type: .and))). Drag them to where you want them in the video.")
+            if let over, over >= guests.count { reveal(nil) }
         }
     }
+    private let rings = CAShapeLayer()
+    private let label = NSTextField(labelWithString: "")
+    private let plate = NSView()
+    private var over: Int?
 
     init() {
         super.init(frame: .zero)
         wantsLayer = true
+        rings.fillColor = nil
+        rings.strokeColor = NSColor.white.withAlphaComponent(0.7).cgColor
+        rings.lineWidth = 2
+        layer?.addSublayer(rings)
         plate.wantsLayer = true
         plate.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.62).cgColor
         plate.layer?.cornerRadius = 10
@@ -326,24 +355,49 @@ final class PresentGrip: NSView {
     override var mouseDownCanMoveWindow: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func menu(for event: NSEvent) -> NSMenu? { makeMenu?() }
-    // The name never catches a click of its own.
-    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+
+    /// A guest's circle, counted from the bottom left as views are.
+    func circle(_ i: Int) -> CGRect {
+        let p = guests[i].part
+        return CGRect(x: p.minX * bounds.width, y: (1 - p.maxY) * bounds.height, width: p.width * bounds.width, height: p.height * bounds.height)
+    }
+    func guest(at p: CGPoint) -> Int? {
+        guests.indices.first { let c = circle($0); return hypot(p.x - c.midX, p.y - c.midY) <= c.width / 2 }
+    }
+    func path(inset: Double) -> CGPath {
+        let path = CGMutablePath()
+        for i in guests.indices { path.addEllipse(in: circle(i).insetBy(dx: inset, dy: inset)) }
+        return path
+    }
+    func draw() {
+        rings.frame = bounds
+        rings.path = path(inset: 1)
+    }
+
+    // Only the circles catch a click. The name never catches one of its own.
+    override func hitTest(_ point: NSPoint) -> NSView? { guest(at: convert(point, from: superview)) == nil ? nil : self }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
     }
-    override func mouseEntered(with event: NSEvent) { reveal(true) }
-    override func mouseExited(with event: NSEvent) { reveal(false) }
-    func reveal(_ on: Bool) { plate.isHidden = !on || name.isEmpty }
+    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+    override func mouseMoved(with event: NSEvent) { reveal(guest(at: convert(event.locationInWindow, from: nil))) }
+    override func mouseExited(with event: NSEvent) { reveal(nil) }
 
-    override func layout() {
-        super.layout()
-        let text = label.intrinsicContentSize, width = min(text.width + 18, bounds.width * 0.72)
-        plate.frame = CGRect(x: (bounds.width - width) / 2, y: bounds.height * 0.1, width: width, height: 20)
+    /// The name of one of them, low in its circle.
+    func reveal(_ i: Int?) {
+        over = i
+        plate.isHidden = i == nil
+        guard let i, guests.indices.contains(i) else { return }
+        label.stringValue = guests[i].name
+        let c = circle(i), text = label.intrinsicContentSize, width = min(text.width + 18, c.width * 0.8)
+        plate.frame = CGRect(x: c.midX - width / 2, y: c.minY + c.height * 0.1, width: width, height: 20)
         label.frame = CGRect(x: 6, y: (20 - text.height) / 2, width: width - 12, height: text.height)
     }
+    /// What is shown, for tests.
+    var shownName: String? { plate.isHidden ? nil : label.stringValue }
 }
 
 /// On the face while the mouse is there: somebody to join, stop and pause.
