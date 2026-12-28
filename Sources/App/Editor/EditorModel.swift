@@ -382,7 +382,7 @@ final class EditorModel: ObservableObject {
         var range: Timeline.Range { .init(start: shown.range.start + offset, end: shown.range.end + offset) }
     }
 
-    /// Made of more than one picture side by side or on each other: for two people, or your face on a screen recording. Only then the Layout row takes the place of the Screen row.
+    /// Made of more than one picture side by side or on each other: for two people, or your face on a screen recording. A take like that is laid out as a whole, with its guests.
     var podcast: Bool { take.podcast || take.ofScreen }
 
     /// The files in this take with something to lay out, and where they start.

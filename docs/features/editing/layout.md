@@ -35,11 +35,32 @@ What each one shows with little room:
 
 For a take with several monitors in it (see [Present](../recording/present.md)). Every one is whole in its own file, so all of this only changes layouts, and each change can be undone.
 
-- The layout menus, under This part and on a right-click of the Screen row, have **Monitors, Whole Take**: Follow My Mouse, Side by Side and Staggered. It changes the way everywhere in the take and keeps when each monitor was the main one.
+- The layout menus, under This part and on a right-click of the Layout row, have **Monitors, Whole Take**: Follow My Mouse, Side by Side and Staggered. It changes the way everywhere in the take and keeps when each monitor was the main one.
 - **Main Monitor, This Part** picks which monitor the part at the playhead is about: the one that fills the picture, or the big one in Staggered. The monitors are called Screen, Screen 2 and so on.
-- The Screen row says the monitor's name on a part that follows the mouse, "Staggered, screen 2 big" for a staggered one, and Monitors side by side for the third way. A part too short for the words says the number.
+- The Layout row says the monitor's name on a part that follows the mouse, "Staggered, screen 2 big" for a staggered one, and Monitors side by side for the third way. A part too short for the words says the number.
 - The small pictures of the layouts have the monitors' numbers in them, and include Monitors side by side and Monitors staggered.
 - A take with one screen has the menus it always had.
+
+## A row for each person and screen
+
+Under the Layout row of the timeline there is a row for each item in the take: Me, each guest by name, Camera 2 where it is part of the layout (Studio takes), and each screen. In a screen recording with your face they are Me and Screen. A take with only you has no rows, and its timeline is as it was.
+
+- A bar means it is in the video there. Plain empty means it was recorded and is hidden. Stripes mean there is no recording of it there, like a guest who came later (Not here yet, or No recording). Nothing can be shown on stripes.
+- A click only selects: the bar gets an outline, the item gets one on the picture, and the playhead goes there. Selecting it on the picture outlines its bar at the playhead. It stays picked at that time while the playhead moves on.
+- Hide (the button, the Delete key, or a right-click) hides exactly the outlined bar, also over several layouts, as one undo step. The others fill the space. The last one in the picture stays: Hide is off and its tooltip says why. Where only part of a bar has something else to show, it is hidden there and stays in the rest.
+- Point at an empty stretch and a dashed outline says what a click does, for as long as it is: Switch to Screen 2, Show Screen 2, or Add and the person's name.
+- One screen fits most layouts, so a click on another screen's row takes its place. Side by side and Staggered show several, so there it is added. A picked screen has Show both screens (Show all screens with three or more) where only one shows.
+- A plain drag moves the playhead everywhere. A click is a press without a drag.
+- An end of a bar can be dragged where the Layout row has an end at the same place, and does exactly what it does there.
+- The row is called Layout in every take, and a click on it opens the layouts for that spot. Its bars are gray. People have one color and screens another, neither used by a layer.
+- The arrow beside Layout folds the rows away. Open the first time, then remembered.
+- The rows are part of the timeline's height. The picture and voice rows get lower first, then the timeline scrolls. With all of the take in view, scrolling up and down over it scrolls it.
+- VoiceOver reads each row by name and each bar with its times, with Select, Hide, Show, Switch and Add as actions.
+- Nothing about recording or saved files changes, so older takes have the rows too. Monitor names aren't saved with a take, so they are Screen 1 and Screen 2.
+
+### How to
+
+Open a take with a screen, a guest or a second camera. Click a bar to select it, then Hide or press Delete. Click an empty stretch to switch to that screen, show it or add that person. Right-click a bar for the same from a menu.
 
 ## How to
 
@@ -61,9 +82,12 @@ To start over, pick Reset Layout there, or Reset Editor Layout in the View menu.
 | 2026-12-27 | In the smallest window, with the Footage panel open, the video was about 20 points high. | The play bar takes one line there, with the less used buttons behind three dots. This is the one change for someone who never moves anything. |
 | 2026-12-28 | A take can have several monitors, and what the video showed while recording may not be what is wanted. | In the layout menus: the way for the whole take, and the main monitor of one part (ARI-1244). |
 | 2026-12-28 | Following the mouse makes many short parts that all looked the same on the Screen row. | A part says its monitor, or its number when it is short. |
+| 2026-12-28 | The owner: "one screen, two screens, all different items on the screen are their own row", to select what screen is there. One row said which layout played, not who or what was in it. | A row for each person and screen under Layout: click a bar to select and hide it, click an empty stretch to switch, show or add (ARI-1282). The Screen row is called Layout in every take, and its bars are gray so color says who. |
 
 ## Code
 
 `EditorTiles.swift` has the rules, with no drawing in it: `EditorPart` is the list of tiles with the least and the small size of each, `EditorTiles` is a layout (what can move where, and `plan`, the sums), and `EditorTileStore` keeps it, see [FORMAT.md](../../FORMAT.md). `EditorTileViews.swift` draws it: `TileLayout` places, `TileGrip` and `TileMenu` move, `TileHandle` resizes, and `TileDragMarks` is what shows during a drag. A part reads how much room it has from `\.tile`. Tests: `EditorTilesTests` for the rules, with 8,000 made-up moves in a row and each layout checked in the smallest window and a large one, `TileUITests` with made-up mouse moves, and `TileShots`, which draws every tile in every size when `TILE_SHOTS` names a folder.
+
+The rows: `Sources/Document/ItemRows.swift` says what shows, is hidden or was never recorded, `EditorItemRows.swift` draws them, and `EditorModel+Cards.swift` hides, shows and switches. Tests: `ItemRowsTests` and `ItemRowsModelTests`, which also draws the timeline when `ITEM_SHOTS` names a folder.
 
 Several monitors: `EditorModel+Monitors.swift` and `Sources/Document/Monitors.swift`, tested in `EditorMonitorsTests`.

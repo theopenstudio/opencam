@@ -4,7 +4,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 
 ## Rules
 
-- Everything for two people is here. The Record room has no button, menu or key more than before, and a take from it opens as before, with its Screen row. What both rooms can do, both do the same way: the layouts, their row, the Screen menu and the number keys are one set, in [Screen sharing](screen-sharing.md).
+- Everything for two people is here. The Record room has no button, menu or key more than before, and a take from it opens as before, with its Layout row. What both rooms can do, both do the same way: the layouts, their row, the Screen menu and the number keys are one set, in [Screen sharing](screen-sharing.md).
 - The room has the same stage as Record: camera, mic, script, screen, and every recording key. What is different: the Side panel beside the picture, a menu on each picture, and a shorter bottom row.
 - The parts have one name each, everywhere: the Stage is the picture with everyone in it, and each person's picture on it is a tile. Beside it is the Side panel (People, Chat, Script, Show), and under it the Bottom panel with your words and the numbers. The Control bar has the big buttons, and the Take bar is the row on top.
 - In a room, [Present](present.md) is in the Control bar, before and during a take: your monitor, with your face on it, and the room's people come along. A [stream](present.md#stream) is a room too, started from Record.
@@ -71,7 +71,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 - Who talks when is worked out when the take ends and saved with it. Nothing is cut or switched by it yet.
 - From Record to Stop the camera's settings are held, so a call that opens the same camera can't make its picture smaller. This is so in the Record room too.
 - Leaving for Record with a guest or camera 2 in the layout puts it away, and coming back brings it back. A layout of only you and the screen that Record has too stays. It can't be left while recording.
-- A take remembers it was made here. Only then the editor has the Layout row in place of the Screen row.
+- A take remembers it was made here. Only then the editor lays out its guests and second camera with the screen.
 - A marker is a moment to come back to. It cuts nothing, and it isn't a star: a star says this was good.
 - Each picture is a card. The ways to lay them out: one alone, Side by side, Stacked, Speaker (one fills the picture, the rest are small at the bottom right), Screen beside (the screen big, people in a column next to it, or in a row under it in a vertical frame) and Screen stage (people in a row on top, the screen below). Screen over me and Me over screen are as they were, on keys 1 to 3.
 - Right-click a card for its menu, while filming and while recording. It also has what the row has no room for: another one big, Full Screen, Hide and Show.

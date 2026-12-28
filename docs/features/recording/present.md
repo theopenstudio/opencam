@@ -59,7 +59,7 @@ Present, with people in it. All of them open one link.
 5. Pause with `Control+Option+P`, or with the button on your face.
 6. To go on without the monitors, click OpenCam in the menu bar. The take goes on in Record.
 7. To end the take, right-click your face and choose Stop and Save, or press `Control+Option+R`.
-8. To change where you and the monitors are, open the take and use the Screen row. See [Screen sharing](screen-sharing.md).
+8. To change where you and the monitors are, open the take and use the Layout row, or the row of each screen under it. See [Screen sharing](screen-sharing.md).
 9. With several monitors, the layout menus there also have **Monitors, Whole Take** and **Main Monitor, This Part**. See [Rearrange the editor](../editing/layout.md#several-monitors).
 
 To stream:

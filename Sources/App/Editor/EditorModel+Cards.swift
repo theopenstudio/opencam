@@ -5,7 +5,7 @@ import Render
 import SwiftUI
 
 /// Everyone and the screen on the picture: moved, resized, cropped and put in front after recording.
-/// What changes is the layout saved with the edit, for the stretch of the Screen row where the playhead is. The recordings stay as they are.
+/// What changes is the layout saved with the edit, for the stretch of the Layout row where the playhead is. The recordings stay as they are.
 extension EditorModel {
     /// What the picture is made of where the playhead is.
     struct CardStage: Equatable {
@@ -314,20 +314,23 @@ extension EditorModel {
         pickBar(source, at: t)
     }
 
-    /// Set where the picked bar is a screen's, only one screen shows there, and there are others to show with it.
-    var showAllScreens: (title: String, range: Timeline.Range, others: [CardSource])? {
-        let screens = itemData.rows.filter(\.screen).map(\.source)
-        guard screens.count > 1, let picked = pickedBar, screens.contains(picked.source), let part = itemData.layout.first(where: { $0.range.contains(pickedAt) }),
+    /// What would show the other screens too, for the bar of a screen at `t`. nil: there's nothing to add, or more than one shows.
+    func allScreens(with source: CardSource, at t: Double) -> (title: String, range: Timeline.Range, others: [CardSource])? {
+        let data = itemData, screens = data.rows.filter(\.screen).map(\.source)
+        guard screens.count > 1, screens.contains(source), ItemRows.bar(source, at: t, data.stretches) != nil, let part = data.layout.first(where: { $0.range.contains(t) }),
               part.scene.arrangement != .monitors, part.scene.arrangement != .staggered, screens.filter(part.scene.shows).count == 1 else { return nil }
         var range = part.range, others: [CardSource] = []
-        for other in screens where other != picked.source {
-            guard let run = itemData.recorded[other]?.first(where: { $0.contains(pickedAt) }) else { continue }
+        for other in screens where other != source {
+            guard let run = data.recorded[other]?.first(where: { $0.contains(t) }) else { continue }
             range = .init(start: max(range.start, run.start), end: min(range.end, run.end))
             others.append(other)
         }
         guard !others.isEmpty else { return nil }
         return (screens.count == 2 ? "Show both screens" : "Show all screens", range, others)
     }
+
+    /// The same for the picked bar.
+    var showAllScreens: (title: String, range: Timeline.Range, others: [CardSource])? { pickedBar.flatMap { allScreens(with: $0.source, at: pickedAt) } }
 
     func showOtherScreens() {
         guard let all = showAllScreens else { return }

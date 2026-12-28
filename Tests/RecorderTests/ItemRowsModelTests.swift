@@ -2,6 +2,7 @@
 @testable import Editing
 @testable import Recorder
 @testable import Render
+import SwiftUI
 import XCTest
 
 /// The rows of items in the editor: what they show, and Hide, Show and Switch as one undo step each. Short made-up takes, and nothing is heard.
@@ -189,5 +190,106 @@ final class ItemRowsModelTests: XCTestCase {
         e.takeOffer(.me, at: 2)
         XCTAssertEqual(shown(e, at: 2), [.me, .camera2])
         XCTAssertEqual(e.layout(at: 2)?.scene.card(.me)?.whole, true, "The screen is not cut to fit")
+    }
+
+    /// Presses and drags on the rows, as the mouse would do them. The take is 8 seconds on 800 points.
+    func testClicksAndDragsOnTheRows() async throws {
+        let has: [CardSource] = [.me, .screen(0), .screen(1)]
+        let e = try await open(follow(has))
+        let timeline = EditTimeline(edit: e)
+        XCTAssertEqual(timeline.shownRows.map(\.name), ["Me", "Screen 1", "Screen 2"])
+        func at(_ t: Double, _ row: Int) -> CGPoint { CGPoint(x: t * 100, y: timeline.itemsTop + (Double(row) + 0.5) * EditTimeline.blurRow) }
+        func click(_ p: CGPoint) { timeline.dragged(p, p, 800, keys: []); timeline.dropped(p, p, 800) }
+        let before = e.timeline
+
+        click(at(5, 1))
+        XCTAssertEqual(e.selection, .card(.screen(0)), "A click on a bar only selects")
+        XCTAssertEqual(e.pickedBar?.range, .init(start: 4, end: 6))
+        XCTAssertEqual(e.head.recorded, 5, accuracy: 0.05, "and the playhead goes there")
+        XCTAssertEqual(e.timeline, before)
+
+        timeline.dragged(at(1, 2), at(3.5, 2), 800, keys: [])
+        timeline.dropped(at(1, 2), at(3.5, 2), 800)
+        XCTAssertEqual(e.head.recorded, 3.5, accuracy: 0.05, "A plain drag moves the playhead")
+        XCTAssertEqual(e.timeline, before, "also from an empty stretch")
+
+        click(at(1, 2))
+        XCTAssertEqual(e.undoName, "Switch to Screen 2")
+        XCTAssertEqual(e.selection, .card(.screen(1)))
+        e.undo()
+        XCTAssertEqual(e.timeline, before)
+
+        // The end of a bar is the end of its layout: dragging it does what the Layout row does there.
+        let end = CGPoint(x: 600, y: at(0, 1).y)
+        timeline.dragged(end, CGPoint(x: 650, y: end.y), 800, keys: [])
+        timeline.dropped(end, CGPoint(x: 650, y: end.y), 800)
+        XCTAssertEqual(e.undoName, "Move Layout")
+        let moved = e.timeline
+        e.undo()
+        let onLayout = CGPoint(x: 600, y: timeline.layoutTop + 5)
+        timeline.dragged(onLayout, CGPoint(x: 650, y: onLayout.y), 800, keys: [])
+        timeline.dropped(onLayout, CGPoint(x: 650, y: onLayout.y), 800)
+        XCTAssertEqual(e.timeline, moved, "The same as on the Layout row")
+        e.undo()
+
+        // A click on an end picks the bar.
+        e.selection = nil
+        click(end)
+        XCTAssertNotNil(e.pickedBar)
+        XCTAssertEqual(e.timeline, before)
+    }
+
+    private func shoot(_ view: some View, _ name: String, _ size: CGSize, _ out: URL) async throws {
+        let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height, alignment: .top).background(Color(white: 0.13)).preferredColorScheme(.dark))
+        let window = NSWindow(contentRect: NSRect(origin: CGPoint(x: -20000, y: -20000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = host
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .seconds(1.5))
+        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: out.appendingPathComponent("\(name).png"))
+    }
+
+    /// Pictures of the timeline, drawn where nobody sees them, for a look at it. Only with ITEM_SHOTS.
+    func testPictures() async throws {
+        guard let folder = ProcessInfo.processInfo.environment["ITEM_SHOTS"] else { throw XCTSkip("no ITEM_SHOTS") }
+        let out = URL(fileURLWithPath: folder)
+        _ = NSApplication.shared
+        defer { UserDefaults.standard.removeObject(forKey: "timelineItems") }
+        UserDefaults.standard.removeObject(forKey: "timelineItems")
+        let has: [CardSource] = [.me, sam, .screen(0), .screen(1)]
+        var changes = follow(has)
+        changes[2].scene = changes[2].scene.hiding(.me, has: has, .wide)
+        changes[3].scene = changes[3].scene.hiding(sam, has: has, .wide)
+        let e = try await open(changes, late: 3)
+        let size = CGSize(width: 1100, height: 330)
+        e.seek(5)
+        try await shoot(EditTimeline(edit: e), "rows", size, out)
+        e.pickBar(sam, at: 4)
+        try await shoot(EditTimeline(edit: e), "rows-picked", size, out)
+        e.pickBar(.screen(1), at: 3)
+        let timeline = EditTimeline(edit: e)
+        // The mouse over an empty stretch: the dashed outline says what a click does.
+        timeline.hover(CGPoint(x: 80, y: timeline.itemsTop + 3.5 * EditTimeline.blurRow), 940, keys: [])
+        try await shoot(EditTimeline(edit: e), "rows-switch", size, out)
+        timeline.hover(CGPoint(x: 820, y: timeline.itemsTop + 1.5 * EditTimeline.blurRow), 940, keys: [])
+        try await shoot(EditTimeline(edit: e), "rows-add", size, out)
+        // Away from the rows again.
+        timeline.hover(CGPoint(x: 400, y: 10), 940, keys: [])
+        UserDefaults.standard.set(false, forKey: "timelineItems")
+        try await shoot(EditTimeline(edit: e), "rows-folded", size, out)
+        UserDefaults.standard.removeObject(forKey: "timelineItems")
+        try await shoot(EditTimeline(edit: e).environment(\.tile, TileRoom(width: 400)), "rows-narrow", CGSize(width: 400, height: 330), out)
+    }
+
+    func testPictureOfACameraOnlyTake() async throws {
+        guard let folder = ProcessInfo.processInfo.environment["ITEM_SHOTS"] else { throw XCTSkip("no ITEM_SHOTS") }
+        _ = NSApplication.shared
+        let e = try await open([.init(at: 0, scene: SceneLayout())], screens: 0)
+        try await shoot(EditTimeline(edit: e), "camera-only", CGSize(width: 1100, height: 330), URL(fileURLWithPath: folder))
     }
 }
