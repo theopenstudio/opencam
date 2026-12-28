@@ -33,7 +33,8 @@ extension PresentModel {
         guard let monitor else { return .zero }
         let kept = UserDefaults.standard.array(forKey: "presentChatPlace") as? [Double]
         if let at = kept ?? chatStart, at.count == 4 { return ChatPlaces.rect(at, in: monitor.frame) }
-        let start = ChatPlaces.start(in: monitor.room, face: circle, over: [circle] + (hasGuest ? row.circles : []))
+        // Never on the panel's buttons.
+        let start = ChatPlaces.start(in: besidePanel, face: circle, over: [circle] + (hasGuest ? row.circles : []))
         chatStart = ChatPlaces.parts(start, of: monitor.frame)
         return start
     }
@@ -199,16 +200,7 @@ final class PresentChatView: NSView, NSTextFieldDelegate {
     /// Control with Option are yours from anywhere, and go on working.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard takesKeys, event.modifierFlags.contains(.command) else { return super.performKeyEquivalent(with: event) }
-        if let editor = field.currentEditor() as? NSTextView {
-            switch event.charactersIgnoringModifiers?.lowercased() {
-            case "x": editor.cut(nil)
-            case "c": editor.copy(nil)
-            case "v": editor.pasteAsPlainText(nil)
-            case "a": editor.selectAll(nil)
-            case "z": if event.modifierFlags.contains(.shift) { editor.undoManager?.redo() } else { editor.undoManager?.undo() }
-            default: break
-            }
-        }
+        ChatField.edit(field, event)
         return true
     }
 
@@ -273,7 +265,20 @@ final class PresentChatView: NSView, NSTextFieldDelegate {
 final class ChatField: NSTextField {
     var onClick: () -> Void = {}
 
-    init() {
+    /// The command keys that are writing's own.
+    static func edit(_ field: NSTextField?, _ event: NSEvent) {
+        guard let editor = field?.currentEditor() as? NSTextView else { return }
+        switch event.charactersIgnoringModifiers?.lowercased() {
+        case "x": editor.cut(nil)
+        case "c": editor.copy(nil)
+        case "v": editor.pasteAsPlainText(nil)
+        case "a": editor.selectAll(nil)
+        case "z": if event.modifierFlags.contains(.shift) { editor.undoManager?.redo() } else { editor.undoManager?.undo() }
+        default: break
+        }
+    }
+
+    init(_ words: String = "Message") {
         super.init(frame: .zero)
         isBordered = false
         drawsBackground = false
@@ -283,8 +288,8 @@ final class ChatField: NSTextField {
         usesSingleLineMode = true
         lineBreakMode = .byTruncatingHead
         cell?.isScrollable = true
-        placeholderAttributedString = NSAttributedString(string: "Message", attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.white.withAlphaComponent(0.55)])
-        setAccessibilityLabel("Message")
+        placeholderAttributedString = NSAttributedString(string: words, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.white.withAlphaComponent(0.55)])
+        setAccessibilityLabel(words)
     }
 
     required init?(coder: NSCoder) { nil }

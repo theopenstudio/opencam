@@ -75,6 +75,21 @@ final class PresentModel: ObservableObject {
     var chatPick: (stream: String, shown: Bool)?
     /// Where the chat is, as fractions of the monitor, before it was ever moved.
     var chatStart: [Double]?
+    /// Show Panel or Hide was picked, and in which stream. nil: it comes up in a stream.
+    var panelPick: (stream: String, shown: Bool)?
+    var panelRight = true
+    /// What the side of the panel was last decided for.
+    var panelKey: String?
+    var panelCopied = false, mailSent = false, mailOpen = false
+    var mailNote: String?
+    var mailText = ""
+    /// The stream is being opened for a mail, so nothing is copied and nothing says it was.
+    var quietOpening = false
+    /// How whoever knocked looked, for after they are in.
+    var panelPictures: [String: NSImage] = [:]
+    /// The monitor on its way into the take. No other is switched meanwhile.
+    private(set) var adding: CGDirectDisplayID?
+    private var addTurn = 0
     /// The app has no window on the screen, and must not quit because of that.
     private(set) var keepsOpen = false
 
@@ -117,6 +132,16 @@ final class PresentModel: ObservableObject {
     /// There is a call, so there is a chat.
     lazy var inStream: () -> Bool = { [weak self] in self?.app.call.isOn == true }
     lazy var streamName: () -> String = { [weak self] in self?.app.call.room ?? "" }
+    lazy var openStreamQuietly: () -> Bool = { [weak self] in self?.app.openStream(copies: false) == true }
+    /// One mail with the link to all of them, in your mail app. false: why was said.
+    lazy var mailLink: ([String]) -> Bool = { [weak self] people in
+        guard let rooms = self?.app.rooms, let id = rooms.here else { return false }
+        return rooms.mailLink(in: id, to: people)
+    }
+    /// Everybody who is in the call.
+    lazy var people: () -> [CallGuest] = { [weak self] in self?.app.call.guests ?? [] }
+    lazy var removePerson: (String) -> Void = { [weak self] in self?.app.call.remove($0) }
+    lazy var knockPictures: () -> [String: NSImage] = { [weak self] in self?.app.rooms.faces ?? [:] }
     /// To everyone. false: it could not be sent.
     lazy var say: (String) -> Bool = { [weak self] in self?.app.call.say($0, to: nil) == true }
     var still: (Monitor) async -> CGImage? = { SnippetWindows.isOff ? nil : await ScreenCapture.still(of: $0.id, width: 440) }
@@ -176,6 +201,11 @@ final class PresentModel: ObservableObject {
 
     var door: Door? {
         guard isOn else { return nil }
+        // With the panel up, who waits is in it, and so is Copied when its own button was clicked.
+        if panelUp {
+            if case .copied? = notice, panelCopied { return nil }
+            return notice
+        }
         let all = knocks()
         if let one = all.first { return .knock(one, more: all.count - 1, letting: app.rooms.letting[one.id] != nil) }
         return notice
@@ -198,7 +228,7 @@ final class PresentModel: ObservableObject {
         noticeEnds = Task { [weak self] in
             try? await Task.sleep(for: .seconds(self?.noticeFor ?? 0))
             guard let self, !Task.isCancelled else { return }
-            notice = nil
+            (notice, panelCopied) = (nil, false)
             windows.sync()
         }
     }
@@ -401,7 +431,10 @@ final class PresentModel: ObservableObject {
         watch(app.call.$cards) { $0.guestsChanged() }
         watch(app.call.chat.$lines) { $0.chatChanged() }
         watch(app.call.chat.$unread) { $0.chatChanged() }
-        watch(app.rooms.$here) { if $0.app.rooms.here != nil { $0.linkCopied() } }
+        watch(app.rooms.$here) {
+            guard $0.app.rooms.here != nil else { return }
+            if $0.quietOpening { $0.quietOpening = false } else { $0.linkCopied() }
+        }
         app.rooms.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
             MainActor.assumeIsolated { if let self, self.isOn { self.windows.sync() } }
         }.store(in: &watching)
@@ -452,6 +485,11 @@ final class PresentModel: ObservableObject {
         noticeEnds?.cancel()
         (notice, last, hid) = (nil, nil, false)
         chatStart = nil
+        closeMail()
+        (panelCopied, mailSent, quietOpening, panelKey, panelPictures) = (false, false, false, nil, [:])
+        if panelPick?.stream == "" { panelPick = nil }
+        adding = nil
+        addTurn += 1
         watchMouse()
         app.scene.preferred = nil
         windows.sync()
@@ -466,7 +504,7 @@ final class PresentModel: ObservableObject {
 
     private func stateChanged() {
         guard app.isTaking else { return end() }
-        menu.changed()
+        windows.sync()
     }
 
     /// A monitor's picture stopped. With others left the take goes on with them. With none, OpenCam comes back.
@@ -476,16 +514,24 @@ final class PresentModel: ObservableObject {
         guard let first = lost.first else { return }
         let now = there()
         guard lost.count < monitors.count else { return back(Self.lost(first, now)) }
+        app.problem = lost.map { Self.dropped($0, now) }.joined(separator: " ")
+        leaveOut(lost)
+        laidAgain()
+    }
+
+    private func leaveOut(_ lost: [Monitor]) {
         let was = monitor
         monitors.removeAll { one in lost.contains { $0.id == one.id } }
         for one in lost { numbers[one.id] = nil }
-        app.problem = lost.map { Self.dropped($0, now) }.joined(separator: " ")
         pending = nil
         if let was, lost.contains(where: { $0.id == was.id }), let next = under(mouse()) ?? monitors.first {
             mainID = next.id
             circle = spot(on: next)
             row = guestRow(on: next)
         }
+    }
+
+    private func laidAgain() {
         // A layout with a card less starts its places anew, so your face is put back where it is.
         let layout = app.scene.scene
         if let monitor, layout.floats { app.scene.arrange(boxed(layout, on: monitor)) }
@@ -523,16 +569,83 @@ final class PresentModel: ObservableObject {
             monitors[i] = same
             changed = true
         }
-        guard changed, let monitor else { return }
+        // The panel lists what is connected.
+        guard changed, let monitor else { return windows.sync() }
         circle = spot(on: monitor)
         row = guestRow(on: monitor)
         windows.sync()
         placeFace()
     }
 
+    // MARK: Screens on and off
+
+    /// One monitor into the take that is going on, or out of it, in the same files. The last one stays.
+    func turn(_ one: Monitor, on: Bool) {
+        guard isOn, !moving, adding == nil else { return }
+        if on { add(one) } else { remove(one) }
+    }
+
+    private func add(_ one: Monitor) {
+        guard !monitors.contains(where: { $0.id == one.id }), there().contains(where: { $0.id == one.id }) else { return }
+        adding = one.id
+        addTurn += 1
+        let turn = addTurn
+        windows.sync()
+        work = Task {
+            var capture: ScreenCapture?, number: Int?, failed: String?
+            do {
+                number = try await app.scene.addMonitor {
+                    capture = $0
+                    try await shareMore(one.id, $0)
+                }
+            } catch { failed = error.localizedDescription }
+            // Back to OpenCam or Stop meanwhile: that is what the person wants.
+            guard turn == addTurn, isOn, app.isTaking else {
+                capture?.stop()
+                if let number, app.scene.monitors[number] === capture { app.scene.removeMonitor(number) }
+                return
+            }
+            adding = nil
+            if failed == nil, number.flatMap({ app.scene.size(of: .screen($0)) }) == nil || !there().contains(where: { $0.id == one.id }) {
+                failed = "It is not there any more."
+                if let number { app.scene.removeMonitor(number) }
+            }
+            if let failed { return say(.cant("OpenCam could not record \(one.name): \(failed) Your take goes on without it.")) }
+            guard let number else { return }
+            let had = monitors.count
+            monitors.append(one)
+            numbers[one.id] = number
+            if let monitor {
+                row = guestRow(on: monitor)
+                // A layout of your own stays as it is.
+                if let view = shownView {
+                    var new = layout(hid && view == .screen ? .over : view, on: monitor, way: had > 1 ? app.scene.scene.way ?? way : way)
+                    if hid { new = hidingFace(new, on: monitor) }
+                    app.scene.arrange(new)
+                }
+            }
+            rememberMonitors()
+            windows.sync()
+            watchMouse()
+            shareAgain()
+        }
+    }
+
+    private func remove(_ one: Monitor) {
+        guard monitors.count > 1, let same = monitors.first(where: { $0.id == one.id }) else { return }
+        let n = number(same)
+        // Out of the list first, so its picture stopping is not taken for one that was lost.
+        leaveOut([same])
+        if n == 0 { unshare() } else { app.scene.removeMonitor(n) }
+        rememberMonitors()
+        laidAgain()
+    }
+
+    private func rememberMonitors() { store.set(monitors.map { Int($0.id) }, forKey: "presentMonitors") }
+
     /// The take goes on, on this one. Only with one monitor in it.
     func move(to new: Monitor) {
-        guard isOn, !moving, monitors.count == 1, let old = monitor, new.id != old.id else { return }
+        guard isOn, !moving, adding == nil, monitors.count == 1, let old = monitor, new.id != old.id else { return }
         moving = true
         let spot = spot(on: new), beside = guestRow(on: new, beside: spot), had = number(old)
         // The same view about the new one. A layout of your own stays as it is, unless it was about a screen that goes.
@@ -715,6 +828,13 @@ final class PresentModel: ObservableObject {
         row = row.moved(by: by)
         rememberGuests(on: monitor)
         placeGuests()
+    }
+
+    /// The mouse let go of a face. Now the panel may change sides.
+    func dragEnded() {
+        guestDropped()
+        panelKey = nil
+        windows.sync()
     }
 
     /// The mouse let go of them. Left over your face, they go beside it.

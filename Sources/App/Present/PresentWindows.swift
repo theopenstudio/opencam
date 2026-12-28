@@ -3,7 +3,7 @@ import AVFoundation
 import Capture
 import SwiftUI
 
-/// Your face, your guest's, the card at the door, and a rim on every monitor that is recorded. `sync` makes them what the model says. Neither is ever in the recording: all of OpenCam is left out of it.
+/// Your face, your guest's, the card at the door, the panel, and a rim on every monitor that is recorded. `sync` makes them what the model says. Neither is ever in the recording: all of OpenCam is left out of it.
 @MainActor
 final class PresentWindows: NSObject, NSWindowDelegate {
     private unowned let model: PresentModel
@@ -20,6 +20,10 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     private(set) var chat: SnippetPanel?
     private(set) var chatView: PresentChatView?
     private var card: SnippetPanel?, cardView: SnippetHost<PresentDoor>?
+    /// The panel: its glass, which clicks go through, the buttons over it, and the pill while it is hidden.
+    private(set) var glass: SnippetPanel?, panel: SnippetPanel?, pill: SnippetPanel?
+    private(set) var panelView: PanelContent?
+    private var pillView: SnippetHost<PresentPill>?
     /// For tests, as nothing is hidden there.
     var willHide: (() -> Void)?
     private var placing = false, isHidden = false
@@ -35,11 +39,11 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     init(_ model: PresentModel) { self.model = model }
 
-    /// What there should be: a rim around each recorded monitor, one face, the guest's window while there is a call, and the card at the door.
-    var wanted: (rims: [CGDirectDisplayID: CGRect], face: CGRect?, guest: CGRect?, chat: CGRect?, door: PresentModel.Door?) {
-        guard model.isOn else { return ([:], nil, nil, nil, nil) }
+    /// What there should be: a rim around each recorded monitor, one face, the guest's window while there is a call, the card at the door, and the panel or its pill.
+    var wanted: (rims: [CGDirectDisplayID: CGRect], face: CGRect?, guest: CGRect?, chat: CGRect?, door: PresentModel.Door?, panel: CGRect?, pill: CGRect?) {
+        guard model.isOn else { return ([:], nil, nil, nil, nil, nil, nil) }
         let guest = model.hasGuest || model.pageView() != nil ? guestFrame : nil
-        return (Dictionary(model.monitors.map { ($0.id, $0.frame) }) { a, _ in a }, model.showsFace ? model.circle : nil, guest, model.chatUp ? model.chatRect : nil, model.door)
+        return (Dictionary(model.monitors.map { ($0.id, $0.frame) }) { a, _ in a }, model.showsFace ? model.circle : nil, guest, model.chatUp ? model.chatRect : nil, model.door, model.panelRect, model.pillRect)
     }
 
     /// With nobody in yet the page still has a window, the size of a small picture, where nobody sees it.
@@ -57,10 +61,15 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         // First, so the page is in its window before the big one hides, and out of it before the big one is back.
         hold()
         arrangeGuests()
+        model.placePanel()
         readChat()
+        if !model.panelUp || !model.mailOpen { releasePanel() }
         guard !SnippetWindows.isOff else { return }
         guard model.isOn else { return close() }
         let wanted = wanted
+        // Before the lines, which lie over it, and before the faces, the chat and the card.
+        showPanel(wanted.panel)
+        showPill(wanted.pill)
         for (id, edge) in rims where wanted.rims[id] == nil {
             remove(edge)
             rims[id] = nil
@@ -87,6 +96,55 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         (face?.contentView as? SnippetFaceView).map { $0.badge = model.chatNew; $0.needsLayout = true }
         syncCard(wanted.door)
     }
+
+    // MARK: The panel
+
+    /// Under the faces, the chat and the card at the door.
+    private static let panelLevel = NSWindow.Level.screenSaver
+
+    private func showPanel(_ at: CGRect?) {
+        guard let at, let monitor = model.monitor else {
+            glass?.orderOut(nil)
+            panel?.orderOut(nil)
+            return
+        }
+        let back = glass ?? {
+            let new = SnippetPanel(PanelGlass(), level: Self.panelLevel)
+            new.ignoresMouseEvents = true
+            return new
+        }()
+        glass = back
+        (back.contentView as? PanelGlass)?.right = model.panelRight
+        back.setFrame(at, display: true)
+        back.orderFrontRegardless()
+        let front = panel ?? makePanel()
+        let state = model.panelState, height = PanelPlaces.height(state)
+        let place = PanelPlaces.buttons(height, in: monitor.room, right: model.panelRight)
+        panelView?.host.rootView = PresentPanel(state: state, model: model, clock: model.app.clock, scrolls: height > place.height)
+        front.setFrame(place, display: true)
+        front.orderFrontRegardless()
+    }
+
+    func makePanel() -> SnippetPanel {
+        let view = PanelContent(PresentPanel(state: model.panelState, model: model, clock: model.app.clock))
+        let new = SnippetPanel(view, level: Self.panelLevel)
+        (panel, panelView) = (new, view)
+        return new
+    }
+
+    private func showPill(_ at: CGRect?) {
+        guard let at else { pill?.orderOut(nil); return }
+        let view = PresentPill(waiting: model.knocks().count, paused: model.isPaused, right: model.panelRight, model: model, clock: model.app.clock)
+        let host = pillView ?? SnippetHost(rootView: view)
+        host.rootView = view
+        pillView = host
+        let new = pill ?? SnippetPanel(host, level: Self.panelLevel)
+        pill = new
+        new.setFrame(at, display: true)
+        new.orderFrontRegardless()
+    }
+
+    func releasePanel() { panelView?.release() }
 
     /// What is on screen is read. The main window is hidden while presenting, so its chat reads nothing.
     private func readChat() {
@@ -194,8 +252,8 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         host.layoutSubtreeIfNeeded()
         let size = host.fittingSize, pad = PresentDoor.room
         // Nor over the chat.
-        let faces = (model.showsFace ? [model.circle] : []) + (model.hasGuest ? model.row.circles : []) + (model.chatUp ? [model.chatRect] : [])
-        let at = PresentPlaces.card(CGSize(width: size.width - pad * 2, height: size.height - pad * 2), near: model.circle, over: faces, in: monitor.room)
+        let faces = (model.showsFace ? [model.circle] : []) + (model.hasGuest ? model.row.circles : []) + (model.chatUp ? [model.chatRect] : []) + [model.pillRect].compactMap { $0 }
+        let at = PresentPlaces.card(CGSize(width: size.width - pad * 2, height: size.height - pad * 2), near: model.circle, over: faces, in: model.besidePanel)
         panel.setFrame(at.insetBy(dx: -pad, dy: -pad), display: true)
         panel.orderFrontRegardless()
         // Its clear edge must not take the clicks meant for your face.
@@ -220,7 +278,9 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         if isHidden || back != nil { showMain() }
         for edge in rims.values { remove(edge) }
         chatView?.release()
-        for panel in [face, guest, chat, card] { panel?.orderOut(nil) }
+        releasePanel()
+        for panel in [face, guest, chat, card, glass, self.panel, pill] { panel?.orderOut(nil) }
+        (glass, panel, panelView, pill, pillView) = (nil, nil, nil, nil, nil)
         (rims, face, guest, chat, chatView, card, cardView) = ([:], nil, nil, nil, nil, nil, nil)
     }
 
@@ -259,8 +319,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
             MainActor.assumeIsolated {
                 guard NSEvent.pressedMouseButtons & 1 == 0 else { return }
                 t.invalidate()
-                self?.model.guestDropped()
-                self?.sync()
+                self?.model.dragEnded()
             }
         }
         RunLoop.main.add(timer, forMode: .common)
