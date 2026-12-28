@@ -75,7 +75,7 @@ package final class SnippetRecorder: NSObject {
     private var voice: VoiceWriter?
     private var level: Float = 0, levelAt = Date.distantPast
     private var told = false
-    private var probeTicks = 0, probeLast = 0.0, probeGap = 0.0, probeWorst = 0.0, probeSum = 0.0
+    private var probeFirst = 0.0, probeLog: [String] = []
 
     package override init() {
         super.init()
@@ -290,7 +290,10 @@ package final class SnippetRecorder: NSObject {
             voice = sound ? VoiceWriter(url: Guest.voiceURL(for: files.movie), take: take) : nil
             told = false
             latest = nil
-            let t = DispatchSource.makeTimerSource(queue: work)
+            let strict = ProcessInfo.processInfo.environment["PROBE_STRICT"] != nil
+            let t = DispatchSource.makeTimerSource(flags: strict ? .strict : [], queue: work)
+            probeFirst = 0
+            probeLog = []
             t.schedule(deadline: .now(), repeating: 1 / Self.fps, leeway: .milliseconds(2))
             t.setEventHandler { [weak self] in self?.tick() }
             t.resume()
@@ -314,13 +317,10 @@ package final class SnippetRecorder: NSObject {
     private func tick() {
         guard let latest, let take else { return }
         let began = ProcessInfo.processInfo.systemUptime
-        if probeLast > 0 { probeGap = max(probeGap, began - probeLast) }
-        probeLast = began
-        probeTicks += 1
+        if probeFirst == 0 { probeFirst = began }
         defer {
-            let took = ProcessInfo.processInfo.systemUptime - began
-            probeWorst = max(probeWorst, took); probeSum += took
-            if probeTicks % 10 == 0 { print("PROBE ticks", probeTicks, "longest gap", probeGap, "worst tick", probeWorst, "mean", probeSum / Double(probeTicks)) }
+            probeLog.append("\(Int((began - probeFirst) * 1000))+\(Int((ProcessInfo.processInfo.systemUptime - began) * 1000))")
+            if probeLog.count % 40 == 0 { print("PROBE at+took", probeLog.joined(separator: " ")) }
         }
         if format.map({ !CMVideoFormatDescriptionMatchesImageBuffer($0, imageBuffer: latest) }) ?? true {
             format = nil

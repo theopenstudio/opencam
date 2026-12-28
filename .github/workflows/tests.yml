@@ -26,24 +26,7 @@ jobs:
           NSUnbufferedIO: "YES"
         run: |
           swift build --build-tests 2>&1 | tail -3
-          for i in 1 2 3; do swift test --skip-build --filter "CallPageTests/testThePageGetsTheSharedScreen|SnippetRecordingTests/testAStillScreen" 2>&1 | grep -E "PROBE|error|Test Case|phase" || true; done
-      - name: What the Mac can encode
-        run: |
-          cat > v.swift <<'SWIFT'
-          import VideoToolbox
-          var list: CFArray?
-          VTCopyVideoEncoderList(nil, &list)
-          for e in (list as? [[String: Any]]) ?? [] where "\(e[kVTVideoEncoderList_CodecName as String] ?? "")".contains("HEVC") || "\(e[kVTVideoEncoderList_CodecName as String] ?? "")".contains("H.264") {
-              print(e[kVTVideoEncoderList_DisplayName as String] ?? "", "hardware:", e[kVTVideoEncoderList_IsHardwareAccelerated as String] ?? false)
-          }
-          SWIFT
-          swiftc v.swift -o v && ./v
-      - name: Masks, real work or waiting
-        env:
-          NSUnbufferedIO: "YES"
-        run: |
-          /usr/bin/time -l swift test --skip-build --filter "MasksFollowTests/testSmoothMovesWide" > masks.log 2>&1 &
-          sleep 45
-          pid=$(pgrep -n xctest); top -l 3 -s 10 -pid $pid -stats pid,cpu,time,th | tail -6; top -l 2 -s 5 -o cpu -n 6 -stats pid,cpu,command | tail -8
-          wait
-          grep -E "seconds|real|user|maximum resident" masks.log
+          for i in 1 2; do
+            swift test --skip-build --filter "CallPageTests|SnippetRecordingTests/testAStillScreen|PausedPlaybackTests|ContentTests/testAnotherIdea" 2>&1 | grep -E "PROBE|error|Test Case|skipped|Executed" || true
+            PROBE_STRICT=1 swift test --skip-build --filter "SnippetRecordingTests/testAStillScreen" 2>&1 | grep -E "PROBE|error|Test Case" || true
+          done

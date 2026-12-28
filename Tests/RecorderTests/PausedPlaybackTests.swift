@@ -37,6 +37,19 @@ final class PausedPlaybackTests: XCTestCase {
         return sb!
     }
 
+    /// Waits for the writer to take the picture. Live, a picture it has no room for is dropped, and these come
+    /// far faster than a camera's: on a slow encoder most would be dropped and the movie would end early.
+    private func append(_ picture: CMSampleBuffer, to writer: TakeWriter) {
+        let end = Date().addingTimeInterval(10)
+        while true {
+            let before = writer.dropped
+            writer.appendVideo(picture)
+            guard writer.dropped > before else { return }
+            guard Date() < end else { return XCTFail("The writer takes no more pictures") }
+            usleep(2000)
+        }
+    }
+
     private func finish(_ main: TakeWriter) async -> TakeWriter.Summary {
         await withCheckedContinuation { c in main.finish { c.resume(returning: $0) } }
     }
@@ -98,7 +111,7 @@ final class PausedPlaybackTests: XCTestCase {
         let files = try CaptureEngine.newFiles(root: dir, date: Date())
         let writer = TakeWriter(files: files, codec: .hevc, fps: 30, channels: 1)
         for i in 0..<240 {
-            writer.appendVideo(frame(Double(i) / 30))
+            append(frame(Double(i) / 30), to: writer)
             if i % 3 == 0 { writer.appendAudio([Float](repeating: 0.1, count: 4800), channels: 1, pts: at(Double(i) / 30)) }
             usleep(6000)
         }
@@ -131,11 +144,11 @@ final class PausedPlaybackTests: XCTestCase {
         let files = try CaptureEngine.newFiles(root: dir, date: Date())
         let writer = TakeWriter(files: files, codec: .hevc, fps: 30, channels: 1)
         for i in 0..<90 {
-            writer.appendVideo(frame(Double(i) / 30))
+            append(frame(Double(i) / 30), to: writer)
             if i % 3 == 0 { writer.appendAudio([Float](repeating: 0.1, count: 4800), channels: 1, pts: at(Double(i) / 30)) }
         }
         let summary = await finish(writer)
-        print("PROBE paused duration", summary.duration, "dropped", summary.dropped, summary.problem ?? "-")
+        XCTAssertEqual(summary.duration, 3, accuracy: 0.1, "every picture is in the file")
         let playback = await PausedPlayback()
         let stale = await playback.load(files.movie, isCurrent: { false })
         XCTAssertFalse(stale)
