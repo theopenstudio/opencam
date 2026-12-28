@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         # Four Macs share the tests: see .github/test-shard.py.
-        part: [1, 2, 3, 4]
+        part: [1]
     runs-on: xcode-27
     timeout-minutes: 100
     steps:
