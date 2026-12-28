@@ -235,6 +235,7 @@ final class SnippetRecordingTests: XCTestCase {
         let movie = AVURLAsset(url: files.movie), length = try await movie.load(.duration).seconds
         XCTAssertEqual(length, done.duration, accuracy: 0.1)
         let track = try await movie.loadTracks(withMediaType: .video)[0], rate = try await track.load(.nominalFrameRate)
+        print("PROBE snippet rate", rate, "duration", done.duration, "dropped", done.dropped, "cores", ProcessInfo.processInfo.activeProcessorCount)
         XCTAssertGreaterThan(rate, 24, "A picture thirty times a second, though only one came")
         // Loud, and silent where the mic was off.
         let file = try AVAudioFile(forReading: files.wav), buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))

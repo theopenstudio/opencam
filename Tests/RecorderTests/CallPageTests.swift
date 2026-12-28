@@ -44,6 +44,15 @@ final class CallPageTests: XCTestCase {
     /// The page gets the shared screen the right way up, without its empty edge, and is told when it is still the same.
     @MainActor
     func testThePageGetsTheSharedScreen() async throws {
+        do { try await probeScreen() } catch {
+            print("PROBE threw", type(of: error), String(reflecting: error), (error as NSError).domain, (error as NSError).code, (error as NSError).userInfo)
+            throw error
+        }
+    }
+
+    @MainActor
+    private func probeScreen() async throws {
+        print("PROBE start")
         let live = LiveScreen()
         let page = try XCTUnwrap(CallPage(screen: live))
         defer { page.close(); live.stop() }
@@ -52,9 +61,13 @@ final class CallPageTests: XCTestCase {
         told.assertForOverFulfill = false
         page.onMessage = { if case .ready = $0 { ready.fulfill() } }
         live.onPicture = { told.fulfill() }
+        print("PROBE waiting for ready")
         await fulfillment(of: [ready], timeout: 30)
+        print("PROBE ready")
         live.got(try picture(), crop: CGRect(x: 0.25, y: 0, width: 0.75, height: 1))
+        print("PROBE got")
         await fulfillment(of: [told], timeout: 5)
+        print("PROBE told")
         let web = try XCTUnwrap(page.view.subviews.first as? WKWebView)
         let seen = try await web.callAsyncJavaScript("""
             const first = await fetch('/screen.jpg'), image = await createImageBitmap(await first.blob());

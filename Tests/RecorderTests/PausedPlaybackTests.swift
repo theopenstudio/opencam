@@ -134,7 +134,8 @@ final class PausedPlaybackTests: XCTestCase {
             writer.appendVideo(frame(Double(i) / 30))
             if i % 3 == 0 { writer.appendAudio([Float](repeating: 0.1, count: 4800), channels: 1, pts: at(Double(i) / 30)) }
         }
-        _ = await finish(writer)
+        let summary = await finish(writer)
+        print("PROBE paused duration", summary.duration, "dropped", summary.dropped, summary.problem ?? "-")
         let playback = await PausedPlayback()
         let stale = await playback.load(files.movie, isCurrent: { false })
         XCTAssertFalse(stale)
