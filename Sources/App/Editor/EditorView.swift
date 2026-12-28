@@ -1447,7 +1447,7 @@ struct EditorBar: View {
                                   tip: stays ? "It's the only thing in the video here, so it can't be hidden." : nil) { edit.deleteSelection() }
                         .disabled(edit.selection == nil && edit.picked.isEmpty || stays)
                     if let all = edit.showAllScreens {
-                        ControlButton(all.title, "", "rectangle.split.2x1", help: "Timeline rows", tip: "Show the other screens here too, for as long as the picked bar allows.") { edit.showOtherScreens() }
+                        ControlButton(all.title.replacingOccurrences(of: " screens", with: ""), "", "rectangle.split.2x1", help: "Timeline rows", tip: "Show the other screens here too, for as long as the picked bar allows.") { edit.showOtherScreens() }
                     }
                     ControlButton("Record over", "N", "record.circle", help: "Record over", tint: Kit.warn) { model.recordOver() }
                     ControlButton("Insert", "A", "plus.circle", help: "Insert", tint: Kit.warn) { model.insertHere() }

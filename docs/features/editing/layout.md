@@ -49,7 +49,7 @@ Under the Layout row of the timeline there is a row for each item in the take: M
 - A click only selects: the bar gets an outline, the item gets one on the picture, and the playhead goes there. Selecting it on the picture outlines its bar at the playhead. It stays picked at that time while the playhead moves on.
 - Hide (the button, the Delete key, or a right-click) hides exactly the outlined bar, also over several layouts, as one undo step. The others fill the space. The last one in the picture stays: Hide is off and its tooltip says why. Where only part of a bar has something else to show, it is hidden there and stays in the rest.
 - Point at an empty stretch and a dashed outline says what a click does, for as long as it is: Switch to Screen 2, Show Screen 2, or Add and the person's name.
-- One screen fits most layouts, so a click on another screen's row takes its place. Side by side and Staggered show several, so there it is added. A picked screen has Show both screens (Show all screens with three or more) where only one shows.
+- One screen fits most layouts, so a click on another screen's row takes its place. Side by side and Staggered show several, so there it is added. A picked screen has Show both (Show all screens with three or more) where only one shows.
 - A plain drag moves the playhead everywhere. A click is a press without a drag.
 - An end of a bar can be dragged where the Layout row has an end at the same place, and does exactly what it does there.
 - The row is called Layout in every take, and a click on it opens the layouts for that spot. Its bars are gray. People have one color and screens another, neither used by a layer.
