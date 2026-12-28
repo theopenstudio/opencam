@@ -15,6 +15,11 @@ extension PresentModel {
         sub(menu, "Face Size", "person.crop.circle") { sizes in
             for one in FaceSize.allCases { kit.add(sizes, one.label, nil, checked: one == faceSize) { [weak self] in self?.faceSize = one } }
         }
+        if app.scene.scene.floatsFaces {
+            sub(menu, "Face Shape", faceShape.icon) { list in
+                for one in FaceShape.allCases { kit.add(list, one.label, one.icon, checked: one == faceShape) { [weak self] in self?.faceShape = one } }
+            }
+        }
         let shown = showsFace
         kit.add(menu, shown ? "Hide My Face" : "Show My Face", shown ? "eye.slash" : "eye") { [weak self] in self?.showFace(!shown) }
         sub(menu, "View", "rectangle.3.group") { list in

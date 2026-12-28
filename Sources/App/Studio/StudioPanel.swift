@@ -227,11 +227,12 @@ private struct PeopleView: View {
             HStack(spacing: 8) {
                 KitLabel("Layout")
                 Spacer(minLength: 0)
-                if scene.canSwap || scene.scene.canGap || LayoutChoices.canFill(scene.scene) {
+                if scene.canSwap || scene.scene.canGap || scene.scene.floatsFaces || LayoutChoices.canFill(scene.scene) {
                     PillMenu(arrow: false) {
                         if scene.canSwap { Button("Swap Sides") { scene.swapSides() } }
                         if LayoutChoices.canFill(scene.scene) { Toggle("Fill", isOn: $scene.fill) }
                         if scene.scene.canGap { Toggle("Margins", isOn: $scene.gaps) }
+                        if scene.scene.floatsFaces { Menu("Faces") { FaceChoices(shape: scene.faces) { scene.faces = $0 } } }
                     } face: { Image(systemName: "ellipsis") }
                         .fixedSize().focusable(false).howTo("Layouts", "Swap sides, and the space between the tiles.").accessibilityLabel("More for the layout")
                 }

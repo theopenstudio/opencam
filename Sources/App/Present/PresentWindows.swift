@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Capture
+import Document
 import SwiftUI
 
 /// Your face, your guest's, the card at the door, and a rim on every monitor that is recorded. `sync` makes them what the model says. Neither is ever in the recording: all of OpenCam is left out of it.
@@ -15,7 +16,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     private(set) lazy var guestView = PresentGuestView()
     private var held: NSView?
     /// Where the page was last told to draw each guest.
-    private var placed: [String: CGRect]?
+    private var placed: [String: CGRect]?, placedRound = false
     /// The chat, while you present with a call.
     private(set) var chat: SnippetPanel?
     private(set) var chatView: PresentChatView?
@@ -84,7 +85,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         }
         showGuests()
         showChat(wanted.chat)
-        (face?.contentView as? SnippetFaceView).map { $0.badge = model.chatNew; $0.needsLayout = true }
+        (face?.contentView as? SnippetFaceView).map { $0.shape = model.faceShape; $0.badge = model.chatNew; $0.needsLayout = true }
         syncCard(wanted.door)
     }
 
@@ -164,11 +165,14 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         let circles = there ? Array(zip(model.guestIDs, model.row.circles)) : []
         /// As fractions of the window from the top left.
         func part(_ c: CGRect) -> CGRect { CGRect(x: (c.minX - all.minX) / all.width, y: (all.maxY - c.maxY) / all.height, width: c.width / all.width, height: c.height / all.height) }
+        guestView.grip.shape = model.faceShape
         guestView.show(circles.map { (name: model.guestName($0.0), part: part($0.1)) })
         let places = circles.isEmpty ? nil : Dictionary(circles.map { ($0.0, part($0.1)) }) { a, _ in a }
-        guard held != nil, places != placed else { return }
-        placed = places
-        model.placePage(places, places != nil)
+        // The page only knows circles. For the other shapes its tiles are square and the mask here cuts them.
+        let round = places != nil && model.faceShape == .circle
+        guard held != nil, places != placed || round != placedRound else { return }
+        (placed, placedRound) = (places, round)
+        model.placePage(places, round)
     }
 
     /// The same level as your face, and every desktop.
@@ -233,6 +237,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     func makeFace(_ picture: AVSampleBufferDisplayLayer) -> SnippetPanel {
         let view = SnippetFaceView(picture)
+        view.shape = model.faceShape
         view.toolTip = "Drag your face to where you want it in the video. Right-click for more."
         view.makeMenu = { [weak model] in
             let menu = NSMenu()
@@ -298,8 +303,8 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     }
 }
 
-/// The guests' window: the call's page, cut to a circle for each of them. The page takes no clicks,
-/// so a view over it takes the dragging and the right-click, and says who is who. Between the circles there is nothing.
+/// The guests' window: the call's page, cut to the shape of a face for each of them. The page takes no clicks,
+/// so a view over it takes the dragging and the right-click, and says who is who. Between the faces there is nothing.
 final class PresentGuestView: NSView {
     let grip = PresentGrip()
     private weak var page: NSView?
@@ -360,6 +365,7 @@ final class PresentGuestView: NSView {
 /// Over the page: drag it, right-click it, and a name comes up under the mouse.
 final class PresentGrip: NSView {
     var makeMenu: (() -> NSMenu)?
+    var shape = FaceShape.circle
     var guests: [(name: String, part: CGRect)] = [] {
         didSet {
             setAccessibilityLabel(guests.isEmpty ? "Your guest" : "\(guests.map(\.name).formatted(.list(type: .and))). Drag them to where you want them in the video.")
@@ -396,25 +402,31 @@ final class PresentGrip: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func menu(for event: NSEvent) -> NSMenu? { makeMenu?() }
 
-    /// A guest's circle, counted from the bottom left as views are.
+    /// A guest's place, counted from the bottom left as views are.
     func circle(_ i: Int) -> CGRect {
         let p = guests[i].part
         return CGRect(x: p.minX * bounds.width, y: (1 - p.maxY) * bounds.height, width: p.width * bounds.width, height: p.height * bounds.height)
     }
     func guest(at p: CGPoint) -> Int? {
-        guests.indices.first { let c = circle($0); return hypot(p.x - c.midX, p.y - c.midY) <= c.width / 2 }
+        guests.indices.first { outline($0, inset: 0).contains(p) }
     }
     func path(inset: Double) -> CGPath {
         let path = CGMutablePath()
-        for i in guests.indices { path.addEllipse(in: circle(i).insetBy(dx: inset, dy: inset)) }
+        for i in guests.indices { path.addPath(outline(i, inset: inset)) }
         return path
+    }
+    private func outline(_ i: Int, inset: Double) -> CGPath {
+        let whole = circle(i), r = whole.insetBy(dx: inset, dy: inset)
+        guard shape != .circle, r.width > 0, r.height > 0 else { return CGPath(ellipseIn: r, transform: nil) }
+        let corner = max(0, min(shape.radius(whole.height) - inset, r.width / 2, r.height / 2))
+        return CGPath(roundedRect: r, cornerWidth: corner, cornerHeight: corner, transform: nil)
     }
     func draw() {
         rings.frame = bounds
         rings.path = path(inset: 1)
     }
 
-    // Only the circles catch a click. The name never catches one of its own.
+    // Only the faces catch a click. The name never catches one of its own.
     override func hitTest(_ point: NSPoint) -> NSView? { guest(at: convert(point, from: superview)) == nil ? nil : self }
 
     override func updateTrackingAreas() {
