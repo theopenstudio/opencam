@@ -1,4 +1,5 @@
 import AppKit
+import Assist
 import Ideas
 import SwiftUI
 
@@ -17,7 +18,8 @@ import SwiftUI
     /// The one there is, else a content library that is laid out like one already, else a new one in the home folder.
     static func suggested(_ defaults: UserDefaults, home: URL) -> Studio {
         if let now = Studio.folder(defaults) { return .look(at: now) }
-        if let path = defaults.string(forKey: "contentLibraryFolder"), !path.isEmpty {
+        // Only a picked one: with a studio there is nothing to suggest.
+        if let path = defaults.string(forKey: ContentLibrary.key), !path.isEmpty {
             let there = Studio.look(at: URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true))
             if there.wasThere { return there }
         }

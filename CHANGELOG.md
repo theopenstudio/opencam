@@ -2,13 +2,20 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.112 (2026-12-27)
+## 1.114 (2026-12-27)
 
 - Rearrange the editor (ARI-1238). The words, the picture, the side panel, the timeline and the tools are tiles now. Drag the small grip on one to put it beside, over or under another, in up to three rows of up to three, or at the side of two or all of the rows. A white bar and a small map show where it lands, and Esc puts it back.
 - Right-click the grip for the same without dragging: move it, Full Width, Half, Third, Small, Full Height, Two Rows High and Reset Layout. VoiceOver has the same list. View has Reset Editor Layout.
 - The layout is remembered for every take, once for wide videos and once for tall ones. Until you move something the editor is as it was, and the widths you dragged before stay.
 - Every part works at full width, as a half, as a third and small: with little room the play bar, the timeline and the tools show their essentials.
 - In the smallest windows with the Footage panel open, the video was about 20 points high. It is about 125 now: the play bar takes one line, with the less used buttons behind three dots.
+
+## 1.113 (2026-12-27)
+
+- Chat with an AI about the script that is open (ARI-1241). Chat, above the script, opens it beside or under the script. It knows the script and what was said before. A suggestion shows the old and the new lines, and nothing changes until you click Use this. Undo takes it back, and the whole script from before each change is kept. If the old lines are not there any more, it says so and changes nothing.
+- The chat works with no take running and in a paused take. While the camera rolls you can read it, and Pause is right there. Each script has its own chat, kept after a restart. Clear chat has a way back.
+- Your own instructions for it: `_Playbook/script-partner/` in your content library, with `AGENTS.md` and `reads.md`. Only .md and .txt files inside the library are read. Settings, AI, Scripts lists what is read and what was left out.
+- Scripts are written from your studio folder when you picked no content library folder and the studio has a `_Playbook` folder in it. Until now your types, styles, audiences, playbook and voice were skipped without a word (ARI-1242). Rough take reads them from there too. A folder you picked always wins, also when it can't be found. Settings, AI, Scripts says which folder is used and why.
 
 ## 1.111 (2026-12-27)
 

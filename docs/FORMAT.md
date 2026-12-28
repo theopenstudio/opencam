@@ -325,7 +325,7 @@ Not in a take. `editorTilesWide` and `editorTilesTall` hold JSON, the layout for
 - `beside`: missing, or the one that stands beside several rows: `tile`, `leading`, and the `first` and `last` row.
 - `sizes`: for each tile that was given one, `small`, `share` (a part of the row) or `points` (what a handle was dragged to).
 
-A key is missing until something was moved. One that can't be read, or makes no sense, counts as missing. A tile that is missing in it gets a place by itself. The widths dragged in a layout nobody moved stay where they were, in `editorWordsWidth`, `editorTallWidth` and `editorPanelWidth`, and the timeline's height is `timelineSize` in every layout. New in 1.112.
+A key is missing until something was moved. One that can't be read, or makes no sense, counts as missing. A tile that is missing in it gets a place by itself. The widths dragged in a layout nobody moved stay where they were, in `editorWordsWidth`, `editorTallWidth` and `editorPanelWidth`, and the timeline's height is `timelineSize` in every layout. New in 1.114.
 
 ## Registered storage, in the app's settings
 
@@ -347,9 +347,20 @@ What it learned is `clean-up/learning.jsonl` in the Training folder (see Trainin
 
 ## Scripts that were written for you, in the content library
 
-Not in a take. A generated script is an ordinary Markdown file in the scripts folder. It has no title inside: the title is the file name. A script with one part has no heading, just the spoken lines; one with several parts has a `##` heading for each part, with the spoken lines under it. Ratings are in `scripts/ratings.md` in the Training folder (see Training data below), never in the content library. An audience is `_Playbook/script-audiences/<name>.md`, read the way styles are; the app never writes there. A style saved with Save This Style is `_Playbook/script-styles/<name>.md`, and a new style never replaces one with the same name. Add to Style moves the style file you chose to the macOS Trash, then writes the new one in its place, with its front matter kept on top. When the content library folder is set and can't be found, no style is written, and no folder is made at the old path; a rating is still saved. The app reads the rest of the library and never writes in it. New in 1.40.
+Not in a take. The content library is the folder in the app's setting `contentLibraryFolder`. When that is empty, it is the studio folder (`studioFolder`), if there is a `_Playbook` folder in it. Since 1.113. The chat about a script reads `_Playbook/script-partner/AGENTS.md`, `reads.md` beside it, and the files that lists; it writes nothing there. A generated script is an ordinary Markdown file in the scripts folder. It has no title inside: the title is the file name. A script with one part has no heading, just the spoken lines; one with several parts has a `##` heading for each part, with the spoken lines under it. Ratings are in `scripts/ratings.md` in the Training folder (see Training data below), never in the content library. An audience is `_Playbook/script-audiences/<name>.md`, read the way styles are; the app never writes there. A style saved with Save This Style is `_Playbook/script-styles/<name>.md`, and a new style never replaces one with the same name. Add to Style moves the style file you chose to the macOS Trash, then writes the new one in its place, with its front matter kept on top. When the content library folder is set and can't be found, no style is written, and no folder is made at the old path; a rating is still saved. The app reads the rest of the library and never writes in it. New in 1.40.
 
 What was each generated script made from is one key, `generatedScripts`, in the app's settings: for each generated script, by its path, its type, style, audience (absent when none), length, what it was about (the first 20,000 characters), the reel's words when a style was copied (the first 20,000 characters) its links, and the id of its record in `scripts/runs/` (the generation log) when one was written. It is app state, not feedback: it only links a script file to its record. The newest 100 are kept. It is what Good and Bad, Generate Again and Save This Style read. New in 1.40.
+
+## Chats about a script
+
+Not in a take, and never in the content library. `~/Library/Application Support/Free the Cam/Script chats/<name>-<hash>/` is one script's chat. The hash is the first 16 characters of the SHA-256 of the script file's full path, or of `title:` and the title while the script has no file. A script renamed in OpenCam takes its folder along; one renamed or moved in Finder starts a new one. Under tests it is a temporary folder. New in 1.113.
+
+- `chat.json`: `schema` (`opencam.scriptchat/1`), `script` (the path the folder is for) and `lines`. A line has `id`, `at` (ISO 8601), `who` (`person` or `ai`), `text`, `missed` (suggestions left out because their lines were not in the script) and `suggestions`. A suggestion has `id`, `old` and `new` (lists of lines), `state` (`open`, `used` or `left`) and, when used, `swap`: `found` and `put` (the exact text taken out and put in), `version` (the file from before) and `after` (SHA-256 of the script right after).
+- `before <date>.md`: the whole script as it was before one Use this or Undo. The app never removes them.
+- `cleared.json`: the chat Clear chat put aside. Bring it back puts its lines first again. The next Clear moves it to the Trash.
+- `chat unreadable.json`: a chat this version can't read, set aside before a new one is written.
+
+A folder that was already at a new name is renamed to end in `before`.
 
 ## The Studio's own list
 

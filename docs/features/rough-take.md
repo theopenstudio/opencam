@@ -9,7 +9,7 @@ You talk an idea through in one go, say that it was a rough take, and get back t
 - It is a feature run in Jobs, like Generate Script, and not a background Claude job. It needs no Let Claude work in the background. It uses the AI picked for Scripts, and never the paid Claude key unless that was picked.
 - Three steps, and Jobs says which one it is on: Listening, Finding the story, Writing. A take that has its transcript already goes straight on. If the Transcripts add-on is missing, the app asks before it downloads anything.
 - Words you cut out of the take are left out. What you recorded again over a part keeps its first words: the new ones are in a recording of their own.
-- The lens is how the take is read: Business, Educational or Point of view, or a script type or an audience from your content library. The AI picks one and the cards show it. Picking another above the cards looks again and adds a new set. Nothing there is written over.
+- The lens is how the take is read: Business, Educational or Point of view, or a script type or an audience from your content library, which is your studio folder when you picked no other. The AI picks one and the cards show it. Picking another above the cards looks again and adds a new set. Nothing there is written over.
 - At most one long take. A short take with one idea in it may get none. Short ones only when they stand alone and are worth recording, six at most. When there is no long or no short one, the result says so.
 - Under 40 words it says that the take is too short, and no AI is asked. When there is no idea in it, it says that. Nothing is made in both cases.
 - The scripts come from the writer behind Generate Script, with the same playbook, voice, ratings and trained scripts. It gets only the lines of its own take, in the best order, and is told to keep the person's words and add nothing. Something that is missing is a note in brackets.
@@ -43,6 +43,7 @@ You talk an idea through in one go, say that it was a rough take, and get back t
 | 2026-12-27 | An AI is bad at copying times out of a text. | It gives line numbers, and the app looks up the times. |
 | 2026-12-27 | Generate Script is cancelled when a take starts. For a run of some minutes that would lose a lot. | It waits and goes on, and only asks again for what wasn't done. |
 | 2026-12-27 | Showing each script when it's written would leave half a set after a failure. | They are saved together at the end. |
+| 2026-12-27 | With a studio folder and no content library folder, your own types, audiences and playbook were not used (ARI-1242). | They are read from the studio folder when it has a `_Playbook` folder, as for Generate Script. |
 
 ## Code
 
