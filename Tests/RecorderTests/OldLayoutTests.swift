@@ -15,7 +15,7 @@ final class OldLayoutTests: XCTestCase {
     static func scenes(_ shape: FrameShape) -> [(String, SceneLayout)] {
         let has: [CardSource] = [.me, .screen(0)]
         var out: [(String, SceneLayout)] = []
-        for a in Arrangement.allCases { for side in [nil, ScreenSide.first, .last] { for fill in [nil, true] {
+        for a in Arrangement.allCases where a != .monitors && a != .staggered { for side in [nil, ScreenSide.first, .last] { for fill in [nil, true] {
             var s = SceneLayout().arranged(a, has: has, main: a == .solo ? .screen(0) : nil, shape).knowing(CGRect(x: 0.6, y: 0.2, width: 0.2, height: 0.3), in: .me)
             // From before there was space between the tiles.
             (s.screenSide, s.fill, s.gaps) = (side, fill, nil)

@@ -336,7 +336,7 @@ final class CardTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let wrong = try await LayoutCheck.check(dir)
         XCTAssertEqual(wrong, [])
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 84)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 102)
     }
 
     // MARK: In the editor and the live picture
