@@ -597,6 +597,7 @@ final class AppModel: ObservableObject {
         scene.onFine = { [weak self] why in if self?.problem?.contains(why) == true { self?.problem = nil } }
         scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
         scene.willChange = { [weak self] in self?.sceneWillChange($0) }
+        scene.onMoved = { [weak self] in self?.sceneMoved() }
         scene.onArranged = { [weak self] in self?.findFaces() }
         scene.onPauseKey = { [weak self] in self?.togglePause() }
         wireCall()
@@ -2488,7 +2489,7 @@ final class AppModel: ObservableObject {
         guard isTaking, let active else { return }
         let before = liveStep("")
         guard let message = body(active.session, engine.currentTime) else { return }
-        if let before { push(.init(name: message, marks: before.marks, scene: before.scene)) }
+        if let before { push(.init(name: message, marks: before.marks)) }
         show(message)
         marksChanged()
     }
@@ -2780,15 +2781,23 @@ final class AppModel: ObservableObject {
 
     // MARK: Undo while recording
 
-    /// Marks and layouts, as they were before something was done.
+    /// The marks or the layout, as they were before something was done. Never both: undoing a mark leaves the layout alone.
     struct LiveStep {
         let name: String
-        let marks: TakeSession.Marks, scene: SceneModel.Saved
+        var marks: TakeSession.Marks?
+        var scene: SceneModel.Saved?
     }
     @Published private(set) var livePast: [LiveStep] = []
     @Published private(set) var liveFuture: [LiveStep] = []
 
-    private func liveStep(_ name: String) -> LiveStep? { active.map { .init(name: name, marks: $0.session.saved, scene: scene.saved) } }
+    private func liveStep(_ name: String) -> LiveStep? { active.map { .init(name: name, marks: $0.session.saved) } }
+    private func sceneStep(_ name: String) -> LiveStep? { active.map { _ in .init(name: name, scene: scene.saved) } }
+
+    /// Presenter mode, a screen or a person changed the layout. Going back to one from before that would take it out of the take.
+    private func sceneMoved() {
+        livePast.removeAll { $0.scene != nil }
+        liveFuture.removeAll { $0.scene != nil }
+    }
 
     private func push(_ step: LiveStep) {
         livePast = Array((livePast + [step]).suffix(History.depth))
@@ -2796,7 +2805,7 @@ final class AppModel: ObservableObject {
     }
 
     private func sceneWillChange(_ moving: Bool) {
-        guard isTaking, let step = liveStep(moving ? "Move" : "Layout") else { return }
+        guard isTaking, let step = sceneStep(moving ? "Move" : "Layout") else { return }
         // One drag is one step.
         defer { lastMove = moving ? Date() : .distantPast }
         if moving, Date().timeIntervalSince(lastMove) < 1 { return }
@@ -2807,11 +2816,11 @@ final class AppModel: ObservableObject {
     func redo() { live(&liveFuture, &livePast, "Redid") }
 
     private func live(_ from: inout [LiveStep], _ to: inout [LiveStep], _ word: String) {
-        guard isTaking, let active, let step = from.last, let now = liveStep(step.name) else { return }
+        guard isTaking, let active, let step = from.last, let now = step.scene == nil ? liveStep(step.name) : sceneStep(step.name) else { return }
         from.removeLast()
         to.append(now)
-        active.session.saved = step.marks
-        scene.restore(step.scene)
+        if let marks = step.marks { active.session.saved = marks }
+        if let old = step.scene { scene.restore(old) }
         select(nil)
         show("\(word): \(step.name)")
         marksChanged()

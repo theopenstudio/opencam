@@ -274,4 +274,47 @@ final class PresenterModeTests: XCTestCase {
         SnippetKey.usual(.presenter).save(.presenter)
         XCTAssertNil(UserDefaults.standard.object(forKey: "presenterKeys"))
     }
+
+    /// A scrap from before presenter mode is undone, and the take still knows when it was on. The other way round too: a star taken back during it leaves it on.
+    func testUndoNeverTakesPresenterModeOut() async throws {
+        model.record()
+        engine.currentTime = 1
+        model.keeper()
+        let starred = model.livePast.count
+        XCTAssertEqual(starred, 1)
+        engine.currentTime = 2
+        try await on([one])
+        engine.currentTime = 3
+        XCTAssertEqual(model.livePast.count, 1, "A mark's step stays")
+        let on = scene.scene
+        model.undo()
+        XCTAssertEqual(scene.scene, on, "The star is gone, and presenter mode shows as before")
+        XCTAssertEqual(scene.file.changes.last?.presenter, true)
+        model.redo()
+        XCTAssertEqual(scene.scene, on)
+        try await off()
+        engine.currentTime = 4
+        let file = scene.file
+        model.undo()
+        XCTAssertEqual(scene.file, file)
+        XCTAssertTrue(file.changes.contains { $0.presenter == true })
+    }
+
+    /// A layout picked before presenter mode has no step left once it was on, and one picked after it has.
+    func testALayoutFromBeforeIsNotGoneBackTo() async throws {
+        model.record()
+        engine.currentTime = 1
+        arrive(CGSize(width: 1600, height: 900), scene.screen)
+        scene.set(.overlay)
+        XCTAssertEqual(model.livePast.last?.name, "Layout")
+        engine.currentTime = 2
+        try await on([one])
+        engine.currentTime = 3
+        XCTAssertTrue(model.livePast.isEmpty)
+        try await off()
+        engine.currentTime = 4
+        let file = scene.file
+        model.undo()
+        XCTAssertEqual(scene.file, file, "Nothing to undo")
+    }
 }
