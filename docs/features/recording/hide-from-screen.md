@@ -35,7 +35,7 @@ Keep an app or a window out of what you share and record: a call, a stream, a ta
 2. Open the menu where the screen is:
    - In Record, click **Screen** on the picture, or right-click the shared screen.
    - In the Studio, click the screen's line in the Side panel, under People.
-   - While you present, stream or make a quick screen recording, choose **Hide from Screen** in the menu bar or in the Dock. Present has it in the menu on your face too.
+   - While you present, stream or make a quick screen recording, choose **Hide from Screen** in the menu bar or in the Dock. While you present it is under the arrow on the pill by your face too.
 3. Choose **Hide an App** or **Hide a Window**, and click what to hide. **Choose Another App...** picks one that isn't open.
 4. To show it again, click it once more.
 5. The list of hidden apps is in Settings, General. Take one off with its x, or add one with **Add App...**.

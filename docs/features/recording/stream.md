@@ -5,13 +5,13 @@ Record your screen and your face while people join by a link and watch, talk and
 ## Rules
 
 - **Start stream** on Home and **Stream** in Record open the invite first. Starting it takes OpenCam's window away and runs the take. Before it can, guest calls have to be on and set up. Present always works. A right-click on Stream, with several monitors, still starts on them at once.
-- It can start in the middle of a take, and while you present: **Let Someone Join** in the menu. The take goes on in the same file.
-- Who opens the link waits. The panel shows their picture and name, or a card near your face while the panel is hidden: **Let in** or **Not now**. Nobody comes in without Let in.
+- It can start in the middle of a take, and while you present: **Copy link** under the arrow on the pill, or **Let Someone Join** in the menu. The take goes on in the same file.
+- Who opens the link waits. Their picture and name show at the pill by your face: **Let in** or **Not now**. Nobody comes in without Let in.
 - People can join at any time, also in the middle of a take, with the same link. Each is let in, floats beside the others, has a place of their own in the video and a recording of their own from when they came. Up to four are in the picture at once. Anyone after that is heard and recorded, and is not in the picture. With three or four their faces are smaller, also when yours is large.
 - They see the monitor you are on, live, and never one that isn't ticked.
-- **Hide from Screen**, in the menu on your face, the menu bar and the Dock, keeps [apps and windows](hide-from-screen.md) out of the picture.
+- **Hide from Screen**, under the arrow on the pill, and in the menu bar and the Dock, keeps [apps and windows](hide-from-screen.md) out of the picture.
 - **View**, switched while recording: Faces Over the Screen, Faces Beside the Screen, Faces Above the Screen, Just Us (Just Me with nobody there) and Only the Screen.
-- A take is never ended, cut or lost by any of this. If a stream can't open, Stream starts nothing and says why while OpenCam's window is still there. While you present already, the take goes on, and a small card near your face says why.
+- A take is never ended, cut or lost by any of this. If a stream can't open, Stream starts nothing and says why while OpenCam's window is still there. While you present already, the take goes on, and a line at the pill says why.
 - Back to OpenCam lands in the Studio with everybody still there. Stop saves the take, and the call goes on until you leave the room.
 - Saved, each on its own: each camera, each mic, each monitor, each guest's own recording, and where the pointer was and what was clicked, in `<take>.pointer.json`. No keys are ever recorded. The pointer is still drawn in the screen's video.
 
@@ -24,35 +24,32 @@ Record your screen and your face while people join by a link and watch, talk and
 - With guest calls off or not set up, the card says what is missing, with the button to that place in Settings, and shows no link.
 - In the middle of a take the list of monitors with **Just me** and **People can join** stays as it is.
 
-## The panel
+## The pill by your face
 
-- One dark see-through strip along the side of your monitor, as high as the monitor. Black glass, solid enough to read white words over a white page, and every edge that isn't the monitor's own fades into the screen. With Reduce Transparency or Increase Contrast it is nearly solid.
-- From the top: a red dot and the time (orange while paused) and **Hide**. **Pause** and **Stop**. **People**: you, everybody who is in, and whoever waits, with **Let in** and **Not now**. **Invite**: Copy link and Email it. **Faces**: Circle, Square or Wide, only while faces float over a screen. **Screens**: every monitor that is connected, on or off.
-- A long list scrolls under Pause and Stop, so Stop is always there.
-- It comes up by itself in a stream, also one that starts while you already present. Presenting alone it is off: **Show Panel** is in the menu. **Hide** leaves a small pill with the time, and how many wait, in the top corner of the same side. A click brings it back. Hidden is remembered for this stream only.
-- It is on the right. When your face or a guest's lies over its buttons it goes to the left, and when both sides are covered it stays right. That is decided when it comes up, when you change monitor, when somebody comes or goes, when the faces change and when a drag ends, never during one. No face is ever moved because of it.
-- Clicks go through the glass to the app under it. Only the buttons take them. It never takes the front from the app you are in, is on every desktop, and is never in the video or in what guests see.
-- Your face, your guests', the chat and the cards all lie over it, never under it. The chat first comes up beside it.
-- While the panel is up, somebody at the door shows in it and gets no card. Hidden, the card near your face comes up.
-- **Take Out of the Stream** is behind the three dots beside a name.
+- One small pill of clear, icy glass, right above or below your face, and it goes along when you drag it. From the left: a red dot and the time (orange while paused), pause, stop, cancel (the trash), the chat in a stream, and an arrow. It is there while you present and while you stream, also when your face is hidden.
+- Nothing else is on your screen until you ask for it. There is no panel at the side.
+- **The arrow** opens everything else, on the pill's far side from your face: **Invite** (Copy link and Email it), **People** (who is in, with **Take Out of the Stream** behind the three dots), **Faces** (the shapes as small pictures, three sizes, and Hide My Face), **View**, **Screens**, how several monitors show, the mic, **Hide from Screen** and **Back to OpenCam**. A click on the arrow, or anywhere else, closes it. A long list scrolls.
+- **What OpenCam has to say** shows right at the pill, in the same glass, for a few seconds: Link copied, a new message, a monitor that can't be recorded. Somebody at the door stays there until you click **Let in** or **Not now**, and comes before the other notices.
+- **Right-click a face** for simple things only: its shape, its size, hide it, and Cancel Recording. The menu in the menu bar and the Dock still has everything, with **Show Controls** to open the arrow's part.
+- The glass blurs what is behind it, with a crisp bright edge that doesn't fade out, and white words that can be read over a white page. With Reduce Transparency or Increase Contrast it is nearly solid.
+- It never takes the front from the app you are in, is on every desktop, and is never in the video or in what guests see.
 - **Email it** opens a line for one or more addresses, with a comma or a space between them. Return, or the arrow, opens a ready mail in your own mail app, and you send it. An address that isn't one is said under the line, and then no mail is made. The line takes keys only after a click in it, and gives them back on Esc, when it goes, or with a click elsewhere. While it has them, no key stops, pauses or marks the take.
 - Presenting alone, Copy link and Email it open the stream first. The take goes on in the same file.
-- **Screens**: a click adds that monitor to the take or takes it out, without stopping it. With several, the video follows Show. The last one can't be turned off. One that can't be recorded is said on a card near your face, and the take goes on without it. A monitor that is taken out and added again in one take is saved in a new file, so it has a number of its own in the editor, such as Screen 3. The menu has the same choice under **Screens**.
+- **Screens**: a click adds that monitor to the take or takes it out, without stopping it. With several, the video follows Show. The last one can't be turned off. One that can't be recorded is said at the pill, and the take goes on without it. A monitor that is taken out and added again in one take is saved in a new file, so it has a number of its own in the editor, such as Screen 3. The menu has the same choice under **Screens**.
 
 ## The shape of the faces
 
-- **Circle**, **Square** or **Wide**, for everybody at once, picked in the panel or under **Face Shape** in the menu, at any time. The video changes at that moment, and on your monitor a face has the shape it has in the video.
+- **Circle**, **Square** or **Wide**, for everybody at once, picked under the arrow on the pill, with a right-click on a face, or under **Face Shape** in the menu, at any time. The video changes at that moment, and on your monitor a face has the shape it has in the video.
 - Every shape is as high as the circle. Wide faces that don't fit beside each other all get smaller by the same amount. A face stays where its middle is and moves only as far as it must to stay on the monitor and off the others.
 - It is remembered for the next take. It is only a layout: every camera is recorded whole, so the shape can be changed later in the editor, for each part. See [Layout](../editing/layout.md).
 
 ## Chat
 
-- What everyone writes shows on your monitor in one small block: frosted glass, round, with edges that fade out. No title, no frame.
+- The chat button on the pill opens it right there, in the same glass. It stays open while you click elsewhere, until you click the button again or the small x.
 - Each name has a color of its own, the same for the whole stream, also after leaving and coming back. The time is beside it. A private message says **only you**.
-- It comes up by itself with the first message of this stream, unless you hid it. The chat button on your face and **Show Chat** in the menu open it too.
-- Drag it by its body, resize it from every edge and corner. It keeps its place and size, and goes along to another monitor.
-- **Message** at the bottom is where you write, to everyone. A click there takes the keys, and Esc, hiding it, or a click elsewhere gives them back. The app you are in stays in front. While you write, no key stops, pauses or marks the take.
-- Hide it with the small x or **Hide Chat**. New messages then count at your face. Nothing makes a sound.
+- A web address in a message is a link: a click opens it in your browser. Only `http` and `https` addresses are, here and in the Studio's chat, and nothing opens by itself.
+- It never opens by itself. While it is closed, a new message shows at the pill for a few seconds, with who wrote it, and a number on the chat button counts the new ones. Nothing makes a sound.
+- **Message** at the bottom is where you write, to everyone. A click there takes the keys, and Esc, closing it, or a click elsewhere gives them back. The app you are in stays in front. While you write, no key stops, pauses or marks the take.
 - It is in no video. Each take keeps what was written while it ran in `<take>.chat.json`, with the clock time and the time in the take. The room keeps all of it.
 
 ## How to
@@ -60,11 +57,10 @@ Record your screen and your face while people join by a link and watch, talk and
 1. Set up guest calls once, in Settings, Calls. See [Studio](podcast.md).
 2. On Home click Start stream, or in Record click Stream.
 3. Click Copy link and send it, or type email addresses and click Email it. With more than one monitor, tick yours. Then click Start streaming.
-4. Click Let in for each person, in the panel. During a take, to let people join, choose Let Someone Join in the menu, or click Present and pick People can join.
-5. To write to them, move over your face and click the chat button. To hide the chat, click its small x.
-6. Change how you all show under View in the menu on your face. Stop in the panel ends the take. Leave the room to end the call.
-7. Pick Circle, Square or Wide under Faces to change everybody's shape.
-8. In the panel, turn a screen on or off under Screens. Hide gives you the whole monitor back, and the pill in the corner brings the panel up again.
+4. Click Let in for each person, at the pill by your face. To let people join in the middle of presenting, click the arrow on the pill, then Copy link.
+5. To write to them, click the chat button on the pill. Click it again to close the chat.
+6. The square on the pill ends the take, and the trash throws it away. Leave the room to end the call.
+7. Click the arrow for the rest: the shape and size of the faces, how you all show, and your screens. Click anywhere else to close it.
 
 ## Not checked yet
 
@@ -72,12 +68,16 @@ Record your screen and your face while people join by a link and watch, talk and
 
 The invite and the shapes of the faces are tested in the same way: still to try are typing an address in it, Return and Esc on a real keyboard, and square and wide faces of guests in a real call.
 
-The panel is tested with made-up monitors and people, and its pictures were drawn in memory, without the blur. On a real Mac, still to try: how it looks over real windows, clicks going through its glass and between its buttons, scrolling a long list, typing an address with another app in front, the menu behind the three dots, and adding and removing a real monitor in the middle of a take.
+The pill is tested with made-up monitors and people, and its pictures were drawn in memory, with a stand-in for the blur. On a real Mac, still to try: how the glass looks over real windows, closing what is open with a click in another app, dragging your face with the pill to another monitor, typing a message or an address with another app in front, and adding and removing a real monitor in the middle of a take.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-28 | The first real stream. "The side panel should be hidden. Clear, less fringed edges, it's too wide. A small little UI, maybe a pill, at the top or the bottom of my face. The black thing shouldn't be there the whole time." | A pill by the face in place of the side panel (ARI-1302). What was in the panel opens from its arrow and closes with a click elsewhere. |
+| 2026-12-28 | "Link copied, all the notifications, should be right below it, in the same clear, icy glass. The messages should be in place of that. It shouldn't open up a new window." The chat was a block of its own that came by itself. | Notices and the chat open right at the pill, in the same glass. A new message shows for a moment and is counted, and the chat opens only with a click. Links can be clicked. |
+| 2026-12-28 | "Circle, square, wide: it should show little examples of that." | The shapes are small drawn pictures. |
+| 2026-12-28 | "This menu doesn't need to exist because we have the full menu now. Right clicking should only be simple things like change the face." | A right-click on a face has its shape, its size, hide, and Cancel Recording. |
 | 2026-12-28 | "I just need a way to cancel." While presenting there was only Stop and Save, so a try that went wrong was always saved. | Cancel Recording in the face's menu and the menu bar, and a trash button beside Stop in the panel (ARI-1301). The same Cancel as in Record: to the Trash, with Put it back. It doesn't ask first, as nothing is lost. |
 | 2026-12-28 | "Discord style: someone can join a stream. Stream is the word." | Stream: Present, and people join by one link. A room of the Studio that OpenCam makes and uses again, so there is one call system and one recording. Instead of a call of its own inside Present. |
 | 2026-12-28 | Several people can join a stream, at any time, also in the middle of a take. | All with the same link, each let in, each with a place and a recording of their own. Four fit in the picture. |
@@ -92,4 +92,4 @@ The panel is tested with made-up monitors and people, and its pictures were draw
 
 ## Code
 
-`Sources/App/Present`: `PresentPanel` has the panel, its glass and the sums for its place (`PanelPlaces`), `PresentWindows` its windows: the glass, which clicks go through, the column of buttons over it, and the pill. `PresentModel` puts screens in and out (`turn`). `PresentChat` has the chat, `PresentDoor` the card at the door, and `StreamInvite` the invite, and `StreamFlow` opens the stream's room. The rest is as in [Present](present.md#code).
+`Sources/App/Present`: `PresentPill` has the pill and the sums for its place (`PillPlaces`), `PresentDrop` what opens from it (the notices, the controls and the chat, in one window), and `PresentWindows` the windows. The glass is `.icy()` in the kit. `PresentModel` puts screens in and out (`turn`). `PresentChat` has the chat, `PresentDoor` the notices and who is at the door, `ChatLinks` finds the web addresses in a message, and `StreamInvite` the invite, and `StreamFlow` opens the stream's room. The rest is as in [Present](present.md#code).

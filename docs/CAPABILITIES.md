@@ -24,8 +24,9 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Read an idea's script beside the camera, and link the take to it | Record it | Linking tested, not with a live recording |
 | See what each skill does and its lessons, and the styles you saved | Skills, Styles | Reading tested, screens built |
 | Say what needs you, with real numbers, and hide what is empty | Home, recent clips in the full-height right panel and Claude prompt at the bottom | Layout checked in large and compact window pictures |
-| Show the takes waiting to be cut as pictures, and open one with one click | Home, while the camera is off. One low row under the picture while it is on | Which takes and when tested, layout looked at in pictures. Clicking not tried by hand |
-| Check live camera and microphone before recording | Home, Turn on camera. The picture and mic level show there, and Record has the same picture | The picture coming with the camera and moving between Home and Record tested with a pretend camera. Live camera not tested |
+| Show the last edited takes as pictures, or those waiting to be cut when none was edited, and open one with one click | Home. One low row with one or two under the camera's picture, big pictures while the camera is off | Which takes and when tested, layout looked at in pictures. Clicking not tried by hand |
+| See your camera and mic level as soon as Home is open. Off by hand it stays off | Home. The power button turns it off | When it comes on and when it doesn't tested with a pretend camera. Live camera not tested |
+| Record right on Home, with Stop, Pause, Mute, the marks, Restart and Cancel under the picture | Record on Home. Open in Record for the whole page | Tested with a pretend camera, pictures looked at. Live camera not tested |
 | Show what is being worked on, what is ready to look at and what was filmed in the last month | Home | Built, tests written, not run yet |
 | Start a job with a sentence, a skill, a style or an idea, and say why when it can't | The box on Home, Use it, Use this style, Start an edit | Built, tests written, not run yet. Never with the real Claude |
 | Give Claude a take, a clip or a file to work with | Attach, under the box on Home, or drag it onto the box | What a job gets tested. The menu and dragging built, not tried by hand |
@@ -247,8 +248,9 @@ A whole monitor, or several, in your take, with OpenCam's window out of the way.
 | Every chosen monitor saved whole, in a file of its own | Automatic | Tested with made-up monitors |
 | Show them Follow my mouse (the video goes where the mouse stayed about a second), Side by side, or Staggered | The list, or Show in the menu while recording | Tested with a made-up mouse |
 | Your face in a circle on the monitor the mouse is on, in the video where it is on the monitor. Dragged to another monitor, that one is the main one | Drag it | Its place in the layout tested, dragging built |
-| Three sizes of your face, hiding it, going over to another monitor while one is recorded | Right-click your face, the menu bar or the Dock | Tested |
-| Pause, stop and the mic | The same menu, `Control+Option+P`, `Control+Option+R`, or the buttons on your face | Tested, buttons built |
+| Three shapes and three sizes of your face, and hiding it | Right-click your face, or the arrow on the pill by it | Tested |
+| Go over to another monitor while one is recorded | The menu bar or the Dock | Tested |
+| The time, pause, stop and cancel in a small pill by your face, and everything else behind its arrow | The pill, `Control+Option+P`, `Control+Option+R`, or the menu bar | Tested with made-up monitors, pictures looked at. The real blur and clicks in other apps not tried |
 | A soft moving line around each recorded monitor. It takes no clicks, and stands still with Reduce Motion | Automatic | Tested |
 | The time in the menu bar, red, or orange when paused | Automatic | Built |
 | Go back to Record with the take still going and only you in it | A click on OpenCam in the menu bar | Tested, the window coming back built |
@@ -266,9 +268,9 @@ Present, with people who join by a link. **Not tried with real people yet.**
 |---|---|---|
 | Start a stream, before a take or in the middle of one. The link is copied | Stream, or Let Someone Join in the menu, or People can join in the list of monitors | Built |
 | Say what is missing when guest calls are off or not set up, and open that place in Settings. Present still works | Stream | Tested, opening Settings built |
-| See and write the chat on your monitor while you present: names in colors, the time, dragged, resized and hidden, with a count of what is new | By itself with the first message, the chat button on your face, or Show Chat in the menu | Tested with made-up people, pictures looked at. The real blur and typing over another app not tried |
+| See and write the chat on your monitor while you present: names in colors, the time, links you can click, a new message shown for a moment and a count of what is new | The chat button on the pill by your face | Tested with made-up people, pictures looked at. The real blur and typing over another app not tried |
 | Keep the chat of each take in a file of its own, with the clock time and the time in the take. Private messages stay out of the raw package | Automatic | Tested with made-up people |
-| Several people join with the same link, at any time, also in the middle of a take. Each waits until you let them in | The card: Let in or Not now | Built |
+| Several people join with the same link, at any time, also in the middle of a take. Each waits until you let them in | At the pill by your face: Let in or Not now | Built |
 | Each person let in floats beside the others and has a place of their own in the video. Up to four at once, the others are heard and recorded | Automatic | Built |
 | Faces over, beside or above the screen, only the people, or only the screen, switched while recording | View in the menu | Built |
 | They see the monitor you are on, and only monitors you ticked | Automatic | Built |
