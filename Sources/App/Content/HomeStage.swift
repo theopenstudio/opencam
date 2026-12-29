@@ -18,12 +18,14 @@ struct HomeStage: View {
 
     var body: some View {
         let picked = HomeTakes.pick(library.everyTake, now: now)
-        let picture = Self.showsPicture(model, takes: !picked.takes.isEmpty)
+        // While a take runs here it is the picture, whatever the camera is doing.
+        let films = model.filmsAtHome
+        let picture = films || Self.showsPicture(model, takes: !picked.takes.isEmpty)
         VStack(spacing: Kit.gap) {
             if picture {
                 // It comes and goes at once: the camera's own view can only be in one place.
                 HomePicture(model: model).frame(minHeight: 220, maxHeight: .infinity).transition(.identity)
-                if !picked.takes.isEmpty { HomeTakeRow(model: model, library: library, takes: picked.takes, now: now).transition(.opacity) }
+                if !films, !picked.row.isEmpty { HomeTakeRow(model: model, library: library, takes: picked.row, now: now).transition(.opacity) }
             } else {
                 if model.prepared, !model.cameraAllowed {
                     NoticeRow(message: "OpenCam is not allowed to use the camera", kind: .careful, compact: true, extra: SettingsButton(pane: "Privacy_Camera"))
@@ -41,10 +43,12 @@ private struct HomePicture: View {
     @State private var over = false
 
     var body: some View {
+        let films = model.filmsAtHome
         HomeCameraCheck(model: model)
-            .overlay(alignment: .bottomTrailing) {
-                // Under the mouse the bigger levels are there.
-                if model.cameraOn, !over, !model.showCamera, !model.tour.isOpen {
+            // While filming, the time is at the left and camera 2 at the right, so it is in the middle.
+            .overlay(alignment: films ? .bottom : .bottomTrailing) {
+                // Under the mouse the bigger levels are there, though not while filming.
+                if model.cameraOn, !over || films, !films || !model.muted, !model.showCamera, !model.tour.isOpen {
                     HomeMicPill(meter: model.meter, mic: model.micName, muted: model.muted).padding(12)
                 }
             }

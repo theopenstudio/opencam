@@ -536,17 +536,19 @@ struct PreviewArea: View {
     var clear: StageLayout.Kind.Clear?
 
     var body: some View {
-        CameraSurface(model: model, full: model.full, home: home, active: home || model.recording, below: clear?.bottom ?? 0) {
+        // While Home films, its picture has what Record's has, and Record's hidden one has nothing.
+        let films = model.filmsAtHome
+        CameraSurface(model: model, full: model.full, home: home && !films, active: home || model.recording && !films, below: clear?.bottom ?? 0) {
             ZStack {
                 // Home and Record attach the same persistent native preview, never two hosts at once.
                 if home || !model.previewAtHome { PreviewView(model: model, home: home).onReceive(model.scene.objectWillChange.receive(on: RunLoop.main)) { _ in second = model.scene.showsSecond } }
                 RemoveScreenButton(scene: model.scene, full: model.full)
                 emptyMessage
-                if home, model.cameraOn, let image = model.secondPicture {
+                if home, !films, model.cameraOn, let image = model.secondPicture {
                     VStack { Spacer(); HStack { Spacer(); secondPreview(image) } }
                         .padding(.horizontal, 12).padding(.bottom, 62).allowsHitTesting(false)
                 }
-                if !home {
+                if home == films {
                     GeometryReader { geo in
                         if prompter.layout == .overlay, prompter.script != nil {
                             ScriptBox(model: model, prompter: prompter, area: geo.size)

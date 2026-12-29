@@ -74,7 +74,7 @@ struct Sidebar: View {
                 VStack(alignment: small ? .center : .leading, spacing: 2) {
                     ForEach(rooms) { room in
                         if room == .all { heading("Library") } else if room == rooms.first(where: { $0 == .skills || $0 == .styles }) { heading("Know-how") }
-                        row(room.label, room.icon, on: model.room == room, count: count(room)) { model.go(room) }
+                        row(room.label, room.icon, on: model.sidebarRoom == room, count: count(room)) { model.go(room) }
                             .howTo(room.help.entry, room.help.text)
                             .modifier(TakesStop(on: room == .cutting))
                     }

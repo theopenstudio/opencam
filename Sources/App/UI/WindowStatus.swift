@@ -56,7 +56,7 @@ struct WindowStatus: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if model.room == .home, model.edit == nil, !model.recording {
+            if model.previewAtHome, model.edit == nil {
                 TimelineView(.everyMinute) { context in
                     KitLabel(context.date.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "en_US"))))
                 }

@@ -5,15 +5,24 @@ import SwiftUI
 enum HomeTakes {
     /// Today's takes that nothing has been done with yet, newest first.
     static func waiting(_ takes: [TakeItem], now: Date, calendar: Calendar = .current) -> [TakeItem] {
-        takes.filter { $0.partOf == nil && $0.cuts == 0 && $0.progress.postedAt == nil && !$0.imported && calendar.isDate($0.date, inSameDayAs: now) }
+        takes.filter { $0.partOf == nil && $0.cuts == 0 && $0.editedAt == nil && $0.progress.postedAt == nil && !$0.imported && calendar.isDate($0.date, inSameDayAs: now) }
             .sorted { $0.date > $1.date }
     }
 
-    /// Those, or the newest takes there are when today has none.
-    static func pick(_ takes: [TakeItem], now: Date, calendar: Calendar = .current) -> (title: String, takes: [TakeItem]) {
+    /// The takes that were edited, the last edit first.
+    static func edited(_ takes: [TakeItem]) -> [TakeItem] {
+        takes.filter { $0.partOf == nil && $0.editedAt != nil }.sorted { ($0.editedAt ?? .distantPast) > ($1.editedAt ?? .distantPast) }
+    }
+
+    /// What Home shows: `takes` for the big cards, and `row` for the low line under the picture.
+    /// The last one or two edited come first. With none edited: today's takes that wait, or the newest there are.
+    static func pick(_ takes: [TakeItem], now: Date, calendar: Calendar = .current) -> (title: String, takes: [TakeItem], row: [TakeItem], edited: Bool) {
+        let newest = takes.filter { $0.partOf == nil }.sorted { $0.date > $1.date }
+        let last = Array(edited(takes).prefix(2))
+        if !last.isEmpty { return ("Last edited", last + newest.filter { take in !last.contains { $0.id == take.id } }, last, true) }
         let today = waiting(takes, now: now, calendar: calendar)
-        if !today.isEmpty { return ("Waiting to be cut", today) }
-        return ("Latest takes", takes.filter { $0.partOf == nil }.sorted { $0.date > $1.date })
+        if !today.isEmpty { return ("Waiting to be cut", today, today, false) }
+        return ("Latest takes", newest, newest, false)
     }
 
     /// How many sit side by side and can still be read.
@@ -24,14 +33,14 @@ enum HomeTakes {
         cameraOn || screen || panel || call || !takes
     }
 
-    /// The line under the greeting says what the row of takes under the picture already shows.
-    static func hidesLine(picture: Bool, needsYou: Int, toReview: Int, uncutToday: Int) -> Bool {
-        picture && needsYou == 0 && toReview == 0 && uncutToday > 0
+    /// The line under the greeting says what the row of takes under the picture already shows. Not when the row has the edited ones.
+    static func hidesLine(picture: Bool, edited: Bool = false, needsYou: Int, toReview: Int, uncutToday: Int) -> Bool {
+        picture && !edited && needsYou == 0 && toReview == 0 && uncutToday > 0
     }
 
     static func about(_ take: TakeItem, now: Date) -> String { "\(clockText(take.length)), \(Home.day(take.date, now: now))" }
 
-    static func verb(_ take: TakeItem) -> String { take.cuts > 0 ? "Open" : "Cut" }
+    static func verb(_ take: TakeItem) -> String { take.cuts > 0 || take.editedAt != nil ? "Open" : "Cut" }
 }
 
 /// A take's picture, large enough for a card. The library's own is made for small tiles.
