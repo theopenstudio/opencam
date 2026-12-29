@@ -1,3 +1,4 @@
+import plistlib
 import shutil
 import subprocess
 from pathlib import Path
@@ -42,6 +43,40 @@ def place(src: Path, dest: Path) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dest)
     return dest
+
+
+# copies each picture as it is: the check found nothing
+COPIES = """shift
+while [ $# -ge 2 ]; do cp "$1" "$2"; shift 2; done
+echo '{"covered": 0}'
+"""
+
+
+def fake_app(folder: Path, script: str = COPIES, **info) -> Path:
+    """A made-up OpenCam.app whose program is a shell script. info changes its Info.plist;
+    a key set to None is left out."""
+    app = folder / "OpenCam.app"
+    program = app / "Contents" / "MacOS" / "OpenCam"
+    program.parent.mkdir(parents=True)
+    program.write_text("#!/bin/sh\n" + script)
+    program.chmod(0o755)
+    plist = {
+        "CFBundleIdentifier": "local.recorder",
+        "CFBundleExecutable": "OpenCam",
+        "OpenCamCoversKeys": True,
+        **info,
+    }
+    kept = {k: v for k, v in plist.items() if v is not None}
+    (app / "Contents" / "Info.plist").write_bytes(plistlib.dumps(kept))
+    return app
+
+
+@pytest.fixture(autouse=True)
+def never_run_the_real_app(monkeypatch, tmp_path_factory):
+    """A stand-in checks the pictures. The real OpenCam is never looked for in a test."""
+    import footage.covers as coversmod
+
+    monkeypatch.setattr(coversmod, "APPS", [fake_app(tmp_path_factory.mktemp("apps"))])
 
 
 @pytest.fixture(autouse=True)

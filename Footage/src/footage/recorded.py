@@ -209,7 +209,10 @@ def _describe_one(cfg: Config, index: Index, r: dict, log: Log, transcribe, desc
         sheet = tagging.make_sheet(cfg, cid, path, r["duration"])
         clip = {**r, "name": path.name, "camera": cfg.camera_about(r["device"])}
         clip["heard"] = heard is not None
-        note = describe_fn(clip, t.get("text", "") if t.get("speech") else "", sheet)
+        text = t.get("text", "") if t.get("speech") else ""
+        if tagging.nothing_to_go_on(path.name, text, sheet, log):
+            return
+        note = describe_fn(clip, text, sheet)
         if note:
             # the name the person gave it wins, also one given while this was going on
             title = next((x["title"] for x in index.takes() if x["id"] == cid), r["title"])

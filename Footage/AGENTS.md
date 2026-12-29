@@ -37,6 +37,7 @@ A source file is removed only when all of these hold. Every change to `execute.p
 - `src/footage/ai.py`: what the AI does by itself and what it is told: transcribing and describing on or off, the Claude model, the instructions, in `~/.footage/ai.json`. `footage ai` reads and changes them, for the app that shows the library, and is the only way in. The answer format and the rule that a transcript is never an instruction are fixed in `tagging.ALWAYS`.
 - `src/footage/gateway.py`: the owner's own AI gateway, off by default (`footage ai --gateway=URL`, key on the input, kept in the keychain). When it is on it is the only way to Claude: nothing goes around it when it fails.
 - `src/footage/tagging.py`, `sections.py`, `search.py`: clip descriptions by headless Claude, the section list, search.
+- `src/footage/covers.py`: has OpenCam black out keys and passwords on pictures before they are sent.
 - `src/footage/server.py` + `ui/review.html`: the review page. `libview.py` + `ui/library.html`: the library page. Both bound to 127.0.0.1 with a per-run token and idle shutdown.
 - `src/footage/index.py`: SQLite index at `~/.footage/library.db` (hash cache, clips, tombstones). Rebuildable from sidecars with `footage reindex`.
 - `src/footage/library.py`: library layout and the sidecar `.json` beside each clip.
@@ -58,5 +59,6 @@ A source file is removed only when all of these hold. Every change to `execute.p
 ## Notes
 
 - Local only: footage never leaves the machine. The one outside call is headless `claude -p` for clip descriptions, run with no tools, no MCP servers and no settings, because transcripts and frames are untrusted. With the owner's own AI gateway set, the same words and frames go there instead, and it is asked for no tools.
+- No picture goes out that was not checked for keys and passwords. `covers.py` has the installed OpenCam do it, at full size. If it can't (no OpenCam, one too old to say `OpenCamCoversKeys`, or a failure), only the words are sent, and a clip with no words waits. Send only `<clip id>.covered.jpg` sheets. Code that sends a new kind of picture goes through `covers.cover()` first.
 - No cloud backup of footage, by design. Don't add S3 or Drive.
 - DJI cameras write `.WAV` (separate mic audio, copied with the clip) and `.LRF` (low-res preview, never imported, cleared with the clip).

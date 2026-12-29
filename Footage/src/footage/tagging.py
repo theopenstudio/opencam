@@ -1,10 +1,11 @@
 """Titles, summaries and sections for clips, written by headless Claude.
 
 Each clip is described from its transcript plus four frames (a contact sheet), so silent b-roll
-gets a real description too. Claude runs with no tools, no MCP servers and no settings: the
-transcript and anything readable in the frames are untrusted, and there is nothing for them to
-reach. The frames go in as an inline image, never a file path. What Claude is told, and which model
-it is, are set with `footage ai` (ai.py).
+gets a real description too. No picture goes out that was not checked for keys and passwords
+(covers.py): when it can't be checked, Claude gets only the words. Claude runs with no tools, no
+MCP servers and no settings: the transcript and anything readable in the frames are untrusted, and
+there is nothing for them to reach. The frames go in as an inline image, never a file path. What
+Claude is told, and which model it is, are set with `footage ai` (ai.py).
 """
 
 from __future__ import annotations
@@ -14,12 +15,14 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 
-from . import ai, gateway, notes, sections
+from . import ai, covers, gateway, notes, sections
 from .activity import activity
-from .config import Config
+from .config import Config, is_take_path
 
 WHO = "You catalogue video clips for a personal footage library. You only reply with JSON."
 ISOLATED = [
@@ -82,24 +85,90 @@ def sheets_dir(cfg: Config) -> Path:
     return cfg.state_dir / "sheets"
 
 
+def covered_sheet(cfg: Config, clip_id: str) -> Path:
+    """Where a clip's checked sheet is. <id>.jpg is an old unchecked one: never used."""
+    return sheets_dir(cfg) / f"{clip_id}.covered.jpg"
+
+
+def _drop_unchecked(cfg: Config, clip_id: str) -> None:
+    old = sheets_dir(cfg) / f"{clip_id}.jpg"
+    if not is_take_path(old):
+        old.unlink(missing_ok=True)
+
+
 def make_sheet(cfg: Config, clip_id: str, path: Path, duration: float | None) -> Path | None:
-    """Four frames (10, 35, 60, 85 percent through) tiled 2x2 into one jpg. None if it fails."""
-    out = sheets_dir(cfg) / f"{clip_id}.jpg"
-    if out.is_file():
+    """Four frames (10, 35, 60, 85 percent through), checked for keys and passwords at full size,
+    then tiled 2x2 into one jpg. None if it fails or they can't be checked."""
+    out = covered_sheet(cfg, clip_id)
+    if out.is_file() and out.stat().st_size > 0:
+        _drop_unchecked(cfg, clip_id)
         return out
+    if covers.find_app() is None:
+        return None
     out.parent.mkdir(parents=True, exist_ok=True)
-    dur = duration or 4.0
-    cmd = ["ffmpeg", "-v", "error", "-y"]
-    for frac in (0.10, 0.35, 0.60, 0.85):
-        cmd += ["-ss", f"{dur * frac:.2f}", "-i", str(path)]
-    tiles = "".join(f"[{i}:v]scale=480:-2,setsar=1[v{i}];" for i in range(4))
-    layout = "[v0][v1][v2][v3]xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0"
-    cmd += ["-filter_complex", tiles + layout, "-frames:v", "1", "-q:v", "4", str(out)]
+    part = out.with_name(f".{uuid.uuid4().hex[:8]}.{out.name}")
     try:
-        subprocess.run(cmd, capture_output=True, timeout=120, check=False)
+        with tempfile.TemporaryDirectory(prefix="footage-stills-") as folder:
+            covered = _covered_stills(Path(folder), path, duration or 4.0)
+            if covered is None:
+                return None
+            _tile(covered, part)
+        if not part.is_file() or part.stat().st_size == 0:
+            return None
+        part.replace(out)
     except (subprocess.SubprocessError, OSError):
         return None
-    return out if out.is_file() and out.stat().st_size > 0 else None
+    finally:
+        part.unlink(missing_ok=True)
+    _drop_unchecked(cfg, clip_id)
+    return out
+
+
+def _ffmpeg(*args: str) -> None:
+    cmd = ["ffmpeg", "-v", "error", "-y", *args]
+    subprocess.run(cmd, capture_output=True, timeout=120, check=False)
+
+
+def _covered_stills(folder: Path, path: Path, duration: float) -> list[Path] | None:
+    """The four frames as full-size pictures, where small text can still be read, then covered."""
+    pairs = []
+    for i, frac in enumerate((0.10, 0.35, 0.60, 0.85)):
+        still = folder / f"still{i}.png"
+        seek = f"{duration * frac:.2f}"
+        _ffmpeg("-ss", seek, "-i", str(path), "-frames:v", "1", "-pix_fmt", "rgb24", str(still))
+        if not still.is_file():
+            return None
+        pairs.append((still, folder / f"covered{i}.png"))
+    return None if covers.cover(pairs) is None else [out for _still, out in pairs]
+
+
+def _tile(stills: list[Path], out: Path) -> None:
+    args = [a for still in stills for a in ("-i", str(still))]
+    tiles = "".join(f"[{i}:v]format=rgb24,scale=480:-2,setsar=1[v{i}];" for i in range(4))
+    layout = "[v0][v1][v2][v3]xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0,format=yuvj420p"
+    _ffmpeg(*args, "-filter_complex", tiles + layout, "-frames:v", "1", "-q:v", "4", str(out))
+
+
+def sheet_for(cfg: Config, clip_id: str, path: Path | None, duration: float | None) -> Path | None:
+    """The checked sheet of a clip that may not be here: from the clip, else from its small
+    preview, else the one made before."""
+    for source in (path, cfg.previews_dir / f"{clip_id}.mp4"):
+        if source is not None and source.is_file():
+            return make_sheet(cfg, clip_id, source, duration)
+    out = covered_sheet(cfg, clip_id)
+    return out if out.is_file() else None
+
+
+def nothing_to_go_on(name: str, text: str, sheet: Path | None, log: Callable[[str], None]) -> bool:
+    """With no words and no picture Claude would make something up, so it is not asked. The clip
+    has no note yet, so it is tried again next time."""
+    if sheet is not None or text.strip():
+        return False
+    log(
+        f"could not describe {name}: its pictures could not be checked for passwords, "
+        "and it has no words"
+    )
+    return True
 
 
 def parse_json(raw: str) -> dict | None:
@@ -185,7 +254,10 @@ def describe_clip(
         duration=round(man.get("duration") or 0),
         text=(text or "").strip()[:15000] or silent,
     )
-    media = "The image shows four frames from the clip, 10, 35, 60 and 85 percent of the way in."
+    media = (
+        "The image shows four frames from the clip, 10, 35, 60 and 85 percent of the way in. "
+        "Black boxes on it are covers put there on purpose: don't mention them."
+    )
     parts = [told.instructions, media if sheet else "", always(), clip]
     prompt = "\n\n".join(p for p in parts if p)
     label = f"Footage description: {man['name']}"[:200]
@@ -279,12 +351,12 @@ def backfill(
     for r in rows:
         if r.get("title"):
             continue
-        sheet = None
-        if r["available"]:
-            sheet = make_sheet(cfg, r["id"], Path(r["path"]), r.get("duration"))
-        elif (sheets_dir(cfg) / f"{r['id']}.jpg").is_file():
-            sheet = sheets_dir(cfg) / f"{r['id']}.jpg"
-        note = describe(r, r.get("text", "") if r.get("speech") else "", sheet)
+        here = Path(r["path"]) if r["available"] else None
+        sheet = sheet_for(cfg, r["id"], here, r.get("duration"))
+        text = r.get("text", "") if r.get("speech") else ""
+        if nothing_to_go_on(r["name"], text, sheet, log):
+            continue
+        note = describe(r, text, sheet)
         if not note:
             log(f"could not describe {r['name']}")
             continue
@@ -325,15 +397,15 @@ def again(cfg: Config, row: dict, title: str | None = None, describe=None) -> di
     was set by hand stays. title: the name its recording app gave it, which wins. row comes from
     libview.catalog. None when Claude gave no answer: the old words are then left as they were."""
     cid, path = row["id"], Path(row["path"])
-    sheet = sheets_dir(cfg) / f"{cid}.jpg"
-    if not sheet.is_file():
-        source = path if path.is_file() else cfg.previews_dir / f"{cid}.mp4"
-        sheet = make_sheet(cfg, cid, source, row.get("duration")) if source.is_file() else None
+    sheet = sheet_for(cfg, cid, path, row.get("duration"))
     t = notes.transcript(cfg, cid)
     clip = {**row, "camera": cfg.camera_about(row.get("device")), "heard": t is not None}
     text = (t or {}).get("text", "") if (t or {}).get("speech") else ""
-    if sheet is None and not text:
-        raise ValueError(f"{row['name']} has no picture and no words here. Plug in its drive.")
+    if sheet is None and not text.strip():
+        raise ValueError(
+            f"{row['name']} has no words here and no picture checked for passwords. "
+            "Plug in its drive, and install or update OpenCam."
+        )
     note = (describe or describer(cfg))(clip, text, sheet)
     if not note:
         return None

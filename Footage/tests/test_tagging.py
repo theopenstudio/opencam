@@ -147,6 +147,7 @@ def test_search_by_section_words_and_spoken_words():
 def test_backfill_describes_untitled_and_sorts_the_rest(world):
     w = world
     rs = rows()
+    rs[2].update(speech=True, text="the old farm")  # with no picture, words are needed
     sorted_batches = []
 
     def describe(row, text, sheet):
