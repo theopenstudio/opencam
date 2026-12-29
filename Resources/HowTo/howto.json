@@ -101,7 +101,7 @@
 {"id":"views-while-you-present","section":"Stream","entry":"Views while you present","features":["stream"],"added":"1.120","updated":"1.129","words":"d8b05848"},
 {"id":"the-stream-panel","section":"Stream","entry":"The pill by your face","features":["the-pill-by-your-face"],"added":"1.125","updated":"1.129","words":"225bac89"},
 {"id":"screens","section":"Stream","entry":"Screens","features":["the-pill-by-your-face","present"],"added":"1.125","updated":"1.129","words":"7ac6472f"},
-{"id":"chat-while-you-present","section":"Stream","entry":"Chat while you present","features":["chat-while-you-stream"],"added":"1.122","updated":"1.129","words":"3d752f00"},
+{"id":"chat-while-you-present","section":"Stream","entry":"Chat while you present","features":["chat-while-you-stream"],"added":"1.122","updated":"1.129","words":"fb72962b"},
 {"id":"what-people-in-a-stream-see","section":"Stream","entry":"What people in a stream see","features":["stream","your-guest-sees-your-screen"],"added":"1.120","updated":"1.120","words":"1541d20b"},
 {"id":"what-a-stream-saves","section":"Stream","entry":"What a stream saves","features":["stream","who-talks-when"],"added":"1.120","updated":"1.122","words":"4001ec38"},
 {"id":"hide-from-your-screen-step-by-step","section":"Hide apps and windows","entry":"Hide from your screen, step by step","features":["hide-apps-and-windows"],"added":"1.127","updated":"1.129","words":"266ad9f6","film":"hide-from-screen"},

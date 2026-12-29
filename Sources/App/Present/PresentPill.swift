@@ -119,7 +119,7 @@ struct PresentPill: View {
             HStack(spacing: 2) {
                 button(paused ? "play.fill" : "pause.fill", paused ? "Go on recording" : "Pause", tint: paused ? .orange : nil) { model?.togglePause() }
                 button("stop.fill", "Stop and save", tint: Color(hex: 0xff6b81)) { model?.stop() }
-                button("trash", "Cancel Recording", help: "Cancel. The recording goes to the Trash, and you can put it back.") { model?.cancel() }
+                button("trash", "Cancel Recording", says: "Cancel. The recording goes to the Trash, and you can put it back.") { model?.cancel() }
                 if chat {
                     button(open == .chat ? "bubble.left.fill" : "bubble.left", open == .chat ? "Hide Chat" : "Show Chat", on: open == .chat) { model?.showChat(open != .chat) }
                         .overlay(alignment: .topTrailing) { badge }
@@ -144,11 +144,11 @@ struct PresentPill: View {
         }
     }
 
-    private func button(_ icon: String, _ name: String, help: String? = nil, tint: Color? = nil, on: Bool = false, _ act: @escaping () -> Void) -> some View {
+    private func button(_ icon: String, _ name: String, says: String? = nil, tint: Color? = nil, on: Bool = false, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
             Image(systemName: icon).font(.system(size: 11.5, weight: .bold)).foregroundStyle(tint ?? .white)
                 .frame(width: PillPlaces.button, height: PillPlaces.button).background(.white.opacity(on ? 0.24 : 0), in: Circle()).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).focusable(false).help(help ?? name).accessibilityLabel(name)
+        .buttonStyle(.plain).focusable(false).help(says ?? name).accessibilityLabel(name)
     }
 }

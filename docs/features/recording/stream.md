@@ -29,7 +29,7 @@ Record your screen and your face while people join by a link and watch, talk and
 
 - One small pill of clear, icy glass, right above or below your face, and it goes along when you drag it. From the left: a red dot and the time (orange while paused), pause, stop, cancel (the trash), the chat in a stream, and an arrow. It is there while you present and while you stream, also when your face is hidden.
 - Nothing else is on your screen until you ask for it. There is no panel at the side.
-- **The arrow** opens everything else, on the pill's far side from your face: **Invite** (Copy link and Email it), **People** (who is in, with **Take Out of the Stream** behind the three dots), **Faces** (the shapes as small pictures, three sizes, and Hide My Face), **View**, **Screens**, how several monitors show, the mic, **Hide from Screen** and **Back to OpenCam**. A click on the arrow, or anywhere else, closes it. A long list scrolls.
+- **The arrow** opens everything else, on the pill's far side from your face: **Invite** (Copy link and Email it), **People** (who is in, with **Take Out of the Stream** behind the three dots), **Faces** (the shapes as small pictures, three sizes, and Hide My Face), **View**, **Screens**, how several monitors show, the mic, **Hide from Screen** and **Back to OpenCam**. A click on the arrow, or anywhere else, closes it. With two people and two monitors all of it fits on a small screen, beside the pill if there is no room over it. A longer list scrolls and says so, and the pill's own buttons are never covered.
 - **What OpenCam has to say** shows right at the pill, in the same glass, for a few seconds: Link copied, a new message, a monitor that can't be recorded. Somebody at the door stays there until you click **Let in** or **Not now**, and comes before the other notices.
 - **Right-click a face** for simple things only: its shape, its size, hide it, and Cancel Recording. The menu in the menu bar and the Dock still has everything, with **Show Controls** to open the arrow's part.
 - The glass blurs what is behind it, with a crisp bright edge that doesn't fade out, and white words that can be read over a white page. With Reduce Transparency or Increase Contrast it is nearly solid.
@@ -47,7 +47,7 @@ Record your screen and your face while people join by a link and watch, talk and
 ## Chat
 
 - The chat button on the pill opens it right there, in the same glass. It stays open while you click elsewhere, until you click the button again or the small x.
-- Each name has a color of its own, the same for the whole stream, also after leaving and coming back. The time is beside it. A private message says **only you**.
+- Each name has a dot in a color of its own, the same for the whole stream, also after leaving and coming back. The time is beside it. A private message says **only you**.
 - A web address in a message is a link: a click opens it in your browser. Only `http` and `https` addresses are, here, in the Studio's chat and on the guest's page, and nothing opens by itself.
 - It never opens by itself. While it is closed, a new message shows at the pill for a few seconds, with who wrote it, and a number on the chat button counts the new ones. Nothing makes a sound.
 - **Message** at the bottom is where you write, to everyone. A click there takes the keys, and Esc, closing it, or a click elsewhere gives them back. The app you are in stays in front. While you write, no key stops, pauses or marks the take.

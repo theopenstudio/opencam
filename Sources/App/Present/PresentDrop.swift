@@ -307,8 +307,8 @@ struct PresentControlsList: View {
                 }
                 let name = state.faceShown ? "Hide My Face" : "Show My Face"
                 Button { model?.showFace(!state.faceShown) } label: {
-                    if state.size == nil { Label(name, systemImage: state.faceShown ? "eye.slash" : "eye").labelStyle(.titleAndIcon) }
-                    else { Image(systemName: state.faceShown ? "eye.slash" : "eye") }
+                    if state.size == nil { Label(name, systemImage: state.faceShown ? "person.slash" : "person").labelStyle(.titleAndIcon) }
+                    else { Image(systemName: state.faceShown ? "person.slash" : "person") }
                 }
                 .buttonStyle(.pill).focusable(false).help(name).accessibilityLabel(name)
             }
