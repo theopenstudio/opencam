@@ -137,7 +137,7 @@ struct PresentDrop: View {
     enum Open: Equatable {
         case none
         /// `height`: what is shown of it. Longer than that, it scrolls.
-        case all(ControlsState, height: Double)
+        case all(ControlsState, height: Double, scrolls: Bool = false)
         case chat(CGSize)
     }
 
@@ -171,9 +171,16 @@ struct PresentDrop: View {
     @ViewBuilder private var opened: some View {
         switch open {
         case .none: EmptyView()
-        case let .all(state, height):
-            ScrollView { PresentControlsList(state: state, model: model) }
-                .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+        case let .all(state, height, scrolls):
+            VStack(spacing: 0) {
+                ScrollView { PresentControlsList(state: state, model: model) }
+                    .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+                if scrolls {
+                    KitLine()
+                    Label("Scroll for more", systemImage: "chevron.down").labelStyle(.titleAndIcon)
+                        .font(.system(size: 11, weight: .semibold)).frame(height: 25)
+                }
+            }
                 .frame(width: PillPlaces.all, height: height)
                 .foregroundStyle(.white)
                 .icy(Kit.Corner.card + 4)
@@ -195,7 +202,7 @@ struct PresentControlsList: View {
     private static let inner = PillPlaces.all - 28
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             invite
             if !state.people.isEmpty {
                 section("People") {
@@ -218,8 +225,8 @@ struct PresentControlsList: View {
     }
 
     private func section(_ name: String, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.75)).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 5) {
+            Text(name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
             content()
         }
     }
@@ -236,8 +243,12 @@ struct PresentControlsList: View {
             .labelStyle(.titleAndIcon)
             if state.mailOpen { mail }
             if let note = state.mailNote {
-                Text(note).font(.system(size: 11.5)).foregroundStyle(Kit.warn).fixedSize(horizontal: false, vertical: true)
-                    .frame(width: Self.inner, alignment: .leading)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    // Red words can't be read on light glass, so the sign is red and the words are white.
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Kit.warn).accessibilityHidden(true)
+                    Text(note).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(size: 11.5, weight: .medium)).frame(width: Self.inner, alignment: .leading)
             }
         }
     }
@@ -246,7 +257,7 @@ struct PresentControlsList: View {
         HStack(spacing: 6) {
             PanelMail(model: model)
                 .frame(height: 18).padding(.horizontal, 9).frame(height: 28)
-                .background(.white.opacity(0.12), in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
+                .background(.black.opacity(0.18), in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
             Button { model?.sendMail() } label: { Image(systemName: "paperplane.fill").font(.system(size: 11)) }
                 .buttonStyle(.round).focusable(false).help("Opens a ready mail. You send it.").accessibilityLabel("Make the mail")
         }
@@ -272,7 +283,7 @@ struct PresentControlsList: View {
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusable(false)
             .accessibilityLabel("More for \(one.name)")
         }
-        .frame(height: 26)
+        .frame(height: 24)
     }
 
     private var faces: some View {
@@ -292,11 +303,16 @@ struct PresentControlsList: View {
                         Button(one.label) { model?.faceSize = one }.buttonStyle(PillStyle(main: one == size)).focusable(false)
                             .accessibilityLabel("Face size: \(one.label)").accessibilityAddTraits(one == size ? .isSelected : [])
                     }
+                    Spacer(minLength: 0)
                 }
+                let name = state.faceShown ? "Hide My Face" : "Show My Face"
+                Button { model?.showFace(!state.faceShown) } label: {
+                    if state.size == nil { Label(name, systemImage: state.faceShown ? "eye.slash" : "eye").labelStyle(.titleAndIcon) }
+                    else { Image(systemName: state.faceShown ? "eye.slash" : "eye") }
+                }
+                .buttonStyle(.pill).focusable(false).help(name).accessibilityLabel(name)
             }
             .controlSize(.small)
-            Button { model?.showFace(!state.faceShown) } label: { Label(state.faceShown ? "Hide My Face" : "Show My Face", systemImage: state.faceShown ? "eye.slash" : "eye") }
-                .labelStyle(.titleAndIcon).buttonStyle(.pill).controlSize(.small).focusable(false)
         }
     }
 
@@ -306,7 +322,7 @@ struct PresentControlsList: View {
                 let on = one == state.view
                 Button { model?.setView(one) } label: {
                     Image(systemName: one.icon).font(.system(size: 14)).frame(width: 46, height: 30)
-                        .background(.white.opacity(on ? 0.26 : 0.09), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(on ? Color.white.opacity(0.18) : .black.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(on ? 0.85 : 0.18), lineWidth: on ? 1.5 : 1))
                         .contentShape(Rectangle())
                 }
@@ -320,11 +336,11 @@ struct PresentControlsList: View {
         Button { model?.turn(one.monitor, on: !one.on) } label: {
             HStack(spacing: 8) {
                 Image(systemName: one.on ? "checkmark.circle.fill" : "circle").font(.system(size: 14)).foregroundStyle(.white.opacity(one.on ? 1 : 0.65)).frame(width: 22)
-                Text(one.monitor.name).font(.system(size: 13)).foregroundStyle(.white.opacity(one.on ? 1 : 0.82)).lineLimit(1).truncationMode(.middle)
+                Text(one.monitor.name).font(.system(size: 13)).foregroundStyle(.white.opacity(one.on ? 1 : 0.95)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
-                if one.adding { Text("adding").font(.system(size: 11)).foregroundStyle(.white.opacity(0.7)) }
+                if one.adding { Text("adding").font(.system(size: 11)).foregroundStyle(.white) }
             }
-            .frame(height: 26).contentShape(Rectangle())
+            .frame(height: 24).contentShape(Rectangle())
         }
         .buttonStyle(BareStyle()).focusable(false).disabled(one.fixed)
         .help(one.on ? one.fixed ? "The last screen stays on." : "Take this screen out of the video." : "Add this screen to the video.")
@@ -359,7 +375,7 @@ private struct FacePicture: View {
         VStack(spacing: 4) {
             let high = 16.0, wide = high * shape.ratio
             ZStack(alignment: .bottomTrailing) {
-                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.white.opacity(on ? 0.2 : 0.09))
+                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(on ? Color.white.opacity(0.14) : .black.opacity(0.08))
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach([30.0, 40, 24], id: \.self) { Capsule().fill(.white.opacity(0.32)).frame(width: $0, height: 2.5) }
                 }
@@ -368,9 +384,9 @@ private struct FacePicture: View {
                     .overlay { Image(systemName: "person.fill").font(.system(size: 9)).foregroundStyle(.black.opacity(0.65)) }
                     .frame(width: wide, height: high).padding(5)
             }
-            .frame(width: 82, height: 48)
+            .frame(width: 82, height: 44)
             .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(.white.opacity(on ? 0.95 : 0.22), lineWidth: on ? 2 : 1))
-            Text(shape.label).font(.system(size: 11, weight: on ? .semibold : .regular)).foregroundStyle(.white.opacity(on ? 1 : 0.8))
+            Text(shape.label).font(.system(size: 11, weight: on ? .semibold : .regular)).foregroundStyle(.white.opacity(on ? 1 : 0.95))
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)

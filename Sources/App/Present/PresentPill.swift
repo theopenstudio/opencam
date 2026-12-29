@@ -17,6 +17,8 @@ enum PillPlaces {
     static let chat = CGSize(width: 320, height: 340)
     /// With less room than this on the far side, it opens beside the pill.
     static let least = 170.0
+    /// What opens stays this far from the screen's edges.
+    static let margin = 12.0
 
     static let button = 26.0, time = 50.0
 
@@ -44,22 +46,35 @@ enum PillPlaces {
     /// Whether the pill is above the face, and so what opens goes further up.
     static func above(_ pill: CGRect, face: CGRect) -> Bool { pill.midY > face.midY }
 
-    /// How high what opens can be: what is left on the far side, or the whole room where it goes beside.
-    static func most(pill: CGRect, above: Bool, in room: CGRect) -> Double {
-        let far = above ? room.maxY - pill.maxY - apart : pill.minY - room.minY - apart
-        return far < least ? room.height : far
+    /// What is left on the far side of the pill.
+    private static func far(_ pill: CGRect, above: Bool, in inner: CGRect) -> Double { above ? inner.maxY - pill.maxY - apart : pill.minY - inner.minY - apart }
+
+    /// Whether something this wide goes beside the pill and the face, and on which side of them.
+    private static func beside(_ width: Double, pill: CGRect, face: CGRect, in inner: CGRect) -> Double? {
+        let both = pill.union(face), left = both.midX > inner.midX
+        let x = left ? both.minX - apart - width : both.maxX + apart
+        return x >= inner.minX && x + width <= inner.maxX ? x : nil
     }
 
-    /// On the far side of the pill, around its middle. Where there is too little room there, beside the pill and the face.
-    /// Never outside the room.
+    /// How high what needs this much can be. On the far side while it fits there. Else beside, with the whole height, so it needn't scroll.
+    /// With no room beside, what is left on the far side. On a screen too small even for that, the whole height, under the pill.
+    static func most(_ needs: CGSize, pill: CGRect, above: Bool, face: CGRect, in room: CGRect) -> Double {
+        let inner = room.insetBy(dx: margin, dy: margin), far = far(pill, above: above, in: inner)
+        if needs.height <= far { return far }
+        if beside(needs.width, pill: pill, face: face, in: inner) != nil { return inner.height }
+        return far >= least ? far : inner.height
+    }
+
+    /// On the far side of the pill, around its middle. Too high for that, beside the pill and the face.
+    /// Never outside the room, and `margin` in from its edges. Where nothing else is possible it lies under the pill,
+    /// whose window is in front, so Stop and Cancel are always there to click.
     static func drop(_ size: CGSize, pill: CGRect, above: Bool, face: CGRect, in room: CGRect) -> CGRect {
-        let far = above ? room.maxY - pill.maxY - apart : pill.minY - room.minY - apart
+        let inner = room.insetBy(dx: margin, dy: margin)
         var at = CGRect(x: pill.midX - size.width / 2, y: above ? pill.maxY + apart : pill.minY - apart - size.height, width: size.width, height: size.height)
-        if size.height > far {
-            let both = pill.union(face), left = both.midX > room.midX
-            at.origin = CGPoint(x: left ? both.minX - apart - size.width : both.maxX + apart, y: above ? pill.minY : pill.maxY - size.height)
+        if size.height > far(pill, above: above, in: inner), let x = beside(size.width, pill: pill, face: face, in: inner) {
+            at.origin = CGPoint(x: x, y: above ? pill.minY : pill.maxY - size.height)
         }
-        return SnippetPlaces.kept(at, in: room)
+        return SnippetPlaces.kept(at, in: inner)
     }
 }
 

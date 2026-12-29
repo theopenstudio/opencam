@@ -15,6 +15,12 @@ enum Kit {
     /// Words that matter less. Still easy to read on glass.
     static let quiet = Color.white.opacity(0.88)
 
+    /// What fills a button.
+    static func button(on: Bool, over: Bool, icy: Bool) -> Color {
+        if icy { return on ? .white.opacity(0.18) : over ? .white.opacity(0.1) : .black.opacity(0.08) }
+        return on ? self.on : over ? .white.opacity(0.19) : fill
+    }
+
     /// Answers a click. Nothing moves by itself, and nothing bounces.
     static let quick = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.18)
     static let move = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.22)
@@ -155,7 +161,11 @@ private struct IcyBack: View {
                 }
                 Icy.tint
             }
-            LinearGradient(colors: [.white.opacity(0.13), .white.opacity(0)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.5))
+            // The gloss: only along the top, above where words start.
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Icy.gloss)
+                Spacer(minLength: 0)
+            }
         }
         .clipShape(shape)
         .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(strong ? 0.9 : 0.62), .white.opacity(strong ? 0.7 : 0.22)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
@@ -200,11 +210,24 @@ private struct IcyBlur: NSViewRepresentable {
 }
 
 enum Icy {
-    static let tint = Color(red: 0.05, green: 0.09, blue: 0.15).opacity(0.44)
+    /// As light as white words allow. macOS's material under it already darkens: a 0.157 grey at 40 percent over the blur.
+    /// With this on top, white on it has a contrast of about 4.8 over a pure white page.
+    static let tint = Color(red: 0.04, green: 0.16, blue: 0.30).opacity(0.43)
+    static let gloss = 10.0
     /// Room around a block in its window, for its shadow.
     static let shadow = 12.0
     /// Where a picture's stand-in for the blur is counted from.
     static let desk = "icyDesk"
+}
+
+private struct OnIcyKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// On the light icy glass, where a button's white fill would leave its white words too faint.
+    var onIcy: Bool {
+        get { self[OnIcyKey.self] }
+        set { self[OnIcyKey.self] = newValue }
+    }
 }
 
 private struct IcyStandInKey: EnvironmentKey { static let defaultValue: CGImage? = nil }
@@ -219,7 +242,7 @@ extension EnvironmentValues {
 
 extension View {
     /// Puts this on the icy glass of what floats over other apps.
-    func icy(_ corner: Double) -> some View { background { IcyBack(corner: corner) } }
+    func icy(_ corner: Double) -> some View { environment(\.onIcy, true).background { IcyBack(corner: corner) } }
 }
 
 struct SheetBack: View {
@@ -301,12 +324,13 @@ struct PillStyle: ButtonStyle {
         @Environment(\.isEnabled) private var enabled
         @Environment(\.controlSize) private var controls
         @Environment(\.accessibilityReduceMotion) private var still
+        @Environment(\.onIcy) private var icy
 
         var body: some View {
             let small = controls == .small || controls == .mini, large = controls == .large
             configuration.label.font(.system(size: small ? 11.5 : large ? 14 : 12, weight: .medium)).lineLimit(1).foregroundStyle(main ? Color(hex: 0x1a1c22) : .white)
                 .padding(.horizontal, small ? 10 : large ? 16 : 12).frame(height: small ? 24 : large ? 34 : 28)
-                .background(tint ?? (on ? Kit.on : over ? .white.opacity(0.19) : Kit.fill), in: Capsule())
+                .background(tint ?? Kit.button(on: on, over: over, icy: icy), in: Capsule())
                 .overlay(Capsule().strokeBorder(on ? .white.opacity(0.55) : Kit.line))
                 .contentShape(Capsule())
                 .opacity(enabled ? configuration.isPressed ? 0.8 : 1 : 0.45)
@@ -375,11 +399,12 @@ struct RoundStyle: ButtonStyle {
         let configuration: Configuration, size: Double, on: Bool
         @State private var over = false
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.onIcy) private var icy
         @Environment(\.accessibilityReduceMotion) private var still
 
         var body: some View {
             configuration.label.font(.system(size: size * 0.43, weight: .medium)).frame(width: size, height: size)
-                .background(on ? Kit.on : over ? .white.opacity(0.19) : Kit.fill, in: Circle()).overlay(Circle().strokeBorder(Kit.line))
+                .background(Kit.button(on: on, over: over, icy: icy), in: Circle()).overlay(Circle().strokeBorder(Kit.line))
                 .contentShape(Circle())
                 .opacity(enabled ? configuration.isPressed ? 0.8 : 1 : 0.45)
                 .scaleEffect(configuration.isPressed && !still ? 0.97 : 1)

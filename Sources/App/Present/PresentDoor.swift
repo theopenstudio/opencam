@@ -31,7 +31,10 @@ struct PresentDoor: View {
         case let .message(_, name, text):
             Button(action: read) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: name).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(tint).lineLimit(1)
+                    HStack(spacing: 6) {
+                        Circle().fill(tint).frame(width: 8, height: 8).accessibilityHidden(true)
+                        Text(verbatim: name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                    }
                     Text(verbatim: text).font(.system(size: 13)).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(width: 262, alignment: .leading).contentShape(Rectangle())
@@ -44,7 +47,7 @@ struct PresentDoor: View {
                     picture(one.name)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(one.name) wants to join").font(.kit(.title)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                        if more > 0 { Text("and \(more) more").font(.kit(.small)).foregroundStyle(.quiet) }
+                        if more > 0 { Text("and \(more) more").font(.kit(.small)) }
                     }
                     Spacer(minLength: 0)
                 }

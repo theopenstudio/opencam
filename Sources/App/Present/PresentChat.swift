@@ -51,7 +51,7 @@ final class ChatField: NSTextField {
         usesSingleLineMode = true
         lineBreakMode = .byTruncatingHead
         cell?.isScrollable = true
-        placeholderAttributedString = NSAttributedString(string: words, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.white.withAlphaComponent(0.6)])
+        placeholderAttributedString = NSAttributedString(string: words, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.white.withAlphaComponent(0.85)])
         setAccessibilityLabel(words)
     }
 
@@ -140,7 +140,7 @@ struct PresentChatLines: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    if chat.lines.isEmpty { Text("Nothing yet. What you write here isn't in the recording.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.75)) }
+                    if chat.lines.isEmpty { Text("Nothing yet. What you write here isn't in the recording.").font(.system(size: 12)).foregroundStyle(.white) }
                     ForEach(chat.lines) { line($0).id($0.id) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -153,10 +153,12 @@ struct PresentChatLines: View {
     private func line(_ l: ChatLine) -> some View {
         VStack(alignment: .leading, spacing: 1.5) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: l.from == nil ? "You" : l.name).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(chat.tint(l.from)).lineLimit(1)
-                Text(verbatim: ChatTint.clock(l.at)).font(.system(size: 10.5)).monospacedDigit().foregroundStyle(.white.opacity(0.7)).fixedSize()
+                // The color is in the dot: colored words can't be read on light glass.
+                Circle().fill(chat.tint(l.from)).frame(width: 8, height: 8).accessibilityHidden(true)
+                Text(verbatim: l.from == nil ? "You" : l.name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                Text(verbatim: ChatTint.clock(l.at)).font(.system(size: 10.5)).monospacedDigit().foregroundStyle(.white.opacity(0.95)).fixedSize()
                 if l.only {
-                    Text(verbatim: l.to.map { "only \(name($0))" } ?? "only you").font(.system(size: 10.5)).italic().foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                    Text(verbatim: l.to.map { "only \(name($0))" } ?? "only you").font(.system(size: 10.5)).italic().foregroundStyle(.white.opacity(0.95)).lineLimit(1)
                 }
             }
             Text(ChatLinks.styled(l.text)).font(.system(size: 13)).foregroundStyle(.white).tint(.white).fixedSize(horizontal: false, vertical: true)
