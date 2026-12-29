@@ -37,8 +37,15 @@ final class SnippetPanel: NSPanel {
 /// Buttons in it work with the first click, though another app is in front. The rest of it can be dragged.
 final class SnippetHost<Content: View>: NSHostingView<Content> {
     var drags = false
+    /// What a right-click opens. nil: what SwiftUI has.
+    var makeMenu: (() -> NSMenu)?
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { drags }
+    override func menu(for event: NSEvent) -> NSMenu? { makeMenu?() ?? super.menu(for: event) }
+    override func rightMouseDown(with event: NSEvent) {
+        guard let menu = makeMenu?() else { return super.rightMouseDown(with: event) }
+        NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
 }
 
 /// The windows of a quick recording: the picker, the pill, your face, the frame around an area, and the card after it. `sync` makes them what the model says.

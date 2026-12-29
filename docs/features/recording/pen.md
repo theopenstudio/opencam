@@ -11,7 +11,7 @@ Draw on the monitor while you present, to point at what you are talking about. T
 - With Shift held, the line is straight, from where you started.
 - **Undo** takes the last line away, also with `Command+Z`. **Clear** takes all of them.
 - **Esc** turns the pen off. While the pen is on, Esc and `Command+Z` are the pen's and no other app gets them. Off, every app has them again.
-- The strip opens right at the pill, on the far side from your face, and never over the pill's own buttons. It goes along when you drag your face, and what opens from the pill opens past it.
+- The strip opens right at the pill, on the far side from your face, and never over the pill's own buttons. It goes along when you drag your face or the pill, and what opens from the pill opens past it.
 - **The pen's window is the one window of OpenCam that is in the picture.** The pill, the strip, your face as you see it and everything else of OpenCam stay out, and so does what is on the [Hide from Screen](hide-from-screen.md) list.
 - One clear window over each recorded monitor. It is above other apps and the Dock, under your face and the pill, on every desktop and over apps that fill the display.
 - The menu bar is above the pen, so you can't draw on it, and Draw on the Screen in it works while the pen is on.

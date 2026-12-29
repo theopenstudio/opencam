@@ -13,6 +13,20 @@ extension PresentModel {
         kit.add(menu, "Cancel Recording", "trash") { [weak self] in self?.cancel() }
     }
 
+    /// A right-click on the pill: where it goes.
+    func fillPill(_ menu: NSMenu, with kit: SnippetMenu) {
+        menu.autoenablesItems = false
+        let now = pillPlace
+        for (name, icon, place) in [("Top Left", "arrow.up.left", PillPlaces.Place(x: 0, y: 1)), ("Top Right", "arrow.up.right", .init(x: 1, y: 1)),
+                                    ("Bottom Left", "arrow.down.left", .init(x: 0, y: 0)), ("Bottom Right", "arrow.down.right", .init(x: 1, y: 0))] {
+            kit.add(menu, name, icon, checked: now == place) { [weak self] in self?.putPill(place) }
+        }
+        // With no camera there is no face to be by.
+        if faceless { return }
+        menu.addItem(.separator())
+        kit.add(menu, "By My Face", "person.crop.circle", checked: now == nil) { [weak self] in self?.putPill(nil) }
+    }
+
     private func faceItems(_ menu: NSMenu, _ kit: SnippetMenu, shapes: Bool = false) {
         // With no camera there is no face of yours, only your guests'.
         if faceless, !hasGuest { return }
@@ -81,6 +95,7 @@ extension PresentModel {
                 kit.add(list, "Take Out of the Room", "person.crop.circle.badge.xmark") { [weak self] in self?.app.call.remove(one.id) }
             }
         }
+        sub(menu, "Move the Pill", "arrow.up.and.down.and.arrow.left.and.right") { fillPill($0, with: kit) }
         kit.add(menu, "Show Controls", "slider.horizontal.3") { [weak self] in self?.setOpen(.all) }
         menu.addItem(.separator())
         kit.add(menu, "Turn Off Presenter Mode", PresenterModeButton.icon, key: .presenter) { [weak self] in self?.back() }

@@ -26,6 +26,8 @@ struct PresentDoor: View {
         switch says {
         case .copied:
             Label("Link copied. Send it to who should join.", systemImage: "link").font(.kit(.row))
+        case .tip:
+            Label("Drag this pill anywhere. Right-click it for a corner.", systemImage: "arrow.up.and.down.and.arrow.left.and.right").font(.kit(.row))
         case let .cant(why):
             Label(why, systemImage: "exclamationmark.triangle.fill").font(.kit(.row)).frame(width: 270, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         case let .message(_, name, text):

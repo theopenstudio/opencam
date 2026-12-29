@@ -83,7 +83,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private var _tap: ((CMSampleBuffer) -> Void)?
     private var _pictures: ((CGImage, Double) -> Void)?
     private var lastPicture = -10.0
-    private var face: AVSampleBufferDisplayLayer?
+    private var face: AVSampleBufferDisplayLayer?, inPill: AVSampleBufferDisplayLayer?
     private let small = SmallPictures()
     private var liveWriter: TakeWriter?
     private var liveSecond: SecondWriter?
@@ -118,6 +118,16 @@ package final class CaptureEngine: NSObject, CaptureControlling {
             guard showsFace != oldValue else { return }
             lock.withLock { face = showsFace ? faceDisplay : nil }
             if !showsFace { faceDisplay.flushAndRemoveImage() }
+        }
+    }
+    /// The same frames once more, small, in the pill of presenter mode. It is there also while your face is hidden.
+    package let pillDisplay = AVSampleBufferDisplayLayer()
+    /// Main thread.
+    package var showsPill = false {
+        didSet {
+            guard showsPill != oldValue else { return }
+            lock.withLock { inPill = showsPill ? pillDisplay : nil }
+            if !showsPill { pillDisplay.flushAndRemoveImage() }
         }
     }
 
@@ -1004,7 +1014,8 @@ extension CaptureEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCapture
             }
         }
         take?.appendVideo(sb)
-        if let face = lock.withLock({ face }), let pixels = CMSampleBufferGetImageBuffer(sb) { SecondCapture.show(pixels, in: face) }
+        let shows = lock.withLock { [face, inPill].compactMap { $0 } }
+        if !shows.isEmpty, let pixels = CMSampleBufferGetImageBuffer(sb) { for layer in shows { SecondCapture.show(pixels, in: layer) } }
         if let done = lock.withLock({ defer { wantsFrame = nil }; return wantsFrame }), let pixels = CMSampleBufferGetImageBuffer(sb) { done(pixels) }
         if let take, let pixels = CMSampleBufferGetImageBuffer(sb), let tap = pictureTap,
            let t = take.map(CMSampleBufferGetPresentationTimeStamp(sb))?.seconds,

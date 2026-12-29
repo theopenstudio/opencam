@@ -47,24 +47,33 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         return (Dictionary(model.monitors.map { ($0.id, $0.frame) }) { a, _ in a }, model.showsFace ? model.circle : nil, guest, pillRect, dropped?.rect, model.door)
     }
 
-    /// Where the pill is: by your face, also while it is hidden.
+    /// Where the pill is: where it was dragged to, else by your face, also while that is hidden.
     var pillRect: CGRect? {
         guard model.isAway, let monitor = model.monitor else { return nil }
-        return PillPlaces.pill(PillPlaces.size(chat: model.inStream()), face: model.circle, guests: model.hasGuest ? model.row.circles : [], in: monitor.room)
+        if let now = model.pillDrag { return now }
+        let size = PillPlaces.size(chat: model.inStream())
+        if let place = model.pillPlace { return PillPlaces.placed(place, size, in: monitor.room) }
+        return PillPlaces.pill(size, face: model.circle, guests: model.hasGuest ? model.row.circles : [], in: monitor.room)
+    }
+
+    /// Where what opens from the pill goes: away from your face. A pill of its own place opens toward the middle, and only itself is kept free.
+    func side(of pill: CGRect, on monitor: Monitor) -> (above: Bool, face: CGRect) {
+        guard model.pillPlace != nil || model.pillDrag != nil else { return (PillPlaces.above(pill, face: model.circle), model.circle) }
+        return (pill.midY < monitor.room.midY, pill)
     }
 
     /// What is by the pill and where, without its shadow's room. nil: nothing.
     var dropped: (view: PresentDrop, rect: CGRect)? {
         // With the pen on, what opens goes past its strip.
-        guard let pill = pillRect.map({ model.pen.stripRect?.union($0) ?? $0 }), let monitor = model.monitor else { return nil }
-        let door = model.door, above = PillPlaces.above(pill, face: model.circle)
+        guard let only = pillRect, let monitor = model.monitor else { return nil }
+        let pill = model.pen.stripRect?.union(only) ?? only, door = model.door, (above, face) = side(of: only, on: monitor)
         guard door != nil || model.pillOpen == .all || model.chatUp else { return nil }
         var view = PresentDrop(door: door, above: above, model: model, chat: model.app.call.chat)
         if case let .knock(one, _, _)? = door { view.face = model.app.rooms.faces[one.id] }
         if case let .message(from, _, _)? = door { view.tint = model.app.call.chat.tint(from) }
         let notice = door == nil ? 0 : Self.measure(view).height + PillPlaces.apart
         func most(_ width: Double, _ height: Double) -> Double {
-            PillPlaces.most(CGSize(width: width, height: height + notice), pill: pill, above: above, face: model.circle, in: monitor.room) - notice
+            PillPlaces.most(CGSize(width: width, height: height + notice), pill: pill, above: above, face: face, in: monitor.room) - notice
         }
         if model.chatUp {
             let chat = PillPlaces.chat
@@ -75,7 +84,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
             view.open = .all(state, height: shown, scrolls: shown < whole)
         }
         let size = door == nil && view.open == .none ? .zero : Self.measure(view)
-        return (view, PillPlaces.drop(size, pill: pill, above: above, face: model.circle, in: monitor.room))
+        return (view, PillPlaces.drop(size, pill: pill, above: above, face: face, in: monitor.room))
     }
 
     /// Without the room for the shadow.
@@ -100,6 +109,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     func sync() {
         camera?.showsFace = model.showsFace
+        camera?.showsPill = model.isAway && !model.faceless
         // First, so the page is in its window before the big one hides, and out of it before the big one is back.
         hold()
         arrangeGuests()
@@ -150,7 +160,12 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         }
         let front = pill ?? makePill()
         pillView?.rootView = pillNow
-        front.setFrame(at.insetBy(dx: -Icy.shadow, dy: -Icy.shadow), display: true)
+        // Under the mouse it is where the mouse has it.
+        if model.pillDrag == nil {
+            placing = true
+            front.setFrame(at.insetBy(dx: -Icy.shadow, dy: -Icy.shadow), display: true)
+            placing = false
+        }
         front.orderFrontRegardless()
         model.pen.placeStrip()
         guard let (view, rect) = dropped else { drop?.orderOut(nil); return }
@@ -163,14 +178,20 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     }
 
     var pillNow: PresentPill {
-        PresentPill(starting: model.phase == .starting, paused: model.isPaused, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, pen: model.pen.isOn, model: model, clock: model.app.clock)
+        PresentPill(picture: camera?.pillDisplay, noCamera: model.faceless, starting: model.phase == .starting, paused: model.isPaused, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, pen: model.pen.isOn, model: model, clock: model.app.clock)
     }
 
     func makePill() -> SnippetPanel {
         let view = SnippetHost(rootView: pillNow)
         view.sizingOptions = []
+        view.makeMenu = { [weak model] in
+            let menu = NSMenu()
+            if let model { model.fillPill(menu, with: model.menu) }
+            return menu
+        }
         // Over what opens from it, so Stop and Cancel are never covered.
         let new = SnippetPanel(view, level: NSWindow.Level(Self.faceLevel.rawValue + 1))
+        new.delegate = self
         (pill, pillView) = (new, view)
         return new
     }
@@ -325,7 +346,11 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     func windowDidMove(_ notification: Notification) {
         guard !placing, let window = notification.object as? NSWindow else { return }
-        if window === face { model.faceMoved(to: window.frame) } else if window === guest { model.guestMoved(to: window.frame) } else { return }
+        if window === pill {
+            // macOS moves windows too, when a monitor changes. Only the mouse gives it a place.
+            guard model.pillDrag != nil || NSEvent.pressedMouseButtons & 1 != 0 else { return }
+            model.pillMoved(to: window.frame.insetBy(dx: Icy.shadow, dy: Icy.shadow))
+        } else if window === face { model.faceMoved(to: window.frame) } else if window === guest { model.guestMoved(to: window.frame) } else { return }
         settle()
     }
 

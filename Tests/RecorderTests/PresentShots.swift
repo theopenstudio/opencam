@@ -390,10 +390,12 @@ final class PresentShots: XCTestCase {
     /// The desktop with your face, the pill where it goes and what opens from it, as the windows place them.
     private func glass(_ name: String, _ kind: Desk, face d: Double = 200, high: Bool = false, shape: FaceShape = .circle,
                        chat: Bool = true, new: Int = 0, paused: Bool = false, door: PresentModel.Door? = nil, open: PresentDrop.Open = .none,
-                       lines: ChatModel? = nil, size screen: CGSize = PresentShots.room, _ folder: URL) async throws {
+                       lines: ChatModel? = nil, corner: PillPlaces.Place? = nil, noCamera: Bool = false, size screen: CGSize = PresentShots.room, _ folder: URL) async throws {
         let room = CGRect(origin: .zero, size: screen), back = try desk(kind, screen)
         let face = CGRect(x: screen.width - d * shape.ratio - 90, y: high ? screen.height - d - 30 : 40, width: d * shape.ratio, height: d)
-        let pill = PillPlaces.pill(PillPlaces.size(chat: chat), face: face, guests: [], in: room), above = PillPlaces.above(pill, face: face)
+        let size = PillPlaces.size(chat: chat), pill = corner.map { PillPlaces.placed($0, size, in: room) } ?? PillPlaces.pill(size, face: face, guests: [], in: room)
+        // As `PresentWindows.side` has it.
+        let above = corner == nil ? PillPlaces.above(pill, face: face) : pill.midY < room.midY, near = corner == nil ? face : pill
         let clock = ClockModel()
         clock.time = 134
         let pic = try XCTUnwrap(door.map { if case .knock = $0 { try person(hue: 0.08) } else { try person(hue: 0.6) } } ?? person(hue: 0.6))
@@ -403,7 +405,7 @@ final class PresentShots: XCTestCase {
         if case .message? = door { drop.tint = ChatTint.guests[1] }
         let notice = door == nil ? 0 : NSHostingController(rootView: drop).sizeThatFits(in: screen).height - Icy.shadow * 2 + PillPlaces.apart
         func most(_ width: Double, _ height: Double) -> Double {
-            PillPlaces.most(CGSize(width: width, height: height + notice), pill: pill, above: above, face: face, in: room) - notice
+            PillPlaces.most(CGSize(width: width, height: height + notice), pill: pill, above: above, face: near, in: room) - notice
         }
         if case let .all(state, _, _) = open {
             let natural = NSHostingController(rootView: PresentControlsList(state: state)).sizeThatFits(in: CGSize(width: PillPlaces.all, height: 20000)).height
@@ -415,7 +417,7 @@ final class PresentShots: XCTestCase {
         var dropAt = CGRect.zero
         if door != nil || opened != .none {
             let size = NSHostingController(rootView: drop).sizeThatFits(in: CGSize(width: 4000, height: 20000))
-            dropAt = PillPlaces.drop(CGSize(width: size.width - Icy.shadow * 2, height: size.height - Icy.shadow * 2), pill: pill, above: above, face: face, in: room)
+            dropAt = PillPlaces.drop(CGSize(width: size.width - Icy.shadow * 2, height: size.height - Icy.shadow * 2), pill: pill, above: above, face: near, in: room)
             XCTAssertTrue(room.contains(dropAt), name)
         }
         func put(_ view: some View, _ r: CGRect) -> some View {
@@ -427,7 +429,7 @@ final class PresentShots: XCTestCase {
             put(Image(decorative: me, scale: 1).resizable().scaledToFill().frame(width: face.width, height: face.height)
                 .clipShape(RoundedRectangle(cornerRadius: shape.radius(d), style: .circular))
                 .overlay(RoundedRectangle(cornerRadius: shape.radius(d), style: .circular).strokeBorder(.white.opacity(0.7), lineWidth: 2)), face)
-            put(PresentPill(paused: paused, chat: chat, new: new, open: { if case .all = open { .all } else if case .chat = open { .chat } else { .none } }(), clock: clock).padding(Icy.shadow), pill.insetBy(dx: -Icy.shadow, dy: -Icy.shadow))
+            put(PresentPill(still: noCamera ? nil : me, noCamera: noCamera, paused: paused, chat: chat, new: new, open: { if case .all = open { .all } else if case .chat = open { .chat } else { .none } }(), clock: clock).padding(Icy.shadow), pill.insetBy(dx: -Icy.shadow, dy: -Icy.shadow))
             if dropAt != .zero { put(drop, dropAt.insetBy(dx: -Icy.shadow, dy: -Icy.shadow)) }
         }
         .frame(width: screen.width, height: screen.height)
@@ -484,6 +486,10 @@ final class PresentShots: XCTestCase {
         try await glass("all-below", .white, high: true, open: .all(state, height: 0), folder)
         try await glass("chat-empty", .white, open: .chat(PillPlaces.chat), lines: ChatModel(), folder)
         try await glass("knock-over-chat", .busy, door: .knock(sam, more: 0, letting: true), open: .chat(PillPlaces.chat), lines: talk(), folder)
+        try await glass("whole-top-right", .white, chat: false, corner: .init(x: 1, y: 1), folder)
+        try await glass("whole-bottom-left-open", .white, chat: false, open: .all(alone, height: 0), corner: .init(x: 0, y: 0), folder)
+        try await glass("whole-tip", .busy, chat: false, door: .tip, folder)
+        try await glass("pill-no-camera", .white, chat: false, noCamera: true, folder)
         try await glass("whole-small-monitor", .white, face: 170, open: .all(full, height: 0), size: CGSize(width: 800, height: 520), folder)
     }
 }
