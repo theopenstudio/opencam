@@ -4,7 +4,7 @@ import Document
 import SwiftUI
 
 // The pill in presenter mode: your camera, small, the time, pause, stop, cancel, the chat, turning it off, and the rest.
-// It is by your face until it is dragged somewhere else. It and what opens from it are windows of OpenCam's, so they are in no recording.
+// It is under your face until it is dragged somewhere else. It and what opens from it are windows of OpenCam's, so they are in no recording.
 
 /// What is open from the pill. The notices are there whatever is open.
 enum PillOpen: Equatable { case none, all, chat }
@@ -34,20 +34,31 @@ enum PillPlaces {
         return CGSize(width: inset + camera.width + 8 + 8 + 6 + time + 4 + buttons * button + (buttons - 1) * 2 + 9 + 4, height: height)
     }
 
-    /// Above the face when its middle is in the lower half, else below. The other side when that is off the room or over a guest.
-    /// Always inside the room.
+    /// Under the face, in the middle. Above it when under it is off the room or over a guest. Always inside the room.
     static func pill(_ size: CGSize, face: CGRect, guests: [CGRect], in room: CGRect) -> CGRect {
-        let up = face.midY < room.midY
         func at(_ above: Bool) -> CGRect {
             let x = min(max(face.midX - size.width / 2, room.minX), room.maxX - size.width)
             return CGRect(x: x, y: above ? face.maxY + gap : face.minY - gap - size.height, width: size.width, height: size.height)
         }
         func free(_ r: CGRect) -> Bool { !guests.contains { $0.intersects(r) } }
-        let tries = [at(up), at(!up)]
+        let tries = [at(false), at(true)]
         if let one = tries.first(where: { $0.minY >= room.minY && $0.maxY <= room.maxY && free($0) }) { return one }
         let kept = tries.map { SnippetPlaces.kept($0, in: room) }
         return kept.first(where: free) ?? kept[0]
     }
+
+    /// The face, moved no more than it takes for the pill to fit under its middle. For the widest pill, so nothing moves when the chat's button comes.
+    static func over(_ face: CGRect, in room: CGRect, of frame: CGRect) -> CGRect {
+        let inner = room.insetBy(dx: gap, dy: gap), half = size(chat: true).width / 2
+        var at = face
+        if inner.width >= half * 2 { at.origin.x = min(max(face.midX, inner.minX + half), inner.maxX - half) - face.width / 2 }
+        at.origin.y = max(face.minY, inner.minY + height + gap)
+        return SnippetPlaces.kept(at, in: frame)
+    }
+
+    /// Let go this near to its place under the face, it is there again.
+    static let near = 24.0
+    static func isNear(_ a: CGRect, _ b: CGRect) -> Bool { abs(a.midX - b.midX) <= near && abs(a.midY - b.midY) <= near }
 
     // MARK: Dragged somewhere
 

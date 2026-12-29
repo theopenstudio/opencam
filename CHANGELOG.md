@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.135.1 (2026-12-29)
+
+- The pill of presenter mode sits right under your face, in the middle (ARI-1353). It was above a face that is low on the monitor, and to the side of one near an edge.
+- For that your face stays just far enough from the edges, on the monitor and in the video. With the pill in a place of its own your face still goes all the way into a corner.
+- Let go of the pill near its place under your face, and it is there again.
+
 ## 1.135 (2026-12-29)
 
 - The pill of presenter mode can be dragged anywhere on the monitor, and onto another one (ARI-1353). It stays there when you move your face, and the next time too.

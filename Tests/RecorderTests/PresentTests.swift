@@ -260,7 +260,11 @@ final class PresentTests: XCTestCase {
         XCTAssertEqual(model.scene.file.scene(at: 2.2).card(.me)?.box, before)
         try model.scene.file.save(for: engine.currentFiles!.movie)
         XCTAssertEqual(SceneFile.load(for: engine.currentFiles!.movie)?.scene(at: 2.6).card(.me)?.box, after, "The editor gets it")
-        // Dragged to another monitor it stays at the edge of this one.
+        // Dragged to another monitor it stays at the edge of this one, with room for the pill under its middle.
+        present.faceMoved(to: CGRect(x: 2500, y: 780, width: 200, height: 200))
+        XCTAssertEqual(present.circle.midX, 1920 - 8 - PillPlaces.size(chat: true).width / 2, accuracy: 0.01)
+        // With the pill in a corner of its own, all the way.
+        present.putPill(.init(x: 0, y: 1))
         present.faceMoved(to: CGRect(x: 2500, y: 780, width: 200, height: 200))
         XCTAssertEqual(present.circle.maxX, 1920)
     }

@@ -312,6 +312,9 @@ final class PresentModel: ObservableObject {
         pillDrag = nil
         guard let monitor else { return }
         let other = under(CGPoint(x: at.midX, y: at.midY)).flatMap { $0.id == monitor.id || !isOn || moving ? nil : $0 }
+        // Near its place at your face, it is there again, right in the middle, and goes along.
+        let home = PillPlaces.pill(at.size, face: PillPlaces.over(circle, in: monitor.room, of: monitor.frame), guests: hasGuest ? row.circles : [], in: monitor.room)
+        if other == nil, PillPlaces.isNear(at, home) { return putPill(nil) }
         pillPlace = PillPlaces.place(of: at, in: (other ?? monitor).room)
         if let other { turn(to: other) }
     }
@@ -319,8 +322,19 @@ final class PresentModel: ObservableObject {
     /// Picked in a menu. nil: by your face again.
     func putPill(_ place: PillPlaces.Place?) {
         pillPlace = place
+        if let monitor {
+            let kept = roomy(circle, on: monitor)
+            if kept != circle {
+                circle = kept
+                row = guestRow(on: monitor)
+                placeFace()
+            }
+        }
         windows.sync()
     }
+
+    /// While the pill is at your face, your face leaves the room for it: under it, in the middle. A pill of its own place asks for none.
+    private func roomy(_ face: CGRect, on m: Monitor) -> CGRect { pillPlace == nil ? PillPlaces.over(face, in: m.room, of: m.frame) : face }
 
     static let tipKey = "presentPillTip"
     lazy var tellsTip: () -> Bool = { [weak self] in !SnippetWindows.isOff && self?.store.bool(forKey: PresentModel.tipKey) == false }
@@ -1036,7 +1050,7 @@ final class PresentModel: ObservableObject {
     /// Your face at its size and shape now, around the middle it has.
     private func resized(on m: Monitor) -> CGRect {
         let s = faceShape.size(diameter(on: m))
-        return SnippetPlaces.kept(CGRect(x: circle.midX - s.width / 2, y: circle.midY - s.height / 2, width: s.width, height: s.height), in: m.frame)
+        return roomy(SnippetPlaces.kept(CGRect(x: circle.midX - s.width / 2, y: circle.midY - s.height / 2, width: s.width, height: s.height), in: m.frame), on: m)
     }
 
     /// How high your face is, whatever its shape.
@@ -1047,9 +1061,9 @@ final class PresentModel: ObservableObject {
         let d = diameter(on: m), s = faceShape.size(d), r = m.frame
         guard let at = store.array(forKey: "presentFacePlace") as? [Double], at.count == 2 else {
             let start = SnippetPlaces.faceStart(on: m.room, right: true, size: d)
-            return SnippetPlaces.kept(CGRect(x: start.maxX - s.width, y: start.minY, width: s.width, height: s.height), in: r)
+            return roomy(SnippetPlaces.kept(CGRect(x: start.maxX - s.width, y: start.minY, width: s.width, height: s.height), in: r), on: m)
         }
-        return SnippetPlaces.kept(CGRect(x: r.minX + at[0] * r.width - s.width / 2, y: r.maxY - at[1] * r.height - d / 2, width: s.width, height: d), in: r)
+        return roomy(SnippetPlaces.kept(CGRect(x: r.minX + at[0] * r.width - s.width / 2, y: r.maxY - at[1] * r.height - d / 2, width: s.width, height: d), in: r), on: m)
     }
 
     /// It was dragged. In the video it goes along. Onto another recorded monitor, that one is the main one.
@@ -1057,7 +1071,7 @@ final class PresentModel: ObservableObject {
         guard var monitor, new != circle else { return }
         let other = under(CGPoint(x: new.midX, y: new.midY)).flatMap { $0.id == monitor.id ? nil : $0 }
         monitor = other ?? monitor
-        circle = SnippetPlaces.kept(new, in: monitor.frame)
+        circle = roomy(SnippetPlaces.kept(new, in: monitor.frame), on: monitor)
         let at = SnippetPlaces.card(circle, on: monitor.frame)
         store.set([at.x, at.y], forKey: "presentFacePlace")
         // The guests get out of the way.
