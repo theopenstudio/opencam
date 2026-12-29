@@ -32,7 +32,7 @@ The look comes from one kit, `Sources/App/Look`: the wallpaper, `.glass()`, `.pi
 
 `CHANGELOG.md` is the rolling log: every change adds a line under its version, newest version first. Bigger versions also get a line in What's new, in the help catalog.
 
-Every new feature, idea, function or button, and every change to one, goes in the How to library in the same commit: use the skill `add-to-how-to` (`.claude/skills/add-to-how-to/SKILL.md`). It adds the how-to, tags it by feature and, for a new feature, makes a short film. `python3 scripts/howto.py check` says what is missing, and a test fails on it.
+Every new feature, idea, function or button, and every change to one, goes in the How to library in the same commit: use the skill `add-to-how-to` (`.claude/skills/add-to-how-to/SKILL.md`). It adds the how-to, tags it by feature and, for a new feature, makes a short film. Everything new also gets onboarding: a stop in the tour that opens the first time somebody is on that screen. `python3 scripts/howto.py check` says what is missing, and a test fails on it.
 
 - `Footage/`: the Python tool that reads camera cards and keeps the library. Read `Footage/AGENTS.md` before changing it: its safety rule is what keeps people's footage from being lost. Check: `uv run pytest -q` and `uv run ruff check .` in that folder. No drive name, camera or section of one person goes in it.
 - `Sources/`: one folder for each part. The table in `docs/ARCHITECTURE.md` says what each does and may use.
