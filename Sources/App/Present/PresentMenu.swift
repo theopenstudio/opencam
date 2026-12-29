@@ -14,6 +14,8 @@ extension PresentModel {
     }
 
     private func faceItems(_ menu: NSMenu, _ kit: SnippetMenu, shapes: Bool = false) {
+        // With no camera there is no face of yours, only your guests'.
+        if faceless, !hasGuest { return }
         sub(menu, "Face Size", "person.crop.circle") { sizes in
             for one in FaceSize.allCases { kit.add(sizes, one.label, nil, checked: one == faceSize) { [weak self] in self?.faceSize = one } }
         }
@@ -22,6 +24,7 @@ extension PresentModel {
                 for one in FaceShape.allCases { kit.add(list, one.label, one.icon, checked: one == faceShape) { [weak self] in self?.faceShape = one } }
             }
         }
+        if faceless { return }
         let shown = showsFace
         kit.add(menu, shown ? "Hide My Face" : "Show My Face", shown ? "eye.slash" : "eye") { [weak self] in self?.showFace(!shown) }
     }
@@ -39,9 +42,12 @@ extension PresentModel {
         kit.add(menu, "Camera: \(app.cameraName ?? "None")", "video", on: false) {}
         menu.items.last?.toolTip = "A take keeps its camera from start to end. Stop recording to change it."
         faceItems(menu, kit, shapes: true)
-        sub(menu, "View", "rectangle.3.group") { list in
-            let picked = shownView, guest = hasGuest
-            for one in PresentView.allCases { kit.add(list, one.label(guest: guest), one.icon, checked: one == picked) { [weak self] in self?.setView(one) } }
+        // With no camera and no guest every view is just the screen.
+        if !faceless || hasGuest {
+            sub(menu, "View", "rectangle.3.group") { list in
+                let picked = shownView, guest = hasGuest
+                for one in PresentView.allCases { kit.add(list, one.label(guest: guest), one.icon, checked: one == picked) { [weak self] in self?.setView(one) } }
+            }
         }
         let all = there()
         if all.count > 1 {

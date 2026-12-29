@@ -25,6 +25,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package private(set) var isMuted = false
     package private(set) var ownCard = UserDefaults.standard.bool(forKey: "ownCard")
     private var standIn: StandIn?
+    /// The size of the black picture for a take with no camera, while one is wanted.
+    private var withoutCamera: CGSize?  // main
     /// The camera for reference that sends nothing. The Mac's own does that when its lid is closed.
     private var quiet: String?  // main
     private var wantsFrame: ((CVPixelBuffer) -> Void)?  // lock
@@ -599,12 +601,25 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         devicesChanged()
     }
 
-    /// The black picture is on when the real one is on a card, and there's no camera here to look at.
+    package func goWithoutCamera(_ size: CGSize?) {
+        guard state == .idle, size != withoutCamera else { return }
+        withoutCamera = size
+        updateStandIn()
+        delegate?.engineDevicesChanged()
+    }
+
+    /// The black picture there is to be: none while a camera is selected. `without`: the size asked for, for a take with no camera.
+    static func standInFormat(isOn: Bool, ownCard: Bool, camera: String?, without: CGSize?) -> FormatInfo? {
+        guard isOn, camera == nil else { return nil }
+        return ownCard ? StandIn.format : without.map(StandIn.format(for:))
+    }
+
+    /// The black picture is on when the real one is on a card, or a take goes without one, and there's no camera here to look at.
     private func updateStandIn() {
-        let on = isOn && ownCard && selectedVideoID == nil && timer != nil
-        guard on != (standIn != nil) else { return }
-        standIn = on ? StandIn(on: work, time: { [weak self] in self?.now ?? .zero }, frame: { [weak self] in self?.video($0) }) : nil
-        if on { activeFormat = StandIn.format }
+        let want = timer == nil ? nil : Self.standInFormat(isOn: isOn, ownCard: ownCard, camera: selectedVideoID, without: withoutCamera)
+        guard want != standIn?.format else { return }
+        standIn = want.map { StandIn($0, on: work, time: { [weak self] in self?.now ?? .zero }, frame: { [weak self] in self?.video($0) }) }
+        if let want { activeFormat = want } else if selectedVideoID == nil { activeFormat = nil }
     }
 
     package func selectVideo(_ id: String) {
@@ -612,6 +627,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         if secondID == id { selectSecond(nil) }
         UserDefaults.standard.set(id, forKey: "videoID")
         useCamera(d)
+        updateStandIn()
         syncSecond()
         delegate?.engineDevicesChanged()
     }
@@ -818,6 +834,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     @discardableResult package func start(codec wanted: VideoCodecChoice, small: Bool = false) throws -> TakeFiles {
         guard state == .idle else { throw RecorderError("Already recording") }
+        // A take that did not start leaves no black picture behind.
+        defer { if state == .idle { goWithoutCamera(nil) } }
         guard !reconnecting else { throw RecorderError("The camera is reconnecting. Wait for its preview.") }
         settleLens()
         if ownCard, isOn, standIn == nil, lock.withLock({ arriving.w }) == 0 || Date().timeIntervalSince(lastFrames) > 2 { giveUp() }
@@ -926,6 +944,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
                     DispatchQueue.main.async {
                         self.writer = nil
                         self.currentFiles = nil
+                        self.withoutCamera = nil
+                        self.updateStandIn()
                         self.state = .idle
                         var result = TakeResult(
                             files: files, startedAt: began, durationSeconds: s.duration, width: s.width, height: s.height,
@@ -1054,7 +1074,8 @@ extension CaptureEngine {
     /// The second camera runs when the first does, and only for a camera of the Mac's own recording. Called whenever something changes.
     func syncSecond() {
         let device = secondID.flatMap { id in usableCameras().first { $0.uniqueID == id } }
-        let want = isOn && !ownCard && secondID != selectedVideoID ? device : nil
+        // A take with no camera gets none in its middle.
+        let want = isOn && !ownCard && secondID != selectedVideoID && !(isTaking && withoutCamera != nil) ? device : nil
         if let want {
             if second == nil {
                 let s = SecondCapture()

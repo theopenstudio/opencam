@@ -12,8 +12,8 @@ final class PretendEngine: CaptureControlling {
     weak var delegate: CaptureEngineDelegate?
     let session = AVCaptureSession()
     private(set) var state = EngineState.idle { didSet { if state != oldValue { delegate?.engine(didChangeState: state) } } }
-    let videoDevices = [DeviceInfo(id: "camera", name: "Camera")], audioDevices = [DeviceInfo(id: "mic", name: "Mic")]
-    let selectedVideoID: String? = "camera", selectedAudioID: String? = "mic"
+    var videoDevices = [DeviceInfo(id: "camera", name: "Camera")], audioDevices = [DeviceInfo(id: "mic", name: "Mic")]
+    var selectedVideoID: String? = "camera", selectedAudioID: String? = "mic"
     let activeFormat: FormatInfo? = FormatInfo(id: "f", width: 1280, height: 720, fps: 30)
     var formats: [FormatInfo] { [activeFormat].compactMap { $0 } }
     let report = "", smaller: FormatInfo? = nil, isAuto = true, linkSpeed: Int? = nil, look = CameraLook()
@@ -27,7 +27,16 @@ final class PretendEngine: CaptureControlling {
     var audioBufferTap: ((CMSampleBuffer) -> Void)?
     var pictureTap: ((CGImage, Double) -> Void)?
     private(set) var isOn = false, ownCard = false
-    var isReady: Bool { isOn }
+    var isReady: Bool { isOn && !slow }
+    /// The camera takes its time.
+    var slow = false
+    /// The black picture asked for, for a take with no camera.
+    private(set) var without: CGSize?
+    func goWithoutCamera(_ size: CGSize?) {
+        guard state == .idle else { return }
+        without = size
+        delegate?.engineDevicesChanged()
+    }
     let noReference = false
 
     /// What the next recordings give, and how long each is.
@@ -51,7 +60,8 @@ final class PretendEngine: CaptureControlling {
     func setMuted(_ muted: Bool) { isMuted = muted }
 
     func start(codec: VideoCodecChoice, small: Bool) throws -> TakeFiles {
-        guard !movies.isEmpty else { throw CocoaError(.fileNoSuchFile) }
+        guard !movies.isEmpty else { without = nil; throw CocoaError(.fileNoSuchFile) }
+        guard selectedVideoID != nil || without != nil else { throw RecorderError("No camera connected") }
         let movie = movies.removeFirst(), name = movie.deletingPathExtension()
         let files = TakeFiles(movie: movie, wav: name.appendingPathExtension("WAV"), folder: movie.deletingLastPathComponent(), baseName: name.lastPathComponent)
         (currentFiles, currentTime, problem) = (files, seconds, nil)
@@ -75,6 +85,7 @@ final class PretendEngine: CaptureControlling {
     func close() {
         guard state == .finishing, let files = currentFiles else { return }
         currentFiles = nil
+        without = nil
         state = .idle
         delegate?.engine(didFinishTake: TakeResult(
             files: files, startedAt: Date(timeIntervalSince1970: 1_796_000_000), durationSeconds: currentTime, width: 1280, height: 720, fps: 30,

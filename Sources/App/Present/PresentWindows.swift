@@ -42,14 +42,14 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     /// What there should be: a rim around each recorded monitor, one face, the guest's window while there is a call, the pill and what opens from it.
     var wanted: (rims: [CGDirectDisplayID: CGRect], face: CGRect?, guest: CGRect?, pill: CGRect?, drop: CGRect?, door: PresentModel.Door?) {
-        guard model.isOn else { return ([:], nil, nil, nil, nil, nil) }
+        guard model.isAway else { return ([:], nil, nil, nil, nil, nil) }
         let guest = model.hasGuest || model.pageView() != nil ? guestFrame : nil
         return (Dictionary(model.monitors.map { ($0.id, $0.frame) }) { a, _ in a }, model.showsFace ? model.circle : nil, guest, pillRect, dropped?.rect, model.door)
     }
 
     /// Where the pill is: by your face, also while it is hidden.
     var pillRect: CGRect? {
-        guard model.isOn, let monitor = model.monitor else { return nil }
+        guard model.isAway, let monitor = model.monitor else { return nil }
         return PillPlaces.pill(PillPlaces.size(chat: model.inStream()), face: model.circle, guests: model.hasGuest ? model.row.circles : [], in: monitor.room)
     }
 
@@ -109,7 +109,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         model.pen.sync()
         if model.pillOpen != .chat, !(model.pillOpen == .all && model.mailOpen) { releaseKeys() }
         guard !SnippetWindows.isOff else { return }
-        guard model.isOn else { return close() }
+        guard model.isAway else { return close() }
         let wanted = wanted
         for (id, edge) in rims where wanted.rims[id] == nil {
             remove(edge)
@@ -162,8 +162,8 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         model.pen.strip?.orderFrontRegardless()
     }
 
-    private var pillNow: PresentPill {
-        PresentPill(paused: model.isPaused, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, pen: model.pen.isOn, model: model, clock: model.app.clock)
+    var pillNow: PresentPill {
+        PresentPill(starting: model.phase == .starting, paused: model.isPaused, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, pen: model.pen.isOn, model: model, clock: model.app.clock)
     }
 
     func makePill() -> SnippetPanel {
@@ -214,13 +214,13 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     /// What is on screen is read. The main window is hidden while presenting, so its chat reads nothing.
     private func readChat() {
         let chat = model.app.call.chat
-        chat.studioCovered = model.isOn
+        chat.studioCovered = model.isAway
         chat.shows(.present, model.chatUp)
     }
 
     /// The page goes into the guest's window while presenting, and back to the main window after.
     private func hold() {
-        let page = model.isOn ? model.pageView() : nil
+        let page = model.isAway ? model.pageView() : nil
         if held !== page { letGo() }
         guard let page else { return }
         held = page
@@ -360,7 +360,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
                 for _ in 0..<50 where full.isFull() { try? await Task.sleep(for: .milliseconds(50)) }
                 if turn == 0, full.isFull() { full.toggle() }
             }
-            guard model.isOn else { return }
+            guard model.isAway else { return }
             isHidden = true
             NSApp.hide(nil)
         }
