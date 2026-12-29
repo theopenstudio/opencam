@@ -21,11 +21,13 @@ extension AppModel {
     func enterRoom(_ id: String) {
         guard state == .idle, !hasTake, over == nil, !warming, !placing else { return show("Stop the take first") }
         guard !SnippetModel.shared.isOn else { return show("Stop recording your screen first") }
+        // From the Studio on your own, the page is the room's before you are in it.
+        if room == .record { go(.podcast, entering: true) }
         rooms.form = nil
         studioTake = nil
         rooms.enter(id)
         wakeForStudio()
-        if rooms.here == id { StudioPanel.show(.people, self) }
+        if rooms.here == id { StudioPanel.show(.people, self) } else { backToStudio() }
     }
 
     /// Into a room from anywhere: from the Studio alone, from another page, or in the middle of a take, which goes on in its file.

@@ -920,7 +920,7 @@ struct SceneBar: View {
                 if !scene.hasScreen { AddScreenButton(scene: scene, compact: compact) } else { ScreenMenu(scene: scene, compact: compact, recording: model.state == .recording) }
             }
             // Before a take, the big buttons below start it.
-            if presents, model.isTaking, !model.inLobby { PresentButton(present: model.present, compact: compact) }
+            if presents, model.isTaking { PresentButton(present: model.present, compact: compact) }
             PillMenu {
                 Picker("Frame", selection: $scene.frame) { ForEach(FrameShape.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.inline).labelsHidden()

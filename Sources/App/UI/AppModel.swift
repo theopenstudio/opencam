@@ -321,7 +321,7 @@ final class AppModel: ObservableObject {
             if oldValue == .home, room != .home, !room.films { restCamera() }
             // Their Stop button went with the Studio.
             if room != .podcast, !isTaking { onScreen.stopSounds() }
-            if room == .podcast, oldValue != .podcast { rooms.reload() }
+            if room.films, !oldValue.films { rooms.reload() }
             watchDoors()
         }
     }
@@ -1591,9 +1591,11 @@ final class AppModel: ObservableObject {
         doorsWatch = rooms.$all.sink { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.watchDoors() } } }
         NotificationCenter.default.publisher(for: AddOnStore.changed).receive(on: DispatchQueue.main)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.watchDoors() } }.store(in: &doorsAdded)
-        rooms.reload()
-        // Once, for the links that were ended: whoever still has one open is told.
-        Task { [weak self] in await self?.rooms.look() }
+        // In a moment, when the recordings folder is the one that will be used. Then once for the links that were ended: whoever still has one open is told.
+        Task { [weak self] in
+            self?.rooms.reload()
+            await self?.rooms.look()
+        }
         call.findTake = { [weak self] take in
             guard let self, let room = call.room, let name = rooms.find(room)?.name else { return nil }
             return Self.movie(of: take, first: Package.url(name, in: library.root), in: library.root)
@@ -1855,6 +1857,7 @@ final class AppModel: ObservableObject {
         closeEditor()
         library.use(TakeLibrary.root(in: chosen))
         jobs.use(library.root)
+        rooms.reload()
         checkDisk()
     }
 
@@ -3019,7 +3022,7 @@ final class AppModel: ObservableObject {
         guard endScriptEdit(keep: true) else { return }
         // The script panel is in Record. An open take stays open.
         if elsewhere { go(.record) }
-        if edit != nil, over == nil { say("Generating script. It will be in Record.") }
+        if edit != nil, over == nil { say("Generating script. It will be in the Studio.") }
         if prompter.layout == .hidden { prompter.layout = .side }
         // With the editor open and no script, the side panel isn't there to show it.
         if over != nil, prompter.script == nil { say("Generating script...") }
