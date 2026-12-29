@@ -252,10 +252,12 @@ export async function visitor(browser: Browser, like: BrowserContextOptions = {}
   return context;
 }
 
-export async function askIn(page: Page, url: string, name = ''): Promise<void> {
+/** A room's short link also asks for an email: `email` is typed there. */
+export async function askIn(page: Page, url: string, name = '', email = 'sam@example.com'): Promise<void> {
   await page.goto(url);
   await expect(page.locator('#lobby')).toBeVisible();
   await page.fill('#name', name);
+  if (await page.locator('#email').isVisible()) await page.fill('#email', email);
   await expect(page.locator('#join')).toBeEnabled();
   await page.click('#join');
 }

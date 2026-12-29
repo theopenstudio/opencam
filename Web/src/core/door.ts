@@ -8,8 +8,10 @@ import { base64UrlDecode, DOOR_IDENTITY, linkOf, readToken, ROOM, serverAllowed,
 
 const OWN = /^guest-[A-Za-z0-9_-]{12}$/;
 
-/** Attributes of whoever waits. */
-export const FACE = 'face', KEEP = 'keep';
+/** Attributes of whoever waits. `mail`: what the site sealed for the host alone, their email and their invite. */
+export const FACE = 'face', KEEP = 'keep', MAIL = 'mail';
+/** Longer than any the site makes. */
+const SEALED = /^[A-Za-z0-9_-]{40,700}$/;
 /** A face is a JPEG of at most this. */
 export const FACE_WIDTH = 160, FACE_BYTES = 12 * 1024;
 
@@ -35,12 +37,17 @@ export function keepIdentity(keep: unknown): string | null {
 }
 
 /** What the site answered for a short link. null: not something this page can use. Its end isn't looked at: this computer's clock may be wrong. */
-export function readDoorReply(reply: unknown): { invite: Invite & { room: string }; keep: string } | null {
+export function readDoorReply(reply: unknown): { invite: Invite & { room: string }; keep: string; mail?: string; invited?: true } | null {
   const r = (reply && typeof reply === 'object' ? reply : {}) as Record<string, unknown>;
   const pass = readPass(r.token);
   if (!pass || typeof r.url !== 'string' || !serverAllowed(r.url) || typeof r.room !== 'string' || !ROOM.test(r.room)) return null;
   if (!linkOf(pass.room, r.room) || typeof r.keep !== 'string' || keepIdentity(r.keep) !== pass.identity) return null;
-  return { invite: { url: r.url, token: r.token as string, host: typeof r.host === 'string' ? r.host.trim().slice(0, 40) : '', room: r.room }, keep: r.keep };
+  return {
+    invite: { url: r.url, token: r.token as string, host: typeof r.host === 'string' ? r.host.trim().slice(0, 40) : '', room: r.room },
+    keep: r.keep,
+    ...(typeof r.mail === 'string' && SEALED.test(r.mail) ? { mail: r.mail } : {}),
+    ...(r.invited === true ? { invited: true as const } : {}),
+  };
 }
 
 /** `door`: a name of their own, and the same door again. `pass`: they are let in. */

@@ -8,15 +8,19 @@
 //
 // It keeps nothing and writes nothing: the code carries the call, the guest and the end date.
 //
-// The one link of a room (a version 3 code) is asked for with POST and `{c, keep?}`, so what a browser keeps is never in an
-// address. The answer is a pass for the door only. OpenCam gives the pass for the call, when the host lets them in.
+// The one link of a room (a version 3 code) is asked for with POST and `{c, keep?, email?, invite?}`, so none of it is
+// ever in an address. The answer is a pass for the door only. OpenCam gives the pass for the call, when the host lets
+// them in. The email, or the code of an emailed invite, comes back sealed for the host alone (seal.ts): the page shows
+// it at the door, and nobody else there can read it. It is not stored or logged here.
 
+import { cleanEmail } from '../core/email.ts';
 import { Rate } from '../core/limits.ts';
 import { serverAllowed } from '../core/protocol.ts';
 import { readRaw } from './body.ts';
 import { readCode, readDoorCode } from './invite.ts';
 import { makeKeep, newIdentity, readKeep } from './keep.ts';
 import { doorPass, guestToken } from './livekit.ts';
+import { doorMail, readInvite } from './seal.ts';
 
 export interface JoinSettings {
   LIVEKIT_URL?: string;
@@ -27,8 +31,11 @@ export interface JoinSettings {
 /** What the guest page gets: what a long link carries, or what is wrong. */
 export type JoinReply = { url: string; token: string; host: string; check?: string } | { problem: 'setup' | 'link' | 'expired' };
 
-/** The same for the one link of a room. `token` is only for the door, `room` is the call's. */
-export type DoorReply = { url: string; token: string; host: string; room: string; keep: string } | { problem: 'setup' | 'link' | 'expired' | 'busy' };
+/**
+ * The same for the one link of a room. `token` is only for the door, `room` is the call's. `mail`: what the page puts at
+ * the door for the host. `invited`: the invite's code is good, so the page asks for no email.
+ */
+export type DoorReply = { url: string; token: string; host: string; room: string; keep: string; mail?: string; invited?: true } | { problem: 'setup' | 'link' | 'expired' | 'busy' };
 
 function read(settings: JoinSettings): { url: string; key: string; secret: string } | null {
   const url = (settings.LIVEKIT_URL ?? '').trim(), key = (settings.LIVEKIT_API_KEY ?? '').trim(), secret = (settings.LIVEKIT_API_SECRET ?? '').trim();
@@ -53,14 +60,18 @@ const DOOR_PASS = 3600;
 export function knock(body: unknown, settings: JoinSettings, now = Date.now()): { status: number; reply: DoorReply } {
   const set = read(settings);
   if (!set) return { status: 503, reply: { problem: 'setup' } };
-  const { url, key, secret } = set, { c, keep } = (body && typeof body === 'object' ? body : {}) as { c?: unknown; keep?: unknown };
+  const { url, key, secret } = set, { c, keep, email, invite } = (body && typeof body === 'object' ? body : {}) as { c?: unknown; keep?: unknown; email?: unknown; invite?: unknown };
   const code = readDoorCode(c, secret);
   if (!code) return { status: 404, reply: { problem: 'link' } };
   const seconds = Math.floor(now / 1000);
   if (code.expires <= seconds) return { status: 410, reply: { problem: 'expired' } };
   const identity = readKeep(keep, code.room, secret) ?? newIdentity();
   const token = doorPass({ key, secret, door: `${code.room}-${code.link}`, identity, expires: Math.min(code.expires, seconds + DOOR_PASS), now: seconds });
-  return { status: 200, reply: { url, token, host: code.host, room: code.room, keep: makeKeep(code.room, identity, secret) } };
+  // An invite says whose email it was sent to, whatever else was typed.
+  const invited = readInvite(invite, code.room, code.link, secret);
+  const typed = typeof email === 'string' && email.length <= 320 ? cleanEmail(email) : null, address = invited?.email ?? typed;
+  const mail = address ? doorMail({ email: address, ...(invited ? { invite: invited } : {}) }, code.room, identity, secret) : undefined;
+  return { status: 200, reply: { url, token, host: code.host, room: code.room, keep: makeKeep(code.room, identity, secret), ...(mail ? { mail } : {}), ...(invited ? { invited: true as const } : {}) } };
 }
 
 // ---------------------------------------------------------------- Not too often
@@ -91,7 +102,7 @@ export class Limit {
 }
 
 const limit = new Limit();
-const BODY_MOST = 1024;
+const BODY_MOST = 2048;
 
 /** The body as JSON. undefined: too big, or not JSON. */
 async function readBody(request: Request): Promise<unknown> {

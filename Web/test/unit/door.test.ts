@@ -6,6 +6,7 @@ import { codeForAll, inviteFragment, parseInvite, readVisits, shortCode } from '
 import { makeCode, makeDoorCode } from '../../src/server/invite.ts';
 import handler, { knock, Limit } from '../../src/server/join.ts';
 import { makeKeep, readKeep } from '../../src/server/keep.ts';
+import { doorAbout, makeInvite, readInvite, unseal } from '../../src/server/seal.ts';
 import { doorPass, guestToken } from '../../src/server/livekit.ts';
 
 const settings = { LIVEKIT_URL: 'wss://test.livekit.cloud', LIVEKIT_API_KEY: 'APIkey', LIVEKIT_API_SECRET: 'the secret' };
@@ -64,7 +65,7 @@ test('what is wrong with a link is said in one word', () => {
   }
 });
 
-test('the function takes a body of at most 1 KB, says busy when asked too often, and answers GET for this link as for a bad one', async () => {
+test('the function takes a body of at most 2 KB, says busy when asked too often, and answers GET for this link as for a bad one', async () => {
   const saved = { ...process.env };
   Object.assign(process.env, settings);
   const c = makeDoorCode({ room, link, expires: 4_000_000_000, host: 'Ariel' }, secret);
@@ -73,7 +74,7 @@ test('the function takes a body of at most 1 KB, says busy when asked too often,
     const ok = await post(JSON.stringify({ c }), 'a');
     assert.equal(ok.status, 200);
     assert.equal(ok.headers.get('cache-control'), 'no-store');
-    const full = JSON.stringify({ c }), exact = full + ' '.repeat(1024 - full.length);
+    const full = JSON.stringify({ c }), exact = full + ' '.repeat(2048 - full.length);
     assert.equal((await post(exact, 'a')).status, 200);
     assert.equal((await post(exact + ' ', 'a')).status, 404);
     // One that never says its size, and never ends.
@@ -138,6 +139,41 @@ test("the site's answer is used only when all of it fits together, and this comp
     assert.equal(readDoorReply({ ...reply, ...odd }), null, JSON.stringify(odd));
   }
   for (const odd of [null, undefined, 5, 'x', [], { problem: 'link' }]) assert.equal(readDoorReply(odd), null);
+  // What is sealed for the host comes along, if it looks like it. Anything else is left behind.
+  assert.equal(readDoorReply({ ...reply, mail: 'A'.repeat(80) })!.mail, 'A'.repeat(80));
+  for (const mail of [5, '', 'short', 'A'.repeat(701), `${'A'.repeat(80)} `, {}]) assert.equal('mail' in readDoorReply({ ...reply, mail })!, false, String(mail));
+  assert.equal(readDoorReply({ ...reply, invited: true })!.invited, true);
+  assert.equal('invited' in readDoorReply({ ...reply, invited: 'yes' })!, false);
+});
+
+test("an email comes back sealed for the host, and an invite's code says whose it is, whatever was typed", () => {
+  const told = (more: object) => {
+    const reply = good(knock({ c: code, ...more }, settings, now));
+    const identity = claims(reply.token).sub;
+    return { reply, identity, said: reply.mail ? JSON.parse(unseal(reply.mail, doorAbout(room, identity), secret)!) : null };
+  };
+  assert.deepEqual(told({}).said, null);
+  assert.deepEqual(told({ email: ' Sam@Example.COM ' }).said, { e: 'sam@example.com' });
+  for (const email of ['', 'sam', 'sam@', 5, ['sam@example.com'], `${'a'.repeat(400)}@example.com`]) assert.equal(told({ email }).said, null, String(email));
+  // Sealed for one name at the door, and nobody else's.
+  const one = told({ email: 'sam@example.com' });
+  assert.equal(unseal(one.reply.mail, doorAbout(room, 'guest-AAAAAAAAAAAA'), secret), null);
+  assert.equal(unseal(one.reply.mail, doorAbout('oc-ff112233445566ff', one.identity), secret), null);
+  assert.equal(unseal(one.reply.mail, doorAbout(room, one.identity), 'another'), null);
+  assert.equal(JSON.stringify(one.reply).includes('sam@example.com'), false);
+
+  const invite = makeInvite({ room, link, email: 'kim@example.com', turn: 1 }, secret, 1);
+  const invited = told({ invite, email: 'sam@example.com' });
+  assert.equal(invited.reply.invited, true);
+  assert.deepEqual(invited.said, { e: 'kim@example.com', i: readInvite(invite, room, link, secret)!.id, t: 1 });
+  // A changed code, one of another room or link, or with another secret, is no invite: only what was typed is passed on.
+  const others = [invite.slice(0, -1) + (invite.endsWith('A') ? 'B' : 'A'), makeInvite({ room: 'oc-ff112233445566ff', link, email: 'kim@example.com', turn: 1 }, secret, 1),
+    makeInvite({ room, link: 'BBBBBBBB', email: 'kim@example.com', turn: 1 }, secret, 1), makeInvite({ room, link, email: 'kim@example.com', turn: 1 }, 'another', 1), one.reply.mail!, '', 'x', 5];
+  for (const bad of others) {
+    const got = told({ invite: bad, email: 'sam@example.com' });
+    assert.equal(got.reply.invited, undefined, String(bad));
+    assert.deepEqual(got.said, { e: 'sam@example.com' }, String(bad));
+  }
 });
 
 test('Let in counts only for this visit, this guest, this room and this server', () => {

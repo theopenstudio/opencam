@@ -7,18 +7,22 @@
 //   LIVEKIT_API_KEY      the same two that join.ts has
 //   LIVEKIT_API_SECRET
 //
-// `GET` answers `{ready}`. `POST` takes `{"c": code, "to": [..], "reply"?: address, "w"?: "stream"}` with
+// `GET` answers `{ready}`. `POST` takes `{"c": code, "to": [..], "n"?: [..], "reply"?: address}` with
 // `Authorization: Bearer <pass>`, and only OpenCam can make the pass: it is signed with the API secret, is for this
 // and nothing else, holds the body's SHA-256, and is good for a few minutes. A guest's token is never taken.
 //
 // The mail is our own words, the host's name from the code, and the link, which is made here from the site's own
-// address. Nothing of the body goes in it. No address is stored or logged.
+// address. Nothing of the body goes in it. Each mail's link has a code of its own after `#i=` (seal.ts), which says to
+// whom it was sent, sealed, so the first browser that opens it comes in without asking. `n` goes with `to`, one number
+// each: which time round that person is on the room's list. `w`, from OpenCam before 1.132, is not read.
+// No address is stored or logged.
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { cleanEmail } from '../core/email.ts';
 import { Rate } from '../core/limits.ts';
 import { readRaw } from './body.ts';
 import { readDoorCode } from './invite.ts';
+import { makeInvite } from './seal.ts';
 
 export interface InviteSettings {
   RESEND_API_KEY?: string;
@@ -100,11 +104,11 @@ const escaped = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCod
 const oneLine = (name: string) => name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ').trim();
 
 /** The words of the mail. */
-export function letter(host: string, link: string, what: 'stream' | 'call'): { subject: string; text: string; html: string } {
+export function letter(host: string, link: string): { subject: string; text: string; html: string } {
   const name = oneLine(host);
-  const subject = name ? `${name} invites you to a ${what}` : `You're invited to a ${what}`;
-  const first = name ? `${name} invites you to a ${what}.` : `You're invited to a ${what}.`;
-  const how = `It opens in your browser, with nothing to install. Chrome on a computer works best, and wear headphones. ${name || 'The host'} then lets you in.`;
+  const subject = name ? `${name} invites you to a room` : "You're invited to a room";
+  const first = name ? `${name} invites you to a room.` : "You're invited to a room.";
+  const how = `It opens in your browser, with nothing to install. Chrome on a computer works best, and wear headphones. You come in once ${name || 'the host'} is there. This invite is for you: anybody else who opens it waits to be let in.`;
   const ignore = name ? `Don't know ${name}? You can ignore this mail.` : "Don't know who sent this? You can ignore this mail.";
   return {
     subject,
@@ -161,7 +165,7 @@ export async function inviteMail(request: Request, settings: InviteSettings, dep
   if (!bytes) return no(413, 'refused');
   const now = deps.now();
   if (!hostAsks(request.headers.get('authorization'), bytes, set.key, set.secret, now)) return no(401, 'refused');
-  let body: { c?: unknown; to?: unknown; reply?: unknown; w?: unknown };
+  let body: { c?: unknown; to?: unknown; n?: unknown; reply?: unknown };
   try {
     body = JSON.parse(bytes.toString('utf8')) ?? {};
   } catch {
@@ -175,20 +179,21 @@ export async function inviteMail(request: Request, settings: InviteSettings, dep
   const people = to.map((one) => (typeof one === 'string' ? cleanEmail(one) : null));
   if (people.includes(null)) return no(400, 'refused');
   const reply = typeof body.reply === 'string' ? cleanEmail(body.reply) : null;
-  const stream = body.w === 'stream';
-  const link = `${set.site}/j/${body.c as string}${stream ? '#stream' : ''}`;
-  const words = letter(code.host, link, stream ? 'stream' : 'call');
+  const turns = Array.isArray(body.n) ? body.n : [];
+  const turnOf = new Map(people.map((address, i) => [address as string, Number.isInteger(turns[i]) && (turns[i] as number) >= 0 ? (turns[i] as number) : 0]));
 
   // One mail each, one after another, so nobody sees another's address.
   let sent = 0;
   const failed: string[] = [], unsure: string[] = [], why = new Set<Problem>();
   const until = now + ALL_MOST;
-  for (const address of new Set(people as string[])) {
+  for (const [address, turn] of turnOf) {
     if (!deps.limit.ok(deps.now())) {
       failed.push(address);
       why.add('busy');
       continue;
     }
+    const invite = makeInvite({ room: code.room, link: code.link, email: address, turn }, set.secret, Math.floor(now / 60_000));
+    const words = letter(code.host, `${set.site}/j/${body.c as string}#i=${invite}`);
     const mail = { from: set.from, to: [address], ...words, ...(reply ? { reply_to: reply } : {}) };
     // The same mail to the same person in the same minute is one mail, so a second click sends nothing twice.
     const once = createHash('sha256').update(JSON.stringify([mail, Math.floor(now / 60_000)])).digest('hex');
