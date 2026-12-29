@@ -1,6 +1,6 @@
 # Present
 
-Show a whole monitor, or several, while you talk, without OpenCam's window on them. Your face floats on a monitor, and the take has both. With Stream, people join by a link: see [Stream](#stream). To show one window or app and stay in Record, see [Screen sharing](screen-sharing.md). To send somebody a piece of your screen, see [Quick screen recording](quick-screen.md).
+Show a whole monitor, or several, while you talk, without OpenCam's window on them. Your face floats on a monitor, and the take has both. With Stream, people join by a link: see [Stream](stream.md). To show one window or app and stay in Record, see [Screen sharing](screen-sharing.md). To send somebody a piece of your screen, see [Quick screen recording](quick-screen.md).
 
 ## Rules
 
@@ -36,30 +36,6 @@ Show a whole monitor, or several, while you talk, without OpenCam's window on th
 
 Not in it: several monitors in a quick screen recording, adding a monitor to several while you record, and changing the camera in the middle of a take.
 
-## Stream
-
-Present, with people in it. All of them open one link.
-
-- **Stream** asks for the monitors as Present does, copies the link, takes OpenCam's window away and runs the take. Before it can, guest calls have to be on and set up: if not, Stream says what is missing and opens that place in Settings. Present always works.
-- It can start in the middle of a take, and while you present: **Let Someone Join** in the menu. The take goes on in the same file.
-- Who opens the link waits. A card on your monitor shows their picture and name: **Let in** or **Not now**. Nobody comes in without Let in.
-- People can join at any time, also in the middle of a take, with the same link. Each is let in, floats beside the others, has a place of their own in the video and a recording of their own from when they came. Up to four are in the picture at once. Anyone after that is heard and recorded, and is not in the picture. With three or four their faces are smaller, also when yours is large.
-- They see the monitor you are on, live, and never one that isn't ticked.
-- **View**, switched while recording: Faces Over the Screen, Faces Beside the Screen, Faces Above the Screen, Just Us (Just Me with nobody there) and Only the Screen.
-- A take is never ended, cut or lost by any of this. If a stream can't open, Stream starts nothing and says why while OpenCam's window is still there. While you present already, the take goes on, and a small card near your face says why.
-- Back to OpenCam lands in the Studio with everybody still there. Stop saves the take, and the call goes on until you leave the room.
-- Saved, each on its own: each camera, each mic, each monitor, each guest's own recording, and where the pointer was and what was clicked, in `<take>.pointer.json`. No keys are ever recorded. The pointer is still drawn in the screen's video.
-
-### Chat
-
-- What everyone writes shows on your monitor in one small block: frosted glass, round, with edges that fade out. No title, no frame.
-- Each name has a color of its own, the same for the whole stream, also after leaving and coming back. The time is beside it. A private message says **only you**.
-- It comes up by itself with the first message of this stream, unless you hid it. The chat button on your face and **Show Chat** in the menu open it too.
-- Drag it by its body, resize it from every edge and corner. It keeps its place and size, and goes along to another monitor.
-- **Message** at the bottom is where you write, to everyone. A click there takes the keys, and Esc, hiding it, or a click elsewhere gives them back. The app you are in stays in front. While you write, no key stops, pauses or marks the take.
-- Hide it with the small x or **Hide Chat**. New messages then count at your face. Nothing makes a sound.
-- It is in no video. Each take keeps what was written while it ran in `<take>.chat.json`, with the clock time and the time in the take. The room keeps all of it.
-
 ## How to
 
 1. In Record, click Present before a take. During one, hover over the picture and click Present. In a room of the Studio, it is in the Control bar.
@@ -72,20 +48,11 @@ Present, with people in it. All of them open one link.
 8. To change where you and the monitors are, open the take and use the Layout row, or the row of each screen under it. See [Screen sharing](screen-sharing.md).
 9. With several monitors, the layout menus there also have **Monitors, Whole Take** and **Main Monitor, This Part**. See [Rearrange the editor](../editing/layout.md#several-monitors).
 
-To stream:
-
-1. Set up guest calls once, in Settings, Calls. See [Studio](podcast.md).
-2. In Record, click Stream. With more than one monitor, tick yours and click Start Stream.
-3. The link is copied. Send it to everyone you want.
-4. Click Let in on each card. During a take, to let people join, choose Let Someone Join in the menu, or click Present and pick People can join.
-5. To write to them, move over your face and click the chat button. To hide the chat, click its small x.
-6. Change how you all show under View. Stop and Save ends the take. Leave the room to end the call.
-
 The size of your face and where it was are remembered. The keys and the menu bar are in Settings, General.
 
 ## Not checked yet
 
-**A stream has not been tried with real people on a real Mac.** Still to try: the link, the card at the door, several people joining at different moments, what they see, each one's recording, and the chat over a real screen: how the glass looks on a white page, and typing in it with another app in front. Present is tested with a made-up camera and made-up monitors, and the pictures were drawn in memory. **Two real monitors with a real camera have not been tried yet.** On a real Mac, still to try: that the recorded monitors have none of OpenCam in them, the window going away and coming back, also from full screen, your face over an app that fills the display, dragging it, also to another monitor, the video following the mouse, unplugging a monitor, and what the lines and several recordings at once cost.
+Present is tested with a made-up camera and made-up monitors, and the pictures were drawn in memory. **Two real monitors with a real camera have not been tried yet.** On a real Mac, still to try: that the recorded monitors have none of OpenCam in them, the window going away and coming back, also from full screen, your face over an app that fills the display, dragging it, also to another monitor, the video following the mouse, unplugging a monitor, and what the lines and several recordings at once cost.
 
 ## Decisions
 
@@ -105,11 +72,6 @@ The size of your face and where it was are remembered. The keys and the menu bar
 | 2026-12-28 | Starting with fewer monitors than were ticked would be a surprise found only later. | If one can't be recorded at the start, presenting doesn't start and says why. |
 | 2026-12-28 | "Make the UI more understandable for how to record and how to enter presenter mode, maybe it should be in record." Present was a small button that showed only under the mouse. | Three big buttons in Record when nothing records: Record, Present and Stream, each with a line that says what it is. The small Present button shows only during a take. |
 | 2026-12-28 | Before a take, six buttons of the bar did nothing. | They show only during a take. The bar keeps its height, so the picture doesn't jump. |
-| 2026-12-28 | "Discord style: someone can join a stream. Stream is the word." | Stream: Present, and people join by one link. A room of the Studio that OpenCam makes and uses again, so there is one call system and one recording. Instead of a call of its own inside Present. |
-| 2026-12-28 | Several people can join a stream, at any time, also in the middle of a take. | All with the same link, each let in, each with a place and a recording of their own. Four fit in the picture. |
-| 2026-12-28 | "Add the ability to chat midway, a separate item, stored as well so we can isolate it. Time stamps, minimal, iced out block, rounded edges blurring out, resizable and hidable, names in different colors." The chat was only in OpenCam's window, which is away while you present. | A frosted block on the monitor (ARI-1280), over the chat that was already there. Each take saves its own, apart from the video. |
-| 2026-12-28 | An empty block over your screen is in the way. | It comes with the first message. |
-| 2026-12-28 | Should private messages go to an editor with the raw package? | No. They stay in the take's own file. |
 | 2026-12-28 | Could the list of monitors open twice with four buttons for it? | It opens on the one that was pressed, and only there. |
 
 ## Code

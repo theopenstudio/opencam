@@ -2,7 +2,7 @@ import Document
 import Foundation
 
 /// A stream: what you present, with people who join by a link. It is a room of the Studio that OpenCam makes and uses again,
-/// so the door, the call and the guests' own recordings are the Studio's. See docs/features/recording/present.md.
+/// so the door, the call and the guests' own recordings are the Studio's. See docs/features/recording/stream.md.
 extension AppModel {
     /// What is missing before somebody can join. nil: nothing.
     var streamMissing: String? { call.missing }
