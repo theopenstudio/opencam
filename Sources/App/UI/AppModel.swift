@@ -1625,6 +1625,7 @@ final class AppModel: ObservableObject {
     /// What you share goes to the guests too, while there is a call: the monitor you are on while presenting, else the main screen of the layout.
     func shareScreen(_ on: Bool) {
         scene.screen.hidesOwnApp = on
+        for one in scene.monitors.values { one.hidesOwnApp = on }
         let source = on ? [present.liveSource, scene.scene.mainScreen, .screen(0)].compactMap { $0 }.first { scene.capture(of: $0) != nil } : nil
         guard let source, let capture = scene.capture(of: source), let size = scene.size(of: source) else {
             watched?.watch(nil)

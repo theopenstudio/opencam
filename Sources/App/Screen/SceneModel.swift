@@ -16,6 +16,12 @@ final class SceneModel: ObservableObject {
     /// Stopped in the middle of a take. Their files are closed with it, so each is as long as the take, like the first one's.
     private var stopped: [Int: ScreenCapture] = [:]
     private var nextMonitor = 1
+    /// The most screens Add screen gives a take: with more, none of them could be read.
+    static let most = 4
+    /// The numbers of those Add screen made. Presenter mode makes and takes away its own, and leaves these.
+    private var added: Set<Int> = []
+    /// Asks which screen, window or app a capture takes. Tests answer themselves.
+    var ask: (ScreenCapture) -> Void = { $0.choose() }
     /// The take they write beside, and its clock. nil: none.
     private var taking: (movie: URL, time: () -> CMTime?)?
     /// Which file of each is being written, when they changed, and when their sizes did.
@@ -372,8 +378,8 @@ final class SceneModel: ObservableObject {
     }
     /// How big the screen is in its video.
     var recorded: CGSize? { main.map { scene.visible($0.size, of: $0.source).size } }
-    /// Where the button to remove the screen goes, in the preview.
-    @Published var corner: CGPoint?
+    /// Where each screen's button to remove it goes, in the preview.
+    @Published var corners: [CardSource: CGPoint] = [:]
     /// Where the whole frame is, in the preview.
     @Published var picture: CGRect?
 
@@ -423,7 +429,7 @@ final class SceneModel: ObservableObject {
     func set(_ new: SceneLayout.Mode) {
         if new != .camera, screenSize == nil {
             wanted = SceneLayout(mode: new)
-            screen.choose()
+            ask(screen)
             return
         }
         guard !isMode(new) else { return }
@@ -435,7 +441,68 @@ final class SceneModel: ObservableObject {
     func chooseScreen() {
         // With someone else in the picture, a new screen joins what is there.
         wanted = arrangement != nil ? others.isEmpty ? scene : nil : SceneLayout(mode: mode == .camera ? .overlay : mode)
-        screen.choose()
+        ask(screen)
+    }
+
+    /// The screens in the take, counted.
+    var screenCount: Int { sources.filter(\.isScreen).count }
+
+    /// Add screen: one more screen, window or app beside what is there, with a capture and a file of its own. Before a take and during one.
+    func addScreen() {
+        dropUnpicked()
+        guard hasScreen else { return chooseScreen() }
+        guard screenCount < Self.most else {
+            onProblem?("\(Self.most) screens is the most a take can have. Remove one to add another.")
+            return
+        }
+        // The first one's place is free again.
+        guard screenSize != nil else {
+            wanted = nil
+            return ask(screen)
+        }
+        let n = nextMonitor, capture = monitor(n)
+        added.insert(n)
+        capture.onCancel = { [weak self] in MainActor.assumeIsolated { self?.dropUnpicked() } }
+        capture.onProblem = { [weak self] why in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let there = self.monitorSizes[n] != nil
+                self.onProblem?(there ? "\(self.screenName(.screen(n))): \(why) The rest is recorded as before." : "\(why) The screen was not added.")
+                if !there { self.dropUnpicked() }
+            }
+        }
+        ask(capture)
+    }
+
+    /// One that was asked for and never picked goes, and its number is free again.
+    private func dropUnpicked() {
+        for n in added.sorted(by: >) where monitors[n] != nil && monitorSizes[n] == nil && monitors[n]?.isSharing != true {
+            let capture = monitors[n]!
+            capture.onChange = nil
+            capture.stop()
+            // It never had a picture, so it has no file.
+            capture.finish(at: 0) { _, _ in }
+            monitors[n] = nil
+            added.remove(n)
+            if n == nextMonitor - 1 { nextMonitor = n }
+        }
+    }
+
+    /// Takes one screen out of the take. The others go on.
+    func remove(_ source: CardSource) {
+        guard case let .screen(n) = source else { return }
+        if n == 0 { screen.stop() } else { removeMonitor(n) }
+    }
+
+    /// One Add screen made has its first picture: all the screens side by side, your face on the main one.
+    private func joined() {
+        guard screenCount > 1 else { return }
+        let me = scene.shows(.me)
+        var new = scene.arranged(arrangement == .staggered ? .staggered : .monitors, has: sources, main: scene.mainScreen, frame)
+        if !me { new = new.hiding(.me, has: sources, frame) }
+        lay(new)
+        changed()
+        onArranged?()
     }
 
     /// The next screen that comes is laid out like this. nil: none is coming after all.
@@ -527,20 +594,27 @@ final class SceneModel: ObservableObject {
 
     /// Another monitor, recorded beside `screen` in a file of its own. `share` gets its capture going. Returns its number.
     func addMonitor(_ share: (ScreenCapture) async throws -> Void) async throws -> Int {
-        let n = nextMonitor, capture = ScreenCapture()
-        nextMonitor += 1
-        capture.onChange = { [weak self, weak capture] size, _ in MainActor.assumeIsolated { self?.monitorChanged(n, capture, size) } }
-        capture.onSource = { [weak self] file, t, _ in MainActor.assumeIsolated { self?.monitorSource(n, file, t) } }
-        // Whatever goes wrong with one, the camera and the other monitors are left alone.
-        capture.onProblem = { [weak self] why in MainActor.assumeIsolated { self?.onProblem?("Monitor \(n + 1): \(why) The rest is recorded as before.") } }
-        hides(capture)
-        monitors[n] = capture
-        record(n, capture)
+        let n = nextMonitor, capture = monitor(n)
         do { try await share(capture) } catch {
             removeMonitor(n)
             throw error
         }
         return n
+    }
+
+    /// A capture beside `screen`, on its number, written with the take when one runs.
+    private func monitor(_ n: Int) -> ScreenCapture {
+        let capture = ScreenCapture()
+        nextMonitor = n + 1
+        capture.onChange = { [weak self, weak capture] size, _ in MainActor.assumeIsolated { self?.monitorChanged(n, capture, size) } }
+        capture.onSource = { [weak self] file, t, _ in MainActor.assumeIsolated { self?.monitorSource(n, file, t) } }
+        // Whatever goes wrong with one, the camera and the other monitors are left alone.
+        capture.onProblem = { [weak self] why in MainActor.assumeIsolated { self?.onProblem?("Monitor \(n + 1): \(why) The rest is recorded as before.") } }
+        hides(capture)
+        capture.hidesOwnApp = screen.hidesOwnApp
+        monitors[n] = capture
+        record(n, capture)
+        return capture
     }
 
     private func record(_ n: Int, _ capture: ScreenCapture) {
@@ -551,8 +625,10 @@ final class SceneModel: ObservableObject {
     private func monitorChanged(_ n: Int, _ capture: ScreenCapture?, _ size: CGSize?) {
         guard let capture, monitors[n] === capture else { return }
         guard let size else { return dropMonitor(n) }
+        let new = monitorSizes[n] == nil
         if monitorSizes[n] != size { monitorResized[n] = time?() }
         monitorSizes[n] = size
+        if new, added.contains(n) { joined() }
         onLayout?()
         onShared?()
     }
@@ -573,7 +649,9 @@ final class SceneModel: ObservableObject {
         let had = sources, shown = monitorSizes[n] != nil
         monitors[n] = nil
         monitorSizes[n] = nil
+        added.remove(n)
         if taking != nil { stopped[n] = capture }
+        if taking == nil, monitors.isEmpty { nextMonitor = 1 }
         guard shown else { return }
         if hasScreen { gone(.screen(n), had: had) } else { noScreenLeft() }
         changed()
@@ -587,18 +665,21 @@ final class SceneModel: ObservableObject {
         dropMonitor(n)
     }
 
-    /// All the monitors beside `screen`. The layout is left to what happens to `screen`: it is stopped after this, or has stopped already.
-    func removeMonitors() {
-        let had = !monitorSizes.isEmpty
-        for (n, capture) in monitors {
+    /// The monitors presenter mode records beside `screen`, not those Add screen made. `all`: those too.
+    /// The layout is left to what happens to `screen`: it is stopped after this, or has stopped already.
+    func removeMonitors(all: Bool = false) {
+        var had = false
+        for (n, capture) in monitors where all || !added.contains(n) {
+            had = had || monitorSizes[n] != nil
             capture.onChange = nil
             capture.stop()
             if taking != nil { stopped[n] = capture }
+            monitors[n] = nil
+            monitorSizes[n] = nil
+            added.remove(n)
         }
-        monitors = [:]
-        monitorSizes = [:]
-        if taking == nil { nextMonitor = 1 }
-        if had, screenSize == nil {
+        if taking == nil, monitors.isEmpty { nextMonitor = 1 }
+        if had, !hasScreen {
             noScreenLeft()
             changed()
         } else if had {
@@ -608,7 +689,7 @@ final class SceneModel: ObservableObject {
 
     /// Remove screen: every screen there is.
     func removeScreens() {
-        removeMonitors()
+        removeMonitors(all: true)
         screen.stop()
     }
 
@@ -654,7 +735,7 @@ final class SceneModel: ObservableObject {
         for (n, capture) in all.sorted(by: { $0.key < $1.key }) {
             group.enter()
             capture.finish(at: end) { problem, _ in
-                if let problem, other == nil { other = "Monitor \(n + 1) was not saved: \(problem) The rest is fine." }
+                if let problem, other == nil { other = "Screen \(n + 1) was not saved: \(problem) The rest is fine." }
                 group.leave()
             }
         }
@@ -707,8 +788,14 @@ struct ScreenMenu: View {
         let shared = scene.hideScreen, said = hidden.said(shared)
         let fills = LayoutChoices.canFill(scene.scene)
         PillMenu {
+            Button("Add screen...") { scene.addScreen() }
             Button("Change screen...") { scene.chooseScreen() }
-            Button("Remove screen") { scene.removeScreens() }
+            if scene.screenCount > 1 {
+                ForEach(scene.sources.filter(\.isScreen), id: \.self) { source in Button("Remove \(scene.screenName(source))") { scene.remove(source) } }
+                Button("Remove all screens") { scene.removeScreens() }
+            } else {
+                Button("Remove screen") { scene.removeScreens() }
+            }
             if scene.podcast { Toggle("Record its sound", isOn: Binding(get: { scene.wantsSound }, set: { _ in scene.toggleSound() })) }
             Divider()
             ForEach(scene.choices) { choice in Toggle(choice.title, isOn: Binding(get: { choice.on }, set: { _ in scene.use(choice.scene) })) }
@@ -735,17 +822,17 @@ struct ScreenMenu: View {
     }
 }
 
-/// Picks a screen, window or app.
+/// Picks a screen, window or app. Every click adds one more.
 struct AddScreenButton: View {
     @ObservedObject var scene: SceneModel
     var compact = false
     var tip = true
 
     var body: some View {
-        Button { scene.chooseScreen() } label: {
+        Button { scene.addScreen() } label: {
             HStack(spacing: 5) {
-                Image(systemName: "display")
-                if !compact { Text("Add screen...") }
+                Image(systemName: "plus.rectangle.on.rectangle")
+                if !compact { Text("Add screen") }
             }
         }
         .buttonStyle(.pill).accessibilityLabel("Add screen").howTo("Add screen", nativeTooltip: tip)
@@ -761,21 +848,23 @@ struct FaceChoices: View {
     }
 }
 
-/// On the shared screen, in the preview.
+/// On each shared screen, in the preview: its own X.
 struct RemoveScreenButton: View {
     @ObservedObject var scene: SceneModel
     @ObservedObject var full: FullPicture
 
     var body: some View {
-        if let at = scene.corner {
-            Button { scene.removeScreens() } label: {
+        let several = scene.screenCount > 1
+        ForEach(scene.corners.keys.sorted { ($0.screenNumber ?? 0) < ($1.screenNumber ?? 0) }, id: \.self) { source in
+            let name = several ? "Remove \(scene.screenName(source))" : "Remove screen"
+            Button { scene.remove(source) } label: {
                 Image(systemName: "xmark.circle.fill").font(.system(size: 22)).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.7))
             }
             .buttonStyle(.plain).focusable(false)
-            .accessibilityLabel("Remove screen")
-            .howTo("Remove screen")
+            .accessibilityLabel(name)
+            .howTo("Remove screen", several ? name : nil)
             .opacity(full.on && !full.shown ? 0 : 1).allowsHitTesting(!full.on || full.shown)
-            .position(at)
+            .position(scene.corners[source] ?? .zero)
         }
     }
 }
