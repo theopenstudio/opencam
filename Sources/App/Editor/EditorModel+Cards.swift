@@ -422,7 +422,9 @@ extension EditorModel {
             let maker = AVAssetImageGenerator(asset: AVURLAsset(url: other.media.movie))
             maker.appliesPreferredTrackTransform = true
             maker.maximumSize = CGSize(width: 1280, height: 1280)
-            return try? await maker.image(at: EditMedia.time(max(0, t + other.shift))).image
+            let at = max(0, t + other.shift)
+            guard let read = try? await maker.image(at: EditMedia.time(at)) else { return nil }
+            return media.covered(read.image, file: other.media.movie, at: [at, read.actualTime.seconds])
         }
         guard source.isScreen else { return source != .me ? nil : await media.cameraFrame(timeline, file: s.media.movie.lastPathComponent, at: t, camera: cameraAtHead, maxWidth: 1280) }
         guard let n = source.screenNumber, let screen = s.media.file(of: n, in: s.scene) else { return nil }
@@ -430,7 +432,7 @@ extension EditorModel {
         maker.maximumSize = CGSize(width: 1600, height: 1600)
         maker.requestedTimeToleranceBefore = EditMedia.time(0.5)
         maker.requestedTimeToleranceAfter = EditMedia.time(0.5)
-        guard let image = try? await maker.image(at: EditMedia.time(t)).image else { return nil }
+        guard let read = try? await maker.image(at: EditMedia.time(t)), let image = media.covered(read.image, file: screen.url, at: [t, read.actualTime.seconds]) else { return nil }
         return image.cropping(to: s.scene.visible(CGSize(width: image.width, height: image.height), of: source)) ?? image
     }
 }

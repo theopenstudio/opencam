@@ -424,7 +424,7 @@ struct EditTimeline: View {
     @AppStorage("timelineSize") private var scale = 1.0
 
     enum Drag: Equatable {
-        case head, section(Timeline.Section), trim(Timeline.Section, Bool), edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID), note(UUID), noteEnd(UUID, Bool), layout(EditorModel.LayoutPart), layoutEnd(EditorModel.LayoutPart, Bool), layoutRow(Double)
+        case head, section(Timeline.Section), trim(Timeline.Section, Bool), edge(UUID, Bool), blurEnd(UUID, Bool), blur(UUID), key(UUID), note(UUID), noteEnd(UUID, Bool), layout(EditorModel.LayoutPart), layoutEnd(EditorModel.LayoutPart, Bool), layoutRow(Double)
         /// A moment on the row of an item, and an end of a bar there, which is an end of a layout.
         case item(CardSource, Double), itemEnd(CardSource, Double, EditorModel.LayoutPart, Bool)
     }
@@ -444,7 +444,7 @@ struct EditTimeline: View {
     }
     /// The rows without the picture and the voice.
     private var around: Double {
-        let rows = (edit.maskRows.map(\.row).max() ?? -1) + 1
+        let rows = edit.maskLines
         return Self.ruler + Self.gap + (rows > 0 ? Self.gap + Double(rows) * Self.blurRow : 0)
             + (noteLines > 0 ? Self.gap + Double(noteLines) * Self.blurRow : 0) + (edit.hasLayouts ? Self.gap + Self.blurRow + itemsHeight : 0)
             + (edit.hasAngles ? Self.gap + Self.blurRow : 0)
@@ -453,14 +453,14 @@ struct EditTimeline: View {
     private var noteRows: [(note: Note, row: Int)] { Note.rows(edit.timeline.notes ?? [], length: edit.length) }
     private var noteLines: Int { (noteRows.map(\.row).max() ?? -1) + 1 }
     private var notesTop: Double {
-        let rows = (edit.maskRows.map(\.row).max() ?? -1) + 1
+        let rows = edit.maskLines
         return blurTop + Double(rows) * Self.blurRow + (rows > 0 ? Self.gap : 0)
     }
     var height: Double { tall * 2 + around }
     /// Several rows of notes have one label.
     private var noteGap: Double { Double(max(0, noteLines - 1)) * Self.blurRow }
     /// Several rows of blurs have one label.
-    private var rowsGap: Double { Double(max(0, edit.maskRows.map(\.row).max() ?? 0)) * Self.blurRow }
+    private var rowsGap: Double { Double(max(0, edit.maskLines - 1)) * Self.blurRow }
     private var angleTop: Double { edit.hasAngles ? height - Self.blurRow : .infinity }
     var layoutTop: Double { edit.hasLayouts ? (angleTop.isFinite ? angleTop - Self.gap : height) - Self.blurRow - itemsHeight : .infinity }
 
@@ -620,7 +620,7 @@ struct EditTimeline: View {
                 }
                 .frame(height: tall)
             }
-            if !edit.timeline.hidden.isEmpty { Text("Masking").frame(height: Self.blurRow).howTo("When it shows") }
+            if edit.maskLines > 0 { Text("Masking").frame(height: Self.blurRow).howTo("When it shows") }
             if noteLines > 0 { Text("Notes").frame(height: Self.blurRow).padding(.top, rowsGap).howTo("Note") }
             if edit.hasLayouts {
                 VStack(alignment: .leading, spacing: 0) {
@@ -681,7 +681,7 @@ struct EditTimeline: View {
             row("Picture", edit.timeline.pictureOn, "video.fill", "video.slash", "Show or hide the picture, here and in the export. Right-click to replace it with a camera's video.") { edit.togglePicture() }
                 .contextMenu { PictureMenu(model: .shared, edit: edit) }
             row("Voice", edit.timeline.voiceOn, "waveform", "speaker.slash", "Turn the voice on or off, here and in the export.") { edit.toggleVoice() }
-            if !edit.timeline.hidden.isEmpty { mark("Masking", "eye.slash", "When it shows") }
+            if edit.maskLines > 0 { mark("Masking", "eye.slash", "When it shows") }
             if noteLines > 0 { mark("Notes", "note.text", "Note").padding(.top, rowsGap) }
             if edit.hasLayouts { VStack(spacing: 0) { itemMarks }.padding(.top, noteLines > 0 ? noteGap : rowsGap).offset(y: -Self.gap - 1) }
             if edit.hasAngles { mark("Angle", "camera", "Switch cameras").padding(.top, edit.hasLayouts ? 0 : noteLines > 0 ? noteGap : rowsGap) }
@@ -704,7 +704,7 @@ struct EditTimeline: View {
     }
 
     private func grab(_ p: CGPoint, _ per: Double) -> Drag? {
-        if let hit = layout(at: p, per) ?? item(at: p, per) ?? note(at: p, per) ?? blur(at: p, per) { return hit }
+        if let hit = layout(at: p, per) ?? item(at: p, per) ?? note(at: p, per) ?? key(at: p, per) ?? blur(at: p, per) { return hit }
         guard p.y >= Self.ruler, p.y < blurTop else { return nil }  // above the blurs
         let v = edit.left + p.x * per, axis = edit.axis
         if let b = edit.section(at: v) {
@@ -723,7 +723,7 @@ struct EditTimeline: View {
         switch held {
         case .edge?, .blurEnd?, .noteEnd?, .layoutEnd?, .itemEnd?, .trim?: return .sideways
         case .blur? where drag != nil || armed, .note? where drag != nil || armed, .section? where moving || armed: return .move
-        case .blur?, .note?, .head?, .section?, .layout?, .layoutRow?, .item?, nil: return nil
+        case .blur?, .key?, .note?, .head?, .section?, .layout?, .layoutRow?, .item?, nil: return nil
         }
     }
 
@@ -753,6 +753,7 @@ struct EditTimeline: View {
             let b = edit.timeline.blur(id)
             if drag != nil { return time(start ? b?.start : b?.end) }
             return start ? "Drag to change when the blur starts" : "Drag to change when the blur ends"
+        case let .key(id)?: return edit.keyHint(id)
         case let .blur(id)?:
             return drag != nil ? time(edit.timeline.blur(id)?.start) : armed ? "Drag to move it" : "Drag: playhead. Cmd or Shift and drag: move it. Right-click for more."
         case let .noteEnd(id, start)?:
@@ -782,6 +783,13 @@ struct EditTimeline: View {
         else { return nil }
         if n.end != nil, abs(t - n.end!) <= slack { return .noteEnd(n.id, false) }
         return abs(t - n.start) <= slack ? .noteEnd(n.id, true) : .note(n.id)
+    }
+
+    /// The found key under the mouse. It is picked, never dragged.
+    private func key(at p: CGPoint, _ per: Double) -> Drag? {
+        guard p.y >= blurTop, p.y < blurTop + Double(edit.maskLines) * Self.blurRow else { return nil }
+        let t = edit.recorded(at: edit.left + p.x * per), slack = 3 * per
+        return edit.keyBars.last { $0.row == Int((p.y - blurTop) / Self.blurRow) && t >= $0.range.start - slack && t <= $0.range.end + slack }.map { .key($0.id) }
     }
 
     /// The blur under the mouse, and which end of it.
@@ -835,6 +843,9 @@ struct EditTimeline: View {
                     if PressAction.at(.part, keys) != .move { edit.pause(); drag = .head }
                 }
                 if case let .noteEnd(id, _) = hit { edit.selection = .note(id) }
+            } else if case let .key(id)? = key(at: press, per) {
+                drag = .key(id)
+                edit.pickKey(id, go: false)
             } else if let hit = blur(at: press, per) {
                 drag = hit
                 edit.pause()
@@ -890,7 +901,8 @@ struct EditTimeline: View {
         let per = perPoint(width), v = edit.left + Double(now.x) * per
         defer { moving = false; trimmed = 0 }
         switch drag {
-        case .head? where abs(now.x - press.x) < 3 && (note(at: press, per) ?? blur(at: press, per)) != nil: break  // it was selected by the press
+        case .head? where abs(now.x - press.x) < 3 && (note(at: press, per) ?? blur(at: press, per)) != nil: break
+        case let .key(id)?: edit.pickKey(id)  // it was selected by the press
         case .head? where abs(now.x - press.x) < 3 && item(at: press, per) != nil: clickItem(at: now, per)
         case .layoutEnd? where abs(now.x - press.x) < 2 && item(at: press, per) != nil: clickItem(at: now, per)
         case .head? where abs(now.x - press.x) < 3 && layout(at: press, per) != nil:  // a click on the Layout row
@@ -902,7 +914,7 @@ struct EditTimeline: View {
         case let .section(s)?: if let to = edit.drop(s, at: v) { edit.move(s, before: to.before) }
         default: break
         }
-        if case .trim? = drag { edit.endDrag("Trim") } else if case .edge? = drag { edit.endDrag("Move Cut") } else if case .layoutEnd? = drag { edit.endDrag("Move Layout") } else if case .note? = drag { edit.endDrag("Move Note") } else if case .noteEnd? = drag { edit.endDrag("Move Note") } else { edit.endDrag("Move Masking") }
+        if case .trim? = drag { edit.endDrag("Trim") } else if case .edge? = drag { edit.endDrag("Move Cut") } else if case .layoutEnd? = drag { edit.endDrag("Move Layout") } else if case .key? = drag {} else if case .note? = drag { edit.endDrag("Move Note") } else if case .noteEnd? = drag { edit.endDrag("Move Note") } else { edit.endDrag("Move Masking") }
         drag = nil
     }
 
@@ -1163,6 +1175,20 @@ struct EditTimeline: View {
                 }
             }
           }
+        }
+        // Keys found: covered ones solid, those asked about dashed.
+        for bar in edit.keyBars {
+            for r in spans(bar.range.start, bar.range.end, blurTop + Double(bar.row) * Self.blurRow, Self.blurRow - 2) {
+                let on = edit.pickedKey == bar.id, shape = Path(roundedRect: r, cornerRadius: 4)
+                if bar.asks {
+                    c.fill(shape, with: .color(Kit.amber.opacity(on ? 0.45 : 0.22)))
+                    c.stroke(Path(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 4), with: .color(Kit.amber), style: .init(lineWidth: on ? 2 : 1, dash: [3, 2]))
+                } else {
+                    c.fill(shape, with: .color(.purple.opacity(on ? 1 : 0.7)))
+                    if on { c.stroke(Path(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: 4), with: .color(.white), lineWidth: 2) }
+                }
+                if r.width > 16 { c.draw(Text(Image(systemName: "key.fill")).font(.system(size: 8)).foregroundColor(.white), at: CGPoint(x: max(r.minX, 0) + 9, y: r.midY)) }
+            }
         }
         if edit.hasLayouts {
             let monitors = edit.hasMonitors

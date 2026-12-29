@@ -108,6 +108,7 @@ extension EditMedia {
             parts: parts, edit: t, transcript: words.map { RawPackage.transcript($0, t, pieces) }, missing: missing,
             notes: t.placedNotes(in: length, files: Set(fills.keys), minimum: kit.minimumNoteLength), general: kit.exportedGeneral(t), kit: kit, fileTitle: fileTitle,
             pointers: all.filter { !$0.isFootage }.flatMap { PointerTrack.files(for: $0.movie) },
-            chats: all.filter { !$0.isFootage }.compactMap { one in ChatTrack.load(for: one.movie)?.open.map { (ChatTrack.url(for: one.movie), $0) } })
+            chats: all.filter { !$0.isFootage }.compactMap { one in ChatTrack.load(for: one.movie)?.open.map { (ChatTrack.url(for: one.movie), $0) } },
+            coveredKeys: !keys.isEmpty)
     }
 }
