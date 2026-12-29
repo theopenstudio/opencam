@@ -13,7 +13,7 @@ final class StreamInviteTests: XCTestCase {
     private var dir: URL!, model: AppModel!, engine: PretendEngine!, page: CallPage!
     private var was: [(String, Any?)] = []
     private var copied: [String] = [], mails: [URL] = [], shares: [CGDirectDisplayID] = []
-    private let keys = ["recordingsFolder", "project", "projectBeforeRoom", "frame", "screenFill", AfterStop.key, "afterTake", StudioSettings.fullKey, "presentMonitors", "presentWay"]
+    private let keys = ["recordingsFolder", "project", "projectBeforeRoom", "frame", "screenFill", AfterStop.key, "afterTake", StudioSettings.fullKey, "presentMonitors", "presentWay", "presentView", "faceShape"]
     private var invite: StreamInvite { model.invite }
     private var present: PresentModel { model.present }
     private let one = Monitor(id: 91, name: "Built-in Retina Display", frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), room: CGRect(x: 0, y: 70, width: 1920, height: 985))
