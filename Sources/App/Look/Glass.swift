@@ -15,6 +15,12 @@ enum Kit {
     /// Words that matter less. Still easy to read on glass.
     static let quiet = Color.white.opacity(0.88)
 
+    /// What fills a button.
+    static func button(on: Bool, over: Bool, icy: Bool) -> Color {
+        if icy { return on ? .white.opacity(0.18) : over ? .white.opacity(0.1) : .black.opacity(0.08) }
+        return on ? self.on : over ? .white.opacity(0.19) : fill
+    }
+
     /// Answers a click. Nothing moves by itself, and nothing bounces.
     static let quick = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.18)
     static let move = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.22)
@@ -131,53 +137,112 @@ private struct GlassBack: View {
     }
 }
 
-/// Frosted glass with soft edges, for a window of its own over other apps: what is behind the window shows through, blurred, and it melts into it.
-final class IcedGlass: NSView {
-    static let corner = 30.0, feather = 12.0
-    /// Over the blur, so white words read over a white page too.
-    static let tint = NSColor(srgbRed: 0.06, green: 0.07, blue: 0.1, alpha: 0.5)
-    private let blur = NSVisualEffectView(), shade = NSView()
+/// Crisp icy glass for what floats over other apps while you present: the pill, what opens from it and its notices.
+/// What is behind is blurred and lightly darkened, so white words read over a white page, with a bright hairline edge and no soft one.
+private struct IcyBack: View {
+    let corner: Double
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.icyStandIn) private var standIn
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous), strong = contrast == .increased
+        ZStack {
+            if solid || strong {
+                Color(red: 0.1, green: 0.12, blue: 0.16).opacity(0.97)
+            } else {
+                if let standIn {
+                    GeometryReader { geo in
+                        let at = geo.frame(in: .named(Icy.desk))
+                        Image(decorative: standIn, scale: 2).offset(x: -at.minX, y: -at.minY).frame(width: at.width, height: at.height, alignment: .topLeading)
+                    }
+                } else {
+                    IcyBlur(corner: corner)
+                }
+                Icy.tint
+            }
+            // The gloss: only along the top, above where words start.
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Icy.gloss)
+                Spacer(minLength: 0)
+            }
+        }
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(strong ? 0.9 : 0.62), .white.opacity(strong ? 0.7 : 0.22)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+        // Only around it: nothing is under the glass.
+        .background {
+            shape.fill(.black).shadow(color: .black.opacity(0.32), radius: 5, y: 2)
+                .mask { Rectangle().padding(-24).overlay { shape.blendMode(.destinationOut) }.compositingGroup() }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// macOS's own blur of what is behind the window, cut to the block's corners.
+private struct IcyBlur: NSViewRepresentable {
+    let corner: Double
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let blur = NSVisualEffectView()
         blur.material = .hudWindow
         blur.blendingMode = .behindWindow
         // The app is never in front while it shows.
         blur.state = .active
         blur.appearance = NSAppearance(named: .vibrantDark)
-        blur.maskImage = Self.mask()
-        shade.wantsLayer = true
-        shade.layer?.backgroundColor = Self.tint.cgColor
-        blur.addSubview(shade)
-        addSubview(blur)
+        blur.maskImage = Self.mask(corner)
+        return blur
     }
 
-    required init?(coder: NSCoder) { nil }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 
-    override func layout() {
-        super.layout()
-        blur.frame = bounds
-        shade.frame = blur.bounds
-    }
-
-    /// A rounded block whose edges fade out. It stretches to any size from its middle.
-    static func mask() -> NSImage {
-        let cap = corner + feather * 2, side = cap * 2 + 1
+    /// Stretches to any size from its middle.
+    static func mask(_ corner: Double) -> NSImage {
+        let cap = (corner * 1.6).rounded(.up), side = cap * 2 + 1
         let image = NSImage(size: CGSize(width: side, height: side), flipped: false) { all in
-            guard let c = NSGraphicsContext.current?.cgContext else { return false }
-            // Only the soft shadow of a block drawn far outside lands here, which is a blurred block.
-            let far = 4000.0, block = all.insetBy(dx: feather, dy: feather)
-            let scale = c.ctm.a
-            c.setShadow(offset: CGSize(width: far * scale, height: 0), blur: feather * scale, color: NSColor.black.cgColor)
-            c.addPath(CGPath(roundedRect: block.offsetBy(dx: -far, dy: 0), cornerWidth: corner, cornerHeight: corner, transform: nil))
-            c.fillPath()
+            NSColor.black.setFill()
+            NSBezierPath(cgPath: RoundedRectangle(cornerRadius: corner, style: .continuous).path(in: all).cgPath).fill()
             return true
         }
         image.capInsets = NSEdgeInsets(top: cap, left: cap, bottom: cap, right: cap)
         image.resizingMode = .stretch
         return image
     }
+}
+
+enum Icy {
+    /// As light as white words allow. macOS's material under it already darkens: a 0.157 grey at 40 percent over the blur.
+    /// With this on top, white on it has a contrast of about 4.8 over a pure white page.
+    static let tint = Color(red: 0.04, green: 0.16, blue: 0.30).opacity(0.43)
+    static let gloss = 10.0
+    /// Room around a block in its window, for its shadow.
+    static let shadow = 12.0
+    /// Where a picture's stand-in for the blur is counted from.
+    static let desk = "icyDesk"
+}
+
+private struct OnIcyKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// On the light icy glass, where a button's white fill would leave its white words too faint.
+    var onIcy: Bool {
+        get { self[OnIcyKey.self] }
+        set { self[OnIcyKey.self] = newValue }
+    }
+}
+
+private struct IcyStandInKey: EnvironmentKey { static let defaultValue: CGImage? = nil }
+
+extension EnvironmentValues {
+    /// For pictures drawn in memory, where there is no blur: what is behind, blurred already, at two pixels a point.
+    var icyStandIn: CGImage? {
+        get { self[IcyStandInKey.self] }
+        set { self[IcyStandInKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Puts this on the icy glass of what floats over other apps.
+    func icy(_ corner: Double) -> some View { environment(\.onIcy, true).background { IcyBack(corner: corner) } }
 }
 
 struct SheetBack: View {
@@ -259,12 +324,13 @@ struct PillStyle: ButtonStyle {
         @Environment(\.isEnabled) private var enabled
         @Environment(\.controlSize) private var controls
         @Environment(\.accessibilityReduceMotion) private var still
+        @Environment(\.onIcy) private var icy
 
         var body: some View {
             let small = controls == .small || controls == .mini, large = controls == .large
             configuration.label.font(.system(size: small ? 11.5 : large ? 14 : 12, weight: .medium)).lineLimit(1).foregroundStyle(main ? Color(hex: 0x1a1c22) : .white)
                 .padding(.horizontal, small ? 10 : large ? 16 : 12).frame(height: small ? 24 : large ? 34 : 28)
-                .background(tint ?? (on ? Kit.on : over ? .white.opacity(0.19) : Kit.fill), in: Capsule())
+                .background(tint ?? Kit.button(on: on, over: over, icy: icy), in: Capsule())
                 .overlay(Capsule().strokeBorder(on ? .white.opacity(0.55) : Kit.line))
                 .contentShape(Capsule())
                 .opacity(enabled ? configuration.isPressed ? 0.8 : 1 : 0.45)
@@ -333,11 +399,12 @@ struct RoundStyle: ButtonStyle {
         let configuration: Configuration, size: Double, on: Bool
         @State private var over = false
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.onIcy) private var icy
         @Environment(\.accessibilityReduceMotion) private var still
 
         var body: some View {
             configuration.label.font(.system(size: size * 0.43, weight: .medium)).frame(width: size, height: size)
-                .background(on ? Kit.on : over ? .white.opacity(0.19) : Kit.fill, in: Circle()).overlay(Circle().strokeBorder(Kit.line))
+                .background(Kit.button(on: on, over: over, icy: icy), in: Circle()).overlay(Circle().strokeBorder(Kit.line))
                 .contentShape(Circle())
                 .opacity(enabled ? configuration.isPressed ? 0.8 : 1 : 0.45)
                 .scaleEffect(configuration.isPressed && !still ? 0.97 : 1)

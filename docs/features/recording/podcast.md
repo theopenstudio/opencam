@@ -163,6 +163,7 @@ Two people in one recording. A room of its own, beside Record. In the code and i
 | 2026-12-25 | New room opened a form for a name, in the panel far from the button, and the list of rooms had no way to add one. Ariel: "why can't it be easier to create rooms?" | One click makes it, from the Control bar or the list, with a name that can be changed. The form is gone. |
 | 2026-12-27 | A review: the copy the call keeps of a guest was numbered from 0 at each visit. Whoever came back in the same part got names that were on the disk already, so the rest was not kept. | The host page counts on for each guest, for as long as that page is open. If the page itself loads again in the middle of a part, it still starts at 0, as before. Nothing on the disk is written over or renamed, and each copy is placed by when it started. |
 | 2026-12-28 | Presenting was not possible in the Studio, so a talk with a guest could not show a whole monitor without OpenCam on it. | Present is in a room's Control bar and on the picture during a take. There is no Stream button there, as the people are in the room already. |
+| 2026-12-28 | A web address sent in the chat couldn't be clicked by a guest (ARI-1300). | On the guest's page, `http` and `https` addresses in any message are links that open in a new tab. The words stay as sent, and everything else is text. |
 
 ## Code
 

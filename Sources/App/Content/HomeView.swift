@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var ask = ""
     @State var attached: [Attachment] = []
     @Environment(\.fit) private var fit
+    @Environment(\.accessibilityReduceMotion) private var still
 
     init(content: ContentModel, library: TakeLibrary, actions: ContentActions, model: AppModel, name: String = Home.firstName(), now: Date? = nil, attached: [Attachment] = []) {
         (self.content, self.library, self.actions, self.model, self.name, self.now) = (content, library, actions, model, name, now)
@@ -28,7 +29,7 @@ struct HomeView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Kit.gap) {
                         mainColumn(height, narrow: true)
-                        if hasActivity { sidePanel.readingGlass() }
+                        if showsActivity { sidePanel.readingGlass() }
                     }
                     .padding(.horizontal, 16).padding(.vertical, 8)
                 }
@@ -38,7 +39,7 @@ struct HomeView: View {
                     ScrollView { mainColumn(height, narrow: false) }
                         .scrollIndicators(.never)
                         .frame(maxWidth: .infinity)
-                    if hasActivity {
+                    if showsActivity {
                         ScrollView { sidePanel }
                             .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
                             .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
@@ -50,9 +51,13 @@ struct HomeView: View {
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
         }
+        .animation(still ? nil : Kit.move, value: model.filmsAtHome)
         .background(HomeWindow(model: model))
         .onAppear { content.follow() }
     }
+
+    /// While a take runs here, only the picture and Record's buttons are left.
+    private var showsActivity: Bool { !model.filmsAtHome && hasActivity }
 
     private var hasActivity: Bool {
         !(content.library?.newest.isEmpty ?? true) || !(content.jobs?.toReview.isEmpty ?? true)
@@ -61,11 +66,15 @@ struct HomeView: View {
 
     private func mainColumn(_ height: Double, narrow: Bool) -> some View {
         VStack(alignment: .leading, spacing: Kit.gap) {
-            TimelineView(.everyMinute) { hero(now ?? $0.date) }
+            let films = model.filmsAtHome
+            if !films { TimelineView(.everyMinute) { hero(now ?? $0.date) } }
             ContentProblem(content: content)
-            HomeStart(model: model)
+            if !films { HomeStart(model: model) }
             HomeStage(model: model, scene: scene, library: library, now: now ?? Date(), narrow: narrow)
-            if content.starter != nil {
+            if films {
+                // Record's own buttons.
+                ControlBar(model: model, prompter: model.prompter)
+            } else if content.starter != nil {
                 HomeBox(content: content, library: library, ask: $ask, now: now ?? Date(), attached: $attached)
                 if let answer = content.answer { AnswerCard(content: content, answer: answer) } else if !model.cameraOn, height >= 640 { tries }
             }
@@ -78,7 +87,7 @@ struct HomeView: View {
         let takes = library.everyTake
         let needsYou = content.jobs?.working.filter(\.needsYou).count ?? 0, toReview = content.jobs?.toReview.count ?? 0
         let uncut = Home.uncutToday(takes, now: now)
-        let hidden = HomeTakes.hidesLine(picture: HomeStage.showsPicture(model, takes: !takes.isEmpty), needsYou: needsYou, toReview: toReview, uncutToday: uncut)
+        let hidden = HomeTakes.hidesLine(picture: HomeStage.showsPicture(model, takes: !takes.isEmpty), edited: !HomeTakes.edited(takes).isEmpty, needsYou: needsYou, toReview: toReview, uncutToday: uncut)
         let line = hidden ? nil : Home.line(needsYou: needsYou, toReview: toReview, uncutToday: uncut, ideas: content.waiting.count)
         return VStack(alignment: .leading, spacing: 0) {
             Text(Home.greeting(now, name: name)).font(.system(size: size, weight: .light)).tracking(-0.025 * size).lineLimit(1).minimumScaleFactor(0.6)

@@ -61,8 +61,10 @@ import { pickMime, videoBitrate } from '../core/recorder.ts';
 import { openStore, type Store, type Stored } from '../core/store.ts';
 import { Uploader, type Progress } from '../core/uploader.ts';
 import { smallFace } from './face.ts';
+import { links } from './links.ts';
 import { awake, isPhone, wholeScreen, wirePhone } from './phone.ts';
 import { GuestRecorder } from './recorder.ts';
+import { linkWord } from './words.ts';
 
 // ---------------------------------------------------------------- Page helpers
 
@@ -73,6 +75,11 @@ const debugging = new URLSearchParams(location.search).has('debug');
 function log(...what: unknown[]): void {
   if (debugging) console.log('[opencam]', ...what);
 }
+
+/** `stream` or `call`, as the link says. Only what the guest reads. */
+const word = linkWord(location.hash);
+/** Where the guest is once they are let in: a stream, or a room of the Studio. */
+const place = word === 'stream' ? 'stream' : 'room';
 
 type Screen = 'lobby' | 'call' | 'message';
 function show(screen: Screen): void {
@@ -209,7 +216,7 @@ const problems: Record<InviteProblem | 'busy', [string, string]> = {
   server: ['This link does not look right', 'Ask for a new link.'],
   token: ['This link does not look right', 'Part of the link is missing. Ask for it again, and open all of it.'],
   expired: ['This link has expired', 'Ask for a new one.'],
-  setup: ["This call link isn't set up yet", 'Let the host know: the site still needs its call settings.'],
+  setup: [`This ${word} link isn't set up yet`, 'Let the host know: the site still needs its settings.'],
   offline: ["Couldn't open this link", 'Check your connection, then try again.'],
   busy: ["Couldn't open this link", 'A lot of people are opening it. Wait a minute, then try again.'],
 };
@@ -282,6 +289,10 @@ function keptFor(code: string): string | undefined {
 }
 
 async function start(): Promise<void> {
+  // Also over a link that doesn't open.
+  document.title = `Join the ${word}`;
+  $('lobby-title').textContent = `Join the ${word}`;
+  $('join').textContent = `Join ${word}`;
   const invite = await readInvite();
   if ('problem' in invite) {
     const [title, text] = problems[invite.problem];
@@ -296,7 +307,7 @@ async function start(): Promise<void> {
   page.identity = claims.identity;
 
   if (!isBrowserSupported() || !navigator.mediaDevices?.getUserMedia) {
-    tell("This browser can't join calls", 'Open the link in Chrome or Safari.');
+    tell(`This browser can't join ${word}s`, 'Open the link in Chrome or Safari.');
     return;
   }
 
@@ -306,11 +317,11 @@ async function start(): Promise<void> {
   });
   await page.uploader.load();
 
-  document.title = invite.host ? `Call with ${invite.host}` : 'Join the call';
-  $('lobby-title').textContent = invite.host ? `Join ${invite.host}'s call` : 'Join the call';
+  document.title = invite.host ? `${word === 'stream' ? 'Stream' : 'Call'} with ${invite.host}` : `Join the ${word}`;
+  $('lobby-title').textContent = invite.host ? `Join ${invite.host}'s ${word}` : `Join the ${word}`;
   $('lobby-lead').textContent = page.mime
-    ? `${page.host} records this call with OpenCam. Your camera and mic are recorded on this device at full quality and sent to ${invite.host || 'the host'} while you talk.`
-    : `${page.host} records this call with OpenCam. This browser can join, but it can't make the full quality copy of you. Chrome or Safari can.`;
+    ? `${page.host} records this ${word} with OpenCam. Your camera and mic are recorded on this device at full quality and sent to ${invite.host || 'the host'} while you talk.`
+    : `${page.host} records this ${word} with OpenCam. This browser can join, but it can't make the full quality copy of you. Chrome or Safari can.`;
   $<HTMLInputElement>('name').value = remember('oc.name') ?? '';
   $('email-field').hidden = !invite.check;
   if (invite.check) {
@@ -353,8 +364,8 @@ function lobbyNote(): void {
   const { bytes } = page.progress;
   $('lobby-note').textContent = bytes > 0
     ? `${size(bytes)} of your recording from before is still on this device. It is sent ${page.invite?.room ? `once ${page.invite.host || 'the host'} lets you in` : 'when you join'}.`
-    : isPhone() ? 'Nothing to install. Keep this page open and your phone unlocked until the call is over. Turn it sideways to see a shared screen big.'
-      : 'Nothing to install. Keep this page open until the call is over.';
+    : isPhone() ? `Nothing to install. Keep this page open and your phone unlocked until the ${word} is over. Turn it sideways to see a shared screen big.`
+      : `Nothing to install. Keep this page open until the ${word} is over.`;
 }
 
 // ---------------------------------------------------------------- Camera, mic and speaker
@@ -758,7 +769,7 @@ async function join(): Promise<void> {
     await room.connect(invite.url, invite.token);
   } catch (error) {
     page.room = null;
-    $('join').textContent = invite.check ? 'Ask to join' : 'Join call';
+    $('join').textContent = invite.check ? 'Ask to join' : `Join ${word}`;
     $<HTMLButtonElement>('join').disabled = false;
     problem(connectProblem(error), false);
     startMeter();
@@ -843,8 +854,8 @@ function showWaiting(): void {
   }
   $('lobby-title').textContent = `Waiting for ${page.invite?.host || 'the host'} to let you in`;
   $('lobby-lead').textContent = page.invite?.room
-    ? `You can't see or hear the room yet, and they can't see or hear you. Only ${page.invite.host || 'the host'} sees a small picture of you and your name. Keep this page open.`
-    : `You can't see or hear the room yet. Only ${page.invite?.host || 'the host'} can see you. Keep this page open.`;
+    ? `You can't see or hear the ${place} yet, and they can't see or hear you. Only ${page.invite.host || 'the host'} sees a small picture of you and your name. Keep this page open.`
+    : `You can't see or hear the ${place} yet. Only ${page.invite?.host || 'the host'} can see you. Keep this page open.`;
   $('who').hidden = true;
   $('waiting').hidden = false;
   if (!page.meter) startMeter();
@@ -852,8 +863,8 @@ function showWaiting(): void {
 
 function connectProblem(error: unknown): string {
   const text = String((error as Error)?.message ?? error);
-  if (/401|unauthorized|token/i.test(text)) return 'The call server did not accept this link. It may have expired. Ask for a new one.';
-  return "Couldn't reach the call server. Check your internet connection, then try again.";
+  if (/401|unauthorized|token/i.test(text)) return 'The server did not accept this link. It may have expired. Ask for a new one.';
+  return "Couldn't reach the server. Check your internet connection, then try again.";
 }
 
 /** Computers have a chip for H.264, so a sharp picture doesn't slow down the recording next to it. */
@@ -1105,7 +1116,7 @@ async function hostGone(): Promise<void> {
   page.gone = true;
   await hangUp();
   page.uploader!.rate.unlimited = true;
-  tell('The call has ended', '', { label: 'Join again', run: () => location.reload() });
+  tell(`The ${word} has ended`, '', { label: 'Join again', run: () => location.reload() });
   if (page.progress.chunks === 0) await finish();
 }
 
@@ -1119,7 +1130,7 @@ async function takenOut(): Promise<void> {
   page.removed = true;
   await hangUp();
   page.uploader!.rate.unlimited = true;
-  tell('You were removed from the call', '');
+  tell(`You were removed from the ${word}`, '');
   if (page.progress.chunks === 0) await finish();
 }
 
@@ -1164,7 +1175,7 @@ function doored(): boolean {
 async function openElsewhere(): Promise<void> {
   page.elsewhere = true;
   await hangUp();
-  tell('This call is open somewhere else', 'This link was opened in another tab or on another device. Use that one.');
+  tell(`This ${word} is open somewhere else`, 'This link was opened in another tab or on another device. Use that one.');
 }
 
 async function rejoin(): Promise<void> {
@@ -1926,7 +1937,16 @@ function line(who: string, text: string, only: string | null, own: boolean): voi
   const list = $('chat-list'), row = document.createElement('li'), head = document.createElement('small'), body = document.createElement('p');
   row.classList.toggle('own', own);
   head.textContent = only ? `${who}, ${only}` : who;
-  body.textContent = text;
+  // Made here, never from HTML: what somebody wrote stays text.
+  body.append(...links(text).map((part) => {
+    if (!part.href) return document.createTextNode(part.text);
+    const a = document.createElement('a');
+    a.href = part.href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = part.text;
+    return a;
+  }));
   row.append(head, body);
   list.append(row);
   while (list.children.length > 300) list.firstElementChild!.remove();
@@ -2111,7 +2131,7 @@ async function leave(): Promise<void> {
   page.left = true;
   await hangUp();
   page.uploader!.rate.unlimited = true;
-  tell('You left the call', '', { label: 'Join again', run: () => location.reload() });
+  tell(`You left the ${word}`, '', { label: 'Join again', run: () => location.reload() });
   if (page.progress.chunks === 0) await finish();
 }
 
@@ -2122,9 +2142,9 @@ async function callEnded(open: boolean): Promise<void> {
   await hangUp();
   page.uploader!.rate.unlimited = true;
   const link = doored();
-  if (link && open) tell(`${page.host} left the room`, 'Your link still works. You can wait for them here.', { label: 'Wait in the room', run: () => location.reload() });
-  else if (link) tell('This room is closed', `Ask ${page.invite?.host || 'the host'} for a new link to talk again.`);
-  else tell('The call has ended', '');
+  if (link && open) tell(`${page.host} left the ${place}`, 'Your link still works. You can wait for them here.', { label: place === 'stream' ? 'Wait here' : 'Wait in the room', run: () => location.reload() });
+  else if (link) tell(`This ${place} is closed`, `Ask ${page.invite?.host || 'the host'} for a new link to talk again.`);
+  else tell(`The ${word} has ended`, '');
   if (page.progress.chunks === 0) await finish();
 }
 

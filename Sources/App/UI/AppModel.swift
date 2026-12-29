@@ -312,6 +312,9 @@ final class AppModel: ObservableObject {
     @Published var room = AppRoom.record {
         // However a room is left, by a take, the editor or the sidebar, the Library stops playing.
         didSet {
+            if room != .record { filmsAtHome = false }
+            // Back on Home, the camera comes on by itself.
+            if room == .home, oldValue != .home { lastUse = Date(); wakeAtHomeSoon() }
             // From Home, recording is on your own.
             if room.films { studio = room } else if room == .home { studio = .record }
             if let place = room.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() }
@@ -322,6 +325,9 @@ final class AppModel: ObservableObject {
             rooms.watch(room == .podcast)
         }
     }
+    /// The take on screen was started with Home's Record, and Home stays where it is while it runs. `room` is `.record`, so
+    /// keys, saving and all that asks whether the recorder is on work as they do there.
+    @Published private(set) var filmsAtHome = false
     /// The room with the camera that was used last: Record or Podcast.
     private(set) var studio = AppRoom.record { didSet { scene.podcast = inPodcast } }
     /// What is recorded now is for two people: the Studio, or a part that goes into a podcast.
@@ -622,6 +628,8 @@ final class AppModel: ObservableObject {
         checkFootage()
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
+                self?.lastUse = Date()
+                self?.wakeAtHome()
                 // Takes that were moved or thrown away in Finder go from the list.
                 self?.library.reload()
                 self?.checkFootage()
@@ -642,13 +650,22 @@ final class AppModel: ObservableObject {
         }
         diskTimer = repeating(3) { [weak self] in self?.checkDisk() }
         requestTimer = repeating(0.5) { [weak self] in self?.takeRequests(); self?.edit?.checkPeek(); self?.edit?.checkSoundPeek() }
-        noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera(); self?.showWaitingArrivals(); self?.lookAtJobs() }
+        noteTimer = repeating(2) { [weak self] in self?.takeNotes(); self?.checkCamera(); self?.wakeAtHome(); self?.showWaitingArrivals(); self?.lookAtJobs() }
         useMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .rightMouseDown, .scrollWheel, .keyDown]) { [weak self] event in
-            MainActor.assumeIsolated { self?.lastUse = Date() }
+            MainActor.assumeIsolated {
+                self?.lastUse = Date()
+                // Back in front of the Mac, after it rested.
+                self?.wakeAtHome()
+            }
             return event
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.goingToSleep(); self?.restCamera(asked: true) }
+            MainActor.assumeIsolated {
+                self?.goingToSleep()
+                self?.restCamera(asked: true)
+                // After the Mac wakes, it takes a move of the mouse.
+                self?.lastUse = .distantPast
+            }
         }
         checkDisk()
         updater.isBusy = { [weak self] in self?.cantRestart ?? false }
@@ -662,6 +679,7 @@ final class AppModel: ObservableObject {
                 self.refreshDevices()
                 // The Studio was opened before the cameras were found.
                 if self.room == .podcast { self.wakeForStudio() }
+                self.wakeAtHome()
                 self.voice.requestPermission()
                 if self.addOnsWait {
                     self.addOnsWait = false
@@ -757,6 +775,32 @@ final class AppModel: ObservableObject {
         refreshDevices()
     }
 
+    // MARK: Home's camera
+
+    /// Off in tests, unless one is about it: nothing turns a camera on there by itself.
+    var wakesAtHome = NSClassFromString("XCTestCase") == nil
+
+    /// While Home is open and in sight the camera is on, by the Studio's rule. `resting`: nobody sees it, or the person is away.
+    nonisolated static func shouldWakeAtHome(onHome: Bool, resting: Bool, allowed: Bool, screenRecording: Bool,
+                                             chosen: String?, there: [String], on: Bool, declined: Bool) -> Bool {
+        onHome && !resting && allowed && !screenRecording && shouldWake(chosen: chosen, there: there, on: on, declined: declined)
+    }
+
+    func wakeAtHome() {
+        guard wakesAtHome, room == .home, !cameraOn, prepared, state == .idle, active == nil, !warming, !placing, countdown == nil else { return }
+        let resting = Self.shouldRest(editing: cameraUnseen, hidden: windowHidden, following: voice.isOn || call.isOn, idle: Date().timeIntervalSince(lastUse))
+        guard Self.shouldWakeAtHome(onHome: room == .home, resting: resting, allowed: cameraAllowed, screenRecording: SnippetModel.shared.isOn,
+                                    chosen: cameraID, there: cameras.map(\.id), on: cameraOn, declined: previewDeclined) else { return }
+        turnOn()
+    }
+
+    /// Once what is going on now is done: a take that opens closes the editor before it leaves Home.
+    private func wakeAtHomeSoon() {
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.wakeAtHome() } }
+    }
+
+    private var windowHidden: Bool { NSApp?.isHidden == true || window.map { $0.isMiniaturized || !$0.isVisible } ?? hadWindow }
+
     /// The camera was on in the window before a screen recording used it.
     func wakeAfterSnippet() {
         guard let window, window.isVisible, !cameraUnseen, !previewDeclined else { return }
@@ -785,7 +829,7 @@ final class AppModel: ObservableObject {
 
     private func checkCamera() {
         guard engine.isOn else { return }
-        let hidden = NSApp.isHidden || window.map { $0.isMiniaturized || !$0.isVisible } ?? hadWindow
+        let hidden = windowHidden
         let now = Date()
         if !call.isLive, Self.shouldRest(editing: cameraUnseen, hidden: hidden, following: voice.isOn || call.isOn, idle: now.timeIntervalSince(lastUse)) {
             restCamera()
@@ -867,7 +911,10 @@ final class AppModel: ObservableObject {
         if cameraOn != engine.isOn { cameraOn = engine.isOn }
         if ownCard != engine.ownCard { ownCard = engine.ownCard }
         if noReference != engine.noReference { noReference = engine.noReference }
+        let wasThere = cameraID.map { id in cameras.contains { $0.id == id } } == true
         cameras = engine.videoDevices
+        // The chosen camera was plugged in.
+        defer { if !wasThere, cameraID.map({ id in cameras.contains { $0.id == id } }) == true { wakeAtHomeSoon() } }
         let detected = (engine as? CaptureEngine)?.detectedVideoDevices ?? cameras
         let hidden = (engine as? CaptureEngine)?.hiddenCameras ?? []
         if detectedCameras != detected { detectedCameras = detected }
@@ -998,6 +1045,8 @@ final class AppModel: ObservableObject {
     func recordNew() { record(startNew: true) }
 
     private func record(startNew: Bool) {
+        // Every way out without a take: Home goes back to itself, with the reason.
+        defer { endHomeTakeIfNone() }
         if SnippetModel.shared.isOn {
             problem = "OpenCam is recording your screen. Stop that first, then record a take."
             return
@@ -1032,11 +1081,33 @@ final class AppModel: ObservableObject {
                 guard let self, !Task.isCancelled else { return }
                 self.stopWarming()
                 self.begin(over: false)
+                self.endHomeTakeIfNone()
             }
             return
         }
         begin(over: over != nil)
     }
+
+    func startHomeTake() {
+        guard room == .record else { return }
+        filmsAtHome = true
+        record()
+    }
+
+    /// Home's take is over, or never began: Home is itself again.
+    func endHomeTake() {
+        guard filmsAtHome else { return }
+        filmsAtHome = false
+        lastUse = Date()
+        room = .home
+    }
+
+    private func endHomeTakeIfNone() {
+        if active == nil, !warming, !recordAfter { endHomeTake() }
+    }
+
+    /// The whole of Record, with the take still running.
+    func openInRecord() { filmsAtHome = false }
 
     private func begin(over into: Bool) {
         guard engine.state == .idle, active == nil, into == (over != nil) else { return }
@@ -1362,6 +1433,7 @@ final class AppModel: ObservableObject {
             problem = cutShort
         }
         let fm = FileManager.default
+        var opening = false
         if over == nil, !thrown, result.problem != nil || cutShort != nil,
            result.durationSeconds > 0, fm.fileExists(atPath: result.files.movie.path) {
             showInterruptedTake(result.files.movie)
@@ -1419,15 +1491,20 @@ final class AppModel: ObservableObject {
         else if !thrown, !again, interruptedMovie == nil, whenFinished == nil, result.durationSeconds > 0, fm.fileExists(atPath: result.files.movie.path) {
             // E goes back to fix what was just said. Stop is for looking at the take, from its start.
             let opens = !inStudio && !waits && afterStop == .open
-            saved(result.files.movie, openAt: editAfter ? max(0, result.durationSeconds - 5) : opens ? 0 : nil, says: !inStudio)
+            let at = editAfter ? max(0, result.durationSeconds - 5) : opens ? 0 : nil
+            // Staying: back on Home first. Opening: Home stays as it is until the editor is there.
+            if at == nil { endHomeTake() } else { opening = true }
+            saved(result.files.movie, openAt: at, says: !inStudio)
         }
         editAfter = false
+        if !opening, !again { endHomeTake() }
         if !placing, !inStudio { clearClock() }
         if !placing { tellFinished() }
         // The engine is still telling everyone it is done.
         DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated {
             if let out { self?.carryOut(out) }
-            if again, out == nil { self?.record() } else { self?.restCamera() }
+            // On Home the camera stays on, as it was.
+            if again, out == nil { self?.record() } else if self?.previewAtHome != true { self?.restCamera() }
         } }
     }
 
@@ -1796,12 +1873,16 @@ final class AppModel: ObservableObject {
         edit?.close()
         edit = nil
         savedTake = nil
+        if room == .home { wakeAtHomeSoon() }
     }
 
     // MARK: Rooms
 
     /// Goes to a room, at its start: the Cutting room shows its takes.
     func go(_ new: AppRoom) {
+        // A take that runs on Home: Home is where you are, and Record is where it goes.
+        if filmsAtHome, new == .home { return }
+        if filmsAtHome, new == .record { return openInRecord() }
         if over?.kind == .more, state == .idle, active == nil, !placing {
             if new == .cutting { cancelOver(); return }
             if new == .record { return }
@@ -1911,6 +1992,7 @@ final class AppModel: ObservableObject {
     /// The take is already saved. Leave the two recovery actions in the room it was recorded in.
     func showInterruptedTake(_ movie: URL) {
         if edit != nil { closeEditor() }
+        filmsAtHome = false
         room = studio
         interruptedMovie = movie
     }
@@ -1965,6 +2047,7 @@ final class AppModel: ObservableObject {
     func toggleFull() {
         if full.on { return full.leave() }
         guard recording else { return }
+        openInRecord()  // the full picture is Record's
         tour.cancel()
         full.enter()
     }
@@ -1977,7 +2060,9 @@ final class AppModel: ObservableObject {
     }
 
     /// Which screen has the camera's picture: Home while it is showing, the recorder otherwise.
-    var previewAtHome: Bool { room == .home && !recording }
+    var previewAtHome: Bool { filmsAtHome || room == .home && !recording }
+    /// The room the sidebar marks: a take started on Home is still Home's.
+    var sidebarRoom: AppRoom { filmsAtHome ? .home : room }
     /// New recordings and continuations use the full recording bar and paused playback.
     var fullRecorder: Bool { over == nil || over?.kind == .more }
     /// How much of the take there is already, when recording more of it.
@@ -3100,7 +3185,11 @@ final class AppModel: ObservableObject {
         scriptChat.isOpen = !shown
     }
 
-    func setScriptLayout(_ layout: PrompterLayout) { guard endScriptEdit(keep: true) else { return }; prompter.layout = layout }
+    func setScriptLayout(_ layout: PrompterLayout) {
+        guard endScriptEdit(keep: true) else { return }
+        openInRecord()  // only Record has a place for the script
+        prompter.layout = layout
+    }
     func nextLayout() { setScriptLayout(prompter.layout.next) }
 
     // MARK: Disk

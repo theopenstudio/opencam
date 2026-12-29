@@ -70,6 +70,12 @@ package enum CallLink {
         return make(page, pairs)
     }
 
+    /// A stream's link: the guest page then says "stream" where it says "call". Only a word. A page from before ignores it.
+    /// A long link already has a `#`, so the mark is one more thing after it.
+    package static func stream(_ link: String) -> String { link + (link.contains("#") ? "&w=stream" : "#stream") }
+
+    package static func isStream(_ link: String) -> Bool { link.hasSuffix("#stream") || link.hasSuffix("&w=stream") }
+
     static func shortName(_ host: String) -> String { String(String.UnicodeScalarView(host.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.prefix(40))) }
 
     static func make(_ page: String, _ pairs: [(String, String)]) -> String {

@@ -21,7 +21,7 @@ While both talk, each guest's browser records the guest at full quality, on thei
 | `src/core/store.ts` | Where pieces wait in the guest's browser (IndexedDB, or memory when there is none). |
 | `src/core/uploader.ts` | Sends the pieces to the host, paced, and sends again what had no answer. |
 | `src/core/door.ts` | What the guest page and OpenCam say to each other at the door, with the one link of a room, and the checks on it. |
-| `src/guest/` | The guest page: lobby, door, call, recording, sending. `phone.ts` is what is different on a phone, `recorder.ts` makes sure a recording always ends, and `face.ts` makes the small picture for the door. |
+| `src/guest/` | The guest page: lobby, door, call, recording, sending. `words.ts` reads which word the link asks for. `phone.ts` is what is different on a phone, `recorder.ts` makes sure a recording always ends, and `face.ts` makes the small picture for the door. |
 | `src/host/` | The host page: the call inside OpenCam, the bridge to Swift, the spare copy. |
 | `src/server/` | The site's one function, `/api/join`: reads a short link's code and makes the guest's token, or a pass for the door. |
 | `build.mjs` | Builds `dist/site` (the guest page alone), `dist/vercel` (the guest page and its function, for short links) and `dist/host`. With `--app` it copies the host page into `../Resources/Call`, and the guest page into `../Resources/Call/guest`. |
@@ -44,6 +44,10 @@ While both talk, each guest's browser records the guest at full quality, on thei
 ## The link
 
 There are two kinds, short and long. Both open the same page and end in the same call. Each can be for one person (versions 1 and 2), or one link for everybody (version 3, see below).
+
+### A stream's link
+
+OpenCam marks a stream's link at its end, and the page then says "stream" wherever it says "call". A short link ends in `#stream` (`https://<site>/j/<code>#stream`). A long link gets one more value after `#`, `&w=stream`. Anything but exactly `stream` means call. It is only a word (`src/guest/words.ts`): it never changes who gets in, what is asked or what is recorded. A page from before ignores it, and old links work on the new page.
 
 ### Short links
 
@@ -134,7 +138,7 @@ Data messages are JSON on the topic `oc`, sent reliably and only to who they are
 | `removed` | host to guest | data | This guest was taken out: send what is left, then leave. |
 | `react` | both ways | data | `emoji`, one of `REACTIONS`. Anything else is ignored. |
 | `mute` | host to guest | data | The host turned this guest's mic off. They are told, and can turn it on again. |
-| `chat` | both ways | data | A message, up to 1,000 characters. From a guest: `to` is `all` or `host`. From the host: `name`, `text`, and `only` when it's for this guest alone. |
+| `chat` | both ways | data | A message, up to 1,000 characters. The guest page makes its `http` and `https` addresses links (`src/guest/links.ts`), in text nodes and `<a>` elements, never HTML. From a guest: `to` is `all` or `host`. From the host: `name`, `text`, and `only` when it's for this guest alone. |
 | `oc.full` | guest to host | byte stream | One piece of the guest's own recording. Its attributes are `ChunkInfo`, as text. |
 
 A **segment** is one run of the guest's recorder. A part normally has one; it has more when the guest's page was reloaded or rejoined in the middle. Its pieces, joined in order, are one MP4 file. The last piece of a segment is always empty and has `final` set: browsers can hand over more after being asked to stop, so only that marker says a segment is complete. A piece's key is `take/part/segment/seq`.

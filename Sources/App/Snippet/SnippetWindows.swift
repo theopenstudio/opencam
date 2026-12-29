@@ -251,22 +251,6 @@ final class SnippetFaceView: NSView {
     var makeMenu: (() -> NSMenu)?
     /// Quick screen recording keeps the circle.
     var shape = FaceShape.circle { didSet { if shape != oldValue { needsLayout = true } } }
-    /// Comes up while the mouse is on it.
-    var controls: NSView? { didSet { oldValue?.removeFromSuperview(); if let controls { controls.isHidden = true; addSubview(controls) } } }
-
-    /// A small number high on the circle, seen without the mouse there. 0: none.
-    var badge = 0 {
-        didSet {
-            guard badge != oldValue else { return }
-            number.stringValue = badge > 99 ? "99+" : "\(badge)"
-            plate.isHidden = badge == 0
-            setAccessibilityValue(badge == 0 ? "" : badge == 1 ? "1 new message" : "\(badge) new messages")
-            needsLayout = true
-        }
-    }
-    private let number = NSTextField(labelWithString: ""), plate = NSView()
-    var shownBadge: String? { plate.isHidden ? nil : number.stringValue }
-
     init(_ picture: AVSampleBufferDisplayLayer) {
         self.picture = picture
         super.init(frame: CGRect(x: 0, y: 0, width: 160, height: 160))
@@ -277,18 +261,6 @@ final class SnippetFaceView: NSView {
         layer?.borderWidth = 2
         layer?.addSublayer(picture)
         toolTip = "Drag your face to where you want it in the video."
-        number.font = .monospacedDigitSystemFont(ofSize: 12, weight: .bold)
-        number.textColor = .white
-        number.alignment = .center
-        plate.wantsLayer = true
-        plate.layer?.backgroundColor = NSColor(srgbRed: 0.91, green: 0.27, blue: 0.36, alpha: 1).cgColor
-        plate.layer?.cornerRadius = 11
-        plate.layer?.borderColor = NSColor.white.withAlphaComponent(0.85).cgColor
-        plate.layer?.borderWidth = 1.5
-        plate.layer?.zPosition = 10
-        plate.isHidden = true
-        plate.addSubview(number)
-        addSubview(plate)
         setAccessibilityElement(true)
         setAccessibilityLabel("Your camera. Drag it to where you want it in the video.")
     }
@@ -298,31 +270,8 @@ final class SnippetFaceView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func menu(for event: NSEvent) -> NSMenu? { makeMenu?() }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        trackingAreas.forEach(removeTrackingArea)
-        if controls != nil { addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)) }
-    }
-    override func mouseEntered(with event: NSEvent) { controls?.isHidden = false }
-    override func mouseExited(with event: NSEvent) { controls?.isHidden = true }
-
     override func layout() {
         super.layout()
-        if let controls {
-            let size = controls.fittingSize
-            // High enough that the round ends stay inside the circle, also with four on a small face.
-            let r = bounds.width / 2, out = max(0, (size.width - size.height) / 2), room = max(0, r - size.height / 2 - 3)
-            let fits = r - (max(0, room * room - out * out)).squareRoot() - size.height / 2
-            // A square or a wide face has room low down.
-            let y = shape == .circle ? max(bounds.height * 0.1, min(fits, r - size.height / 2)) : max(6, bounds.height * 0.08)
-            controls.frame = CGRect(x: (bounds.width - size.width) / 2, y: y, width: size.width, height: size.height)
-        }
-        // On the circle's edge at the top right, just inside it. In the other shapes, in that corner.
-        let width = max(22, number.intrinsicContentSize.width + 12), out = (bounds.width / 2 - 17) * 0.707, corner = max(6, shape.radius(bounds.height) * 0.3)
-        plate.frame = shape == .circle ? CGRect(x: bounds.midX + out - width / 2, y: bounds.midY + out - 11, width: width, height: 22)
-            : CGRect(x: bounds.maxX - corner - width, y: bounds.maxY - corner - 22, width: width, height: 22)
-        let text = number.intrinsicContentSize.height
-        number.frame = CGRect(x: 0, y: (22 - text) / 2, width: width, height: text)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer?.cornerRadius = shape.radius(bounds.height)

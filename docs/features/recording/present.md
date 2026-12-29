@@ -14,24 +14,24 @@ Show a whole monitor, or several, while you talk, without OpenCam's window on th
 - If one of several monitors is unplugged, or macOS stops sharing it, the take goes on with the others and OpenCam says so: "<name> was unplugged. Your take goes on without it." One that is plugged in again is not added again by itself.
 - If the only monitor left goes, the camera and the mic go on, OpenCam comes back and says why.
 - Your face starts at the bottom right of a monitor, and after that where it was last time. Where it is on the monitor is where it is in the video, and it moves in the video when you move it. On the monitor it is a mirror. In the video it is the right way around.
-- **Face Shape**, in the menu on your face, the menu bar and the Dock, is Circle, Square or Wide, for everybody at once. It is there while faces float over a screen. All three are as high as each other, so your face never gets smaller. It keeps its middle and moves only as far as it must to stay on the monitor and off another face. The video changes at that moment, and on the monitor a face has the shape it has in the video. It is remembered for the next take.
+- **Face Shape**, with a right-click on your face, under the arrow on the pill, and in the menu bar and the Dock, is Circle, Square or Wide, for everybody at once. It is there while faces float over a screen. All three are as high as each other, so your face never gets smaller. It keeps its middle and moves only as far as it must to stay on the monitor and off another face. The video changes at that moment, and on the monitor a face has the shape it has in the video. It is remembered for the next take.
 - With one monitor the layout is Round me in the corner, with your place in it. It is saved like any other layout, so all of it can be changed in the editor. Your camera and each monitor are saved whole, each in a file of its own. What the video shows is only the layout.
 - With several, **Show** says how they share the video. It is picked in the list once two are ticked, and remembered:
   - **Follow my mouse** (the usual one): one monitor fills the video. It goes to another monitor after the mouse stayed there about a second, so passing over one changes nothing.
   - **Side by side**: all of them, the same size.
   - **Staggered**: the mouse's monitor big, the others smaller over its corner.
-- While you record, change it under Show in the menu on your face, the menu bar or the Dock.
+- While you record, change it under the arrow on the pill by your face, or under Show in the menu bar or the Dock.
 - Your face floats on the monitor the mouse is on, and moves over with it. Drag it to another monitor and that one is the main one, until the mouse stays somewhere else.
 - In a vertical video the monitor is a narrow band, so there your face is never smaller than 30% of the width.
 - `Control+Option` with a number changes the layout, as always. In a layout where your face isn't over a monitor, such as Side by side or Screen beside me, the layout says where you are in the video, and dragging your face only moves it on the monitor.
 - Hide My Face is the layout Only screen. With several monitors shown side by side or staggered, they stay as they are, without you. The camera is still recorded.
-- Move the mouse over your face for stop and pause. Right-click it for the rest: Pause, Stop and Save, Cancel Recording, the mic, which camera it is, the size of your face, Hide My Face, Back to OpenCam, and either Monitor (go over to another one, while one is recorded) or Show (while several are). The menu bar and the Dock have the same menu.
+- A small pill by your face has the time, pause, stop, cancel and an arrow, which opens everything else. See [The pill by your face](stream.md#the-pill-by-your-face). A right-click on your face has only its shape, its size, Hide My Face and Cancel Recording. The menu bar and the Dock have a menu with everything, also Monitor (go over to another one, while one is recorded) or Show (while several are).
 - A take keeps its camera, so the menu only says which one it is.
 - The menu bar shows a red dot and the time, orange when paused, also if OpenCam is not in the menu bar otherwise. A left click there goes back to OpenCam. A right-click shows the menu. When you don't present, a click shows the usual menu.
 - `Control+Option+R` stops and saves, and `Control+Option+P` pauses, as in a quick screen recording. With the keys turned off in Settings, they are off here too.
 - Back to OpenCam leaves just you in the picture. A window that was shared before is not shared again by itself.
 - Stop does what Stop always does: the take opens, or you stay in Record, as set in Settings, General.
-- **Hide from Screen**, in the menu on your face, the menu bar and the Dock, keeps [apps and windows](hide-from-screen.md) out of the picture.
+- **Hide from Screen**, under the arrow on the pill, and in the menu bar and the Dock, keeps [apps and windows](hide-from-screen.md) out of the picture.
 - None of OpenCam is ever in the picture: the lines around the monitors, your face as you see it, the menu or its windows.
 - The small windows never take the front from the app you are in, and are on every desktop and over apps that fill the display. Clicks go through the lines.
 - There is one line around each monitor that is recorded. It is thin, soft and slow. With Reduce Motion it stands still. macOS turns its colors, OpenCam draws nothing for each frame, and nothing runs when it isn't shown.
@@ -44,9 +44,9 @@ Not in it: several monitors in a quick screen recording, adding a monitor to sev
 2. With more than one monitor, tick the ones you want, or click All monitors. With two or more, pick Show: Follow my mouse, Side by side or Staggered. Click Present, or press Return.
 3. The first time, macOS wants its Screen Recording switch turned on. Click Open the list, switch on OpenCam, and click Present again.
 4. Drag your face to where you want it in the video. For another size, right-click it and choose Face Size. For a square or a wide face, choose Face Shape.
-5. Pause with `Control+Option+P`, or with the button on your face.
+5. Pause with `Control+Option+P`, or with the button on the pill by your face.
 6. To go on without the monitors, click OpenCam in the menu bar. The take goes on in Record.
-7. To end the take, right-click your face and choose Stop and Save, or press `Control+Option+R`. To throw it away, choose Cancel Recording.
+7. To end the take, click the square on the pill, or press `Control+Option+R`. To throw it away, click the trash.
 8. To change where you and the monitors are, open the take and use the Layout row, or the row of each screen under it. See [Screen sharing](screen-sharing.md).
 9. With several monitors, the layout menus there also have **Monitors, Whole Take** and **Main Monitor, This Part**. See [Rearrange the editor](../editing/layout.md#several-monitors).
 
@@ -60,6 +60,7 @@ Present is tested with a made-up camera and made-up monitors, and the pictures w
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-28 | Stop and pause showed only under the mouse, and the rest was one long menu on the face. | A pill by the face, always there and small, with the rest behind its arrow. The menu on the face has only what changes the face, and Cancel (ARI-1302). |
 | 2026-12-28 | "I just need a way to cancel." While presenting there was only Stop and Save, so a try that went wrong was always saved. | Cancel Recording in the face's menu and the menu bar, and a trash button beside Stop in the panel (ARI-1301). The same Cancel as in Record: to the Trash, with Put it back. It doesn't ask first, as nothing is lost. |
 | 2026-12-27 | To show a whole monitor you had to share it with Add screen, and OpenCam's own window was in the picture. | Present (ARI-1243). The window goes away, and all of OpenCam is left out of the picture. |
 | 2026-12-27 | A recording of its own for this would be a second kind of take. | It is the take that is going on, with the monitor as its screen and a layout that was already there. Nothing new is saved. |
@@ -81,4 +82,4 @@ Present is tested with a made-up camera and made-up monitors, and the pictures w
 
 ## Code
 
-`Sources/App/Present`: `PresentModel` has the steps, what can be in the way, following the mouse, and the sums for the place of your face (`PresentPlaces`). It owns no recording: `AppModel` has the take and `SceneModel` the screens and the layout, with one `ScreenCapture` for each monitor. `PresentWindows` has the face and a line for each monitor, and hides the big window, `PresentRim` draws a line, `PresentMenu` is the menu, and `PresentButton` the small button, the list of monitors, what is missing for a stream, and which button the list opens on. The big buttons are `ControlBar` in `Sources/App/UI/ContentView.swift`, and `StreamFlow` opens the stream's room. The ways and the places of several monitors are in `Sources/Document/Monitors.swift`. From `Sources/App/Snippet` it uses `SnippetPanel`, `SnippetFaceView`, `SnippetMenu`, `SnippetPlaces`, the stop and pause buttons, and the card about macOS's switch. In `Capture`, `ScreenCapture.share` takes a monitor without the picker, and `CaptureEngine.faceDisplay` shows the camera a second time. Tests: `StreamStartTests`, `PresentMonitorsTests`, `MonitorTakeTests` and `EditorMonitorsTests`.
+`Sources/App/Present`: `PresentModel` has the steps, what can be in the way, following the mouse, and the sums for the place of your face (`PresentPlaces`). It owns no recording: `AppModel` has the take and `SceneModel` the screens and the layout, with one `ScreenCapture` for each monitor. `PresentWindows` has the face and a line for each monitor, and hides the big window, `PresentRim` draws a line, `PresentMenu` is the menu, `PresentPill` and `PresentDrop` are the pill and what opens from it, and `PresentButton` the small button, the list of monitors, what is missing for a stream, and which button the list opens on. The big buttons are `ControlBar` in `Sources/App/UI/ContentView.swift`, and `StreamFlow` opens the stream's room. The ways and the places of several monitors are in `Sources/Document/Monitors.swift`. From `Sources/App/Snippet` it uses `SnippetPanel`, `SnippetFaceView`, `SnippetMenu`, `SnippetPlaces`, and the card about macOS's switch. In `Capture`, `ScreenCapture.share` takes a monitor without the picker, and `CaptureEngine.faceDisplay` shows the camera a second time. Tests: `StreamStartTests`, `PresentMonitorsTests`, `MonitorTakeTests` and `EditorMonitorsTests`.

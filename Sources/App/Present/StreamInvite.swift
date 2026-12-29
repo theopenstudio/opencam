@@ -39,6 +39,16 @@ final class StreamInvite: ObservableObject {
 
     init(_ app: AppModel) { self.app = app }
 
+    /// What was typed, cut at commas and spaces. `bad`: the first piece that isn't an address, and then none is used.
+    nonisolated static func addresses(_ text: String) -> (good: [String], bad: String?) {
+        var good: [String] = []
+        for part in text.split(whereSeparator: { $0 == "," || $0 == ";" || $0.isWhitespace }) {
+            guard let one = GuestEmail.clean(String(part)) else { return ([], String(part)) }
+            if !good.contains(one) { good.append(one) }
+        }
+        return (good, nil)
+    }
+
     private var present: PresentModel { app.present }
 
     func open() {
@@ -94,7 +104,7 @@ final class StreamInvite: ObservableObject {
     /// A ready mail in the person's own mail app. They send it.
     func email() {
         guard let room, link != nil else { return }
-        let people = PanelPlaces.addresses(address)
+        let people = Self.addresses(address)
         if let bad = people.bad { return said = "\"\(SnippetPlaces.short(bad, 24))\" isn't an email address." }
         guard !people.good.isEmpty else { return }
         let was = app.problem

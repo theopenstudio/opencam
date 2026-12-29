@@ -8,7 +8,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b5f95">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Join the call</title>
+<title>Join</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -19,7 +19,7 @@
   <section id="lobby" class="screen center" hidden>
     <div class="card lobby glass">
       <img src="icon.svg" alt="" class="logo" width="44" height="44">
-      <h1 id="lobby-title">Join the call</h1>
+      <h1 id="lobby-title">Join</h1>
       <p id="lobby-lead" class="lead"></p>
       <div id="devices-home">
         <div id="devices" class="devices">
@@ -66,7 +66,7 @@
           <span>Your email</span>
           <input id="email" type="email" maxlength="254" autocomplete="email" placeholder="The one your invite was sent to" spellcheck="false">
         </label>
-        <button id="join" class="pill main wide" type="button" disabled>Join call</button>
+        <button id="join" class="pill main wide" type="button" disabled>Join</button>
       </div>
       <div id="waiting" hidden>
         <p class="wait" role="status"><i></i><span id="wait-text">Asked to join</span></p>

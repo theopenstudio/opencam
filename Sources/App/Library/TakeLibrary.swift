@@ -47,6 +47,9 @@ struct TakeItem: Identifiable, Equatable {
     var ofScreen = false
     var markers: [Double] = []
 
+    /// When its edit was last saved. nil: never edited by a person or an AI, only recorded.
+    var editedAt: Date?
+
     var progress = TakeProgress()
     var hasFinishedVideo = false
     var stage: TakeStage { progress.postedAt != nil ? .done : hasFinishedVideo ? .edited : .editing }
@@ -225,6 +228,11 @@ final class TakeLibrary: ObservableObject {
             waiting: edit?.missing(movie.lastPathComponent) ?? [], cameraFiles: cameras,
             misfit: (take?.segments.count ?? 0) > 1 ? edit?.timeline?.pictures?[movie.lastPathComponent]?.last { $0.start == nil && $0.end == nil } : nil,
             imported: take?.camera == "Imported")
+        // An edit that can be undone or redone is one somebody made. A new take's own settings are not.
+        if let history = edit?.history, !history.past.isEmpty || !history.future.isEmpty {
+            let file = TakeStore.url(for: movie) ?? Edit.url(for: movie)
+            item.editedAt = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        }
         item.progress = (try? TakeProgress.load(for: movie)) ?? .init()
         item.hasFinishedVideo = Exports.of(movie).contains { $0.isFinishedVideo }
         item.versions = versions?.versions.count ?? 0

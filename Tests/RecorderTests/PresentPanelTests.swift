@@ -9,7 +9,7 @@ import Call
 import SwiftUI
 import XCTest
 
-/// The panel on your monitor while you stream, and screens going in and out of the take.
+/// What opens from the pill: people, the invite, the lines that take keys, and screens going in and out of the take.
 /// A made-up camera, made-up monitors and a made-up stream. Nothing is on the screen and nothing goes out.
 @MainActor
 final class PresentPanelTests: XCTestCase {
@@ -117,157 +117,34 @@ final class PresentPanelTests: XCTestCase {
     }
 
     private func knock(_ name: String) -> CallKnock { CallKnock(id: "visitor-\(name)", name: name, proof: "", visit: "1") }
-    private var wanted: CGRect? { present.windows.wanted.panel }
-    private func items(_ named: String) -> [String] {
-        let menu = NSMenu()
-        present.fill(menu, with: present.menu)
-        return menu.items.map(\.title).filter { $0.contains(named) }
-    }
-    private var buttons: CGRect { PanelPlaces.buttons(PanelPlaces.height(present.panelState), in: present.monitor!.room, right: present.panelRight) }
 
-    // MARK: When it shows
+    // MARK: Invite
 
-    func testItComesUpInAStreamAndHidingIsForThatStreamOnly() async throws {
+    func testCopyLinkIsSaidOnTheButtonAndByThePill() async throws {
         try await presenting(stream: "room-1")
-        XCTAssertTrue(present.panelUp)
-        XCTAssertEqual(wanted, CGRect(x: 1920 - 272, y: 70, width: 272, height: 985), "At the right, as high as the monitor's room")
-        XCTAssertNil(present.windows.wanted.pill)
-        XCTAssertEqual(items("Panel"), ["Hide Panel"])
-        present.showPanel(false)
-        XCTAssertNil(wanted)
-        let pill = try XCTUnwrap(present.windows.wanted.pill)
-        XCTAssertEqual(pill.maxX, 1920 - 8)
-        XCTAssertEqual(pill.maxY, 70 + 985 - 8)
-        XCTAssertEqual(items("Panel"), ["Show Panel"])
-        // The same stream, presented again.
-        present.back()
-        try await settle()
-        try await presenting(stream: "room-1")
-        XCTAssertFalse(present.panelUp)
-        XCTAssertNotNil(present.windows.wanted.pill)
-        stream = "room-2"
-        XCTAssertTrue(present.panelUp, "A new stream starts over")
-        XCTAssertNil(present.windows.wanted.pill)
-    }
-
-    func testPresentingAloneItIsAskedForAndAStreamBringsIt() async throws {
-        try await presenting()
-        XCTAssertFalse(present.panelUp)
-        XCTAssertNil(wanted)
-        XCTAssertNil(present.windows.wanted.pill)
-        present.showPanel(true)
-        XCTAssertNotNil(wanted)
-        XCTAssertEqual(present.panelState.people, [])
-        present.showPanel(false)
-        XCTAssertNotNil(present.windows.wanted.pill)
-        stream = "room-1"
-        present.windows.sync()
-        XCTAssertTrue(present.panelUp, "What was picked alone says nothing about the stream")
-        present.back()
-        XCTAssertNil(wanted)
-        XCTAssertNil(present.windows.wanted.pill)
-        try await settle()
-        try await presenting()
-        XCTAssertNil(present.windows.wanted.pill, "Nor is it remembered for the next time alone")
-    }
-
-    // MARK: The side, on monitors of any size
-
-    private let sizes = [CGSize(width: 1280, height: 720), CGSize(width: 1512, height: 982), CGSize(width: 1920, height: 1080), CGSize(width: 2560, height: 1440), CGSize(width: 3840, height: 2160), CGSize(width: 1440, height: 2560)]
-
-    func testTheSideWithFacesInEveryCorner() {
-        let state = PanelState(people: [.init(id: "a", name: "Sam")], faces: .circle, screens: [.init(monitor: one, on: true)])
-        let height = PanelPlaces.height(state)
-        for size in sizes {
-            let room = CGRect(x: 100, y: 40, width: size.width, height: size.height - 65)
-            let d = SnippetPlaces.face(on: CGRect(origin: .zero, size: size))
-            func face(_ right: Bool, _ top: Bool) -> CGRect { CGRect(x: right ? room.maxX - d - 20 : room.minX + 20, y: top ? room.maxY - d - 20 : room.minY + 20, width: d, height: d) }
-            func side(_ faces: [CGRect]) -> Bool { PanelPlaces.right(height: height, faces: faces, in: room) }
-            XCTAssertTrue(side([]), "\(size)")
-            XCTAssertFalse(side([face(true, true)]), "\(size)")
-            XCTAssertTrue(side([face(false, true)]), "\(size)")
-            XCTAssertTrue(side([face(true, true), face(false, true)]), "Both covered: the right. \(size)")
-            // At the bottom it lies over the empty part, where the monitor is high enough.
-            let low = face(true, false)
-            XCTAssertEqual(side([low]), !low.intersects(PanelPlaces.buttons(height, in: room, right: true)), "\(size)")
-            if size.height >= 1080 { XCTAssertTrue(side([low]), "\(size)") }
-            for right in [true, false] {
-                let glass = PanelPlaces.glass(in: room, right: right), column = PanelPlaces.buttons(height, in: room, right: right)
-                XCTAssertTrue(room.contains(glass) && glass.contains(column), "\(size)")
-                XCTAssertEqual(right ? glass.maxX : glass.minX, right ? room.maxX : room.minX)
-                XCTAssertEqual(PanelPlaces.beside(room, right: right).intersection(column).width, 0)
-                XCTAssertTrue(room.contains(PanelPlaces.pill(in: room, right: right)))
-            }
-            // A crowd scrolls, and the list stops above the bottom.
-            let crowd = PanelState(waiting: (0..<30).map { .init(knock: CallKnock(id: "\($0)", name: "Sam", proof: "", visit: "1")) })
-            XCTAssertLessThanOrEqual(PanelPlaces.buttons(PanelPlaces.height(crowd), in: room, right: true).height, room.height - PanelPlaces.bottom)
-            XCTAssertGreaterThan(room.height - PanelPlaces.bottom, PanelPlaces.head + 100, "Stop is always there")
-        }
-    }
-
-    func testItChangesSidesAfterADragAndNeverDuringOneAndTheFacesStay() async throws {
-        try await presenting(stream: "room-1")
-        XCTAssertTrue(present.panelRight)
-        let high = CGRect(x: 1700, y: 830, width: 200, height: 200)
-        present.faceMoved(to: high)
-        XCTAssertTrue(present.panelRight, "Not while it is being dragged")
-        present.dragEnded()
-        XCTAssertFalse(present.panelRight)
-        XCTAssertEqual(present.circle, high, "The face stays")
-        XCTAssertEqual(wanted?.minX, 0)
-        present.faceMoved(to: CGRect(x: 800, y: 500, width: 200, height: 200))
-        present.dragEnded()
-        XCTAssertTrue(present.panelRight)
-        // A guest's face counts too, and is left where it is.
-        inCall = [CallGuest(id: "guest-a", name: "Sam", camera: true, mic: true)]
-        cards = ["guest-a"]
-        present.guestsChanged()
-        let at = present.row.rect
-        present.guestMoved(to: CGRect(x: 1920 - at.width, y: 1055 - at.height, width: at.width, height: at.height))
-        let put = present.row
-        present.dragEnded()
-        XCTAssertFalse(present.panelRight)
-        XCTAssertEqual(present.row, put)
-    }
-
-    // MARK: The door
-
-    func testAKnockIsInThePanelOrOnACardNeverBoth() async throws {
-        try await presenting(stream: "room-1")
-        knocking = [knock("Sam"), knock("Dana")]
-        present.windows.sync()
-        XCTAssertNil(present.door)
-        XCTAssertEqual(present.panelState.waiting.map(\.knock.name), ["Sam", "Dana"])
-        present.showPanel(false)
-        XCTAssertEqual(present.door, .knock(knocking[0], more: 1, letting: false))
-        present.showPanel(true)
-        XCTAssertNil(present.windows.wanted.door)
-        // Copied from the panel is said on its button. From the menu, on the card too.
-        knocking = []
+        present.setOpen(.all)
         present.noticeFor = 0.2
-        present.copyFromPanel()
+        present.copyFromControls()
         XCTAssertEqual(copies, 1)
-        XCTAssertTrue(present.panelState.copied)
-        XCTAssertNil(present.door)
-        try await wait("back to Copy link") { !self.present.panelState.copied }
-        XCTAssertNil(present.door)
-        present.invite()
+        XCTAssertTrue(present.controlsState.copied)
         XCTAssertEqual(present.door, .copied)
+        XCTAssertEqual(present.pillOpen, .all, "It stays open")
+        try await wait("back to Copy link") { !self.present.controlsState.copied }
+        XCTAssertNil(present.door)
     }
 
     func testCopyLinkPresentingAloneOpensTheStream() async throws {
         try await presenting()
-        present.showPanel(true)
-        present.copyFromPanel()
+        present.setOpen(.all)
+        XCTAssertFalse(present.controlsState.streaming, "It says Let someone join")
+        present.copyFromControls()
         XCTAssertEqual(opened, 1)
-        XCTAssertTrue(present.panelUp)
-        XCTAssertNil(present.door)
+        XCTAssertTrue(present.controlsState.streaming)
         present.openStream = { _ in false }
         stream = nil
-        present.showPanel(true)
-        present.copyFromPanel()
-        XCTAssertFalse(present.panelState.copied)
-        if case .cant? = present.door {} else { XCTFail("Why is said on a card, panel or not") }
+        present.copyFromControls()
+        XCTAssertFalse(present.controlsState.copied)
+        if case .cant? = present.door {} else { XCTFail("Why is said by the pill") }
     }
 
     func testPeopleAreNamedAndKeepTheirPicture() async throws {
@@ -276,74 +153,73 @@ final class PresentPanelTests: XCTestCase {
         present.knockPictures = { ["guest-a": face] }
         knocking = [CallKnock(id: "guest-a", name: "Sam", proof: "", visit: "1")]
         present.windows.sync()
-        XCTAssertEqual(present.panelState.waiting.first?.picture, face)
+        XCTAssertEqual(present.door, .knock(knocking[0], more: 0, letting: false), "Who waits is only in the notice")
         (knocking, inCall) = ([], [CallGuest(id: "guest-a", name: "Sam", camera: true, mic: true), CallGuest(id: "guest-b", name: "", camera: false, mic: true)])
         present.knockPictures = { [:] }
-        XCTAssertEqual(present.panelState.people.map(\.name), ["Sam", "Your guest"])
-        XCTAssertEqual(present.panelState.people.first?.picture, face)
+        XCTAssertEqual(present.controlsState.people.map(\.name), ["Sam", "Your guest"])
+        XCTAssertEqual(present.controlsState.people.first?.picture, face)
         present.removePerson("guest-a")
         XCTAssertEqual(removed, ["guest-a"])
     }
 
     func testTheShapeIsOfferedWhileFacesFloat() async throws {
         try await presenting(stream: "room-1")
-        XCTAssertEqual(present.panelState.faces, .circle)
+        XCTAssertEqual(present.controlsState.faces, .circle)
         present.faceShape = .wide
-        XCTAssertEqual(present.panelState.faces, .wide)
+        XCTAssertEqual(present.controlsState.faces, .wide)
         present.setView(.screen)
-        XCTAssertNil(present.panelState.faces)
+        XCTAssertNil(present.controlsState.faces)
     }
 
-    func testTheChatAndTheCardStayOffThePanel() async throws {
+    func testWhatIsOpenSaysHowItIs() async throws {
         try await presenting(stream: "room-1")
-        for right in [true, false] {
-            if !right {
-                present.faceMoved(to: CGRect(x: 1700, y: 830, width: 200, height: 200))
-                present.dragEnded()
-            }
-            present.chatStart = nil
-            XCTAssertEqual(present.panelRight, right)
-            XCTAssertFalse(present.chatRect.intersects(buttons))
-            XCTAssertEqual(present.besidePanel.intersection(buttons).width, 0)
-        }
+        XCTAssertEqual(present.controlsState.view, .over)
+        XCTAssertEqual(present.controlsState.size, .medium)
+        XCTAssertTrue(present.controlsState.faceShown)
+        XCTAssertNil(present.controlsState.way, "One monitor has one way")
+        present.showFace(false)
+        XCTAssertFalse(present.controlsState.faceShown)
+        XCTAssertNil(present.controlsState.size)
+        model.toggleMute()
+        XCTAssertTrue(present.controlsState.muted)
     }
 
     // MARK: Email
 
     func testAddresses() {
-        let some = PanelPlaces.addresses(" Sam@Example.com, dana@example.com  sam@example.com;lee@example.org ")
+        let some = StreamInvite.addresses(" Sam@Example.com, dana@example.com  sam@example.com;lee@example.org ")
         XCTAssertEqual(some.good, ["sam@example.com", "dana@example.com", "lee@example.org"])
         XCTAssertNil(some.bad)
-        XCTAssertEqual(PanelPlaces.addresses("sam@example.com nobody").bad, "nobody")
-        XCTAssertEqual(PanelPlaces.addresses("sam@example.com nobody").good, [])
-        XCTAssertEqual(PanelPlaces.addresses("  ,  ").good, [])
+        XCTAssertEqual(StreamInvite.addresses("sam@example.com nobody").bad, "nobody")
+        XCTAssertEqual(StreamInvite.addresses("sam@example.com nobody").good, [])
+        XCTAssertEqual(StreamInvite.addresses("  ,  ").good, [])
     }
 
     func testEmail() async throws {
         try await presenting(stream: "room-1")
         present.openMailField()
-        XCTAssertTrue(present.panelState.mailOpen)
+        XCTAssertTrue(present.controlsState.mailOpen)
         present.mailText = "sam@example"
         present.sendMail()
-        XCTAssertEqual(present.panelState.mailNote, "\"sam@example\" isn't an email address.")
+        XCTAssertEqual(present.controlsState.mailNote, "\"sam@example\" isn't an email address.")
         XCTAssertEqual(mails, [])
         present.mailText = "sam@example.com, dana@example.com"
         present.sendMail()
         XCTAssertEqual(mails, [["sam@example.com", "dana@example.com"]])
-        XCTAssertFalse(present.panelState.mailOpen)
-        XCTAssertTrue(present.panelState.mailed)
+        XCTAssertFalse(present.controlsState.mailOpen)
+        XCTAssertTrue(present.controlsState.mailed)
         XCTAssertEqual(opened, 0)
         present.openMailField()
         mailWorks = false
         present.mailText = "sam@example.com"
         present.sendMail()
-        XCTAssertNotNil(present.panelState.mailNote)
-        XCTAssertTrue(present.panelState.mailOpen)
+        XCTAssertNotNil(present.controlsState.mailNote)
+        XCTAssertTrue(present.controlsState.mailOpen)
     }
 
     func testEmailPresentingAloneOpensTheStreamAndSaysNothingWasCopied() async throws {
         try await presenting()
-        present.showPanel(true)
+        present.setOpen(.all)
         present.openMailField()
         present.mailText = "sam@example.com"
         present.sendMail()
@@ -359,9 +235,10 @@ final class PresentPanelTests: XCTestCase {
 
     func testTheEmailLineTakesKeysOnlyWhileTypedInAndNoneReachTheTake() async throws {
         try await presenting(stream: "room-1")
+        present.setOpen(.all)
         present.openMailField()
-        let panel = present.windows.makePanel()
-        let view = try XCTUnwrap(present.windows.panelView), field = ChatField("Email addresses")
+        let panel = present.windows.makeDrop()
+        let view = try XCTUnwrap(present.windows.dropView), field = ChatField("Email addresses")
         view.addSubview(field)
         XCTAssertFalse(panel.canBecomeKey)
         XCTAssertFalse(view.performKeyEquivalent(with: try key(".", 47, .command, in: panel)))
@@ -382,13 +259,14 @@ final class PresentPanelTests: XCTestCase {
         XCTAssertTrue(typing.control(field, textView: typed, doCommandBy: #selector(NSResponder.insertNewline(_:))))
         XCTAssertEqual(mails, [["sam@example.com"]])
         XCTAssertFalse(panel.takesKeys)
-        // A click elsewhere, Hide and Back give them back too.
+        // A click elsewhere and closing give them back too.
         view.takeKeys(field)
         NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: panel)
         XCTAssertFalse(panel.takesKeys)
         present.openMailField()
         view.takeKeys(field)
-        present.showPanel(false)
+        present.clickedAway()
+        XCTAssertEqual(present.pillOpen, .none)
         XCTAssertFalse(panel.takesKeys)
         XCTAssertFalse(present.mailOpen)
     }
@@ -396,7 +274,7 @@ final class PresentPanelTests: XCTestCase {
     // MARK: Screens in the middle of a take
 
     private var shown: [CardSource] { scene.scene.shownCards }
-    private var names: [Bool] { present.panelState.screens.map(\.on) }
+    private var names: [Bool] { present.controlsState.screens.map(\.on) }
 
     private func add(_ monitor: Monitor) async throws {
         present.turn(monitor, on: true)
@@ -407,7 +285,7 @@ final class PresentPanelTests: XCTestCase {
         try await presenting(stream: "room-1")
         let movie = engine.currentFiles?.movie
         XCTAssertEqual(names, [true, false])
-        XCTAssertEqual(present.panelState.screens.map(\.fixed), [true, false], "The last one stays")
+        XCTAssertEqual(present.controlsState.screens.map(\.fixed), [true, false], "The last one stays")
         present.turn(one, on: false)
         XCTAssertEqual(present.monitors, [one])
         present.setWay(.side)
@@ -472,8 +350,8 @@ final class PresentPanelTests: XCTestCase {
         present.turn(two, on: true)
         present.turn(two, on: true)
         try await wait("waiting") { self.held != nil }
-        XCTAssertEqual(present.panelState.screens.map(\.adding), [false, true])
-        XCTAssertEqual(present.panelState.screens.map(\.fixed), [true, true])
+        XCTAssertEqual(present.controlsState.screens.map(\.adding), [false, true])
+        XCTAssertEqual(present.controlsState.screens.map(\.fixed), [true, true])
         present.turn(one, on: false)
         present.move(to: two)
         XCTAssertEqual(present.monitors, [one])
@@ -572,118 +450,5 @@ final class PresentPanelTests: XCTestCase {
         e.seek(4)
         XCTAssertEqual(e.cardStage?.places.map(\.source), [.screen(2), .me])
         XCTAssertEqual(e.itemRows.filter(\.screen).map(\.name), ["Screen 1", "Screen 3"])
-    }
-
-    // MARK: Pictures, when PANEL_SHOTS names a folder. Drawn in memory.
-
-    private final class Sharp: NSWindow { override var backingScaleFactor: CGFloat { 2 } }
-
-    private func picture(_ view: some View, _ size: CGSize) async throws -> NSImage {
-        let host = NSHostingView(rootView: view.preferredColorScheme(.dark))
-        host.frame = CGRect(origin: .zero, size: size)
-        let window = Sharp(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        window.contentView = host
-        defer { window.contentView = nil; window.close() }
-        host.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(250))
-        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: rep)
-        let image = NSImage(size: size)
-        image.addRepresentation(rep)
-        return image
-    }
-
-    private enum Page { case white, dark, busy }
-
-    private func page(_ kind: Page, _ size: CGSize) {
-        (kind == .dark ? NSColor(white: 0.09, alpha: 1) : .white).setFill()
-        CGRect(origin: .zero, size: size).fill()
-        if kind == .busy {
-            for i in 0..<400 {
-                NSColor(hue: CGFloat(i % 17) / 17, saturation: 0.8, brightness: 0.95, alpha: 1).setFill()
-                CGRect(x: CGFloat((i * 97) % Int(size.width)), y: CGFloat((i * 61) % Int(size.height)), width: 150, height: 70).fill()
-            }
-        }
-        let line: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 17), .foregroundColor: kind == .dark ? NSColor(white: 0.8, alpha: 1) : .black]
-        for i in 0..<Int(size.height / 34) {
-            (String(repeating: "A page of words under the panel, as any app has them. ", count: 5) as NSString).draw(at: CGPoint(x: 40, y: size.height - 40 - CGFloat(i) * 34), withAttributes: line)
-        }
-    }
-
-    /// The black part over the page without the blur, which is the hardest case for reading.
-    private func shot(_ state: PanelState, _ monitor: CGSize, _ kind: Page, hidden: Bool = false, faces: [(CGRect, String)] = []) async throws -> NSImage {
-        let clock = ClockModel()
-        clock.time = 134
-        let room = CGRect(x: 0, y: 0, width: monitor.width, height: monitor.height - 25)
-        let buttons = PanelPlaces.buttons(PanelPlaces.height(state), in: room, right: state.right)
-        let pill = PanelPlaces.pill(in: room, right: state.right)
-        let content = hidden
-            ? try await picture(PresentPill(waiting: state.waiting.count, paused: state.paused, right: state.right, clock: clock), pill.size)
-            : try await picture(PresentPanel(state: state, clock: clock, scrolls: PanelPlaces.height(state) > buttons.height), buttons.size)
-        let shade = PanelGlass.mask(right: state.right, strength: 0.86)
-        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(monitor.width), pixelsHigh: Int(monitor.height), bitsPerSample: 8, samplesPerPixel: 4,
-                                                 hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        NSGraphicsContext.saveGraphicsState()
-        defer { NSGraphicsContext.restoreGraphicsState() }
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        page(kind, monitor)
-        if hidden { content.draw(in: pill) } else {
-            shade.draw(in: PanelPlaces.glass(in: room, right: state.right))
-            content.draw(in: buttons)
-        }
-        for (at, name) in faces {
-            NSColor(red: 0.15, green: 0.19, blue: 0.24, alpha: 1).setFill()
-            NSBezierPath(ovalIn: at).fill()
-            (name as NSString).draw(at: CGPoint(x: at.midX - 14, y: at.midY - 8), withAttributes: [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.white])
-            NSColor.white.withAlphaComponent(0.7).setStroke()
-            let ring = NSBezierPath(ovalIn: at.insetBy(dx: 1, dy: 1))
-            ring.lineWidth = 2
-            ring.stroke()
-        }
-        let image = NSImage(size: monitor)
-        image.addRepresentation(rep)
-        return image
-    }
-
-    func testShots() async throws {
-        guard let out = ProcessInfo.processInfo.environment["PANEL_SHOTS"] else { throw XCTSkip("no PANEL_SHOTS") }
-        let folder = URL(fileURLWithPath: out)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        func save(_ image: NSImage, _ name: String, crop: CGRect? = nil) throws {
-            var cg = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
-            if let crop { cg = try XCTUnwrap(cg.cropping(to: crop)) }
-            try XCTUnwrap(NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent(name + ".png"))
-        }
-        let big = CGSize(width: 1440, height: 900), small = CGSize(width: 1280, height: 720)
-        let screens: [PanelState.Screen] = [.init(monitor: one, on: true, fixed: true), .init(monitor: two)]
-        let alone = PanelState(faces: .circle, screens: screens)
-        var full = alone
-        full.people = [.init(id: "a", name: "Sam"), .init(id: "b", name: "Alexandra Longname-Example")]
-        full.waiting = [.init(knock: knock("Dana"))]
-        var mail = full
-        (mail.mailOpen, mail.copied, mail.faces) = (true, true, .wide)
-        mail.mailNote = "\"sam@example\" isn't an email address."
-        let me = (CGRect(x: 1440 - 190, y: 30, width: 170, height: 170), "You"), sam = (CGRect(x: 1440 - 370, y: 30, width: 170, height: 170), "Sam")
-        let right = CGRect(x: 1440 - 420, y: 0, width: 420, height: 900)
-        for (name, kind) in [("white", Page.white), ("dark", .dark), ("busy", .busy)] {
-            let image = try await shot(full, big, kind, faces: [me, sam])
-            try save(image, "panel-\(name)")
-            try save(image, "panel-\(name)-close", crop: right)
-        }
-        try save(try await shot(alone, big, .white, faces: [me]), "panel-alone", crop: right)
-        try save(try await shot(mail, big, .white, faces: [me]), "panel-email", crop: right)
-        var left = full
-        (left.right, left.paused) = (false, true)
-        try save(try await shot(left, big, .white), "panel-left", crop: CGRect(x: 0, y: 0, width: 420, height: 900))
-        var waiting = full
-        waiting.waiting = [.init(knock: knock("Dana")), .init(knock: knock("Lee"), letting: true)]
-        try save(try await shot(waiting, big, .white, hidden: true), "panel-pill", crop: CGRect(x: 1440 - 420, y: 0, width: 420, height: 160))
-        var crowd = mail
-        crowd.waiting = [.init(knock: knock("Dana")), .init(knock: knock("Lee")), .init(knock: knock("Kim"))]
-        try save(try await shot(crowd, small, .white), "panel-small")
     }
 }

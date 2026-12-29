@@ -2,7 +2,31 @@ import AppKit
 import Document
 
 extension PresentModel {
-    /// The same menu on your face, in the menu bar and on the Dock icon.
+    /// A right-click on your face or a guest's: only how the faces look, and Cancel.
+    func fillFace(_ menu: NSMenu, with kit: SnippetMenu) {
+        menu.autoenablesItems = false
+        if app.scene.scene.floatsFaces {
+            for one in FaceShape.allCases { kit.add(menu, one.label, one.icon, checked: one == faceShape) { [weak self] in self?.faceShape = one } }
+        }
+        faceItems(menu, kit)
+        menu.addItem(.separator())
+        kit.add(menu, "Cancel Recording", "trash") { [weak self] in self?.cancel() }
+    }
+
+    private func faceItems(_ menu: NSMenu, _ kit: SnippetMenu, shapes: Bool = false) {
+        sub(menu, "Face Size", "person.crop.circle") { sizes in
+            for one in FaceSize.allCases { kit.add(sizes, one.label, nil, checked: one == faceSize) { [weak self] in self?.faceSize = one } }
+        }
+        if shapes, app.scene.scene.floatsFaces {
+            sub(menu, "Face Shape", faceShape.icon) { list in
+                for one in FaceShape.allCases { kit.add(list, one.label, one.icon, checked: one == faceShape) { [weak self] in self?.faceShape = one } }
+            }
+        }
+        let shown = showsFace
+        kit.add(menu, shown ? "Hide My Face" : "Show My Face", shown ? "eye.slash" : "eye") { [weak self] in self?.showFace(!shown) }
+    }
+
+    /// The menu in the menu bar and on the Dock icon: everything.
     func fill(_ menu: NSMenu, with kit: SnippetMenu) {
         menu.autoenablesItems = false
         kit.add(menu, isPaused ? "Go On" : "Pause", isPaused ? "play.fill" : "pause.fill", key: .pause) { [weak self] in self?.togglePause() }
@@ -13,16 +37,7 @@ extension PresentModel {
         // A take keeps its camera, so here it only says which one it is.
         kit.add(menu, "Camera: \(app.cameraName ?? "None")", "video", on: false) {}
         menu.items.last?.toolTip = "A take keeps its camera from start to end. Stop recording to change it."
-        sub(menu, "Face Size", "person.crop.circle") { sizes in
-            for one in FaceSize.allCases { kit.add(sizes, one.label, nil, checked: one == faceSize) { [weak self] in self?.faceSize = one } }
-        }
-        if app.scene.scene.floatsFaces {
-            sub(menu, "Face Shape", faceShape.icon) { list in
-                for one in FaceShape.allCases { kit.add(list, one.label, one.icon, checked: one == faceShape) { [weak self] in self?.faceShape = one } }
-            }
-        }
-        let shown = showsFace
-        kit.add(menu, shown ? "Hide My Face" : "Show My Face", shown ? "eye.slash" : "eye") { [weak self] in self?.showFace(!shown) }
+        faceItems(menu, kit, shapes: true)
         sub(menu, "View", "rectangle.3.group") { list in
             let picked = shownView, guest = hasGuest
             for one in PresentView.allCases { kit.add(list, one.label(guest: guest), one.icon, checked: one == picked) { [weak self] in self?.setView(one) } }
@@ -59,8 +74,7 @@ extension PresentModel {
                 kit.add(list, "Take Out of the Stream", "person.crop.circle.badge.xmark") { [weak self] in self?.app.call.remove(one.id) }
             }
         }
-        let panel = panelUp
-        kit.add(menu, panel ? "Hide Panel" : "Show Panel", "sidebar.right") { [weak self] in self?.showPanel(!panel) }
+        kit.add(menu, "Show Controls", "slider.horizontal.3") { [weak self] in self?.setOpen(.all) }
         menu.addItem(.separator())
         kit.add(menu, "Back to OpenCam", "macwindow.on.rectangle") { [weak self] in self?.back() }
     }
