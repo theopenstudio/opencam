@@ -263,6 +263,11 @@ struct SnippetCard: View {
                 Text(s.title).font(.kit(.row)).lineLimit(1).truncationMode(.middle)
                 if let problem = s.problem {
                     Text(problem).font(.kit(.small)).foregroundStyle(Kit.warn).fixedSize(horizontal: false, vertical: true)
+                } else if let part = s.looking {
+                    HStack(spacing: 8) {
+                        ProgressView(value: part).progressViewStyle(.linear).tint(.white)
+                        Text("Looking for keys").font(.kit(.small)).foregroundStyle(.quiet).fixedSize()
+                    }
                 } else if s.share == nil {
                     HStack(spacing: 8) {
                         ProgressView(value: s.progress).progressViewStyle(.linear).tint(.white)
@@ -272,6 +277,7 @@ struct SnippetCard: View {
                     Text("Drag the picture into a message or a folder").font(.kit(.small)).foregroundStyle(.quiet)
                 }
             }
+            if s.looking == nil { keys(s) }
             HStack(spacing: 7) {
                 Button { model.copy() } label: { Label(model.copied ? "Copied" : "Copy", systemImage: model.copied ? "checkmark" : "doc.on.doc") }
                     .buttonStyle(.pillMain).disabled(s.share == nil).help("Copies the video. Paste it in a message, a mail or a folder.")
@@ -280,6 +286,27 @@ struct SnippetCard: View {
                 Spacer(minLength: 0)
                 Button { model.trash() } label: { Image(systemName: "trash") }.buttonStyle(.round).help("Moves it to the Trash. You can put it back.").accessibilityLabel("Move to the Trash")
             }
+        }
+    }
+
+    /// What the look for keys found, with a way to look at it.
+    @ViewBuilder private func keys(_ s: SnippetModel.Saved) -> some View {
+        if s.covered > 0 { keyNote(Self.coveredWords(s.covered), "key.fill", Kit.green) }
+        if s.asked > 0 { keyNote("\(s.asked) \(s.asked == 1 ? "thing may be a password. It is" : "things may be passwords. They are") not covered.", "exclamationmark.triangle.fill", Kit.amber) }
+        if s.unchecked { keyNote("Your screen could not be checked for keys.", "exclamationmark.triangle.fill", Kit.amber) }
+    }
+
+    static func coveredWords(_ n: Int) -> String {
+        n == 1 ? "1 key covered. Drag, copy and share have it covered." : "\(n) keys covered. Drag, copy and share have them covered."
+    }
+
+    private func keyNote(_ text: String, _ icon: String, _ color: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: icon).font(.system(size: 10)).foregroundStyle(color)
+            Text(text).font(.kit(.small)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button("Look") { model.edit(look: true) }.buttonStyle(.kitLink).font(.kit(.small))
+                .howTo("Keys and passwords", "Opens it in the Cutting room, on Masking.")
         }
     }
 

@@ -2,6 +2,7 @@ import AVFoundation
 import Document
 import Editing
 import Interop
+import Render
 import SwiftUI
 
 /// One recording on disk.
@@ -245,6 +246,12 @@ final class TakeLibrary: ObservableObject {
         return item
     }
 
+    /// Keys were found or chosen in it: its picture is read again.
+    func pictureAgain(_ movie: URL) {
+        for take in takes where take.movie == movie { asked.remove(take.id) }
+        loadPictures()
+    }
+
     nonisolated static func plainTitle(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }
 
     private func loadPictures() {
@@ -255,7 +262,8 @@ final class TakeLibrary: ObservableObject {
                 maker.maximumSize = CGSize(width: 320, height: 320)
                 maker.requestedTimeToleranceBefore = .positiveInfinity
                 maker.requestedTimeToleranceAfter = .positiveInfinity
-                if let image = try? await maker.image(at: CMTime(seconds: min(1, take.length / 2), preferredTimescale: 600)).image {
+                let at = min(1, take.length / 2)
+                if let read = try? await maker.image(at: CMTime(seconds: at, preferredTimescale: 600)), let image = KeyCovers.covered(read.image, movie: take.movie, at: [at, read.actualTime.seconds]) {
                     pictures[take.id] = NSImage(cgImage: image, size: .zero)
                 } else {
                     asked.remove(take.id)

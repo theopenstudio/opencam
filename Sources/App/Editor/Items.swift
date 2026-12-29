@@ -134,6 +134,7 @@ struct ItemsPanel: View {
         .buttonStyle(.pill)
         .glass()
         .onChange(of: edit.selection) { _, new in if case .blur? = new { panel = "cuts" } }
+        .onChange(of: edit.pickedKey) { _, new in if new != nil { panel = "cuts" } }
         .onChange(of: panel) { edit.clearPicks() }
         .task { edit.autoFind() }
     }
@@ -152,13 +153,22 @@ struct ItemsPanel: View {
         switch edit.kind {
         case .repeats, .pauses, .fillers, .slips: FoundSection(model: model, edit: edit, finder: edit.finder, kind: edit.kind, open: cutsOpen).id(edit.kind)
         case .cuts: Others(edit: edit)
-        case .blurs, .stars: Others(edit: edit)
+        case .blurs:
+            if edit.hasScreenToCheck {
+                KeysSection(edit: edit)
+                KitLine()
+            }
+            Others(edit: edit)
+        case .stars: Others(edit: edit)
         case .parts: Others(edit: edit)
         }
     }
 
     private func chip(_ kind: ItemKind) -> some View {
-        let on = edit.kind == kind, n = kind.isCut && kind != .cuts ? edit.left(kind) : edit.count(kind)
+        let on = edit.kind == kind
+        var n = kind.isCut && kind != .cuts ? edit.left(kind) : edit.count(kind)
+        // Masking counts what was found too: covered, and asked about.
+        if kind == .blurs { n += edit.keyRows.filter { $0.key.isCovered || $0.key.asks }.count }
         return Button { edit.show(kind) } label: {
             HStack(spacing: 4) {
                 Circle().fill(kind.color).frame(width: 7, height: 7)
