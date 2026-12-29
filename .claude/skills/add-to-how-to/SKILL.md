@@ -22,9 +22,10 @@ The How to card (`?` in the app) is the library. Every how-to in it has metadata
 3. **Sync.** `scripts/sync-help.sh`. It copies the words to `docs/CAPABILITIES.md`, makes the feature data, sets the version of what changed, and lists new how-tos that need a tag.
 4. **Tag.** `python3 scripts/howto.py tag ID FEATURE [FEATURE...]`. One to three, the closest first. Find the ids with `python3 scripts/howto.py list --feature FEATURE` and in `features.json`.
 5. **Film.** A new feature, or one that is hard to see from words, gets one. See below. A small button or setting doesn't need one: say so in your report.
-6. **Check.** `python3 scripts/howto.py check`, then `swift test --filter 'HowToLibraryTests|TourTests|WhatsNewTests|HowToShowTests'`.
-7. **Look at it.** `HOWTO_SHOTS=/some/folder swift test --filter HowToLibraryTests/testShots` draws the card off screen. Open the pictures.
-8. Put it all in the same commit as the feature. Say in your report which how-tos you added, their features, and whether there is a film.
+6. **Tour.** Everything new gets onboarding: a stop in the tour of the screen it is on, which opens by itself the first time. Add it to `tourStops` in `HelpCatalog.swift` (one or two sentences, and `learn` is the name of the how-to), and mark the part on screen with `.tourStop(...)`. A new screen gets a tour of its own. A small setting that needs none says why: `python3 scripts/howto.py no-tour ID WHY`.
+7. **Check.** `python3 scripts/howto.py check`, then `swift test --filter 'HowToLibraryTests|TourTests|WhatsNewTests|HowToShowTests'`.
+8. **Look at it.** `HOWTO_SHOTS=/some/folder swift test --filter HowToLibraryTests/testShots` draws the card off screen. Open the pictures.
+9. Put it all in the same commit as the feature. Say in your report which how-tos you added, their features, whether there is a film, and which tour shows it. Send the owner the pictures of the new how-tos.
 
 An id never changes, also when the name does. After a rename, sync lists one removed and one new: put the old `id`, `features` and `added` on the new line.
 

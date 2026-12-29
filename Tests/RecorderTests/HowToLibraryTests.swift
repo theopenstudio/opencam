@@ -42,6 +42,18 @@ final class HowToLibraryTests: XCTestCase {
         }
     }
 
+    /// The whole check, with its rule that everything new has a stop in a tour.
+    func testTheCheckFindsNothing() throws {
+        let check = Process(), said = Pipe()
+        check.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        check.arguments = ["python3", root.appendingPathComponent("scripts/howto.py").path, "check"]
+        check.standardOutput = said
+        try check.run()
+        let words = String(decoding: said.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        check.waitUntilExit()
+        XCTAssertEqual(check.terminationStatus, 0, "\(words) \(fix)")
+    }
+
     func testFeaturesAreTheRowsOfTheList() throws {
         let page = try String(contentsOf: root.appendingPathComponent("docs/FEATURES.md"), encoding: .utf8)
         let rows = page.split(separator: "\n").filter { $0.hasPrefix("| [") }.map { String($0.dropFirst(3).prefix { $0 != "]" }) }
@@ -155,5 +167,19 @@ final class HowToLibraryTests: XCTestCase {
         try await shot(card(.features, "Recording"), size, "howto-features", out)
         model.helpSearch.query = "hide"
         try await shot(card(), size, "howto-search", out)
+    }
+
+    /// Every section of the card, one picture each with every how-to in it, to check off one by one. HOWTO_ALL names a folder.
+    @MainActor
+    func testEverySection() async throws {
+        guard let out = ProcessInfo.processInfo.environment["HOWTO_ALL"] else { throw XCTSkip("no HOWTO_ALL") }
+        _ = NSApplication.shared
+        for (n, section) in HelpCatalog.sections.enumerated() where section.title != "What's new" {
+            let view = HowToSection(section: section, marked: nil, library: library, go: { _ in }, explain: { _ in }, notesTour: {}, guide: {})
+                .padding(24).frame(width: 640)
+            let tall = NSHostingView(rootView: view.environment(\.fit, Fit.of(CGSize(width: 1100, height: 800)))).fittingSize.height
+            let name = section.title.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: "-")
+            try await shot(view, CGSize(width: 640, height: min(tall.rounded(.up), 7000)), String(format: "%02d-", n) + name, out)
+        }
     }
 }
