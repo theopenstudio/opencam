@@ -8,9 +8,9 @@ enum TourKind: String, CaseIterable {
 /// A part of the window a stop can light up. A part that is not on screen is skipped.
 enum TourArea: String, CaseIterable {
     // Recording.
-    case pickers, picture, controls, recordingBar, script, screen, takes
+    case start, pickers, picture, controls, recordingBar, script, screen, presenter, room, takes
     // Editing.
-    case editorPicture, timeline, editTools, masking, note, panel, export
+    case editorPicture, timeline, view, editTools, masking, note, panel, export
 }
 
 private struct TourAnchorKey: PreferenceKey {
@@ -62,28 +62,55 @@ final class TourModel: ObservableObject {
     }
 
     private func key(_ kind: TourKind) -> String { "tour.\(kind.rawValue).seen" }
+    /// The later stops this person has seen, by id.
+    private static let newKey = "tour.new.seen"
+
+    /// Only the stops that came after this person saw the tour.
+    @Published private(set) var onlyNew = false
 
     /// Whether this tour has already been shown on its own. Skipping and finishing both count.
     func seen(_ kind: TourKind) -> Bool { defaults.bool(forKey: key(kind)) }
 
-    /// Opens the tour by itself, once, for someone who has not seen it. People who update have not seen it either, so it shows once for them too.
+    private var seenNew: Set<String> { Set(defaults.stringArray(forKey: Self.newKey) ?? []) }
+
+    /// Whether a stop that came later is still unseen. It counts as seen once a tour with it on screen ends.
+    func hasNew(_ kind: TourKind) -> Bool {
+        let seen = seenNew
+        return HelpCatalog.tourStops.contains { $0.tour == kind && $0.since != nil && !seen.contains($0.id) }
+    }
+
+    /// Opens the tour by itself, once, for someone who has not seen it.
+    /// Someone who has gets only the stops that are new since, each once, where its part is on screen.
     @discardableResult func startIfDue(_ kind: TourKind) -> Bool {
-        guard !seen(kind), !isOpen else { return false }
-        defaults.set(true, forKey: key(kind))
-        start(kind)
+        guard !isOpen else { return false }
+        if seen(kind) {
+            guard hasNew(kind) else { return false }
+            start(kind, onlyNew: true)
+        } else {
+            defaults.set(true, forKey: key(kind))
+            start(kind)
+        }
         return true
     }
 
     /// Opens a tour at the first stop. Whoever asked is the one who knows it is a good moment.
-    func start(_ kind: TourKind) {
+    func start(_ kind: TourKind, onlyNew: Bool = false) {
         let before = self.kind
+        self.onlyNew = onlyNew
+        known = onlyNew ? seenNew : []
         self.kind = kind
         position = 0
         shown = nil
         if before != nil, before != kind { panelWanted?(nil) }
     }
 
-    private var plan: [HelpCatalog.TourStop] { kind.map { kind in HelpCatalog.tourStops.filter { $0.tour == kind } } ?? [] }
+    /// What was seen before this tour opened, so its stops stay put while it is open.
+    private var known: Set<String> = []
+
+    private var plan: [HelpCatalog.TourStop] {
+        guard let kind else { return [] }
+        return HelpCatalog.tourStops.filter { $0.tour == kind && (!onlyNew || $0.since != nil && !known.contains($0.id)) }
+    }
 
     /// The stops that can be shown now.
     var steps: [HelpCatalog.TourStop] {
@@ -134,6 +161,9 @@ final class TourModel: ObservableObject {
 
     private func close(tell: Bool) {
         guard let was = kind else { return }
+        // Skip counts too. A stop whose part was not on screen is kept for when it is.
+        let new = steps.filter { $0.since != nil }.map(\.id)
+        if tell, !new.isEmpty { defaults.set(seenNew.union(new).sorted(), forKey: Self.newKey) }
         kind = nil
         shown = nil
         position = 0
@@ -240,7 +270,7 @@ struct TourLayer: View {
     private func card(_ stop: HelpCatalog.TourStop) -> some View {
         let width = max(250, min(320, 320 * max(fit, 0.8)))
         return VStack(alignment: .leading, spacing: 8) {
-            Text("\(tour.number) of \(tour.count)").font(.system(size: 12, weight: .semibold)).foregroundStyle(.quiet).monospacedDigit()
+            Text(tour.onlyNew ? "New, \(tour.number) of \(tour.count)" : "\(tour.number) of \(tour.count)").font(.system(size: 12, weight: .semibold)).foregroundStyle(.quiet).monospacedDigit()
             Text(stop.title).font(.system(size: 17, weight: .bold))
             Text(stop.text).font(.system(size: 14)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
             Button("Learn more") { learn(stop.learn) }.buttonStyle(.plain).underline().focusable(false)

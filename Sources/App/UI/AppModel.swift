@@ -3367,7 +3367,7 @@ final class AppModel: ObservableObject {
 
     /// Opens a tour by itself, once. True if it opened.
     @discardableResult func offerTour(_ kind: TourKind) -> Bool {
-        guard canTour, !tour.isOpen, !tour.seen(kind) else { return false }
+        guard canTour, !tour.isOpen, !tour.seen(kind) || tour.hasNew(kind) else { return false }
         if kind == .editor, edit == nil { return false }
         return tour.startIfDue(kind)
     }
