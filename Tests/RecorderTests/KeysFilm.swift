@@ -69,7 +69,7 @@ final class KeysFilm: XCTestCase {
         return movie
     }
 
-    private nonisolated static func buffer(_ size: CGSize, _ draw: (CGContext) -> Void) -> CVPixelBuffer {
+    nonisolated static func buffer(_ size: CGSize, _ draw: (CGContext) -> Void) -> CVPixelBuffer {
         var made: CVPixelBuffer?
         CVPixelBufferCreate(nil, Int(size.width), Int(size.height), kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &made)
         let b = made!
@@ -81,7 +81,7 @@ final class KeysFilm: XCTestCase {
     }
 
     /// From the top left.
-    private nonisolated static func fill(_ c: CGContext, _ r: CGRect, _ color: Int, _ round: CGFloat = 0) {
+    nonisolated static func fill(_ c: CGContext, _ r: CGRect, _ color: Int, _ round: CGFloat = 0) {
         c.setFillColor(rgb(color))
         let flipped = CGRect(x: r.minX, y: CGFloat(c.height) - r.maxY, width: r.width, height: r.height)
         c.addPath(CGPath(roundedRect: flipped, cornerWidth: round, cornerHeight: round, transform: nil))
@@ -93,7 +93,7 @@ final class KeysFilm: XCTestCase {
     }
 
     /// `y` is the middle of the line, from the top.
-    private nonisolated static func say(_ c: CGContext, _ text: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ color: Int, mono: Bool = false, bold: Bool = false) {
+    nonisolated static func say(_ c: CGContext, _ text: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ color: Int, mono: Bool = false, bold: Bool = false) {
         let font = mono ? NSFont.monospacedSystemFont(ofSize: size, weight: bold ? .semibold : .regular) : NSFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular)
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): rgb(color)]))
         c.textPosition = CGPoint(x: x, y: CGFloat(c.height) - y - size * 0.35)

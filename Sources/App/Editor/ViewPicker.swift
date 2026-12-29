@@ -77,7 +77,7 @@ extension EditorModel {
         laid.flatMap { s in s.media.layouts(timeline).presented(in: s.length).map { .init(start: $0.start + s.offset, end: $0.end + s.offset) } }
     }
 
-    /// Where only you show: no part of the View row is there, and it still says its view.
+    /// Where only you show: no part of the View row is there, and it still says its view. A split of the View row divides it.
     var viewGaps: [Timeline.Range] {
         let parts = layoutParts
         return laid.flatMap { s -> [Timeline.Range] in
@@ -87,7 +87,11 @@ extension EditorModel {
                 at = max(at, part.range.end)
             }
             if s.offset + s.length - at > 0.05 { out.append(.init(start: at, end: s.offset + s.length)) }
-            return out
+            let splits = s.media.layouts(timeline).changes.filter { $0.starts == true }.map { s.offset + $0.at }
+            return out.flatMap { gap -> [Timeline.Range] in
+                let edges = [gap.start] + splits.filter { $0 > gap.start + 0.001 && $0 < gap.end - 0.001 } + [gap.end]
+                return zip(edges, edges.dropFirst()).map { .init(start: $0, end: $1) }
+            }
         }
     }
 

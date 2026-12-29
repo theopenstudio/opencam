@@ -155,7 +155,7 @@
 {"id":"timeline-rows","section":"Studio","entry":"Timeline rows","features":["timeline-rows"],"added":"1.121","updated":"1.132","words":"efc2d1ea"},
 {"id":"cut-in-and-cut-out","section":"Cut","entry":"Cut in and Cut out","features":["cut-split-and-delete"],"added":"1.0","updated":"1.23","words":"c54edee6"},
 {"id":"split","section":"Cut","entry":"Split","features":["cut-split-and-delete","split-one-thing"],"added":"1.0","updated":"1.134","words":"9c00eb05"},
-{"id":"split-one-thing-step-by-step","section":"Cut","entry":"Split one thing, step by step","features":["split-one-thing","cut-split-and-delete"],"added":"1.134","updated":"1.134","words":"82bfb66a"},
+{"id":"split-one-thing-step-by-step","section":"Cut","entry":"Split one thing, step by step","features":["split-one-thing","cut-split-and-delete"],"added":"1.134","updated":"1.134","words":"82bfb66a","film":"split"},
 {"id":"hide-the-picture-for-a-part","section":"Cut","entry":"Hide the picture for a part","features":["split-one-thing","silence"],"added":"1.134","updated":"1.134","words":"6abea86a"},
 {"id":"delete-or-don-t-cut","section":"Cut","entry":"Delete or Don't cut","features":["cut-split-and-delete"],"added":"1.23","updated":"1.23","words":"36044267"},
 {"id":"undo-an-edit","section":"Cut","entry":"Undo an edit","features":["undo-history"],"added":"1.0","updated":"1.0","words":"f1b3d010"},

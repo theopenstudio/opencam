@@ -530,6 +530,7 @@ struct EditTimeline: View {
                         LayoutChoicesMenu(edit: edit, time: t)
                         Divider()
                         splitViewItem(edit.left + mouse.x * perPoint(width))
+                        if edit.canJoinScreen(at: t) { Button("Join with the Part Before") { edit.joinScreen(at: t) }.howTo("Split") }
                     case let .item(source, t)?, let .itemEnd(source, t, _, _)?: itemMenu(source, at: t)
                     case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
                     case let .edge(id, _)?: Button("Don't Cut") { edit.restore(id) }
@@ -1266,7 +1267,9 @@ struct EditTimeline: View {
                 }
             } }
             // Where only you show, fainter, and a line under where presenter mode was on.
-            for gap in edit.viewGaps { for r in spans(gap.start, gap.end, layoutTop, Self.blurRow - 2) {
+            let gaps = edit.viewGaps
+            for gap in gaps { for r in spans(gap.start, gap.end, layoutTop, Self.blurRow - 2) {
+                if gaps.contains(where: { $0.start == gap.end }) { c.fill(Path(CGRect(x: r.maxX - 1.5, y: r.minY, width: 3, height: r.height)), with: .color(.black)) }
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
                 let name = edit.layoutName(edit.layout(at: (gap.start + gap.end) / 2)?.scene ?? SceneLayout())
                 if seen.width > Double(name.count) * 6 + 12 { c.draw(Text(name).font(.system(size: 11)).foregroundColor(.white.opacity(0.55)), at: CGPoint(x: seen.midX, y: r.midY)) }

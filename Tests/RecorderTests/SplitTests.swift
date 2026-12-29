@@ -354,6 +354,23 @@ final class SplitTests: XCTestCase {
         XCTAssertNil(AppModel.pausedCommand(key: "c", keyCode: 8, paused: false, over: false))
     }
 
+    /// Also where only you show, and nothing else says so.
+    @MainActor
+    func testTheViewRowShowsItsSplit() async throws {
+        let movie = try await SizedTakes.make(dir, camera: Self.size, screen: Self.size, seconds: 6, codec: .h264)
+        let e = EditorModel(await TakeLibrary.item(movie))
+        defer { e.close() }
+        for _ in 0..<200 where !e.ready { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(e.viewGaps.count, 1)
+        e.seek(3)
+        e.splitScreen()
+        XCTAssertEqual(e.viewGaps.count, 2)
+        XCTAssertEqual(e.viewGaps.last?.start ?? 0, 3, accuracy: 0.05)
+        XCTAssertEqual(e.timeline.splits, [], "only the view")
+        e.joinScreen(at: 4)
+        XCTAssertEqual(e.viewGaps.count, 1)
+    }
+
     @MainActor
     func testOneThingAtATime() async throws {
         let e = try await open(full())
