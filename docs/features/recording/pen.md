@@ -15,7 +15,7 @@ Draw on the monitor while you present, to point at what you are talking about. T
 - **The pen's window is the one window of OpenCam that is in the picture.** The pill, the strip, your face as you see it and everything else of OpenCam stay out, and so does what is on the [Hide from Screen](hide-from-screen.md) list.
 - One clear window over each recorded monitor. It is above other apps and the Dock, under your face and the pill, on every desktop and over apps that fill the display.
 - The menu bar is above the pen, so you can't draw on it, and Draw on the Screen in it works while the pen is on.
-- With the keys turned off in Settings, General, the pen's keys are off too, `Control+Option+D`, Esc and `Command+Z`: use the pill. The pen's key can be changed there.
+- With the keys turned off in Settings, General, `Control+Option+D` is off too: use the pill or the menu. Esc and `Command+Z` still work while the pen is on. The pen's key can be changed there.
 - The lines are only in the screen's video. They are not saved apart from it, so they can't be taken out later.
 - Nothing is drawn again while nothing changes, and nothing moves by itself, also with Reduce Motion.
 

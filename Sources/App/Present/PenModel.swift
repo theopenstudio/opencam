@@ -172,7 +172,7 @@ final class PenModel {
             if panel.frame != monitor.frame { panel.setFrame(monitor.frame, display: true) }
             if !SnippetWindows.isOff, !panel.isVisible { panel.orderFrontRegardless() }
         }
-        board.ink = Set(panels.values.map { CGWindowID($0.windowNumber) })
+        board.ink = Set(panels.values.compactMap { $0.windowNumber > 0 ? CGWindowID($0.windowNumber) : nil })
         placeStrip()
     }
 
