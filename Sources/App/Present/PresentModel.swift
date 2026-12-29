@@ -422,6 +422,8 @@ final class PresentModel: ObservableObject {
         watch(app.scene.$screenSize) { $0.screensStopped() }
         watch(app.scene.$monitorSizes) { $0.screensStopped() }
         watch(app.scene.$cards) { $0.layoutChanged() }
+        // Picked in a menu of OpenCam's, or undone.
+        watch(app.scene.$faces) { $0.reshape() }
         watch(app.scene.$mode) { $0.layoutChanged() }
         // The layouts hear of a guest first, and lay out their own way. This comes after.
         watch(app.scene.$others) { $0.guestsChanged() }
@@ -741,19 +743,21 @@ final class PresentModel: ObservableObject {
             var box = PresentPlaces.box(circle, on: monitor.frame, in: layout, frame: frame, sizes: sizes)
             // Side by side a monitor is small, and a face on it must still be seen.
             if layout.arrangement != .round {
-                box.width = max(box.width, 0.08)
-                if let seen = layout.ownPlaces(in: frame, size: { $0.isScreen ? sizes[$0] : frame }).first(where: { $0.source == layout.mainScreen })?.box { box = box.kept(in: seen, frame) }
+                box.width = max(box.width, 0.08 * Double(faceShape.ratio))
+                if let seen = layout.ownPlaces(in: frame, size: { $0.isScreen ? sizes[$0] : frame }).first(where: { $0.source == layout.mainScreen })?.box { box = box.kept(in: seen, frame, ratio: faceShape.ratio) }
             }
             return box
         }
         var new = layout, taken: [SceneLayout.Box] = []
+        // The widths below are of faces this shape.
+        new.faces = faceShape == .circle ? nil : faceShape
         if layout.shows(.me) {
             let me = box(mine)
             new = new.with(.me) { $0.box = me }
             taken = [me]
         }
         for (guest, circle) in zip(guestCards, theirs.circles) where layout.shows(guest) {
-            let their = PresentPlaces.apart(box(circle), from: taken, in: frame)
+            let their = PresentPlaces.apart(box(circle), from: taken, in: frame, ratio: faceShape.ratio)
             new = new.with(guest) { $0.box = their }
             taken.append(their)
         }
@@ -767,8 +771,7 @@ final class PresentModel: ObservableObject {
         set {
             store.set(newValue.rawValue, forKey: "presentFaceSize")
             guard let monitor else { return }
-            let d = diameter(on: monitor)
-            circle = SnippetPlaces.kept(CGRect(x: circle.midX - d / 2, y: circle.midY - d / 2, width: d, height: d), in: monitor.frame)
+            circle = resized(on: monitor)
             row = guestRow(on: monitor)
             windows.sync()
             placeFace()
@@ -782,17 +785,42 @@ final class PresentModel: ObservableObject {
             guard newValue != app.scene.faces else { return }
             objectWillChange.send()
             app.scene.faces = newValue
-            windows.sync()
+            reshape()
+            // The video's faces go where the monitor's are, as part of that same step.
+            placeFace(step: false)
         }
     }
 
-    private func diameter(on m: Monitor) -> Double { min(SnippetPlaces.face(on: m.frame) * faceSize.scale, min(m.frame.width, m.frame.height) * 0.8) }
+    /// The faces on the monitor take the shape picked: the same height and middle, moved only as far as needed to stay on it and off each other.
+    private func reshape() {
+        guard isOn, let monitor else { return }
+        circle = resized(on: monitor)
+        if let kept = PresentPlaces.reshaped(row, ratio: faceShape.ratio, beside: circle, in: monitor.frame) {
+            row = kept
+            if hasGuest { rememberGuests(on: monitor) }
+        } else {
+            row = guestRow(on: monitor)
+        }
+        windows.sync()
+    }
+
+    /// Your face at its size and shape now, around the middle it has.
+    private func resized(on m: Monitor) -> CGRect {
+        let s = faceShape.size(diameter(on: m))
+        return SnippetPlaces.kept(CGRect(x: circle.midX - s.width / 2, y: circle.midY - s.height / 2, width: s.width, height: s.height), in: m.frame)
+    }
+
+    /// How high your face is, whatever its shape.
+    private func diameter(on m: Monitor) -> Double { min(SnippetPlaces.face(on: m.frame) * faceSize.scale, min(m.frame.width, m.frame.height) * 0.8, m.frame.width * 0.8 / faceShape.ratio) }
 
     /// Where it was the last time, else at the bottom right, where the layout has it too.
     func spot(on m: Monitor) -> CGRect {
-        let d = diameter(on: m), r = m.frame
-        guard let at = store.array(forKey: "presentFacePlace") as? [Double], at.count == 2 else { return SnippetPlaces.faceStart(on: m.room, right: true, size: d) }
-        return SnippetPlaces.kept(CGRect(x: r.minX + at[0] * r.width - d / 2, y: r.maxY - at[1] * r.height - d / 2, width: d, height: d), in: r)
+        let d = diameter(on: m), s = faceShape.size(d), r = m.frame
+        guard let at = store.array(forKey: "presentFacePlace") as? [Double], at.count == 2 else {
+            let start = SnippetPlaces.faceStart(on: m.room, right: true, size: d)
+            return SnippetPlaces.kept(CGRect(x: start.maxX - s.width, y: start.minY, width: s.width, height: s.height), in: r)
+        }
+        return SnippetPlaces.kept(CGRect(x: r.minX + at[0] * r.width - s.width / 2, y: r.maxY - at[1] * r.height - d / 2, width: s.width, height: d), in: r)
     }
 
     /// It was dragged. In the video it goes along. Onto another recorded monitor, that one is the main one.
@@ -818,7 +846,7 @@ final class PresentModel: ObservableObject {
         let n = max(1, guestIDs.count), r = m.frame
         let d = PresentPlaces.guest(n, face: diameter(on: m), in: r)
         let kept = (store.array(forKey: "presentGuestPlace") as? [Double]).flatMap { $0.count == 2 ? CGPoint(x: r.minX + $0[0] * r.width, y: r.maxY - $0[1] * r.height) : nil }
-        return PresentPlaces.row(n, size: d, at: kept, beside: face ?? circle, in: r)
+        return PresentPlaces.row(n, size: d, ratio: faceShape.ratio, at: kept, beside: face ?? circle, in: r)
     }
 
     /// They were dragged. All of them move, on the monitor and in the video, and you stay.
@@ -868,14 +896,14 @@ final class PresentModel: ObservableObject {
     }
 
     /// Only where a face floats over a monitor is it where you see it. In another layout, the layout says where it is.
-    private func placeFace() { place([.me] + guestCards) }
+    private func placeFace(step: Bool = true) { place([.me] + guestCards, step: step) }
 
-    private func place(_ who: [CardSource]) {
+    private func place(_ who: [CardSource], step: Bool = true) {
         let layout = app.scene.scene
         guard let monitor, layout.floats else { return }
         let new = boxed(layout, on: monitor)
         for one in who where layout.shows(one) {
-            if let box = new.card(one)?.box { app.scene.place(one, at: box) }
+            if let box = new.card(one)?.box { app.scene.place(one, at: box, step: step) }
         }
     }
 
@@ -897,13 +925,13 @@ final class PresentModel: ObservableObject {
 
 /// Only sums, so they are tested without a screen.
 enum PresentPlaces {
-    /// Your guests' circles on the monitor, in the order they came, and the window around them.
+    /// Your guests' faces on the monitor, in the order they came, and the window around them.
     struct Row: Equatable {
         var circles: [CGRect] = []
         var rect: CGRect { circles.dropFirst().reduce(circles.first ?? .zero) { $0.union($1) } }
         func moved(by d: CGSize) -> Row { Row(circles: circles.map { $0.offsetBy(dx: d.width, dy: d.height) }) }
-        /// None of them is over your face. Two circles are apart by their middles.
-        func isFree(of face: CGRect) -> Bool { circles.allSatisfy { hypot($0.midX - face.midX, $0.midY - face.midY) >= ($0.width + face.width) / 2 - 0.5 } }
+        /// None of them is over your face.
+        func isFree(of face: CGRect) -> Bool { circles.allSatisfy { !$0.insetBy(dx: 0.25, dy: 0.25).intersects(face.insetBy(dx: 0.25, dy: 0.25)) } }
     }
 
     /// How big each guest is: as you, and smaller with three or four, so a large face of yours doesn't cover the monitor with theirs.
@@ -911,15 +939,16 @@ enum PresentPlaces {
         count > 2 ? min(face * 0.8, min(monitor.width, monitor.height) * 0.22) : face
     }
 
-    /// `count` circles. The first is at `middle` when that is free, else beside your face, left of it first. The others go on from it, away from your face:
-    /// in a row, or in a column near a side of the monitor. When nothing fits they are made smaller.
-    static func row(_ count: Int, size: Double, at middle: CGPoint?, beside face: CGRect, in monitor: CGRect) -> Row {
+    /// `count` faces, `size` high and `ratio` times as wide. The first is at `middle` when that is free, else beside your face, left of it first.
+    /// The others go on from it, away from your face: in a row, or in a column near a side of the monitor. When nothing fits they are made smaller.
+    static func row(_ count: Int, size: Double, ratio: CGFloat = 1, at middle: CGPoint?, beside face: CGRect, in monitor: CGRect) -> Row {
         var d = size
         while true {
-            let gap = max(6, d * 0.06), away = (face.width + d) / 2 + max(8, face.width * 0.08)
+            let w = d * ratio, gap = max(6, d * 0.06), space = max(8, face.height * 0.08)
+            let away = (face.width + w) / 2 + space, over = (face.height + d) / 2 + space
             func laid(_ first: CGPoint, upright: Bool) -> Row? {
-                let step = (d + gap) * ((upright ? first.y < face.midY : first.x <= face.midX) ? -1 : 1)
-                let row = Row(circles: (0..<count).map { CGRect(x: first.x + (upright ? 0 : step * Double($0)) - d / 2, y: first.y + (upright ? step * Double($0) : 0) - d / 2, width: d, height: d) })
+                let step = ((upright ? d : w) + gap) * ((upright ? first.y < face.midY : first.x <= face.midX) ? -1 : 1)
+                let row = Row(circles: (0..<count).map { CGRect(x: first.x + (upright ? 0 : step * Double($0)) - w / 2, y: first.y + (upright ? step * Double($0) : 0) - d / 2, width: w, height: d) })
                 let all = row.rect
                 guard all.width <= monitor.width + 0.5, all.height <= monitor.height + 0.5 else { return nil }
                 let inside = SnippetPlaces.kept(all, in: monitor)
@@ -927,29 +956,57 @@ enum PresentPlaces {
                 return moved.isFree(of: face) ? moved : nil
             }
             let beside = [CGPoint(x: face.midX - away, y: face.midY), CGPoint(x: face.midX + away, y: face.midY),
-                          CGPoint(x: face.midX, y: face.midY + away), CGPoint(x: face.midX, y: face.midY - away)]
+                          CGPoint(x: face.midX, y: face.midY + over), CGPoint(x: face.midX, y: face.midY - over)]
             for first in (middle.map { [$0] } ?? []) + beside {
-                let atSide = first.x - monitor.minX < d || monitor.maxX - first.x < d
+                let atSide = first.x - monitor.minX < w || monitor.maxX - first.x < w
                 for upright in atSide ? [true, false] : [false, true] {
                     if let row = laid(first, upright: upright) { return row }
                 }
             }
             // Smaller than this nobody is anybody.
-            guard d > 40 else { return Row(circles: (0..<count).map { CGRect(x: monitor.minX + Double($0) * (d + gap), y: monitor.maxY - d, width: d, height: d) }) }
+            guard d > 40 else { return Row(circles: (0..<count).map { CGRect(x: monitor.minX + Double($0) * (w + gap), y: monitor.maxY - d, width: w, height: d) }) }
             d *= 0.9
         }
     }
 
+    /// The same row another shape: the first keeps its middle and the others go on the way they did. Moved only as far as it takes
+    /// to be on the monitor and off your face. nil: it can't be done like that.
+    static func reshaped(_ row: Row, ratio: CGFloat, beside face: CGRect, in monitor: CGRect) -> Row? {
+        guard let first = row.circles.first else { return nil }
+        let d = first.height, w = d * ratio, gap = max(6, d * 0.06), space = max(8, face.height * 0.08)
+        let next = row.circles.count > 1 ? row.circles[1] : first
+        let upright = abs(next.midY - first.midY) > 1, sign: Double = (upright ? next.midY < first.midY : next.midX < first.midX) ? -1 : 1
+        let step = ((upright ? d : w) + gap) * sign
+        let new = Row(circles: row.circles.indices.map { CGRect(x: first.midX + (upright ? 0 : step * Double($0)) - w / 2, y: first.midY + (upright ? step * Double($0) : 0) - d / 2, width: w, height: d) })
+        guard new.rect.width <= monitor.width + 0.5, new.rect.height <= monitor.height + 0.5 else { return nil }
+        func inside(_ one: Row) -> Row {
+            let all = one.rect, to = SnippetPlaces.kept(all, in: monitor)
+            return one.moved(by: CGSize(width: to.minX - all.minX, height: to.minY - all.minY))
+        }
+        let here = inside(new)
+        if here.isFree(of: face) { return here }
+        let all = here.rect
+        let ways = [CGSize(width: face.minX - space - all.maxX, height: 0), CGSize(width: face.maxX + space - all.minX, height: 0),
+                    CGSize(width: 0, height: face.maxY + space - all.minY), CGSize(width: 0, height: face.minY - space - all.maxY)]
+        return ways.sorted { abs($0.width) + abs($0.height) < abs($1.width) + abs($1.height) }.lazy.map { inside(here.moved(by: $0)) }.first { $0.isFree(of: face) }
+    }
+
     /// In a vertical video the faces are made bigger than on the monitor. One that would be over another goes to a free place beside or above you.
-    static func apart(_ their: SceneLayout.Box, from taken: [SceneLayout.Box], in frame: CGSize) -> SceneLayout.Box {
+    /// `ratio`: of all of them, their width for a height of 1.
+    static func apart(_ their: SceneLayout.Box, from taken: [SceneLayout.Box], in frame: CGSize, ratio: CGFloat = 1) -> SceneLayout.Box {
         guard frame.width > 0, frame.height > 0, let first = taken.first else { return their }
-        func free(_ b: SceneLayout.Box) -> Bool { taken.allSatisfy { hypot((b.x - $0.x) * frame.width, (b.y - $0.y) * frame.height) >= (b.width + $0.width) / 2 * frame.width - 1 } }
+        func free(_ b: SceneLayout.Box) -> Bool {
+            taken.allSatisfy {
+                let wide = (b.width + $0.width) / 2 * frame.width
+                return abs(b.x - $0.x) * frame.width >= wide - 1 || abs(b.y - $0.y) * frame.height >= wide / ratio - 1
+            }
+        }
         if free(their) { return their }
         let step = (their.width + first.width) / 2 * 1.04
         for up in 0..<5 {
             for over in [0, -1, 1, -2, 2, -3, 3] {
                 var new = their
-                (new.x, new.y) = (first.x + Double(over) * step, first.y - Double(up) * step * frame.width / frame.height)
+                (new.x, new.y) = (first.x + Double(over) * step, first.y - Double(up) * step * frame.width / ratio / frame.height)
                 if new.x >= new.width / 2, new.x <= 1 - new.width / 2, new.y >= 0, free(new) { return new }
             }
         }
@@ -967,7 +1024,7 @@ enum PresentPlaces {
         return places.first { r in !([face] + faces).contains { $0.intersects(r) } } ?? places[0]
     }
 
-    /// A circle on the monitor as the place of your card in the video, wherever that layout shows the monitor: with bars around it, or cut off by Fill.
+    /// A face on the monitor as the place of your card in the video, wherever that layout shows the monitor: with bars around it, or cut off by Fill.
     /// `sizes`: of each screen in the layout, where they differ. The circle goes over the main one.
     static func box(_ circle: CGRect, on monitor: CGRect, in layout: SceneLayout, frame: CGSize, sizes: [CardSource: CGSize] = [:]) -> SceneLayout.Box {
         let at = SnippetPlaces.card(circle, on: monitor)
@@ -975,8 +1032,8 @@ enum PresentPlaces {
         whole.crop = nil
         guard frame.width > 0, frame.height > 0,
               let seen = whole.ownPlaces(in: frame, size: { $0.isScreen ? sizes[$0] ?? monitor.size : frame }).first(where: { $0.source == whole.mainScreen })?.picture else { return at }
-        // In a vertical video the monitor is a narrow band, and your face would be a dot.
-        let least = frame.height > frame.width ? 0.3 : 0
+        // In a vertical video the monitor is a narrow band, and your face would be a dot. The least is about its height.
+        let least = frame.height > frame.width && circle.height > 0 ? 0.3 * circle.width / circle.height : 0
         return .init(x: (seen.minX + at.x * seen.width) / frame.width, y: (seen.minY + at.y * seen.height) / frame.height, width: max(least, at.width * seen.width / frame.width))
     }
 }

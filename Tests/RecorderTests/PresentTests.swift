@@ -436,7 +436,7 @@ final class PresentTests: XCTestCase {
         }
         XCTAssertEqual(titles().first, "Record Area...")
         try await presenting()
-        XCTAssertEqual(titles(), ["Pause", "Stop and Save", "Turn Mic Off", "Camera: Camera", "Face Size", "Hide My Face", "View", "Let Someone Join", "Show Panel", "Back to OpenCam"])
+        XCTAssertEqual(titles(), ["Pause", "Stop and Save", "Turn Mic Off", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Let Someone Join", "Show Panel", "Back to OpenCam"])
         XCTAssertEqual(present.menu.dock().items.filter { !$0.isSeparatorItem }.map(\.title), titles())
         monitors = [one, two]
         model.togglePause()

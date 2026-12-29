@@ -100,7 +100,12 @@ final class SceneModel: ObservableObject {
         willSet { if newValue != faces, !restoring { willChange?(false) } }
         didSet {
             UserDefaults.standard.set(faces.rawValue, forKey: "faceShape")
-            if !restoring { changed() }
+            guard !restoring else { return }
+            // What was put by hand keeps its height and middle.
+            var was = scene
+            was.faces = oldValue == .circle ? nil : oldValue
+            cards = was.shaped(faces).cards
+            changed()
         }
     }
     /// The picture behind the tiles in the Studio.
@@ -255,7 +260,7 @@ final class SceneModel: ObservableObject {
     /// The layout now, and the side the screen would go to in the next one.
     var rowScene: SceneLayout {
         var now = scene
-        (now.screenSide, now.gaps) = (screenSide, gaps)
+        (now.screenSide, now.gaps, now.faces) = (screenSide, gaps, faces == .circle ? nil : faces)
         return now
     }
 
@@ -301,7 +306,8 @@ final class SceneModel: ObservableObject {
     private func lay(_ new: SceneLayout) {
         mode = new.mode
         arrangement = new.arrangement
-        cards = new.cards
+        // Faces are the shape picked here, also in a layout from before it was picked.
+        cards = new.floats ? new.shaped(faces).cards : new.cards
     }
 
     /// Faces are found a moment after a layout is picked. Not a change of its own to undo.
@@ -431,9 +437,10 @@ final class SceneModel: ObservableObject {
     func expect(_ new: SceneLayout?) { wanted = new }
 
     /// Puts one card where it was dragged to outside the window. One drag is one step to undo.
-    func place(_ source: CardSource, at box: SceneLayout.Box) {
+    /// `step`: false where it goes along with a change that is already a step of its own.
+    func place(_ source: CardSource, at box: SceneLayout.Box, step: Bool = true) {
         guard arrangement != nil, scene.shows(source), scene.card(source)?.box != box else { return }
-        willChange?(true)
+        if step { willChange?(true) }
         cards = scene.with(source) { $0.box = box }.cards
         changed()
     }
@@ -688,16 +695,27 @@ struct ScreenMenu: View {
             if scene.podcast { Toggle("Record its sound", isOn: Binding(get: { scene.wantsSound }, set: { _ in scene.toggleSound() })) }
             Divider()
             ForEach(scene.choices) { choice in Toggle(choice.title, isOn: Binding(get: { choice.on }, set: { _ in scene.use(choice.scene) })) }
-            if scene.canSwap || fills || scene.scene.canGap { Divider() }
+            let floating = scene.scene.floatsFaces
+            if scene.canSwap || fills || scene.scene.canGap || floating { Divider() }
             if scene.canSwap { Button("Swap sides") { scene.swapSides() } }
             if fills { Toggle("Fill", isOn: Binding(get: { scene.fill }, set: { scene.fill = $0 })) }
             if scene.scene.canGap { Toggle("Margins", isOn: $scene.gaps) }
+            if floating { Menu("Faces") { FaceChoices(shape: scene.faces) { scene.faces = $0 } } }
             if let size = scene.recorded { Text("Screen \(Int(size.width))x\(Int(size.height))") }
         } face: {
             Image(systemName: "display")
             if !compact { Text("Screen") }
         }
         .accessibilityLabel("Screen layout").howTo("Add screen")
+    }
+}
+
+/// The three shapes of the faces, in a menu.
+struct FaceChoices: View {
+    let shape: FaceShape, pick: (FaceShape) -> Void
+
+    var body: some View {
+        ForEach(FaceShape.allCases) { one in Toggle(one.label, isOn: Binding(get: { shape == one }, set: { _ in if shape != one { pick(one) } })) }
     }
 }
 
