@@ -14,7 +14,14 @@ Record your screen and your face while people join by a link and watch, talk and
 - Back to OpenCam lands in the Studio with everybody still there. Stop saves the take, and the call goes on until you leave the room.
 - Saved, each on its own: each camera, each mic, each monitor, each guest's own recording, and where the pointer was and what was clicked, in `<take>.pointer.json`. No keys are ever recorded. The pointer is still drawn in the screen's video.
 
-<!-- invite -->
+## The invite
+
+- **Start stream** on Home and **Stream** in Record open a dark card in the middle of the window: **Invite people**. Nothing is recorded, no call is open and nobody can come in before **Start streaming**.
+- The link with **Copy link**, and a line for one or more email addresses with **Email it**. That opens a ready mail in your own mail app, and you send it. OpenCam sends nothing itself and keeps no list. An address that isn't one is said under the line, and then no mail is made.
+- With more than one monitor, which ones: each with its picture, ticked as last time.
+- Return starts, Esc cancels. A link that was neither copied nor mailed is copied when the stream starts. One that was is left alone, so what you copied since stays.
+- With guest calls off or not set up, the card says what is missing, with the button to that place in Settings, and shows no link.
+- In the middle of a take the list of monitors with **Just me** and **People can join** stays as it is.
 
 ## The panel
 
@@ -31,7 +38,11 @@ Record your screen and your face while people join by a link and watch, talk and
 - Presenting alone, Copy link and Email it open the stream first. The take goes on in the same file.
 - **Screens**: a click adds that monitor to the take or takes it out, without stopping it. With several, the video follows Show. The last one can't be turned off. One that can't be recorded is said on a card near your face, and the take goes on without it. A monitor that is taken out and added again in one take is saved in a new file, so it has a number of its own in the editor, such as Screen 3. The menu has the same choice under **Screens**.
 
-<!-- faces -->
+## The shape of the faces
+
+- **Circle**, **Square** or **Wide**, for everybody at once, picked in the panel or under **Face Shape** in the menu, at any time. The video changes at that moment, and on your monitor a face has the shape it has in the video.
+- Every shape is as high as the circle. Wide faces that don't fit beside each other all get smaller by the same amount. A face stays where its middle is and moves only as far as it must to stay on the monitor and off the others.
+- It is remembered for the next take. It is only a layout: every camera is recorded whole, so the shape can be changed later in the editor, for each part. See [Layout](../editing/layout.md).
 
 ## Chat
 
@@ -46,12 +57,13 @@ Record your screen and your face while people join by a link and watch, talk and
 ## How to
 
 1. Set up guest calls once, in Settings, Calls. See [Studio](podcast.md).
-2. In Record, click Stream. With more than one monitor, tick yours and click Start Stream.
-3. The link is copied. Send it to everyone you want.
-4. Click Let in on each card. During a take, to let people join, choose Let Someone Join in the menu, or click Present and pick People can join.
+2. On Home click Start stream, or in Record click Stream.
+3. Click Copy link and send it, or type email addresses and click Email it. With more than one monitor, tick yours. Then click Start streaming.
+4. Click Let in for each person, in the panel. During a take, to let people join, choose Let Someone Join in the menu, or click Present and pick People can join.
 5. To write to them, move over your face and click the chat button. To hide the chat, click its small x.
 6. Change how you all show under View. Stop and Save ends the take. Leave the room to end the call.
-7. In the panel, turn a screen on or off under Screens. Hide gives you the whole monitor back, and the pill in the corner brings the panel up again.
+7. Pick Circle, Square or Wide under Faces to change everybody's shape.
+8. In the panel, turn a screen on or off under Screens. Hide gives you the whole monitor back, and the pill in the corner brings the panel up again.
 
 ## Not checked yet
 
@@ -71,6 +83,8 @@ The panel is tested with made-up monitors and people, and its pictures were draw
 | 2026-12-28 | While you stream, OpenCam's window is away: the time, who waits, the link and the screens were in a menu and on small cards. | A panel on the monitor (ARI-1283), sketched and approved first. |
 | 2026-12-28 | A face usually sits at the bottom corner, right where a panel would be. | The faces stay where they are in the video and lie over the panel's empty part. Only when one covers a button does the panel change sides. |
 | 2026-12-28 | A monitor could only be picked when presenting started. | Screens go in and out of the take in the middle of it, each in a file of its own. |
+| 2026-12-28 | "Quick buttons to start a stream, and right away it pops up an invite link and add emails." The link was only copied, after the start. | The invite comes first, with the link and the emails, and nothing runs until Start streaming. Mail opens in your own mail app, so OpenCam needs no mail service and sees no address. |
+| 2026-12-28 | "You could change it from a circle to a square to a rectangle, and it could capture those changes." | Three shapes at one height, for everybody at once, saved in the layout. |
 
 ## Code
 
