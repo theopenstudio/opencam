@@ -153,6 +153,16 @@ final class KeyRulesTests: XCTestCase {
         XCTAssertEqual(found.first?.boxes.count, 8)
     }
 
+    /// Read with letters of another alphabet, or wrong in the middle: every code in the list is covered still.
+    func testRecoveryCodesReadWrong() {
+        let h = hits("Recovery codes", "m4d3u-p7k2q", "m4d3и-р9х5r", "m4dЗu-t2w8z", "m4d3u.k6 1n", "m4d3u-h8j4c", "", "Download  Print  Copy")
+        XCTAssertEqual(h.count, 1)
+        XCTAssertEqual(h.first?.boxes.count, 5, "\(h)")
+        XCTAssertEqual(hits("Backup codes", "и4d3u-р7k2q", "m4d3u-p9x5r").first?.boxes.count, 2, "The first one, too")
+        let halves = [line("Recovery codes", 0.1, 0.1), line("0652", 0.1, 0.2), line("1279", 0.2, 0.2), line("6131", 0.1, 0.25), line("9028", 0.2, 0.25)]
+        XCTAssertEqual(KeyRules.hits(in: halves).first?.boxes.count, 4, "Both halves of each")
+    }
+
     func testCards() {
         for t in ["4111 1111 1111 1111", "4111-1111-1111-1111", "3782 822463 10005", "4111111111111111", "Card 5555 5555 5555 4444 12/29"] { assertSure(t, .card, t) }
     }

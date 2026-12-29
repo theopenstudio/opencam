@@ -31,6 +31,11 @@ package enum KeyRules {
         "_": "-", "–": "-", "—": "-", "−": "-", "‐": "-", "а": "a", "е": "e", "р": "p", "с": "c", "х": "x", "у": "y", "к": "k", "м": "m", "н": "h", "т": "t",
     ]
 
+    /// Letters of other alphabets that look like ours: a code in a plain font is sometimes read with them.
+    private static let latin: [Character: Character] = Dictionary(zip(
+        "аАвВбеЕёзЗиИіІїјЈкКмМнНоОпПрРсСѕЅтТуУхХцчьЬгдԁԛԝαΑβΒεΕηΗιΙκΚμΜνΝοΟρΡτΤυΥχΧωγζΖıł",
+        "aABB6eEe33uUiIijJkKmMhHoOnNpPcCsStTyYxXu4bBrgdqwaABBeEnHiIkKuMvNoOpPtTuYxXwyzZil").map { ($0, $1) }, uniquingKeysWith: { a, _ in a })
+
     private static func fold(_ c: Character) -> Character {
         let l = c.lowercased().first ?? c
         return alike[l] ?? l
@@ -75,7 +80,7 @@ package enum KeyRules {
 
         init(_ line: Line) {
             self.line = line
-            raw = Array(line.text)
+            raw = line.text.map { KeyRules.latin[$0] ?? $0 }
             f = raw.map(KeyRules.fold)
             at = Array(line.text.indices) + [line.text.endIndex]
         }
@@ -491,7 +496,7 @@ package enum KeyRules {
 
     private static func isCode(_ w: [Character]) -> Bool {
         let parts = w.split(whereSeparator: { "-–—".contains($0) })
-        guard parts.allSatisfy({ $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } }) else { return false }
+        guard parts.allSatisfy({ $0.allSatisfy { $0.isLetter || $0.isNumber } }) else { return false }
         let digit = w.contains { $0.isNumber }
         if (2...4).contains(parts.count) { return parts.allSatisfy { (4...6).contains($0.count) } && (digit || parts.allSatisfy { $0.count == 5 }) }
         guard parts.count == 1, (8...12).contains(w.count) else { return false }
@@ -504,19 +509,36 @@ package enum KeyRules {
             let letters = row.letters
             guard headings.contains(where: { letters.count >= $0.count - 2 && distance($0, letters, anywhere: true) <= 2 }) else { continue }
             var parts: [(row: Int, range: Range<Int>)] = [], block = CGRect.null, last = row.box
+            /// Rows that are no code as read, but may be one that was read wrong.
+            var doubts: [(row: Int, words: [Range<Int>])] = [], lengths: Set<Int> = []
             for k in below(s.rows, n) {
                 let r = s.rows[k]
                 if block.isNull ? r.box.minY - row.box.maxY > 0.3 : r.box.minY - last.maxY > last.height * 4 { break }
                 // "1." before a code is its number, not part of it.
                 let words = r.words().filter { w in !(w.count <= 3 && r.raw[w].allSatisfy { $0.isNumber || ".)-•".contains($0) }) }
-                let pairs = words.count >= 2 && words.allSatisfy { w in w.count >= 4 && w.count <= 6 && r.raw[w].allSatisfy { $0.isNumber } }
+                func group(_ r: Row, _ w: Range<Int>) -> Bool { (4...6).contains(w.count) && r.raw[w].allSatisfy { $0.isNumber } }
+                // In big letters the two halves of a code can be read as two pieces.
+                let half = words.count == 1 && s.rows.indices.contains { j in
+                    let o = s.rows[j], w = o.words()
+                    return j != k && abs(o.box.midY - r.box.midY) < r.box.height * 0.5 && w.count == 1 && group(o, w[0])
+                }
+                let pairs = (words.count >= 2 || half) && words.allSatisfy { group(r, $0) }
                 if !words.isEmpty, pairs || words.allSatisfy({ isCode(Array(r.raw[r.trimmed($0)])) }) {
                     parts.append((k, words[0].lowerBound..<words[words.count - 1].upperBound))
+                    lengths.formUnion(words.map(\.count))
                     block = block.union(r.box)
                     last = r.box
-                } else if !block.isNull, r.box.maxX > block.minX, r.box.minX < block.maxX {
-                    break
+                } else if !words.isEmpty {
+                    doubts.append((k, words))
                 }
+            }
+            // One that was read wrong stands among the others, is about as long, and is no word.
+            for d in doubts {
+                let r = s.rows[d.row]
+                guard r.box.minX > block.minX - 0.012, r.box.minX < block.maxX, r.box.minY > row.box.maxY - row.box.height * 0.3 else { continue }
+                let near = d.words.allSatisfy { w in lengths.contains { abs($0 - w.count) <= 2 } } || lengths.contains { abs($0 - r.n) <= 2 }
+                guard near, r.raw.contains(where: { $0.isNumber || "-–—".contains($0) }) || !r.raw.contains(where: { $0.isASCII }) else { continue }
+                parts.append((d.row, d.words[0].lowerBound..<d.words[d.words.count - 1].upperBound))
             }
             s.add(.code, "Recovery codes", true, parts)
         }

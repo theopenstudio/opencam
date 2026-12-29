@@ -250,6 +250,33 @@ final class KeyScanTests: XCTestCase {
         XCTAssertEqual(found.count, 2, list(found))
     }
 
+    /// Lists of codes of every usual shape, as they are read from a picture: all of each list is covered.
+    func testListsOfCodes() async throws {
+        var seed: UInt64 = 7
+        func next(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int((seed >> 33) % UInt64(n)) }
+        let letters = Array("abcdefghijkmnpqrstuvwxyz23456789"), hex = Array("0123456789abcdef"), digits = Array("0123456789")
+        func some(_ a: [Character], _ n: Int) -> String { String((0..<n).map { _ in a[next(a.count)] }) }
+        let made = ["m4d3u-p7k2q", "m4d3u-p9x5r", "m4d3u-t2w8z", "m4d3u-h8j4c"]
+        let lists: [[String]] = [made] + (0..<11).map { n in
+            (0..<8).map { _ in
+                switch n % 5 {
+                case 0: some(letters, 5) + "-" + some(letters, 5)
+                case 1: some(hex, 5) + "-" + some(hex, 5)
+                case 2: some(digits, 4) + " " + some(digits, 4)
+                case 3: some(letters, 4) + "-" + some(letters, 4) + "-" + some(letters, 4)
+                default: some(digits, 8)
+                }
+            }
+        }
+        for size in [18.0, 26, 40] {
+            let (url, truth) = try await movie(1280, 720, fps: 10, seconds: Double(lists.count), font: size) { t in
+                let list = lists[min(Int(t + 0.001), lists.count - 1)]
+                return [.text("Recovery codes", 80, 40)] + list.enumerated().map { .text($1, 80, 40 + size * 1.8 * Double($0 + 1), secret: $1) }
+            }
+            assertCovered(try await look(url), truth, CGSize(width: 1280, height: 720))
+        }
+    }
+
     func testStopsWhenCancelled() async throws {
         let (url, _) = try await movie(640, 360, seconds: 1) { _ in page(3) }
         let task = Task { try await KeyScan.look(at: url) { _ in } }
