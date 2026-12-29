@@ -5,7 +5,7 @@ import XCTest
 @testable import Document
 @testable import Recorder
 
-/// The three ways to start in Record, the one button that has the list of monitors, and what a stream needs first.
+/// The ways to start in the Studio, the one button that has the list of monitors, and what a stream needs first.
 /// Made-up camera and monitors, drawn in memory: nothing is on the screen.
 @MainActor
 final class StreamStartTests: XCTestCase {
@@ -74,8 +74,8 @@ final class StreamStartTests: XCTestCase {
         for _ in 0..<200 where model.state != .idle { try await Task.sleep(for: .milliseconds(20)) }
         model.edit = nil
         XCTAssertTrue(bar.starts)
-        XCTAssertEqual(StartWay.allCases.map(\.line), ["You, on camera", "Your screen, with your face on it", "Present, and people join by link"])
-        for way in StartWay.allCases { XCTAssertLessThanOrEqual(way.line.count, StartWay.longest.count) }
+        XCTAssertEqual(StartWay.allCases.map(\.line), ["You, on camera", "Records your screen,\nwith your face on it", "A window, app or monitor", "People join by link"])
+        for line in StartWay.allCases.flatMap({ $0.line.split(separator: "\n") }) { XCTAssertLessThanOrEqual(line.count, StartWay.longest.count) }
     }
 
     /// The picture above doesn't jump when recording starts, and the bar fits the smallest window and a large one.
@@ -102,6 +102,7 @@ final class StreamStartTests: XCTestCase {
         XCTAssertEqual(at(nil, studio: true), .studio)
         XCTAssertEqual(at(.present, studio: true, taking: true), .studio)
         XCTAssertEqual(at(.pill, studio: true, taking: true), .pill)
+        XCTAssertEqual(at(.studio, taking: true), .studio, "Pressed in the bar, the list opens there with no room too")
     }
 
     func testStreamAsksForTheMonitorsAndPresentDoesNot() {

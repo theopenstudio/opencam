@@ -109,7 +109,7 @@ enum TakeSound {
     /// Reads up to three of the newest takes recorded with `mic` that have 30 seconds of talking, and saves the middle of their tones
     /// under the mic's name. Returns the name. The takes are only read, and nothing is picked.
     static func make(mic: String?, in root: URL) async throws -> String {
-        guard let mic else { throw RecorderError("Choose a mic in Record first.") }
+        guard let mic else { throw RecorderError("Choose a mic in the Studio first.") }
         let takes = await TakeLibrary.scan(root).0
         return try await BlockingRead.run { _ in
             var found: [Sound] = []

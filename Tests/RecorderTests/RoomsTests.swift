@@ -130,15 +130,15 @@ final class RoomsTests: XCTestCase {
         XCTAssertFalse(model.canRecoverTake)
     }
 
-    /// A take that stops early in the Studio is carried on there.
+    /// A take that stops early in the Studio is carried on there. With no room it is the page you record on by yourself. The one in a room is in StudioOneTests.
     @MainActor func testAnInterruptedStudioTakeStaysInTheStudio() {
         let model = AppModel.shared
         defer { model.room = .cutting; model.go(.record) }
         model.go(.podcast)
         model.showInterruptedTake(FileManager.default.temporaryDirectory.appendingPathComponent("Not there.mov"))
-        XCTAssertEqual(model.room, .podcast)
+        XCTAssertEqual(model.room, .record)
         XCTAssertTrue(model.canRecoverTake)
-        XCTAssertTrue(model.inPodcast)
+        XCTAssertFalse(model.inPodcast)
         model.go(.cutting)
         XCTAssertFalse(model.canRecoverTake)
     }

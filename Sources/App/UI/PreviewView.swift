@@ -217,11 +217,22 @@ final class PreviewNSView: NSView {
         cards = places.map { ($0.source, $0.box.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown)) }
         placeCall(places)
         screenArea = cards.last { $0.source.isScreen }?.box
-        let corner = screenArea.map { CGPoint(x: $0.maxX - 18, y: $0.minY + 18) }
+        let corners = Self.corners(cards)
         let picture = shown
         if picture != model.scene.picture { DispatchQueue.main.async { [model] in if model.scene.picture != picture { model.scene.picture = picture } } }
-        if corner != model.scene.corner { DispatchQueue.main.async { [model] in if model.scene.corner != corner { model.scene.corner = corner } } }
+        if corners != model.scene.corners { DispatchQueue.main.async { [model] in if model.scene.corners != corners { model.scene.corners = corners } } }
         window?.invalidateCursorRects(for: self)
+    }
+
+    /// Where each screen's X goes: its top right, or its top left where something in front covers that. `cards`: back to front.
+    static func corners(_ cards: [(source: CardSource, box: CGRect)]) -> [CardSource: CGPoint] {
+        var out: [CardSource: CGPoint] = [:]
+        for (i, card) in cards.enumerated() where card.source.isScreen && !card.box.isNull {
+            let right = CGPoint(x: card.box.maxX - 18, y: card.box.minY + 18), left = CGPoint(x: card.box.minX + 18, y: right.y)
+            let covered = cards.dropFirst(i + 1).contains { $0.box.contains(right) }
+            out[card.source] = covered ? left : right
+        }
+        return out
     }
 
     /// What is behind the tiles, from the same code as in the finished video. Read beside the main thread, once, and then scaled with the window.
@@ -414,8 +425,14 @@ final class PreviewNSView: NSView {
             item.state = on ? .on : .off
             menu.addItem(item)
         }
+        add("Add Screen...") { scene.addScreen() }
         add("Change Screen...") { scene.chooseScreen() }
-        add("Remove Screen") { scene.removeScreens() }
+        if scene.screenCount > 1 {
+            for source in scene.sources where source.isScreen { add("Remove \(scene.screenName(source))") { scene.remove(source) } }
+            add("Remove All Screens") { scene.removeScreens() }
+        } else {
+            add("Remove Screen") { scene.removeScreens() }
+        }
         if scene.podcast { add("Record Its Sound", on: scene.wantsSound) { scene.toggleSound() } }
         menu.addItem(.separator())
         for choice in scene.choices { add(choice.menuTitle, on: choice.on) { scene.use(choice.scene) } }
@@ -452,8 +469,9 @@ final class PreviewNSView: NSView {
             menu.addItem(item)
         }
         if card.isScreen {
-            add("Change Screen...") { scene.chooseScreen() }
-            add("Remove Screen") { scene.removeScreens() }
+            add("Add Screen...") { scene.addScreen() }
+            if card == .screen(0) { add("Change Screen...") { scene.chooseScreen() } }
+            add(scene.screenCount > 1 ? "Remove \(scene.screenName(card))" : "Remove Screen") { scene.remove(card) }
             add("Record Its Sound", on: scene.wantsSound) { scene.toggleSound() }
             menu.addItem(.separator())
             HiddenFromScreen.shared.add(scene.hideScreen(card), to: menu)

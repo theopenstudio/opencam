@@ -3,12 +3,13 @@ import SwiftUI
 
 /// The buttons the list of monitors can open on. Only one of them has it at a time, or SwiftUI opens two.
 enum PresentSpot: Equatable {
-    /// Record's big button before a take, the pill on the picture during one, and Presenter mode in a bar.
+    /// The big Presenter mode before a take, the pill on the picture during one, and the button in the Control bar of a room or a take.
     case present, pill, studio
 
     /// The one it opens on: the one that was pressed while it is there, else the one the window has now.
     static func at(_ pressed: PresentSpot?, studio: Bool, taking: Bool) -> PresentSpot {
-        let there: [PresentSpot] = studio ? (taking ? [.studio, .pill] : [.studio]) : taking ? [.pill, .studio] : [.present, .studio]
+        // During a take the button in the bar is there with a room and without one.
+        let there: [PresentSpot] = studio ? (taking ? [.studio, .pill] : [.studio]) : taking ? [.pill, .studio] : [.present]
         return pressed.flatMap { there.contains($0) ? $0 : nil } ?? there[0]
     }
 }
@@ -40,8 +41,6 @@ struct PresentPopover: ViewModifier {
 /// On a right-click, with more than one monitor: others than the last time, one of them, or all.
 struct PresentStarts: View {
     @ObservedObject var present: PresentModel
-    /// Still given by the Record bar. A room is opened from its own button now.
-    var streams = false
 
     var body: some View {
         if present.phase == .off, present.there().count > 1 {
@@ -59,9 +58,10 @@ struct StreamButton: View {
     @ObservedObject var present: PresentModel
     let title: String
     var line: String?
+    var stacked = false
 
     var body: some View {
-        StartButton(title: title, line: line, icon: "person.2.wave.2.fill", help: "Stream", shows: .stream) { present.app.invite.open() }
+        StartButton(title: title, line: line, icon: "person.2.wave.2.fill", help: "Stream", shows: .stream, stacked: stacked) { present.app.invite.open() }
             .disabled(present.phase != .off)
     }
 }
@@ -104,47 +104,6 @@ struct StreamSettingsButton: View {
     }
 }
 
-/// The one button for presenter mode, filled while it is on.
-/// `big`: before a take, as tall as Record beside it, with what it does under its name. Else as the buttons of the bar during a take and in a room.
-struct PresenterModeButton: View {
-    @ObservedObject var present: PresentModel
-    var big = false
-    /// The big one's line. Off where the buttons beside it have no room for theirs.
-    var lines = true
-
-    static let name = "Presenter mode"
-    static let icon = "rectangle.inset.filled.and.person.filled"
-    /// With no take it starts one, so it says what gets recorded.
-    static let line = "Records your screen, with your face on it"
-
-    /// The words under the mouse, with the keys that do the same while they are on.
-    static var tip: String { HelpCatalog.tip(name) + (SnippetMenu.hasKey ? " \(SnippetKey.presenter.shown) does it from any app." : "") }
-
-    private var title: String { present.phase == .starting ? "Starting" : Self.name }
-    private var key: String { SnippetMenu.hasKey ? SnippetKey.presenter.shown : "" }
-
-    var body: some View {
-        Group {
-            if big {
-                // Where the line has no room, the keys have none either, or the name shrinks. They are in the tooltip.
-                StartButton(title: title, line: lines && !present.app.isTaking ? Self.line : nil, key: lines ? key : "", icon: Self.icon,
-                            filled: present.isOn, help: Self.name, shows: .present, action: press)
-            } else {
-                ControlButton(title, key, Self.icon, help: Self.name, tip: Self.tip, filled: present.isOn, action: press)
-            }
-        }
-        .disabled(present.phase == .starting)
-        .accessibilityAddTraits(present.isOn ? .isSelected : [])
-        .modifier(PresentPopover(present: present, spot: .studio, edge: .top))
-        .contextMenu { PresentStarts(present: present) }
-    }
-
-    private func press() {
-        PresentPress.shared.spot = .studio
-        present.toggle()
-    }
-}
-
 /// The same, small, on the picture during a take.
 struct PresentButton: View {
     @ObservedObject var present: PresentModel
@@ -168,11 +127,47 @@ struct PresentButton: View {
     }
 }
 
-/// The bar of a room.
-struct StudioPresent: View {
+/// The one button for presenter mode, filled while it is on.
+/// `big`: before a take, one of the ways to start. Else a button like the others in the bar, during a take and in a room.
+struct PresenterModeButton: View {
     @ObservedObject var present: PresentModel
+    var big = false
+    /// What the big one says under its name. nil where the ways beside it have no room for theirs.
+    var line: String?
+    var stacked = false
+    /// Off: the icon alone, where the bar has no room for words.
+    var words = true
 
-    var body: some View { PresenterModeButton(present: present) }
+    static let name = "Presenter mode"
+    static let icon = "rectangle.inset.filled.and.person.filled"
+
+    /// The words under the mouse, with the keys that do the same while they are on.
+    static var tip: String { HelpCatalog.tip(name) + (SnippetMenu.hasKey ? " \(SnippetKey.presenter.shown) does it from any app." : "") }
+
+    private var title: String { present.phase == .starting ? "Starting" : Self.name }
+    private var key: String { SnippetMenu.hasKey ? SnippetKey.presenter.shown : "" }
+
+    var body: some View {
+        Group {
+            if big {
+                // Where the line has no room, the keys have none either, or the name shrinks. They are in the tooltip.
+                StartButton(title: title, line: line, key: line == nil ? "" : key, icon: Self.icon, filled: present.isOn, help: Self.name,
+                            shows: .present, stacked: stacked, action: press)
+            } else {
+                ControlButton(words ? title : "", key, Self.icon, help: Self.name, tip: Self.tip, filled: present.isOn, action: press)
+                    .accessibilityLabel(title)
+            }
+        }
+        .disabled(present.phase == .starting)
+        .accessibilityAddTraits(present.isOn ? .isSelected : [])
+        .modifier(PresentPopover(present: present, spot: big ? .present : .studio, edge: .top))
+        .contextMenu { PresentStarts(present: present) }
+    }
+
+    private func press() {
+        PresentPress.shared.spot = big ? .present : .studio
+        present.toggle()
+    }
 }
 
 /// A picture and the name of each monitor. Tick one or more, then turn it on.

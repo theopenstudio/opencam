@@ -59,7 +59,7 @@ final class PresenterShots: XCTestCase {
         func buttons(_ name: String) async throws {
             try await save(HStack(alignment: .top, spacing: 24) {
                 // As wide as it is in the bar of a room.
-                PresenterModeButton(present: present, big: true).frame(width: 290, height: 84)
+                PresenterModeButton(present: present, big: true, line: StartWay.presenter.line).frame(width: 290, height: 84)
                 PresenterModeButton(present: present)
                 PresentButton(present: present)
                 PresentButton(present: present, compact: true)

@@ -195,11 +195,10 @@ struct MainView: View {
                     EditTimeline(edit: edit, recorder: model).allowsHitTesting(false).glass().stage(.lane)
                 }
             } else if model.inPodcast {
-                // Nothing records in the lobby, so there are no words or numbers yet.
-                if !model.inLobby { StudioBottom(model: model, prompter: prompter, gap: Kit.gap * max(fit, 0.7)).stage(.lane) }
+                StudioBottom(model: model, prompter: prompter, gap: Kit.gap * max(fit, 0.7)).stage(.lane)
             } else { panels.stage(.lane) }
             if edit == nil, model.inPodcast {
-                if !panelHidden || model.inLobby {
+                if !panelHidden {
                     StudioPanel(model: model, prompter: prompter)
                         .modifier(ColumnGrip(StudioPanel.widthKey, edge: .leading, gap: filled ? StageLayout.Kind.over.edge : Kit.gap * max(fit, 0.7), help: "Side panel"))
                         .stage(.side)
@@ -275,8 +274,6 @@ private struct RecordBar: View {
         HStack(spacing: 8) {
             if let over = model.over {
                 Text(over.take.title).font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
-            } else if model.inLobby {
-                Text("Lobby").font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
             } else if model.state == .idle && !model.warming {
                 TextField(model.suggestedTakeTitle, text: $model.nextTakeTitle)
                     .textFieldStyle(.plain).font(.kit(.body)).fontWeight(.semibold)
@@ -292,7 +289,7 @@ private struct RecordBar: View {
             } else if model.inPodcast {
                 // A room's takes go in the room's project.
                 RoomPill(model: model, rooms: model.rooms, words: words)
-                if !model.inLobby { PeoplePill(call: model.call, rooms: model.rooms, words: words) }
+                PeoplePill(call: model.call, rooms: model.rooms, words: words)
             } else {
                 ProjectPill(model: model, library: library, words: words)
             }
@@ -548,7 +545,7 @@ struct ControlBar: View {
         present = model.present
     }
 
-    /// Nothing records, so the big buttons are the three ways to start. Not in the Studio, which records in its room.
+    /// Nothing records, so the big buttons are the ways to start. Not in a room, which has its own bar.
     var starts: Bool {
         !model.inPodcast && !model.filmsAtHome && model.state == .idle && model.over == nil && !model.canRecoverTake && (!model.warming || present.phase == .starting)
     }
@@ -585,9 +582,16 @@ struct ControlBar: View {
     }
 
     @ViewBuilder private var row: some View {
-        if model.inPodcast { studio } else if starts { ways } else {
+        if model.inPodcast { inRoom } else if starts { ways } else {
             HStack(spacing: 20 * fit * fit) {
                 HStack(spacing: 8 * fit * fit) { transport }
+                // Not only over the picture: during a take they are here too.
+                if model.over == nil, model.isTaking {
+                    HStack(spacing: 8 * fit * fit) {
+                        presenterMode
+                        addScreen
+                    }
+                }
                 HStack(spacing: 8 * fit * fit) { marks }.disabled(!model.isTaking)
                 HStack(spacing: 8 * fit * fit) {
                     script
@@ -597,12 +601,13 @@ struct ControlBar: View {
         }
     }
 
-    /// Record, Present and Stream, each with a line that says what it is. The lines go first when there is no room.
+    /// Record, Presenter mode, Add screen and Open a room. In a small window the lines under them go first, then the names stand under the icons.
     private var ways: some View {
         HStack(spacing: 20 * fit * fit) {
             ViewThatFits(in: .horizontal) {
                 startButtons(lines: true)
                 startButtons(lines: false)
+                startButtons(lines: false, stacked: true)
             }
             HStack(spacing: 8 * fit * fit) {
                 Group {
@@ -610,34 +615,53 @@ struct ControlBar: View {
                     script
                     FullPictureButton(model: model, full: model.full)
                 }
-                .frame(width: max(82, 112 * fit))
+                .frame(width: max(68, 112 * fit * fit))
             }
             .environment(\.stackedControls, true)
         }
     }
 
-    private func startButtons(lines: Bool) -> some View {
+    private func startButtons(lines: Bool, stacked: Bool = false) -> some View {
         let starting = present.phase == .starting
         return HStack(spacing: 8 * fit) {
             StartButton(title: model.placing ? "Saving" : model.count != nil ? "Starting" : "Record", line: lines ? StartWay.record.line : nil,
-                        key: "R", icon: "record.circle", filled: true, help: "Record", shows: .record) { model.record() }
+                        key: stacked ? "" : "R", icon: "record.circle", filled: true, help: "Record", shows: .record, stacked: stacked) { model.record() }
                 .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil || starting)
-            PresenterModeButton(present: present, big: true, lines: lines)
-            StreamButton(present: present, title: starting && present.streams ? "Starting" : "Stream", line: lines ? StartWay.stream.line : nil)
+            PresenterModeButton(present: present, big: true, line: lines ? StartWay.presenter.line : nil, stacked: stacked)
+            StartButton(title: "Add screen", line: lines ? StartWay.screen.line : nil, icon: "plus.rectangle.on.rectangle", help: "Add screen", shows: .screen, stacked: stacked) { scene.addScreen() }
+                .disabled(present.phase != .off)
+            StreamButton(present: present, title: starting && present.streams ? "Starting" : "Open a room", line: lines ? StartWay.room.line : nil, stacked: stacked)
         }
     }
 
-    @ViewBuilder private var studio: some View {
-        if model.inLobby { LobbyBar(model: model, rooms: model.rooms) } else { inRoom }
+    /// In a small window these two are their icon alone, so the words of a take's buttons stay whole.
+    private var wordless: Bool { fit < 0.72 }
+
+    private var presenterMode: some View {
+        PresenterModeButton(present: present, words: !wordless)
+            .environment(\.keylessControls, true)
+            .frame(width: wordless ? 40 : nil)
     }
 
-    /// The Studio's: only what is pressed in the middle of a talk, centered. The rest has its keys, and is in More.
+    /// The same Add screen as over the picture, for while a take runs.
+    private var addScreen: some View {
+        ControlButton(wordless ? "" : "Add screen", "", "plus.rectangle.on.rectangle", help: "Add screen") { scene.addScreen() }
+            .disabled(model.state == .finishing || present.phase != .off)
+            .accessibilityLabel("Add screen")
+            .environment(\.keylessControls, true)
+            .frame(width: wordless ? 40 : nil)
+    }
+
+    /// The Studio's in a room: only what is pressed in the middle of a talk, centered. The rest has its keys, and is in More.
     private var inRoom: some View {
         HStack(spacing: 8 * fit) {
             Group {
                 transport
-                // The people of the room come along, so there is no Stream here.
-                if model.over == nil, model.state != .finishing { StudioPresent(present: present) }
+                // The people of the room come along, so there is no Open a room here.
+                if model.over == nil, model.state != .finishing {
+                    presenterMode
+                    addScreen
+                }
                 Group {
                     ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() }
                     ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { model.keeper() }
@@ -681,10 +705,10 @@ struct ControlBar: View {
                     Button { model.openInRecord() } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            Text("Open in Record")
+                            Text("Open in Studio")
                         }
                     }
-                    .buttonStyle(.pill).focusable(false).help("Shows the whole Record page. The take goes on.")
+                    .buttonStyle(.pill).focusable(false).help("Shows the whole Studio page. The take goes on.")
                 }
             }
         }
@@ -750,19 +774,20 @@ struct ControlBar: View {
     }
 }
 
-/// The three ways to start, and the line that says what each is.
+/// The ways to start, and the line that says what each is.
 enum StartWay: CaseIterable {
-    case record, present, stream
+    case record, presenter, screen, room
 
     var line: String {
         switch self {
         case .record: "You, on camera"
-        case .present: "Your screen, with your face on it"
-        case .stream: "Present, and people join by link"
+        case .presenter: "Records your screen,\nwith your face on it"
+        case .screen: "A window, app or monitor"
+        case .room: "People join by link"
         }
     }
     /// Every button is as wide as the longest line needs, so they all show their lines, or none does.
-    static let longest = allCases.map(\.line).max { $0.count < $1.count }!
+    static let longest = allCases.flatMap { $0.line.split(separator: "\n").map(String.init) }.max { $0.count < $1.count }!
 }
 
 /// One of the big buttons of an idle Record.
@@ -776,11 +801,13 @@ struct StartButton: View {
     let help: String
     /// The moving picture under the mouse, in place of the words.
     var shows: ShowKind?
+    /// The name under the icon, where they don't fit side by side.
+    var stacked = false
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        Button(action: action) { StartFace(title: title, line: line, key: key, icon: icon, filled: filled) }
+        Button(action: action) { StartFace(title: title, line: line, key: key, icon: icon, filled: filled, stacked: stacked) }
             .buttonStyle(PressStyle())
             .focusable(false)
             .opacity(enabled ? 1 : 0.35)
@@ -795,6 +822,7 @@ private struct StartFace: View {
     let line: String?
     let key: String, icon: String
     let filled: Bool
+    let stacked: Bool
     @Environment(\.fit) private var fit
     @Environment(\.fillsBar) private var fills
     @Environment(\.isEnabled) private var enabled
@@ -825,20 +853,28 @@ private struct StartFace: View {
         .onHover { over = $0 }
     }
 
-    private var name: some View {
-        HStack(spacing: 7) {
-            Image(systemName: icon).font(.system(size: 19 * max(fit, 0.8)))
-            Text(title).font(.system(size: 18 * max(fit, 0.8), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
-            if !key.isEmpty { KeyCap(key) }
+    @ViewBuilder private var name: some View {
+        if stacked {
+            VStack(spacing: 4 * fit) {
+                Image(systemName: icon).font(.system(size: 19 * max(fit, 0.8))).frame(height: 22 * max(fit, 0.8))
+                Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+            }
+        } else {
+            HStack(spacing: 7) {
+                Image(systemName: icon).font(.system(size: 19 * max(fit, 0.8)))
+                Text(title).font(.system(size: 18 * max(fit, 0.8), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                if !key.isEmpty { KeyCap(key) }
+            }
         }
     }
 
     private func words(_ line: String) -> some View {
-        ZStack {
-            Text(StartWay.longest).hidden()
+        // Two lines high on all of them, so the names stay level.
+        ZStack(alignment: .top) {
+            Text(StartWay.longest + "\n ").hidden()
             Text(line).opacity(filled ? 0.9 : 0.65)
         }
-        .font(.system(size: 12 * max(fit, 0.92))).lineLimit(1)
+        .font(.system(size: 12 * max(fit, 0.92))).lineLimit(2).multilineTextAlignment(.center)
     }
 }
 
@@ -937,6 +973,8 @@ struct ControlFace: View {
         VStack(spacing: 5 * fit) {
             if icons {
                 Image(systemName: icon).font(.system(size: 15)).foregroundStyle(filled ? textColor : tint).accessibilityLabel(title)
+            } else if title.isEmpty {
+                Image(systemName: icon).font(.system(size: 17)).foregroundStyle(filled ? textColor : tint)
             } else if stacked {
                 VStack(spacing: 3 * fit) {
                     Image(systemName: icon).font(.system(size: 20 * max(fit, 0.8))).frame(height: 22 * max(fit, 0.8))

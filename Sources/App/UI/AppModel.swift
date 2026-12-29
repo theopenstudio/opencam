@@ -325,8 +325,8 @@ final class AppModel: ObservableObject {
             if oldValue == .home, room != .home, !room.films { restCamera() }
             // Their Stop button went with the Studio.
             if room != .podcast, !isTaking { onScreen.stopSounds() }
-            if room == .podcast, oldValue != .podcast { rooms.reload() }
-            rooms.watch(room == .podcast)
+            if room.films, !oldValue.films { rooms.reload() }
+            watchDoors()
         }
     }
     /// The take on screen was started with Home's Record, and Home stays where it is while it runs. `room` is `.record`, so
@@ -336,11 +336,13 @@ final class AppModel: ObservableObject {
     private(set) var studio = AppRoom.record { didSet { scene.podcast = inPodcast } }
     /// What is recorded now is for two people: the Studio, or a part that goes into a podcast.
     var inPodcast: Bool { over.map { $0.take.podcast } ?? (studio == .podcast) }
+    /// Where a take is recorded from here: the room you are in, or else by yourself. The Studio with nobody in it is the same page.
+    private var cameraRoom: AppRoom { studio == .podcast && rooms.here == nil && over == nil ? .record : studio }
     /// The Cutting room's takes are on screen.
     var showTakes: Bool {
         get { room == .cutting && edit == nil && over == nil }
         set {
-            if !newValue { room = studio } else if edit == nil, over == nil, !isTaking, !warming { go(.cutting) }
+            if !newValue { room = cameraRoom } else if edit == nil, over == nil, !isTaking, !warming { go(.cutting) }
         }
     }
     /// A room without the camera is on screen, and no take is open.
@@ -404,6 +406,8 @@ final class AppModel: ObservableObject {
                 }
             }
             scene.podcast = inPodcast
+            // A part for a two person take is done, and there is no room to be in.
+            if over == nil, oldValue != nil { followRoomSoon() }
         }
     }
     /// 3, 2, 1 before recording into a take.
@@ -1075,8 +1079,7 @@ final class AppModel: ObservableObject {
             countDown(into: over, edit: edit)
             return
         }
-        if over == nil { room = studio }
-        if inLobby { return show("Enter a room first") }
+        if over == nil { room = cameraRoom }
         if over == nil, !engine.isReady {
             closeEditor()
             warming = true
@@ -1566,7 +1569,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private var roomWatch: AnyCancellable?
+    private var roomWatch: AnyCancellable?, doorsWatch: AnyCancellable?, doorsAdded: Set<AnyCancellable> = []
     private var presentWatch: AnyCancellable?
     /// What the guests see now. Only this one is watched.
     private(set) var watched: ScreenCapture?
@@ -1586,7 +1589,19 @@ final class AppModel: ObservableObject {
         rooms.onShow = { [weak self] in self?.show($0) }
         rooms.sharesScreen = { [weak self] in self?.scene.hasScreen == true }
         // Going in or out changes the whole window: the lobby, the Take bar and the Control bar.
-        roomWatch = rooms.$here.removeDuplicates().dropFirst().sink { [weak self] _ in MainActor.assumeIsolated { self?.objectWillChange.send() } }
+        roomWatch = rooms.$here.removeDuplicates().dropFirst().sink { [weak self] _ in MainActor.assumeIsolated {
+            self?.objectWillChange.send()
+            self?.followRoomSoon()
+        } }
+        // The sidebar lists the rooms from the start, not only once the Studio was open.
+        doorsWatch = rooms.$all.sink { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.watchDoors() } } }
+        NotificationCenter.default.publisher(for: AddOnStore.changed).receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.watchDoors() } }.store(in: &doorsAdded)
+        // In a moment, when the recordings folder is the one that will be used. Then once for the links that were ended: whoever still has one open is told.
+        Task { [weak self] in
+            self?.rooms.reload()
+            await self?.rooms.look()
+        }
         call.findTake = { [weak self] take in
             guard let self, let room = call.room, let name = rooms.find(room)?.name else { return nil }
             return Self.movie(of: take, first: Package.url(name, in: library.root), in: library.root)
@@ -1597,7 +1612,6 @@ final class AppModel: ObservableObject {
                 self?.shareAgain()
                 self?.preview.needsLayout = true
             } }
-        if room == .podcast { rooms.reload(); rooms.watch(true) }
         onScreen.onProblem = { [weak self] in self?.problem = $0 }
         onScreen.onChange = { [weak self] in self?.noteShown($0, $1) }
         onScreen.onBackground = { [weak self] in self?.useBackground($0) }
@@ -1628,9 +1642,28 @@ final class AppModel: ObservableObject {
         call.onLayout = { [weak self] in self?.preview.needsLayout = true }
     }
 
+    /// The page follows the room. Once it is done: going from one room to another leaves the first one for a moment.
+    private func followRoomSoon() {
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.followRoom() } }
+    }
+
+    private func followRoom() {
+        guard over == nil, state == .idle else { return }
+        if rooms.here != nil, room == .record { room = .podcast }
+        // Out of a room you are in the Studio, on your own.
+        else if rooms.here == nil, room == .podcast { room = .record }
+    }
+
+    /// Who waits at the other rooms is asked while a room there has a link somebody can open, on any page. With none, nothing runs.
+    func watchDoors() {
+        let linked = rooms.active.contains { $0.id != rooms.here && ($0.room.link?.works() == true || !$0.room.invites.isEmpty) }
+        rooms.watch(linked && call.missing == nil)
+    }
+
     /// What you share goes to the guests too, while there is a call: the monitor you are on while presenting, else the main screen of the layout.
     func shareScreen(_ on: Bool) {
         scene.screen.hidesOwnApp = on
+        for one in scene.monitors.values { one.hidesOwnApp = on }
         let source = on ? [present.liveSource, scene.scene.mainScreen, .screen(0)].compactMap { $0 }.first { scene.capture(of: $0) != nil } : nil
         guard let source, let capture = scene.capture(of: source), let size = scene.size(of: source) else {
             watched?.watch(nil)
@@ -1830,6 +1863,7 @@ final class AppModel: ObservableObject {
         closeEditor()
         library.use(TakeLibrary.root(in: chosen))
         jobs.use(library.root)
+        rooms.reload()
         checkDisk()
     }
 
@@ -1885,7 +1919,9 @@ final class AppModel: ObservableObject {
     // MARK: Rooms
 
     /// Goes to a room, at its start: the Cutting room shows its takes.
-    func go(_ new: AppRoom) {
+    /// `entering`: a room of the Studio is entered right after. Without one, the Studio is the page you record on by yourself.
+    func go(_ new: AppRoom, entering: Bool = false) {
+        let new = new == .podcast && rooms.here == nil && !entering ? .record : new
         // A take that runs on Home: Home is where you are, and Record is where it goes.
         if filmsAtHome, new == .home { return }
         if filmsAtHome, new == .record { return openInRecord() }
@@ -1999,7 +2035,7 @@ final class AppModel: ObservableObject {
     func showInterruptedTake(_ movie: URL) {
         if edit != nil { closeEditor() }
         filmsAtHome = false
-        room = studio
+        room = cameraRoom
         interruptedMovie = movie
     }
 
@@ -2992,7 +3028,7 @@ final class AppModel: ObservableObject {
         guard endScriptEdit(keep: true) else { return }
         // The script panel is in Record. An open take stays open.
         if elsewhere { go(.record) }
-        if edit != nil, over == nil { say("Generating script. It will be in Record.") }
+        if edit != nil, over == nil { say("Generating script. It will be in the Studio.") }
         if prompter.layout == .hidden { prompter.layout = .side }
         // With the editor open and no script, the side panel isn't there to show it.
         if over != nil, prompter.script == nil { say("Generating script...") }

@@ -81,7 +81,7 @@ struct TakesList: View {
             Text(library.projectTakes.isEmpty ? (library.all ? "No takes yet" : "No takes in \(library.shownName) yet") : "No \(library.workflow.rawValue.lowercased()) takes").font(.system(size: 22, weight: .light))
             Text(library.workflow == .done ? "Mark a take as posted to see it here." : "Record one and it shows up here, ready to cut. Or drag a video in.").font(.kit(.body)).foregroundStyle(.quiet)
             HStack(spacing: 8) {
-                Button { model.go(.record) } label: { Label("Go to Record", systemImage: "record.circle") }.buttonStyle(.pill(on: true))
+                Button { model.go(.record) } label: { Label("Go to Studio", systemImage: "record.circle") }.buttonStyle(.pill(on: true))
                 PillMenu { ImportMenu(model: model) } face: { Text("Import a video") }.fixedSize()
             }
             .focusable(false).padding(.top, 6)
