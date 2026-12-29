@@ -56,14 +56,13 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
         if !resting { install() }
     }
 
-    func recordKey() { if let present { present.stop() } else { model.key() } }
+    func recordKey() { if let present { present.recordKey() } else { model.key() } }
     func pressPause() { if let present { present.togglePause() } else { model.togglePause() } }
 
     /// Presenter mode, on or off, from its keys and the menus.
     func pressPresenter() {
         let app = model.app, present = app.present
         let was = present.phase
-        PresentPress.shared.spot = .studio
         present.toggle()
         // What it asks, or why it can't be, is in OpenCam's window.
         guard was == .off, present.phase == .off else { return }
@@ -78,7 +77,13 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
         item.button?.target = present == nil ? nil : self
         item.button?.action = present == nil ? nil : #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        item.button?.toolTip = present == nil ? "OpenCam: record your screen" : "Click to turn off presenter mode. Your take goes on. Right-click for more."
+        says()
+    }
+
+    private func says() {
+        let tip = present.map { "\($0.mark.says). Click to turn off presenter mode. \($0.app.isTaking ? "Your take goes on. " : "")Right-click for more." }
+        item?.button?.toolTip = tip ?? "OpenCam: record your screen"
+        item?.button?.setAccessibilityLabel(present.map { "OpenCam: \($0.mark.says)" } ?? "OpenCam")
     }
 
     @objc private func clicked() {
@@ -100,18 +105,20 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
             pauseKey = GlobalKeys([SnippetKey.pause.code], first: 110, with: SnippetKey.pause.modifiers) { [weak self] _ in self?.pressPause() }
         } else if !on { pauseKey = nil }
         guard let button = item?.button else { return }
-        let image = NSImage(systemSymbolName: on ? paused ? "pause.circle" : "record.circle.fill" : "video", accessibilityDescription: "OpenCam")
+        let icon = present != nil ? PresenterModeButton.icon : on ? paused ? "pause.circle" : "record.circle.fill" : "video"
+        let image = NSImage(systemSymbolName: icon, accessibilityDescription: present?.mark.says ?? "OpenCam")
         image?.isTemplate = true
         button.image = image
-        button.contentTintColor = on && !paused ? .systemRed : on && present != nil ? .systemOrange : nil
+        button.contentTintColor = present.map { $0.mark.tint } ?? (on && !paused ? .systemRed : nil)
         button.imagePosition = .imageLeading
         button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        says()
         tick()
     }
 
     func tick() {
         guard let button = item?.button else { return }
-        let title = present.map { " " + SnippetPlaces.clock($0.seconds) } ?? (model.isRecording ? " " + SnippetPlaces.clock(model.seconds) : "")
+        let title = present.map { " " + $0.mark.title } ?? (model.isRecording ? " " + SnippetPlaces.clock(model.seconds) : "")
         if button.title != title { button.title = title }
     }
 

@@ -178,7 +178,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     }
 
     var pillNow: PresentPill {
-        PresentPill(picture: camera?.pillDisplay, noCamera: model.faceless, starting: model.phase == .starting, paused: model.isPaused, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, pen: model.pen.isOn, model: model, clock: model.app.clock)
+        PresentPill(picture: camera?.pillDisplay, noCamera: model.faceless, starting: model.phase == .starting, taking: model.app.isTaking, busy: model.busy, paused: model.isPaused, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, pen: model.pen.isOn, model: model, clock: model.app.clock)
     }
 
     func makePill() -> SnippetPanel {

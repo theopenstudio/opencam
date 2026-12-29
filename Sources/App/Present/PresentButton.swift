@@ -1,39 +1,14 @@
 import Document
 import SwiftUI
 
-/// The buttons the list of monitors can open on. Only one of them has it at a time, or SwiftUI opens two.
-enum PresentSpot: Equatable {
-    /// The big Presenter mode before a take, the pill on the picture during one, and the button in the Control bar of a room or a take.
-    case present, pill, studio
-
-    /// The one it opens on: the one that was pressed while it is there, else the one the window has now.
-    static func at(_ pressed: PresentSpot?, studio: Bool, taking: Bool) -> PresentSpot {
-        // During a take the button in the bar is there with a room and without one.
-        let there: [PresentSpot] = studio ? (taking ? [.studio, .pill] : [.studio]) : taking ? [.pill, .studio] : [.present]
-        return pressed.flatMap { there.contains($0) ? $0 : nil } ?? there[0]
-    }
-}
-
-/// Which button was pressed last.
-@MainActor final class PresentPress: ObservableObject {
-    static let shared = PresentPress()
-    @Published var spot: PresentSpot?
-}
-
-/// The list of monitors on a button.
+/// The list of monitors on the button. There is one button, so it can't open twice.
 struct PresentPopover: ViewModifier {
     @ObservedObject var present: PresentModel
-    @ObservedObject private var press = PresentPress.shared
-    let spot: PresentSpot
     var edge = Edge.bottom
 
-    private var lists: Bool {
-        present.choosing && PresentSpot.at(press.spot, studio: present.app.inPodcast, taking: present.app.isTaking) == spot
-    }
-
     func body(content: Content) -> some View {
-        content.popover(isPresented: Binding(get: { lists }, set: { shown in
-            if !shown, lists { present.choosing = false }
+        content.popover(isPresented: Binding(get: { present.choosing }, set: { shown in
+            if !shown { present.choosing = false }
         }), arrowEdge: edge) { PresentChoices(present: present) }
     }
 }
@@ -104,30 +79,7 @@ struct StreamSettingsButton: View {
     }
 }
 
-/// The same, small, on the picture during a take.
-struct PresentButton: View {
-    @ObservedObject var present: PresentModel
-    var compact = false
-
-    var body: some View {
-        Button {
-            PresentPress.shared.spot = .pill
-            present.toggle()
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: PresenterModeButton.icon)
-                if !compact { Text(present.phase == .starting ? "Starting" : PresenterModeButton.name) }
-            }
-        }
-        .buttonStyle(.pill(on: present.isOn)).disabled(present.phase == .starting)
-        .accessibilityLabel(PresenterModeButton.name).accessibilityAddTraits(present.isOn ? .isSelected : [])
-        .howTo(PresenterModeButton.name, PresenterModeButton.tip)
-        .modifier(PresentPopover(present: present, spot: .pill))
-        .contextMenu { PresentStarts(present: present) }
-    }
-}
-
-/// The one button for presenter mode, filled while it is on.
+/// The one button for presenter mode, green, and solid while it is on.
 /// `big`: before a take, one of the ways to start. Else a button like the others in the bar, during a take and in a room.
 struct PresenterModeButton: View {
     @ObservedObject var present: PresentModel
@@ -151,22 +103,17 @@ struct PresenterModeButton: View {
         Group {
             if big {
                 // Where the line has no room, the keys have none either, or the name shrinks. They are in the tooltip.
-                StartButton(title: title, line: line, key: line == nil ? "" : key, icon: Self.icon, filled: present.isOn, help: Self.name,
-                            shows: .present, stacked: stacked, action: press)
+                StartButton(title: title, line: line, key: line == nil ? "" : key, icon: Self.icon, filled: present.isOn, green: true, help: Self.name,
+                            shows: .present, stacked: stacked, action: present.toggle)
             } else {
-                ControlButton(words ? title : "", key, Self.icon, help: Self.name, tip: Self.tip, filled: present.isOn, action: press)
+                ControlButton(words ? title : "", key, Self.icon, help: Self.name, tip: Self.tip, tint: Kit.present, filled: present.isOn, action: present.toggle)
                     .accessibilityLabel(title)
             }
         }
         .disabled(present.phase == .starting)
         .accessibilityAddTraits(present.isOn ? .isSelected : [])
-        .modifier(PresentPopover(present: present, spot: big ? .present : .studio, edge: .top))
+        .modifier(PresentPopover(present: present, edge: .top))
         .contextMenu { PresentStarts(present: present) }
-    }
-
-    private func press() {
-        PresentPress.shared.spot = big ? .present : .studio
-        present.toggle()
     }
 }
 

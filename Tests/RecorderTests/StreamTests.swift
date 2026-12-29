@@ -104,6 +104,21 @@ final class StreamTests: XCTestCase {
         XCTAssertEqual(rooms.all.count, 2)
     }
 
+    func testPresenterModeWithNoTakeSharesInTheRoomAndEndsWithTheCall() async throws {
+        XCTAssertTrue(model.openStream())
+        try await wait("live") { self.model.call.isLive }
+        present.start(on: [one])
+        try await wait("presenting") { self.present.isOn }
+        XCTAssertEqual(engine.started, 0)
+        XCTAssertNotNil(present.liveSource, "What guests are sent")
+        XCTAssertNotNil(model.scene.screenSize)
+        model.call.leave()
+        try await wait("off") { !self.present.isOn }
+        XCTAssertFalse(present.isAway)
+        XCTAssertNil(model.scene.screenSize)
+        XCTAssertEqual(engine.started, 0)
+    }
+
     func testInTheMiddleOfATakeItIsTheSameTake() async throws {
         try model.library.addProject("Mine")
         model.record()
@@ -255,11 +270,13 @@ final class StreamTests: XCTestCase {
         present.there = { [unowned self] in [one] }
         present.press(streams: true)
         try await wait("presenting") { self.present.isOn }
+        XCTAssertEqual(engine.started, 0, "Nothing is recorded until Record")
         XCTAssertNil(model.problem)
         XCTAssertNotNil(rooms.here)
-        XCTAssertTrue(model.isTaking)
         XCTAssertEqual(copied.count, 1)
         XCTAssertEqual(present.door, .copied)
+        present.record()
+        XCTAssertTrue(model.isTaking)
         XCTAssertEqual(engine.started, 1)
         XCTAssertTrue(model.scene.scene.shows(.screen(0)))
         XCTAssertEqual(present.shownView, .over)
@@ -288,7 +305,12 @@ final class StreamTests: XCTestCase {
 
         let files = try XCTUnwrap(engine.currentFiles)
         model.stop()
-        try await wait("saved") { !self.model.hasTake && !self.present.isOn }
+        try await wait("saved") { !self.model.hasTake }
+        XCTAssertTrue(present.isOn, "The people are still there")
+        XCTAssertEqual(present.door, .done("Saved"))
+        XCTAssertTrue(view.superview === present.windows.guestView)
+        present.back()
+        try await wait("off") { !self.present.isAway }
         XCTAssertFalse(view.superview === present.windows.guestView)
         let take = try XCTUnwrap(Take.load(for: files.movie))
         XCTAssertEqual(take.podcast, true)
@@ -300,6 +322,7 @@ final class StreamTests: XCTestCase {
         present.there = { [unowned self] in [one] }
         present.press(streams: true)
         try await wait("presenting") { self.present.isOn }
+        present.record()
         try await arrive(["a"])
         let movie = try XCTUnwrap(engine.currentFiles?.movie)
         XCTAssertFalse(present.chatUp, "Nothing yet, so nothing in the way")
@@ -321,6 +344,7 @@ final class StreamTests: XCTestCase {
     func testJoiningInTheMiddleKeepsTheTakeAndTheView() async throws {
         present.start(on: [one])
         try await wait("presenting") { self.present.isOn }
+        present.record()
         let files = try XCTUnwrap(engine.currentFiles)
         XCTAssertFalse(model.isStreaming)
         engine.currentTime = 3

@@ -9,6 +9,7 @@ extension PresentModel {
             for one in FaceShape.allCases { kit.add(menu, one.label, one.icon, checked: one == faceShape) { [weak self] in self?.faceShape = one } }
         }
         faceItems(menu, kit)
+        guard app.isTaking else { return }
         menu.addItem(.separator())
         kit.add(menu, "Cancel Recording", "trash") { [weak self] in self?.cancel() }
     }
@@ -46,15 +47,19 @@ extension PresentModel {
     /// The menu in the menu bar and on the Dock icon: everything.
     func fill(_ menu: NSMenu, with kit: SnippetMenu) {
         menu.autoenablesItems = false
-        kit.add(menu, isPaused ? "Go On" : "Pause", isPaused ? "play.fill" : "pause.fill", key: .pause) { [weak self] in self?.togglePause() }
-        kit.add(menu, "Stop and Save", "stop.fill", key: .record) { [weak self] in self?.stop() }
-        kit.add(menu, "Cancel Recording", "trash") { [weak self] in self?.cancel() }
+        if app.isTaking {
+            kit.add(menu, isPaused ? "Go On" : "Pause", isPaused ? "play.fill" : "pause.fill", key: .pause) { [weak self] in self?.togglePause() }
+            kit.add(menu, "Stop and Save", "stop.fill", key: .record) { [weak self] in self?.stop() }
+            kit.add(menu, "Cancel Recording", "trash") { [weak self] in self?.cancel() }
+        } else {
+            kit.add(menu, "Start Recording", "record.circle", key: .record, on: busy == nil) { [weak self] in self?.record() }
+        }
         kit.add(menu, app.muted ? "Turn Mic On" : "Turn Mic Off", app.muted ? "mic" : "mic.slash") { [weak self] in self?.app.toggleMute() }
         kit.add(menu, "Draw on the Screen", "pencil", key: .pen, checked: pen.isOn) { [weak self] in self?.pen.toggle() }
         menu.addItem(.separator())
-        // A take keeps its camera, so here it only says which one it is.
+        // Here it only says which one it is. A take keeps its camera from start to end.
         kit.add(menu, "Camera: \(app.cameraName ?? "None")", "video", on: false) {}
-        menu.items.last?.toolTip = "A take keeps its camera from start to end. Stop recording to change it."
+        menu.items.last?.toolTip = app.isTaking ? "A take keeps its camera from start to end. Stop recording to change it." : "Turn off presenter mode to change it."
         faceItems(menu, kit, shapes: true)
         // With no camera and no guest every view is just the screen.
         if !faceless || hasGuest {

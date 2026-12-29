@@ -918,8 +918,6 @@ struct SceneBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var scene: SceneModel
     var compact = false
-    /// Home doesn't have it.
-    var presents = false
     /// Home has Add screen and the Screen menu in the row above the picture.
     var screens = true
 
@@ -928,8 +926,6 @@ struct SceneBar: View {
             if screens {
                 if !scene.hasScreen { AddScreenButton(scene: scene, compact: compact) } else { ScreenMenu(scene: scene, compact: compact, recording: model.state == .recording) }
             }
-            // Before a take, the big buttons below start it.
-            if presents, model.isTaking { PresentButton(present: model.present, compact: compact) }
             PillMenu {
                 Picker("Frame", selection: $scene.frame) { ForEach(FrameShape.allCases) { Text($0.label).tag($0) } }
                     .pickerStyle(.inline).labelsHidden()

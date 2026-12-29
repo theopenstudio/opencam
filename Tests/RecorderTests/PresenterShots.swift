@@ -61,8 +61,6 @@ final class PresenterShots: XCTestCase {
                 // As wide as it is in the bar of a room.
                 PresenterModeButton(present: present, big: true, line: StartWay.presenter.line).frame(width: 290, height: 84)
                 PresenterModeButton(present: present)
-                PresentButton(present: present)
-                PresentButton(present: present, compact: true)
             }.padding(24).background(Color(white: 0.12)), name)
         }
         try await buttons("button-before-a-take")
@@ -82,6 +80,9 @@ final class PresenterShots: XCTestCase {
         try await buttons("button-on")
         for (name, chat) in [("pill", false), ("pill-with-chat", true)] {
             try await save(PresentPill(chat: chat, model: present, clock: model.clock).padding(20).background(Color(white: 0.45)), name)
+        }
+        for (name, chat, busy) in [("pill-presenting", false, nil), ("pill-presenting-with-chat", true, nil), ("pill-starting", false, "Starting"), ("pill-saving", false, "Saving")] as [(String, Bool, String?)] {
+            try await save(PresentPill(taking: false, busy: busy, chat: chat, model: present, clock: model.clock).padding(20).background(Color(white: 0.45)), name)
         }
         // What opens from the pill, with its way out at the foot.
         present.setOpen(.all)

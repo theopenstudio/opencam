@@ -28,12 +28,10 @@ final class StreamStartTests: XCTestCase {
         model.present.still = { _ in nil }
         monitors(2)
         setUpCalls(true)
-        PresentPress.shared.spot = nil
     }
 
     override func tearDown() async throws {
         if model.isTaking { model.stop(); try await Task.sleep(for: .milliseconds(300)) }
-        PresentPress.shared.spot = nil
         for (key, value) in was { if let value { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) } }
         try? FileManager.default.removeItem(at: dir)
     }
@@ -74,7 +72,7 @@ final class StreamStartTests: XCTestCase {
         for _ in 0..<200 where model.state != .idle { try await Task.sleep(for: .milliseconds(20)) }
         model.edit = nil
         XCTAssertTrue(bar.starts)
-        XCTAssertEqual(StartWay.allCases.map(\.line), ["You, on camera", "Records your screen,\nwith your face on it", "A window, app or monitor", "People join by link"])
+        XCTAssertEqual(StartWay.allCases.map(\.line), ["You, on camera", "Your screen,\nwith your face on it", "A window, app or monitor", "People join by link"])
         for line in StartWay.allCases.flatMap({ $0.line.split(separator: "\n") }) { XCTAssertLessThanOrEqual(line.count, StartWay.longest.count) }
     }
 
@@ -88,21 +86,6 @@ final class StreamStartTests: XCTestCase {
             XCTAssertEqual(idle[i].height, taking.height, accuracy: 1, "\(width)")
             XCTAssertLessThanOrEqual(idle[i].width, width + 0.5, "\(width)")
         }
-    }
-
-    func testTheListOpensOnOneButtonOnly() {
-        func at(_ pressed: PresentSpot?, studio: Bool = false, taking: Bool = false) -> PresentSpot {
-            PresentSpot.at(pressed, studio: studio, taking: taking)
-        }
-        XCTAssertEqual(at(.present), .present)
-        XCTAssertEqual(at(nil), .present)
-        XCTAssertEqual(at(.present, taking: true), .pill, "The big buttons are gone in a take")
-        XCTAssertEqual(at(.pill, taking: true), .pill, "Picking People can join doesn't move it")
-        XCTAssertEqual(at(.pill), .present, "No pill before a take")
-        XCTAssertEqual(at(nil, studio: true), .studio)
-        XCTAssertEqual(at(.present, studio: true, taking: true), .studio)
-        XCTAssertEqual(at(.pill, studio: true, taking: true), .pill)
-        XCTAssertEqual(at(.studio, taking: true), .studio, "Pressed in the bar, the list opens there with no room too")
     }
 
     func testStreamAsksForTheMonitorsAndPresentDoesNot() {

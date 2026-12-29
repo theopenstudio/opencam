@@ -21,9 +21,10 @@ struct Monitor: Identifiable, Equatable {
     }
 }
 
-/// Presenter mode: the take goes on with a whole monitor in it, OpenCam's window is out of the way, and your face floats on that monitor.
+/// Presenter mode: a whole monitor is shown with your face floating on it, and OpenCam's window is out of the way.
+/// It is on with or without a take. A take that runs goes on with the monitor in it.
 ///
-/// It owns no recording. The take is AppModel's, the screen is SceneModel's, and where the face is goes into the take's layout, so all of it can be changed in the editor.
+/// It never starts a recording by itself. Record on its pill, or its key, does. It owns no recording. The take is AppModel's, the screen is SceneModel's, and where the face is goes into the take's layout, so all of it can be changed in the editor.
 /// Whatever goes wrong here, the take is left alone and the window comes back.
 @MainActor
 final class PresentModel: ObservableObject {
@@ -102,6 +103,11 @@ final class PresentModel: ObservableObject {
     /// Presenter mode went off in a take with no camera, and left its monitor in it. It is given back when the take ends.
     private var holds = false
     private var takeEnds: AnyCancellable?
+    /// Record was pressed on the pill, and the take has not begun.
+    private(set) var startingTake = false
+    private var starting: Task<Void, Never>?
+    /// It was on in a room, and that room had a call: without a take, it goes off when they go.
+    private var hadRoom = false, hadCall = false
 
     unowned let app: AppModel
     private let store = UserDefaults.standard
@@ -184,6 +190,10 @@ final class PresentModel: ObservableObject {
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.screensChanged() }
         }.store(in: &always)
+        // The camera was turned off as the Mac went to sleep, and your face would be black.
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification).sink { [weak self] _ in
+            MainActor.assumeIsolated { if let self, self.isOn { self.app.wakeToPresent() } }
+        }.store(in: &always)
     }
     private var always: Set<AnyCancellable> = []
 
@@ -195,6 +205,16 @@ final class PresentModel: ObservableObject {
     private func source(_ one: Monitor) -> CardSource { .screen(number(one)) }
     private func under(_ at: CGPoint) -> Monitor? { monitors.first { NSMouseInRect(at, $0.frame, false) } }
     var isPaused: Bool { app.state == .paused }
+    /// The last take is still being closed, so the next can't begin yet.
+    var saving: Bool { app.state == .finishing || app.hasTake && !app.isTaking }
+    /// Why Record on the pill waits, as the word it says then. nil: it can be clicked.
+    var busy: String? { startingTake ? "Starting" : saving ? "Saving" : nil }
+    /// The menu bar item while it is on: green while nothing records, red with the time while it does, orange when paused.
+    var mark: (tint: NSColor, title: String, says: String) {
+        guard app.isTaking else { return (.systemGreen, "Presenting", "Presenter mode, not recording") }
+        let time = SnippetPlaces.clock(seconds)
+        return isPaused ? (.systemOrange, time, "Presenter mode, recording paused") : (.systemRed, time, "Presenter mode, recording")
+    }
     var seconds: Double { app.clock.time }
     /// Your face floats while it is in the picture.
     var showsFace: Bool { isOn && app.scene.scene.shows(.me) }
@@ -234,6 +254,8 @@ final class PresentModel: ObservableObject {
     enum Door: Equatable {
         case knock(CallKnock, more: Int, letting: Bool)
         case copied
+        /// What became of the take that ended.
+        case done(String)
         case cant(String)
         /// Once, the first time: the pill can be moved.
         case tip
@@ -529,26 +551,17 @@ final class PresentModel: ObservableObject {
             let opened = wantsStream && openStream(copies)
             if wantsStream, !opened { return fail(app.problem ?? "The room could not be opened. Try again.") }
             for n in spare { app.scene.removeMonitor(n) }
-            // With no camera to wait for, a black picture the size of the screen stands in for it, so an export is not made smaller.
-            if !had, faceless, let size = app.scene.screenSize { app.engine.goWithoutCamera(size) }
-            // The window goes now. A camera that is warming up is not waited for.
-            leave(chosen)
             if !had {
                 // Opening the room can lay out the Studio's own again.
                 if opened { app.scene.arrange(shown(view, on: main, among: chosen)) }
-                let why = app.problem
-                app.problem = nil
-                app.recordNew()
-                await started()
-                if app.problem == nil { app.problem = why }
-                guard app.isTaking else { return fail(nil) }
+                // Your face floats, so the camera comes on. Nothing is recorded.
+                app.wakeToPresent()
             }
-            guard app.scene.screenSize != nil else { return fail(Self.lost(first, there(), faceless: faceless)) }
+            // The window goes now. A camera that is warming up is not waited for.
+            leave(chosen)
+            guard app.scene.screenSize != nil else { return fail(Self.lost(first, there(), faceless: faceless, taking: app.isTaking)) }
             begin()
-            // Said once in a take: turning it on again changes nothing about it.
-            if faceless, !had {
-                say(.cant((opened && copies ? "The link is copied. " : "") + "No camera is connected, so only your screen and your voice are recorded."))
-            } else if opened, copies { linkCopied() } else if door == nil, tellsTip() {
+            if opened, copies { linkCopied() } else if door == nil, tellsTip() {
                 store.set(true, forKey: Self.tipKey)
                 say(.tip)
             }
@@ -568,6 +581,46 @@ final class PresentModel: ObservableObject {
     /// The window is on its way back. Its last small window closes a moment before the big one is up.
     private func letQuit() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if self?.isAway == false { self?.keepsOpen = false } }
+    }
+
+    /// Record on the pill, and its key: a take begins the way Record's does. When it can't, presenter mode stays on and says why.
+    func record() {
+        guard isOn, !app.isTaking, busy == nil else { return }
+        startingTake = true
+        (notice, app.problem) = (nil, nil)
+        // With no camera to wait for, a black picture the size of the screen stands in for it, so an export is not made smaller.
+        if faceless, let size = app.scene.screenSize ?? monitor.flatMap({ app.scene.size(of: source($0)) }) { app.engine.goWithoutCamera(size) }
+        app.recordNew()
+        if app.isTaking { return began() }
+        windows.sync()
+        starting = Task { [weak self] in
+            await self?.started()
+            if !Task.isCancelled { self?.began() }
+        }
+    }
+
+    private func began() {
+        (startingTake, starting) = (false, nil)
+        guard isOn else { return }
+        if app.isTaking {
+            if faceless { say(.cant("No camera is connected, so only your screen and your voice are recorded.")) }
+        } else {
+            app.engine.goWithoutCamera(nil)
+            say(.cant(app.problem ?? "The recording could not start. Try again."))
+            app.problem = nil
+        }
+        windows.sync()
+        menu.changed()
+        checkRoom()
+    }
+
+    /// Turned off before the take began: nothing is recorded.
+    private func stopStarting() {
+        starting?.cancel()
+        (startingTake, starting) = (false, nil)
+        // Record again, while the camera is warming up, takes it back.
+        if app.warming { app.record() }
+        app.engine.goWithoutCamera(nil)
     }
 
     /// The camera can take some seconds. When it doesn't come, Record says why itself.
@@ -618,7 +671,7 @@ final class PresentModel: ObservableObject {
                 app.scene.expect(nil)
                 unshare()
                 lay(was)
-                app.problem = "OpenCam could not share your screen again: \(error.localizedDescription) Your take goes on without it."
+                app.problem = "OpenCam could not share your screen again: \(error.localizedDescription)" + (app.isTaking ? " Your take goes on without it." : "")
             }
         }
     }
@@ -649,6 +702,7 @@ final class PresentModel: ObservableObject {
         phase = .on
         (last, hid) = (view, false)
         (holds, takeEnds) = (false, nil)
+        (hadRoom, hadCall) = (app.rooms.here != nil, app.call.isLive)
         menu.present = self
         // Values are sent just before they change, so each is looked at a moment later.
         func watch<T>(_ what: Published<T>.Publisher, _ act: @escaping @MainActor (PresentModel) -> Void) {
@@ -673,8 +727,10 @@ final class PresentModel: ObservableObject {
         watch(app.call.$cards) { $0.guestsChanged() }
         watch(app.call.chat.$lines) { $0.chatChanged() }
         watch(app.call.chat.$unread) { $0.chatChanged() }
+        watch(app.call.$phase) { $0.checkRoom() }
         watch(app.rooms.$here) {
-            guard $0.app.rooms.here != nil else { return }
+            $0.checkRoom()
+            guard $0.isOn, $0.app.rooms.here != nil else { return }
             if $0.quietOpening { $0.quietOpening = false } else { $0.linkCopied() }
         }
         app.rooms.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
@@ -708,14 +764,17 @@ final class PresentModel: ObservableObject {
     // MARK: While it's on
 
     func togglePause() { app.togglePause() }
-    /// Ends the take. The window comes back as soon as it has.
+    /// The key for record: it begins a take, or ends the one that runs.
+    func recordKey() { if app.isTaking { stop() } else { record() } }
+    /// Ends the take. Alone, the window comes back as soon as it has.
     func stop() { app.stop() }
     /// Ends the take and puts it in the Trash. The window comes back and offers to put it back.
     func cancel() { app.cancelTake() }
 
-    /// OpenCam is back in Record and the take goes on, without the monitor.
+    /// OpenCam is back, and a take that runs goes on, without the monitor.
     func back(_ why: String? = nil) {
         guard isOn else { return }
+        if startingTake { stopStarting() }
         end()
         if let why { app.problem = why }
     }
@@ -737,6 +796,8 @@ final class PresentModel: ObservableObject {
         (panelCopied, mailSent, quietOpening, panelPictures) = (false, false, false, [:])
         adding = nil
         addTurn += 1
+        starting?.cancel()
+        (startingTake, starting, hadRoom, hadCall) = (false, nil, false, false)
         watchMouse()
         app.scene.preferred = nil
         pen.end()
@@ -748,8 +809,29 @@ final class PresentModel: ObservableObject {
     }
 
     private func stateChanged() {
-        guard app.isTaking else { return end() }
+        // Alone, the window comes back as the take ends. In a room the people are still there, so it stays on.
+        guard app.isTaking || app.rooms.here != nil else { return end() }
         windows.sync()
+        menu.changed()
+    }
+
+    /// The take that ended is saved. `words` says what became of it. In a room presenter mode is still on;
+    /// when something went wrong, or the room is gone, OpenCam comes back.
+    func takeSaved(_ words: String) {
+        guard isOn, !app.isTaking else { return }
+        guard app.problem == nil, app.rooms.here != nil else { return end() }
+        say(.done(words))
+        menu.changed()
+        checkRoom()
+    }
+
+    /// The room was left or closed, or its call ended, with nothing recording: the window must not stay hidden with nobody there.
+    private func checkRoom() {
+        guard isOn else { return }
+        if app.rooms.here != nil { hadRoom = true }
+        if app.call.isLive { hadCall = true }
+        guard !app.hasTake, !app.isTaking, !startingTake else { return }
+        if hadRoom && app.rooms.here == nil || hadCall && !app.call.isLive { end() }
     }
 
     /// A monitor's picture stopped. With others left the take goes on with them. With none, OpenCam comes back.
@@ -758,8 +840,11 @@ final class PresentModel: ObservableObject {
         let lost = monitors.filter { app.scene.size(of: source($0)) == nil }
         guard let first = lost.first else { return }
         let now = there()
-        guard lost.count < monitors.count else { return back(Self.lost(first, now, faceless: faceless)) }
-        app.problem = lost.map { Self.dropped($0, now) }.joined(separator: " ")
+        let taking = app.isTaking
+        guard lost.count < monitors.count else { return back(Self.lost(first, now, faceless: faceless, taking: taking)) }
+        let why = lost.map { Self.dropped($0, now, taking: taking) }.joined(separator: " ")
+        // With no take the window stays away, so it is said by the pill.
+        if taking { app.problem = why } else { say(.cant(why)) }
         leaveOut(lost)
         laidAgain()
     }
@@ -785,14 +870,15 @@ final class PresentModel: ObservableObject {
         shareAgain()
     }
 
-    static func lost(_ one: Monitor, _ there: [Monitor], faceless: Bool = false) -> String {
-        let with = faceless ? "only your voice" : "just you"
-        return there.contains { $0.id == one.id } ? "macOS stopped sharing your monitor. Your take goes on with \(with)." : "\(one.name) was unplugged. Your take goes on with \(with)."
+    static func lost(_ one: Monitor, _ there: [Monitor], faceless: Bool = false, taking: Bool = true) -> String {
+        let after = taking ? "Your take goes on with \(faceless ? "only your voice" : "just you")." : "Presenter mode is off."
+        return (there.contains { $0.id == one.id } ? "macOS stopped sharing your monitor. " : "\(one.name) was unplugged. ") + after
     }
 
     /// One of several.
-    static func dropped(_ one: Monitor, _ there: [Monitor]) -> String {
-        there.contains { $0.id == one.id } ? "macOS stopped sharing \(one.name). Your take goes on without it." : "\(one.name) was unplugged. Your take goes on without it."
+    static func dropped(_ one: Monitor, _ there: [Monitor], taking: Bool = true) -> String {
+        let after = taking ? "Your take goes on without it." : "Presenter mode goes on without it."
+        return (there.contains { $0.id == one.id } ? "macOS stopped sharing \(one.name). " : "\(one.name) was unplugged. ") + after
     }
 
     /// One was plugged in, taken out or changed. One that comes back is not added again by itself.
@@ -804,7 +890,7 @@ final class PresentModel: ObservableObject {
         }
         guard isOn, !moving, let first = monitors.first else { return }
         let gone = monitors.filter { one in !now.contains { $0.id == one.id } }
-        guard gone.count < monitors.count else { return back(Self.lost(monitor ?? first, now, faceless: faceless)) }
+        guard gone.count < monitors.count else { return back(Self.lost(monitor ?? first, now, faceless: faceless, taking: app.isTaking)) }
         for one in gone {
             if number(one) == 0 { unshare() } else { app.scene.removeMonitor(number(one)) }
         }
@@ -846,7 +932,7 @@ final class PresentModel: ObservableObject {
                 }
             } catch { failed = error.localizedDescription }
             // Back to OpenCam or Stop meanwhile: that is what the person wants.
-            guard turn == addTurn, isOn, app.isTaking else {
+            guard turn == addTurn, isOn else {
                 capture?.stop()
                 if let number, app.scene.monitors[number] === capture { app.scene.removeMonitor(number) }
                 return
@@ -856,7 +942,7 @@ final class PresentModel: ObservableObject {
                 failed = "It is not there any more."
                 if let number { app.scene.removeMonitor(number) }
             }
-            if let failed { return say(.cant("OpenCam could not record \(one.name): \(failed) Your take goes on without it.")) }
+            if let failed { return say(.cant("OpenCam could not record \(one.name): \(failed) \(app.isTaking ? "Your take goes on" : "Presenter mode goes on") without it.")) }
             guard let number else { return }
             let had = monitors.count
             monitors.append(one)
@@ -903,10 +989,11 @@ final class PresentModel: ObservableObject {
             defer { moving = false }
             do { try await share(new.id) } catch {
                 app.scene.expect(nil)
-                return back("OpenCam could not record that monitor: \(error.localizedDescription) Your take goes on with \(faceless ? "only your voice" : "just you").")
+                let after = app.isTaking ? "Your take goes on with \(faceless ? "only your voice" : "just you")." : "Presenter mode is off."
+                return back("OpenCam could not record that monitor: \(error.localizedDescription) \(after)")
             }
             guard isOn else { return }
-            guard app.scene.screenSize != nil else { return back(Self.lost(new, there(), faceless: faceless)) }
+            guard app.scene.screenSize != nil else { return back(Self.lost(new, there(), faceless: faceless, taking: app.isTaking)) }
             // The one that was left was recorded beside `screen`.
             if had != 0 { app.scene.removeMonitor(had) }
             monitors = [new]

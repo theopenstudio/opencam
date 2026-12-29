@@ -788,6 +788,15 @@ final class AppModel: ObservableObject {
         refreshDevices()
     }
 
+    /// Off in tests, unless one is about it, like `wakesAtHome`.
+    var wakesToPresent = NSClassFromString("XCTestCase") == nil
+
+    /// Presenter mode floats your face, so the camera you use comes on, or it would be black. Nothing is recorded.
+    func wakeToPresent() {
+        guard wakesToPresent, !cameraOn, state == .idle, cameraAllowed, ownCard || cameraID.map(cameras.map(\.id).contains) == true else { return }
+        turnOn()
+    }
+
     // MARK: Home's camera
 
     /// Off in tests, unless one is about it: nothing turns a camera on there by itself.
@@ -828,7 +837,8 @@ final class AppModel: ObservableObject {
 
     /// Turns the camera and mic off, unless a take needs them, or guests who see you. `asked`: you turned it off yourself, or the Mac sleeps.
     func restCamera(asked: Bool = false) {
-        guard asked || !call.isLive, engine.isOn, engine.state == .idle, active == nil, !warming, !recordAfter, !placing,
+        // Presenter mode floats your face with the window hidden.
+        guard asked || !call.isLive && present.phase == .off, engine.isOn, engine.state == .idle, active == nil, !warming, !recordAfter, !placing,
               over == nil || (over?.kind == .more && countdown == nil) else { return }
         engine.turnOff()
         rested = true
@@ -3735,10 +3745,12 @@ extension AppModel: CaptureEngineDelegate {
         MainActor.assumeIsolated {
             scene.finish(at: result.durationSeconds) { [self] why, unheard, monitor in
                 MainActor.assumeIsolated {
+                    let thrown = throwAway
                     finished(result)
                     if let monitor { problem = monitor }
                     if let unheard { problem = unheard + " Your own voice and video are fine." }
                     if let why { problem = "The screen was not saved: \(why) The camera video is fine." }
+                    present.takeSaved(thrown ? "The recording is in the Trash" : result.durationSeconds > 0 ? "Saved" : "No video was recorded")
                 }
             }
         }

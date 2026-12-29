@@ -246,6 +246,7 @@ final class SnippetModel: ObservableObject {
     /// What is in the way of a quick recording. nil: nothing.
     private var inTheWay: String? {
         if app.isTaking || app.hasTake { return "OpenCam is recording a take. Stop it first, then record your screen." }
+        if app.present.phase != .off { return "Presenter mode is on. Turn it off first, then record your screen." }
         if app.call.isLive { return "You're on a call in OpenCam. Leave it first, then record your screen." }
         if let free = try? app.library.root.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage, free > 0, free < 2_000_000_000 {
             return "The disk is almost full. Free some space before recording."

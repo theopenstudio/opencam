@@ -593,30 +593,31 @@ struct ControlBar: View {
         if model.inPodcast { inRoom } else if starts { ways } else {
             HStack(spacing: 20 * fit * fit) {
                 HStack(spacing: 8 * fit * fit) { transport }
-                // Not only over the picture: during a take they are here too.
-                if model.over == nil, model.isTaking {
-                    HStack(spacing: 8 * fit * fit) {
-                        presenterMode
-                        addScreen
-                    }
-                }
+                // Not only over the picture: during a take it is here too.
+                if model.over == nil, model.isTaking { addScreen(iconOnly: wordless) }
                 HStack(spacing: 8 * fit * fit) { marks }.disabled(!model.isTaking)
                 HStack(spacing: 8 * fit * fit) {
                     script
                     FullPictureButton(model: model, full: model.full).frame(maxWidth: 300 * fit - 80)  // 220, and 100 in the smallest window
+                    // Always at the far right.
+                    if model.over == nil, model.isTaking { presenterMode }
                 }
             }
         }
     }
 
-    /// Record, Presenter mode, Add screen and Open a room. In a small window the lines under them go first, then the names stand under the icons.
+    /// Record, Add screen and Open a room, and Presenter mode at the far right. In a small window the lines under them go first, then the names stand under the icons.
     private var ways: some View {
+        ViewThatFits(in: .horizontal) {
+            startRow(lines: true)
+            startRow(lines: false)
+            startRow(lines: false, stacked: true)
+        }
+    }
+
+    private func startRow(lines: Bool, stacked: Bool = false) -> some View {
         HStack(spacing: 20 * fit * fit) {
-            ViewThatFits(in: .horizontal) {
-                startButtons(lines: true)
-                startButtons(lines: false)
-                startButtons(lines: false, stacked: true)
-            }
+            startButtons(lines: lines, stacked: stacked)
             HStack(spacing: 8 * fit * fit) {
                 Group {
                     mute
@@ -626,6 +627,8 @@ struct ControlBar: View {
                 .frame(width: max(68, 112 * fit * fit))
             }
             .environment(\.stackedControls, true)
+            PresenterModeButton(present: present, big: true, line: lines ? StartWay.presenter.line : nil, stacked: stacked)
+                .frame(maxWidth: lines ? 250 * fit : 230 * fit).tourStop(.presenter)
         }
     }
 
@@ -635,47 +638,42 @@ struct ControlBar: View {
             StartButton(title: model.placing ? "Saving" : model.count != nil ? "Starting" : "Record", line: lines ? StartWay.record.line : nil,
                         key: stacked ? "" : "R", icon: "record.circle", filled: true, help: "Record", shows: .record, stacked: stacked) { model.record() }
                 .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil || starting)
-            PresenterModeButton(present: present, big: true, line: lines ? StartWay.presenter.line : nil, stacked: stacked).tourStop(.presenter)
             StartButton(title: "Add screen", line: lines ? StartWay.screen.line : nil, icon: "plus.rectangle.on.rectangle", help: "Add screen", shows: .screen, stacked: stacked) { scene.addScreen() }
                 .disabled(present.phase != .off).tourStop(.addScreen)
             StreamButton(present: present, title: starting && present.streams ? "Starting" : "Open a room", line: lines ? StartWay.room.line : nil, stacked: stacked).tourStop(.room)
         }
     }
 
-    /// In a small window these two are their icon alone, so the words of a take's buttons stay whole.
+    /// In a small window Add screen is its icon alone, so the words of a take's buttons stay whole.
     private var wordless: Bool { fit < 0.72 }
 
+    /// After Record the one that matters most, so it keeps its words when others have lost theirs.
     private var presenterMode: some View {
-        PresenterModeButton(present: present, words: !wordless)
+        PresenterModeButton(present: present)
             .environment(\.keylessControls, true)
-            .frame(width: wordless ? 40 : nil)
     }
 
     /// The same Add screen as over the picture, for while a take runs.
-    private var addScreen: some View {
-        ControlButton(wordless ? "" : "Add screen", "", "plus.rectangle.on.rectangle", help: "Add screen") { scene.addScreen() }
+    private func addScreen(iconOnly: Bool) -> some View {
+        ControlButton(iconOnly ? "" : "Add screen", "", "plus.rectangle.on.rectangle", help: "Add screen") { scene.addScreen() }
             .disabled(model.state == .finishing || present.phase != .off)
             .accessibilityLabel("Add screen")
             .environment(\.keylessControls, true)
-            .frame(width: wordless ? 40 : nil)
+            .frame(width: iconOnly ? 40 : nil)
     }
 
     /// The Studio's in a room: only what is pressed in the middle of a talk, centered. The rest has its keys, and is in More.
     private var inRoom: some View {
         let most = 128 * max(fit, 0.8)
+        // The room's row is the fullest. Add screen loses its words first, so Presenter mode keeps its own.
+        let tight = fit < 0.8
         return HStack(spacing: 8 * fit) {
             Group {
                 transport
             }
             .frame(maxWidth: most)
-            // The people of the room come along, so there is no Open a room here. As icons they take no more than they need.
-            if model.over == nil, model.state != .finishing {
-                Group {
-                    presenterMode
-                    addScreen
-                }
-                .frame(maxWidth: wordless ? 40 : most)
-            }
+            // The people of the room come along, so there is no Open a room here. As an icon it takes no more than it needs.
+            if model.over == nil, model.state != .finishing { addScreen(iconOnly: tight).frame(maxWidth: tight ? 40 : most) }
             Group {
                 Group {
                     ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() }
@@ -688,10 +686,17 @@ struct ControlBar: View {
                 StudioMore(model: model, prompter: prompter, call: model.call)
             }
             .frame(maxWidth: most)
-            // Its name fits next to its picture.
-            FullPictureButton(model: model, full: model.full).frame(minWidth: 172 * fit * fit, maxWidth: wordless ? 172 * fit * fit : 190)
+            // Its name fits next to its picture. In a tight row it and Presenter mode have set widths, which are taken first: a range is
+            // offered only an even share, and the row ran off the window.
+            FullPictureButton(model: model, full: model.full).frame(minWidth: 172 * fit * fit, maxWidth: tight ? 172 * fit * fit : 190)
+            // Always at the far right.
+            if model.over == nil, model.state != .finishing {
+                presenterMode.frame(width: tight ? 112 : 136 * min(fit, 1))
+            }
         }
         .frame(maxWidth: .infinity)
+        // Names under the pictures, or the row is wider than a middle window.
+        .environment(\.stackedControls, tight)
     }
 
     private var scrap: some View {
@@ -796,7 +801,7 @@ enum StartWay: CaseIterable {
     var line: String {
         switch self {
         case .record: "You, on camera"
-        case .presenter: "Records your screen,\nwith your face on it"
+        case .presenter: "Your screen,\nwith your face on it"
         case .screen: "A window, app or monitor"
         case .room: "People join by link"
         }
@@ -812,6 +817,8 @@ struct StartButton: View {
     var key = ""
     let icon: String
     var filled = false
+    /// Presenter mode's: green, and solid while it is on.
+    var green = false
     /// The name of its entry in the help catalog.
     let help: String
     /// The moving picture under the mouse, in place of the words.
@@ -822,7 +829,7 @@ struct StartButton: View {
     @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        Button(action: action) { StartFace(title: title, line: line, key: key, icon: icon, filled: filled, stacked: stacked) }
+        Button(action: action) { StartFace(title: title, line: line, key: key, icon: icon, filled: filled, green: green, stacked: stacked) }
             .buttonStyle(PressStyle())
             .focusable(false)
             .opacity(enabled ? 1 : 0.35)
@@ -837,6 +844,7 @@ private struct StartFace: View {
     let line: String?
     let key: String, icon: String
     let filled: Bool
+    var green = false
     let stacked: Bool
     @Environment(\.fit) private var fit
     @Environment(\.fillsBar) private var fills
@@ -848,8 +856,12 @@ private struct StartFace: View {
         return CGFloat(ControlButton.height(fit))
     }
     private var tallest: CGFloat? { fills ? .infinity : nil }
-    private var back: Color { filled ? Kit.stop : over && enabled ? Color.white.opacity(0.2) : Kit.fill }
-    private var edge: Color { Color.white.opacity(filled ? 0.3 : 0.14) }
+    private var back: Color {
+        if green { return filled ? Kit.presentOn : Kit.present.opacity(over && enabled ? 1 : 0.88) }
+        return filled ? Kit.stop : over && enabled ? Color.white.opacity(0.2) : Kit.fill
+    }
+    private var text: Color { green && filled ? .black : .white }
+    private var edge: Color { Color.white.opacity(filled || green ? 0.3 : 0.14) }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous) }
 
     var body: some View {
@@ -857,7 +869,7 @@ private struct StartFace: View {
             name
             if let line { words(line) }
         }
-        .foregroundStyle(Color.white)
+        .foregroundStyle(text)
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity)
         .frame(height: height)
@@ -887,7 +899,7 @@ private struct StartFace: View {
         // Two lines high on all of them, so the names stay level.
         ZStack(alignment: .top) {
             Text(StartWay.longest + "\n ").hidden()
-            Text(line).opacity(filled ? 0.9 : 0.65)
+            Text(line).opacity(filled || green ? 0.9 : 0.65)
         }
         .font(.system(size: 12 * max(fit, 0.92))).lineLimit(2).multilineTextAlignment(.center)
     }
@@ -970,7 +982,10 @@ struct ControlFace: View {
     @Environment(\.isEnabled) private var enabled
     @State private var over = false
 
+    /// Presenter mode's: its face is green whether it is on or not.
+    private var green: Bool { tint == Kit.present }
     private var textColor: Color { filled && tint != .red ? .black : .white }
+    private var iconColor: Color { filled || green ? textColor : tint }
     /// nil: as high as the bar.
     private var height: CGFloat? {
         if icons { return 34 }
@@ -979,31 +994,32 @@ struct ControlFace: View {
     }
     private var tallest: CGFloat? { fills ? .infinity : nil }
     private var back: Color {
+        if green { return filled ? Kit.presentOn : Kit.present.opacity(over && enabled ? 1 : 0.88) }
         if filled { return tint == .red ? Kit.stop : tint == .yellow ? Kit.amber : tint }
         return over && enabled ? Color.white.opacity(0.2) : Kit.fill
     }
-    private var edge: Color { Color.white.opacity(filled ? 0.3 : 0.14) }
+    private var edge: Color { Color.white.opacity(filled || green ? 0.3 : 0.14) }
 
     var body: some View {
         VStack(spacing: 5 * fit) {
             if icons {
-                Image(systemName: icon).font(.system(size: 15)).foregroundStyle(filled ? textColor : tint).accessibilityLabel(title)
+                Image(systemName: icon).font(.system(size: 15)).foregroundStyle(iconColor).accessibilityLabel(title)
             } else if title.isEmpty {
-                Image(systemName: icon).font(.system(size: 17)).foregroundStyle(filled ? textColor : tint)
+                Image(systemName: icon).font(.system(size: 17)).foregroundStyle(iconColor)
             } else if stacked {
                 VStack(spacing: 3 * fit) {
                     Image(systemName: icon).font(.system(size: 20 * max(fit, 0.8))).frame(height: 22 * max(fit, 0.8))
-                        .foregroundStyle(filled ? textColor : tint)
+                        .foregroundStyle(iconColor)
                     Text(title).font(.system(size: 14 * max(fit, 0.9), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
                 }
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 6) {
-                        Image(systemName: icon).font(.system(size: 17)).foregroundStyle(filled ? textColor : tint)
+                        Image(systemName: icon).font(.system(size: 17)).foregroundStyle(iconColor)
                         Text(title).font(.system(size: 16, weight: .semibold)).fixedSize()
                     }
                     VStack(spacing: 2) {
-                        Image(systemName: icon).font(.system(size: 13)).frame(height: 14).foregroundStyle(filled ? textColor : tint)
+                        Image(systemName: icon).font(.system(size: 13)).frame(height: 14).foregroundStyle(iconColor)
                         Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5)
                     }
                 }
