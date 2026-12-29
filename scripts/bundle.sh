@@ -20,5 +20,7 @@ cp -R Resources/Room "$APP/Contents/Resources/Room"
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 # The call page for guests who come by link (built from Web/ with build.mjs --app).
 cp -R Resources/Call "$APP/Contents/Resources/Call"
+# The features, what is known about each how-to, and the short films.
+cp -R Resources/HowTo "$APP/Contents/Resources/HowTo"
 sign_app "$APP"
 place_app "$APP" "${INSTALL_DIR:-$HOME/Applications}/OpenCam.app" "$HOME/Library/Application Support/Free the Cam/Update"

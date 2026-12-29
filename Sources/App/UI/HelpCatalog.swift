@@ -55,6 +55,7 @@ enum HelpCatalog {
             .init(name: "Window status", text: "The top right shows separate Camera and Mic controls, Wi-Fi, AI, active Jobs and registered Storage in every room. Hover for the selected device, its connection state and other available choices. Click Camera to choose a camera or turn it off. Click Mic to select a microphone or mute it. Storage shows the connected count and disk space warnings."),
             .init(name: "Fold the side panel", keys: ["Ctrl Cmd S"], text: "Click the panel button beside the name OpenCam. Only the icons stay, so your video and footage get more room. Put the mouse on an icon to see its name at once. Click the button again to bring the names back. OpenCam remembers it. In a small window it is always icons."),
             .init(name: "Dismiss notifications", text: "Click the x at the right of any notification banner to hide it. Use its other buttons to open settings or take action. A new event can show a new banner. The 4K reminder stays hidden at the same camera and picture size, even when you visit another room."),
+            .init(name: "Films and features", text: "In How to, a play sign beside a name means there is a short film. Click the picture to play it where it is, without sound. Click it again to pause. Features, at the top, lists everything OpenCam does, by area. Click a how-to there to read it, or a feature's name under a how-to to see the others about it."),
             .init(name: "Last take", text: "The card at the bottom left opens the take you recorded last."),
             .init(name: "Wallpaper", text: "In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it."),
         ]),
@@ -179,7 +180,7 @@ enum HelpCatalog {
             .init(name: "What people in a stream see", text: "The monitor you are on, live, and each other. They see only monitors you ticked, never one you left out. They need only Chrome, Safari or Edge, with nothing to install."),
             .init(name: "What a stream saves", text: "Each on its own: your camera, your mic, every monitor, and every guest's own recording from the moment they came, at full quality. Theirs come to this Mac during the call. Where your mouse pointer was and what you clicked is saved beside the take, as data, and so is what was written in the chat while it ran, with the times. No keys are ever recorded. The pointer is also drawn in the screen's video, as before."),
         ]),
-        .init(title: "Hide apps and windows", group: "Recording", note: "Keep an app or a window out of a shared or recorded screen. Password managers are on the list from the start. New: it has not been tried on a real screen yet.", entries: [
+        .init(title: "Hide apps and windows", group: "Recording", note: "Keep an app or a window out of a shared or recorded screen. Password managers are on the list from the start. It takes effect within about a second.", entries: [
             .init(name: "Hide from your screen, step by step", text: "1. Share or present a whole monitor.\n2. In Record, click Screen on the picture, or right-click the shared screen. In the Studio, click the screen's line in the Side panel. While you present, stream or make a quick screen recording, choose Hide from Screen in the menu bar or in the Dock. When you present, the menu on your face has it too.\n3. Choose Hide an App or Hide a Window, and click what to hide. Choose Another App... picks one that isn't open.\n4. To show it again, click it once more. Settings, General has the list of hidden apps.", go: "Hide from a shared screen"),
             .init(name: "Hide from a shared screen", text: "Viewers see what is behind a hidden window, with no box and nothing that says so. The screen's icon has a red dot while a take records, and the number of hidden things that are open. It works for calls, streams, takes and quick screen recordings. What is hidden is not recorded at all, so it can't be brought back afterwards. A hidden app's sound is left out of the screen's sound too."),
             .init(name: "What stays hidden", text: "An app stays hidden until you show it again, also after OpenCam restarts, with every window it opens later. A window is hidden until it closes or OpenCam quits, with its other tabs, its sheets and its menus. A new window that opens over it stays hidden too, until you move it away. Password managers are hidden from the start: take any of them off the list, and an update doesn't put it back."),
@@ -537,6 +538,7 @@ enum HelpCatalog {
             .init(name: "Export without an add-on", text: "When a take asks for Clear voice and it isn't added, the export asks first. Add it and the export goes on by itself, or export with plain Remove noise. A take that had its voice made before still has it."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.128", text: "How to is a library now. Features lists everything OpenCam does, with the how-tos for each. Under each how-to are its features and since which version it is there. The first film shows an app being hidden from a shared screen. Click it to play.", go: "Films and features"),
             .init(name: "Version 1.127.1", text: "Cancel a recording while you present or stream. Right-click your face and choose Cancel Recording, or click the trash button in the panel. It goes to the Trash, and you can put it back.", go: "Cancel while you present"),
             .init(name: "Version 1.127", text: "Hide apps and windows from your screen. Password managers are hidden from the start. Click Screen on the picture, the screen's line in the Studio, or Hide from Screen while you present. What is hidden is never recorded.", go: "Hide from your screen, step by step"),
             .init(name: "Version 1.124", text: "Start a stream from Home. Record and Start stream are above the picture, with Camera, Mic and Add screen. Start stream opens the invite first: copy the link or email it, then start. While you stream, a dark panel at the side of your monitor has the time, who is there, the link, the shape of the faces and your screens. Rest the mouse on a button to see what it does.", go: "Stream, step by step"),
@@ -648,15 +650,22 @@ enum HelpCatalog {
     }
 
     /// Entries that match every word, in the name, the text or the keys. In order.
-    static func search(_ query: String) -> [(section: String, entry: HelpSection.Entry)] {
+    /// Then those found only by the name of one of their features.
+    static func search(_ query: String, library: HowToLibrary = .shared) -> [(section: String, entry: HelpSection.Entry)] {
         let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return [] }
-        return sections.flatMap { section in
-            section.entries.compactMap { entry -> (String, HelpSection.Entry)? in
-                let hay = ([entry.name, entry.text] + entry.keys).joined(separator: " ").lowercased()
-                return words.allSatisfy { hay.contains($0) } ? (section.title, entry) : nil
+        func has(_ hay: String) -> Bool { words.allSatisfy { hay.lowercased().contains($0) } }
+        var found: [(String, HelpSection.Entry)] = [], byFeature: [(String, HelpSection.Entry)] = []
+        for section in sections {
+            for entry in section.entries {
+                if has(([entry.name, entry.text] + entry.keys).joined(separator: " ")) {
+                    found.append((section.title, entry))
+                } else if library.features(of: section.title, entry.name).contains(where: { has($0.name) }) {
+                    byFeature.append((section.title, entry))
+                }
             }
         }
+        return found + byFeature
     }
 
     // MARK: The tour. Its words are here so they are written once.
