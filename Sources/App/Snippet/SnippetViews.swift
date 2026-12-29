@@ -283,6 +283,8 @@ struct SnippetCard: View {
                     .buttonStyle(.pillMain).disabled(s.share == nil).help("Copies the video. Paste it in a message, a mail or a folder.")
                 Button("Edit") { model.edit() }.buttonStyle(.pill).help("Opens it in the Cutting room, to cut it, add captions or move your face.")
                 Button("Finder") { model.reveal() }.buttonStyle(.pill).help("Shows the video's file.")
+                    // Without a covered video it would show the recording itself.
+                    .disabled(s.looking != nil || s.made == nil && s.covered > 0)
                 Spacer(minLength: 0)
                 Button { model.trash() } label: { Image(systemName: "trash") }.buttonStyle(.round).help("Moves it to the Trash. You can put it back.").accessibilityLabel("Move to the Trash")
             }
