@@ -13,6 +13,7 @@
 
 import { Rate } from '../core/limits.ts';
 import { serverAllowed } from '../core/protocol.ts';
+import { readRaw } from './body.ts';
 import { readCode, readDoorCode } from './invite.ts';
 import { makeKeep, newIdentity, readKeep } from './keep.ts';
 import { doorPass, guestToken } from './livekit.ts';
@@ -92,23 +93,11 @@ export class Limit {
 const limit = new Limit();
 const BODY_MOST = 1024;
 
-/** The body as JSON. undefined: too big, or not JSON. It stops reading as soon as it is too big. */
+/** The body as JSON. undefined: too big, or not JSON. */
 async function readBody(request: Request): Promise<unknown> {
-  if (Number(request.headers.get('content-length') ?? 0) > BODY_MOST || !request.body) return undefined;
-  const reader = request.body.getReader(), parts: Uint8Array[] = [];
-  let total = 0;
+  const bytes = await readRaw(request, BODY_MOST);
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > BODY_MOST) {
-        void reader.cancel().catch(() => undefined);
-        return undefined;
-      }
-      parts.push(value);
-    }
-    return JSON.parse(Buffer.concat(parts).toString('utf8'));
+    return bytes ? JSON.parse(bytes.toString('utf8')) : undefined;
   } catch {
     return undefined;
   }
