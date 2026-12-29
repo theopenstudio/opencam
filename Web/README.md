@@ -23,7 +23,7 @@ While both talk, each guest's browser records the guest at full quality, on thei
 | `src/core/door.ts` | What the guest page and OpenCam say to each other at the door, with the one link of a room, and the checks on it. |
 | `src/guest/` | The guest page: lobby, door, call, recording, sending. `words.ts` reads which word the link asks for. `phone.ts` is what is different on a phone, `recorder.ts` makes sure a recording always ends, and `face.ts` makes the small picture for the door. |
 | `src/host/` | The host page: the call inside OpenCam, the bridge to Swift, the spare copy. |
-| `src/server/` | The site's one function, `/api/join`: reads a short link's code and makes the guest's token, or a pass for the door. |
+| `src/server/` | The site's two functions. `/api/join` reads a short link's code and makes the guest's token, or a pass for the door. `/api/invite` mails the host's invite (below). |
 | `build.mjs` | Builds `dist/site` (the guest page alone), `dist/vercel` (the guest page and its function, for short links) and `dist/host`. With `--app` it copies the host page into `../Resources/Call`, and the guest page into `../Resources/Call/guest`. |
 | `test/unit/` | Unit tests (Node's own test runner). |
 | `test/e2e/` | End to end tests: host and guests in real Chrome, through a LiveKit server on this computer. |
@@ -100,6 +100,33 @@ At the door the page sets its name and two attributes: `face`, a JPEG in base64 
 | `{visit, pass}` | Let in: leaves the door and joins the call with `pass`, which is for one visit within two minutes. |
 
 A pass is used only when it is for this guest, this room and this server's key. Whoever drops out of the call, reloads, or comes back after a long lock is at the door again, and their recording goes on meanwhile, for two minutes at most. It waits under the call's room, and is sent after Let in.
+
+## Invite mail (`/api/invite`)
+
+OpenCam asks your guest page's site to mail a stream's invite (`src/server/invite-mail.ts`, `Sources/Call/InviteMail.swift`). Resend sends it. No packages: a plain `fetch` to `https://api.resend.com/emails`, one request for each address.
+
+| Setting on the site | What it is |
+| --- | --- |
+| `RESEND_API_KEY` | A Resend key that may send. |
+| `INVITE_FROM` | The sender. Default `OpenCam <invite@opencam.studio>`. Its domain has to be checked in Resend. |
+| `INVITE_SITE` | The address in the mail's link, `https://…`. Default: `https://` and `VERCEL_PROJECT_PRODUCTION_URL`, which Vercel sets (with system environment variables exposed, as is the default). |
+| `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | The same as for `/api/join`. |
+
+`GET /api/invite` answers `{"ready": true|false}` and nothing else.
+
+```
+POST /api/invite
+Authorization: Bearer <pass>
+Content-Type: application/json
+
+{"c":"<the room link's code>","reply":"me@example.com","to":["sam@example.com"],"w":"stream"}
+```
+
+- `c` is a version 3 code, the one link of a room, not expired. `to`: 1 to 10 addresses. `reply` (optional) becomes `reply_to` when it is one address. `w` is `"stream"` for a stream and left out for a room. The code doesn't say which, as the mark is at the end of the link. At most 4 KB.
+- **The pass** is a JWT signed HS256 with `LIVEKIT_API_SECRET`: `{"iss": <API key>, "oc": "opencam invite mail", "body": <SHA-256 of the exact body, hex>, "exp": <at most 300 s from now>}`. OpenCam makes it good for 120 s. A LiveKit token has no `oc` and no `body`, and one with `video` in it is refused.
+- **The mail** is the site's own words, the host's name from the code, and the link `<site>/j/<c>` (with `#stream`), with a Join button and the link as text. Nothing else from the request is in it. Each address gets its own mail.
+- **Answers:** `200 {"sent": n}`, with `failed` (didn't go) and `unsure` (no clear answer from Resend: a timeout, 409 or 5xx) when not all went. When none went: `{"problem": …}` with `setup` (503), `link` (404), `expired` (410), `busy` (429), `refused` (400, 401, 413) or `failed` (502), and the same two lists.
+- **Limits:** 30 mails an hour, counted in one copy's memory only. Resend's 100 a day on the free plan is the hard stop. Each mail has an `Idempotency-Key` made from the mail and the minute, so the same one twice in a minute is sent once. 10 s for one mail, 15 s for all of them. No address is stored or logged.
 
 ## Tokens
 

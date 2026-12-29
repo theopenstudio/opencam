@@ -78,6 +78,12 @@ final class PresentModel: ObservableObject {
     /// What is written in the chat's line and not sent yet.
     var chatText = ""
     var panelCopied = false, mailSent = false, mailOpen = false
+    /// Your site is sending it, it went, or it may have gone and the next click opens your mail app.
+    var mailSending = false, mailDone = false, mailUnsure = false
+    /// Goes up each time the line is emptied after a send, so the line on screen is too.
+    var mailCleared = 0
+    /// Goes up when the take ends, so a late answer is for nobody.
+    var mailTurn = 0
     var mailNote: String?
     var mailText = ""
     /// The stream is being opened for a mail, so nothing is copied and nothing says it was.
@@ -134,6 +140,11 @@ final class PresentModel: ObservableObject {
     lazy var mailLink: ([String]) -> Bool = { [weak self] people in
         guard let rooms = self?.app.rooms, let id = rooms.here else { return false }
         return rooms.mailLink(in: id, to: people)
+    }
+    /// Sending it through your site. nil: it can't go that way, so `mailLink` is it.
+    lazy var siteMail: ([String]) -> (() async -> InviteMail.Outcome)? = { [weak self] people in
+        guard let rooms = self?.app.rooms, let id = rooms.here else { return nil }
+        return rooms.siteMail(in: id, to: people)
     }
     /// Everybody who is in the call.
     lazy var people: () -> [CallGuest] = { [weak self] in self?.app.call.guests ?? [] }
@@ -512,6 +523,8 @@ final class PresentModel: ObservableObject {
         noticeEnds?.cancel()
         (notice, last, hid) = (nil, nil, false)
         closeMail()
+        mailTurn += 1
+        mailSending = false
         (pillOpen, seenLine, chatText) = (.none, nil, "")
         (panelCopied, mailSent, quietOpening, panelPictures) = (false, false, false, [:])
         adding = nil

@@ -12,6 +12,7 @@ struct CallSettingsView: View {
     @AppStorage("call.server") private var server = ""
     @AppStorage("call.key") private var key = ""
     @AppStorage("call.site") private var site = ""
+    @AppStorage("call.replies") private var replies = ""
     @State private var secret = ""
     @State private var saved = false
     @State private var problem = ""
@@ -57,6 +58,18 @@ struct CallSettingsView: View {
                 .padding(.top, 12)
             if let wrong = filled ? CallSettingsView.place(server, key, site).problem : nil {
                 Text(wrong + ".").font(.callout).foregroundStyle(Kit.amber)
+            }
+            // Only your own site sends invites.
+            if !site.trimmingCharacters(in: .whitespaces).isEmpty {
+                TextField("Replies to your invites go to", text: $replies, prompt: Text("you@example.com"))
+                    .help("Optional. Left empty, an invite has no reply address of yours.")
+                    .padding(.top, 12)
+                if !replies.trimmingCharacters(in: .whitespaces).isEmpty, GuestEmail.clean(replies) == nil {
+                    Text("That isn't an email address, so it is left out.").font(.callout).foregroundStyle(Kit.amber)
+                }
+                Text("With Email it, your site mails the invite through Resend, so the addresses you type go to your site and to Resend.")
+                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                Button("Email an invite...") { model.openHowTo("Email an invite") }.help("Opens the How to card in the main window.")
             }
             Text("The secret signs every way into your calls, so it stays in your keychain and is never in a link. If you put a guest page of your own online, it needs the same address, key and secret.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)

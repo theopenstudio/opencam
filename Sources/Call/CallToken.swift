@@ -82,7 +82,7 @@ package enum CallToken {
         var roomAdmin: Bool?, roomCreate: Bool?, roomList: Bool?
     }
 
-    static func sign(_ claims: Claims, secret: String) -> String {
+    static func sign(_ claims: some Encodable, secret: String) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let header = Base64URL.encode(Data(#"{"alg":"HS256","typ":"JWT"}"#.utf8))

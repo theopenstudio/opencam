@@ -61,6 +61,18 @@ Run the last command, `npx vercel deploy --prod --project my-guest-page`, in the
 
 Last, in OpenCam, open **Settings**, then **Calls**, and put your page's address in **Guest page**.
 
+### Invites by email
+
+Your page's site can send a stream's invite for you, so **Email it** needs no mail app. It uses [Resend](https://resend.com), which has a free plan of 100 mails a day. You need a domain of your own that you have added and checked in Resend. Then add these to the same project on Vercel and deploy again:
+
+| Name | Value |
+| --- | --- |
+| `RESEND_API_KEY` | a Resend key that may send (mark it **Sensitive**) |
+| `INVITE_FROM` | who the mail is from, like `OpenCam <invite@your-domain.com>`. Left out, it is `OpenCam <invite@opencam.studio>`, which only works for whoever owns that domain |
+| `INVITE_SITE` | only if the link in the mail should use another address than your project's own, like `https://your-site.vercel.app` |
+
+Without them, or when a send fails, your mail app opens with the mail ready. If you want answers to an invite, fill in **Replies to your invites go to** in Settings, Calls.
+
 ## Trying it by yourself first
 
 Do both steps, then open the link you copied in Chrome on the same Mac. You come in as your own guest. Wear headphones, or the two of you will echo.
@@ -85,6 +97,7 @@ What your guest sees, and what to do. The first two are about a guest page of yo
 ## What stays private
 
 - Your secret is only in your keychain, and in your Vercel settings if you have your own page. No link ever has it.
+- With **Email it** and your own site, the addresses you type, the link's code and your reply address go to your site, and the addresses and the mail go on to Resend, which sends it and keeps what it sends as its own terms say. OpenCam and the site keep no list and log no address.
 - With OpenCam's page, the link carries a pass, after a `#`. Browsers don't send that part to the site, so the page's site never gets it. The pass opens only that room's waiting room, until you make a new link, close the room, or a year has gone by.
 - Whoever has the link can ask to come in, and nobody comes in without your click. While they wait they can't see or hear the room, or who else is there or waiting. The name they type is not proof of who they are: look at who is waiting before you click Let in.
 - While they wait, only you get their name and a small picture of them. Their mic is not sent.
