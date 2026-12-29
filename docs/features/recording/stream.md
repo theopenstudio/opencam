@@ -53,6 +53,7 @@ Record your screen and your face while people join by a link and watch, talk and
 - Drag it by its body, resize it from every edge and corner. It keeps its place and size, and goes along to another monitor.
 - **Message** at the bottom is where you write, to everyone. A click there takes the keys, and Esc, hiding it, or a click elsewhere gives them back. The app you are in stays in front. While you write, no key stops, pauses or marks the take.
 - Hide it with the small x or **Hide Chat**. New messages then count at your face. Nothing makes a sound.
+- On a guest's page a web address in a message can be clicked, and opens in a new tab.
 - It is in no video. Each take keeps what was written while it ran in `<take>.chat.json`, with the clock time and the time in the take. The room keeps all of it.
 
 ## How to
@@ -89,6 +90,7 @@ The panel is tested with made-up monitors and people, and its pictures were draw
 | 2026-12-28 | "Quick buttons to start a stream, and right away it pops up an invite link and add emails." The link was only copied, after the start. | The invite comes first, with the link and the emails, and nothing runs until Start streaming. Mail opens in your own mail app, so OpenCam needs no mail service and sees no address. |
 | 2026-12-28 | "You could change it from a circle to a square to a rectangle, and it could capture those changes." | Three shapes at one height, for everybody at once, saved in the layout. |
 | 2026-12-28 | "Stream is the word", and the guest's page still said call (ARI-1300). The page couldn't tell a stream's link from a room's. | The link is marked at its end (`#stream`, or `&w=stream` on a long one), where the room's link is made. Instead of the call server saying it, so it is right before anything connects, and pages and apps from before ignore it. The mail says "the link to my stream". |
+| 2026-12-28 | A web address sent in the chat couldn't be clicked by a guest (ARI-1300). | On the guest's page, `http` and `https` addresses in any message are links that open in a new tab. The words stay as sent, and everything else is text. |
 
 ## Code
 

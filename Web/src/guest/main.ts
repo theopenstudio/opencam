@@ -61,6 +61,7 @@ import { pickMime, videoBitrate } from '../core/recorder.ts';
 import { openStore, type Store, type Stored } from '../core/store.ts';
 import { Uploader, type Progress } from '../core/uploader.ts';
 import { smallFace } from './face.ts';
+import { links } from './links.ts';
 import { awake, isPhone, wholeScreen, wirePhone } from './phone.ts';
 import { GuestRecorder } from './recorder.ts';
 import { linkWord } from './words.ts';
@@ -1934,7 +1935,16 @@ function line(who: string, text: string, only: string | null, own: boolean): voi
   const list = $('chat-list'), row = document.createElement('li'), head = document.createElement('small'), body = document.createElement('p');
   row.classList.toggle('own', own);
   head.textContent = only ? `${who}, ${only}` : who;
-  body.textContent = text;
+  // Made here, never from HTML: what somebody wrote stays text.
+  body.append(...links(text).map((part) => {
+    if (!part.href) return document.createTextNode(part.text);
+    const a = document.createElement('a');
+    a.href = part.href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = part.text;
+    return a;
+  }));
   row.append(head, body);
   list.append(row);
   while (list.children.length > 300) list.firstElementChild!.remove();

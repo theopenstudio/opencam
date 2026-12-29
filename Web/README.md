@@ -138,7 +138,7 @@ Data messages are JSON on the topic `oc`, sent reliably and only to who they are
 | `removed` | host to guest | data | This guest was taken out: send what is left, then leave. |
 | `react` | both ways | data | `emoji`, one of `REACTIONS`. Anything else is ignored. |
 | `mute` | host to guest | data | The host turned this guest's mic off. They are told, and can turn it on again. |
-| `chat` | both ways | data | A message, up to 1,000 characters. From a guest: `to` is `all` or `host`. From the host: `name`, `text`, and `only` when it's for this guest alone. |
+| `chat` | both ways | data | A message, up to 1,000 characters. The guest page makes its `http` and `https` addresses links (`src/guest/links.ts`), in text nodes and `<a>` elements, never HTML. From a guest: `to` is `all` or `host`. From the host: `name`, `text`, and `only` when it's for this guest alone. |
 | `oc.full` | guest to host | byte stream | One piece of the guest's own recording. Its attributes are `ChunkInfo`, as text. |
 
 A **segment** is one run of the guest's recorder. A part normally has one; it has more when the guest's page was reloaded or rejoined in the middle. Its pieces, joined in order, are one MP4 file. The last piece of a segment is always empty and has `final` set: browsers can hand over more after being asked to stop, so only that marker says a segment is complete. A piece's key is `take/part/segment/seq`.
