@@ -1,16 +1,19 @@
 import AppKit
+import AVFoundation
 import Document
 import SwiftUI
 
-// The pill by your face in presenter mode: the time, pause, stop, cancel, the chat, turning it off, and the rest.
-// It and what opens from it are windows of OpenCam's, so they are in no recording.
+// The pill in presenter mode: your camera, small, the time, pause, stop, cancel, the chat, turning it off, and the rest.
+// It is by your face until it is dragged somewhere else. It and what opens from it are windows of OpenCam's, so they are in no recording.
 
 /// What is open from the pill. The notices are there whatever is open.
 enum PillOpen: Equatable { case none, all, chat }
 
 /// Where the pill and what opens from it go. Only sums, so they are tested without a screen.
 enum PillPlaces {
-    static let height = 32.0
+    static let height = 44.0
+    /// Your camera at its left end, and how far in it is.
+    static let camera = CGSize(width: 58, height: 34), inset = 5.0
     /// Between the face and the pill, and between the pill and what opens from it.
     static let gap = 8.0, apart = 6.0
     static let all = 290.0
@@ -24,11 +27,11 @@ enum PillPlaces {
     /// The pen's colors, widths, undo, clear and key.
     static let strip = CGSize(width: 300, height: 34)
 
-    /// The dot and the time, five buttons, the chat with people there, and the line after the take's own.
+    /// Your camera, the dot and the time, five buttons, the chat with people there, and the line after the take's own.
     static func size(chat: Bool) -> CGSize {
         // The pen is one more.
         let buttons = (chat ? 6.0 : 5.0) + 1
-        return CGSize(width: 12 + 8 + 6 + time + 4 + buttons * button + (buttons - 1) * 2 + 9 + 4, height: height)
+        return CGSize(width: inset + camera.width + 8 + 8 + 6 + time + 4 + buttons * button + (buttons - 1) * 2 + 9 + 4, height: height)
     }
 
     /// Above the face when its middle is in the lower half, else below. The other side when that is off the room or over a guest.
@@ -46,10 +49,38 @@ enum PillPlaces {
         return kept.first(where: free) ?? kept[0]
     }
 
+    // MARK: Dragged somewhere
+
+    /// How far it can go: 0 and 1 are the edges, so a corner is a corner on every monitor and at every width. x from the left, y from the bottom.
+    typealias Place = CGPoint
+    /// Let go this near to an edge, it goes to it.
+    static let pull = 16.0
+
+    private static func free(_ size: CGSize, in room: CGRect) -> CGRect {
+        let inner = room.insetBy(dx: margin, dy: margin)
+        return CGRect(x: inner.minX, y: inner.minY, width: max(0, inner.width - size.width), height: max(0, inner.height - size.height))
+    }
+
+    static func placed(_ at: Place, _ size: CGSize, in room: CGRect) -> CGRect {
+        let free = free(size, in: room)
+        return SnippetPlaces.kept(CGRect(origin: CGPoint(x: free.minX + min(max(at.x, 0), 1) * free.width, y: free.minY + min(max(at.y, 0), 1) * free.height), size: size), in: room)
+    }
+
+    static func place(of pill: CGRect, in room: CGRect) -> Place {
+        let free = free(pill.size, in: room)
+        func part(_ v: Double, _ from: Double, _ length: Double) -> Double {
+            guard length > 0 else { return 0 }
+            return v - from < pull ? 0 : from + length - v < pull ? 1 : (v - from) / length
+        }
+        return Place(x: part(pill.minX, free.minX, free.width), y: part(pill.minY, free.minY, free.height))
+    }
+
     /// The pen's strip: on the far side of the pill from your face, and never over the pill.
     static func strip(pill: CGRect, face: CGRect, in room: CGRect) -> CGRect {
-        drop(strip, pill: pill, above: above(pill, face: face), face: face, in: room)
+        strip(pill: pill, above: above(pill, face: face), face: face, in: room)
     }
+
+    static func strip(pill: CGRect, above: Bool, face: CGRect, in room: CGRect) -> CGRect { drop(strip, pill: pill, above: above, face: face, in: room) }
 
     /// Whether the pill is above the face, and so what opens goes further up.
     static func above(_ pill: CGRect, face: CGRect) -> Bool { pill.midY > face.midY }
@@ -111,7 +142,57 @@ struct PillTime: View {
     }
 }
 
+/// Behind the pill's buttons and all around them: a drag here moves the pill, and a click on a button never does.
+final class PillGrip: NSView {
+    /// macOS moves the window along with the mouse, for tests to put their own in place of.
+    var drag: (NSWindow, NSEvent) -> Void = { $0.performDrag(with: $1) }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { if let window { drag(window, event) } }
+
+    struct Host: NSViewRepresentable {
+        let says: String
+        func makeNSView(context: Context) -> PillGrip { PillGrip() }
+        func updateNSView(_ view: PillGrip, context: Context) { view.toolTip = says }
+    }
+}
+
+/// Your camera in the pill, as in a mirror.
+private struct PillCamera: NSViewRepresentable {
+    let picture: AVSampleBufferDisplayLayer
+
+    final class Box: NSView {
+        let picture: AVSampleBufferDisplayLayer
+        init(_ picture: AVSampleBufferDisplayLayer) {
+            self.picture = picture
+            super.init(frame: CGRect(origin: .zero, size: PillPlaces.camera))
+            wantsLayer = true
+            picture.videoGravity = .resizeAspectFill
+            layer?.addSublayer(picture)
+        }
+        required init?(coder: NSCoder) { nil }
+        /// The grip under it has the mouse.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            picture.setAffineTransform(.identity)
+            picture.frame = bounds
+            picture.setAffineTransform(CGAffineTransform(scaleX: -1, y: 1))
+            CATransaction.commit()
+        }
+    }
+
+    func makeNSView(context: Context) -> Box { Box(picture) }
+    func updateNSView(_ view: Box, context: Context) {}
+}
+
 struct PresentPill: View {
+    /// Your camera, live. nil: only the sign for it.
+    var picture: AVSampleBufferDisplayLayer?
+    /// Stands in for it in a drawn picture.
+    var still: CGImage?
+    var noCamera = false
     /// The window is gone and the take has not begun: there is no time yet, and nothing to press.
     var starting = false
     var paused = false
@@ -127,6 +208,7 @@ struct PresentPill: View {
 
     var body: some View {
         HStack(spacing: 0) {
+            camera.padding(.leading, PillPlaces.inset).allowsHitTesting(false)
             Group {
                 if starting {
                     Text("Starting").font(.system(size: 13, weight: .semibold)).frame(width: 8 + 6 + PillPlaces.time)
@@ -134,7 +216,7 @@ struct PresentPill: View {
                     PillTime(clock: clock, paused: paused)
                 }
             }
-            .padding(.leading, 12).padding(.trailing, 4)
+            .padding(.leading, 8).padding(.trailing, 4).allowsHitTesting(false)
             HStack(spacing: 2) {
                 button(paused ? "play.fill" : "pause.fill", paused ? "Go on recording" : "Pause", tint: paused ? .orange : nil) { model?.togglePause() }
                 button("stop.fill", "Stop and save", tint: Color(hex: 0xff6b81)) { model?.stop() }
@@ -146,7 +228,7 @@ struct PresentPill: View {
                         .accessibilityValue(new == 0 ? "" : new == 1 ? "1 new message" : "\(new) new messages")
                 }
             }
-            Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 16).padding(.horizontal, 4)
+            Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 16).padding(.horizontal, 4).allowsHitTesting(false)
             button(PresenterModeButton.icon, "Turn Off Presenter Mode", says: SnippetMenu.hasKey ? "Turn Off Presenter Mode (\(SnippetKey.presenter.shown))" : nil, on: true) { model?.back() }
                 .padding(.trailing, 2)
             button(open == .all ? "chevron.up" : "chevron.down", open == .all ? "Hide Controls" : "Show Controls", on: open == .all) { model?.toggleControls() }
@@ -155,10 +237,25 @@ struct PresentPill: View {
         .disabled(starting)
         .frame(width: PillPlaces.size(chat: chat).width, height: PillPlaces.height, alignment: .leading)
         .foregroundStyle(.white)
+        .background { PillGrip.Host(says: (noCamera ? "No camera is connected. " : "") + "Drag to move this. Right-click for a corner.").accessibilityHidden(true) }
         .icy(PillPlaces.height / 2)
         .environment(\.colorScheme, .dark)
         // The pen's dot is for drawing: here it is the arrow.
         .onHover { if $0, pen { model?.pen.unpoint() } }
+    }
+
+    private var camera: some View {
+        ZStack {
+            Color.black.opacity(0.45)
+            Image(systemName: noCamera ? "video.slash.fill" : "video.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.75))
+            if let still { Image(decorative: still, scale: 1).resizable().scaledToFill() }
+            if let picture, !noCamera { PillCamera(picture: picture) }
+        }
+        .frame(width: PillPlaces.camera.width, height: PillPlaces.camera.height)
+        .clipShape(Capsule())
+        .overlay(Capsule().strokeBorder(.white.opacity(0.35)).allowsHitTesting(false))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(noCamera ? "No camera" : "Your camera")
     }
 
     /// Filled while the pen is on. Its name and tooltip say the key.

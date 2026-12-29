@@ -235,6 +235,8 @@ final class PresentModel: ObservableObject {
         case knock(CallKnock, more: Int, letting: Bool)
         case copied
         case cant(String)
+        /// Once, the first time: the pill can be moved.
+        case tip
         /// What a guest wrote, while the chat is closed.
         case message(from: String, name: String, text: String)
     }
@@ -286,6 +288,42 @@ final class PresentModel: ObservableObject {
 
     /// A click somewhere else. The chat stays: only its button or its x close it.
     func clickedAway() { if pillOpen == .all { setOpen(.none) } }
+
+    /// Where it was dragged to, on whichever monitor it is. nil: by your face, and it goes along with it.
+    var pillPlace: PillPlaces.Place? {
+        get { (store.array(forKey: "presentPillPlace") as? [Double]).flatMap { $0.count == 2 ? .init(x: $0[0], y: $0[1]) : nil } }
+        set { store.set(newValue.map { [$0.x, $0.y] }, forKey: "presentPillPlace") }
+    }
+    /// Where it is while the mouse has it.
+    private(set) var pillDrag: CGRect?
+
+    func pillMoved(to new: CGRect) {
+        guard isAway, new != windows.pillRect else { return }
+        // Moved, so nobody has to say that it can be.
+        store.set(true, forKey: Self.tipKey)
+        if case .tip? = notice { notice = nil }
+        pillDrag = new
+        windows.placeControls()
+    }
+
+    /// The mouse let go of it. On another recorded monitor, that one is the main one now, as with your face. Past an edge it is at the edge.
+    private func pillDropped() {
+        guard let at = pillDrag else { return }
+        pillDrag = nil
+        guard let monitor else { return }
+        let other = under(CGPoint(x: at.midX, y: at.midY)).flatMap { $0.id == monitor.id || !isOn || moving ? nil : $0 }
+        pillPlace = PillPlaces.place(of: at, in: (other ?? monitor).room)
+        if let other { turn(to: other) }
+    }
+
+    /// Picked in a menu. nil: by your face again.
+    func putPill(_ place: PillPlaces.Place?) {
+        pillPlace = place
+        windows.sync()
+    }
+
+    static let tipKey = "presentPillTip"
+    lazy var tellsTip: () -> Bool = { [weak self] in !SnippetWindows.isOff && self?.store.bool(forKey: PresentModel.tipKey) == false }
 
     // MARK: Views
 
@@ -496,7 +534,10 @@ final class PresentModel: ObservableObject {
             // Said once in a take: turning it on again changes nothing about it.
             if faceless, !had {
                 say(.cant((opened && copies ? "The link is copied. " : "") + "No camera is connected, so only your screen and your voice are recorded."))
-            } else if opened, copies { linkCopied() }
+            } else if opened, copies { linkCopied() } else if door == nil, tellsTip() {
+                store.set(true, forKey: Self.tipKey)
+                say(.tip)
+            }
         }
     }
 
@@ -526,7 +567,7 @@ final class PresentModel: ObservableObject {
         app.engine.goWithoutCamera(nil)
         phase = .off
         if isAway {
-            (isAway, monitors) = (false, [])
+            (isAway, monitors, pillDrag) = (false, [], nil)
             windows.sync()
             letQuit()
         }
@@ -668,6 +709,7 @@ final class PresentModel: ObservableObject {
     private func end() {
         phase = .off
         isAway = false
+        pillDropped()
         // The menu bar's Present sets nothing, so it must not find the last stream's wish.
         streams = false
         watching = []
@@ -1046,8 +1088,9 @@ final class PresentModel: ObservableObject {
         windows.placeControls()
     }
 
-    /// The mouse let go of a face.
+    /// The mouse let go of a face, or of the pill.
     func dragEnded() {
+        pillDropped()
         guestDropped()
         windows.sync()
     }

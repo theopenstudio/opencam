@@ -190,7 +190,8 @@ final class PenModel {
     /// Where the strip is. nil: the pen is off.
     var stripRect: CGRect? {
         guard isOn, let pill = present.windows.pillRect, let monitor = present.monitor else { return nil }
-        return PillPlaces.strip(pill: pill, face: present.circle, in: monitor.room)
+        let side = present.windows.side(of: pill, on: monitor)
+        return PillPlaces.strip(pill: pill, above: side.above, face: side.face, in: monitor.room)
     }
 
     var stripNow: PenStrip {

@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.135 (2026-12-29)
+
+- The pill of presenter mode can be dragged anywhere on the monitor, and onto another one (ARI-1353). It stays there when you move your face, and the next time too.
+- Right-click the pill for a corner, or for By My Face, which puts it back. Move the Pill in the menu bar's menu has the same.
+- The pill shows your camera, small and live, also while your face is hidden. With no camera it has a sign that says so. The pill is a little higher for it.
+- The first time, one line at the pill says that it can be moved.
+
 ## 1.134 (2026-12-29)
 
 - C splits everything under the playhead in one step (ARI-1346): the picture and voice, the View row, and every layer, caption, mask and note that is there. S and the Split button do the same. A split changes nothing in the video or the sound.

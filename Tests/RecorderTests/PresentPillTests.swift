@@ -18,7 +18,7 @@ final class PresentPillTests: XCTestCase {
     private var watching: [Int: @MainActor (NSWindow?) -> Void] = [:], added = 0
     private var present: PresentModel { model.present }
     private let one = Monitor(id: 91, name: "Desk", frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), room: CGRect(x: 0, y: 70, width: 1920, height: 985))
-    private let keys = ["recordingsFolder", "project", "frame", "screenFill", "faceShape", AfterStop.key, "afterTake", "presentFacePlace", "presentFaceSize", "presentMonitors", "presentWay", "presentView", "presentGuestPlace"]
+    private let keys = ["recordingsFolder", "project", "frame", "screenFill", "faceShape", AfterStop.key, "afterTake", "presentFacePlace", "presentFaceSize", "presentMonitors", "presentWay", "presentView", "presentGuestPlace", "presentPillPlace", PresentModel.tipKey]
 
     override func setUp() async throws {
         _ = NSApplication.shared
@@ -191,6 +191,190 @@ final class PresentPillTests: XCTestCase {
         XCTAssertEqual(present.windows.wanted.pill, at)
         present.back()
         XCTAssertNil(present.windows.wanted.pill)
+    }
+
+    // MARK: Dragged somewhere
+
+    func testACornerIsTheSameCornerOnEveryMonitorAndAtEveryWidth() {
+        for size in sizes {
+            let room = CGRect(origin: CGPoint(x: -300, y: 100), size: size)
+            for chat in [false, true] {
+                let pill = PillPlaces.size(chat: chat), inner = room.insetBy(dx: 12, dy: 12)
+                let low = PillPlaces.placed(.init(x: 1, y: 0), pill, in: room), high = PillPlaces.placed(.init(x: 0, y: 1), pill, in: room)
+                XCTAssertEqual(low.maxX, inner.maxX, accuracy: 0.01)
+                XCTAssertEqual(low.minY, inner.minY, accuracy: 0.01)
+                XCTAssertEqual(high.minX, inner.minX, accuracy: 0.01)
+                XCTAssertEqual(high.maxY, inner.maxY, accuracy: 0.01)
+                for at in [CGPoint(x: 0, y: 0), .init(x: 1, y: 1), .init(x: 0.3, y: 0.7), .init(x: 0.5, y: 0.5)] {
+                    let there = PillPlaces.placed(at, pill, in: room), back = PillPlaces.place(of: there, in: room)
+                    XCTAssertEqual(back.x, at.x, accuracy: 0.001)
+                    XCTAssertEqual(back.y, at.y, accuracy: 0.001)
+                }
+            }
+        }
+    }
+
+    func testPastAnEdgeOrNearItGoesToTheEdge() {
+        let room = CGRect(x: 0, y: 70, width: 1920, height: 985), size = PillPlaces.size(chat: false)
+        XCTAssertEqual(PillPlaces.place(of: CGRect(origin: CGPoint(x: 5000, y: -400), size: size), in: room), .init(x: 1, y: 0))
+        XCTAssertEqual(PillPlaces.place(of: CGRect(origin: CGPoint(x: 24, y: room.maxY - size.height - 20), size: size), in: room), .init(x: 0, y: 1))
+        // A room smaller than the pill, and a place that was written wrong.
+        let tiny = CGRect(x: 0, y: 0, width: 100, height: 20)
+        XCTAssertEqual(PillPlaces.place(of: CGRect(origin: .zero, size: size), in: tiny), .zero)
+        XCTAssertTrue(room.contains(PillPlaces.placed(.init(x: 9, y: -9), size, in: room)))
+    }
+
+    func testDraggedItStaysThereAndTheNextTimeToo() async throws {
+        try await presenting(stream: nil)
+        let size = try XCTUnwrap(present.windows.wanted.pill).size, layout = model.scene.scene
+        let to = CGRect(origin: CGPoint(x: 300, y: 600), size: size)
+        present.pillMoved(to: to)
+        XCTAssertEqual(present.windows.wanted.pill, to, "Under the mouse it is where the mouse has it")
+        XCTAssertNil(present.pillPlace, "Not noted before the mouse lets go")
+        present.dragEnded()
+        let at = try XCTUnwrap(present.windows.wanted.pill)
+        XCTAssertEqual(at.minX, 300, accuracy: 0.01)
+        XCTAssertEqual(at.minY, 600, accuracy: 0.01)
+        // Your face goes somewhere else, and the pill does not.
+        present.faceMoved(to: CGRect(x: 100, y: 100, width: present.circle.width, height: present.circle.height))
+        XCTAssertEqual(present.windows.wanted.pill, at)
+        present.faceMoved(to: CGRect(x: 900, y: 500, width: present.circle.width, height: present.circle.height))
+        XCTAssertEqual(present.windows.wanted.pill, at)
+        XCTAssertEqual(model.scene.scene.arrangement, layout.arrangement, "Nothing in the video changes with the pill")
+        present.back()
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertNil(present.windows.wanted.pill)
+        present.start(on: [one])
+        try await wait("again") { self.present.isOn }
+        XCTAssertEqual(present.windows.wanted.pill, at)
+    }
+
+    func testDraggingThePillChangesNothingInTheVideo() async throws {
+        try await presenting(stream: nil)
+        let before = model.scene.scene, size = try XCTUnwrap(present.windows.wanted.pill).size
+        present.pillMoved(to: CGRect(origin: CGPoint(x: 20, y: 900), size: size))
+        present.dragEnded()
+        XCTAssertEqual(model.scene.scene, before)
+    }
+
+    func testTheMenuPutsItInACornerAndBackByYourFace() async throws {
+        try await presenting(stream: nil)
+        func menu() -> NSMenu { let m = NSMenu(); present.fillPill(m, with: present.menu); return m }
+        func pick(_ title: String) throws {
+            let item = try XCTUnwrap(menu().items.first { $0.title == title })
+            _ = item.target?.perform(item.action, with: item)
+        }
+        XCTAssertEqual(menu().items.map { $0.isSeparatorItem ? "-" : $0.title }, ["Top Left", "Top Right", "Bottom Left", "Bottom Right", "-", "By My Face"])
+        XCTAssertEqual(menu().items.filter { $0.state == .on }.map(\.title), ["By My Face"])
+        let first = present.windows.wanted.pill, inner = one.room.insetBy(dx: 12, dy: 12)
+        try pick("Top Right")
+        try await wait("moved") { self.present.pillPlace == .init(x: 1, y: 1) }
+        let at = try XCTUnwrap(present.windows.wanted.pill)
+        XCTAssertEqual(at.maxX, inner.maxX, accuracy: 0.01)
+        XCTAssertEqual(at.maxY, inner.maxY, accuracy: 0.01)
+        XCTAssertEqual(menu().items.filter { $0.state == .on }.map(\.title), ["Top Right"])
+        try pick("By My Face")
+        try await wait("back") { self.present.pillPlace == nil }
+        XCTAssertEqual(present.windows.wanted.pill, first)
+    }
+
+    /// The real window, never shown: your camera, the time and the glass between are what it is dragged by, and every button is a button.
+    func testItIsDraggedByEverythingButItsButtons() async throws {
+        try await presenting(stream: nil)
+        for chat in [false, true] {
+            stream = chat ? "room-1" : nil
+            let size = PillPlaces.size(chat: chat), pill = present.windows.makePill(), host = try XCTUnwrap(pill.contentView as? SnippetHost<PresentPill>)
+            XCTAssertEqual(host.makeMenu?().items.count, 6)
+            XCTAssertTrue(pill.delegate === present.windows)
+            XCTAssertTrue(pill.isMovable)
+            pill.setFrame(CGRect(origin: .zero, size: CGSize(width: size.width + Icy.shadow * 2, height: size.height + Icy.shadow * 2)), display: false)
+            host.layoutSubtreeIfNeeded()
+            /// From the left of the glass, at its middle.
+            func hit(_ x: Double, _ y: Double = PillPlaces.height / 2) -> NSView? { host.hitTest(CGPoint(x: Icy.shadow + x, y: Icy.shadow + y)) }
+            let buttons = PillPlaces.inset + PillPlaces.camera.width + 8 + 14 + PillPlaces.time + 4
+            for x in [10, 34, 60, 70, 90, buttons - 6] { XCTAssertTrue(hit(x) is PillGrip, "\(x): \(String(describing: hit(x)))") }
+            XCTAssertTrue(hit(buttons + 13, 3) is PillGrip, "Above a button")
+            let count = chat ? 5 : 4
+            for n in 0..<count { XCTAssertFalse(hit(buttons + 13 + Double(n) * 28) is PillGrip, "Button \(n)") }
+            for x in [size.width - 4 - 13, size.width - 4 - 26 - 2 - 13] { XCTAssertFalse(hit(x) is PillGrip, "\(x)") }
+            // A press there starts macOS's own dragging of the window.
+            let grip = try XCTUnwrap(hit(34) as? PillGrip)
+            var dragged: NSWindow?
+            grip.drag = { window, _ in dragged = window }
+            XCTAssertTrue(grip.acceptsFirstMouse(for: nil))
+            grip.mouseDown(with: try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            XCTAssertTrue(dragged === pill)
+            pill.close()
+        }
+    }
+
+    /// Onto another monitor of the take: that one is the main one, and the pill is where it was let go.
+    func testDraggedToAnotherMonitor() async throws {
+        let tv = Monitor(id: 92, name: "Television", frame: CGRect(x: 1920, y: 0, width: 1280, height: 720), room: CGRect(x: 1920, y: 0, width: 1280, height: 695))
+        let desk = one
+        present.there = { [desk, tv] }
+        present.mouse = { CGPoint(x: 100, y: 100) }
+        present.shareMore = { _, capture in
+            await Task.yield()
+            capture.onChange?(tv.frame.size, nil)
+        }
+        stream = nil
+        model.record()
+        engine.currentTime = 1
+        present.start(on: [desk, tv])
+        try await wait("presenting") { self.present.isOn }
+        XCTAssertEqual(present.monitor?.id, desk.id)
+        let size = try XCTUnwrap(present.windows.wanted.pill).size
+        present.pillMoved(to: CGRect(origin: CGPoint(x: 2300, y: 300), size: size))
+        XCTAssertEqual(present.monitor?.id, desk.id, "Not before the mouse lets go")
+        present.dragEnded()
+        XCTAssertEqual(present.monitor?.id, tv.id)
+        let at = try XCTUnwrap(present.windows.wanted.pill)
+        XCTAssertEqual(at.minX, 2300, accuracy: 0.01)
+        XCTAssertEqual(at.minY, 300, accuracy: 0.01)
+        // Off every monitor: at the nearest edge.
+        present.pillMoved(to: CGRect(origin: CGPoint(x: 9000, y: 300), size: size))
+        present.dragEnded()
+        XCTAssertEqual(try XCTUnwrap(present.windows.wanted.pill).maxX, tv.room.maxX - 12, accuracy: 0.01)
+    }
+
+    /// Wherever it is, what opens from it is on the monitor and never over the pill, also with the pen's strip.
+    func testWhatOpensFitsWhereverThePillIs() async throws {
+        try await presenting()
+        for pen in [false, true] {
+            present.pen.set(pen)
+            for x in [0, 0.5, 1.0] {
+                for y in [0, 0.5, 1.0] {
+                    present.putPill(.init(x: x, y: y))
+                    for open in [PillOpen.all, .chat] {
+                        present.setOpen(open)
+                        let pill = try XCTUnwrap(present.windows.wanted.pill), drop = try XCTUnwrap(present.windows.wanted.drop)
+                        XCTAssertTrue(one.room.contains(drop), "\(x) \(y) \(open) \(pen)")
+                        XCTAssertFalse(drop.insetBy(dx: 0.5, dy: 0.5).intersects(pill), "\(x) \(y) \(open) \(pen)")
+                        guard pen else { continue }
+                        let strip = try XCTUnwrap(present.pen.stripRect)
+                        XCTAssertTrue(one.room.contains(strip))
+                        XCTAssertFalse(strip.insetBy(dx: 0.5, dy: 0.5).intersects(pill))
+                    }
+                }
+            }
+        }
+        present.pen.set(false)
+    }
+
+    /// Said once, at the pill, and never again once it is known.
+    func testTheTipIsSaidOnce() async throws {
+        present.tellsTip = { !UserDefaults.standard.bool(forKey: PresentModel.tipKey) }
+        try await presenting(stream: nil)
+        XCTAssertEqual(present.door, .tip)
+        present.pillMoved(to: CGRect(x: 300, y: 600, width: 300, height: 44))
+        XCTAssertNil(present.door, "It was moved, so it is known")
+        present.dragEnded()
+        present.back()
+        try await Task.sleep(for: .milliseconds(60))
+        present.start(on: [one])
+        try await wait("again") { self.present.isOn }
+        XCTAssertNil(present.door)
     }
 
     // MARK: Open and closed
