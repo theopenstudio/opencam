@@ -124,5 +124,27 @@ final class HomeTakesTests: XCTestCase {
         model.room = .home
         try await settle()
         there(true, "Home with the camera on")
+        for other in [AppRoom.cutting, .all, .finished] {
+            model.room = other
+            try await settle()
+            model.room = .home
+            try await settle()
+            // Other rooms rest the camera, so it's the takes again, until it is turned on.
+            XCTAssertFalse(model.cameraOn)
+            XCTAssertNil(model.preview.window, "Home after \(other)")
+            model.choosePreviewCamera("camera")
+            try await settle()
+            there(true, "On after \(other)")
+        }
+        // Clicked back and forth faster than it can be drawn.
+        for last in [AppRoom.record, .home] {
+            for n in 0..<12 {
+                model.room = n % 2 == 0 ? last : last == .home ? .record : .home
+                if n % 3 == 0 { await Task.yield() } else { try await Task.sleep(for: .milliseconds(15)) }
+            }
+            model.room = last
+            try await settle()
+            there(last == .home, "Ended on \(last)")
+        }
     }
 }
