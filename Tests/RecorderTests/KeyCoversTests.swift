@@ -106,7 +106,10 @@ final class KeyCoversTests: XCTestCase {
             }
         }
         // Around the cover its edge blends into what is beside it.
-        let other = rest.filter { $0.x < cover.left - 4 || $0.x > cover.right + 4 || $0.y < cover.top - 4 || $0.y > cover.bottom + 4 }.count
+        // A line of one pixel at a card's edge comes and goes from one render to the next: only what is wider counts.
+        let all = Set(rest.map { $0.y * covered.width + $0.x }), w = covered.width
+        let wide = rest.filter { p in [1, -1, w, -w].allSatisfy { all.contains(p.y * w + p.x + $0) } }
+        let other = wide.filter { $0.x < cover.left - 4 || $0.x > cover.right + 4 || $0.y < cover.top - 4 || $0.y > cover.bottom + 4 }.count
         return (seen, was, changed, other)
     }
 
