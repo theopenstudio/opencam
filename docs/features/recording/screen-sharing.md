@@ -19,10 +19,10 @@ Show your screen while you talk. Everything about the shared screen is here, als
 - A frame expansion is only drawn around Just me and Screen over me.
 - The screen is recorded at every pixel it has, as its own video, and a new size gets its own file.
 - The X on the picture removes it. Right-click has the rest.
-- The layout is data. The Screen row in the editor changes when and how the screen shows, after recording.
+- The layout is data. The Layout row in the editor changes when and how the screen shows, after recording. Under it, you and each screen have [a row of your own](../editing/layout.md#a-row-for-each-person-and-screen).
 - After recording, you and the screen can each be moved, resized, cropped, hidden and put in front, right on the picture. The shape of a place is the layout's own. Some of it always stays on the picture, so it can't be lost.
 - What is done by hand sits on top of the layout. Reset takes it off. Picking a layout starts from that layout's own places.
-- A change goes to the part of the Screen row at the playhead, which is outlined. Only Use for the Whole Take changes more.
+- A change goes to the part of the Layout row at the playhead, which is outlined. Only Use for the Whole Take changes more.
 - One drag is one undo. A take nobody touched looks exactly as it did.
 - The editor's picture, the export, the small pictures and the versions of a film use the same sums.
 
@@ -42,7 +42,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
    - Swap sides, in the Screen menu or with a right-click on the picture, puts you on the other side in 4 to 8. Fill lets the screen cover its place. Margins, in the same menus, is the space between the pictures in 5 and 6.
 3. In a vertical frame, choose Screen above me or Me above screen. Drag the shared edge up or down to resize both panels. Drag either panel across the divider to swap their positions. Double-click either panel, then drag its contents to choose what shows. Click outside the panel to finish. Right-click and choose Reset Size to return to the starting sizes and centers. In other frames, drag the floating rectangle to move it, or a corner to resize it.
 4. Click the X on it to remove it. You can do all of this while recording.
-5. After recording, open the take and use the Screen row of the timeline to change when and how it shows. Right-click a bar for every layout, Swap Sides, Fill and Margins. Right-click an empty part of the row to start one there, also in a take where you never switched. It goes on until the next bar, or for 5 seconds. Drag its ends.
+5. After recording, open the take and use the Layout row of the timeline to change when and how it shows, or the row of the screen under it to hide or show it with a click. Right-click a bar for every layout, Swap Sides, Fill and Margins. Right-click an empty part of the row to start one there, also in a take where you never switched. It goes on until the next bar, or for 5 seconds. Drag its ends.
    - Layout Changes, in the same menu, is how one layout becomes the next in the whole take: Smooth glides, Cut switches at once.
 6. To place things yourself, click your face or the screen on the editor's picture.
    - Drag it to move it, or a corner to resize it. Hold Command to stop it from snapping. The arrow keys move it a little, with Shift more.
@@ -72,4 +72,4 @@ Show your screen while you talk. Everything about the shared screen is here, als
 
 ## Code
 
-`ScreenCapture` and `ScreenWriter` record. `SceneModel` holds the layout. `Cards.swift` says where each picture goes, for the live picture, the export and the small pictures alike. `LayoutChoices.row` is the list, `LayoutRow` the row. `SceneCompositor` draws it. `Glide` has the sums for a smooth move and `GlideDrawing` draws it. The Screen row is in `EditTimeline`. `CardPlaces.swift` has what is changed by hand and its sums. `CardsOnPicture` is the view to select and drag with: it gets a layout, the sizes and a callback, and never knows which room it is in, so Record and the Studio can use it. `CardLayer` puts it on the editor's picture, and `EditorModel+Cards` makes the changes.
+`ScreenCapture` and `ScreenWriter` record. `SceneModel` holds the layout. `Cards.swift` says where each picture goes, for the live picture, the export and the small pictures alike. `LayoutChoices.row` is the list, `LayoutRow` the row. `SceneCompositor` draws it. `Glide` has the sums for a smooth move and `GlideDrawing` draws it. The Layout row is in `EditTimeline`, and the rows of people and screens in `EditorItemRows.swift`. `CardPlaces.swift` has what is changed by hand and its sums. `CardsOnPicture` is the view to select and drag with: it gets a layout, the sizes and a callback, and never knows which room it is in, so Record and the Studio can use it. `CardLayer` puts it on the editor's picture, and `EditorModel+Cards` makes the changes.

@@ -342,8 +342,19 @@ final class EditorModel: ObservableObject {
         var sections: [Timeline.Block]?
         var blocks: [Timeline.Range]?
         var editedLength: Double?
+        var items: ItemData?
     }
     private var layout = Layout()
+
+    /// What the rows of items are worked out from, asked for all the time while the timeline draws.
+    var itemData: ItemData {
+        if let items = layout.items { return items }
+        let value = makeItemData()
+        layout.items = value
+        return value
+    }
+    /// When in the recording the selected item was picked, so its bar stays the picked one while the playhead moves on.
+    @Published var pickedAt = 0.0
 
     var editedLength: Double {
         if let length = layout.editedLength { return length }
@@ -371,7 +382,7 @@ final class EditorModel: ObservableObject {
         var range: Timeline.Range { .init(start: shown.range.start + offset, end: shown.range.end + offset) }
     }
 
-    /// Made of more than one picture side by side or on each other: for two people, or your face on a screen recording. Only then the Layout row takes the place of the Screen row.
+    /// Made of more than one picture side by side or on each other: for two people, or your face on a screen recording. A take like that is laid out as a whole, with its guests.
     var podcast: Bool { take.podcast || take.ofScreen }
 
     /// The files in this take with something to lay out, and where they start.
@@ -1577,6 +1588,7 @@ final class EditorModel: ObservableObject {
         endNudge()
         var card = false
         if case .card? = selection { card = true }
+        if card { pickedAt = head.recorded }
         if card || selectedBlur != nil { waitForMove() }
         if !card, cropping { cropping = false }
         guard !picking else { return }

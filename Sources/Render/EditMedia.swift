@@ -219,7 +219,7 @@ package struct EditMedia {
     }
 
     /// The files of the monitors stop a moment apart. A gap at the end this short holds the last picture.
-    private static let held = 0.5
+    package static let held = 0.5
 
     /// What a screen's file has of `run` (in its own time), on `track` from `at`. nil: it has nothing of it. `hold`: one of several monitors.
     private static func put(_ screen: Screen, _ run: Timeline.Range, on track: () -> AVMutableCompositionTrack?, at: CMTime, hold: Bool) throws -> (at: CMTime, part: CMTimeRange, filled: CMTimeRange)? {

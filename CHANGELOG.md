@@ -2,6 +2,16 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.122 (2026-12-28)
+
+- Timeline rows (ARI-1282): under the Layout row there is a row for each person and each screen. A bar means it is in the video there, an empty stretch that it was recorded and is hidden, stripes that there is no recording of it.
+- A click on a bar selects it. Hide, the Delete key or a right-click hides exactly that bar, also over several layouts, in one undo step. The last one in the picture stays.
+- A click on an empty stretch switches to that screen, shows it or adds the person, for as long as the dashed outline says. With a screen picked, Show both adds the other one.
+- The row is called Layout in every take, never Screen, and a click opens the layouts there. Its bars are gray, people are one color and screens another.
+- The arrow beside Layout folds the rows away. With all of the take in view, scrolling up and down over the timeline scrolls the part it is in.
+- Nothing about recording or saved files changed, so older takes have the rows too.
+- Checked with made-up takes and pictures drawn off screen. Not tried by hand yet.
+
 ## 1.121 (2026-12-28)
 
 - Chat while you stream (ARI-1280): a small frosted block on your monitor with what everyone writes, each name in a color of its own, and the time. Write back in it without leaving the app you are in.
