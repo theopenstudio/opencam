@@ -18,7 +18,7 @@ final class PresentGuestTests: XCTestCase {
     private let one = Monitor(id: 91, name: "Desk", frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), room: CGRect(x: 0, y: 70, width: 1920, height: 985))
     private let two = Monitor(id: 92, name: "Wall", frame: CGRect(x: 1920, y: 0, width: 2560, height: 1440), room: CGRect(x: 1920, y: 0, width: 2560, height: 1415))
     private let small = Monitor(id: 93, name: "Laptop", frame: CGRect(x: 0, y: 0, width: 1440, height: 900), room: CGRect(x: 0, y: 60, width: 1440, height: 815))
-    private let keys = ["recordingsFolder", "project", "frame", "screenFill", AfterStop.key, "afterTake", "presentFacePlace", "presentFaceSize", "presentMonitors", "presentWay", "presentView", "presentGuestPlace"]
+    private let keys = ["recordingsFolder", "project", "frame", "screenFill", AfterStop.key, "afterTake", "presentFacePlace", "presentFaceSize", "presentMonitors", "presentWay", "presentView", "presentGuestPlace", "faceShape"]
     private let four = ["guest-a", "guest-b", "guest-c", "guest-d"]
 
     override func setUp() async throws {
@@ -430,7 +430,7 @@ final class PresentGuestTests: XCTestCase {
 
     func testTheStreamOpensAfterTheMonitorIsSharedAndBeforeTheTake() async throws {
         var at: [(screen: Bool, taking: Bool, phase: PresentModel.Phase)] = [], shares = 0
-        present.openStream = { [unowned self] in
+        present.openStream = { [unowned self] _ in
             at.append((scene.screenSize != nil, model.isTaking, present.phase))
             return true
         }
@@ -451,7 +451,7 @@ final class PresentGuestTests: XCTestCase {
 
     /// The window is still there, so why is said where you look.
     func testAStreamThatCantOpenStartsNothing() async throws {
-        present.openStream = { [unowned self] in model.problem = "Set up calls first."; return false }
+        present.openStream = { [unowned self] _ in model.problem = "Set up calls first."; return false }
         engine.turnOff()
         present.press(streams: true)
         XCTAssertEqual(present.phase, .starting)
@@ -462,7 +462,7 @@ final class PresentGuestTests: XCTestCase {
     }
 
     func testWhyNobodyCanJoinIsSaidNearYourFace() async throws {
-        present.openStream = { [unowned self] in model.problem = "Set up calls first."; return false }
+        present.openStream = { [unowned self] _ in model.problem = "Set up calls first."; return false }
         try await presenting()
         present.invite()
         XCTAssertEqual(present.door, .cant("Set up calls first."))
@@ -498,7 +498,7 @@ final class PresentGuestTests: XCTestCase {
 
     func testTheButtonOpensAStreamOrCopiesItsLink() async throws {
         var opened = 0, copied = 0, streaming = false
-        present.openStream = { opened += 1; streaming = true; return true }
+        present.openStream = { _ in opened += 1; streaming = true; return true }
         present.copyStreamLink = { copied += 1 }
         present.isStreaming = { streaming }
         try await presenting()
@@ -536,7 +536,7 @@ final class PresentGuestTests: XCTestCase {
         var streaming = false
         present.isStreaming = { streaming }
         try await presenting()
-        XCTAssertEqual(titles(menu()), ["Pause", "Stop and Save", "Turn Mic Off", "Camera: Camera", "Face Size", "Hide My Face", "View", "Let Someone Join", "Back to OpenCam"])
+        XCTAssertEqual(titles(menu()), ["Pause", "Stop and Save", "Turn Mic Off", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Let Someone Join", "Show Panel", "Back to OpenCam"])
         var views = try XCTUnwrap(menu().items.first { $0.title == "View" }?.submenu)
         XCTAssertEqual(titles(views), ["Face Over the Screen", "Face Beside the Screen", "Face Above the Screen", "Just Me", "Only the Screen"])
         XCTAssertEqual(views.items.map(\.state), [.on, .off, .off, .off, .off])

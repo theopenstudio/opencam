@@ -28,7 +28,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
 
 ## How to
 
-1. Hover over the picture and click Add screen. When a screen is selected, the Screen menu holds the layout, change, remove and Fill controls. Frame stays at the right of the shared hover bar.
+1. On Home, click Add screen above the picture. In Record, hover over the picture and click Add screen. When a screen is selected, the Screen menu holds the layout, change, remove and Fill controls. Frame stays at the right of the shared hover bar.
 2. Click a layout in the row above the recording buttons, or press its number. From another app, hold Control and Option with the number.
    - `1` Just me.
    - `2` Screen over me, `3` Me over screen.

@@ -2,6 +2,17 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.124 (2026-12-28)
+
+- Start a stream from Home (ARI-1283): above the picture, outside it and always there, are Camera, Mic, Add screen, Record and Start stream. Record starts the take in one click.
+- Start stream, and Stream in Record, open Invite people first: the link with Copy link, an email line for one or more people, and which monitors. Nothing is recorded and nobody can come in before Start streaming. Email it opens a ready mail in your own mail app.
+- A dark see-through panel along the side of your monitor while you stream: the time, Pause and Stop, who is in and who waits, the link, the shape of the faces and your screens. Clicks go through it everywhere but on its buttons. Hide leaves the time in the corner. Never in the video.
+- Screens go in and out of a take while it runs. Each is saved whole in a file of its own.
+- Faces over a screen can be Circle, Square or Wide, for everybody at once, also while recording and later in the editor, for each part. Older takes look as they did.
+- Rest the mouse on a way to start, or on a button above Home's picture, and a small moving picture shows what it does.
+- Choosing a camera on Home stays on Home. It opened Record before.
+- Checked with made-up monitors, people and pictures drawn off screen. Not tried with real people, or on a real screen, yet.
+
 ## 1.122 (2026-12-28)
 
 - Timeline rows (ARI-1282): under the Layout row there is a row for each person and each screen. A bar means it is in the video there, an empty stretch that it was recorded and is hidden, stripes that there is no recording of it.

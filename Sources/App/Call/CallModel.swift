@@ -561,14 +561,20 @@ final class CallModel: ObservableObject {
     func hush(_ guest: String? = nil) { if phase == .on { page?.send(.hush(guest: guest)) } }
 
     /// A new message in your mail app, with the link in it. You send it. `email` empty: the room's own link, and you type who it goes to.
-    static func mail(_ link: String, to email: String, host: String) -> URL? {
+    static func mail(_ link: String, to email: String, host: String) -> URL? { mail(link, to: email, host: host, personal: !email.isEmpty) }
+
+    /// The room's one link, to several people at once.
+    static func mail(_ link: String, to people: [String], host: String) -> URL? { mail(link, to: people.joined(separator: ","), host: host, personal: false) }
+
+    /// `personal`: the link is only for that address.
+    private static func mail(_ link: String, to email: String, host: String, personal: Bool) -> URL? {
         // A + or & in the link must arrive as it is.
         let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         func safe(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: plain) ?? "" }
         let who = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        let body = "Here is \(email.isEmpty ? "the" : "your") link to record with \(who.isEmpty ? "me" : who):\n\n\(link)\n\nOpen it in Chrome on a computer, and wear headphones. "
-            + (email.isEmpty ? "Then I let you in." : "The link is only for you: the page asks for this email address, and then I let you in.")
-        return URL(string: "mailto:\(safe(email))?subject=\(safe("\(email.isEmpty ? "The" : "Your") link to record with \(who.isEmpty ? "me" : who)"))&body=\(safe(body))")
+        let body = "Here is \(personal ? "your" : "the") link to record with \(who.isEmpty ? "me" : who):\n\n\(link)\n\nOpen it in Chrome on a computer, and wear headphones. "
+            + (personal ? "The link is only for you: the page asks for this email address, and then I let you in." : "Then I let you in.")
+        return URL(string: "mailto:\(email.split(separator: ",").map { safe(String($0)) }.joined(separator: ","))?subject=\(safe("\(personal ? "Your" : "The") link to record with \(who.isEmpty ? "me" : who)"))&body=\(safe(body))")
     }
 
     /// You sent a reaction.

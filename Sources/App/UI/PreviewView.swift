@@ -430,6 +430,7 @@ final class PreviewNSView: NSView {
             }
         } else if LayoutChoices.canFill(scene.scene) { add("Fill", on: scene.fill) { scene.fill.toggle() } }
         if scene.scene.canGap { add("Margins", on: scene.gaps) { scene.gaps.toggle() } }
+        addFaces(to: menu)
         if scene.arrangement == nil { add("Reset Size") { scene.resetSize() } }
         return menu
     }
@@ -468,12 +469,28 @@ final class PreviewNSView: NSView {
             for choice in group { add(choice.title, on: choice.on) { scene.use(choice.scene) } }
         }
         let fills = LayoutChoices.canFill(scene.scene)
-        if fills || scene.canSwap || scene.scene.canGap || front != nil { menu.addItem(.separator()) }
+        if fills || scene.canSwap || scene.scene.canGap || scene.scene.floatsFaces || front != nil { menu.addItem(.separator()) }
         if fills { add("Fill", on: scene.fill) { scene.fill.toggle() } }
         if scene.canSwap { add("Swap Sides") { scene.swapSides() } }
         if scene.scene.canGap { add("Margins", on: scene.gaps) { scene.gaps.toggle() } }
+        addFaces(to: menu)
         if front != nil { add("Reset Size") { scene.resetSize() } }
         return menu
+    }
+
+    /// The shape of the faces, while they float over a screen.
+    private func addFaces(to menu: NSMenu) {
+        let scene = model.scene
+        guard scene.scene.floatsFaces else { return }
+        let list = NSMenu(), item = NSMenuItem(title: "Faces", action: nil, keyEquivalent: "")
+        list.autoenablesItems = false
+        for one in FaceShape.allCases {
+            let choice = ActionItem(one.label) { scene.faces = one }
+            choice.state = scene.faces == one ? .on : .off
+            list.addItem(choice)
+        }
+        item.submenu = list
+        menu.addItem(item)
     }
 
     private final class ActionItem: NSMenuItem {

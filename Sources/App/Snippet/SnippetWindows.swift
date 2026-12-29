@@ -1,4 +1,5 @@
 import AppKit
+import Document
 import AVFoundation
 import SwiftUI
 
@@ -243,11 +244,13 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
     }
 }
 
-/// Your camera in a circle, the way you see yourself in a mirror. The video has it the right way around.
+/// Your camera in a circle, or in Present in the shape picked there, the way you see yourself in a mirror. The video has it the right way around.
 final class SnippetFaceView: NSView {
     private let picture: AVSampleBufferDisplayLayer
     /// What a right-click opens.
     var makeMenu: (() -> NSMenu)?
+    /// Quick screen recording keeps the circle.
+    var shape = FaceShape.circle { didSet { if shape != oldValue { needsLayout = true } } }
     /// Comes up while the mouse is on it.
     var controls: NSView? { didSet { oldValue?.removeFromSuperview(); if let controls { controls.isHidden = true; addSubview(controls) } } }
 
@@ -310,16 +313,19 @@ final class SnippetFaceView: NSView {
             // High enough that the round ends stay inside the circle, also with four on a small face.
             let r = bounds.width / 2, out = max(0, (size.width - size.height) / 2), room = max(0, r - size.height / 2 - 3)
             let fits = r - (max(0, room * room - out * out)).squareRoot() - size.height / 2
-            controls.frame = CGRect(x: (bounds.width - size.width) / 2, y: max(bounds.height * 0.1, min(fits, r - size.height / 2)), width: size.width, height: size.height)
+            // A square or a wide face has room low down.
+            let y = shape == .circle ? max(bounds.height * 0.1, min(fits, r - size.height / 2)) : max(6, bounds.height * 0.08)
+            controls.frame = CGRect(x: (bounds.width - size.width) / 2, y: y, width: size.width, height: size.height)
         }
-        // On the circle's edge at the top right, just inside it.
-        let width = max(22, number.intrinsicContentSize.width + 12), out = (bounds.width / 2 - 17) * 0.707
-        plate.frame = CGRect(x: bounds.midX + out - width / 2, y: bounds.midY + out - 11, width: width, height: 22)
+        // On the circle's edge at the top right, just inside it. In the other shapes, in that corner.
+        let width = max(22, number.intrinsicContentSize.width + 12), out = (bounds.width / 2 - 17) * 0.707, corner = max(6, shape.radius(bounds.height) * 0.3)
+        plate.frame = shape == .circle ? CGRect(x: bounds.midX + out - width / 2, y: bounds.midY + out - 11, width: width, height: 22)
+            : CGRect(x: bounds.maxX - corner - width, y: bounds.maxY - corner - 22, width: width, height: 22)
         let text = number.intrinsicContentSize.height
         number.frame = CGRect(x: 0, y: (22 - text) / 2, width: width, height: text)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer?.cornerRadius = bounds.width / 2
+        layer?.cornerRadius = shape.radius(bounds.height)
         picture.setAffineTransform(.identity)
         picture.frame = bounds
         picture.setAffineTransform(CGAffineTransform(scaleX: -1, y: 1))

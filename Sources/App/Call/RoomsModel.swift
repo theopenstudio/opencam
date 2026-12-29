@@ -244,6 +244,14 @@ final class RoomsModel: ObservableObject {
         if !openMail(url) { onProblem("No mail app opened. Copy the link instead, and paste it in a message.") }
     }
 
+    /// The same mail, to these people. Each of them gets the room's one link. You send it. false: why was said.
+    @discardableResult func mailLink(in id: String, to people: [String]) -> Bool {
+        guard canCall(id), let link = roomLink(id), let url = CallModel.mail(link, to: people, host: call.devices().name) else { return false }
+        if openMail(url) { return true }
+        onProblem("No mail app opened. Copy the link instead, and paste it in a message.")
+        return false
+    }
+
     /// The old link stops working now, and whoever waits with it is told. People in the call stay.
     func newLink(in id: String) {
         guard let was = find(id)?.room, was.state == .active else { return }

@@ -144,6 +144,8 @@ final class AppModel: ObservableObject {
     let chatLog = ChatRecorder()
     /// The take goes on with a whole monitor in it, and OpenCam out of the way.
     private(set) lazy var present = PresentModel(self)
+    /// The card that comes before a stream.
+    private(set) lazy var invite = StreamInvite(self)
     /// A call with guests who came by link, in the Studio.
     let call = CallModel()
     /// The Studio's rooms, and the one you are in.
@@ -961,13 +963,12 @@ final class AppModel: ObservableObject {
     }
     func hideCamera(_ id: String) { (engine as? CaptureEngine)?.hideCamera(id) }
 
-    /// The central preview chooser and the status menu select one camera, or a pair of distinct cameras. On Home that opens Record.
+    /// The central preview chooser and the status menu select one camera, or a pair of distinct cameras. Where you are, you stay.
     func choosePreviewCamera(_ first: String, second: String? = nil) {
         guard state == .idle, cameras.contains(where: { $0.id == first }), second != first else { return }
         selectSecond(nil)
         selectCamera(first)
         if let second, cameras.contains(where: { $0.id == second }) { selectSecond(second) }
-        if room == .home { go(.record) }
     }
 
     /// nil is none. Not the camera that is already the first.
@@ -3159,6 +3160,10 @@ final class AppModel: ObservableObject {
             default: break
             }
             return true
+        }
+        // The invite is over the window: Return starts and Esc cancels, and no key reaches the recording commands.
+        if invite.isOpen, asked == nil, event.window === window, window?.attachedSheet == nil {
+            return invite.key(event.keyCode, command: event.modifierFlags.contains(.command), typing: window?.firstResponder is NSText)
         }
         // The tour is drawn over the window: its keys work, and none go on to the recording commands.
         if tour.isOpen, !showHelp, event.window === window, window?.attachedSheet == nil {
