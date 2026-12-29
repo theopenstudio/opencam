@@ -66,7 +66,7 @@ package final class SnippetRecorder: NSObject {
     private var _micClock: CMClock?
     private var take: TakeWriter? { lock.withLock { _take } }
     /// The one whose pictures count, and whether one has come from it.
-    private var _source: ObjectIdentifier?, _came = false
+    private var _source: ObjectIdentifier?, _came = false, _gate: HideGate?
 
     // On `work`.
     private var latest: CVPixelBuffer?
@@ -75,6 +75,12 @@ package final class SnippetRecorder: NSObject {
     private var voice: VoiceWriter?
     private var level: Float = 0, levelAt = Date.distantPast
     private var told = false
+
+    var mac = HideMac.real
+    var board = HideBoard.shared
+    /// As `ScreenCapture.onAsk`, for a whole monitor from the picker.
+    package var onAsk: ((@escaping (Bool) -> Void) -> Void)?
+    private var watches: [HideWatch] = []  // main: of the streams there are
 
     package override init() {
         super.init()
@@ -151,17 +157,18 @@ package final class SnippetRecorder: NSObject {
         turn += 1
         let mine = turn
         do {
-            let (filter, source, seen) = try await Self.look(at: target, hide: hide)
+            let (filter, source, seen, watch) = try await look(at: target, hide: hide)
             guard state == .starting, mine == turn else { return }
             size = fixed ?? seen
             hasSound = sound
-            let new = try open(filter, Self.setup(size, seen: seen, source: source, sound: sound), sound: sound)
-            use(new)
+            let setup = Self.setup(size, seen: seen, source: source, sound: sound)
+            let new = try open(filter, setup, sound: sound)
+            use(new, watch)
             stream = new
             begin(files, face: face, sound: sound)
             try await new.startCapture()
             // Stopped meanwhile, when there was nothing to stop yet.
-            if stream !== new { try? await new.stopCapture() }
+            if stream !== new { try? await new.stopCapture() } else { follow(new, watch, setup, target) }
         } catch {
             guard mine == turn, state == .starting else { return }
             stream = nil
@@ -177,29 +184,65 @@ package final class SnippetRecorder: NSObject {
         return new
     }
 
-    private func use(_ one: SCStream) { lock.withLock { (_source, _came) = (ObjectIdentifier(one), false) } }
+    private func use(_ one: SCStream, _ watch: HideWatch?) {
+        lock.withLock { (_source, _came, _gate) = (ObjectIdentifier(one), false, watch?.gate) }
+        if let watch { watches.append(watch) }
+    }
+
+    /// The stream runs: from now on its filter follows the hidden list.
+    private func follow(_ stream: SCStream, _ watch: HideWatch?, _ setup: SCStreamConfiguration, _ target: SnippetTarget) {
+        guard let watch else { return }
+        let id: CGDirectDisplayID? = switch target {
+        case .display(let id), .area(let id, _): id
+        case .picked(let filter): ScreenCapture.monitor(filter)
+        case .window: nil
+        }
+        watch.started(.init(update: { content, plan, done in
+            do {
+                guard let id else { throw RecorderError("OpenCam could not tell which monitor that is.") }
+                stream.updateContentFilter(try HideWatch.filter(content, plan, display: id)) { error in DispatchQueue.main.async { done(error) } }
+            } catch { done(error) }
+        }, ask: { [weak stream] in stream?.updateConfiguration(setup) { _ in } }))
+    }
+
+    private func drop(_ watch: HideWatch?) {
+        watch?.end()
+        watches.removeAll { $0 === watch }
+    }
+
+    private func unwatch() {
+        watches.forEach { $0.end() }
+        watches = []
+    }
 
     /// Something else on the screen, in the same video. Only while it's paused. When it can't be recorded, what was there before stays, and nothing is lost.
     @MainActor package func change(to target: SnippetTarget, hide: [CGWindowID]) async throws {
         guard state == .paused, let old = stream else { return }
         let mine = turn
-        let (filter, source, seen) = try await Self.look(at: target, hide: hide)
+        let (filter, source, seen, watch) = try await look(at: target, hide: hide)
         guard state == .paused, mine == turn, stream === old else { return }
-        let new = try open(filter, Self.setup(size, seen: seen, source: source, sound: hasSound), sound: hasSound)
+        let setup = Self.setup(size, seen: seen, source: source, sound: hasSound)
+        let new = try open(filter, setup, sound: hasSound)
+        let before = lock.withLock { _gate }, kept = watches
         // Its pictures count from its first one. Until then the last one from before is held.
-        use(new)
+        use(new, watch)
         stream = new
         do {
             try await new.startCapture()
+            if stream === new { follow(new, watch, setup, target) }
             for _ in 0..<150 where !lock.withLock({ _came }) && stream === new { try await Task.sleep(for: .milliseconds(20)) }
             // Stopped meanwhile.
             guard stream === new else { try? await new.stopCapture(); try? await old.stopCapture(); return }
             guard lock.withLock({ _came }) else { throw RecorderError("macOS sent no picture of it.") }
+            kept.forEach(drop)
             try? await old.stopCapture()
         } catch {
             guard stream === new else { try? await old.stopCapture(); return }
-            use(old)
+            drop(watch)
+            lock.withLock { (_source, _came, _gate) = (ObjectIdentifier(old), false, before) }
             stream = old
+            // What changed meanwhile reached the old filter, and its new picture was not listened to.
+            kept.forEach { $0.changed() }
             try? await new.stopCapture()
             throw error
         }
@@ -240,29 +283,47 @@ package final class SnippetRecorder: NSObject {
         return setup
     }
 
-    private static func look(at target: SnippetTarget, hide: [CGWindowID]) async throws -> (SCContentFilter, CGRect?, CGSize) {
-        if case .picked(let filter) = target { return (filter, nil, pixels(filter.contentRect.size, scale: CGFloat(filter.pointPixelScale))) }
-        let all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        func display(_ id: CGDirectDisplayID) throws -> SCContentFilter {
-            guard let one = all.displays.first(where: { $0.displayID == id }) else { throw RecorderError("That display is not connected any more.") }
-            let us = ProcessInfo.processInfo.processIdentifier
-            guard let app = all.applications.first(where: { $0.processID == us }) else { return SCContentFilter(display: one, excludingWindows: all.windows.filter { hide.contains($0.windowID) }) }
-            // All of ours is left out, so a tooltip or a panel that opens later is too. Not the app's normal windows: they can be what is shown.
-            let normal = all.windows.filter { $0.owningApplication?.processID == us && $0.windowLayer == 0 && !hide.contains($0.windowID) }
-            return SCContentFilter(display: one, excludingApplications: [app], exceptingWindows: normal)
-        }
+    /// The filter, the part of it, its size, and for a whole monitor what keeps the hidden list out of it, ready before the first picture.
+    @MainActor private func look(at target: SnippetTarget, hide: [CGWindowID]) async throws -> (SCContentFilter, CGRect?, CGSize, HideWatch?) {
+        func size(_ filter: SCContentFilter) -> CGSize { Self.pixels(filter.contentRect.size, scale: CGFloat(filter.pointPixelScale)) }
         switch target {
-        case .picked(let filter): return (filter, nil, filter.contentRect.size)
         case .window(let id):
+            let all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let one = all.windows.first(where: { $0.windowID == id }) else { throw RecorderError("That window is closed.") }
             let filter = SCContentFilter(desktopIndependentWindow: one)
-            return (filter, nil, pixels(filter.contentRect.size, scale: CGFloat(filter.pointPixelScale)))
+            return (filter, nil, size(filter), nil)
         case .display(let id):
-            let filter = try display(id)
-            return (filter, nil, pixels(filter.contentRect.size, scale: CGFloat(filter.pointPixelScale)))
+            let (filter, watch) = try await whole(id, watcher(own: true, hide: Set(hide)))
+            return (filter, nil, size(filter), watch)
         case .area(let id, let rect):
-            let filter = try display(id)
-            return (filter, rect, pixels(rect.size, scale: CGFloat(filter.pointPixelScale)))
+            let (filter, watch) = try await whole(id, watcher(own: true, hide: Set(hide)))
+            return (filter, rect, Self.pixels(rect.size, scale: CGFloat(filter.pointPixelScale)), watch)
+        case .picked(let picked):
+            // One window or app is what was picked.
+            guard picked.style == .display else { return (picked, nil, size(picked), nil) }
+            let watch = watcher(own: false, hide: nil)
+            if board.list.isEmpty { return (picked, nil, size(picked), watch) }
+            if !mac.allowed() {
+                guard let onAsk, await withCheckedContinuation({ done in onAsk { done.resume(returning: $0) } }) else { throw RecorderError(HideWatch.refused) }
+                watch.anyway = true
+                return (picked, nil, size(picked), watch)
+            }
+            guard let id = ScreenCapture.monitor(picked) else { throw RecorderError("OpenCam could not tell which monitor that is. Pick it again.") }
+            let (filter, _) = try await whole(id, watch)
+            return (filter, nil, size(filter), watch)
+        }
+    }
+
+    private func watcher(own: Bool, hide: Set<CGWindowID>?) -> HideWatch {
+        let watch = HideWatch(mac: mac, board: board, own: { own }, hide: hide)
+        watch.onProblem = { [weak self] why in self?.onTrouble?(why) }
+        watch.onAsk = { [weak self] in self?.onAsk }
+        return watch
+    }
+
+    @MainActor private func whole(_ id: CGDirectDisplayID, _ watch: HideWatch) async throws -> (SCContentFilter, HideWatch) {
+        try await withCheckedThrowingContinuation { done in
+            watch.prepare { result in done.resume(with: Result { let (content, plan) = try result.get(); return (try HideWatch.filter(content, plan, display: id), watch) }) }
         }
     }
 
@@ -299,6 +360,7 @@ package final class SnippetRecorder: NSObject {
 
     /// Nothing was recorded.
     private func abandon() {
+        unwatch()
         face?.onFrame = nil
         lock.withLock { (_take, _second) = (nil, nil) }
         work.async { [self] in
@@ -360,6 +422,7 @@ package final class SnippetRecorder: NSObject {
         take.pause(at: Self.now)  // nothing after this moment is kept
         endedBy = why
         state = .finishing
+        unwatch()
         stream?.stopCapture { _ in }
         stream = nil
         let second = lock.withLock { _second }, began = startedAt, size = { (s: TakeWriter.Summary) in (s.width, s.height) }
@@ -406,13 +469,16 @@ extension SnippetRecorder: SCStreamDelegate, SCStreamOutput {
     }
 
     package func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard lock.withLock({ _source == ObjectIdentifier(stream) }) else { return }
+        let (ours, gate) = lock.withLock { (_source == ObjectIdentifier(stream), _gate) }
+        guard ours else { return }
+        let time = CMSampleBufferGetPresentationTimeStamp(sb)
         if type == .audio {
-            if let voice, let samples = VoiceWriter.mono(sb) { voice.append(samples, pts: CMSampleBufferGetPresentationTimeStamp(sb)) }
+            if let voice, gate?.lets(time, picture: false) != false, let samples = VoiceWriter.mono(sb) { voice.append(samples, pts: CMSampleBufferGetPresentationTimeStamp(sb)) }
             return
         }
         guard type == .screen, let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
-              let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete, let image = CMSampleBufferGetImageBuffer(sb) else { return }
+              let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete, let image = CMSampleBufferGetImageBuffer(sb),
+              gate?.lets(time) != false else { return }
         latest = image  // on `work` already
         lock.withLock { _came = true }
     }
