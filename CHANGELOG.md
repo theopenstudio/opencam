@@ -2,6 +2,25 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.121 (2026-12-28)
+
+- Chat while you stream (ARI-1280): a small frosted block on your monitor with what everyone writes, each name in a color of its own, and the time. Write back in it without leaving the app you are in.
+- Drag it, resize it from any side, hide it. It comes up with the first message. While it is hidden, a small number at your face counts what is new. It is never in the video.
+- Each take keeps the chat written while it ran in a file of its own beside it, with the clock time and the time in the take. The raw package has it too, without private messages.
+- The Studio's chat has the same colors, and the time.
+- Not tried with real people yet.
+
+## 1.120 (2026-12-28)
+
+- Stream (ARI-1278): present, and people join by a link. You let each one in from a card on your monitor, and they see the monitor you are on.
+- Several people can join, at any time, also in the middle of a take, all with the same link. Each floats beside the others, has a place of their own in the video and a recording of their own. Up to four are in the picture at once: anyone after that is heard and recorded.
+- View, switched while recording: faces over, beside or above the screen, only the people, or only the screen.
+- A stream can start in the middle of a take. If guest calls are off or not set up, Stream says what is missing and opens that place in Settings.
+- Where your mouse pointer was and what you clicked is saved beside the take. No keys.
+- Record's bar, when nothing records: three big buttons, Record, Present and Stream, each with a line that says what it is. The buttons of a take show only during one, and the bar keeps its height.
+- Present is in the Studio's Control bar, and the people of the room come along. The small Present button over the picture shows only during a take.
+- Not tried with real people yet.
+
 ## 1.119.1 (2026-12-28)
 
 - On a Mac with few cores, reading several sounds at once could stop for good: a take that never finished opening, or a timeline with no waveform, until OpenCam was quit. Sound is now read on threads of its own, four at a time (ARI-1277).

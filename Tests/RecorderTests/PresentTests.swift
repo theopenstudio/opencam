@@ -219,14 +219,15 @@ final class PresentTests: XCTestCase {
         XCTAssertEqual(engine.started, 0)
     }
 
-    func testNotInACall() {
-        present.inCall = { true }
-        model.record()
+    func testNotInTheStudiosLobby() {
+        model.room = .podcast
+        defer { model.room = .record }
+        XCTAssertTrue(model.inLobby)
         present.press()
         XCTAssertEqual(present.phase, .off)
         XCTAssertEqual(shared, [])
-        XCTAssertTrue(model.problem?.contains("during a call") == true)
-        XCTAssertEqual(model.state, .recording)
+        XCTAssertEqual(model.problem, "Enter a room first, then present.")
+        XCTAssertEqual(engine.started, 0)
     }
 
     func testAMonitorThatCantBeRecordedLeavesTheTake() async throws {
@@ -435,13 +436,13 @@ final class PresentTests: XCTestCase {
         }
         XCTAssertEqual(titles().first, "Record Area...")
         try await presenting()
-        XCTAssertEqual(titles(), ["Pause", "Stop and Save", "Turn Mic Off", "Camera: Camera", "Face Size", "Hide My Face", "Back to OpenCam"])
+        XCTAssertEqual(titles(), ["Pause", "Stop and Save", "Turn Mic Off", "Camera: Camera", "Face Size", "Hide My Face", "View", "Let Someone Join", "Back to OpenCam"])
         XCTAssertEqual(present.menu.dock().items.filter { !$0.isSeparatorItem }.map(\.title), titles())
         monitors = [one, two]
         model.togglePause()
         model.toggleMute()
         present.showFace(false)
-        XCTAssertEqual(titles(), ["Go On", "Stop and Save", "Turn Mic On", "Camera: Camera", "Face Size", "Show My Face", "Monitor", "Back to OpenCam"])
+        XCTAssertEqual(titles(), ["Go On", "Stop and Save", "Turn Mic On", "Camera: Camera", "Face Size", "Show My Face", "View", "Monitor", "Let Someone Join", "Back to OpenCam"])
         present.back()
         XCTAssertEqual(titles().first, "Record Area...")
     }

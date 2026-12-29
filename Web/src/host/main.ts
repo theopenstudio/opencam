@@ -37,6 +37,7 @@ import {
   type CameraSource,
   type Fit,
   type FromApp,
+  type Place,
   type GuestNote,
   type GuestState,
   type Hello,
@@ -144,6 +145,9 @@ const page = {
   cameraMuted: false,
   micMuted: false,
   volume: 1,
+  /** Where OpenCam says each guest is drawn, and in circles or not. null: in a grid. */
+  places: null as Record<string, Place> | null,
+  round: false,
   recording: null as RecordOrder | null,
   ended: false,
   guests: new Map<string, Guest>(),
@@ -188,6 +192,10 @@ listen(async (message: FromApp) => {
       return;
     case 'fit':
       return setFit(message.fit);
+    case 'places':
+      page.places = message.places;
+      page.round = message.round;
+      return layout();
     case 'screen':
       page.sharing = message.screen;
       return share();
@@ -528,7 +536,6 @@ function addGuest(participant: RemoteParticipant): Guest {
     wrote: [],
     reacted: [],
   };
-  tile.hidden = guest.removed;
   guest.copy = new CallCopy(video, () => guestName(guest), () => showsPicture(guest), () => nextCopySegment(guest.identity), {
     started(segment, at, mime, width, height) {
       const part = guest.copyPart;
@@ -541,6 +548,7 @@ function addGuest(participant: RemoteParticipant): Guest {
     stopped() {},
   });
   page.guests.set(guest.identity, guest);
+  layout();
   showGuest(guest);
   void ping(guest);
   return guest;
@@ -674,8 +682,19 @@ function showGuest(guest: Guest): void {
 
 function layout(): void {
   const count = [...page.guests.values()].filter((g) => !g.removed).length;
+  const places = page.places;
   $('guests').style.setProperty('--columns', String(count <= 1 ? 1 : count <= 4 ? 2 : 3));
-  $('empty').hidden = count > 0;
+  document.documentElement.classList.toggle('placed', !!places);
+  document.documentElement.classList.toggle('round', !!places && page.round);
+  for (const { identity, tile, removed } of page.guests.values()) {
+    const at = places?.[identity];
+    tile.hidden = removed;
+    // Kept, very small, so the browser goes on decoding it: the spare copy is made from its picture.
+    tile.classList.toggle('unplaced', !!places && !at);
+    const percent = (v: number | undefined) => (v === undefined ? '' : `${v * 100}%`);
+    Object.assign(tile.style, { left: percent(at?.x), top: percent(at?.y), width: percent(at?.width), height: percent(at?.height) });
+  }
+  $('empty').hidden = count > 0 || !!places;
   if (!count && page.room?.state === ConnectionState.Connected) emptyText(page.ended ? 'The call has ended' : 'Waiting for your guest');
 }
 
@@ -1066,7 +1085,6 @@ async function remove(identity: string): Promise<void> {
   for (const pub of guest.participant.trackPublications.values()) (pub as RemoteTrackPublication).setSubscribed(false);
   await stopCopy(guest);
   guest.audioTrack = null;
-  guest.tile.hidden = true;
   layout();
   report();
 }
