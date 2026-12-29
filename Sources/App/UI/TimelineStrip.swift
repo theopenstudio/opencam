@@ -192,6 +192,8 @@ struct TimelineStrip: View {
         .apart()
         .frame(height: large + 4 + whole + 3 + 17 + 3)
         .padding(.horizontal, 12)
+        .contentShape(Rectangle())
+        .modifier(BarTakeMenu(model: model, library: model.library))
         .howTo("The recording bar")
     }
 
@@ -236,7 +238,7 @@ struct TimelineStrip: View {
 
     private var caption: some View {
         HStack(spacing: 10) {
-            message.lineLimit(1).truncationMode(.middle)
+            BarTakeLine(model: model, library: model.library) { message.lineLimit(1).truncationMode(.middle) }
             Spacer(minLength: 0)
             if fit >= 0.8 {
                 HStack(spacing: 8) {
@@ -465,4 +467,44 @@ struct TimelineStrip: View {
     }
 
     private static func time(_ t: Double) -> String { String(format: "%d:%02d", Int(t) / 60, Int(t) % 60) }
+}
+
+/// Under the bar of a room after Stop: it is plain that this take is finished. Else, `recording`.
+private struct BarTakeLine<Words: View>: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var library: TakeLibrary
+    @ViewBuilder let recording: Words
+
+    var body: some View {
+        if let take = model.barItem {
+            HStack(spacing: 6) {
+                Text("\(take.title), saved").lineLimit(1).truncationMode(.middle).foregroundStyle(.white)
+                Group {
+                    Button("Open") { model.openEditor(take) }.howTo("After you stop", "Opens this take in the editor.")
+                    Button { model.deleteNow(take) } label: { Label("Delete", systemImage: "trash") }
+                        .howTo("Delete what you just recorded", "Moves this take to the Mac's Trash. You can put it back.")
+                }
+                .controlSize(.mini).focusable(false).fixedSize()
+            }
+        } else {
+            recording
+        }
+    }
+}
+
+/// A right-click on the bar of a finished take.
+private struct BarTakeMenu: ViewModifier {
+    @ObservedObject var model: AppModel
+    @ObservedObject var library: TakeLibrary
+
+    func body(content: Content) -> some View {
+        content.contextMenu {
+            if let take = model.barItem {
+                Button("Open") { model.openEditor(take) }
+                Button("Separate Tracks...") { model.showTracks(take) }
+                Divider()
+                Button("Delete") { model.deleteNow(take) }
+            }
+        }
+    }
 }

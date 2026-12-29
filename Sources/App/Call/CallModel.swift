@@ -122,6 +122,8 @@ final class CallModel: ObservableObject {
         var guests: Set<String> = []
         var finished = false
         var thrown = false
+        /// Its video was on disk when it was finished, or found again.
+        var saved = false
     }
     /// The takes recorded in this call, by name.
     private var takes: [String: Recorded] = [:]
@@ -129,6 +131,8 @@ final class CallModel: ObservableObject {
     private var now: (take: String, part: Int)?
     private var stores: [URL: GuestStore] = [:]
     private var bringing: Set<GuestStore.SegmentID> = []
+    /// Guests' own recordings that started and aren't in their take yet.
+    @Published private var due: Set<GuestStore.SegmentID> = []
     /// How much guests may put on this disk. A long recording at 4K is about 8 GB an hour with its spare copy, so nobody gets to the first by talking.
     /// The second is where OpenCam says that the disk is low, long before your own recording has to stop.
     var limits = GuestStore.Limits(most: 100_000_000_000, free: AppModel.warnBytes, measure: { AppModel.freeSpace($0) })
@@ -761,6 +765,7 @@ final class CallModel: ObservableObject {
         guard var t = takes[take] else { return }
         if let i = t.parts.indices.last, t.parts[i].end == nil || t.parts[i].end! <= t.parts[i].start { t.parts[i].end = length }
         t.finished = true
+        t.saved = FileManager.default.fileExists(atPath: t.movie.path)
         t.thrown = thrown
         takes[take] = t
         keepParts(take)
@@ -773,6 +778,18 @@ final class CallModel: ObservableObject {
             await self?.checkArrived(take, room: room, unsent: unsent, over: anyway)
         }
     }
+
+    /// Who has a part of this take still on its way to this Mac, or going into it. nil: nobody, as far as this call knows.
+    /// Somebody who dropped out and sends nothing doesn't count: if the take is deleted, their page keeps what it has.
+    func coming(_ take: String) -> String? {
+        guard let t = takes[take], !t.thrown, !gone(t) else { return nil }
+        return due.first { s in
+            s.take == take && (phase == .off || bringing.contains(s) || left[s.guest] != nil || state.guests.contains { $0.id == s.guest })
+        }.map { name(of: $0.guest) }
+    }
+
+    /// A finished take that isn't where it was: it was deleted. Nothing more is written for it, so it isn't half made again.
+    private func gone(_ t: Recorded) -> Bool { t.saved && !t.thrown && !FileManager.default.fileExists(atPath: t.movie.path) }
 
     // MARK: What the page says
 
@@ -872,7 +889,8 @@ final class CallModel: ObservableObject {
 
     /// A guest's recorder started a segment.
     private func started(_ s: SegmentStart) {
-        guard var t = takes[s.take] ?? earlier(s.take) else { return }
+        guard var t = takes[s.take] ?? earlier(s.take), !gone(t) else { return }
+        due.insert(.init(kind: .full, take: s.take, guest: s.guest, part: s.part, segment: s.segment))
         t.guests.insert(s.guest)
         takes[s.take] = t
         if s.width > 0, s.height > 0, sizes[s.guest] != CGSize(width: s.width, height: s.height) {
@@ -906,7 +924,7 @@ final class CallModel: ObservableObject {
     /// A take of this room from another day, or from before OpenCam was opened again.
     private func earlier(_ take: String) -> Recorded? {
         guard now?.take != take, let movie = findTake(take) else { return nil }
-        let one = Recorded(movie: movie, finished: true)
+        let one = Recorded(movie: movie, finished: true, saved: FileManager.default.fileExists(atPath: movie.path))
         takes[take] = one
         return one
     }
@@ -914,7 +932,8 @@ final class CallModel: ObservableObject {
     /// A piece of a guest's recording. Saved, then answered, so the guest lets it go only once it's on this Mac.
     private func keep(_ p: Piece) {
         // Not from a take of this call: the guest keeps it.
-        guard var t = takes[p.take] ?? earlier(p.take) else { return }
+        // Nor for a take that was deleted: put it back, and it comes.
+        guard var t = takes[p.take] ?? earlier(p.take), !gone(t) else { return }
         if p.kind == .full, !t.guests.contains(p.guest) {
             t.guests.insert(p.guest)
             takes[p.take] = t
@@ -931,6 +950,7 @@ final class CallModel: ObservableObject {
             do {
                 let saved = try await store.save(p)
                 guard let self else { return }
+                if p.kind == .full, saved == .new, !p.final { self.due.insert(id) }
                 if p.kind == .full, saved == .new { self.cameAt[p.guest] = ProcessInfo.processInfo.systemUptime }
                 if p.kind == .full, self.counted.insert(p.guest + "/" + p.key).inserted { self.here[p.guest, default: 0] += p.data.count }
                 if p.kind == .full { self.page?.send(.ack(guest: p.guest, key: p.key)) }
@@ -1033,6 +1053,8 @@ final class CallModel: ObservableObject {
         for guest in t.guests.sorted() {
             for id in await store.segments(take: take, guest: guest, kind: .full) { await bring(id, t.movie, anyway: anyway) }
         }
+        // Nothing more is coming.
+        if anyway { due = due.filter { $0.take != take } }
     }
 
     /// A whole segment becomes a movie in the project, lined up and put in the take. Once.
@@ -1041,10 +1063,12 @@ final class CallModel: ObservableObject {
         bringing.insert(id)
         defer { bringing.remove(id) }
         let store = storage(for: movie), who = name(of: id.guest)
-        guard let record = await store.record(take: id.take, guest: id.guest),
-              record.segments.first(where: { $0.part == id.part && $0.segment == id.segment })?.added == nil else { return }
+        if let t = takes[id.take], gone(t) { due.remove(id); return }
+        guard let record = await store.record(take: id.take, guest: id.guest) else { return }
+        guard record.segments.first(where: { $0.part == id.part && $0.segment == id.segment })?.added == nil else { due.remove(id); return }
         do {
             guard let joined = try await store.join(id, anyway: anyway) else { return }
+            defer { due.remove(id) }
             let folder = movie.deletingLastPathComponent(), take = id.take
             // Copied in as a take of its own, part of this one, as Add Guest does: a .mov and its sound.
             let made = try await Task.detached(priority: .utility) { try await Importer.bring(joined, into: folder, partOf: take) }.value
@@ -1065,6 +1089,7 @@ final class CallModel: ObservableObject {
                                         start: place.start, end: place.end)
             if onShots(movie, id.guest, record.name.isEmpty ? who : record.name, [shot]) { onShow("\(who)'s own recording is in the take") }
         } catch {
+            due.remove(id)
             onProblem("\(who)'s own recording could not go into the take: \(error.localizedDescription) What came is kept in the project's guests folder.")
         }
     }
