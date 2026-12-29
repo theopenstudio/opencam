@@ -50,7 +50,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
    - Crop: drag the picture inside its place, and use the slider to zoom. Done, Return or Escape finishes.
    - To front, To back, Hide and Reset are next to it, or right-click it. Delete hides it too.
    - In the middle of a smooth move, the playhead first goes to where the move ends.
-7. The row under the video changes the layout at the playhead. In This part: Use for the Whole Take, Split Here to change only what comes after, Join with the Part Before, Swap Sides, Fill, Margins, Reset Places, and Layout Changes for the whole take. In a small window, all of it is in the Layout menu next to Original.
+7. The row under the video changes the layout at the playhead. In This part: Use for the Whole Take, Split View Here to change only what comes after, Join with the Part Before, Swap Sides, Fill, Margins, Reset Places, and Layout Changes for the whole take. In a small window, all of it is in the Layout menu next to Original.
 
 ## Decisions
 

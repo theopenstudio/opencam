@@ -20,16 +20,6 @@ extension EditorModel {
         change("Split Caption") { $0.splitCaption(id, before: word, at: times[word]) }
     }
 
-    /// Cuts the caption the playhead is in, between the word before it and the next one.
-    func splitCaptionAtPlayhead(_ id: String) {
-        if canSplitCaptionAtPlayhead(id) { splitLayer(id, at: head.recorded) }
-    }
-
-    /// Whether the playhead is in the caption, with a word said before it and one after.
-    func canSplitCaptionAtPlayhead(_ id: String) -> Bool {
-        timeline.layer(id)?.kind == .caption && canSplitLayer(id, at: head.recorded)
-    }
-
     /// Leaves one word out of a caption. The last word takes the caption with it.
     func removeCaptionWord(_ id: String, word: Int) {
         guard let l = timeline.layer(id), l.kind == .caption else { return }

@@ -149,7 +149,7 @@ final class LayerEditorTests: XCTestCase {
         XCTAssertEqual(e.timeline.layers, was)
 
         e.selectLayer("caption-8.0")
-        XCTAssertFalse(e.canSplitCaptionAtPlayhead("caption-8.0"), "the playhead is at its start")
+        XCTAssertFalse(e.canSplitLayer("caption-8.0", at: e.head.recorded), "the playhead is at its start")
 
         e.restackLayer("picture-6.0", .front)
         XCTAssertEqual(e.timeline.stack().last?.id, "picture-6.0")
