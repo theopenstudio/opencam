@@ -25,6 +25,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 - Anything that changes many times a second (levels, clocks, the playhead) must not make the window measure itself again: put it in `apart()` or `SteadyText`. Hidden views get no updates.
 - All notification banners use `NoticeRow` from the look kit. Each has an x to dismiss it, and may offer related actions or settings. Dismissal hides the banner. A new event can bring it back.
 - Every control has a tooltip, and `?` explains what the mouse is on.
+- Camera, Mic, Add screen, Record and Start stream on Home, and Record, Present and Stream in Record, show a moving picture instead of words. About half a second after the mouse rests, a small dark card has a drawn picture of what will happen, the name and one line. It goes at once when the mouse leaves, on a click, a key or a scroll, and when the window stops being in front. It takes no clicks and never the front. With Reduce Motion it is one still picture. Nothing runs while no card is shown. VoiceOver reads the button's words, and `?` still opens the How to card.
 - A newer app in `~/Library/Application Support/Free the Cam/Update` is an update. It must have the same bundle id, a higher version and a whole signature. OpenCam looks there every 10 seconds. The button Update ready, restart, at the top of the window and in the menu bar's menu, switches to it, and so does quitting. The old one stays in `Update/Old`. Nothing is downloaded: `scripts/bundle.sh` puts it there when OpenCam is open, and installs at once when it is closed (`scripts/place.sh`).
 - The button isn't there while a restart would end something: a take, a quick recording, Present, a call, an export, an import, an add-on on its way, a rough take, a job that is working, or a script with unsaved changes (`cantRestart`). It comes back within 10 seconds after.
 - A first-run tour walks over the window: it dims it, lights the real part and shows a small card with a title, a sentence or two, Back, Next, Skip, "3 of 9" (the number of stops the part of the window on show has) and Learn more. Parts are marked with `.tourStop(area)`, never with fixed positions, and a stop whose part is not on screen is skipped. It is drawn over the window like the How to card, so the hotkeys keep working. While it is open the arrow keys, Return and Esc drive it and no other key reaches the recording commands.
@@ -36,6 +37,8 @@ Everything fits, at any size. One wallpaper, with glass on it.
 
 ## How to
 
+Rest the mouse on Record, Present, Stream, or a button above Home's picture, to see what it does.
+
 On Home, look at the date at the upper left. Hover over an icon in the upper right for its name and status, shown immediately beneath it in a light pill. Click Camera to choose a device or turn off the preview. Click Mic to choose a microphone or mute it. Click an icon for the relevant settings or room. AI opens Connections, with access to Claude client settings. Storage opens the list of monitored drives and the registration controls.
 
 Click the x at the right of a notification banner to put it away. Its other buttons take you to settings or perform the stated action. An import or export continues if you dismiss its progress banner.
@@ -44,6 +47,7 @@ Click the x at the right of a notification banner to put it away. Its other butt
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-28 | Words under the mouse did not say what a button like Present or Start stream does to the screen. | Eight buttons show a small moving picture with one line. The app draws it, so there are no video files. Not checked yet on a real Mac. |
 | 2026-12-28 | Builds made while OpenCam was open had to wait for someone to quit it: the install script only said so, and the Restart now button never had anything to show. Ariel: "add the 'Update ready, restart' button to OpenCam". | The script puts the new version where OpenCam looks, and the button says Update ready, restart. It is in the menu bar too, for when the window is closed, and stays away while anything is running. |
 | 2026-12-23 | Two OpenCams were open: one from Applications, one the build left in `dist`. macOS sees two copies in two places as two apps. Ariel: "You should never be able to open 2 of them." | A second one brings the open one to the front and ends. The build leaves no copy behind. |
 | 2026-12-18 | Recording readiness hid the individual camera and mic states. | Separate camera and microphone symbols show availability and let the person select devices, turn off the preview, or mute. |

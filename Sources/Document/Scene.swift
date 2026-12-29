@@ -86,6 +86,8 @@ package struct SceneLayout: Codable, Equatable {
     package var screenSide: ScreenSide?
     /// Space around and between the tiles of Side by side, Stacked and Side by side, screen wider, with round corners. nil, or false: edge to edge, as in every take from before it was there.
     package var gaps: Bool?
+    /// How the faces that float over a screen are cut. nil: circles, as in every take from before it was there. New in 1.123.
+    package var faces: FaceShape?
     /// The picture behind the tiles: its file's name in the project's assets. nil: the plain color, as in every take from before it was there. It is drawn by who draws the layout, never recorded.
     package var behind: String?
 
@@ -95,7 +97,8 @@ package struct SceneLayout: Codable, Equatable {
 
     package init(mode: Mode = .camera, box: Box = Box(x: 0.5, y: 0.5, width: 0.4), crop: CGRect? = nil, fill: Bool? = nil, source: Int? = nil, files: [Int]? = nil,
                  zoom: Double? = nil, panX: Double? = nil, panY: Double? = nil, stack: Stack? = nil,
-                 arrangement: Arrangement? = nil, cards: [Card]? = nil, screenSide: ScreenSide? = nil, gaps: Bool? = nil, behind: String? = nil) {
+                 arrangement: Arrangement? = nil, cards: [Card]? = nil, screenSide: ScreenSide? = nil, gaps: Bool? = nil, faces: FaceShape? = nil, behind: String? = nil) {
+        self.faces = faces
         self.behind = behind
         self.gaps = gaps
         self.screenSide = screenSide
@@ -136,6 +139,8 @@ package struct SceneLayout: Codable, Equatable {
         (arrangement, cards, stack) = (known, all, nil)
         screenSide = try? c.decodeIfPresent(ScreenSide.self, forKey: .screenSide)
         gaps = try? c.decodeIfPresent(Bool.self, forKey: .gaps)
+        // A shape from a newer version: circles.
+        faces = try? c.decodeIfPresent(FaceShape.self, forKey: .faces)
     }
 
     /// Where the crop is, in a picture this size.

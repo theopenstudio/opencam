@@ -15,6 +15,11 @@ extension PresentModel {
         sub(menu, "Face Size", "person.crop.circle") { sizes in
             for one in FaceSize.allCases { kit.add(sizes, one.label, nil, checked: one == faceSize) { [weak self] in self?.faceSize = one } }
         }
+        if app.scene.scene.floatsFaces {
+            sub(menu, "Face Shape", faceShape.icon) { list in
+                for one in FaceShape.allCases { kit.add(list, one.label, one.icon, checked: one == faceShape) { [weak self] in self?.faceShape = one } }
+            }
+        }
         let shown = showsFace
         kit.add(menu, shown ? "Hide My Face" : "Show My Face", shown ? "eye.slash" : "eye") { [weak self] in self?.showFace(!shown) }
         sub(menu, "View", "rectangle.3.group") { list in
@@ -22,6 +27,14 @@ extension PresentModel {
             for one in PresentView.allCases { kit.add(list, one.label(guest: guest), one.icon, checked: one == picked) { [weak self] in self?.setView(one) } }
         }
         let all = there()
+        if all.count > 1 {
+            sub(menu, "Screens", "rectangle.on.rectangle") { list in
+                for one in all {
+                    let on = monitors.contains { $0.id == one.id }
+                    kit.add(list, one.name, nil, on: adding == nil && !(on && monitors.count == 1), checked: on) { [weak self] in self?.turn(one, on: !on) }
+                }
+            }
+        }
         if monitors.count > 1 {
             // Only over the screen is there more than one monitor to show.
             if view == .over || shownView == .over { sub(menu, "Show", "display.2") { list in
@@ -45,6 +58,8 @@ extension PresentModel {
                 kit.add(list, "Take Out of the Stream", "person.crop.circle.badge.xmark") { [weak self] in self?.app.call.remove(one.id) }
             }
         }
+        let panel = panelUp
+        kit.add(menu, panel ? "Hide Panel" : "Show Panel", "sidebar.right") { [weak self] in self?.showPanel(!panel) }
         menu.addItem(.separator())
         kit.add(menu, "Back to OpenCam", "macwindow.on.rectangle") { [weak self] in self?.back() }
     }

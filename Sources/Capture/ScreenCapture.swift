@@ -282,7 +282,7 @@ package final class ScreenCapture: NSObject {
             } catch { done(error) }
         }, ask: { [weak self, weak stream] in
             guard let self, let stream, self.stream === stream else { return }
-            stream.updateConfiguration(Self.setup(self.asked, sound: self.sound)) { _ in }
+            stream.updateConfiguration(HideWatch.nudged(Self.setup(self.asked, sound: self.sound))) { _ in }
         })
     }
 

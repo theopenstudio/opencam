@@ -430,7 +430,7 @@ final class PresentGuestTests: XCTestCase {
 
     func testTheStreamOpensAfterTheMonitorIsSharedAndBeforeTheTake() async throws {
         var at: [(screen: Bool, taking: Bool, phase: PresentModel.Phase)] = [], shares = 0
-        present.openStream = { [unowned self] in
+        present.openStream = { [unowned self] _ in
             at.append((scene.screenSize != nil, model.isTaking, present.phase))
             return true
         }
@@ -451,7 +451,7 @@ final class PresentGuestTests: XCTestCase {
 
     /// The window is still there, so why is said where you look.
     func testAStreamThatCantOpenStartsNothing() async throws {
-        present.openStream = { [unowned self] in model.problem = "Set up calls first."; return false }
+        present.openStream = { [unowned self] _ in model.problem = "Set up calls first."; return false }
         engine.turnOff()
         present.press(streams: true)
         XCTAssertEqual(present.phase, .starting)
@@ -462,7 +462,7 @@ final class PresentGuestTests: XCTestCase {
     }
 
     func testWhyNobodyCanJoinIsSaidNearYourFace() async throws {
-        present.openStream = { [unowned self] in model.problem = "Set up calls first."; return false }
+        present.openStream = { [unowned self] _ in model.problem = "Set up calls first."; return false }
         try await presenting()
         present.invite()
         XCTAssertEqual(present.door, .cant("Set up calls first."))
@@ -498,7 +498,7 @@ final class PresentGuestTests: XCTestCase {
 
     func testTheButtonOpensAStreamOrCopiesItsLink() async throws {
         var opened = 0, copied = 0, streaming = false
-        present.openStream = { opened += 1; streaming = true; return true }
+        present.openStream = { _ in opened += 1; streaming = true; return true }
         present.copyStreamLink = { copied += 1 }
         present.isStreaming = { streaming }
         try await presenting()
@@ -536,7 +536,7 @@ final class PresentGuestTests: XCTestCase {
         var streaming = false
         present.isStreaming = { streaming }
         try await presenting()
-        XCTAssertEqual(titles(menu()), ["Pause", "Stop and Save", "Turn Mic Off", "Camera: Camera", "Face Size", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Back to OpenCam"])
+        XCTAssertEqual(titles(menu()), ["Pause", "Stop and Save", "Turn Mic Off", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Show Panel", "Back to OpenCam"])
         var views = try XCTUnwrap(menu().items.first { $0.title == "View" }?.submenu)
         XCTAssertEqual(titles(views), ["Face Over the Screen", "Face Beside the Screen", "Face Above the Screen", "Just Me", "Only the Screen"])
         XCTAssertEqual(views.items.map(\.state), [.on, .off, .off, .off, .off])

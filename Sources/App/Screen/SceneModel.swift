@@ -97,6 +97,19 @@ final class SceneModel: ObservableObject {
             if !restoring { changed() }
         }
     }
+    /// How the faces that float over a screen are cut. The same for everybody.
+    @Published var faces = UserDefaults.standard.string(forKey: "faceShape").flatMap(FaceShape.init) ?? .circle {
+        willSet { if newValue != faces, !restoring { willChange?(false) } }
+        didSet {
+            UserDefaults.standard.set(faces.rawValue, forKey: "faceShape")
+            guard !restoring else { return }
+            // What was put by hand keeps its height and middle.
+            var was = scene
+            was.faces = oldValue == .circle ? nil : oldValue
+            cards = was.shaped(faces).cards
+            changed()
+        }
+    }
     /// The picture behind the tiles in the Studio.
     struct Ground: Equatable {
         /// Which one it is, in the Studio's list, and where that is.
@@ -151,8 +164,8 @@ final class SceneModel: ObservableObject {
     /// Before something changes. true: something is being dragged.
     var willChange: ((Bool) -> Void)?
 
-    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, gaps: Bool, ground: Ground?, screenSide: ScreenSide?, file: SceneFile }
-    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, gaps: gaps, ground: ground, screenSide: screenSide, file: file) }
+    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, gaps: Bool, faces: FaceShape, ground: Ground?, screenSide: ScreenSide?, file: SceneFile }
+    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, gaps: gaps, faces: faces, ground: ground, screenSide: screenSide, file: file) }
 
     /// Back to how it was, as if it never changed.
     func restore(_ old: Saved) {
@@ -164,6 +177,7 @@ final class SceneModel: ObservableObject {
         restoring = true
         if fill != old.fill { fill = old.fill }
         if gaps != old.gaps { gaps = old.gaps }
+        if faces != old.faces { faces = old.faces }
         restoring = false
         ground = old.ground
         boxes = old.boxes
@@ -203,7 +217,7 @@ final class SceneModel: ObservableObject {
     var scene: SceneLayout {
         SceneLayout(mode: mode, box: box, crop: crop, fill: (arrangement != nil || mode == .background) && fill ? true : nil, source: source, files: fileNumbers,
                     zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil,
-                    stack: stacked ? stack : nil, arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide, gaps: arrangement == nil ? nil : gaps, behind: podcast ? ground?.file : nil)
+                    stack: stacked ? stack : nil, arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide, gaps: arrangement == nil ? nil : gaps, faces: arrangement == nil || faces == .circle ? nil : faces, behind: podcast ? ground?.file : nil)
     }
     var stacked: Bool { frame == .tall && arrangement == nil && mode != .camera }
     func isMode(_ one: SceneLayout.Mode) -> Bool { arrangement == nil && mode == one }
@@ -249,7 +263,7 @@ final class SceneModel: ObservableObject {
     /// The layout now, and the side the screen would go to in the next one.
     var rowScene: SceneLayout {
         var now = scene
-        (now.screenSide, now.gaps) = (screenSide, gaps)
+        (now.screenSide, now.gaps, now.faces) = (screenSide, gaps, faces == .circle ? nil : faces)
         return now
     }
 
@@ -295,7 +309,8 @@ final class SceneModel: ObservableObject {
     private func lay(_ new: SceneLayout) {
         mode = new.mode
         arrangement = new.arrangement
-        cards = new.cards
+        // Faces are the shape picked here, also in a layout from before it was picked.
+        cards = new.floats ? new.shaped(faces).cards : new.cards
     }
 
     /// Faces are found a moment after a layout is picked. Not a change of its own to undo.
@@ -425,9 +440,10 @@ final class SceneModel: ObservableObject {
     func expect(_ new: SceneLayout?) { wanted = new }
 
     /// Puts one card where it was dragged to outside the window. One drag is one step to undo.
-    func place(_ source: CardSource, at box: SceneLayout.Box) {
+    /// `step`: false where it goes along with a change that is already a step of its own.
+    func place(_ source: CardSource, at box: SceneLayout.Box, step: Bool = true) {
         guard arrangement != nil, scene.shows(source), scene.card(source)?.box != box else { return }
-        willChange?(true)
+        if step { willChange?(true) }
         cards = scene.with(source) { $0.box = box }.cards
         changed()
     }
@@ -682,6 +698,8 @@ struct ScreenMenu: View {
     /// A take records it now.
     var recording = false
     @ObservedObject var hidden = HiddenFromScreen.shared
+    /// Home shows its own picture card in place of the words.
+    var tip = true
 
     var body: some View {
         let shared = scene.hideScreen, said = hidden.said(shared)
@@ -692,10 +710,12 @@ struct ScreenMenu: View {
             if scene.podcast { Toggle("Record its sound", isOn: Binding(get: { scene.wantsSound }, set: { _ in scene.toggleSound() })) }
             Divider()
             ForEach(scene.choices) { choice in Toggle(choice.title, isOn: Binding(get: { choice.on }, set: { _ in scene.use(choice.scene) })) }
-            if scene.canSwap || fills || scene.scene.canGap { Divider() }
+            let floating = scene.scene.floatsFaces
+            if scene.canSwap || fills || scene.scene.canGap || floating { Divider() }
             if scene.canSwap { Button("Swap sides") { scene.swapSides() } }
             if fills { Toggle("Fill", isOn: Binding(get: { scene.fill }, set: { scene.fill = $0 })) }
             if scene.scene.canGap { Toggle("Margins", isOn: $scene.gaps) }
+            if floating { Menu("Faces") { FaceChoices(shape: scene.faces) { scene.faces = $0 } } }
             if let size = scene.recorded { Text("Screen \(Int(size.width))x\(Int(size.height))") }
             Divider()
             HideItems(items: hidden.items(shared))
@@ -709,7 +729,33 @@ struct ScreenMenu: View {
         }
         .onAppear { hidden.look() }
         .onHover { if $0 { hidden.look() } }
-        .accessibilityLabel(["Screen layout", said].compactMap { $0 }.joined(separator: ", ")).howTo("Add screen")
+        .accessibilityLabel(["Screen layout", said].compactMap { $0 }.joined(separator: ", ")).howTo("Add screen", nativeTooltip: tip)
+    }
+}
+
+/// Picks a screen, window or app.
+struct AddScreenButton: View {
+    @ObservedObject var scene: SceneModel
+    var compact = false
+    var tip = true
+
+    var body: some View {
+        Button { scene.chooseScreen() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "display")
+                if !compact { Text("Add screen...") }
+            }
+        }
+        .buttonStyle(.pill).accessibilityLabel("Add screen").howTo("Add screen", nativeTooltip: tip)
+    }
+}
+
+/// The three shapes of the faces, in a menu.
+struct FaceChoices: View {
+    let shape: FaceShape, pick: (FaceShape) -> Void
+
+    var body: some View {
+        ForEach(FaceShape.allCases) { one in Toggle(one.label, isOn: Binding(get: { shape == one }, set: { _ in if shape != one { pick(one) } })) }
     }
 }
 
@@ -774,19 +820,13 @@ struct SceneBar: View {
     var compact = false
     /// Home doesn't have it.
     var presents = false
+    /// Home has Add screen and the Screen menu in the row above the picture.
+    var screens = true
 
     var body: some View {
         HStack(spacing: compact ? 4 : 7) {
-            if !scene.hasScreen {
-                Button { scene.chooseScreen() } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "display")
-                        if !compact { Text("Add screen...") }
-                    }
-                }
-                .buttonStyle(.pill).accessibilityLabel("Add screen").howTo("Add screen")
-            } else {
-                ScreenMenu(scene: scene, compact: compact, recording: model.state == .recording)
+            if screens {
+                if !scene.hasScreen { AddScreenButton(scene: scene, compact: compact) } else { ScreenMenu(scene: scene, compact: compact, recording: model.state == .recording) }
             }
             // Before a take, the big buttons below start it.
             if presents, model.isTaking, !model.inLobby { PresentButton(present: model.present, compact: compact) }
@@ -799,6 +839,6 @@ struct SceneBar: View {
             }
             .fixedSize().disabled(model.state != .idle).accessibilityLabel("Frame: \(scene.frame.label)").howTo("Frame", model.held)
         }
-        .fixedSize().focusable(false).tourStop(.screen)
+        .fixedSize().focusable(false).tourStop(.screen, when: screens)
     }
 }

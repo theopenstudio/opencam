@@ -2,12 +2,23 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.123 (2026-12-28)
+## 1.125 (2026-12-28)
 
 - Hide apps and windows from the shared screen (ARI-1287): in calls, streams, takes and quick screen recordings. Viewers see what is behind, and what is hidden is not recorded at all.
 - Password managers are on the list from the start. An app stays hidden until you show it again, a window until it closes or OpenCam quits.
 - The menu is on the Screen pill, on a right-click on the shared screen, on a line for each screen in the Studio's Side panel, and under Hide from Screen while you present. Settings, General has the list.
 - Tested with made-up apps and windows. Not tried on a real screen yet.
+
+## 1.124 (2026-12-28)
+
+- Start a stream from Home (ARI-1283): above the picture, outside it and always there, are Camera, Mic, Add screen, Record and Start stream. Record starts the take in one click.
+- Start stream, and Stream in Record, open Invite people first: the link with Copy link, an email line for one or more people, and which monitors. Nothing is recorded and nobody can come in before Start streaming. Email it opens a ready mail in your own mail app.
+- A dark see-through panel along the side of your monitor while you stream: the time, Pause and Stop, who is in and who waits, the link, the shape of the faces and your screens. Clicks go through it everywhere but on its buttons. Hide leaves the time in the corner. Never in the video.
+- Screens go in and out of a take while it runs. Each is saved whole in a file of its own.
+- Faces over a screen can be Circle, Square or Wide, for everybody at once, also while recording and later in the editor, for each part. Older takes look as they did.
+- Rest the mouse on a way to start, or on a button above Home's picture, and a small moving picture shows what it does.
+- Choosing a camera on Home stays on Home. It opened Record before.
+- Checked with made-up monitors, people and pictures drawn off screen. Not tried with real people, or on a real screen, yet.
 
 ## 1.122 (2026-12-28)
 

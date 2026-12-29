@@ -1,5 +1,6 @@
 @testable import Capture
 import CoreMedia
+import ScreenCaptureKit
 import XCTest
 
 /// Nothing on the hidden list in a picture, with a made-up macOS. No screen is captured and nothing is opened.
@@ -240,6 +241,27 @@ final class HideGateTests: XCTestCase {
         XCTAssertTrue(shows(watch, mac))
         mac.wait(2)
         XCTAssertEqual(mac.asks, 1)
+    }
+
+    func testAStillScreenIsAskedUntilAPictureComes() {
+        let mac = Mac()
+        mac.windows = [.init(id: 5, pid: 12)]
+        let watch = running(mac)
+        board.list = HideList(windows: [5])
+        mac.list()
+        mac.confirm()
+        for _ in 0..<12 { mac.wait(1) }
+        XCTAssertGreaterThan(mac.asks, 5, "It never gives up, as the held picture shows what was hidden")
+        let asked = mac.asks
+        XCTAssertTrue(shows(watch, mac))
+        for _ in 0..<4 { mac.wait(1) }
+        XCTAssertEqual(mac.asks, asked)
+    }
+
+    /// The same setup again brings no new picture of a still screen.
+    func testEachAskIsAnotherSetup() {
+        let a = HideWatch.nudged(SCStreamConfiguration()).minimumFrameInterval, b = HideWatch.nudged(SCStreamConfiguration()).minimumFrameInterval
+        XCTAssertNotEqual(a, b)
     }
 
     func testStoppedWhileHeldNothingGoesOn() {

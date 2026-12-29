@@ -144,6 +144,7 @@ final class SnippetModel: ObservableObject {
         recorder.onState = { [weak self] in self?.changed($0) }
         recorder.onLevel = { [weak self] in self?.level = $0 }
         recorder.onTrouble = { [weak self] in self?.trouble = $0 }
+        recorder.onAsk = { done in MainActor.assumeIsolated { HiddenFromScreen.shared.ask(done) } }
         recorder.onFinish = { [weak self] in self?.finished($0) }
         cameras = CaptureEngine.present()
         for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {

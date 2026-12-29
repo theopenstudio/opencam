@@ -233,18 +233,26 @@ final class HideWatch {
         let before = gate.passed
         gate.applied(leavingOut: plan.apps, at: mac.now())
         waits = 0
-        again(before, 3)
+        again(before)
         if !gate.waitsFor.isEmpty { later(1) }
     }
 
-    /// A still screen sends nothing, so what was just hidden would stay in the held picture.
-    private func again(_ before: Int, _ times: Int) {
+    /// A still screen sends nothing, so what was just hidden would stay in the held picture. Asked until one comes.
+    private func again(_ before: Int, _ tries: Int = 0) {
         let asked = version
-        mac.after(0.5) { [weak self] in
-            guard let self, !ended, times > 0, asked == version, asked == confirmed, !gate.isHeld, gate.passed == before else { return }
+        mac.after(tries < 3 ? 0.5 : 2) { [weak self] in
+            guard let self, !ended, asked == version, asked == confirmed, !gate.isHeld, gate.passed == before else { return }
             link?.ask()
-            again(before, times - 1)
+            again(before, tries + 1)
         }
+    }
+
+    private static var odd = false  // main
+    /// macOS sends a new picture of a still screen only when the setup is another one, measured on macOS 27.2. A hair more pictures a second is enough.
+    static func nudged(_ setup: SCStreamConfiguration) -> SCStreamConfiguration {
+        odd.toggle()
+        setup.minimumFrameInterval = CMTime(value: 1, timescale: odd ? 31 : 30)
+        return setup
     }
 
     /// An app that is waited for is not in macOS's list yet.

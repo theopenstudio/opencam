@@ -98,7 +98,9 @@ extension EditorModel {
     private func dragCards(_ body: (SceneLayout) -> SceneLayout) {
         guard let s = layout(at: head.recorded) else { return }
         let t = head.recorded - s.offset, file = s.media.movie.lastPathComponent, length = s.length
-        drag { new in relayout(&new, file) { $0.change(in: $0.stretch(at: t, in: length).range, body) } }
+        // A stretch can have faces of more than one shape, and `body` was made from the one that shows.
+        let shape = s.scene.faces ?? .circle
+        drag { new in relayout(&new, file) { $0.change(in: $0.stretch(at: t, in: length).range) { body($0.shaped(shape)).shaped($0.faces ?? .circle) } } }
         showLayers()
     }
 

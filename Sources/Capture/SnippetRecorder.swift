@@ -202,7 +202,7 @@ package final class SnippetRecorder: NSObject {
                 guard let id else { throw RecorderError("OpenCam could not tell which monitor that is.") }
                 stream.updateContentFilter(try HideWatch.filter(content, plan, display: id)) { error in DispatchQueue.main.async { done(error) } }
             } catch { done(error) }
-        }, ask: { [weak stream] in stream?.updateConfiguration(setup) { _ in } }))
+        }, ask: { [weak stream] in stream?.updateConfiguration(HideWatch.nudged(setup)) { _ in } }))
     }
 
     private func drop(_ watch: HideWatch?) {
