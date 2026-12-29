@@ -44,6 +44,7 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
         if Self.hasKey, presenterKey == nil {
             presenterKey = GlobalKeys([SnippetKey.presenter.code], first: 120, with: SnippetKey.presenter.modifiers) { [weak self] _ in self?.pressPresenter() }
         } else if !Self.hasKey { presenterKey = nil }
+        present?.pen.registerKeys()
         wire()
         changed()
     }
@@ -51,6 +52,7 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
     /// Other keys were picked, or are about to be typed: the old ones must not start a recording then.
     func rest(_ resting: Bool) {
         (keys, pauseKey, presenterKey) = (nil, nil, nil)
+        present?.pen.dropKeys()
         if !resting { install() }
     }
 

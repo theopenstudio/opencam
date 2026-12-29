@@ -13,7 +13,7 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Capture` | Camera, mic and screen, written as files on one timeline, and the marks made meanwhile | `Document` |
 | `Call` | A call with guests who join from a link: the short links and the call's passes, what the call page and OpenCam tell each other (checked here, since guests' names become folders), each guest's own recording kept piece by piece as it arrives and joined when whole, and lining it up with the take by the Mac's clock | `Document` |
 | `Transcription` | Speech to words | `Document`, and FluidAudio, the only outside code |
-| `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms, and what was said is off with a room, kept in the Training folder) | `Document` |
+| `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms, and what was said is off with a room, kept in the Training folder). It also reads a screen file for keys and passwords with Apple's Vision, and draws the covers over them | `Document` |
 | `Interop` | Files for other editing programs, the list of a take's separate tracks (`TakeTracks`) and saving them (`TrackSaver`), what happens after a take, and everything asked of Footage | `Document`, `Editing`, `Render` |
 | `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, writes the person's Clean up decisions in the Training folder, and builds each prompt from the app's instructions, the person's own, and what they decided before. It also writes a script from the person's content library, their ratings and a style, and keeps the generation log of every script it wrote and their ratings, in the Training folder, and reads the scripts the person trained on back into the next prompt, on this Mac. The chat about the open script is here too: what it reads and sends, finding a suggestion's lines, and the kept chats; the app does the changing, through the same save as a line edit. Also the KIE client that makes rooms, and the words it is told. `AIRoute` decides which AI each feature uses | `Document`, `Editing` |
 | `Ideas` | The person's ideas, skills and styles, which are Markdown files in folders they picked, and the studio folder around them. The only code that reads or writes an idea | Nothing |
@@ -222,6 +222,12 @@ Stream is Present with people in it (see [Stream](features/recording/stream.md))
 The call is a web page in WebKit, and WebKit slows pages it thinks nobody sees. Measured with a hidden app on 2026-12-28: a page in a hidden window runs its timers at half speed or less and draws nothing. In a panel with `canHide = false`, also a see-through one, it runs at full speed. So while you present, the call's page is always in a window that stays, moved there before OpenCam's window hides.
 
 *Instead of:* a call of its own inside Present, which would be a second door, a second recorder and a second set of files. Or inviting only from a room of the Studio, where one has to know beforehand that somebody comes.
+
+### 22. A cover for a key is on the screen file's picture
+
+Keys and passwords found in a screen recording (see [Keys and passwords](features/editing/keys.md)) are kept by the screen file they show in, in that file's own time, as fractions of its picture. The covers are drawn on that picture before the layout, crop, zoom or cut, so they are right in every one of them, and in the parts added later. They are in the take's edit apart from the timeline, so Undo never uncovers a key. The recording is never changed, and what the text says is never saved.
+
+*Instead of:* a mask like the ones drawn by hand. That is in the finished frame and in the edit's time, so it would have to follow every layout, move and cut.
 
 ### Shared camera preview
 

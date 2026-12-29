@@ -116,6 +116,8 @@ package struct RawPackage {
     var pointers: [URL] = []
     /// What was written in the call's chat during each recording that has it. See `ChatTrack`.
     var chats: [(file: URL, track: ChatTrack)] = []
+    /// Keys are covered in the finished video. These files are raw, so the readme says they show.
+    var coveredKeys = false
     package var hasTranscript: Bool { transcript != nil }
 
     // MARK: Writing
@@ -583,6 +585,7 @@ package struct RawPackage {
             lines.append("room/ has the frame expansion the take sits in: " + what.joined(separator: ", ") + ". The raw files are the camera alone, without the expansion.")
         }
         if !edit.hidden.isEmpty { lines.append("Blurs are not in here. These are the raw recordings, so anything that was blurred can be seen.") }
+        if coveredKeys { lines.append("Covered keys are not covered in here. These are the raw recordings, so the keys and passwords in the screen recording can be read.") }
         let lost = missing + roomFailed
         if !lost.isEmpty { lines += ["", "Could not be found, and is not in here:"] + lost.map { "    \($0)" } }
         return lines.joined(separator: "\n") + "\n"

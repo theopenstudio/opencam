@@ -25,6 +25,7 @@ struct TracksSheet: View {
     static func tall(in window: Double) -> Double { max(220, min(560, window - 270)) }
     @State var tracks: TakeTracks?
     @State private var problem: String?
+    @State private var coveredKeys = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -44,6 +45,16 @@ struct TracksSheet: View {
             } else {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Looking at the files") }.frame(maxWidth: .infinity, minHeight: 120)
             }
+            if coveredKeys {
+                Label("Keys are covered in the finished video only. The screen track is saved as it was recorded, with them showing.", systemImage: "key.fill")
+                    .font(.callout).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true)
+            }
+            if let wait = model.keyWait {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(KeyWaitNotice.text).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 10) { KeyWaitNotice(model: model, finder: model.keyFinder, wait: wait) }
+                }
+            }
             KitLine()
             TrackStatus(model: model)
             HStack {
@@ -57,6 +68,7 @@ struct TracksSheet: View {
         }
         .padding(20).frame(width: 600)
         .task(id: take.id) {
+            coveredKeys = !model.keyFinder.covered(take.movie).isEmpty
             guard tracks == nil else { return }
             let movie = take.movie
             do { tracks = try await Task.detached(priority: .userInitiated) { try await AppModel.tracks(of: movie) }.value } catch { problem = error.localizedDescription }

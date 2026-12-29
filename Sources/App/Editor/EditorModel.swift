@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import Agents
 import Assist
 import AppKit
@@ -167,6 +168,17 @@ final class EditorModel: ObservableObject {
     /// The guest whose name is being typed.
     @Published var renaming: Guest?
     private(set) var turns: [String: [Turn]]?
+    /// Keys and passwords found in the screen's picture. Not part of undo.
+    @Published private(set) var keys: KeysFound?
+    /// The one picked in Items or on the timeline.
+    @Published var pickedKey: UUID?
+    /// The screen files of the take, to look at for keys.
+    private(set) var screenFiles: [(name: String, url: URL)] = []
+    /// The recording each screen file was made beside, by name. Kept so a drawing never reads the disk.
+    private(set) var screenOwners: [String: String] = [:]
+    /// Tests give it one with a look of their own.
+    var keyFinder = KeyFinder.shared { didSet { watchKeys() } }
+    private var keyWatch: AnyCancellable?
     @Published var problem: String?
     @Published var selection: Selection? { didSet { selected() } }
     /// Dragging inside the selected card changes what shows in it, not where it is.
@@ -270,6 +282,7 @@ final class EditorModel: ObservableObject {
             history = edit.history ?? History()
             finds = edit.finds
             turns = edit.turns
+            keys = edit.keys
         } catch {
             timeline = Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
             canSave = false
@@ -295,6 +308,7 @@ final class EditorModel: ObservableObject {
             MainActor.assumeIsolated { self?.addOnsChanged() }
         }
         color.attach(self)
+        watchKeys()
         Task { await load() }
     }
 
@@ -754,7 +768,8 @@ final class EditorModel: ObservableObject {
             maker.maximumSize = CGSize(width: 200, height: 200)
             maker.requestedTimeToleranceBefore = slack
             maker.requestedTimeToleranceAfter = slack
-            if let image = try? await maker.image(at: EditMedia.time(shot.range.start + shot.shift)).image {
+            let at = shot.range.start + shot.shift
+            if let read = try? await maker.image(at: EditMedia.time(at)), let image = media.covered(read.image, file: url, at: [at, read.actualTime.seconds]) {
                 found.append((Double(i) * step, image))
                 if !replaces { pictures = found }
             }
@@ -1384,6 +1399,7 @@ final class EditorModel: ObservableObject {
             edit.history = history
             edit.finds = finds
             edit.turns = turns
+            edit.keys = keys
             try edit.save(for: take.movie)
             onSaved?()
             return true
@@ -1415,6 +1431,21 @@ final class EditorModel: ObservableObject {
         guard !closed, turns != new else { return }
         turns = new
         save()
+    }
+
+    /// Saves what was found or chosen, and draws the picture again if other things are covered now.
+    func keep(keys new: KeysFound?) {
+        guard !closed, keys != new else { return }
+        keys = new
+        save()
+        guard let old = media?.keys, old != new?.covered ?? [:] else { return }
+        media?.cover(new)
+        rebuild()
+    }
+
+    /// The panel and the timeline say how far a look is.
+    private func watchKeys() {
+        keyWatch = keyFinder.$progress.map { [path = take.movie.path] in $0[path] }.removeDuplicates().dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
     private func travel(_ body: (inout Edit) -> String?) -> String? {
@@ -1596,6 +1627,7 @@ final class EditorModel: ObservableObject {
     private func selected() {
         if let id = linkNote, selection != .note(id) { linkNote = nil }
         endNudge()
+        if selection != nil { pickedKey = nil }
         var card = false
         if case .card? = selection { card = true }
         if card { pickedAt = head.recorded }
@@ -2231,7 +2263,13 @@ final class EditorModel: ObservableObject {
         if new.said.isEmpty { new.said = media?.said ?? [] }
         if new.layers.isEmpty { new.layers = media?.layers ?? [:] }
         if new.guests.isEmpty { new.guests = media?.guests ?? [:] }
+        new.cover(keys)
+        screenFiles = new.keyFiles
+        for movie in ([new] + new.more.compactMap(\.media) + Array(new.fills.values)).map(\.movie) {
+            for url in SceneFile.allScreenURLs(for: movie) { screenOwners[url.lastPathComponent] = movie.lastPathComponent }
+        }
         media = new
+        checkKeys()
     }
 
     func setGuests(_ guests: [String: EditMedia]) { media?.guests = guests }

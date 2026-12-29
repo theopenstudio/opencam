@@ -268,7 +268,7 @@ final class PresenterModeTests: XCTestCase {
 
     func testItsKeysAreControlOptionFAndCanBeChanged() {
         XCTAssertEqual(SnippetKey.presenter.shown, "\u{2303}\u{2325}F")
-        XCTAssertEqual(Set(SnippetKey.Use.allCases.map { SnippetKey.usual($0).shown }).count, 3)
+        XCTAssertEqual(Set(SnippetKey.Use.allCases.map { SnippetKey.usual($0).shown }).count, SnippetKey.Use.allCases.count, "No two uses come with the same keys")
         SnippetKey(code: 5, flags: [.command, .option], name: "G").save(.presenter)
         XCTAssertEqual(SnippetKey.presenter.shown, "\u{2325}\u{2318}G")
         SnippetKey.usual(.presenter).save(.presenter)

@@ -103,12 +103,6 @@ enum SnippetPlaces {
     }
 }
 
-extension Take {
-    /// What the camera is called in a take whose main picture is the screen.
-    static let ofScreen = "Screen recording"
-    var isOfScreen: Bool { camera == Self.ofScreen }
-}
-
 extension SceneLayout {
     /// The screen with your face in a circle on it.
     static func face(at box: Box) -> SceneLayout {

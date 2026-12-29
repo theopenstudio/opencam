@@ -11,6 +11,7 @@ Hide something in the picture.
 - Its settings show only when a blur is selected, in the [Items panel](items.md) under Blurs.
 - Right-click duplicates or deletes it.
 - It is in the export only. The recording still shows everything, and the app says so.
+- API keys, codes and many passwords in a screen recording are covered without drawing anything: [Keys and passwords](keys.md).
 
 ## How to
 
@@ -28,6 +29,7 @@ Hide something in the picture.
 | 2026-12-07 | Its settings were on top of the list of cuts. | They are under Blurs, and can change several at once. |
 | 2026-12-08 | The Blur menu was in the top bar, away from the other tools. | It is the Masking button, in the row at the bottom. |
 | 2026-12-23 | A mask stayed where it was drawn when the face or the screen under it was moved, so what it hid could show in the export. | The mask remembers the layouts it was drawn over, and covers the same content in the new ones. Tying it to one source when it is drawn was not enough: one mask can cover both, or run through parts with other layouts. Dragging it by hand gives that part its own mask, and the rest goes on following. (ARI-1006) |
+| 2026-12-28 | A key on the screen had to be seen and masked by hand. | [Keys and passwords](keys.md) finds and covers them, listed above the masks in Items (ARI-1288). |
 
 ## Not yet
 

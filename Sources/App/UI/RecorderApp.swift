@@ -259,6 +259,8 @@ struct SettingsView: View {
             }
             HiddenAppsSettings { model.openHowTo("Hide from your screen, step by step") }
                 .padding(.top, 12)
+            FindKeysSetting()
+                .padding(.top, 12)
             Toggle("Ask before Record over and Insert", isOn: $model.askFirst)
                 .help("Off: they start right away, after the countdown.")
                 .padding(.top, 12)
@@ -285,6 +287,7 @@ struct SettingsView: View {
                 SnippetKeyField(.record, "Record, stop and save")
                 SnippetKeyField(.pause, "Pause and go on")
                 SnippetKeyField(.presenter, "Presenter mode, on and off")
+                SnippetKeyField(.pen, "Draw on the screen")
             }
             LabeledContent("How to") {
                 Button("Open How to...") { model.openHowTo() }.help("Opens the How to card in the main window.")
