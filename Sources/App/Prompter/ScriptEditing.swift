@@ -168,10 +168,15 @@ struct PrompterHeader: View {
                 textSize
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { nameAndPencil; textSize; follow }
+                    HStack(spacing: 8) { nameAndPencil; textSize; keyV; follow }
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) { nameAndPencil }
-                        HStack(spacing: 8) { textSize; Spacer(minLength: 0); follow }
+                        HStack(spacing: 8) { textSize; Spacer(minLength: 0); keyV; follow }
+                    }
+                    // In the smallest window there is no room for the key.
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) { nameAndPencil }
+                        HStack(spacing: 4) { textSize; Spacer(minLength: 0); follow }
                     }
                 }
             }
@@ -230,8 +235,9 @@ struct PrompterHeader: View {
         TextSizeButtons(help: "Text size", size: $prompter.fontSize, range: PrompterModel.fontRange, smaller: prompter.smaller, larger: prompter.bigger)
     }
 
-    @ViewBuilder private var follow: some View {
-        KeyCap("V")
+    private var keyV: some View { KeyCap("V") }
+
+    private var follow: some View {
         Toggle("Follow Voice", isOn: Binding(get: { voice.isOn }, set: { if $0 != voice.isOn { voice.toggle() } }))
             .toggleStyle(.switch)
             .font(.system(size: 12.5, weight: .medium))
