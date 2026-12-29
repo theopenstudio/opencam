@@ -169,24 +169,17 @@ final class HowToLibraryTests: XCTestCase {
         try await shot(card(), size, "howto-search", out)
     }
 
-    /// Room for every word of a section, and a little over.
-    private static func tall(_ section: HelpSection) -> Double {
-        section.entries.reduce(900) { $0 + 64 + Double($1.text.count) / 90 * 22 + Double($1.text.filter { $0 == "\n" }.count) * 22 }
-    }
-
-    /// Every section of the card, one tall picture each, to check off one by one. HOWTO_ALL names a folder.
+    /// Every section of the card, one picture each with every how-to in it, to check off one by one. HOWTO_ALL names a folder.
     @MainActor
     func testEverySection() async throws {
         guard let out = ProcessInfo.processInfo.environment["HOWTO_ALL"] else { throw XCTSkip("no HOWTO_ALL") }
         _ = NSApplication.shared
-        let model = AppModel(engine: PretendEngine())
-        let suite = UUID().uuidString, help = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { help.removePersistentDomain(forName: suite) }
         for (n, section) in HelpCatalog.sections.enumerated() where section.title != "What's new" {
-            help.set(section.title, forKey: "helpSection")
-            let name = section.title.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
-            try await shot(HowToOverlay(model: model, library: library, tab: .howTo, area: nil).defaultAppStorage(help),
-                           CGSize(width: 1100, height: Self.tall(section)), String(format: "%02d-", n) + name, out)
+            let view = HowToSection(section: section, marked: nil, library: library, go: { _ in }, explain: { _ in }, notesTour: {}, guide: {})
+                .padding(24).frame(width: 640)
+            let tall = NSHostingView(rootView: view.environment(\.fit, Fit.of(CGSize(width: 1100, height: 800)))).fittingSize.height
+            let name = section.title.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: "-")
+            try await shot(view, CGSize(width: 640, height: min(tall.rounded(.up), 7000)), String(format: "%02d-", n) + name, out)
         }
     }
 }
