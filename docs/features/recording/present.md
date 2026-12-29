@@ -25,7 +25,7 @@ Show a whole monitor, or several, while you talk, without OpenCam's window on th
 - In a vertical video the monitor is a narrow band, so there your face is never smaller than 30% of the width.
 - `Control+Option` with a number changes the layout, as always. In a layout where your face isn't over a monitor, such as Side by side or Screen beside me, the layout says where you are in the video, and dragging your face only moves it on the monitor.
 - Hide My Face is the layout Only screen. With several monitors shown side by side or staggered, they stay as they are, without you. The camera is still recorded.
-- Move the mouse over your face for stop and pause. Right-click it for the rest: Pause, Stop and Save, the mic, which camera it is, the size of your face, Hide My Face, Back to OpenCam, and either Monitor (go over to another one, while one is recorded) or Show (while several are). The menu bar and the Dock have the same menu.
+- Move the mouse over your face for stop and pause. Right-click it for the rest: Pause, Stop and Save, Cancel Recording, the mic, which camera it is, the size of your face, Hide My Face, Back to OpenCam, and either Monitor (go over to another one, while one is recorded) or Show (while several are). The menu bar and the Dock have the same menu.
 - A take keeps its camera, so the menu only says which one it is.
 - The menu bar shows a red dot and the time, orange when paused, also if OpenCam is not in the menu bar otherwise. A left click there goes back to OpenCam. A right-click shows the menu. When you don't present, a click shows the usual menu.
 - `Control+Option+R` stops and saves, and `Control+Option+P` pauses, as in a quick screen recording. With the keys turned off in Settings, they are off here too.
@@ -46,7 +46,7 @@ Not in it: several monitors in a quick screen recording, adding a monitor to sev
 4. Drag your face to where you want it in the video. For another size, right-click it and choose Face Size. For a square or a wide face, choose Face Shape.
 5. Pause with `Control+Option+P`, or with the button on your face.
 6. To go on without the monitors, click OpenCam in the menu bar. The take goes on in Record.
-7. To end the take, right-click your face and choose Stop and Save, or press `Control+Option+R`.
+7. To end the take, right-click your face and choose Stop and Save, or press `Control+Option+R`. To throw it away, choose Cancel Recording.
 8. To change where you and the monitors are, open the take and use the Layout row, or the row of each screen under it. See [Screen sharing](screen-sharing.md).
 9. With several monitors, the layout menus there also have **Monitors, Whole Take** and **Main Monitor, This Part**. See [Rearrange the editor](../editing/layout.md#several-monitors).
 
@@ -60,6 +60,7 @@ Present is tested with a made-up camera and made-up monitors, and the pictures w
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-28 | "I just need a way to cancel." While presenting there was only Stop and Save, so a try that went wrong was always saved. | Cancel Recording in the face's menu and the menu bar, and a trash button beside Stop in the panel (ARI-1301). The same Cancel as in Record: to the Trash, with Put it back. It doesn't ask first, as nothing is lost. |
 | 2026-12-27 | To show a whole monitor you had to share it with Add screen, and OpenCam's own window was in the picture. | Present (ARI-1243). The window goes away, and all of OpenCam is left out of the picture. |
 | 2026-12-27 | A recording of its own for this would be a second kind of take. | It is the take that is going on, with the monitor as its screen and a layout that was already there. Nothing new is saved. |
 | 2026-12-27 | Hiding the window first and then finding out that macOS says no would leave the person with nothing. | The monitor is in the take before the window goes away. |
