@@ -263,6 +263,7 @@ A whole monitor, or several, in your take, with OpenCam's window out of the way.
 |---|---|---|
 | Start by one of three big buttons, each with a line that says what it is. The bar is as high as in a take | Record, Present or Stream, when nothing records | Tested with a made-up camera |
 | Present one or more monitors, before or during a take. The same take goes on in the same file | Present: in Record's bar before a take, beside Add screen during one, and in the Studio's Control bar | Tested, the window going away built |
+| Present with no camera connected: the screen and the voice are recorded, no face floats, and it says so once | Presenter mode, with no camera | Tested with made-up monitors |
 | Tick monitors in a list with a picture and the name of each, or All monitors. Ticks are remembered | Click, then Present or Return, with more than one monitor | Tested, the pictures built |
 | Every chosen monitor saved whole, in a file of its own | Automatic | Tested with made-up monitors |
 | Show them Follow my mouse (the video goes where the mouse stayed about a second), Side by side, or Staggered | The list, or Show in the menu while recording | Tested with a made-up mouse |
@@ -748,10 +749,10 @@ Show a whole monitor, or several, while you talk, without OpenCam's window on th
 
 - **Presenter mode, step by step** (`Control Option F`): 1. Click Presenter mode, before a take or during one. From any app, Control Option F does the same.
 2. The first time, with more than one monitor, tick the ones you want, or click All monitors, then click Turn On or press Return. The next time the same ones are used at once. Right-click the button to choose others.
-3. OpenCam's window goes away, a soft moving line runs around each monitor, and you are recording. If you already were, the same take goes on.
+3. OpenCam's window goes away at once and a soft moving line runs around each monitor. The pill says Starting until you are recording. If you already were, the same take goes on. With no camera connected, your screen and your voice are recorded.
 4. Drag your face to where you want it in the video. A small pill with the time and the buttons goes along.
 5. To turn presenter mode off and go on recording, click its button on the pill. To end the take, click the square. To throw it away, click the trash.
-- **Presenter mode** (`Control Option F`): A whole monitor, or several, is in your take. OpenCam's window goes away and your face floats on a monitor. With no take running, it starts one and records your screen with your face on it. On and off at any time, also many times in one take. Screens you added with Add screen are recorded all along, and are back in the picture when you turn it off.
+- **Presenter mode** (`Control Option F`): A whole monitor, or several, is in your take. OpenCam's window goes away and your face floats on a monitor. With no take running, it starts one and records your screen with your face on it. With no camera connected, it records your screen and your voice. On and off at any time, also many times in one take. Screens you added with Add screen are recorded all along, and are back in the picture when you turn it off.
 - **Several monitors**: Each is saved whole in its own file. With two or more ticked, pick Show. Follow my mouse shows the monitor the mouse stayed on for about a second. Side by side shows all of them the same size. Staggered shows the mouse's monitor big and the others over its corner. Change it while recording under Show, in the menu bar or in the Dock. Your face moves with the mouse, and dragging it to another monitor makes that one the main one. If one is unplugged, your take goes on without it, and it isn't added again when you plug it back in. If one can't be recorded at the start, presenter mode doesn't start and says why.
 - **Draw on the screen** (`Control Option D`): 1. In presenter mode, click the pen on the pill by your face, or press Control Option D from any app.
 2. Drag to draw. The line is on the monitor, in the video, and there for the people with you. Hold Shift for a straight line.
@@ -1257,6 +1258,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.133.1**: Presenter mode works with no camera connected: your screen and your voice are recorded. And OpenCam's window goes away as soon as you turn it on.
 - **Version 1.133**: Keys and passwords are covered in the four pictures of a clip that Claude gets to describe it. OpenCam finds them on this Mac and paints them black before anything is sent. If the pictures can't be checked, only the words are sent. It can miss one, and what you say out loud is not covered.
 - **Version 1.132.1**: The short tour now stops at Presenter mode, Add screen, Open a room and the View row. If you saw the tour before, you get only these, once.
 - **Version 1.132**: One Studio. Home has Record now, Enter studio and Open a room. The Studio has Record, Presenter mode, Add screen and Open a room, with your active rooms under it at the left. Presenter mode is one button, on or off, with a pen to draw on the screen. The plus adds as many as four screens. The editor's View row changes how a part looks. A short tour shows all of it.

@@ -112,6 +112,8 @@ struct PillTime: View {
 }
 
 struct PresentPill: View {
+    /// The window is gone and the take has not begun: there is no time yet, and nothing to press.
+    var starting = false
     var paused = false
     /// There is a chat: a stream is on.
     var chat = false
@@ -125,7 +127,14 @@ struct PresentPill: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            PillTime(clock: clock, paused: paused).padding(.leading, 12).padding(.trailing, 4)
+            Group {
+                if starting {
+                    Text("Starting").font(.system(size: 13, weight: .semibold)).frame(width: 8 + 6 + PillPlaces.time)
+                } else {
+                    PillTime(clock: clock, paused: paused)
+                }
+            }
+            .padding(.leading, 12).padding(.trailing, 4)
             HStack(spacing: 2) {
                 button(paused ? "play.fill" : "pause.fill", paused ? "Go on recording" : "Pause", tint: paused ? .orange : nil) { model?.togglePause() }
                 button("stop.fill", "Stop and save", tint: Color(hex: 0xff6b81)) { model?.stop() }
@@ -143,6 +152,7 @@ struct PresentPill: View {
             button(open == .all ? "chevron.up" : "chevron.down", open == .all ? "Hide Controls" : "Show Controls", on: open == .all) { model?.toggleControls() }
         }
         .padding(.trailing, 4)
+        .disabled(starting)
         .frame(width: PillPlaces.size(chat: chat).width, height: PillPlaces.height, alignment: .leading)
         .foregroundStyle(.white)
         .icy(PillPlaces.height / 2)

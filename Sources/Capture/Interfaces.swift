@@ -136,6 +136,9 @@ package protocol CaptureControlling: AnyObject {
     var noReference: Bool { get }
     /// `camera`: the one to use for reference ("" for none), or to record with when off. nil: as it was.
     func setOwnCard(_ on: Bool, camera: String?)
+    /// A size: while no camera is selected and `ownCard` is off, takes have a black picture of it. nil: not any more.
+    /// Only between takes. It ends by itself when the take has ended or did not start. Nothing is remembered.
+    func goWithoutCamera(_ size: CGSize?)
     /// nil = automatic best format.
     func selectFormat(_ id: String?)
     /// Starts the camera's picture again.
