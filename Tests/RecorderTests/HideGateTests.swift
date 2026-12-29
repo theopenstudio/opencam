@@ -6,7 +6,7 @@ import XCTest
 /// Nothing on the hidden list in a picture, with a made-up macOS. No screen is captured and nothing is opened.
 final class HideGateTests: XCTestCase {
     /// macOS, answering only when the test says so.
-    private final class Mac {
+    fileprivate final class Mac {
         var allowed = true
         var apps: [HidePlan.App] = [], windows: [HidePlan.Window] = [], normal: Set<CGWindowID> = []
         var running: Set<pid_t> = [], dead: Set<pid_t> = [], onScreen: Set<pid_t> = []
@@ -54,7 +54,7 @@ final class HideGateTests: XCTestCase {
         }
     }
 
-    private let board = HideBoard()
+    fileprivate let board = HideBoard()
     private let notes = HidePlan.App(pid: 11, id: "test.notes"), mail = HidePlan.App(pid: 12, id: "test.mail")
 
     /// A stream that runs, with the list applied.
@@ -68,7 +68,7 @@ final class HideGateTests: XCTestCase {
     }
 
     /// A picture made now.
-    private func shows(_ watch: HideWatch, _ mac: Mac) -> Bool { watch.gate.lets(mac.clock) }
+    fileprivate func shows(_ watch: HideWatch, _ mac: Mac) -> Bool { watch.gate.lets(mac.clock) }
 
     func testNothingPassesWhileHeld() {
         let mac = Mac()
@@ -513,5 +513,63 @@ final class HideGateTests: XCTestCase {
         board.list = HideList(apps: ["test.notes"])
         XCTAssertTrue(shows(watch, mac))
         XCTAssertTrue(mac.fetching.isEmpty)
+    }
+}
+
+/// The pen's window is the one window of ours that is in the picture.
+extension HideGateTests {
+    func testOnlyThePenIsLeftInThePicture() {
+        let me: pid_t = 40, own = HidePlan.App(pid: me, id: "test.opencam"), other = HidePlan.App(pid: 11, id: "test.notes")
+        let windows: [HidePlan.Window] = [.init(id: 500, pid: me), .init(id: 501, pid: me), .init(id: 600, pid: 11)]
+        func plan(_ list: HideList = HideList(), ink: Set<CGWindowID>, without: pid_t? = me, kept: Set<CGWindowID> = []) -> HidePlan {
+            list.plan(apps: [own, other], windows: windows, own: without, kept: kept, ink: ink, me: me)
+        }
+        // All of OpenCam is out but the pen.
+        XCTAssertEqual(plan(ink: [500]), HidePlan(apps: [me], exceptions: [500]))
+        // On the list itself, the same, and with windows of ours that are kept besides.
+        XCTAssertEqual(plan(HideList(apps: ["test.opencam"]), ink: [500], without: nil), HidePlan(apps: [me], exceptions: [500]))
+        XCTAssertEqual(plan(ink: [500], kept: [501]).exceptions, [500, 501])
+        // Picked as a hidden window, it still shows.
+        XCTAssertEqual(plan(HideList(windows: [500]), ink: [500]).exceptions, [500])
+        // With nothing of ours left out, the pen needs no exception, and an exception would turn it around: it would be hidden.
+        XCTAssertEqual(plan(HideList(windows: [500, 600]), ink: [500], without: nil), HidePlan(apps: [], exceptions: [600]))
+        // macOS gives a number again: a window of another app with the pen's number is not taken for the pen.
+        XCTAssertEqual(plan(HideList(apps: ["test.notes"]), ink: [600]), HidePlan(apps: [me, 11], exceptions: []))
+    }
+
+    /// A monitor added or taken away changes the pen's windows. The picture is never held for that.
+    func testThePenComesIntoThePictureWithoutHoldingIt() {
+        let mac = Mac(), me = ProcessInfo.processInfo.processIdentifier
+        mac.apps = [HidePlan.App(pid: me, id: "test.opencam")]
+        mac.windows = [.init(id: 500, pid: me)]
+        board.ink = [500]
+        let watch = HideWatch(mac: mac.mac, board: board, own: { true })
+        var first: HidePlan?
+        watch.prepare { first = try? $0.get().1 }
+        mac.list()
+        XCTAssertEqual(first, HidePlan(apps: [me], exceptions: [500]), "In it from the first picture")
+        watch.started(mac.link)
+        // A second monitor: its window is not in macOS's list yet.
+        board.ink = [500, 501]
+        XCTAssertTrue(shows(watch, mac))
+        mac.list()
+        XCTAssertTrue(shows(watch, mac))
+        XCTAssertTrue(mac.updating.isEmpty, "Nothing to tell macOS yet")
+        mac.windows.append(.init(id: 501, pid: me))
+        mac.wait(0.3)
+        mac.list()
+        XCTAssertEqual(mac.updating.map(\.plan.exceptions), [[500, 501]])
+        XCTAssertTrue(shows(watch, mac))
+        mac.confirm()
+        // And gone again.
+        board.ink = [500]
+        mac.list()
+        XCTAssertEqual(mac.updating.map(\.plan.exceptions), [[500]])
+        XCTAssertTrue(shows(watch, mac))
+        mac.confirm()
+        // What is hidden still holds it, the pen or not.
+        board.list = HideList(apps: ["test.notes"])
+        XCTAssertFalse(shows(watch, mac))
+        watch.end()
     }
 }

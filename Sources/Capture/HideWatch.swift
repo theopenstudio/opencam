@@ -154,6 +154,10 @@ final class HideWatch {
     private var no: Int?
     private var ticket = 0, waits = 0, job = 0
     private var spotter: AnyObject?
+    /// Every pen window there was, so a change of them alone is known.
+    private var inked: Set<CGWindowID> = []
+    /// Looks for a new pen window that macOS does not list yet.
+    private var inkLooks = 0
     private static let patience = 10.0
     /// macOS answers in well under a tenth of a second.
     private static let longest = 5.0
@@ -225,6 +229,11 @@ final class HideWatch {
     private func news(_ news: HideBoard.News) {
         guard !ended else { return }
         switch news {
+        case .ink:
+            // Something of ours comes into the picture, so the picture does not have to stand still for it.
+            inkLooks = 0
+            version += 1
+            if !anyway { run() }
         case .list(let moreApps):
             // Whoever is still on it is found again by `running`.
             opened = [:]
@@ -241,7 +250,8 @@ final class HideWatch {
 
     private func make(_ content: HideContent) -> HidePlan {
         if kept == nil { kept = hide.map { content.normal.subtracting($0) } ?? [] }
-        return board.list.plan(apps: content.apps, windows: content.windows, own: own() ? ProcessInfo.processInfo.processIdentifier : nil, kept: kept ?? [])
+        inked.formUnion(board.ink)
+        return board.list.plan(apps: content.apps, windows: content.windows, own: own() ? ProcessInfo.processInfo.processIdentifier : nil, kept: kept ?? [], ink: board.ink)
     }
 
     /// Running, on the list, and not left out by this plan.
@@ -282,6 +292,7 @@ final class HideWatch {
             guard case .success(let content) = result else { busy = false; return fail() }
             let new = make(content), rest = missing(new)
             gate.expect(only: rest)
+            lookAgainForInk(content)
             if new == plan, !failing {
                 busy = false
                 confirmed = asked
@@ -289,7 +300,8 @@ final class HideWatch {
                 if gate.isHeld, !mac.onScreen(rest, sorted(new)) { release() } else { wait() }
                 return
             }
-            gate.hold()
+            // Only the pen's windows differ: there is nothing to keep from the picture.
+            if new.apps != plan.apps || new.exceptions.subtracting(inked) != plan.exceptions.subtracting(inked) || failing { gate.hold() }
             link.update(content, new) { [weak self] error in
                 guard let self, !self.ended, mine == job else { return }
                 busy = false
@@ -300,6 +312,13 @@ final class HideWatch {
                 release()
             }
         }
+    }
+
+    /// A window that was just made may not be in what macOS lists yet. Asked a few times more, or it would stay out for good.
+    private func lookAgainForInk(_ content: HideContent) {
+        guard inkLooks < 20, !board.ink.isSubset(of: content.windows.map(\.id)) else { return }
+        inkLooks += 1
+        mac.after(0.25) { [weak self] in self?.run() }
     }
 
     private func release() {

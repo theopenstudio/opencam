@@ -99,6 +99,8 @@ final class PresentModel: ObservableObject {
     unowned let app: AppModel
     private let store = UserDefaults.standard
     private(set) lazy var windows = PresentWindows(self)
+    /// Drawing on the screen while you present.
+    private(set) lazy var pen = PenModel(self)
     /// The menu bar item, the Dock menu and the keys, which quick recordings have too.
     var menu: SnippetMenu { SnippetModel.shared.windows.menu }
     /// Another monitor is on its way.
@@ -484,6 +486,7 @@ final class PresentModel: ObservableObject {
             if hasGuest || !app.scene.others.isEmpty { app.scene.arrange(layout(view, on: monitor)) }
         }
         app.scene.onArranged?()
+        pen.start()
         windows.sync()
         windows.hideMain()
         watchMouse()
@@ -531,6 +534,7 @@ final class PresentModel: ObservableObject {
         addTurn += 1
         watchMouse()
         app.scene.preferred = nil
+        pen.end()
         windows.sync()
         menu.present = nil
         let had = app.scene.screenSize != nil
