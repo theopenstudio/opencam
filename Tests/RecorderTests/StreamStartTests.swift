@@ -209,8 +209,7 @@ final class StreamStartTests: XCTestCase {
         // With no call set up the room has no call, so nothing goes to the network.
         setUpCalls(false)
         model.go(.podcast)
-        model.newRoom()
-        if let one = model.rooms.picked { model.enterRoom(one) }
+        model.enterRoom(try model.rooms.create())
         for (name, size) in sizes { try await shot(window(size), size, "studio-\(name)", out) }
         engine.movies = [try await DrawnTakes.make(dir, 2, title: "y", wide: true, seconds: 2)]
         model.record()
@@ -219,6 +218,7 @@ final class StreamStartTests: XCTestCase {
         model.stop()
         for _ in 0..<200 where model.state != .idle { try await Task.sleep(for: .milliseconds(20)) }
         model.edit = nil
+        model.choose = { _, _, _, then in then(0) }
         model.leaveRoom()
         try await Task.sleep(for: .milliseconds(300))
     }

@@ -73,13 +73,51 @@ package struct CallRoom: Codable, Equatable, Identifiable {
         package var number: Int?
         /// When you first let them in.
         package var joined: Date
+        /// The email they gave or were invited at, when you let them in.
+        package var email: String?
+        /// The room's link they were let in under. Only while it is still the room's link do they come back without a click.
+        /// Missing in a room from before 1.132, and after an OpenCam from before wrote the file: then they wait, as before.
+        package var link: String?
 
-        package init(identity: String, name: String, number: Int?, joined: Date = Date()) {
-            (self.identity, self.name, self.number) = (identity, name, number)
+        package init(identity: String, name: String, number: Int?, joined: Date = Date(), email: String? = nil, link: String? = nil) {
+            (self.identity, self.name, self.number, self.email, self.link) = (identity, name, number, email, link)
             self.joined = Date(timeIntervalSince1970: joined.timeIntervalSince1970.rounded(.down))
         }
 
         package var label: String { !name.isEmpty ? name : number.map { "Guest \($0)" } ?? "Your guest" }
+    }
+
+    /// Somebody on the room's list by their email: invited by mail, or let in after giving it.
+    package struct Person: Codable, Equatable {
+        package var email: String
+        /// Empty: not known.
+        package var name: String
+        /// When an invite was last sent to them.
+        package var invited: Date?
+        /// Which time round they are on the list, in the code of every invite. A code of an earlier time lets nobody in.
+        package var turn: Int
+        /// You took them off.
+        package var off: Date?
+        /// Which browser opened which invite first, by the invite's id. Only that one comes in with it.
+        package var opened: [String: String]?
+
+        package init(email: String, name: String = "", invited: Date? = nil, turn: Int = 0) {
+            (self.email, self.name, self.invited, self.turn) = (email, name, invited, turn)
+        }
+    }
+
+    /// One row of who may come in.
+    package struct Member: Equatable, Identifiable {
+        /// The email, or who they are in the call where there is none.
+        package var id: String
+        package var email: String?
+        package var name: String
+        /// Every name in the call they have had: a new browser is a new one.
+        package var identities: [String]
+        package var invited: Date?
+        package var joined: Date?
+
+        package var label: String { !name.isEmpty ? name : email ?? "Your guest" }
     }
 
     package struct Said: Codable, Equatable {
@@ -151,6 +189,10 @@ package struct CallRoom: Codable, Equatable, Identifiable {
     package var oldLinks: [String]?
     /// Everybody you let in by the room's link.
     package var guests: [Guest]?
+    /// The people with an email.
+    package var people: [Person]?
+    /// Who you turned away or took out. They are asked about again until you let them in.
+    package var refused: [String]?
     package var chat: [Said] = []
     /// What happened, oldest first. Missing in a room from before it was kept.
     package private(set) var events: [Event]?
@@ -165,17 +207,108 @@ package struct CallRoom: Codable, Equatable, Identifiable {
     package func invite(_ guest: String) -> Invite? { invites.first { $0.guest == guest } }
     package func guest(_ identity: String) -> Guest? { guests?.first { $0.identity == identity } }
 
-    /// A new link in place of the one there is.
+    /// A new link in place of the one there is. The invites mailed with the old one let nobody in by themselves any more.
     package mutating func replaceLink(with new: Link) {
-        if let old = link { oldLinks = (oldLinks ?? []) + [old.id] }
+        if let old = link {
+            oldLinks = (oldLinks ?? []) + [old.id]
+            for i in (people ?? []).indices { people?[i].turn += 1; people?[i].opened = nil }
+        }
         link = new
     }
 
-    /// You let them in. The first time stays written down.
-    package mutating func letIn(_ one: Guest) {
+    // MARK: Who may come in
+
+    /// You let them in, or their invite did. The first time stays written down. `invite`: the id of the invite they opened.
+    package mutating func letIn(_ one: Guest, invite: String? = nil) {
         var all = guests ?? []
-        if let i = all.firstIndex(where: { $0.identity == one.identity }) { (all[i].name, all[i].number) = (one.name, one.number ?? all[i].number) } else { all.append(one) }
+        if let i = all.firstIndex(where: { $0.identity == one.identity }) {
+            (all[i].name, all[i].number) = (one.name, one.number ?? all[i].number)
+            all[i].email = one.email ?? all[i].email
+            all[i].link = one.link ?? all[i].link
+        } else { all.append(one) }
         guests = all
+        refused?.removeAll { $0 == one.identity }
+        if refused?.isEmpty == true { refused = nil }
+        guard let email = one.email else { return }
+        onList(email, name: one.name) { p in
+            p.off = nil
+            if let invite, p.opened?[invite] == nil { p.opened = (p.opened ?? [:]).merging([invite: one.identity]) { old, _ in old } }
+        }
+    }
+
+    package func person(_ email: String) -> Person? { people?.first { $0.email == email } }
+
+    /// Changes their row, made when there is none. A name that is known stays.
+    private mutating func onList(_ email: String, name: String = "", _ edit: (inout Person) -> Void) {
+        var all = people ?? []
+        let i = all.firstIndex { $0.email == email } ?? { all.append(Person(email: email)); return all.count - 1 }()
+        if all[i].name.isEmpty { all[i].name = name }
+        edit(&all[i])
+        people = all
+    }
+
+    /// Puts somebody on the list by email, to be invited. The turn their invite says.
+    @discardableResult package mutating func ask(_ email: String, name: String = "") -> Int {
+        onList(email, name: name) { $0.off = nil }
+        return person(email)?.turn ?? 0
+    }
+
+    /// An invite went to them, or your mail app has it.
+    package mutating func invited(_ emails: [String], at date: Date = Date()) {
+        let date = Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
+        for email in emails { onList(email) { $0.invited = date } }
+    }
+
+    /// Whether whoever waits at the link's door comes in without a click. Asked only while you are in the room.
+    /// `mail` is what the site sealed for this visit: it is read by the caller, who has the secret.
+    package func comesIn(_ identity: String, mail: DoorMail?, now: Date = Date()) -> Bool {
+        guard state == .active, let link, link.works(now), CallNames.isVisitor(identity) else { return false }
+        // The first browser that opens an invite is that person. One sent after you turned somebody away is a new yes.
+        if let mail, let invite = mail.invite, let one = person(mail.email), one.off == nil, one.turn == mail.turn {
+            if let owner = one.opened?[invite] { if owner == identity && refused?.contains(identity) != true { return true } }
+            else { return true }
+        }
+        // Somebody you let in before, in the same browser, by the same link.
+        return guest(identity)?.link == link.id && refused?.contains(identity) != true
+    }
+
+    /// Turned away or taken out: they wait until you let them in, and the codes they were sent let nobody in.
+    /// `email`: one you can be sure is theirs, from when you let them in or from an invite they opened.
+    package mutating func refuse(_ identity: String, email: String? = nil) {
+        if refused?.contains(identity) != true { refused = (refused ?? []) + [identity] }
+        if let email = email ?? guest(identity)?.email, person(email) != nil { onList(email) { $0.turn += 1 } }
+    }
+
+    /// Off the list: nothing they have lets them in any more. Their names in the call, to take out of it.
+    package mutating func takeOff(_ member: Member, at date: Date = Date()) -> [String] {
+        var ids = Set(member.identities)
+        if let email = member.email {
+            ids.formUnion(person(email)?.opened.map { Array($0.values) } ?? [])
+            ids.formUnion((guests ?? []).filter { $0.email == email }.map(\.identity))
+            ids.formUnion(invites.filter { $0.email == email }.map(\.guest))
+            let date = Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
+            if person(email) != nil { onList(email) { ($0.off, $0.turn, $0.opened, $0.invited) = (date, $0.turn + 1, nil, nil) } }
+        }
+        guests?.removeAll { ids.contains($0.identity) }
+        for i in invites.indices where ids.contains(invites[i].guest) && invites[i].ended == nil { invites[i].ended = date }
+        return ids.sorted()
+    }
+
+    /// Who may come in: everybody invited by email, let in by the link, or with a link of their own, one row for one person.
+    package var members: [Member] {
+        var all: [Member] = []
+        func add(_ identity: String?, email: String?, name: String, invited: Date? = nil, joined: Date? = nil) {
+            let id = email ?? identity ?? ""
+            let i = all.firstIndex { $0.id == id } ?? { all.append(Member(id: id, email: email, name: "", identities: [])); return all.count - 1 }()
+            if !name.isEmpty { all[i].name = name }
+            if let identity, !all[i].identities.contains(identity) { all[i].identities.append(identity) }
+            all[i].invited = [all[i].invited, invited].compactMap { $0 }.max()
+            all[i].joined = [all[i].joined, joined].compactMap { $0 }.min()
+        }
+        for one in people ?? [] where one.off == nil { add(nil, email: one.email, name: one.name, invited: one.invited) }
+        for one in invites where one.ended == nil { add(one.guest, email: one.email, name: one.name, invited: one.sent, joined: one.joined) }
+        for one in guests ?? [] { add(one.identity, email: one.email, name: one.label, joined: one.joined) }
+        return all
     }
 
     /// Whether this guest may ask to come in: a link that still works, and the email it was sent to.

@@ -70,9 +70,11 @@ package struct DoorGuest: Equatable {
     /// How they look: a small JPEG as base64, exactly as their page sent it. OpenCam never decodes it itself.
     package var face: String?
     package var keep: String?
+    /// What the site sealed about them (`DoorMail`), as their page put it there.
+    package var mail: String?
 
-    package init(id: String, visit: String, name: String = "", face: String? = nil, keep: String? = nil) {
-        (self.id, self.visit, self.name, self.face, self.keep) = (id, visit, name, face, keep)
+    package init(id: String, visit: String, name: String = "", face: String? = nil, keep: String? = nil, mail: String? = nil) {
+        (self.id, self.visit, self.name, self.face, self.keep, self.mail) = (id, visit, name, face, keep, mail)
     }
 }
 
@@ -92,7 +94,8 @@ extension CallServer {
             let face = p.attributes?["face"].flatMap { f in
                 (1...faceMost).contains(f.utf8.count) && f.utf8.allSatisfy { ($0 != 45 && $0 != 95 && Base64URL.isLetter($0)) || $0 == 43 || $0 == 47 || $0 == 61 } ? f : nil
             }
-            return DoorGuest(id: id, visit: visit, name: CallNames.clean(p.name ?? ""), face: face, keep: p.attributes?["keep"].flatMap { $0.utf8.count <= 80 ? $0 : nil })
+            return DoorGuest(id: id, visit: visit, name: CallNames.clean(p.name ?? ""), face: face, keep: p.attributes?["keep"].flatMap { $0.utf8.count <= 80 ? $0 : nil },
+                             mail: p.attributes?["mail"].flatMap { $0.utf8.count <= DoorSeal.most ? $0 : nil })
         }
     }
 

@@ -632,7 +632,7 @@ struct ControlBar: View {
     }
 
     @ViewBuilder private var studio: some View {
-        if model.inLobby { LobbyBar(model: model, rooms: model.rooms) } else { inRoom }
+        inRoom
     }
 
     /// The Studio's: only what is pressed in the middle of a talk, centered. The rest has its keys, and is in More.

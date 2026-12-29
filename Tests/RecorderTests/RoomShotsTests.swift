@@ -161,17 +161,13 @@ final class RoomShotsTests: XCTestCase {
             try? FileManager.default.removeItem(at: folder)
         }
         model.room = .podcast
+        for (n, one) in ["Dana Levi", "Weekly show", "A very long name for a room with two guests", "Old room"].enumerated() {
+            let id = try model.rooms.create(one)
+            if n < 2 { _ = try model.rooms.add(email: "dana@example.com", name: "Dana Levi", to: id); _ = try model.rooms.add(email: "sam.with.a.long.address@example.com", name: "", to: id) }
+            if n == 3 { model.rooms.close(id) }
+        }
         let guests = [CallGuest(id: "a", name: "Dana Levi", quality: "poor"), CallGuest(id: "b", name: "Sam", camera: false, mic: false, canRecord: false)]
-        for name in ["empty", "lobby", "new", "alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded", "asks", "back", "door", "calls"] {
-            if name == "lobby" {
-                for (n, one) in ["Dana Levi", "Weekly show", "A very long name for a room with two guests", "Old room"].enumerated() {
-                    let id = try model.rooms.create(one)
-                    if n < 2 { _ = try model.rooms.add(email: "dana@example.com", name: "Dana Levi", to: id); _ = try model.rooms.add(email: "sam.with.a.long.address@example.com", name: "", to: id) }
-                    if n == 3 { model.rooms.close(id) }
-                }
-                d.set(true, forKey: "closedRoomsShown")
-                model.rooms.picked = model.rooms.all.first { $0.name == "Dana Levi" }?.id
-            }
+        for name in ["empty", "alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded", "asks", "back", "door", "calls"] {
             if name == "folded", let id = model.rooms.here {
                 // The session log, by itself: a sheet isn't in the window's picture.
                 model.rooms.rolls("REC_1"); model.rooms.paused(); model.rooms.stopped(thrown: false)
@@ -189,7 +185,6 @@ final class RoomShotsTests: XCTestCase {
                 window.close()
             }
             model.rooms.form = nil
-            if name == "new" { model.newRoom() }
             if name == "alone" { model.rooms.enter(try XCTUnwrap(model.rooms.all.first { $0.name == "Dana Levi" }?.id)) }
             if name == "guest" { guests.forEach { model.call.admit($0.id) } }
             if name == "waiting" || name == "guest" { model.call.page?.onMessage?(.state(CallState(room: .connected, guests: name == "guest" ? guests : []))) }
