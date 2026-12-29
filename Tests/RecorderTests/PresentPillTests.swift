@@ -4,6 +4,7 @@ import Call
 @testable import Capture
 @testable import Document
 @testable import Recorder
+import SwiftUI
 import XCTest
 
 /// The pill by your face: where it goes, what opens from it, and the clicks that close it.
@@ -109,10 +110,10 @@ final class PresentPillTests: XCTestCase {
                         XCTAssertFalse(at.intersects(face), "\(size) \(face)")
                         let above = PillPlaces.above(at, face: face)
                         for wanted in [CGSize(width: 290, height: 200), CGSize(width: 320, height: 340), CGSize(width: 290, height: 3000)] {
-                            let most = PillPlaces.most(pill: at, above: above, in: room)
+                            let most = PillPlaces.most(wanted, pill: at, above: above, face: face, in: room)
                             let open = CGSize(width: wanted.width, height: min(wanted.height, most))
                             let drop = PillPlaces.drop(open, pill: at, above: above, face: face, in: room)
-                            XCTAssertTrue(room.contains(drop), "\(size) \(face) \(wanted)")
+                            XCTAssertTrue(room.insetBy(dx: 12, dy: 12).contains(drop), "12 points from the edges. \(size) \(face) \(wanted)")
                             XCTAssertFalse(drop.insetBy(dx: 0.5, dy: 0.5).intersects(at), "Never over the pill. \(size) \(face) \(wanted)")
                         }
                     }
@@ -144,6 +145,34 @@ final class PresentPillTests: XCTestCase {
         XCTAssertEqual(PillPlaces.drop(size, pill: pill, above: true, face: low, in: room).minY, pill.maxY + 6)
         let high = CGRect(x: 800, y: 700, width: 270, height: 270), under = place(high, [], room)
         XCTAssertEqual(PillPlaces.drop(size, pill: under, above: false, face: high, in: room).maxY, under.minY - 6)
+    }
+
+    /// Two people in and two monitors, on a small laptop: all of it shows, without scrolling, wherever your face is low or high.
+    func testEverythingFitsOnAnElevenHundredBySevenSixtyScreen() {
+        _ = NSApplication.shared
+        let desk = Monitor(id: 91, name: "Built-in Retina Display", frame: .zero, room: .zero), tv = Monitor(id: 92, name: "Television", frame: .zero, room: .zero)
+        var state = ControlsState(streaming: true, faces: .circle, size: .medium, view: .over, screens: [.init(monitor: desk, on: true), .init(monitor: tv, on: true)])
+        state.people = [.init(id: "a", name: "Sam"), .init(id: "b", name: "Dana")]
+        state.way = .follow
+        let whole = NSHostingController(rootView: PresentControlsList(state: state)).sizeThatFits(in: CGSize(width: PillPlaces.all, height: 20000))
+        // The menu bar is not part of the room.
+        let room = CGRect(x: 0, y: 0, width: 1100, height: 735)
+        for face in [CGRect(x: 810, y: 40, width: 200, height: 200), CGRect(x: 810, y: 500, width: 200, height: 200), CGRect(x: 90, y: 270, width: 200, height: 200)] {
+            let at = place(face, [], room), above = PillPlaces.above(at, face: face)
+            let most = PillPlaces.most(whole, pill: at, above: above, face: face, in: room)
+            XCTAssertGreaterThanOrEqual(most, whole.height, "Nothing to scroll. \(face) \(whole)")
+            let drop = PillPlaces.drop(whole, pill: at, above: above, face: face, in: room)
+            XCTAssertTrue(room.insetBy(dx: 12, dy: 12).contains(drop), "\(face) \(drop)")
+            XCTAssertFalse(drop.intersects(at), "\(face)")
+            XCTAssertFalse(drop.intersects(face), "\(face)")
+        }
+    }
+
+    /// Where it can't help covering the pill, the pill's window is in front.
+    func testStopAndCancelAreNeverCovered() async throws {
+        try await presenting()
+        let pill = present.windows.makePill(), drop = present.windows.makeDrop()
+        XCTAssertGreaterThan(pill.level.rawValue, drop.level.rawValue)
     }
 
     func testItFollowsYourFaceAndStaysWhenItIsHidden() async throws {

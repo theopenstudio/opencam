@@ -61,13 +61,17 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         var view = PresentDrop(door: door, above: above, model: model, chat: model.app.call.chat)
         if case let .knock(one, _, _)? = door { view.face = model.app.rooms.faces[one.id] }
         if case let .message(from, _, _)? = door { view.tint = model.app.call.chat.tint(from) }
-        var most = PillPlaces.most(pill: pill, above: above, in: monitor.room)
-        if door != nil { most -= Self.measure(view).height + PillPlaces.apart }
+        let notice = door == nil ? 0 : Self.measure(view).height + PillPlaces.apart
+        func most(_ width: Double, _ height: Double) -> Double {
+            PillPlaces.most(CGSize(width: width, height: height + notice), pill: pill, above: above, face: model.circle, in: monitor.room) - notice
+        }
         if model.chatUp {
-            view.open = .chat(CGSize(width: PillPlaces.chat.width, height: min(PillPlaces.chat.height, max(160, most))))
+            let chat = PillPlaces.chat
+            view.open = .chat(CGSize(width: chat.width, height: min(chat.height, max(160, most(chat.width, chat.height)))))
         } else if model.pillOpen == .all {
             let state = model.controlsState
-            view.open = .all(state, height: min(Self.measure(PresentControlsList(state: state, model: model)).height, max(120, most)))
+            let whole = Self.measure(PresentControlsList(state: state, model: model)).height, shown = min(whole, max(120, most(PillPlaces.all, whole)))
+            view.open = .all(state, height: shown, scrolls: shown < whole)
         }
         let size = door == nil && view.open == .none ? .zero : Self.measure(view)
         return (view, PillPlaces.drop(size, pill: pill, above: above, face: model.circle, in: monitor.room))
@@ -160,7 +164,8 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     func makePill() -> SnippetPanel {
         let view = SnippetHost(rootView: pillNow)
         view.sizingOptions = []
-        let new = SnippetPanel(view, level: Self.faceLevel)
+        // Over what opens from it, so Stop and Cancel are never covered.
+        let new = SnippetPanel(view, level: NSWindow.Level(Self.faceLevel.rawValue + 1))
         (pill, pillView) = (new, view)
         return new
     }

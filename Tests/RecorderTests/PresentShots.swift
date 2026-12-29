@@ -313,17 +313,78 @@ final class PresentShots: XCTestCase {
         }
     }
 
-    /// What is behind, as macOS's dark material shows it: blurred and darkened. A real blur of what is behind a window can't be drawn in memory.
+    /// What is behind, as the window's blur shows it. A real blur of what is behind a window can't be drawn in memory, so this does what
+    /// `.hudWindow` in vibrant dark is made of, read from its layers on macOS 27: a blur of 30 points, colors 1.6 times as strong,
+    /// a 0.157 grey at 40 percent over it, and nothing darker than 0.08. `Icy.tint` then goes on top, as in the app.
     private func behind(_ desk: CGImage) throws -> CGImage {
-        let all = CIImage(cgImage: desk)
-        let soft = all.clampedToExtent().applyingGaussianBlur(sigma: 36).cropped(to: all.extent)
-        let blurred = try XCTUnwrap(CIContext().createCGImage(soft, from: all.extent))
+        let all = CIImage(cgImage: desk), flat = CIContext(options: [.workingColorSpace: NSNull()])
+        let soft = all.clampedToExtent().applyingGaussianBlur(sigma: 60).applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.6]).cropped(to: all.extent)
+        let blurred = try XCTUnwrap(flat.createCGImage(soft, from: all.extent))
         return try canvas(CGSize(width: desk.width, height: desk.height)) { c in
             let r = CGRect(x: 0, y: 0, width: desk.width, height: desk.height)
             c.draw(blurred, in: r)
-            c.setFillColor(NSColor(white: 0.14, alpha: 0.5).cgColor)
+            c.setFillColor(NSColor(srgbRed: 0.157, green: 0.157, blue: 0.157, alpha: 0.4).cgColor)
+            c.fill(r)
+            c.setBlendMode(.lighten)
+            c.setFillColor(NSColor(srgbRed: 0.08, green: 0.08, blue: 0.08, alpha: 1).cgColor)
             c.fill(r)
         }
+    }
+
+    /// A picture as Core Animation puts it on a screen. `cacheDisplay` adds thin straight lines beside capsules and circles that aren't there.
+    private func screen(_ view: some View, _ size: CGSize) async throws -> CGImage {
+        let host = NSHostingView(rootView: view.preferredColorScheme(.dark))
+        host.frame = CGRect(origin: .zero, size: size)
+        let window = Sharp(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = host
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(300))
+        CATransaction.flush()
+        let layer = try XCTUnwrap(host.layer)
+        window.contentView = nil
+        return try draw(layer, scale: 2)
+    }
+
+    /// White words must be readable on the glass over a pure white page.
+    func testGlassContrast() async throws {
+        _ = NSApplication.shared
+        let size = CGSize(width: 320, height: 200)
+        let white = try canvas(CGSize(width: size.width * 2, height: size.height * 2)) { c in
+            c.setFillColor(.white)
+            c.fill(CGRect(x: 0, y: 0, width: size.width * 2, height: size.height * 2))
+        }
+        let view = ZStack(alignment: .topLeading) {
+            Image(decorative: white, scale: 2)
+            VStack(alignment: .leading, spacing: 20) {
+                Color.clear.frame(width: 200, height: 40)
+                // A button with no words, so its fill can be measured.
+                Button {} label: { Color.clear.frame(width: 80) }.buttonStyle(.pill)
+            }
+            .frame(width: 260, height: 140, alignment: .topLeading).padding(.leading, 0)
+            .icy(18).padding(30)
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .coordinateSpace(name: Icy.desk)
+        .environment(\.icyStandIn, try behind(white))
+        // Read as raw sRGB: `NSBitmapImageRep.colorAt` shifts the gamma.
+        let image = try await screen(view, size), w = image.width
+        var bytes = [UInt8](repeating: 0, count: w * image.height * 4)
+        let into = try XCTUnwrap(CGContext(data: &bytes, width: w, height: image.height, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        into.draw(image, in: CGRect(x: 0, y: 0, width: w, height: image.height))
+        func contrast(_ x: Double, _ y: Double) -> Double {
+            let at = (Int(y * 2) * w + Int(x * 2)) * 4
+            func linear(_ byte: UInt8) -> Double { let v = Double(byte) / 255; return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 1.05 / (0.2126 * linear(bytes[at]) + 0.7152 * linear(bytes[at + 1]) + 0.0722 * linear(bytes[at + 2]) + 0.05)
+        }
+        // Plain glass, the highest place words are, and inside a button.
+        let plain = contrast(230, 110), top = contrast(230, 41), button = contrast(50, 104)
+        print("contrast of white: plain \(plain), 11 points under the top \(top), in a button \(button)")
+        XCTAssertEqual(plain, 4.8, accuracy: 0.3)
+        XCTAssertGreaterThan(top, 4.4)
+        XCTAssertGreaterThan(button, 4.5)
     }
 
     /// The desktop with your face, the pill where it goes and what opens from it, as the windows place them.
@@ -337,16 +398,19 @@ final class PresentShots: XCTestCase {
         clock.time = 134
         let pic = try XCTUnwrap(door.map { if case .knock = $0 { try person(hue: 0.08) } else { try person(hue: 0.6) } } ?? person(hue: 0.6))
         var opened = open
-        var most = PillPlaces.most(pill: pill, above: above, in: room)
         var drop = PresentDrop(door: door, above: above, chat: lines)
         if case .knock? = door { drop.face = NSImage(cgImage: pic, size: CGSize(width: 160, height: 90)) }
         if case .message? = door { drop.tint = ChatTint.guests[1] }
-        if door != nil { most -= NSHostingController(rootView: drop).sizeThatFits(in: screen).height - Icy.shadow * 2 + PillPlaces.apart }
-        if case let .all(state, _) = open {
-            let natural = NSHostingController(rootView: PresentControlsList(state: state)).sizeThatFits(in: CGSize(width: PillPlaces.all, height: 20000)).height
-            opened = .all(state, height: min(natural, max(120, most)))
+        let notice = door == nil ? 0 : NSHostingController(rootView: drop).sizeThatFits(in: screen).height - Icy.shadow * 2 + PillPlaces.apart
+        func most(_ width: Double, _ height: Double) -> Double {
+            PillPlaces.most(CGSize(width: width, height: height + notice), pill: pill, above: above, face: face, in: room) - notice
         }
-        if case .chat = open { opened = .chat(CGSize(width: PillPlaces.chat.width, height: min(PillPlaces.chat.height, max(160, most)))) }
+        if case let .all(state, _, _) = open {
+            let natural = NSHostingController(rootView: PresentControlsList(state: state)).sizeThatFits(in: CGSize(width: PillPlaces.all, height: 20000)).height
+            let shown = min(natural, max(120, most(PillPlaces.all, natural)))
+            opened = .all(state, height: shown, scrolls: shown < natural)
+        }
+        if case .chat = open { opened = .chat(CGSize(width: PillPlaces.chat.width, height: min(PillPlaces.chat.height, max(160, most(PillPlaces.chat.width, PillPlaces.chat.height))))) }
         drop.open = opened
         var dropAt = CGRect.zero
         if door != nil || opened != .none {
@@ -361,15 +425,15 @@ final class PresentShots: XCTestCase {
         let whole = ZStack(alignment: .topLeading) {
             Image(decorative: back, scale: 2)
             put(Image(decorative: me, scale: 1).resizable().scaledToFill().frame(width: face.width, height: face.height)
-                .clipShape(RoundedRectangle(cornerRadius: shape.radius(d), style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: shape.radius(d), style: .continuous).strokeBorder(.white.opacity(0.7), lineWidth: 2)), face)
+                .clipShape(RoundedRectangle(cornerRadius: shape.radius(d), style: .circular))
+                .overlay(RoundedRectangle(cornerRadius: shape.radius(d), style: .circular).strokeBorder(.white.opacity(0.7), lineWidth: 2)), face)
             put(PresentPill(paused: paused, chat: chat, new: new, open: { if case .all = open { .all } else if case .chat = open { .chat } else { .none } }(), clock: clock).padding(Icy.shadow), pill.insetBy(dx: -Icy.shadow, dy: -Icy.shadow))
             if dropAt != .zero { put(drop, dropAt.insetBy(dx: -Icy.shadow, dy: -Icy.shadow)) }
         }
         .frame(width: screen.width, height: screen.height)
         .coordinateSpace(name: Icy.desk)
         .environment(\.icyStandIn, try behind(back))
-        let image = try await picture(whole, screen)
+        let image = try await self.screen(whole, screen)
         // What is around the pill and what opened, twice the size. An image counts from the top.
         let around = pill.union(dropAt == .zero ? pill : dropAt).insetBy(dx: -40, dy: -40).intersection(room)
         let scale = Double(image.width) / screen.width
