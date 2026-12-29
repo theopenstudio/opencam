@@ -27,6 +27,8 @@ struct ControlsState: Equatable {
     /// The link was just copied, or a mail with it was just opened.
     var copied = false, mailed = false
     var mailOpen = false
+    var sending = false, sent = false, unsure = false
+    var mailCleared = 0
     /// Why the mail wasn't made.
     var mailNote: String?
     /// nil: no face floats over a screen, so there is no shape to pick.
@@ -47,6 +49,7 @@ extension PresentModel {
 
     var controlsState: ControlsState {
         var s = ControlsState(streaming: streaming, copied: panelCopied, mailed: mailSent, mailOpen: mailOpen, mailNote: mailNote)
+        (s.sending, s.sent, s.unsure, s.mailCleared) = (mailSending, mailDone, mailUnsure, mailCleared)
         s.people = people().map { .init(id: $0.id, name: $0.name.isEmpty ? "Your guest" : $0.name, picture: panelPictures[$0.id]) }
         if app.scene.scene.floats, showsFace || hasGuest { s.faces = faceShape }
         if showsFace || hasGuest { s.size = faceSize }
@@ -86,13 +89,15 @@ extension PresentModel {
 
     func closeMail() {
         (mailOpen, mailNote, mailText) = (false, nil, "")
+        (mailDone, mailUnsure) = (false, false)
         windows.releaseKeys()
     }
 
-    /// One mail with the stream's link to all of them, in your mail app. You send it.
+    /// The stream's link to all of them: your site mails it, or a ready mail opens in your mail app.
     func sendMail() {
+        guard !mailSending else { return }
         let (good, bad) = StreamInvite.addresses(mailText)
-        mailNote = nil
+        (mailNote, mailDone) = (nil, false)
         if let bad {
             mailNote = "\"\(SnippetPlaces.short(bad, 24))\" isn't an email address."
             return windows.sync()
@@ -103,21 +108,77 @@ extension PresentModel {
             quietOpening = true
             guard openStreamQuietly() else { quietOpening = false; return mailFailed("The stream could not be opened.") }
         }
+        // The second click, after a send that may have gone.
+        if mailUnsure { return mailApp(good) }
         app.problem = nil
-        guard mailLink(good) else { return mailFailed("No mail app opened. Copy the link instead.") }
+        guard let site = siteMail(good) else { return mailApp(good) }
+        guard good.count <= InviteMail.most else { return mailFailed("Ten addresses at a time.") }
+        mailSending = true
+        windows.sync()
+        let typed = mailText, turn = mailTurn
+        Task { [weak self] in
+            let outcome = await site()
+            guard let self, turn == mailTurn else { return }
+            mailSending = false
+            came(InviteNext(outcome, people: good), to: good, typed: typed)
+        }
+    }
+
+    private func came(_ next: InviteNext, to people: [String], typed: String) {
+        // What was typed meanwhile is not thrown away. A line that was closed is empty.
+        let same = mailOpen && mailText == typed
+        func leave(_ text: String) {
+            guard same else { return }
+            mailText = text
+            mailCleared += 1
+        }
+        switch next {
+        case .sent:
+            leave("")
+            mailDone = true
+            forget { $0.mailDone = false }
+        case let .missed(who):
+            leave(who.joined(separator: ", "))
+            note(next.says)
+        case let .unsure(who):
+            leave(who.joined(separator: ", "))
+            mailUnsure = same
+            note(next.says)
+        case let .mailApp(why):
+            return mailApp(people, why: why)
+        }
+        windows.sync()
+    }
+
+    /// Under the line, or at the pill when what is under it is closed.
+    private func note(_ words: String?) {
+        guard let words else { return }
+        mailNote = words
+        if pillOpen != .all { say(.cant(words)) }
+    }
+
+    private func mailApp(_ people: [String], why: String? = nil) {
+        app.problem = nil
+        guard mailLink(people) else { return mailFailed("No mail app opened. Copy the link instead.") }
         closeMail()
         mailSent = true
+        note(why)
         windows.sync()
+        forget { $0.mailSent = false }
+    }
+
+    /// The button says it for a moment.
+    private func forget(_ what: @escaping (PresentModel) -> Void) {
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(self?.noticeFor ?? 0))
             guard let self else { return }
-            mailSent = false
+            what(self)
             windows.sync()
         }
     }
 
     private func mailFailed(_ otherwise: String) {
-        mailNote = app.problem ?? otherwise
+        note(app.problem ?? otherwise)
         windows.sync()
     }
 
@@ -236,9 +297,11 @@ struct PresentControlsList: View {
             HStack(spacing: 8) {
                 Button { model?.copyFromControls() } label: { Label(state.copied ? "Copied" : "Copy link", systemImage: state.copied ? "checkmark" : "link") }
                     .buttonStyle(.pill).focusable(false)
-                Button { model?.openMailField() } label: { Label(state.mailed ? "Mail ready" : "Email it", systemImage: state.mailed ? "checkmark" : "envelope") }
-                    .buttonStyle(.pill(on: state.mailOpen)).focusable(false)
-                    .help("Opens your mail app on the screen that is being recorded.")
+                Button { model?.openMailField() } label: {
+                    Label(state.sending ? "Sending…" : state.sent ? "Sent" : state.mailed ? "Mail ready" : "Email it", systemImage: state.sent || state.mailed ? "checkmark" : "envelope")
+                }
+                .buttonStyle(.pill(on: state.mailOpen)).focusable(false).disabled(state.sending)
+                .help("Sends the invite, or opens your mail app on the screen that is being recorded.")
             }
             .labelStyle(.titleAndIcon)
             if state.mailOpen { mail }
@@ -255,11 +318,12 @@ struct PresentControlsList: View {
 
     private var mail: some View {
         HStack(spacing: 6) {
-            PanelMail(model: model)
+            PanelMail(model: model, cleared: state.mailCleared)
                 .frame(height: 18).padding(.horizontal, 9).frame(height: 28)
                 .background(.black.opacity(0.18), in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
-            Button { model?.sendMail() } label: { Image(systemName: "paperplane.fill").font(.system(size: 11)) }
-                .buttonStyle(.round).focusable(false).help("Opens a ready mail. You send it.").accessibilityLabel("Make the mail")
+            Button { model?.sendMail() } label: { Image(systemName: state.unsure ? "envelope.open" : "paperplane.fill").font(.system(size: 11)) }
+                .buttonStyle(.round).focusable(false).disabled(state.sending)
+                .help(state.unsure ? "Opens a ready mail. You send it." : "Sends the invite.").accessibilityLabel(state.unsure ? "Open mail" : "Send the invite")
         }
     }
 
@@ -401,6 +465,8 @@ private struct BareStyle: ButtonStyle {
 /// The line for addresses, which is AppKit's so it takes keys only while it is typed in.
 struct PanelMail: NSViewRepresentable {
     var model: PresentModel?
+    /// Changes when the model emptied or changed the line itself.
+    var cleared = 0
 
     func makeCoordinator() -> Typing { Typing(model) }
 
@@ -417,7 +483,8 @@ struct PanelMail: NSViewRepresentable {
     }
 
     func updateNSView(_ field: ChatField, context: Context) {
-        if field.currentEditor() == nil, let text = model?.mailText, field.stringValue != text { field.stringValue = text }
+        // While you type the two are the same, so they differ only when a send changed the line.
+        if let text = model?.mailText, field.stringValue != text { field.stringValue = text }
     }
 
     @MainActor final class Typing: NSObject, NSTextFieldDelegate {
@@ -425,7 +492,12 @@ struct PanelMail: NSViewRepresentable {
         init(_ model: PresentModel?) { self.model = model }
 
         func controlTextDidChange(_ note: Notification) {
-            if let field = note.object as? NSTextField { model?.mailText = field.stringValue }
+            guard let field = note.object as? NSTextField, let model else { return }
+            model.mailText = field.stringValue
+            if model.mailUnsure || model.mailDone {
+                (model.mailUnsure, model.mailDone, model.mailNote) = (false, false, nil)
+                model.windows.sync()
+            }
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
@@ -433,7 +505,8 @@ struct PanelMail: NSViewRepresentable {
             case #selector(NSResponder.cancelOperation(_:)): model?.windows.releaseKeys()
             case #selector(NSResponder.insertNewline(_:)):
                 model?.mailText = textView.string
-                model?.sendMail()
+                // After a send that may have gone, only a click opens the mail app.
+                if model?.mailUnsure != true { model?.sendMail() }
             default: return false
             }
             return true
