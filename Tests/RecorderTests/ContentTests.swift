@@ -272,6 +272,9 @@ import XCTest
         try await until("It asks, and stays") { draft.isConflict && c.open == i.id }
         XCTAssertTrue(c.draft === draft)
         XCTAssertEqual(draft.thought, "mine")
+        // The page has to have seen that pick, as it has before a person can make the next one. Else, on a slow Mac,
+        // it can see the pick go there and back between two updates, and never tell of it.
+        window.contentView?.layoutSubtreeIfNeeded()
         draft.drop()
         XCTAssertNil(draft.change)
         c.open = other.id

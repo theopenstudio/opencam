@@ -198,40 +198,64 @@ final class SnippetRecordingTests: XCTestCase {
         }
     }
 
-    /// A tone in memory, never played, as a mic sends it.
-    private func talk(_ r: SnippetRecorder) -> Timer {
-        let t = Timer(timeInterval: 0.02, repeats: true) { _ in r.hear([Float](repeating: 0.4, count: 960), channels: 1, at: CMClockGetTime(CMClockGetHostTimeClock())) }
-        RunLoop.main.add(t, forMode: .common)
+    /// A tone in memory, never played, as a mic sends it: on the recorder's queue, and without holes when the Mac is late.
+    private func talk(_ r: SnippetRecorder) -> DispatchSourceTimer {
+        let t = DispatchSource.makeTimerSource(flags: .strict, queue: r.work), began = CMClockGetTime(CMClockGetHostTimeClock())
+        var sent = 0
+        t.schedule(deadline: .now(), repeating: 0.02)
+        t.setEventHandler {
+            let due = Int((CMClockGetTime(CMClockGetHostTimeClock()) - began).seconds * 48000) - sent
+            guard due > 0 else { return }
+            r.hear([Float](repeating: 0.4, count: due), channels: 1, at: began + CMTime(value: CMTimeValue(sent), timescale: 48000))
+            sent += due
+        }
+        t.resume()
         return t
     }
 
     func testAStillScreenIsRecordedAllTheWay() async throws {
+        // A Mac's first encoder can take half a second to start, as on GitHub's. One short take first, not the one looked at.
+        let first = SnippetRecorder()
+        var warm = false
+        first.onFinish = { _ in warm = true }
+        first.begin(try SnippetRecorder.newFiles(in: dir.appendingPathComponent("first")))
+        first.got(Self.picture(640, 400, luma: 120))
+        try await until("the first take") { first.state == .recording }
+        try await Task.sleep(for: .milliseconds(300))
+        first.stop()
+        try await until("its end") { warm }
         let r = SnippetRecorder(), files = try SnippetRecorder.newFiles(in: dir)
         var result: SnippetResult?, states: [SnippetRecorder.State] = []
         r.onState = { states.append($0) }
         r.onFinish = { result = $0 }
         r.begin(files)
         let voice = talk(r)
-        defer { voice.invalidate() }
+        defer { voice.cancel() }
+        // What was recorded is measured: a busy Mac sleeps longer than asked.
+        let clock = ContinuousClock()
+        var went = clock.now
         // One picture only: nothing on the screen moves.
         r.got(Self.picture(640, 400, luma: 120))
         try await until("the first picture") { r.state == .recording }
         try await Task.sleep(for: .milliseconds(700))
+        var recorded = clock.now - went
         r.pause()
         let held = r.seconds
         try await Task.sleep(for: .milliseconds(500))
         XCTAssertEqual(r.seconds, held, accuracy: 0.02, "Nothing counts while it's paused")
+        went = clock.now
         r.resume()
         try await Task.sleep(for: .milliseconds(300))
         r.mute(true)
         try await Task.sleep(for: .milliseconds(500))
+        recorded += clock.now - went
         r.stop()
         try await until("the end") { result != nil }
         let done = try XCTUnwrap(result)
         XCTAssertNil(done.problem)
         XCTAssertEqual([done.width, done.height], [640, 400])
         XCTAssertEqual(states, [.starting, .recording, .paused, .recording, .finishing, .idle])
-        XCTAssertEqual(done.duration, 1.5, accuracy: 0.3)
+        XCTAssertEqual(done.duration, recorded / .seconds(1), accuracy: 0.3, "About 1.5 s, without the pause")
         let movie = AVURLAsset(url: files.movie), length = try await movie.load(.duration).seconds
         XCTAssertEqual(length, done.duration, accuracy: 0.1)
         let track = try await movie.loadTracks(withMediaType: .video)[0], rate = try await track.load(.nominalFrameRate)

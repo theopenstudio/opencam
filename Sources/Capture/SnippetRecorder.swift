@@ -46,7 +46,7 @@ package final class SnippetRecorder: NSObject {
     package var onFinish: ((SnippetResult) -> Void)?
     package static let fps = 30.0
 
-    private let work = DispatchQueue(label: "recorder.snippet", qos: .userInteractive)
+    let work = DispatchQueue(label: "recorder.snippet", qos: .userInteractive)
     private let micQueue = DispatchQueue(label: "recorder.snippet.mic")
     private var stream: SCStream?  // main
     private var files: TakeFiles?  // main
@@ -355,7 +355,8 @@ package final class SnippetRecorder: NSObject {
             voice = sound ? VoiceWriter(url: Guest.voiceURL(for: files.movie), take: take) : nil
             told = false
             latest = nil
-            let t = DispatchSource.makeTimerSource(queue: work)
+            // Strict, or macOS may hold the timer back to save power, and fewer pictures are written.
+            let t = DispatchSource.makeTimerSource(flags: .strict, queue: work)
             t.schedule(deadline: .now(), repeating: 1 / Self.fps, leeway: .milliseconds(2))
             t.setEventHandler { [weak self] in self?.tick() }
             t.resume()

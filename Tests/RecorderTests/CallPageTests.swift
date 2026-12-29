@@ -56,20 +56,26 @@ final class CallPageTests: XCTestCase {
         live.got(try picture(), crop: CGRect(x: 0.25, y: 0, width: 0.75, height: 1))
         await fulfillment(of: [told], timeout: 5)
         let web = try XCTUnwrap(page.view.subviews.first as? WKWebView)
+        // GitHub's Mac is a virtual one, where WebKit can't read a canvas back: every 2D canvas there throws
+        // InvalidStateError, also one with nothing of ours on it.
+        let canRead = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != "true"
         let seen = try await web.callAsyncJavaScript("""
             const first = await fetch('/screen.jpg'), image = await createImageBitmap(await first.blob());
-            const canvas = new OffscreenCanvas(image.width, image.height), pen = canvas.getContext('2d');
-            pen.drawImage(image, 0, 0);
-            const at = (x, y) => [...pen.getImageData(x, y, 1, 1).data];
+            const pixels = [];
+            if (canRead) {
+                const canvas = new OffscreenCanvas(image.width, image.height), pen = canvas.getContext('2d');
+                pen.drawImage(image, 0, 0);
+                pixels.push(...pen.getImageData(10, 20, 1, 1).data, ...pen.getImageData(10, 180, 1, 1).data);
+            }
             const again = await fetch('/screen.jpg');
-            return [first.status, image.width, image.height, ...at(10, 20), ...at(10, 180), again.status];
-            """, arguments: [:], in: nil, contentWorld: .page) as? [Int]
+            return [first.status, image.width, image.height, again.status, ...pixels];
+            """, arguments: ["canRead": canRead], in: nil, contentWorld: .page) as? [Int]
         let all = try XCTUnwrap(seen)
-        XCTAssertEqual(Array(all[0...2]), [200, 300, 200])
-        XCTAssertGreaterThan(all[3], 200, "Red at the top: \(all)")
-        XCTAssertLessThan(all[5], 60)
-        XCTAssertLessThan(all[7], 60, "Blue at the bottom: \(all)")
-        XCTAssertGreaterThan(all[9], 200)
-        XCTAssertEqual(all.last, 204)
+        XCTAssertEqual(Array(all.prefix(4)), [200, 300, 200, 204])
+        if !canRead { throw XCTSkip("GitHub's virtual Mac can't read a canvas back, so the colors are checked on a real Mac only. The rest passed.") }
+        XCTAssertGreaterThan(all[4], 200, "Red at the top: \(all)")
+        XCTAssertLessThan(all[6], 60)
+        XCTAssertLessThan(all[8], 60, "Blue at the bottom: \(all)")
+        XCTAssertGreaterThan(all[10], 200)
     }
 }

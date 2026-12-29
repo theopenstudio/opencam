@@ -82,12 +82,15 @@ final class MasksFollowTests: XCTestCase {
         let c = CGContext(data: &p, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         c.interpolationQuality = .medium
         c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        // Tests are built without optimizing, and this runs on half a million pixels for every picture looked at:
+        // a plain walk over the bytes is several times as fast as `stride` and `abs` there.
         return p.withUnsafeBufferPointer { p in
-            var a = 0, b = 0
-            for i in stride(from: 0, to: p.count, by: 4) {
-                let r = Int(p[i]), g = Int(p[i + 1]), l = Int(p[i + 2])
-                if abs(r - g) > 70 { a += 1 }
-                if abs(r - l) > 70, abs(r - g) <= 70 { b += 1 }
+            let q = p.baseAddress!, end = p.count
+            var a = 0, b = 0, i = 0
+            while i < end {
+                let r = Int(q[i]), g = r &- Int(q[i &+ 1]), l = r &- Int(q[i &+ 2])
+                if g > 70 || g < -70 { a &+= 1 } else if l > 70 || l < -70 { b &+= 1 }
+                i &+= 4
             }
             return (a, b)
         }
