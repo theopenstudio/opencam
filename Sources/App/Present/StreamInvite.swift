@@ -19,11 +19,18 @@ final class StreamInvite: ObservableObject {
     /// macOS doesn't let OpenCam record the screen yet.
     @Published private(set) var needsScreen = false
     /// What is typed in the email field.
-    @Published var address = "" { didSet { if address != oldValue { said = nil; mailed = false } } }
+    @Published var address = "" { didSet { if address != oldValue { (said, mailed, sent, unsure) = (nil, false, false, false) } } }
     /// Under the field.
     @Published private(set) var said: String?
     @Published private(set) var copied = false
     @Published private(set) var mailed = false
+    /// Your site is sending it.
+    @Published private(set) var sending = false
+    @Published private(set) var sent = false
+    /// It may have been sent, so the next click opens your mail app and sends nothing from the site.
+    @Published private(set) var unsure = false
+    /// Goes up when the card closes, so a late answer is for nobody.
+    private var turn = 0
     /// The link was copied or mailed here, so starting leaves the clipboard alone.
     private(set) var taken = false
     private var room: String?
@@ -60,7 +67,7 @@ final class StreamInvite: ObservableObject {
         app.window?.makeFirstResponder(nil)
         (link, room, failed, taken, copied) = (nil, nil, nil, false, false)
         address = ""
-        said = nil
+        (said, mailed, sent, unsure) = (nil, false, false, false)
         present.offer()
         if let one = shared(), present.choices.contains(where: { $0.id == one }) { present.ticked = [one] }
         isOpen = true
@@ -87,6 +94,8 @@ final class StreamInvite: ObservableObject {
     }
 
     func cancel() {
+        turn += 1
+        sending = false
         isOpen = false
         copiedEnds?.cancel()
     }
@@ -101,16 +110,57 @@ final class StreamInvite: ObservableObject {
         }
     }
 
-    /// A ready mail in the person's own mail app. They send it.
+    /// Sent by your guest page's site. When it can't be, a ready mail opens in your own mail app, and you send it.
     func email() {
-        guard let room, link != nil else { return }
+        guard !sending, let room, link != nil else { return }
         let people = Self.addresses(address)
         if let bad = people.bad { return said = "\"\(SnippetPlaces.short(bad, 24))\" isn't an email address." }
         guard !people.good.isEmpty else { return }
+        // The second click, after a send that may have gone.
+        if unsure { return mailApp(room, people.good) }
+        let to = Array(people.good.prefix(InviteMail.most))
         let was = app.problem
         app.problem = nil
-        if app.rooms.mailLink(in: room, to: people.good) {
-            (taken, mailed, said) = (true, true, nil)
+        let site = app.rooms.siteMail(in: room, to: people.good)
+        app.problem = was
+        guard let site else { return mailApp(room, people.good) }
+        if people.good.count > to.count { return said = "Ten addresses at a time." }
+        (sending, said) = (true, nil)
+        let typed = address, turn = turn
+        Task { [weak self] in
+            let outcome = await site()
+            // Cancel was pressed meanwhile: nothing more opens.
+            guard let self, turn == self.turn else { return }
+            sending = false
+            came(InviteNext(outcome, people: to), room: room, to: to, typed: typed)
+        }
+    }
+
+    private func came(_ next: InviteNext, room: String, to people: [String], typed: String) {
+        // What was typed meanwhile is not thrown away.
+        let same = address == typed
+        switch next {
+        case .sent:
+            taken = true
+            if same { address = "" }
+            sent = true
+        case let .missed(who):
+            taken = true
+            if same { address = who.joined(separator: ", ") }
+            said = next.says
+        case let .unsure(who):
+            if same { address = who.joined(separator: ", ") }
+            (unsure, said) = (true, next.says)
+        case let .mailApp(why):
+            mailApp(room, people, why: why)
+        }
+    }
+
+    private func mailApp(_ room: String, _ people: [String], why: String? = nil) {
+        let was = app.problem
+        app.problem = nil
+        if app.rooms.mailLink(in: room, to: people) {
+            (taken, mailed, unsure, said) = (true, true, false, why)
         } else {
             said = app.problem ?? "No mail app opened. Copy the link instead, and paste it in a message."
         }
@@ -122,7 +172,10 @@ final class StreamInvite: ObservableObject {
         present.choices.count > 1 ? present.choices.filter { present.ticked.contains($0.id) } : present.choices
     }
 
-    var canStart: Bool { link != nil && missing == nil && blocked == nil && !needsScreen && !chosen.isEmpty }
+    /// Not while an invite is on its way: it takes a moment, and it may end in your mail app.
+    var canStart: Bool { link != nil && missing == nil && blocked == nil && !needsScreen && !chosen.isEmpty && !sending }
+
+    var mailButton: String { sending ? "Sending…" : unsure ? "Open mail" : sent ? "Sent" : mailed ? "Mail ready" : "Email it" }
 
     /// Exactly the stream's start from Record's monitors.
     func start() {
@@ -145,8 +198,10 @@ final class StreamInvite: ObservableObject {
         if command { return false }
         switch code {
         case 53: cancel()
-        // In the field, Return mails what is typed: going live is never a slip there.
-        case 36, 76: if typing, !address.trimmingCharacters(in: .whitespaces).isEmpty { email() } else { start() }
+        // In the field, Return mails what is typed: going live is never a slip there, also not right after the field was emptied.
+        // It also never opens the mail app for a mail that may have gone: that takes a click.
+        case 36, 76:
+            if typing, !address.trimmingCharacters(in: .whitespaces).isEmpty { if !unsure { email() } } else if !(typing && sent) { start() }
         case 48: return false
         default: return !typing
         }
@@ -244,8 +299,8 @@ struct StreamInviteCard: View {
             }
             HStack(spacing: 8) {
                 TextField("Add an email", text: $invite.address).focused($typing).kitField("envelope").accessibilityLabel("Email addresses")
-                Button { invite.email() } label: { Text(invite.mailed ? "Mail ready" : "Email it").frame(width: 62) }
-                    .buttonStyle(.pill).disabled(invite.address.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button { invite.email() } label: { Text(invite.mailButton).frame(width: 62) }
+                    .buttonStyle(.pill).disabled(invite.sending || invite.address.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             if let said = invite.said { warning(said) }
         }

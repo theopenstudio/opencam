@@ -76,6 +76,8 @@ final class PresentPanelTests: XCTestCase {
             return true
         }
         present.shareAgain = {}
+        // No guest page of your own, unless a test says one.
+        present.siteMail = { _ in nil }
     }
 
     private func arrive(_ id: CGDirectDisplayID, _ capture: ScreenCapture) throws {
@@ -215,6 +217,47 @@ final class PresentPanelTests: XCTestCase {
         present.sendMail()
         XCTAssertNotNil(present.controlsState.mailNote)
         XCTAssertTrue(present.controlsState.mailOpen)
+    }
+
+    func testEmailThroughYourSite() async throws {
+        try await presenting(stream: "room-1")
+        var asked: [[String]] = [], outcome = InviteMail.Outcome.answered(sent: 1, failed: [], unsure: [])
+        present.siteMail = { people in
+            asked.append(people)
+            return { outcome }
+        }
+        present.setOpen(.all)
+        present.openMailField()
+        present.mailText = "sam@example.com"
+        present.sendMail()
+        XCTAssertTrue(present.controlsState.sending)
+        present.sendMail()
+        try await wait("sent") { !self.present.mailSending }
+        XCTAssertEqual(asked, [["sam@example.com"]], "Once")
+        XCTAssertTrue(present.controlsState.sent && present.controlsState.mailOpen)
+        XCTAssertEqual(present.mailText, "")
+        XCTAssertNil(present.controlsState.mailNote)
+        XCTAssertEqual(mails, [])
+        // It may have gone: the mail app only with a second click.
+        outcome = .unclear
+        present.mailText = "kim@example.com"
+        present.sendMail()
+        try await wait("answered") { !self.present.mailSending }
+        XCTAssertTrue(present.controlsState.unsure)
+        XCTAssertEqual(present.controlsState.mailNote, "It may have been sent. Open mail sends it yourself.")
+        XCTAssertEqual(mails, [])
+        present.sendMail()
+        XCTAssertEqual(mails, [["kim@example.com"]])
+        XCTAssertEqual(asked.count, 2)
+        // It can't: your mail app, and why.
+        outcome = .notSent(.setup)
+        present.openMailField()
+        present.mailText = "lee@example.com"
+        present.sendMail()
+        try await wait("answered") { !self.present.mailSending }
+        XCTAssertEqual(mails.last, ["lee@example.com"])
+        XCTAssertTrue(present.controlsState.mailed)
+        XCTAssertEqual(present.controlsState.mailNote, "Your site isn't set up to send mail yet, so your mail app has it ready.")
     }
 
     func testEmailPresentingAloneOpensTheStreamAndSaysNothingWasCopied() async throws {

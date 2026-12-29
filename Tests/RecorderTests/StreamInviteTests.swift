@@ -10,6 +10,8 @@ import XCTest
 /// and neither the clipboard nor the mail app is touched.
 @MainActor
 final class StreamInviteTests: XCTestCase {
+    private enum Answer { case says(Int, String), fails(URLError.Code) }
+    private var posts: [URLRequest] = [], answers: [Answer] = [], holds = false, held: CheckedContinuation<Void, Never>?
     private var dir: URL!, model: AppModel!, engine: PretendEngine!, page: CallPage!
     private var was: [(String, Any?)] = []
     private var copied: [String] = [], mails: [URL] = [], shares: [CGDirectDisplayID] = []
@@ -45,6 +47,18 @@ final class StreamInviteTests: XCTestCase {
         call.makePage = { [unowned self] _ in page }
         model.rooms.read = { _ in nil }
         (copied, mails, shares) = ([], [], [])
+        (posts, answers, holds, held) = ([], [], false, nil)
+        // A pretend site. It says what the test put in `answers`, and that all went when there is nothing.
+        model.rooms.post = { [unowned self] request in
+            posts.append(request)
+            if holds { await withCheckedContinuation { held = $0 } }
+            let answer = answers.isEmpty ? Answer.says(200, #"{"sent":1}"#) : answers.removeFirst()
+            switch answer {
+            case let .says(status, json): return (Data(json.utf8), status)
+            case let .fails(code): throw URLError(code)
+            }
+        }
+        model.rooms.replies = { "" }
         model.rooms.copyText = { [unowned self] in copied.append($0) }
         model.rooms.openMail = { [unowned self] in mails.append($0); return true }
 
@@ -68,6 +82,8 @@ final class StreamInviteTests: XCTestCase {
     override func tearDown() async throws {
         if model.isTaking { model.cancelTake() }
         try? await Task.sleep(for: .milliseconds(100))
+        held?.resume()
+        held = nil
         model.rooms.leave()
         model.rooms.watch(false)
         model.call.leave()
@@ -137,10 +153,13 @@ final class StreamInviteTests: XCTestCase {
     func testAfterEmailStartingLeavesTheClipboardAlone() async throws {
         invite.open()
         invite.address = "Sam@example.com, kim@example.com  lee@example.com,sam@example.com"
-        invite.email()
-        XCTAssertEqual(mails.count, 1)
-        XCTAssertEqual(mails[0].absoluteString.removingPercentEncoding?.hasPrefix("mailto:sam@example.com,kim@example.com,lee@example.com?"), true, mails[0].absoluteString)
-        XCTAssertTrue(invite.mailed && invite.taken)
+        answers = [.says(200, #"{"sent":3}"#)]
+        try await email()
+        XCTAssertEqual(try to(posts[0]), ["sam@example.com", "kim@example.com", "lee@example.com"])
+        XCTAssertTrue(mails.isEmpty, "Your site sent it")
+        XCTAssertTrue(invite.sent && invite.taken)
+        XCTAssertEqual(invite.address, "", "Another person can be typed")
+        XCTAssertEqual(invite.mailButton, "Sent")
         XCTAssertNil(invite.said)
         invite.start()
         try await wait("presenting") { present.isOn }
@@ -162,11 +181,110 @@ final class StreamInviteTests: XCTestCase {
         XCTAssertTrue(mails.isEmpty)
     }
 
-    func testNoMailAppIsSaidInTheCard() {
-        model.rooms.openMail = { _ in false }
+    /// Clicks Email it and waits for the answer.
+    private func email() async throws {
+        invite.email()
+        try await wait("answered") { !invite.sending }
+    }
+
+    private func to(_ request: URLRequest) throws -> [String]? {
+        (try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])?["to"] as? [String]
+    }
+
+    func testWhileItIsSentTheButtonSaysSoAndNothingElseStarts() async throws {
+        holds = true
         invite.open()
         invite.address = "sam@example.com"
         invite.email()
+        XCTAssertEqual(invite.mailButton, "Sending…")
+        XCTAssertFalse(invite.canStart)
+        invite.email()
+        _ = invite.key(36, command: false, typing: true)
+        try await wait("asked") { held != nil }
+        XCTAssertEqual(posts.count, 1, "Once, whatever is pressed")
+        XCTAssertFalse(invite.isOpen && present.phase != .off)
+        held?.resume()
+        held = nil
+        try await wait("answered") { !invite.sending }
+        XCTAssertTrue(invite.sent && invite.canStart)
+        // Return in the emptied line doesn't go live.
+        _ = invite.key(36, command: false, typing: true)
+        nothingStarted()
+        XCTAssertTrue(invite.isOpen)
+    }
+
+    func testWhenTheSiteCantYourMailAppHasIt() async throws {
+        let cases: [(Answer, String)] = [
+            (.says(503, #"{"problem":"setup"}"#), "Your site isn't set up to send mail yet, so your mail app has it ready."),
+            (.says(404, "<html>"), "Your site isn't set up to send mail yet, so your mail app has it ready."),
+            (.fails(.cannotConnectToHost), "Your site couldn't be reached, so your mail app has it ready."),
+            (.says(401, #"{"problem":"refused"}"#), "Your site didn't take the invite, so your mail app has it ready."),
+        ]
+        invite.open()
+        for (answer, said) in cases {
+            answers = [answer]
+            invite.address = "sam@example.com"
+            let before = mails.count
+            try await email()
+            XCTAssertEqual(mails.count, before + 1)
+            XCTAssertEqual(invite.said, said)
+            XCTAssertTrue(invite.mailed && invite.taken)
+            invite.address = ""
+        }
+    }
+
+    func testAfterATimeoutTheMailAppTakesASecondClick() async throws {
+        answers = [.fails(.timedOut)]
+        invite.open()
+        invite.address = "sam@example.com"
+        try await email()
+        XCTAssertTrue(mails.isEmpty, "Never by itself: it may have gone")
+        XCTAssertEqual(invite.said, "It may have been sent. Open mail sends it yourself.")
+        XCTAssertEqual(invite.mailButton, "Open mail")
+        XCTAssertEqual(invite.address, "sam@example.com")
+        _ = invite.key(36, command: false, typing: true)
+        XCTAssertTrue(mails.isEmpty, "Return doesn't either")
+        invite.email()
+        XCTAssertEqual(mails.count, 1)
+        XCTAssertEqual(posts.count, 1, "Not sent from the site again")
+        XCTAssertNil(invite.said)
+    }
+
+    func testWhoDidNotGetItStaysInTheLine() async throws {
+        answers = [.says(200, #"{"sent":1,"failed":["kim@example.com"]}"#)]
+        invite.open()
+        invite.address = "sam@example.com, kim@example.com"
+        try await email()
+        XCTAssertEqual(invite.address, "kim@example.com")
+        XCTAssertEqual(invite.said, "Sent, but not to kim@example.com. Try again.")
+        XCTAssertTrue(mails.isEmpty && invite.taken)
+    }
+
+    func testMoreThanTenAndALateAnswer() async throws {
+        invite.open()
+        invite.address = (1...11).map { "p\($0)@example.com" }.joined(separator: " ")
+        invite.email()
+        XCTAssertEqual(invite.said, "Ten addresses at a time.")
+        XCTAssertTrue(posts.isEmpty && mails.isEmpty)
+        // Cancel while it is on its way: no mail app opens for it afterwards.
+        holds = true
+        answers = [.says(503, #"{"problem":"setup"}"#)]
+        invite.address = "sam@example.com"
+        invite.email()
+        try await wait("asked") { held != nil }
+        invite.cancel()
+        held?.resume()
+        held = nil
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(mails.isEmpty)
+    }
+
+    func testNoMailAppIsSaidInTheCard() async throws {
+        model.rooms.openMail = { _ in false }
+        answers = [.fails(.cannotFindHost)]
+        invite.open()
+        invite.address = "sam@example.com"
+        try await email()
         XCTAssertNotNil(invite.said)
         XCTAssertNil(model.problem)
         XCTAssertFalse(invite.taken)
@@ -254,7 +372,7 @@ final class StreamInviteTests: XCTestCase {
 
     private func monitors(_ all: [Monitor]) { present.there = { all } }
 
-    func testReturnStartsAndEscCancelsAndNoKeyGoesToRecording() {
+    func testReturnStartsAndEscCancelsAndNoKeyGoesToRecording() async throws {
         invite.open()
         XCTAssertTrue(invite.key(15, command: false, typing: false), "R")
         XCTAssertTrue(invite.key(49, command: false, typing: false), "Space")
@@ -264,7 +382,8 @@ final class StreamInviteTests: XCTestCase {
         nothingStarted()
         invite.address = "sam@example.com"
         XCTAssertTrue(invite.key(36, command: false, typing: true))
-        XCTAssertEqual(mails.count, 1, "Return in the field mails, and doesn't go live")
+        try await wait("sent") { invite.sent }
+        XCTAssertEqual(posts.count, 1, "Return in the field mails, and doesn't go live")
         XCTAssertTrue(invite.isOpen)
         XCTAssertTrue(invite.key(53, command: false, typing: false))
         XCTAssertFalse(invite.isOpen)

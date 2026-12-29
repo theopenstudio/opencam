@@ -1,7 +1,7 @@
 // Builds the two pages, and the site that serves short guest links.
 //
 //   node build.mjs          dist/site     the guest page alone, for long links (any static host)
-//                           dist/vercel   the guest page at /j/ and its one function at /api/join, for short links
+//                           dist/vercel   the guest page at /j/, its function at /api/join for short links, and /api/invite for mail
 //                           dist/host     the call inside OpenCam
 //   node build.mjs --app    the same, then copies dist/host into ../Resources/Call, where the app finds it,
 //                           with the guest page in Resources/Call/guest, for trying a call on one Mac
@@ -53,14 +53,17 @@ const vercel = join(dist, 'vercel'), vercelPage = join(vercel, 'j');
 mkdirSync(vercelPage, { recursive: true });
 for (const file of ['app.js', 'index.html', 'style.css', 'icon.svg']) cpSync(join(guest, file), join(vercelPage, file));
 cpSync(join(site, 'index.html'), join(vercel, 'index.html'));
-await build({
-  ...common,
-  entryPoints: [join(here, 'src/server/join.ts')],
-  outfile: join(vercel, 'api', 'join.mjs'),
-  platform: 'node',
-  target: ['node20'],
-  minify: false,
-});
+// The site's two functions: `/api/join` gives a guest their way in, `/api/invite` sends the host's invites.
+for (const [from, to] of [['join', 'join'], ['invite-mail', 'invite']]) {
+  await build({
+    ...common,
+    entryPoints: [join(here, `src/server/${from}.ts`)],
+    outfile: join(vercel, 'api', `${to}.mjs`),
+    platform: 'node',
+    target: ['node20'],
+    minify: false,
+  });
+}
 const everywhere = [
   { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
   { key: 'Referrer-Policy', value: 'no-referrer' },
@@ -74,6 +77,8 @@ writeFileSync(
     {
       cleanUrls: false,
       trailingSlash: false,
+      // Up to ten mails, one after another.
+      functions: { 'api/invite.mjs': { maxDuration: 30 } },
       rewrites: [{ source: '/j/:code([A-Za-z0-9_-]{20,200})', destination: '/j/index.html' }],
       headers: [
         { source: '/(.*)', headers: everywhere },

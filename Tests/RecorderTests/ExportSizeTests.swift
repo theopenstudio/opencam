@@ -112,7 +112,8 @@ final class ExportSizeTests: XCTestCase {
                         let a = try await SizedTakes.frame(first, at), b = try await SizedTakes.frame(url, at), d = apart(a, b)
                         XCTAssertEqual(CGSize(width: b.width, height: b.height), want, "\(name) \(layout)")
                         XCTAssertEqual(want, media.videoSize(u, size))
-                        XCTAssertLessThan(d.mean, 3.5, "\(name) \(layout) \(size) \(at)"); XCTAssertLessThan(d.off, 0.004, "\(name) \(layout) \(size) \(at)")
+                        // The Mac's encoder rounds plain areas a little differently each time: 2.5 mostly, up to 4.4 seen. A wrong moment is 95 and more, and a move of half a percent fails `off`.
+                        XCTAssertLessThan(d.mean, 5.5, "\(name) \(layout) \(size) \(at)"); XCTAssertLessThan(d.off, 0.004, "\(name) \(layout) \(size) \(at)")
                         if at == 1 { try save(a, "\(name)-\(layout)-camera") }
                         try save(b, "\(name)-\(layout)-\(size)-\(at)")
                     }

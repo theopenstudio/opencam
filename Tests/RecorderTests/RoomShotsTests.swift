@@ -22,10 +22,14 @@ enum DrawnTakes {
         let adapt = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: v, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: size.width, kCVPixelBufferHeightKey as String: size.height])
         w.add(v)
+        // A writer that stopped has a pool that crashes, and a crash skips every test after it. This way only one test fails, and says why.
+        func working() throws { if w.status != .writing { throw w.error ?? CocoaError(.fileWriteUnknown) } }
         w.startWriting()
+        try working()
         w.startSession(atSourceTime: .zero)
         for i in 0..<Int(seconds * 2) {
-            while !v.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(1)) }
+            while !v.isReadyForMoreMediaData { try working(); try await Task.sleep(for: .milliseconds(1)) }
+            try working()
             var out: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, try XCTUnwrap(adapt.pixelBufferPool), &out)
             let frame = try XCTUnwrap(out)

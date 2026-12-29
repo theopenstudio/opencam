@@ -96,6 +96,13 @@ final class RoomsModel: ObservableObject {
     var onShow: (String) -> Void = { _ in }
     /// Opens a mail with the link. Tests put their own here.
     var openMail: (URL) -> Bool = { NSWorkspace.shared.open($0) }
+    /// Asks your guest page's site to mail an invite: what it answers, and its status. Tests put their own here, so none ever goes out.
+    var post: (URLRequest) async throws -> (Data, Int) = { request in
+        let (data, answer) = try await URLSession.shared.data(for: request)
+        return (data, (answer as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+    /// Where answers to invites go, from Settings, Calls. Empty: nowhere in particular.
+    var replies: () -> String = { UserDefaults.standard.string(forKey: "call.replies") ?? "" }
     /// Puts a link on the clipboard. Tests put their own here.
     var copyText: (String) -> Void = {
         NSPasteboard.general.clearContents()
@@ -252,6 +259,22 @@ final class RoomsModel: ObservableObject {
         if openMail(url) { return true }
         onProblem("No mail app opened. Copy the link instead, and paste it in a message.")
         return false
+    }
+
+    /// Sending the invite through your guest page's site. nil: it can't go that way, so your mail app is it.
+    /// The link is made now, and calling what comes back is what sends.
+    func siteMail(in id: String, to people: [String]) -> (() async -> InviteMail.Outcome)? {
+        guard call.missing == nil, let link = roomLink(id), let secret = call.secret(),
+              let request = InviteMail.request(link: link, to: people, reply: replies(), place: call.place(), secret: secret) else { return nil }
+        let post = post
+        return {
+            do {
+                let (data, status) = try await post(request)
+                return InviteMail.read(data, status: status)
+            } catch {
+                return InviteMail.read(error)
+            }
+        }
     }
 
     /// The old link stops working now, and whoever waits with it is told. People in the call stay.
