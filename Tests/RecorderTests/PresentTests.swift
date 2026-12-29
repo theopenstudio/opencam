@@ -448,8 +448,8 @@ final class PresentTests: XCTestCase {
     }
 
     func testCancelThrowsTheTakeInTheTrashWithAWayBack() async throws {
-        try await presenting()
         let movie = try XCTUnwrap(engine.movies.first), menu = NSMenu()
+        try await presenting()
         present.menu.menuNeedsUpdate(menu)
         let item = try XCTUnwrap(menu.items.first { $0.title == "Cancel Recording" })
         _ = NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
