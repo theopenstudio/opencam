@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ github.event.pull_request.number || github.sha }}
+  # On main one run goes on and only the newest merge waits: GitHub gives us few Macs.
+  group: tests-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
