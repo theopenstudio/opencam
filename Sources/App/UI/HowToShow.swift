@@ -23,7 +23,7 @@ enum ShowKind: String, CaseIterable {
         case .screen: "Add screen"
         case .record: "Record"
         case .present: "Presenter mode"
-        case .stream: "Stream"
+        case .stream: "Open a room"
         }
     }
     /// One loop.

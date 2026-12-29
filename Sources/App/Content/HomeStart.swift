@@ -96,7 +96,7 @@ struct HomeStart: View {
                 .howTo("Studio", "The Studio: your camera, your script and everything a take needs. Nothing is recorded until you press Record.", nativeTooltip: false)
             Button(present.phase == .starting ? "Starting" : "Open a room") { model.invite.open() }
                 .buttonStyle(.pill).disabled(model.homeRecordWaits)
-                .howTo("Stream", nativeTooltip: false).showsHow(.stream)
+                .howTo("Open a room", nativeTooltip: false).showsHow(.stream)
         }
     }
 }

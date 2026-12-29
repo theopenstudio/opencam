@@ -55,7 +55,7 @@ import {
   type RecordOrder,
   type StopOrder,
 } from '../core/protocol.ts';
-import { FACE, KEEP, keepIdentity, passIdentity, readDoorAnswer, readDoorReply } from '../core/door.ts';
+import { FACE, KEEP, keepIdentity, MAIL, passIdentity, readDoorAnswer, readDoorReply } from '../core/door.ts';
 import { cleanEmail, emailCheck, emailProof } from '../core/email.ts';
 import { pickMime, videoBitrate } from '../core/recorder.ts';
 import { openStore, type Store, type Stored } from '../core/store.ts';
@@ -64,7 +64,6 @@ import { smallFace } from './face.ts';
 import { links } from './links.ts';
 import { awake, isPhone, wholeScreen, wirePhone } from './phone.ts';
 import { GuestRecorder } from './recorder.ts';
-import { linkWord } from './words.ts';
 
 // ---------------------------------------------------------------- Page helpers
 
@@ -76,10 +75,8 @@ function log(...what: unknown[]): void {
   if (debugging) console.log('[opencam]', ...what);
 }
 
-/** `stream` or `call`, as the link says. Only what the guest reads. */
-const word = linkWord(location.hash);
-/** Where the guest is once they are let in: a stream, or a room of the Studio. */
-const place = word === 'stream' ? 'stream' : 'room';
+/** The code of an emailed invite, after `#i=`. It is only ever sent to the site, which made it. */
+const invitation = new URLSearchParams(location.hash.slice(1)).get('i') ?? '';
 
 type Screen = 'lobby' | 'call' | 'message';
 function show(screen: Screen): void {
@@ -163,6 +160,10 @@ const page = {
   inside: false,
   /** What they show OpenCam: the email they typed is the one the link is for. */
   proof: '',
+  /** What the site sealed for the host, shown at the door. */
+  mail: '',
+  /** The invite's code is good: no email is asked for. */
+  invited: false,
   /** The host is gone, and didn't come back in time. */
   gone: false,
   /** The host took this guest out. */
@@ -216,7 +217,7 @@ const problems: Record<InviteProblem | 'busy', [string, string]> = {
   server: ['This link does not look right', 'Ask for a new link.'],
   token: ['This link does not look right', 'Part of the link is missing. Ask for it again, and open all of it.'],
   expired: ['This link has expired', 'Ask for a new one.'],
-  setup: [`This ${word} link isn't set up yet`, 'Let the host know: the site still needs its settings.'],
+  setup: ["This link isn't set up yet", 'Let the host know: the site still needs its settings.'],
   offline: ["Couldn't open this link", 'Check your connection, then try again.'],
   busy: ["Couldn't open this link", 'A lot of people are opening it. Wait a minute, then try again.'],
 };
@@ -248,7 +249,12 @@ async function askSite(code: string): Promise<(Invite & { room: string }) | { pr
     const response = await fetch('/api/join', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ c: code, keep: page.invite?.room ? kept(page.invite.room) : keptFor(code) }),
+      body: JSON.stringify({
+        c: code,
+        keep: page.invite?.room ? kept(page.invite.room) : keptFor(code),
+        email: cleanEmail($<HTMLInputElement>('email').value) ?? undefined,
+        invite: invitation || undefined,
+      }),
       cache: 'no-store',
       credentials: 'omit',
       signal: stop.signal,
@@ -262,6 +268,9 @@ async function askSite(code: string): Promise<(Invite & { room: string }) | { pr
   const good = readDoorReply(reply);
   if (good) {
     keep(good.invite.room, good.keep);
+    // For the pass that came with it: it is sealed for that name at the door.
+    page.mail = good.mail ?? '';
+    page.invited = !!good.invited;
     return good.invite;
   }
   const why = reply?.problem;
@@ -290,9 +299,9 @@ function keptFor(code: string): string | undefined {
 
 async function start(): Promise<void> {
   // Also over a link that doesn't open.
-  document.title = `Join the ${word}`;
-  $('lobby-title').textContent = `Join the ${word}`;
-  $('join').textContent = `Join ${word}`;
+  document.title = 'Join the call';
+  $('lobby-title').textContent = 'Join the call';
+  $('join').textContent = 'Join call';
   const invite = await readInvite();
   if ('problem' in invite) {
     const [title, text] = problems[invite.problem];
@@ -307,7 +316,7 @@ async function start(): Promise<void> {
   page.identity = claims.identity;
 
   if (!isBrowserSupported() || !navigator.mediaDevices?.getUserMedia) {
-    tell(`This browser can't join ${word}s`, 'Open the link in Chrome or Safari.');
+    tell("This browser can't join calls", 'Open the link in Chrome or Safari.');
     return;
   }
 
@@ -317,11 +326,11 @@ async function start(): Promise<void> {
   });
   await page.uploader.load();
 
-  document.title = invite.host ? `${word === 'stream' ? 'Stream' : 'Call'} with ${invite.host}` : `Join the ${word}`;
-  $('lobby-title').textContent = invite.host ? `Join ${invite.host}'s ${word}` : `Join the ${word}`;
+  document.title = invite.host ? `Call with ${invite.host}` : 'Join the call';
+  $('lobby-title').textContent = invite.host ? `Join ${invite.host}'s call` : 'Join the call';
   $('lobby-lead').textContent = page.mime
-    ? `${page.host} records this ${word} with OpenCam. Your camera and mic are recorded on this device at full quality and sent to ${invite.host || 'the host'} while you talk.`
-    : `${page.host} records this ${word} with OpenCam. This browser can join, but it can't make the full quality copy of you. Chrome or Safari can.`;
+    ? `${page.host} records this call with OpenCam. Your camera and mic are recorded on this device at full quality and sent to ${invite.host || 'the host'} while you talk.`
+    : `${page.host} records this call with OpenCam. This browser can join, but it can't make the full quality copy of you. Chrome or Safari can.`;
   $<HTMLInputElement>('name').value = remember('oc.name') ?? '';
   $('email-field').hidden = !invite.check;
   if (invite.check) {
@@ -331,6 +340,13 @@ async function start(): Promise<void> {
   if (invite.room) {
     $<HTMLInputElement>('name').placeholder = 'You can leave this empty';
     $('join').textContent = 'Ask to join';
+    // With a site behind the link, the host is told who asks. An invite already says it. A long link has no site: a name only.
+    if (shortCode(location.pathname) && !page.invited) {
+      $('email-field').hidden = false;
+      $<HTMLInputElement>('email').value = remember('oc.email') ?? '';
+      $<HTMLInputElement>('email').placeholder = `So ${invite.host || 'the host'} knows who is asking`;
+    }
+    if (page.invited) $('join').textContent = 'Join';
   }
   $<HTMLInputElement>('headphones').checked = remember('oc.headphones') === '1';
   lobbyNote();
@@ -364,8 +380,8 @@ function lobbyNote(): void {
   const { bytes } = page.progress;
   $('lobby-note').textContent = bytes > 0
     ? `${size(bytes)} of your recording from before is still on this device. It is sent ${page.invite?.room ? `once ${page.invite.host || 'the host'} lets you in` : 'when you join'}.`
-    : isPhone() ? `Nothing to install. Keep this page open and your phone unlocked until the ${word} is over. Turn it sideways to see a shared screen big.`
-      : `Nothing to install. Keep this page open until the ${word} is over.`;
+    : isPhone() ? 'Nothing to install. Keep this page open and your phone unlocked until the call is over. Turn it sideways to see a shared screen big.'
+      : 'Nothing to install. Keep this page open until the call is over.';
 }
 
 // ---------------------------------------------------------------- Camera, mic and speaker
@@ -733,6 +749,19 @@ function guestName(): string {
   return name || 'Guest';
 }
 
+/** The one link of a room, where the site asks for an email. true: there is one, or none is asked for. */
+function emailGiven(): boolean {
+  if ($('email-field').hidden) return true;
+  const email = cleanEmail($<HTMLInputElement>('email').value);
+  if (!email) {
+    problem('Type your email address.', false);
+    $('email').focus();
+    return false;
+  }
+  remember('oc.email', email);
+  return true;
+}
+
 /** The link is for one email. true: it's the one they typed. */
 async function emailFits(invite: Invite): Promise<boolean> {
   if (!invite.check) return true;
@@ -754,7 +783,7 @@ async function emailFits(invite: Invite): Promise<boolean> {
 
 async function join(): Promise<void> {
   const invite = page.invite!;
-  if (invite.room) return askToJoin();
+  if (invite.room) return emailGiven() ? askToJoin() : undefined;
   if (!await emailFits(invite)) return;
   $('lobby-problem').hidden = true;
   $<HTMLButtonElement>('join').disabled = true;
@@ -769,7 +798,7 @@ async function join(): Promise<void> {
     await room.connect(invite.url, invite.token);
   } catch (error) {
     page.room = null;
-    $('join').textContent = invite.check ? 'Ask to join' : `Join ${word}`;
+    $('join').textContent = invite.check ? 'Ask to join' : 'Join call';
     $<HTMLButtonElement>('join').disabled = false;
     problem(connectProblem(error), false);
     startMeter();
@@ -854,8 +883,8 @@ function showWaiting(): void {
   }
   $('lobby-title').textContent = `Waiting for ${page.invite?.host || 'the host'} to let you in`;
   $('lobby-lead').textContent = page.invite?.room
-    ? `You can't see or hear the ${place} yet, and they can't see or hear you. Only ${page.invite.host || 'the host'} sees a small picture of you and your name. Keep this page open.`
-    : `You can't see or hear the ${place} yet. Only ${page.invite?.host || 'the host'} can see you. Keep this page open.`;
+    ? `You can't see or hear the room yet, and they can't see or hear you. Only ${page.invite.host || 'the host'} sees a small picture of you and your name. Keep this page open.`
+    : `You can't see or hear the room yet. Only ${page.invite?.host || 'the host'} can see you. Keep this page open.`;
   $('who').hidden = true;
   $('waiting').hidden = false;
   if (!page.meter) startMeter();
@@ -1116,7 +1145,7 @@ async function hostGone(): Promise<void> {
   page.gone = true;
   await hangUp();
   page.uploader!.rate.unlimited = true;
-  tell(`The ${word} has ended`, '', { label: 'Join again', run: () => location.reload() });
+  tell('The call has ended', '', { label: 'Join again', run: () => location.reload() });
   if (page.progress.chunks === 0) await finish();
 }
 
@@ -1130,7 +1159,7 @@ async function takenOut(): Promise<void> {
   page.removed = true;
   await hangUp();
   page.uploader!.rate.unlimited = true;
-  tell(`You were removed from the ${word}`, '');
+  tell('You were removed from the call', '');
   if (page.progress.chunks === 0) await finish();
 }
 
@@ -1175,7 +1204,7 @@ function doored(): boolean {
 async function openElsewhere(): Promise<void> {
   page.elsewhere = true;
   await hangUp();
-  tell(`This ${word} is open somewhere else`, 'This link was opened in another tab or on another device. Use that one.');
+  tell('This call is open somewhere else', 'This link was opened in another tab or on another device. Use that one.');
 }
 
 async function rejoin(): Promise<void> {
@@ -1362,6 +1391,7 @@ async function sayWho(door: Room): Promise<void> {
   // Each by itself: one that is refused doesn't take the other with it.
   if (name) void door.localParticipant.setName(name).catch(() => undefined);
   if (back) void door.localParticipant.setAttributes({ [KEEP]: back }).catch(() => undefined);
+  if (page.mail) void door.localParticipant.setAttributes({ [MAIL]: page.mail }).catch(() => undefined);
   await showFace();
 }
 
@@ -2131,7 +2161,7 @@ async function leave(): Promise<void> {
   page.left = true;
   await hangUp();
   page.uploader!.rate.unlimited = true;
-  tell(`You left the ${word}`, '', { label: 'Join again', run: () => location.reload() });
+  tell('You left the call', '', { label: 'Join again', run: () => location.reload() });
   if (page.progress.chunks === 0) await finish();
 }
 
@@ -2142,9 +2172,9 @@ async function callEnded(open: boolean): Promise<void> {
   await hangUp();
   page.uploader!.rate.unlimited = true;
   const link = doored();
-  if (link && open) tell(`${page.host} left the ${place}`, 'Your link still works. You can wait for them here.', { label: place === 'stream' ? 'Wait here' : 'Wait in the room', run: () => location.reload() });
-  else if (link) tell(`This ${place} is closed`, `Ask ${page.invite?.host || 'the host'} for a new link to talk again.`);
-  else tell(`The ${word} has ended`, '');
+  if (link && open) tell(`${page.host} left the room`, 'Your link still works. You can wait for them here.', { label: 'Wait in the room', run: () => location.reload() });
+  else if (link) tell('This room is closed', `Ask ${page.invite?.host || 'the host'} for a new link to talk again.`);
+  else tell('The call has ended', '');
   if (page.progress.chunks === 0) await finish();
 }
 

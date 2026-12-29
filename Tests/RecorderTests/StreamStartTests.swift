@@ -132,14 +132,14 @@ final class StreamStartTests: XCTestCase {
     }
 
     func testEveryButtonHasItsHelp() {
-        for name in ["Record", "Presenter mode", "Stream", "Restart", "Mute", "Full screen", "Script: side, box, off", "Stream, step by step", "Let someone join during a take",
-                     "Let people into a stream", "Views in presenter mode", "What people in a stream see", "What a stream saves", "Version 1.120", "Set up guest calls"] {
+        for name in ["Record", "Presenter mode", "Open a room", "Restart", "Mute", "Full screen", "Script: side, box, off", "Open a room, step by step", "Let someone join during a take",
+                     "Who comes in", "Views in presenter mode", "What people in a room see", "What a take with people saves", "Version 1.120", "Set up guest calls"] {
             XCTAssertNotNil(HelpCatalog.target(name), name)
         }
         // The views are named as the menu names them.
         let views = HelpCatalog.tip("Views in presenter mode")
         for view in PresentView.allCases where view != .over { XCTAssertTrue(views.contains(view.label(guest: true)) || view.label(guest: true).hasPrefix("Faces") && views.contains("Faces"), view.rawValue) }
-        for section in HelpCatalog.sections where section.title == "Stream" || section.title == "Presenter mode" {
+        for section in HelpCatalog.sections where section.title == "Presenting with people" || section.title == "Presenter mode" {
             for text in [section.note ?? ""] + section.entries.map(\.text) {
                 XCTAssertNil(text.rangeOfCharacter(from: CharacterSet(charactersIn: "\u{2013}\u{2014};")), text)
             }
@@ -210,8 +210,7 @@ final class StreamStartTests: XCTestCase {
         // With no call set up the room has no call, so nothing goes to the network.
         setUpCalls(false)
         model.go(.podcast)
-        model.newRoom()
-        if let one = model.rooms.picked { model.enterRoom(one) }
+        model.enterRoom(try model.rooms.create())
         for (name, size) in sizes { try await shot(window(size), size, "studio-\(name)", out) }
         engine.movies = [try await DrawnTakes.make(dir, 2, title: "y", wide: true, seconds: 2)]
         model.record()
@@ -220,6 +219,7 @@ final class StreamStartTests: XCTestCase {
         model.stop()
         for _ in 0..<200 where model.state != .idle { try await Task.sleep(for: .milliseconds(20)) }
         model.edit = nil
+        model.choose = { _, _, _, then in then(0) }
         model.leaveRoom()
         try await Task.sleep(for: .milliseconds(300))
     }

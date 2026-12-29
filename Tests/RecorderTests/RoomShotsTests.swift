@@ -138,11 +138,18 @@ final class RoomShotsTests: XCTestCase {
         (call.secret, call.hasSecret, call.ask, call.makePage) = ({ "hush" }, { true }, { _ in }, { _ in page })
         // Who is at the door of the room's link, as the call server would say.
         var atDoor: [String] = []
+        // The first of them typed an email on the page, sealed for the host as the site does it.
+        var typed: String?
         let read = model.rooms.read, copyText = model.rooms.copyText
         model.rooms.copyText = { _ in }
         model.rooms.read = { _ in
             await MainActor.run {
-                let people = atDoor.enumerated().map { n, name in ["identity": "guest-AQIDBAUGBwg" + ["A", "Q", "g"][n], "sid": "PA_\(n)", "name": name, "attributes": ["face": "aGk="]] as [String: Any] }
+                let people = atDoor.enumerated().map { n, name in
+                    let identity = "guest-AQIDBAUGBwg" + ["A", "Q", "g"][n]
+                    var with = ["face": "aGk="]
+                    if n == 0, let typed, let room = model.rooms.now?.room.id { with["mail"] = DoorSeal.seal(#"{"e":"\#(typed)"}"#, about: DoorSeal.about(room: room, identity: identity), secret: "hush") }
+                    return ["identity": identity, "sid": "PA_\(n)", "name": name, "attributes": with] as [String: Any]
+                }
                 return try? JSONSerialization.data(withJSONObject: ["participants": people])
             }
         }
@@ -161,17 +168,13 @@ final class RoomShotsTests: XCTestCase {
             try? FileManager.default.removeItem(at: folder)
         }
         model.room = .podcast
+        for (n, one) in ["Dana Levi", "Weekly show", "A very long name for a room with two guests", "Old room"].enumerated() {
+            let id = try model.rooms.create(one)
+            if n < 2 { _ = try model.rooms.add(email: "dana@example.com", name: "Dana Levi", to: id); _ = try model.rooms.add(email: "sam.with.a.long.address@example.com", name: "", to: id) }
+            if n == 3 { model.rooms.close(id) }
+        }
         let guests = [CallGuest(id: "a", name: "Dana Levi", quality: "poor"), CallGuest(id: "b", name: "Sam", camera: false, mic: false, canRecord: false)]
-        for name in ["empty", "lobby", "new", "alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded", "asks", "back", "door", "calls"] {
-            if name == "lobby" {
-                for (n, one) in ["Dana Levi", "Weekly show", "A very long name for a room with two guests", "Old room"].enumerated() {
-                    let id = try model.rooms.create(one)
-                    if n < 2 { _ = try model.rooms.add(email: "dana@example.com", name: "Dana Levi", to: id); _ = try model.rooms.add(email: "sam.with.a.long.address@example.com", name: "", to: id) }
-                    if n == 3 { model.rooms.close(id) }
-                }
-                d.set(true, forKey: "closedRoomsShown")
-                model.rooms.picked = model.rooms.all.first { $0.name == "Dana Levi" }?.id
-            }
+        for name in ["empty", "alone", "waiting", "guest", "script", "hidden", "narrow", "words", "folded", "asks", "back", "door", "calls"] {
             if name == "folded", let id = model.rooms.here {
                 // The session log, by itself: a sheet isn't in the window's picture.
                 model.rooms.rolls("REC_1"); model.rooms.paused(); model.rooms.stopped(thrown: false)
@@ -189,7 +192,6 @@ final class RoomShotsTests: XCTestCase {
                 window.close()
             }
             model.rooms.form = nil
-            if name == "new" { model.newRoom() }
             if name == "alone" { model.rooms.enter(try XCTUnwrap(model.rooms.all.first { $0.name == "Dana Levi" }?.id)) }
             if name == "guest" { guests.forEach { model.call.admit($0.id) } }
             if name == "waiting" || name == "guest" { model.call.page?.onMessage?(.state(CallState(room: .connected, guests: name == "guest" ? guests : []))) }
@@ -205,6 +207,7 @@ final class RoomShotsTests: XCTestCase {
                 model.rooms.copyLink(in: here)
                 model.call.page?.onMessage?(.state(CallState(room: .connected, guests: model.call.state.guests)))
                 atDoor = ["Sam", "", "Maximiliana von Hohenberg-Lichtenstein"]
+                typed = "sam.someone@example.com"
                 await model.rooms.lookAtDoor()
                 for (n, one) in model.rooms.waiting.enumerated() where n != 1 {
                     let face = NSImage(size: NSSize(width: 160, height: 90), flipped: false) { area in
@@ -215,6 +218,7 @@ final class RoomShotsTests: XCTestCase {
                     model.call.page?.onMessage?(.knock(guest: one.id, picture: try XCTUnwrap(face.tiffRepresentation)))
                 }
                 XCTAssertEqual(model.rooms.waiting.map(\.name), ["Sam", "Guest 1", "Maximiliana von Hohenberg-Lichtenstein"])
+                XCTAssertEqual(model.rooms.says(model.rooms.waiting[0].id), typed)
                 // What the room's menu has, as a list: an open menu isn't in a picture.
                 let host = NSHostingView(rootView: VStack(alignment: .leading) { LinkItems(model: model, rooms: model.rooms, one: try! XCTUnwrap(model.rooms.now)) }.padding(20).background(Color(white: 0.9)))
                 host.frame = CGRect(origin: .zero, size: host.fittingSize)

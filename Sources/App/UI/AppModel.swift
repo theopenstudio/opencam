@@ -163,6 +163,8 @@ final class AppModel: ObservableObject {
     var callClosed = false
     /// Asks before something that can't be taken back. Tests answer it themselves. The words: the question, what it means, no, yes.
     lazy var confirm: (String, String, String, String, @escaping () -> Void) -> Void = { [weak self] in self?.askInWindow($0, $1, $2, $3, $4) }
+    /// A question with more than two answers. Tests answer themselves.
+    lazy var choose: (String, String, [String], @escaping (Int) -> Void) -> Void = { [weak self] in self?.askInWindow($0, $1, $2, $3) }
 
     @Published private(set) var state: EngineState = .idle {
         didSet {

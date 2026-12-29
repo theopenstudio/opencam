@@ -247,7 +247,6 @@ import XCTest
         let (rooms, _, library, _, _) = try made()
         let first = try rooms.create("Dana"), second = try rooms.create("Dana")
         XCTAssertEqual([first, second].map { rooms.find($0)?.name }, ["Dana", "Dana 2"], "Never the other one's folder")
-        XCTAssertEqual(rooms.picked, second)
         XCTAssertNil(library.current, "Making a room doesn't move where takes go")
         for _ in 0..<3 { try rooms.create() }
         XCTAssertEqual(rooms.active.count, 5)
@@ -282,8 +281,7 @@ import XCTest
         let (rooms, call, library, _, asked) = try made()
         try library.addProject("Mine")
         let a = try rooms.create("Dana"), b = try rooms.create("Lee")
-        rooms.picked = a
-        XCTAssertFalse(call.isOn, "Selecting a room connects nothing")
+        XCTAssertFalse(call.isOn, "Making a room connects nothing")
         XCTAssertNil(rooms.here)
         rooms.enter(a)
         XCTAssertEqual(call.room, a)

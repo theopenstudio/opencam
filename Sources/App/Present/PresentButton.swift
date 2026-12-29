@@ -61,7 +61,7 @@ struct StreamButton: View {
     var stacked = false
 
     var body: some View {
-        StartButton(title: title, line: line, icon: "person.2.wave.2.fill", help: "Stream", shows: .stream, stacked: stacked) { present.app.invite.open() }
+        StartButton(title: title, line: line, icon: "person.2.wave.2.fill", help: "Open a room", shows: .stream, stacked: stacked) { present.app.invite.open() }
             .disabled(present.phase != .off)
     }
 }

@@ -67,6 +67,8 @@ import XCTest
         let rooms = RoomsModel(call: call, library: TakeLibrary(root: root))
         rooms.read = { await server.answer($0) }
         rooms.copyText = { [weak self] in self?.copied.append($0) }
+        rooms.replies = { "me@example.com" }
+        rooms.openMail = { _ in true }
         rooms.onShow = { [weak self] in self?.shown.append($0) }
         rooms.onProblem = { [weak self] in self?.problems.append($0) }
         call.onProblem = rooms.onProblem
@@ -75,24 +77,14 @@ import XCTest
         return (rooms, call, server, { page! })
     }
 
-    /// New room makes one at once, with nothing to fill in. It can be renamed, and Rename leaves its card once it has a name or you go in.
     func testANewRoomNeedsNoName() throws {
         let (rooms, _, _, _) = try made(), one = try rooms.create()
         XCTAssertEqual(rooms.find(one)?.name, "Room 1")
-        XCTAssertEqual(rooms.picked, one)
-        XCTAssertEqual(rooms.fresh, one)
         rooms.copyLink(in: one)
         XCTAssertEqual(copied.count, 1)
         try rooms.rename(one, to: "Dana Levi")
         XCTAssertEqual(rooms.find(one)?.name, "Dana Levi")
-        XCTAssertNil(rooms.fresh)
-        let two = try rooms.create()
-        XCTAssertEqual(rooms.fresh, two)
-        XCTAssertEqual(rooms.picked, two)
-        rooms.enter(two)
-        XCTAssertNil(rooms.fresh)
-        rooms.leave()
-        for _ in 3...CallRoom.most { try rooms.create() }
+        for _ in 2...CallRoom.most { try rooms.create() }
         XCTAssertThrowsError(try rooms.create())
         XCTAssertEqual(rooms.active.count, CallRoom.most)
         XCTAssertEqual(problems, [])
@@ -111,10 +103,11 @@ import XCTest
 
     private func leave(_ rooms: RoomsModel, _ call: CallModel) async { rooms.leave(); call.leave(); await call.settled() }
 
-    private func at(_ guest: String, _ visit: String, _ name: String = "", face: String? = nil, keep: String? = nil) -> [String: Any] {
+    private func at(_ guest: String, _ visit: String, _ name: String = "", face: String? = nil, keep: String? = nil, mail: String? = nil) -> [String: Any] {
         var with: [String: String] = [:]
         with["face"] = face
         with["keep"] = keep
+        with["mail"] = mail
         return ["identity": guest, "sid": visit, "name": name, "attributes": with]
     }
 
@@ -211,55 +204,52 @@ import XCTest
         XCTAssertEqual(RoomLink.Code(code: code, secret: "secret"), .init(room: id, link: link.id, expires: UInt32(link.until.timeIntervalSince1970), host: "Ariel"))
         var opened: [URL] = []
         rooms.openMail = { opened.append($0); return true }
-        rooms.mailLink(in: id)
-        XCTAssertTrue(try XCTUnwrap(opened.first?.absoluteString).hasPrefix("mailto:?subject="))
+        XCTAssertTrue(rooms.mailLink(in: id, to: ["sam@example.com"]))
+        XCTAssertTrue(try XCTUnwrap(opened.first?.absoluteString).hasPrefix("mailto:sam"))
         XCTAssertTrue(try XCTUnwrap(URLComponents(url: opened[0], resolvingAgainstBaseURL: false)?.queryItems?.last?.value).contains(copied[0]))
-        XCTAssertFalse(opened[0].absoluteString.contains("email"))
         rooms.close(id)
         copied = []
         rooms.copyLink(in: id)
         XCTAssertEqual(copied, [], "A closed room has no link")
     }
 
-    /// The guest page reads "stream" from the end of the link. Every way the link goes out has it.
-    func testAStreamsRoomGivesAMarkedLink() throws {
-        let (rooms, call, _, _) = try made(), stream = try rooms.streamRoom(), other = try rooms.create("Show")
-        rooms.copyLink(in: other)
-        rooms.copyLink(in: stream)
-        XCTAssertFalse(copied[0].contains("#"), copied[0])
-        XCTAssertTrue(copied[1].hasSuffix("#stream"), copied[1])
-        XCTAssertEqual(try rooms.streamRoom(), stream)
+    /// The stream's room from before is an ordinary room now: its link says nothing about streams, and it is one of the five.
+    func testAStreamsRoomFromBeforeIsAnOrdinaryRoom() throws {
+        let rooms = try made().0
+        var old = CallRoom()
+        old.stream = true
+        let id = try rooms.create("Stream", draft: old)
         rooms.reload()
-        XCTAssertEqual(rooms.roomLink(stream), copied[1], "Also read from disk")
-        let code = try XCTUnwrap(URL(string: copied[1])?.lastPathComponent)
-        XCTAssertNotNil(RoomLink.Code(code: code, secret: "secret"), "The code is as it was")
+        let link = try XCTUnwrap(rooms.roomLink(id))
+        XCTAssertFalse(link.contains("#"), link)
+        XCTAssertEqual(rooms.find(id)?.room.stream, true, "Kept in the file as it was")
+        for n in 2...CallRoom.most { try rooms.create("Show \(n)") }
+        XCTAssertTrue(rooms.isFull, "It counts like any other")
         var mails: [URL] = []
         rooms.openMail = { mails.append($0); return true }
-        rooms.mailLink(in: stream)
-        rooms.mailLink(in: stream, to: ["sam@example.com"])
-        rooms.mailLink(in: other)
-        for mail in mails.prefix(2) {
-            XCTAssertTrue(mail.absoluteString.contains("%23stream"), mail.absoluteString)
-            let items = try XCTUnwrap(URLComponents(url: mail, resolvingAgainstBaseURL: false)?.queryItems)
-            XCTAssertEqual(items.first { $0.name == "subject" }?.value, "The link to my stream")
-            let body = try XCTUnwrap(items.first { $0.name == "body" }?.value)
-            XCTAssertTrue(body.hasPrefix("Here is the link to my stream:\n\n\(copied[1])\n"), body)
-        }
-        XCTAssertEqual(mails.count, 3)
-        XCTAssertTrue(try XCTUnwrap(mails[2].absoluteString.removingPercentEncoding).contains("subject=The link to record with Ariel"))
-        rooms.newLink(in: stream)
-        XCTAssertTrue(try XCTUnwrap(copied.last).hasSuffix("#stream"))
-        XCTAssertNotEqual(copied.last, copied[1])
-        XCTAssertNil(call.missing)
+        XCTAssertTrue(rooms.mailLink(in: id, to: ["sam@example.com"]))
+        let items = try XCTUnwrap(URLComponents(url: mails[0], resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertEqual(items.first { $0.name == "subject" }?.value, "The link to my room")
+        XCTAssertTrue(try XCTUnwrap(items.first { $0.name == "body" }?.value).hasPrefix("Here is the link to my room:\n\n\(link)\n"))
     }
 
-    func testAStreamsLongLinkIsMarkedAmongTheRest() throws {
-        let (rooms, _, _, _) = try made(site: ""), stream = try rooms.streamRoom()
-        let link = try XCTUnwrap(rooms.roomLink(stream))
-        XCTAssertTrue(link.hasPrefix(CallLink.publicPage + "#v=3&"), link)
-        XCTAssertTrue(link.hasSuffix("&r=\(stream)&w=stream"), link)
-        XCTAssertEqual(link.filter { $0 == "#" }.count, 1)
-        XCTAssertFalse(try XCTUnwrap(rooms.roomLink(try rooms.create("Show"))).contains("w=stream"))
+    /// An invite by email needs your own address, so they can answer. Copying the link doesn't.
+    func testAnInviteNeedsYourOwnEmail() throws {
+        let (rooms, _, _, _) = try made(), id = try rooms.create("Show")
+        rooms.replies = { "" }
+        var mails: [URL] = []
+        rooms.openMail = { mails.append($0); return true }
+        XCTAssertTrue(rooms.copyLink(in: id))
+        XCTAssertNil(rooms.siteMail(in: id, to: ["sam@example.com"]))
+        XCTAssertFalse(rooms.mailLink(in: id, to: ["sam@example.com"]))
+        XCTAssertEqual(problems, [RoomsModel.needsEmail])
+        XCTAssertTrue(mails.isEmpty)
+        XCTAssertNil(rooms.find(id)?.room.people, "Nobody was put on the list")
+    }
+
+    func testTheLongLinkCarriesNothingAboutStreams() throws {
+        let (rooms, _, _, _) = try made(site: ""), id = try rooms.create("Show")
+        XCTAssertFalse(try XCTUnwrap(rooms.roomLink(id)).contains("w="))
     }
 
     func testTheLongLink() throws {
@@ -632,7 +622,7 @@ import XCTest
         XCTAssertEqual(call.name(of: b), "Guest 2")
         XCTAssertEqual(call.typed(b), "Guest 2", "What their files are called too")
         let room = try XCTUnwrap(rooms.find(id)?.room)
-        XCTAssertEqual(room.guest(b), .init(identity: b, name: "", number: 2, joined: try XCTUnwrap(room.guest(b)?.joined)))
+        XCTAssertEqual(room.guest(b), .init(identity: b, name: "", number: 2, joined: try XCTUnwrap(room.guest(b)?.joined), link: room.link?.id), "With the link they were let in by")
         let log = (room.events ?? []).map { SessionLog.words($0, in: room) { $0 } }
         XCTAssertTrue(log.contains("You let Guest 2 in"), "\(log)")
         XCTAssertTrue(log.contains("Guest 2 joined"), "\(log)")
@@ -685,6 +675,192 @@ import XCTest
         await rooms.lookAtDoor()
         XCTAssertNil(rooms.faces[a])
         XCTAssertEqual(FromApp.face(guest: a, data: "aGk=").message as NSDictionary, ["type": "face", "guest": a, "data": "aGk="])
+        await leave(rooms, call)
+    }
+
+    // MARK: Coming in without a click
+
+    private let sam = "sam@example.com"
+
+    /// What your site seals for the host about somebody at the door. `invite`: they opened the invite with this code.
+    private func word(_ identity: String, in room: String, _ email: String = "sam@example.com", invite: String? = nil, turn: Int = 0, secret: String = "secret") -> String {
+        let code = invite.map { #","i":"\#($0)","t":\#(turn)"# } ?? ""
+        return DoorSeal.seal(#"{"e":"\#(email)"\#(code)}"#, about: DoorSeal.about(room: room, identity: identity), secret: secret) ?? ""
+    }
+
+    /// Looks at the door with these people at it. Who of them was let in, at this visit, without a click.
+    private func look(_ rooms: RoomsModel, _ server: Server, _ id: String, _ people: [[String: Any]]) async -> [String] {
+        let door = CallNames.door(id, rooms.find(id)?.room.link?.id ?? "")
+        server.doors[door] = people
+        await rooms.lookAtDoor()
+        return people.compactMap { one in (one["identity"] as? String).flatMap { rooms.letting[$0] == one["sid"] as? String ? $0 : nil } }.sorted()
+    }
+
+    /// Out of the room and in again, as another day.
+    private func again(_ rooms: RoomsModel, _ call: CallModel, _ id: String, _ page: () -> CallPage) async {
+        await leave(rooms, call)
+        rooms.enter(id)
+        page().onMessage?(.ready(version: ToApp.version))
+        page().onMessage?(.state(.init(room: .connected)))
+    }
+
+    func testAnEmailedInviteLetsInTheFirstBrowserThatOpensItAndNoOther() async throws {
+        let (rooms, call, server, page, id, _) = try await inside()
+        XCTAssertTrue(rooms.mailLink(in: id, to: [sam]))
+        var who = await look(rooms, server, id, [at(a, "PA_1", "Sam", mail: word(a, in: id, invite: "code-1"))])
+        XCTAssertEqual(who, [a])
+        XCTAssertEqual(rooms.find(id)?.room.person(sam)?.opened, ["code-1": a], "Kept in the room's file")
+        XCTAssertEqual(try CallRoom.read(in: XCTUnwrap(rooms.folder(id)))?.person(sam)?.opened, ["code-1": a])
+        // The mail was passed on.
+        await again(rooms, call, id, page)
+        who = await look(rooms, server, id, [at(b, "PB_1", "Kim", mail: word(b, in: id, invite: "code-1"))])
+        XCTAssertEqual(who, [])
+        XCTAssertEqual(rooms.waiting.map(\.id), [b])
+        XCTAssertEqual(rooms.says(b), sam)
+        // The first one comes again, on any day.
+        who = await look(rooms, server, id, [at(a, "PA_2", "Sam", mail: word(a, in: id, invite: "code-1"))])
+        XCTAssertEqual(who, [a])
+        await leave(rooms, call)
+    }
+
+    func testTwoBrowsersAtOnceWithOneInvite() async throws {
+        let (rooms, call, server, _, id, _) = try await inside()
+        XCTAssertTrue(rooms.mailLink(in: id, to: [sam]))
+        let who = await look(rooms, server, id, [at(a, "PA_1", "Sam", mail: word(a, in: id, invite: "code-1")), at(b, "PB_1", "Kim", mail: word(b, in: id, invite: "code-1"))])
+        XCTAssertEqual(who, [a])
+        XCTAssertEqual(rooms.letting, [a: "PA_1"], "The other one waits")
+        XCTAssertTrue(rooms.waiting.contains { $0.id == b })
+        await leave(rooms, call)
+    }
+
+    func testATypedEmailOpensNothing() async throws {
+        let (rooms, call, server, _, id, _) = try await inside()
+        XCTAssertTrue(rooms.mailLink(in: id, to: [sam]))
+        let who = await look(rooms, server, id, [at(a, "PA_1", "Sam", mail: word(a, in: id))])
+        XCTAssertEqual(who, [])
+        XCTAssertEqual(rooms.says(a), sam, "Said as what they say")
+        XCTAssertNil(rooms.find(id)?.room.person(sam)?.opened)
+        await leave(rooms, call)
+    }
+
+    func testWhatTheSiteDidNotSealForThemIsNothing() async throws {
+        let (rooms, call, server, _, id, _) = try await inside()
+        XCTAssertTrue(rooms.mailLink(in: id, to: [sam]))
+        let whole = word(a, in: id, invite: "code-1")
+        var changed = Array(whole)
+        changed[20] = changed[20] == "A" ? "B" : "A"
+        for mail in [word(b, in: id, invite: "code-1"), word(a, in: "oc-0123456789abcdef", invite: "code-1"), word(a, in: id, invite: "code-1", secret: "guess"), String(changed), String(whole.dropLast()), "", #"{"e":"sam@example.com","i":"code-1","t":0}"#] {
+            let who = await look(rooms, server, id, [at(a, "PA_1", "Sam", mail: mail)])
+            XCTAssertEqual(who, [], mail)
+            XCTAssertNil(rooms.says(a), mail)
+        }
+        await leave(rooms, call)
+    }
+
+    func testWhoYouLetInComesBackInTheSameBrowser() async throws {
+        let (rooms, call, server, page, id, _) = try await inside()
+        var who = await look(rooms, server, id, [at(a, "PA_1", "Sam")])
+        XCTAssertEqual(who, [], "The first time you click")
+        rooms.letIn(a, visit: "PA_1")
+        XCTAssertEqual(rooms.find(id)?.room.guest(a)?.link, rooms.find(id)?.room.link?.id)
+        await leave(rooms, call)
+        // While you aren't there, nobody gets anything.
+        server.did = []
+        who = await look(rooms, server, id, [at(a, "PA_2", "Sam")])
+        XCTAssertEqual(who, [])
+        XCTAssertTrue(server.told.isEmpty)
+        await again(rooms, call, id, page)
+        who = await look(rooms, server, id, [at(a, "PA_3", "Sam"), at(b, "PB_1", "Kim")])
+        XCTAssertEqual(who, [a], "Only them")
+        await leave(rooms, call)
+    }
+
+    /// Lets `a` in by hand, so their browser comes by itself from then on.
+    private func known() async throws -> (RoomsModel, CallModel, Server, () -> CallPage, String) {
+        let (rooms, call, server, page, id, _) = try await inside()
+        XCTAssertTrue(rooms.mailLink(in: id, to: [sam]))
+        let who = await look(rooms, server, id, [at(a, "PA_1", "Sam", mail: word(a, in: id, invite: "code-1"))])
+        XCTAssertEqual(who, [a])
+        page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: a, name: "Sam", visit: "PA_2")])))
+        return (rooms, call, server, page, id)
+    }
+
+    /// They come again with everything they have, and wait like anybody.
+    private func waits(_ rooms: RoomsModel, _ server: Server, _ id: String, turn: Int = 0, _ why: String, file: StaticString = #filePath, line: UInt = #line) async {
+        for mail in [nil, word(a, in: id, invite: "code-1", turn: turn), word(a, in: id, invite: "code-new", turn: turn)] {
+            let who = await look(rooms, server, id, [at(a, "PA_9", "Sam", mail: mail)])
+            XCTAssertEqual(who, [], why, file: file, line: line)
+        }
+    }
+
+    func testTakenOffTheListNothingLetsThemInByItself() async throws {
+        let (rooms, call, server, page, id) = try await known()
+        await again(rooms, call, id, page)
+        _ = await look(rooms, server, id, [])
+        rooms.takeOff(try XCTUnwrap(rooms.find(id)?.room.members.first), from: id)
+        XCTAssertTrue(rooms.find(id)?.room.members.isEmpty == true)
+        await again(rooms, call, id, page)
+        await waits(rooms, server, id, "Off the list")
+        // Invited again, a new code of theirs works, and the old ones stay dead.
+        XCTAssertTrue(rooms.mailLink(in: id, to: [sam]))
+        await again(rooms, call, id, page)
+        var who = await look(rooms, server, id, [at(a, "PA_5", "Sam", mail: word(a, in: id, invite: "code-1", turn: 0))])
+        XCTAssertEqual(who, [], "The code from before")
+        who = await look(rooms, server, id, [at(a, "PA_6", "Sam", mail: word(a, in: id, invite: "code-2", turn: 1))])
+        XCTAssertEqual(who, [a])
+        await leave(rooms, call)
+    }
+
+    func testDeniedAtTheDoorTheyWaitFromThenOn() async throws {
+        let (rooms, call, server, page, id) = try await known()
+        await again(rooms, call, id, page)
+        // Whoever Sam's mail was passed on to is turned away. That costs Sam nothing.
+        _ = await look(rooms, server, id, [at(b, "PB_1", "Kim", mail: word(b, in: id, invite: "code-1"))])
+        rooms.deny(b)
+        XCTAssertEqual(rooms.find(id)?.room.refused, [b])
+        XCTAssertEqual(rooms.find(id)?.room.person(sam)?.turn, 0)
+        await again(rooms, call, id, page)
+        var who = await look(rooms, server, id, [at(b, "PB_2", "Kim", mail: word(b, in: id, invite: "code-1")), at(a, "PA_3", "Sam")])
+        XCTAssertEqual(who, [a])
+        // Until you let them in yourself.
+        rooms.letIn(b, visit: "PB_2")
+        XCTAssertNil(rooms.find(id)?.room.refused)
+        await again(rooms, call, id, page)
+        who = await look(rooms, server, id, [at(b, "PB_3", "Kim")])
+        XCTAssertEqual(who, [b])
+        await leave(rooms, call)
+    }
+
+    func testRemovedFromTheCallTheyWait() async throws {
+        let (rooms, call, server, page, id) = try await known()
+        call.remove(a)
+        XCTAssertEqual(rooms.find(id)?.room.refused, [a])
+        XCTAssertEqual(rooms.find(id)?.room.person(sam)?.turn, 1, "The codes they were sent are done")
+        await again(rooms, call, id, page)
+        await waits(rooms, server, id, "Taken out")
+        await leave(rooms, call)
+    }
+
+    func testANewLinkEndsEveryWayInByItself() async throws {
+        let (rooms, call, server, page, id) = try await known()
+        rooms.newLink(in: id)
+        await again(rooms, call, id, page)
+        await waits(rooms, server, id, "A new link, with the browser and the invite from before")
+        await leave(rooms, call)
+    }
+
+    func testAClosedRoomLetsNobodyInAndOpenedAgainTheyWait() async throws {
+        let (rooms, call, server, page, id) = try await known()
+        await leave(rooms, call)
+        rooms.close(id)
+        var who = await look(rooms, server, id, [at(a, "PA_3", "Sam", mail: word(a, in: id, invite: "code-1"))])
+        XCTAssertEqual(who, [])
+        XCTAssertTrue(rooms.reopen(id))
+        XCTAssertEqual(rooms.find(id)?.room.members.map(\.label), ["Sam"], "The same people")
+        await again(rooms, call, id, page)
+        await waits(rooms, server, id, "Opened again")
+        who = await look(rooms, server, id, [at(a, "PA_4", "Sam", mail: word(a, in: id, invite: "code-2", turn: try XCTUnwrap(rooms.find(id)?.room.person(sam)?.turn)))])
+        XCTAssertEqual(who, [a], "Invited again")
         await leave(rooms, call)
     }
 }

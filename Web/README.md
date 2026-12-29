@@ -21,7 +21,7 @@ While both talk, each guest's browser records the guest at full quality, on thei
 | `src/core/store.ts` | Where pieces wait in the guest's browser (IndexedDB, or memory when there is none). |
 | `src/core/uploader.ts` | Sends the pieces to the host, paced, and sends again what had no answer. |
 | `src/core/door.ts` | What the guest page and OpenCam say to each other at the door, with the one link of a room, and the checks on it. |
-| `src/guest/` | The guest page: lobby, door, call, recording, sending. `words.ts` reads which word the link asks for. `phone.ts` is what is different on a phone, `recorder.ts` makes sure a recording always ends, and `face.ts` makes the small picture for the door. |
+| `src/guest/` | The guest page: lobby, door, call, recording, sending. `phone.ts` is what is different on a phone, `recorder.ts` makes sure a recording always ends, and `face.ts` makes the small picture for the door. |
 | `src/host/` | The host page: the call inside OpenCam, the bridge to Swift, the spare copy. |
 | `src/server/` | The site's two functions. `/api/join` reads a short link's code and makes the guest's token, or a pass for the door. `/api/invite` mails the host's invite (below). |
 | `build.mjs` | Builds `dist/site` (the guest page alone), `dist/vercel` (the guest page and its function, for short links) and `dist/host`. With `--app` it copies the host page into `../Resources/Call`, and the guest page into `../Resources/Call/guest`. |
@@ -47,7 +47,7 @@ There are two kinds, short and long. Both open the same page and end in the same
 
 ### A stream's link
 
-OpenCam marks a stream's link at its end, and the page then says "stream" wherever it says "call". A short link ends in `#stream` (`https://<site>/j/<code>#stream`). A long link gets one more value after `#`, `&w=stream`. Anything but exactly `stream` means call. It is only a word (`src/guest/words.ts`): it never changes who gets in, what is asked or what is recorded. A page from before ignores it, and old links work on the new page.
+Links made before OpenCam 1.132 for a stream end in `#stream` (or `&w=stream` on a long link). The page reads them like any other.
 
 ### Short links
 
@@ -84,15 +84,15 @@ The page reads the token's room, name and expiry (without checking its signature
 
 ### One link for everybody (version 3)
 
-Everybody opens the same link, waits at the **door**, and the host lets each of them in. No email, and a name only if they like.
+Everybody opens the same link and waits at the **door**, and the host lets each of them in. With a site behind the link they give an email, and a name if they like; a long link has no site, so a name only. Whoever the host's app knows comes in without a click: see "Who may come in" in `docs/CALLS.md`.
 
 - **The door** is a LiveKit room of its own, `<call room>-<link id>`. Everybody there is hidden, and the call server lets nobody send media or messages, or see anybody. It takes 12 at a time. The call room itself never sees who waits.
 - **The code** is the one above with byte 0 = `3`, and the link's id (6 random bytes, 8 letters) where the guest was. New Link makes another id.
-- **The site** takes `POST /api/join` with `{"c": code, "keep"?: string}`, at most 1 KB, and answers `{url, token, host, room, keep}`, or `{problem}` with `setup` (503), `link` (404), `expired` (410) or `busy` (429). `token` is a pass for the door, good for an hour. The page asks for a new one each time it goes there. One address can ask 20 times a minute, and all together 300. That is counted in the function's memory, so each running copy counts alone. `GET` answers `link` for these codes, and `POST` for the others.
-- **`keep`** gives a browser the same identity at the door again: `<identity>.<base64url of the first 16 bytes of HMAC-SHA256(inviteKey, "opencam return 1|<call room>|<identity>")>`. The page has it in `localStorage` under the call's room, so it goes on after New Link. It is never in an address, and it lets nobody in.
+- **The site** takes `POST /api/join` with `{"c": code, "keep"?: string, "email"?: string, "invite"?: string}`, at most 2 KB, and answers `{url, token, host, room, keep, mail?, invited?}`, or `{problem}` with `setup` (503), `link` (404), `expired` (410) or `busy` (429). `token` is a pass for the door, good for an hour. The page asks for a new one each time it goes there. One address can ask 20 times a minute, and all together 300. That is counted in the function's memory, so each running copy counts alone. `GET` answers `link` for these codes, and `POST` for the others.
+- **`keep`** gives a browser the same identity at the door again: `<identity>.<base64url of the first 16 bytes of HMAC-SHA256(inviteKey, "opencam return 1|<call room>|<identity>")>`. The page has it in `localStorage` under the call's room, so it goes on after New Link. It is never in an address. By itself it lets nobody in.
 - **The long one** is `#v=3&u=<server>&t=<door pass>&h=<host>&r=<call room>`. Everybody with it is `guest-door` until OpenCam gives them a pass of their own. When somebody else takes that name's place, the page asks again after 4 to 12 seconds.
 
-At the door the page sets its name and two attributes: `face`, a JPEG in base64 (at most 160 wide and 12 KB, every 10 seconds, and empty once the camera is off), and `keep`, only as `guest-door`. OpenCam answers in that participant's metadata, always with `visit`, the call server's name for this time they came. The page ignores any other:
+At the door the page sets its name and its attributes: `face`, a JPEG in base64 (at most 160 wide and 12 KB, every 10 seconds, and empty once the camera is off), `keep`, only as `guest-door`, and `mail`, what the site answered for this name, if anything. OpenCam answers in that participant's metadata, always with `visit`, the call server's name for this time they came. The page ignores any other:
 
 | Metadata | What the page does |
 | --- | --- |
@@ -101,9 +101,20 @@ At the door the page sets its name and two attributes: `face`, a JPEG in base64 
 
 A pass is used only when it is for this guest, this room and this server's key. Whoever drops out of the call, reloads, or comes back after a long lock is at the door again, and their recording goes on meanwhile, for two minutes at most. It waits under the call's room, and is sent after Let in.
 
+### Sealed for the host (`src/server/seal.ts`, `Sources/Call/DoorSeal.swift`)
+
+Everybody at the door can see each other's attributes, so an email is never put there as it is. The key is `HMAC-SHA256(LiveKit API secret, "opencam seal 1")`, and a sealed value is base64url of a 12 byte nonce, AES-256-GCM of the text, and the 16 byte tag. What it is about is the additional data.
+
+| Value | About (additional data) | Text |
+| --- | --- | --- |
+| `mail`, from the site to the host | `opencam door 1|<call room>|<identity>` | `{"e": email}`, and with a good invite `{"e": email, "i": the invite's id, "t": turn}` |
+| `invite`, the code in one mail | `opencam invite for 1|<call room>|<link id>` | `{"e": email, "t": turn}` |
+
+The invite's id is the first 16 characters of base64url SHA-256 of its code. `turn` is which time round this person is on the room's list: taking them off ends the codes of the time before, and New Link ends every code of the old link. Which browser a code belongs to is decided by OpenCam, never by the site. Neither value is logged or stored by the site.
+
 ## Invite mail (`/api/invite`)
 
-OpenCam asks your guest page's site to mail a stream's invite (`src/server/invite-mail.ts`, `Sources/Call/InviteMail.swift`). Resend sends it. No packages: a plain `fetch` to `https://api.resend.com/emails`, one request for each address.
+OpenCam asks your guest page's site to mail a room's invite (`src/server/invite-mail.ts`, `Sources/Call/InviteMail.swift`). Resend sends it. No packages: a plain `fetch` to `https://api.resend.com/emails`, one request for each address.
 
 | Setting on the site | What it is |
 | --- | --- |
@@ -119,12 +130,12 @@ POST /api/invite
 Authorization: Bearer <pass>
 Content-Type: application/json
 
-{"c":"<the room link's code>","reply":"me@example.com","to":["sam@example.com"],"w":"stream"}
+{"c":"<the room link's code>","reply":"me@example.com","to":["sam@example.com"],"n":[0]}
 ```
 
-- `c` is a version 3 code, the one link of a room, not expired. `to`: 1 to 10 addresses. `reply` (optional) becomes `reply_to` when it is one address. `w` is `"stream"` for a stream and left out for a room. The code doesn't say which, as the mark is at the end of the link. At most 4 KB.
+- `c` is a version 3 code, the one link of a room, not expired. `to`: 1 to 10 addresses. `reply` (optional) becomes `reply_to` when it is one address. `n` (optional) says, for each address, which time round that person is on the room's list, and goes into their code. A `w` from an app from before 1.132 is not read. At most 4 KB.
 - **The pass** is a JWT signed HS256 with `LIVEKIT_API_SECRET`: `{"iss": <API key>, "oc": "opencam invite mail", "body": <SHA-256 of the exact body, hex>, "exp": <at most 300 s from now>}`. OpenCam makes it good for 120 s. A LiveKit token has no `oc` and no `body`, and one with `video` in it is refused.
-- **The mail** is the site's own words, the host's name from the code, and the link `<site>/j/<c>` (with `#stream`), with a Join button and the link as text. Nothing else from the request is in it. Each address gets its own mail.
+- **The mail** is the site's own words, the host's name from the code, and the link `<site>/j/<c>#i=<code>`, a code of its own for that address, with a Join button and the link as text. Nothing else from the request is in it. Each address gets its own mail.
 - **Answers:** `200 {"sent": n}`, with `failed` (didn't go) and `unsure` (no clear answer from Resend: a timeout, 409 or 5xx) when not all went. When none went: `{"problem": …}` with `setup` (503), `link` (404), `expired` (410), `busy` (429), `refused` (400, 401, 413) or `failed` (502), and the same two lists.
 - **Limits:** 30 mails an hour, counted in one copy's memory only. Resend's 100 a day on the free plan is the hard stop. Each mail has an `Idempotency-Key` made from the mail and the minute, so the same one twice in a minute is sent once. 10 s for one mail, 15 s for all of them. No address is stored or logged.
 

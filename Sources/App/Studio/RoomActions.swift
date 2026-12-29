@@ -1,22 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// Going in and out of the Studio's rooms, from the lobby, the Take bar, More, a right-click, leaving the Studio and quitting.
-/// A take that is recording is stopped and saved first.
+/// Going in and out of the Studio's rooms, from the room's two buttons, a right-click, going to another page and quitting.
+/// Each way out asks once. A take that is recording is stopped and saved first, and the question says so.
 extension AppModel {
-    enum Leaving: Equatable { case leave, close, delete, to(String) }
+    /// `closeThenTo`: close this one, and go into another.
+    enum Leaving: Equatable { case leave, close, delete, to(String), closeThenTo(String) }
 
     /// The Studio with no room entered: only previews, and nothing records.
     var inLobby: Bool { over == nil && studio == .podcast && rooms.here == nil }
-
-    /// One click makes a room, with a name you can change: it is picked, and its card has Enter room, Copy link and Rename.
-    func newRoom() {
-        // The second click of a double-click is not a second room.
-        if let click = NSApp?.currentEvent, click.type == .leftMouseUp, click.clickCount > 1 { return }
-        rooms.form = nil
-        StudioPanel.show(.people, self)
-        attempt { try rooms.create() }
-    }
 
     func enterRoom(_ id: String) {
         guard state == .idle, !hasTake, over == nil, !warming, !placing else { return show("Stop the take first") }
@@ -46,14 +38,14 @@ extension AppModel {
     /// The Leave button: asks whether the room stays active or is closed.
     func askLeave() { leaveRoom() }
 
-    /// Turns a closed room on again, with its people and everything in it, and a new link.
-    func reopenRoom(_ id: String) {}
+    /// Turns a closed room on again, with its people and everything in it, and a new link, and goes into it.
+    func reopenRoom(_ id: String) { if rooms.reopen(id) { openRoom(id) } }
 
     /// Out of a room you are in the Studio, on your own.
     func backToStudio() { if room == .podcast, rooms.here == nil, state == .idle { go(.record) } }
 
-    /// The lobby is for trying your camera and mic, and in a room both are live. So the ones you use come on by themselves here,
-    /// unless you turned them off. Record waits for a click.
+    /// In a room your camera and mic are live, so the ones you use come on by themselves, unless you turned them off.
+    /// Record waits for a click.
     func wakeForStudio() {
         guard NSClassFromString("XCTestCase") == nil, state == .idle, cameraAllowed,
               Self.shouldWake(chosen: cameraID, there: cameras.map(\.id), on: cameraOn, declined: previewDeclined) else { return }
@@ -64,24 +56,34 @@ extension AppModel {
         !on && !declined && chosen.map(there.contains) == true
     }
 
-    /// Out of the room, to the lobby or another room. The room stays open.
+    /// Out of the room, or into another. It asks first.
     func leaveRoom(_ way: Leaving = .leave) {
         guard let now = rooms.now else { return }
-        guard state != .idle else { return carryOut(way) }
-        guard isTaking else { leaving = way; return }
-        let what: String, yes: String
         switch way {
-        case .leave: what = "leave \(now.name)"; yes = "Stop and Leave"
-        case .close: what = "close \(now.name)"; yes = "Stop and Close"
-        case .delete: what = "delete \(now.name)"; yes = "Stop and Delete"
-        case let .to(id): what = "go to \(rooms.find(id)?.name ?? "the other room")"; yes = "Stop and Go"
+        case .close, .closeThenTo: askClose(now)
+        case .delete: askDelete(now)
+        case .leave: askLeaving(now) { [weak self] close in self?.getOut(close ? .close : .leave) }
+        case let .to(id): askLeaving(now) { [weak self] close in self?.getOut(close ? .closeThenTo(id) : .to(id)) }
         }
-        confirm("Stop recording and \(what)?", "The recording is stopped and saved first." + (call.guests.isEmpty ? "" : " The call ends for \(call.names), once the rest of their recording is here."), "Keep Recording", yes) { [weak self] in
-            guard let self else { return }
-            guard isTaking else { return carryOut(way) }
-            leaving = way
-            stop()
+    }
+
+    /// The one question on the way out. `then` is told whether the room is closed too. Stay does nothing.
+    private func askLeaving(_ now: RoomsModel.Listed, then: @escaping (_ close: Bool) -> Void) {
+        let text = [isTaking ? "The recording is stopped and saved first." : nil,
+                    call.guests.isEmpty ? nil : "The call ends for \(call.names), once the rest of their recording is here.",
+                    "Keep it active and its link goes on working. Close it and the link stops, nobody can come in, and everything recorded stays."]
+        choose("Leave \(now.name)?", text.compactMap { $0 }.joined(separator: " "), ["Leave, keep it active", "Leave and close it", "Stay"]) { [weak self] n in
+            // Somewhere else by now: the question was about this room.
+            guard n < 2, self?.rooms.here == now.id else { return }
+            then(n == 1)
         }
+    }
+
+    /// Out, with nothing more to ask. A take is stopped, and it is carried out once the take is saved.
+    private func getOut(_ way: Leaving) {
+        guard state != .idle else { return carryOut(way) }
+        leaving = way
+        if isTaking { stop() }
     }
 
     /// Once nothing records.
@@ -95,12 +97,18 @@ extension AppModel {
         case let .to(other):
             rooms.leave()
             rooms.enter(other)
+        case let .closeThenTo(other):
+            rooms.close(id)
+            rooms.enter(other)
         }
+        backToStudio()
     }
 
-    /// Copies the room's link, or opens a mail with it. With calls off or not set up, the People tab says what to do.
+    /// Copies the room's link, or opens the card that mails it (`mail`). With calls off or not set up, the People tab or
+    /// the card says what to do.
     func copyLink(_ id: String, mail: Bool = false) {
-        if mail { rooms.mailLink(in: id) } else { rooms.copyLink(in: id) }
+        if mail { return invite.open(room: id) }
+        rooms.copyLink(in: id)
         if rooms.form == .calls(id) { StudioPanel.show(.people, self) }
     }
 
@@ -109,18 +117,21 @@ extension AppModel {
     }
 
     func askClose(_ one: RoomsModel.Listed) {
-        guard !isTaking || rooms.here != one.id else { return leaveRoom(.close) }
-        confirm("Close \(one.name)?", "Its link stops working for good. Everything recorded in it stays, in the project \(one.name), and the room is under Closed.", "Cancel", "Close Room") { [weak self] in
-            guard let self else { return }
-            if rooms.here == one.id { leaveRoom(.close) } else { rooms.close(one.id) }
-        }
+        askEnd(one, "Close \(one.name)?", "Its link stops, nobody can come in, and everything recorded stays, in the project \(one.name).", "Close Room", .close)
     }
 
     func askDelete(_ one: RoomsModel.Listed) {
-        guard !isTaking || rooms.here != one.id else { return leaveRoom(.delete) }
-        confirm("Delete \(one.name)?", "It goes off the list and its link stops working for good. Its recordings and files are not deleted: they stay in the project \(one.name).", "Cancel", "Delete Room") { [weak self] in
+        askEnd(one, "Delete \(one.name)?", "It goes off the list and its link stops for good. Its recordings and files are not deleted: they stay in the project \(one.name).", "Delete Room", .delete)
+    }
+
+    /// Closing or deleting, of any room: one question, with what it means for a take and a call that are on.
+    private func askEnd(_ one: RoomsModel.Listed, _ title: String, _ text: String, _ yes: String, _ way: Leaving) {
+        let here = rooms.here == one.id
+        let more = [here && isTaking ? "The recording is stopped and saved first." : nil,
+                    here && !call.guests.isEmpty ? "The call ends for \(call.names), once the rest of their recording is here." : nil]
+        confirm(title, ([text] + more.compactMap { $0 }).joined(separator: " "), "Cancel", yes) { [weak self] in
             guard let self else { return }
-            if rooms.here == one.id { leaveRoom(.delete) } else { rooms.delete(one.id) }
+            if rooms.here == one.id { getOut(way) } else if way == .delete { rooms.delete(one.id) } else { rooms.close(one.id) }
         }
     }
 
@@ -139,11 +150,12 @@ extension AppModel {
         confirm("Remove \(name)?", "They leave the call now, and can't come back until the next time you enter the room. What they recorded still comes to this Mac.", "Cancel", "Remove \(name)") { [weak self] in self?.call.remove(id) }
     }
 
-    /// Going to another part of OpenCam leaves the room. `go` is what the person wanted.
+    /// Going to another part of OpenCam leaves the room, with the same question. `go` is what the person wanted.
     func leaveStudio(_ go: @escaping () -> Void) {
-        guard !call.guests.isEmpty else { rooms.leave(); return go() }
-        confirm("Leave \(rooms.now?.name ?? "the room")?", "The call ends for \(call.names). The rest of their recording still comes to this Mac, and their link works again next time.", "Stay", "Leave Room") { [weak self] in
-            self?.rooms.leave()
+        guard let now = rooms.now else { return go() }
+        askLeaving(now) { [weak self] close in
+            guard let self else { return }
+            if close { rooms.close(now.id) } else { rooms.leave() }
             go()
         }
     }

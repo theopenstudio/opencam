@@ -7,6 +7,7 @@ import { Rate } from '../../src/core/limits.ts';
 import { makeDoorCode } from '../../src/server/invite.ts';
 import handler, { FROM, hostAsks, inviteMail, letter, PURPOSE } from '../../src/server/invite-mail.ts';
 import { doorPass, guestToken } from '../../src/server/livekit.ts';
+import { readInvite } from '../../src/server/seal.ts';
 
 const settings = {
   RESEND_API_KEY: 're_pretend',
@@ -48,6 +49,9 @@ function resend(...answers: (number | 'gone')[]) {
   return { calls, slept, deps };
 }
 const body = (more: object = {}) => JSON.stringify({ c: code, to: ['sam@example.com'], ...more });
+const linkIn = (text: string) => /Join:\n(\S+)\n/.exec(text)![1]!;
+/** What the code in one mail's link says, opened as the site opens it when that person asks to join. */
+const invitedBy = (mail: any, at = 'AQIDBAUG') => readInvite(new URL(linkIn(mail.text)).hash.slice('#i='.length), room, at, secret);
 const ask = async (text: string, r = resend(), token?: string | null, set: object = settings) =>
   inviteMail(token === undefined ? asks(text) : asks(text, token), set, r.deps);
 
@@ -62,21 +66,37 @@ test('each person gets their own mail, with our words and a link made from the s
   assert.deepEqual(Object.keys(first.mail).sort(), ['from', 'html', 'reply_to', 'subject', 'text', 'to']);
   assert.equal(first.mail.from, FROM);
   assert.equal(first.mail.reply_to, 'me@example.com');
-  assert.equal(first.mail.subject, 'Ariel invites you to a stream');
-  const link = `https://site.example.com/j/${code}#stream`;
-  assert.ok(first.mail.text.includes(`Join:\n${link}\n`), first.mail.text);
+  // `w`, which OpenCam before 1.132 sends for a stream, changes nothing.
+  assert.equal(first.mail.subject, 'Ariel invites you to a room');
+  const link = linkIn(first.mail.text);
+  assert.ok(link.startsWith(`https://site.example.com/j/${code}#i=`), link);
   assert.ok(first.mail.html.includes(`<a href="${link}"`) && first.mail.html.includes('>Join</a>'));
   assert.ok(!JSON.stringify(first.mail).includes('evil.example'));
   assert.ok(!/<img|<script/i.test(first.mail.html));
   assert.ok(first.signal instanceof AbortSignal);
 });
 
-test('a room says call, and a reply that is not one address is left out', async () => {
+test('a reply that is not one address is left out', async () => {
   const r = resend();
   await ask(body({ reply: 'a@example.com, b@example.com' }), r);
-  assert.equal(r.calls[0].mail.subject, 'Ariel invites you to a call');
   assert.equal('reply_to' in r.calls[0].mail, false);
-  assert.ok(r.calls[0].mail.text.includes(`https://site.example.com/j/${code}\n`));
+});
+
+test("each mail's link has a code of its own, for that person, that room and that link alone", async () => {
+  const r = resend();
+  await ask(body({ to: ['sam@example.com', ' Kim@Example.com'], n: [2, 0] }), r);
+  const [sam, kim] = r.calls.map((c) => invitedBy(c.mail)!);
+  assert.deepEqual([sam.email, sam.turn, kim.email, kim.turn], ['sam@example.com', 2, 'kim@example.com', 0]);
+  assert.notEqual(sam.id, kim.id);
+  // Nothing in the link says whom it is for to anybody without the secret.
+  for (const c of r.calls) assert.ok(!linkIn(c.mail.text).includes('example.com/j/sam') && !/sam|kim/i.test(Buffer.from(new URL(linkIn(c.mail.text)).hash.slice(3), 'base64url').toString('latin1')));
+  // Another link of the room, after New Link: the code is nothing there.
+  assert.equal(invitedBy(r.calls[0]!.mail, 'BBBBBBBB'), null);
+  // Odd numbers from OpenCam are the first time round.
+  const odd = resend();
+  await ask(body({ to: ['sam@example.com'], n: [-3] }), odd);
+  await ask(body({ to: ['sam@example.com'], n: 'x' }), odd);
+  assert.deepEqual(odd.calls.map((c) => invitedBy(c.mail)!.turn), [0, 0]);
 });
 
 test('the same mail in the same minute has the same idempotency key, without the address in it', async () => {
@@ -142,8 +162,8 @@ test("a host's name can't make tags or new header lines", async () => {
   assert.ok(!r.calls[0].mail.html.includes('<script>'));
   assert.ok(r.calls[0].mail.html.includes('&#60;script&#62;'));
   await ask(body({ c: codeFor('Sam\r\nBcc: a@example.com') }), r);
-  assert.equal(r.calls[1].mail.subject, 'Sam Bcc: a@example.com invites you to a call');
-  assert.equal(letter('', 'https://a.example/j/x', 'stream').subject, "You're invited to a stream");
+  assert.equal(r.calls[1].mail.subject, 'Sam Bcc: a@example.com invites you to a room');
+  assert.equal(letter('', 'https://a.example/j/x').subject, "You're invited to a room");
 });
 
 test('Resend down, silent or refusing is said', async () => {
