@@ -2,6 +2,15 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.130 (2026-12-28)
+
+- **Email it** sends the invite (ARI-1305). With a guest page of your own that is set up for mail, your site sends it from invite@theopencam.com, through Resend: one mail to each person, with a Join button. Before a stream and in the pill's controls. The addresses go to your site and to Resend.
+- When the site isn't set up, can't be reached or says no, the ready mail opens in your mail app as before, with one sentence that says why. After a send that got no clear answer nothing is sent again by itself: the button says Open mail.
+- Settings, Calls has **Replies to your invites go to**, shown with a guest page of your own. Empty: none.
+- Without a guest page of your own, Email it works as before.
+- The site has a second function, `/api/invite`.
+- Checked with a pretend site and a pretend Resend. No real mail has been sent.
+
 ## 1.129 (2026-12-28)
 
 - While you present or stream, a small pill of clear glass by your face has the time, pause, stop, cancel, the chat and an arrow for everything else (ARI-1302). It goes along with your face. What opens closes with a click elsewhere. The panel at the side and the buttons on your face are gone.
