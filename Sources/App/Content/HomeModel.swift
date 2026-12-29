@@ -38,7 +38,7 @@ enum Home {
     }
 
     static func uncutToday(_ takes: [TakeItem], now: Date, calendar: Calendar = .current) -> Int {
-        takes.filter { $0.partOf == nil && $0.cuts == 0 && calendar.isDate($0.date, inSameDayAs: now) }.count
+        HomeTakes.waiting(takes, now: now, calendar: calendar).count
     }
 
     static func spelled(_ n: Int) -> String {

@@ -19,7 +19,7 @@ final class PresentTests: XCTestCase {
         _ = NSApplication.shared
         XCTAssertTrue(SnippetWindows.isOff)
         let d = UserDefaults.standard
-        was = ["recordingsFolder", "project", "frame", "screenFill", AfterStop.key, "afterTake"].map { ($0, d.object(forKey: $0)) }
+        was = ["recordingsFolder", "project", "frame", "screenFill", AfterStop.key, "afterTake", "presentView", "faceShape"].map { ($0, d.object(forKey: $0)) }
         for (key, _) in was { d.removeObject(forKey: key) }
         dir = FileManager.default.temporaryDirectory.appendingPathComponent("present-\(UUID().uuidString)")
         engine = PretendEngine()

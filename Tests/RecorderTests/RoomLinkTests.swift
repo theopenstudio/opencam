@@ -8,7 +8,7 @@ import XCTest
 /// One link for each room, and nobody comes in by it without a click. No network: the call server is made up.
 @MainActor final class RoomLinkTests: XCTestCase {
     /// A made-up call server: who is at which door, and everything it was asked to do.
-    private final class Server {
+    @MainActor private final class Server {
         var doors: [String: [[String: Any]]] = [:], rooms: [String] = []
         var silent = false
         /// Holds an answer back until it is let go.

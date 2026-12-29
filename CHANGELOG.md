@@ -2,13 +2,21 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.125 (2026-12-28)
+## 1.127 (2026-12-28)
 
 - Hide apps and windows from the shared screen (ARI-1287): in calls, streams, takes and quick screen recordings. Viewers see what is behind, and what is hidden is not recorded at all.
 - Password managers are on the list from the start. An app stays hidden until you show it again, a window until it closes or OpenCam quits.
 - The menu is on the Screen pill, on a right-click on the shared screen, on a line for each screen in the Studio's Side panel, and under Hide from Screen while you present. Settings, General has the list.
 - A hidden window's other tabs, sheets and menus stay hidden with it. A new window that opens over it does too, until it is moved away.
 - Tested with made-up apps and windows. Not tried on a real screen yet.
+
+## 1.126 (2026-12-28)
+
+- Home with the camera off shows your takes instead of a black box (ARI-1291): today's takes with no cuts as big pictures with a Cut button, or the latest ones, and All takes.
+- With the camera or a screen on, the picture is there with the mic level at its corner, and the takes are one row under it.
+- The camera button in Home's row says Turn on camera, and offers each camera, Both and the camera's own card. A power button beside it turns it off.
+- The right panel shows Working now and To review first, then three new clips and three ideas, each with All, and fits a 1440 by 900 window.
+- Checked with made-up takes, a pretend camera and pictures drawn off screen. Not tried with a real camera yet.
 
 ## 1.124 (2026-12-28)
 

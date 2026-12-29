@@ -10,7 +10,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Home](features/ideas.md) | A greeting, expanding shared camera preview and mic check with embedded hover controls. Above the picture, always there: Camera, Mic, Add screen, Record in one click, and Start stream. A prompt below, and recent clips, jobs and ideas in a full-height right panel. Empty activity sections are hidden | Layout checked at 800 by 600 and 1440 by 900. Live camera not tested |
+| [Home](features/ideas.md) | A greeting, and a row with Turn on camera, Mic, Add screen, Record and Start stream. With the camera off: the takes waiting to be cut, as big pictures with Cut. With the camera or a screen on: the shared picture with the mic level, and the takes in one row under it. A prompt below, and jobs, new clips and ideas in a right panel | Looked at in pictures with made-up takes at 800 by 600, 1100 by 700 and 1440 by 900. Picture coming and going tested with a pretend camera. Live camera not tested |
 | [Start a job from Home](features/ideas.md) | The box on Home, Use it, Use this style and Start an edit. Says why when jobs can't start | Built |
 | [Attach a take, clip or file](features/ideas.md) | Attach under the box, or drag onto it. A job with a take works in its project and may edit it | Built, what a job gets tested |
 | [Ask a question on Home](features/ideas.md) | The answer comes right under the box, with the clips it found as pictures. Claude can only look. Works with background work off. Jobs keeps only run metadata | Built, tested, also once with the real Claude Code |
