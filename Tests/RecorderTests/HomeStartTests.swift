@@ -44,6 +44,7 @@ final class HomeStartTests: XCTestCase {
         XCTAssertFalse(model.homeRecordWaits)
         model.recordFromHome()
         XCTAssertEqual(model.room, .record)
+        XCTAssertTrue(model.filmsAtHome, "Home stays")
         try await wait("the take") { model.isTaking }
         XCTAssertEqual(engine.started, 1)
     }
@@ -53,17 +54,19 @@ final class HomeStartTests: XCTestCase {
         model.room = .home
         model.recordFromHome()
         XCTAssertEqual(model.room, .record)
+        XCTAssertTrue(model.filmsAtHome)
         XCTAssertTrue(model.warming)
         try await wait("the take") { model.isTaking }
     }
 
-    func testInTheWayItLandsInRecordWithTheReason() {
+    func testInTheWayItStaysOnHomeWithTheReason() {
         model.room = .home
         engine.turnOn()
         SnippetModel.shared.pose(.recording)
         defer { SnippetModel.shared.pose(.idle) }
         model.recordFromHome()
-        XCTAssertEqual(model.room, .record)
+        XCTAssertEqual(model.room, .home)
+        XCTAssertFalse(model.filmsAtHome)
         XCTAssertEqual(engine.started, 0)
         XCTAssertNotNil(model.problem)
     }

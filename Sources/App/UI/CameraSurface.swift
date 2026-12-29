@@ -126,7 +126,7 @@ struct CameraControls: View {
             Spacer(minLength: 1)
             if home {
                 if model.cameraOn {
-                    Button { model.restCamera() } label: { Image(systemName: "power") }
+                    Button { model.declinePreview() } label: { Image(systemName: "power") }
                         .buttonStyle(.pill).accessibilityLabel("Turn off camera and mic").howTo("Camera on and off")
                 }
             }

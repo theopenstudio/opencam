@@ -4,11 +4,11 @@ extension AppModel {
     /// What Record's own button waits for, so Home's waits for it too.
     var homeRecordWaits: Bool { !prepared || placing || state == .finishing || startingContinuation || count != nil || present.phase != .off }
 
-    /// Record on Home: goes to Record and starts the take, in one click. A recording that was cut short is asked about there first.
+    /// Record on Home: starts the take at once, and Home stays. A recording that was cut short is asked about in Record first.
     func recordFromHome() {
         go(.record)
         guard room == .record, !canRecoverTake else { return }
-        record()
+        startHomeTake()
     }
 }
 

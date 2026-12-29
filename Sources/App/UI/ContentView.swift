@@ -64,6 +64,8 @@ struct MainView: View {
 
     /// Nothing but the picture. Only while the recorder is on screen.
     private var filled: Bool { full.on && model.recording }
+    /// Record's page is on screen. Not while a take runs on Home.
+    private var showsRecorder: Bool { model.recording && !model.filmsAtHome }
     private var scriptBeside: Bool { prompter.layout == .side && (filled ? prompter.script != nil || prompter.draft != nil : model.fullRecorder || prompter.script != nil) }
 
     /// The Studio's panel is beside the picture, and as wide as it was dragged.
@@ -103,13 +105,14 @@ struct MainView: View {
                     .zIndex(filled ? 2 : 0)
                 if !filled { ArrivalLine(model: model, library: model.footageRoom) }
                 ZStack {
-                    recorder.opacity(model.recording ? 1 : 0)
+                    recorder.opacity(showsRecorder ? 1 : 0)
                     if let edit = model.edit {
                         EditorView(model: model, edit: edit).id(ObjectIdentifier(edit)).opacity(model.recording ? 0 : 1).allowsHitTesting(!model.recording)
                     } else if model.showTakes {
                         TakesList(model: model, library: model.library)
                             .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
-                    } else if !model.recording, let room = model.room.content {
+                    } else if let room = model.filmsAtHome ? .home : model.recording ? nil : model.room.content {
+                        // One branch for Home with a take and without, so the camera's picture stays the same view.
                         ContentRoomView(model: model, room: room, go: { model.go(AppRoom($0)) }, toRecord: { model.go(.record) }, toTake: { model.openEditor($0) })
                     } else if model.room == .jobs, !model.recording {
                         JobsRoom(model: model)
@@ -217,8 +220,8 @@ struct MainView: View {
                 .overPicture(full, "buttons").stage(.tools)
         }
         .onContinuousHover { if case .active = $0 { full.moved(to: NSEvent.mouseLocation) } }
-        .allowsHitTesting(model.recording)
-        .accessibilityHidden(!model.recording)
+        .allowsHitTesting(showsRecorder)
+        .accessibilityHidden(!showsRecorder)
         // In the Studio the script has a tab of the panel.
         .onChange(of: prompter.layout) { _, now in if model.inPodcast { StudioPanel.follow(now) } }
         .onChange(of: prompter.script?.title) { _, now in if model.inPodcast, now != nil { StudioPanel.follow(prompter.layout, opened: true) } }
@@ -544,7 +547,7 @@ struct ControlBar: View {
 
     /// Nothing records, so the big buttons are the three ways to start. Not in the Studio, which records in its room.
     var starts: Bool {
-        !model.inPodcast && model.state == .idle && model.over == nil && !model.canRecoverTake && (!model.warming || present.phase == .starting)
+        !model.inPodcast && !model.filmsAtHome && model.state == .idle && model.over == nil && !model.canRecoverTake && (!model.warming || present.phase == .starting)
     }
 
     /// Nothing is above the buttons. They take that room too, so the bar is as high as in a take and the picture doesn't jump.
@@ -671,11 +674,22 @@ struct ControlBar: View {
                 small("Go to Cut", "", "scissors", help: "If something goes wrong") { model.recoverTake(continueRecording: false) }
                 small("New Recording", "", "record.circle", help: "Record") { model.recordNew() }
             }
-        } else if model.isTaking, !model.inPodcast {
+        } else if model.isTaking || model.filmsAtHome, !model.inPodcast {
             // The Studio has these in More.
             HStack(spacing: 8) {
-                small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
-                small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
+                if model.isTaking {
+                    small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
+                    small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
+                }
+                if model.filmsAtHome {
+                    Button { model.openInRecord() } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            Text("Open in Record")
+                        }
+                    }
+                    .buttonStyle(.pill).focusable(false).help("Shows the whole Record page. The take goes on.")
+                }
             }
         }
     }
@@ -705,7 +719,8 @@ struct ControlBar: View {
         }
         if model.pausedHere {
             // Recording again and playing back are two buttons, never one.
-            ControlButton("Continue recording", "Return", "record.circle", help: "Continue recording after a pause",
+            // A shorter word in a small window, or it is cut off.
+            ControlButton(fit < 0.84 ? "Continue" : "Continue recording", "Return", "record.circle", help: "Continue recording after a pause",
                           tint: .yellow, filled: true) { model.continueRecording() }
             PlayButton(model: model, playback: model.playback)
         } else {
