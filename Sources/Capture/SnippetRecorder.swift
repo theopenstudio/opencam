@@ -38,6 +38,10 @@ package final class SnippetRecorder: NSObject {
     package var onLevel: ((Float) -> Void)?
     /// Something is missing, and the recording goes on.
     package var onTrouble: ((String) -> Void)?
+    /// What `onTrouble` said is over.
+    package var onFine: ((String) -> Void)?
+    /// Whether the hidden list is applied. nil: it is no whole monitor or part of one.
+    package var hidesNow: Bool? { watches.last?.applies }
     /// The files are closed.
     package var onFinish: ((SnippetResult) -> Void)?
     package static let fps = 30.0
@@ -317,6 +321,7 @@ package final class SnippetRecorder: NSObject {
     private func watcher(own: Bool, hide: Set<CGWindowID>?) -> HideWatch {
         let watch = HideWatch(mac: mac, board: board, own: { own }, hide: hide)
         watch.onProblem = { [weak self] why in self?.onTrouble?(why) }
+        watch.onFine = { [weak self] why in self?.onFine?(why) }
         watch.onAsk = { [weak self] in self?.onAsk }
         return watch
     }
@@ -473,7 +478,7 @@ extension SnippetRecorder: SCStreamDelegate, SCStreamOutput {
         guard ours else { return }
         let time = CMSampleBufferGetPresentationTimeStamp(sb)
         if type == .audio {
-            if let voice, gate?.lets(time, picture: false) != false, let samples = VoiceWriter.mono(sb) { voice.append(samples, pts: CMSampleBufferGetPresentationTimeStamp(sb)) }
+            if let voice, gate?.hears(time) != false, let samples = VoiceWriter.mono(sb) { voice.append(samples, pts: CMSampleBufferGetPresentationTimeStamp(sb)) }
             return
         }
         guard type == .screen, let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,

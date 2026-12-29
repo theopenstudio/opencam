@@ -11,6 +11,9 @@ final class HideGateTests: XCTestCase {
         var apps: [HidePlan.App] = [], windows: [HidePlan.Window] = [], normal: Set<CGWindowID> = []
         var running: Set<pid_t> = [], dead: Set<pid_t> = [], onScreen: Set<pid_t> = []
         var checks = 0, asks = 0, seconds = 100.0
+        /// Each window on screen, with its app.
+        var open: [CGWindowID: pid_t] = [:]
+        var spotted: ((pid_t, String?) -> Void)?
         var fetching: [(Result<HideContent, Error>) -> Void] = []
         var updating: [(plan: HidePlan, done: (Error?) -> Void)] = []
         private var timers: [(at: Double, body: () -> Void)] = []
@@ -18,9 +21,12 @@ final class HideGateTests: XCTestCase {
         var clock: CMTime { CMTime(seconds: seconds, preferredTimescale: 1000) }
         var mac: HideMac {
             HideMac(allowed: { self.allowed }, content: { self.fetching.append($0) },
-                    running: { list in list.apps.isEmpty ? [] : self.running }, app: { _ in nil }, alive: { !self.dead.contains($0) },
-                    onScreen: { self.checks += 1; return !self.onScreen.isDisjoint(with: $0) },
-                    now: { self.clock }, after: { self.timers.append((self.seconds + $0, $1)) })
+                    running: { list in list.apps.isEmpty ? [] : self.running }, alive: { !self.dead.contains($0) },
+                    onScreen: { pids, sorted in
+                        self.checks += 1
+                        return !self.onScreen.isDisjoint(with: pids) || self.open.contains { id, pid in sorted[pid].map { !$0.contains(id) } == true }
+                    },
+                    now: { self.clock }, after: { self.timers.append((self.seconds + $0, $1)) }, spot: { self.spotted = $0; return nil })
         }
         var link: HideWatch.Link {
             .init(update: { _, plan, done in self.updating.append((plan, done)) }, ask: { self.asks += 1 })
@@ -72,13 +78,168 @@ final class HideGateTests: XCTestCase {
         board.list = HideList(apps: ["test.notes"])
         // Held on the spot, before macOS is asked for anything.
         XCTAssertFalse(shows(watch, mac))
-        XCTAssertFalse(watch.gate.lets(mac.clock, picture: false), "Nor its sound")
+        XCTAssertFalse(watch.gate.hears(mac.clock), "Nor its sound")
         mac.list()
         XCTAssertFalse(shows(watch, mac))
         XCTAssertEqual(mac.updating.map(\.plan.apps), [[11]])
         mac.confirm()
         mac.wait(0.01)
         XCTAssertTrue(shows(watch, mac))
+        XCTAssertTrue(watch.gate.hears(mac.clock))
+    }
+
+    /// A window has no sound, and showing something again hides nothing.
+    func testSoundGoesOnWhenNoAppHasToGo() {
+        let mac = Mac()
+        mac.apps = [notes, mail]
+        mac.windows = [.init(id: 5, pid: 12)]
+        let watch = running(mac, list: HideList(apps: ["test.notes"]))
+        for list in [HideList(apps: ["test.notes"], windows: [5]), HideList(windows: [5]), HideList()] {
+            board.list = list
+            XCTAssertFalse(shows(watch, mac))
+            XCTAssertTrue(watch.gate.hears(mac.clock))
+            mac.list()
+            mac.confirm()
+            XCTAssertTrue(shows(watch, mac))
+        }
+        watch.changed()
+        XCTAssertTrue(watch.gate.hears(mac.clock))
+    }
+
+    /// Another tab of a hidden window, or a sheet on it, is a window of its own.
+    func testAWindowNobodyLookedAtHoldsThePicture() {
+        let mac = Mac()
+        mac.windows = [.init(id: 5, pid: 12), .init(id: 6, pid: 12)]
+        mac.open = [5: 12, 6: 12, 9: 40]
+        var looks = 0
+        let watch = running(mac, list: HideList(windows: [5], beside: [12: [6]]))
+        XCTAssertTrue(shows(watch, mac), "One that is hidden, one that was looked at, and one of another app")
+        board.look = { [board] in
+            looks += 1
+            if mac.open[7] != nil { board.list = HideList(windows: [5, 7], beside: [12: mac.open[8] == nil ? [6] : [6, 8]]) }
+        }
+        mac.open[7] = 12
+        XCTAssertFalse(shows(watch, mac))
+        mac.wait(0.01)
+        // macOS doesn't offer it yet, so it can't be left out.
+        mac.list()
+        XCTAssertFalse(shows(watch, mac))
+        mac.windows.append(.init(id: 7, pid: 12))
+        mac.wait(0.11)
+        mac.list()
+        XCTAssertEqual(mac.updating.map(\.plan.exceptions), [[5, 7]])
+        XCTAssertFalse(shows(watch, mac))
+        mac.confirm()
+        XCTAssertTrue(shows(watch, mac))
+        // One that may show needs no other filter, only the look.
+        mac.open[8] = 12
+        XCTAssertFalse(shows(watch, mac))
+        mac.wait(0.01)
+        mac.list()
+        XCTAssertTrue(mac.updating.isEmpty)
+        XCTAssertTrue(shows(watch, mac))
+        XCTAssertGreaterThan(looks, 1)
+    }
+
+    /// It ends in a picture that is held, never in a crash.
+    func testALookThatFindsSomethingElseEachTimeEnds() {
+        let mac = Mac(), watch = running(mac, list: HideList(windows: [5], beside: [12: []]))
+        var n: CGWindowID = 100
+        board.look = { [board] in n += 1; board.list = HideList(windows: [5, n], beside: [12: []]) }
+        mac.open[7] = 12
+        XCTAssertFalse(shows(watch, mac))
+        for _ in 0..<20 { mac.wait(0.2); mac.list(); mac.confirm() }
+        XCTAssertFalse(shows(watch, mac))
+        XCTAssertLessThan(n, 200)
+    }
+
+    /// Fifteen of 1Password's processes have no window, ever.
+    func testAProcessThatIsNoAppIsNotWaitedFor() {
+        let mac = Mac()
+        mac.apps = [notes]
+        mac.running = [11, 21, 22]
+        board.isApp = { $0 == 11 }
+        let watch = running(mac, list: HideList(apps: ["test.notes"]))
+        XCTAssertTrue(watch.gate.waitsFor.isEmpty)
+        for _ in 0..<5 { mac.wait(1); XCTAssertTrue(shows(watch, mac)) }
+        XCTAssertEqual(mac.checks, 0)
+        XCTAssertTrue(mac.fetching.isEmpty)
+        // One that just started may become one.
+        board.opened(23, app: "test.notes")
+        mac.list()
+        XCTAssertEqual(watch.gate.waitsFor, [23])
+        for _ in 0..<12 { mac.wait(1); mac.list() }
+        XCTAssertTrue(watch.gate.waitsFor.isEmpty)
+    }
+
+    func testAnAppIsSpottedWhileTheMainThreadIsBusy() {
+        let mac = Mac()
+        let watch = running(mac, list: HideList(apps: ["test.notes"]))
+        (mac.running, mac.onScreen) = ([11], [11])
+        mac.spotted?(30, "test.other")
+        XCTAssertTrue(watch.gate.waitsFor.isEmpty)
+        mac.spotted?(11, "test.notes")
+        // Nothing else has run yet.
+        XCTAssertFalse(shows(watch, mac))
+        mac.apps = [notes]
+        mac.wait(0.01)
+        mac.list()
+        mac.confirm()
+        XCTAssertTrue(shows(watch, mac))
+    }
+
+    func testAnAppShownAgainWhileItIsWaitedForLetsGo() {
+        let mac = Mac()
+        let watch = running(mac, list: HideList(apps: ["test.notes"]))
+        (mac.running, mac.onScreen) = ([11], [11])
+        board.opened(11, app: "test.notes")
+        XCTAssertFalse(shows(watch, mac))
+        board.list = HideList()
+        mac.list()
+        mac.wait(0.2)
+        mac.list()
+        XCTAssertTrue(shows(watch, mac))
+    }
+
+    /// macOS doesn't answer at all.
+    func testNoAnswerIsAFailure() {
+        let mac = Mac()
+        mac.apps = [notes]
+        let watch = running(mac)
+        var problems: [String] = [], fine: [String] = []
+        watch.onProblem = { problems.append($0) }
+        watch.onFine = { fine.append($0) }
+        board.list = HideList(apps: ["test.notes"])
+        mac.list()
+        let late = mac.updating
+        mac.updating = []
+        mac.wait(5.1)
+        XCTAssertEqual(problems, [HideWatch.failed])
+        XCTAssertFalse(watch.applies)
+        late[0].done(nil)
+        XCTAssertFalse(shows(watch, mac), "The late answer doesn't count")
+        mac.wait(1.1)
+        mac.list()
+        mac.confirm()
+        XCTAssertTrue(shows(watch, mac))
+        XCTAssertEqual(fine, [HideWatch.failed])
+        // The next time it is said again.
+        board.list = HideList()
+        mac.wait(5.1)
+        XCTAssertEqual(problems.count, 2)
+    }
+
+    /// Let go on another thread, while others come and go.
+    func testWatchersComeAndGoOnAnyThread() {
+        let board = board
+        DispatchQueue.concurrentPerform(iterations: 200) { _ in withExtendedLifetime(board.watch { _ in }) {} }
+        board.list = HideList(windows: [1])
+    }
+
+    func testWhereAnAppKeepsItsID() {
+        XCTAssertEqual(HideMac.infoFile(of: "/Applications/Notes.app/Contents/MacOS/Notes"), "/Applications/Notes.app/Contents/Info.plist")
+        XCTAssertEqual(HideMac.infoFile(of: "/Applications/Bank.app/Wrapper/Pad.app/Pad"), "/Applications/Bank.app/Wrapper/Pad.app/Info.plist")
+        XCTAssertNil(HideMac.infoFile(of: "/usr/bin/true"))
     }
 
     func testAPictureFromBeforeTheAnswerIsDropped() {
@@ -310,6 +471,7 @@ final class HideGateTests: XCTestCase {
         // One that opens later is not let in.
         watch.started(mac.link)
         mac.normal = [1, 2, 3]
+        mac.apps.append(notes)
         board.list = HideList(apps: ["test.notes"])
         mac.list()
         XCTAssertEqual(mac.updating.map(\.plan.exceptions), [[1]])
@@ -327,10 +489,24 @@ final class HideGateTests: XCTestCase {
         watch.onProblem = { problems.append($0) }
         board.list = HideList(apps: ["test.notes"])
         XCTAssertFalse(shows(watch, mac))
+        XCTAssertNil(answer, "Every monitor is held before the question stops everything")
+        mac.wait(0.01)
         answer?(false)
+        answer = nil
         XCTAssertFalse(shows(watch, mac))
         XCTAssertEqual(problems, [HideWatch.denied])
+        mac.wait(3)
+        XCTAssertNil(answer, "Asked once")
+        // The switch is turned on after all.
+        mac.allowed = true
+        mac.apps = [notes]
+        mac.wait(1.1)
+        mac.list()
+        mac.confirm()
+        XCTAssertTrue(shows(watch, mac))
+        mac.allowed = false
         board.list = HideList(apps: ["test.mail"])
+        mac.wait(0.01)
         answer?(true)
         XCTAssertTrue(shows(watch, mac))
         // Said once is enough.

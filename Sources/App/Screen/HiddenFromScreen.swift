@@ -24,6 +24,17 @@ struct OpenWindow: Equatable, Identifiable {
     var title: String
 }
 
+/// Any window there is, also a sheet, a menu or one that is not on a screen now.
+struct PlacedWindow: Equatable {
+    var id: CGWindowID
+    var pid: pid_t
+    var frame: CGRect
+    var title = ""
+    /// Not a menu or another thing that floats.
+    var normal = true
+    var on = true
+}
+
 /// What macOS says, for tests to put their own in place of. As it is here, nothing is there and nothing is watched.
 struct HideSystem {
     enum Answer { case list, anyway, cancel }
@@ -32,7 +43,9 @@ struct HideSystem {
     /// The windows on the screens, front to back.
     var windows: () -> [OpenWindow] = { [] }
     /// Every window there is, also one that is minimized. nil: macOS didn't say.
-    var there: () -> Set<CGWindowID>? = { nil }
+    var there: () -> [PlacedWindow]? = { nil }
+    /// Whether macOS knows a process as an app. Safe from any thread.
+    var isApp: (pid_t) -> Bool = { _ in true }
     /// Says each time an app opens or quits, until what it returns is let go.
     var watch: (@escaping () -> Void) -> AnyObject? = { _ in nil }
     var installed: (String) -> Bool = { _ in false }
@@ -89,8 +102,23 @@ final class HiddenFromScreen: ObservableObject {
     ]
 
     @Published private(set) var apps: [HiddenApp] = []
-    /// The hidden windows.
+    /// The hidden windows, as they were picked.
     @Published private(set) var windows: [OpenWindow] = []
+    /// What goes with them: their other tabs, and what opens over them.
+    @Published private(set) var along: [CGWindowID: Along] = [:]
+    struct Along: Equatable {
+        var pid: pid_t
+        /// The hidden window it goes with.
+        var of: CGWindowID
+        /// It took a hidden window's place, as another tab does. Else it only lies over one.
+        var tab: Bool
+        /// It is a window a person would count.
+        var counts: Bool
+    }
+    /// The other windows of the apps with a hidden one, once looked at.
+    private var beside: [pid_t: Set<CGWindowID>] = [:]
+    /// Where the hidden windows and their tabs were last.
+    private var places: [CGWindowID: CGRect] = [:]
     @Published private(set) var running: [OpenApp] = []
     /// The windows on the screens, as of the last look.
     @Published private(set) var seen: [OpenWindow] = []
@@ -109,6 +137,8 @@ final class HiddenFromScreen: ObservableObject {
         (self.store, self.board, self.system, self.own) = (store, board, system, own)
         read(defaults)
         running = system.apps()
+        board.isApp = system.isApp
+        board.look = { [weak self] in MainActor.assumeIsolated { self?.prune() } }
         tell()
         watching = system.watch { [weak self] in self?.appsChanged() }
     }
@@ -137,7 +167,7 @@ final class HiddenFromScreen: ObservableObject {
         store.set(["version": Self.version, "apps": apps.map { ["id": $0.id, "name": $0.name] }, "added": added.sorted()] as [String: Any], forKey: Self.key)
     }
 
-    private func tell() { board.list = HideList(apps: Set(apps.map(\.id)), windows: Set(windows.map(\.id))) }
+    private func tell() { board.list = HideList(apps: Set(apps.map(\.id)), windows: Set(windows.map(\.id)).union(along.keys), beside: beside) }
 
     // MARK: Changing the list
 
@@ -160,25 +190,93 @@ final class HiddenFromScreen: ObservableObject {
 
     func hide(window: OpenWindow) {
         guard !windows.contains(where: { $0.id == window.id }) else { return }
+        // Those with a title that are on the screen now are windows of their own, also one that lies over it.
+        if beside[window.pid] == nil {
+            beside[window.pid] = Set((system.there() ?? []).filter { $0.pid == window.pid && $0.on && $0.normal && !$0.title.isEmpty }.map(\.id))
+        }
+        beside[window.pid]?.remove(window.id)
+        along[window.id] = nil
         windows.append(window)
+        sort()
         tell()
         tick()
     }
 
+    /// Also one that only goes with a hidden window.
     func show(window: CGWindowID) {
-        windows.removeAll { $0.id == window }
+        if let one = along.removeValue(forKey: window) { beside[one.pid, default: []].insert(window) }
+        if let one = windows.first(where: { $0.id == window }) {
+            windows.removeAll { $0.id == window }
+            // With all that went with it.
+            let with = along.filter { $0.value.of == window }.map(\.key)
+            for id in with { along[id] = nil }
+            beside[one.pid]?.formUnion(with + [window])
+        }
+        tidy()
         tell()
         tick()
     }
 
-    /// A closed window leaves the list, as macOS uses its number again.
+    /// Looks at the windows of the apps with a hidden one. A closed window leaves the list, as macOS uses its number again.
     func prune() {
-        guard !windows.isEmpty, let there = system.there() else { return }
-        let left = windows.filter { there.contains($0.id) }
-        guard left != windows else { return }
-        windows = left
+        guard sort() else { return }
         tell()
         tick()
+    }
+
+    /// Nothing is kept for an app without a hidden window.
+    private func tidy() {
+        let pids = Set(windows.map(\.pid))
+        beside = beside.filter { pids.contains($0.key) }
+        along = along.filter { pids.contains($0.value.pid) }
+        let ids = Set(windows.map(\.id)).union(along.keys)
+        places = places.filter { ids.contains($0.key) }
+    }
+
+    /// Returns whether the list is another one. Another tab, a sheet and a menu are windows of their own to macOS, and it doesn't say whose.
+    @discardableResult private func sort() -> Bool {
+        guard !windows.isEmpty, let there = system.there() else { return false }
+        let before = (windows, along, beside), byID = Dictionary(there.map { ($0.id, $0) }) { a, _ in a }
+        func middle(_ w: PlacedWindow) -> CGPoint { CGPoint(x: w.frame.midX, y: w.frame.midY) }
+        // A hidden window that is closed while another tab of it is there goes on as that one.
+        for one in windows where byID[one.id] == nil {
+            let heir = there.first { w in
+                w.pid == one.pid && w.on && w.normal && !windows.contains { $0.id == w.id } && beside[w.pid]?.contains(w.id) != true
+                    && (along[w.id]?.tab == true || places[one.id]?.size == w.frame.size)
+            }
+            guard let at = windows.firstIndex(where: { $0.id == one.id }) else { continue }
+            if let heir {
+                windows[at] = .init(id: heir.id, pid: heir.pid, app: one.app, title: heir.title.isEmpty ? one.title : heir.title)
+                along[heir.id] = nil
+                for (id, other) in along where other.of == one.id { along[id]?.of = heir.id }
+            } else { windows.remove(at: at) }
+        }
+        along = along.filter { byID[$0.key] != nil }
+        tidy()
+        for pid in Set(windows.map(\.pid)) {
+            let mine = there.filter { $0.pid == pid }
+            for w in mine where w.on && !windows.contains(where: { $0.id == w.id }) && beside[pid]?.contains(w.id) != true {
+                let picked = mine.filter { p in windows.contains { $0.id == p.id } }
+                let hidden = picked + mine.filter { $0.id != w.id && along[$0.id] != nil }
+                // As it takes its window's place, that one is off the screen. The size stays, also when it was moved since.
+                let place = !w.normal ? nil : hidden.first { !$0.on && $0.frame.size == w.frame.size && along[$0.id]?.tab != false }
+                let under = hidden.first { $0.on && $0.normal && (w.normal ? $0.frame.contains(middle(w)) : $0.frame.intersects(w.frame)) }
+                let tab = place != nil, over = under != nil
+                let counts = w.normal && !w.title.isEmpty
+                if let old = along[w.id] {
+                    if tab, !old.tab { along[w.id]?.tab = true }
+                    // Moved away from the hidden window, so it is one of its own. A tab stays hidden.
+                    if !tab, !over, !old.tab, w.normal, picked.contains(where: { $0.id == old.of && $0.on }) {
+                        along[w.id] = nil
+                        beside[pid, default: []].insert(w.id)
+                    } else if old.counts != counts { along[w.id]?.counts = counts }
+                } else if let with = place ?? under {
+                    along[w.id] = .init(pid: pid, of: along[with.id]?.of ?? with.id, tab: tab, counts: counts)
+                } else { beside[pid, default: []].insert(w.id) }
+            }
+            for w in mine where windows.contains(where: { $0.id == w.id }) || along[w.id]?.tab == true { places[w.id] = w.frame }
+        }
+        return before.0 != windows || before.1 != along || before.2 != beside
     }
 
     private func tick() {
@@ -245,13 +343,17 @@ final class HiddenFromScreen: ObservableObject {
     /// The windows that can be hidden: with a title, not OpenCam's, not of a hidden app, not hidden already.
     var openWindows: [OpenWindow] {
         let list = list, out = Set(running.filter { list.hides(app: $0.id) }.map(\.pid))
-        return seen.filter { one in one.pid != own && !one.title.isEmpty && !out.contains(one.pid) && !windows.contains { $0.id == one.id } }
+        return seen.filter { one in one.pid != own && !one.title.isEmpty && !out.contains(one.pid) && along[one.id] == nil && !windows.contains { $0.id == one.id } }
     }
+
+    /// Windows that are hidden because they lie over a hidden one. A tab is not listed: it goes with its window.
+    var overWindows: [OpenWindow] { seen.filter { along[$0.id].map { !$0.tab && $0.counts } == true } }
 
     /// How many hidden things are open now.
     var count: Int {
         let list = list, out = Set(running.filter { list.hides(app: $0.id) }.map(\.pid))
         return Set(apps.filter { isOpen($0) }.map(\.name)).count + windows.filter { !out.contains($0.pid) }.count
+            + along.values.filter { $0.counts && !$0.tab && !out.contains($0.pid) }.count
     }
 
     var allowed: Bool { system.allowed() }
@@ -266,6 +368,7 @@ final class HiddenFromScreen: ObservableObject {
 
     /// The same for one window, by its number.
     func note(window: CGWindowID) -> String? {
+        if windows.contains(where: { $0.id == window }) || along[window] != nil { return "You picked a window you had hidden, so it shows." }
         guard let pid = system.windows().first(where: { $0.id == window })?.pid else { return nil }
         return note(picked: running.first { $0.pid == pid }?.id)
     }
@@ -275,16 +378,17 @@ final class HiddenFromScreen: ObservableObject {
     /// `done(true)` shares the monitor as it is.
     func ask(_ done: @escaping (Bool) -> Void) {
         if sharingAnyway { return done(true) }
-        switch system.question() {
-        case .list:
-            system.openList()
-            done(false)
-        case .anyway:
-            sharingAnyway = true
-            done(true)
-        case .cancel: done(false)
-        }
+        // Every monitor asks. One question answers them all, also those that ask while it is up.
+        asking.append(done)
+        guard asking.count == 1 else { return }
+        let answer = system.question()
+        sharingAnyway = answer == .anyway
+        let all = asking
+        asking = []
+        if answer == .list { system.openList() }
+        for one in all { one(answer == .anyway) }
     }
+    private var asking: [(Bool) -> Void] = []
 }
 
 // MARK: macOS
@@ -300,6 +404,15 @@ extension HideSystem {
         }
     }
 
+    static func placed(_ list: [[String: Any]]) -> [PlacedWindow] {
+        list.compactMap { w in
+            guard let id = (w[kCGWindowNumber as String] as? NSNumber)?.uint32Value, let pid = (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value else { return nil }
+            let frame = (w[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero
+            return .init(id: id, pid: pid, frame: frame, title: w[kCGWindowName as String] as? String ?? "",
+                         normal: w[kCGWindowLayer as String] as? Int == 0, on: w[kCGWindowIsOnscreen as String] as? Bool == true)
+        }
+    }
+
     @MainActor static var mac: HideSystem {
         var system = HideSystem()
         system.apps = {
@@ -309,8 +422,9 @@ extension HideSystem {
         }
         system.windows = { windows(CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []) }
         system.there = {
-            (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]]).map { Set($0.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value }) }
+            (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]]).map(placed)
         }
+        system.isApp = { NSRunningApplication(processIdentifier: $0) != nil }
         // Not the launch notice: macOS doesn't send it for apps without a Dock icon.
         system.watch = { changed in
             NSWorkspace.shared.observe(\.runningApplications) { _, _ in

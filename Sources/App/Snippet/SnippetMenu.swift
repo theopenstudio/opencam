@@ -120,6 +120,7 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
             add(menu, model.phase == .paused ? "Go On" : "Pause", model.phase == .paused ? "play.fill" : "pause.fill", key: .pause) { [model] in model.togglePause() }
             if model.hasMic { add(menu, model.muted ? "Turn Mic On" : "Turn Mic Off", model.muted ? "mic" : "mic.slash") { [model] in model.toggleMute() } }
             add(menu, "Record Something Else...", "viewfinder") { [model] in model.changeWhat() }
+            HiddenFromScreen.shared.addSubmenu(model.hideScreen, to: menu)
             menu.addItem(.separator())
             add(menu, "Cancel or Start Over...", "xmark") { [model] in model.askToCancel() }
         } else {

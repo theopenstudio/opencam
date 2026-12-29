@@ -36,7 +36,7 @@ final class HideListTests: XCTestCase {
         board.list = HideList(apps: ["com.apple.Notes"])
         board.opened(5, app: "com.apple.Safari")
         board.opened(6, app: "com.apple.Notes")
-        XCTAssertEqual(heard, [.list, .opened(6)])
+        XCTAssertEqual(heard, [.list(moreApps: true), .opened(6)])
         token = nil
         board.list = HideList()
         XCTAssertEqual(heard.count, 2)

@@ -5,7 +5,10 @@ import Foundation
 package struct HideList: Equatable, Sendable {
     package var apps: Set<String>
     package var windows: Set<CGWindowID>
-    package init(apps: Set<String> = [], windows: Set<CGWindowID> = []) { (self.apps, self.windows) = (apps, windows) }
+    /// For each app with a hidden window: its windows that were looked at and may show. Any other one that comes, like another tab or a sheet
+    /// of the hidden window, holds the picture until it was looked at too.
+    package var beside: [pid_t: Set<CGWindowID>]
+    package init(apps: Set<String> = [], windows: Set<CGWindowID> = [], beside: [pid_t: Set<CGWindowID>] = [:]) { (self.apps, self.windows, self.beside) = (apps, windows, beside) }
 
     package var isEmpty: Bool { apps.isEmpty && windows.isEmpty }
 
@@ -38,17 +41,40 @@ package struct HidePlan: Equatable, Sendable {
     package var exceptions: Set<CGWindowID>
 }
 
-/// The one list every picture of a monitor goes by: Record, the Studio, Present, Stream and quick recordings. Call from the main thread.
-/// The app fills it and says when an app opens. Each capture watches it.
+/// The one list every picture of a monitor goes by: Record, the Studio, Present, Stream and quick recordings. Call from the main thread,
+/// but for `hides(app:)`. The app fills it and says when an app opens. Each capture watches it.
 package final class HideBoard: @unchecked Sendable {
     package static let shared = HideBoard()
     package init() {}
 
-    package var list = HideList() { didSet { if list != oldValue { tell(.list) } } }
+    private let lock = NSLock()
+    private var kept = HideList()
+    package var list: HideList {
+        get { lock.withLock { kept } }
+        set {
+            let old = lock.withLock { let old = kept; kept = newValue; return old }
+            if newValue != old { tell(.list(moreApps: !newValue.apps.isSubset(of: old.apps))) }
+        }
+    }
+    /// Safe from any thread.
+    package func hides(app id: String?) -> Bool { list.hides(app: id) }
+
+    /// Looks at the windows of the apps with a hidden one, and puts what it finds in the list. Asked when one came that nobody looked at.
+    package var look: (() -> Void)?
+    private var looking = false
+    /// Every capture asks, and what is found makes them ask again, so never one inside another.
+    func lookAgain() {
+        guard !looking else { return }
+        looking = true
+        defer { looking = false }
+        look?()
+    }
+    /// Whether macOS knows a process as an app, so that it can have a window. nil: every one may be.
+    package var isApp: ((pid_t) -> Bool)?
 
     package enum News: Equatable, Sendable {
-        /// The list is another one.
-        case list
+        /// The list is another one. `moreApps`: with an app that was not on it.
+        case list(moreApps: Bool)
         /// An app on the list was opened, and macOS may not know yet that it is left out.
         case opened(pid_t)
     }
@@ -60,10 +86,15 @@ package final class HideBoard: @unchecked Sendable {
     /// Until the token is let go.
     package func watch(_ body: @escaping (News) -> Void) -> Token {
         let id = UUID()
-        watchers[id] = body
-        return Token { [weak self] in self?.watchers[id] = nil }
+        lock.withLock { watchers[id] = body }
+        // The last one to let go may be on any thread.
+        return Token { [weak self] in self?.forget(id) }
     }
-    private func tell(_ news: News) { for one in Array(watchers.values) { one(news) } }
+    private func forget(_ id: UUID) {
+        let gone = lock.withLock { watchers.removeValue(forKey: id) }
+        withExtendedLifetime(gone) {}
+    }
+    private func tell(_ news: News) { for one in lock.withLock({ Array(watchers.values) }) { one(news) } }
 
     package final class Token {
         private let end: () -> Void

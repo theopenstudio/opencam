@@ -195,6 +195,8 @@ final class SceneModel: ObservableObject {
     }
 
     var onProblem: ((String) -> Void)?
+    /// What was said is over.
+    var onFine: ((String) -> Void)?
     /// What is shared changed, or its shape did.
     var onShared: (() -> Void)?
     /// For the preview.

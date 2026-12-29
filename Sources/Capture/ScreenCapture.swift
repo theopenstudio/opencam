@@ -9,6 +9,8 @@ package final class ScreenCapture: NSObject {
     /// The size of the picture, and the part of it with something in it as fractions from the top left (nil: all). No size when it stops. Main thread.
     package var onChange: ((CGSize?, CGRect?) -> Void)?
     package var onProblem: ((String) -> Void)?
+    /// A problem that was said is over. Main thread.
+    package var onFine: ((String) -> Void)?
     /// Every new picture as it comes, and the part of it with something in it. Called in the background. For a call, which shows it to the guests.
     package func watch(_ body: ((CVPixelBuffer, CGRect?) -> Void)?) {
         queue.async { [self] in
@@ -66,6 +68,7 @@ package final class ScreenCapture: NSObject {
     private func watcher(own: Bool) -> HideWatch {
         let watch = HideWatch(mac: mac, board: board, own: { [weak self] in own || self?.hidesOwnApp == true })
         watch.onProblem = { [weak self] why in self?.onProblem?(why) }
+        watch.onFine = { [weak self] why in self?.onFine?(why) }
         watch.onChange = { [weak self, weak watch] in if let self, watch === self.hiding { self.tellHides() } }
         watch.onAsk = { [weak self] in self?.onAsk }
         coming = watch
@@ -110,15 +113,14 @@ package final class ScreenCapture: NSObject {
     }
 
     /// What is on a display now, small and without OpenCam and what is hidden, to pick it by.
-    package static func still(of display: CGDirectDisplayID, width: Int) async -> CGImage? {
+    @MainActor package static func still(of display: CGDirectDisplayID, width: Int) async -> CGImage? {
         let (watch, filter) = await withCheckedContinuation { (done: CheckedContinuation<(HideWatch, SCContentFilter?), Never>) in
-            DispatchQueue.main.async {
-                let watch = HideWatch(mac: .real, board: .shared, own: { true })
-                watch.prepare { result in
-                    done.resume(returning: (watch, (try? result.get()).flatMap { try? HideWatch.filter($0.0, $0.1, display: display) }))
-                }
+            let watch = HideWatch(mac: .real, board: .shared, own: { true })
+            watch.prepare { result in
+                done.resume(returning: (watch, (try? result.get()).flatMap { try? HideWatch.filter($0.0, $0.1, display: display) }))
             }
         }
+        defer { watch.end() }
         guard let filter, filter.contentRect.width > 0 else { return nil }
         let setup = SCStreamConfiguration()
         setup.width = width
@@ -126,7 +128,7 @@ package final class ScreenCapture: NSObject {
         setup.showsCursor = false
         let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: setup)
         // Not when the list changed or a hidden app opened meanwhile.
-        return await MainActor.run { watch.version == 0 && watch.gate.lets(watch.now) ? image : nil }
+        return watch.settled && watch.gate.lets(watch.now) ? image : nil
     }
 
     /// Picked in the macOS picker. A whole monitor starts with the hidden list applied already.
@@ -517,7 +519,7 @@ extension ScreenCapture: SCStreamDelegate, SCStreamOutput {
         guard let now = lock.withLock({ live }), now.stream == ObjectIdentifier(stream) else { return }
         let time = CMSampleBufferGetPresentationTimeStamp(sb)
         if type == .audio {
-            if hears, let voice, now.gate?.lets(time, picture: false) != false, let samples = VoiceWriter.mono(sb) { voice.append(samples, pts: CMSampleBufferGetPresentationTimeStamp(sb)) }
+            if hears, let voice, now.gate?.hears(time) != false, let samples = VoiceWriter.mono(sb) { voice.append(samples, pts: CMSampleBufferGetPresentationTimeStamp(sb)) }
             return
         }
         guard type == .screen, let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,

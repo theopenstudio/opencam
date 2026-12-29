@@ -15,6 +15,8 @@ final class HiddenFromScreenTests: XCTestCase {
         var windows = [OpenWindow(id: 1, pid: 10, app: "Mail", title: "Inbox"), OpenWindow(id: 2, pid: 11, app: "Notes", title: "Bank"),
                        OpenWindow(id: 3, pid: 99, app: "OpenCam", title: "OpenCam")]
         var there: Set<CGWindowID> = [1, 2, 3]
+        /// When a test says where they are. Else they lie apart.
+        var placed: [PlacedWindow]?
         var changed: () -> Void = {}
         var chosen: HiddenApp?
         var answer = HideSystem.Answer.cancel
@@ -24,7 +26,11 @@ final class HiddenFromScreenTests: XCTestCase {
             var system = HideSystem()
             system.apps = { self.apps }
             system.windows = { self.windows }
-            system.there = { self.there }
+            system.there = {
+                self.placed ?? self.windows.filter { self.there.contains($0.id) }.map {
+                    PlacedWindow(id: $0.id, pid: $0.pid, frame: CGRect(x: Int($0.id) * 1000, y: 0, width: 800, height: 600), title: $0.title)
+                }
+            }
             system.watch = { self.changed = $0; return NSObject() }
             system.installed = { $0 == "com.apple.Passwords" }
             system.choose = { self.chosen }
@@ -114,6 +120,105 @@ final class HiddenFromScreenTests: XCTestCase {
         hidden.prune()
         XCTAssertEqual(hidden.windows, [])
         XCTAssertTrue(board.list.windows.isEmpty)
+    }
+
+    // MARK: What goes with a hidden window
+
+    private func at(_ id: CGWindowID, _ x: Double, _ width: Double = 800, title: String = "A", normal: Bool = true, on: Bool = true) -> PlacedWindow {
+        .init(id: id, pid: 11, frame: CGRect(x: x, y: 0, width: width, height: 600), title: title, normal: normal, on: on)
+    }
+
+    /// Hides window 2, with window 4 of the same app lying over it.
+    private func hideTwo() -> HiddenFromScreen {
+        mac.placed = [at(2, 0), at(4, 100)]
+        let hidden = model()
+        hidden.hide(window: mac.windows[1])
+        return hidden
+    }
+
+    func testAnotherTabStaysHidden() {
+        let hidden = hideTwo()
+        XCTAssertEqual(board.list.windows, [2])
+        XCTAssertEqual(board.list.beside, [11: [4]], "Another window that was there already shows, also when it lies over it")
+        // Command T: a new window in the same place, and the one before is off the screen.
+        mac.placed = [at(2, 0, on: false), at(5, 0), at(4, 100)]
+        board.look?()
+        XCTAssertEqual(board.list.windows, [2, 5])
+        XCTAssertEqual(hidden.said(HideScreen()), "2 hidden", "1Password and one window, not two")
+        // Moved and made smaller, and then a third tab.
+        mac.placed = [at(2, 0, on: false), at(5, 2000, 500), at(4, 100)]
+        board.look?()
+        mac.placed = [at(2, 0, on: false), at(5, 2000, 500, on: false), at(6, 2000, 500), at(4, 100)]
+        board.look?()
+        XCTAssertEqual(board.list.windows, [2, 5, 6])
+        XCTAssertEqual(board.list.beside, [11: [4]])
+        // The first tab is closed: the window is still there, and still hidden.
+        mac.placed = [at(6, 2000, 500, title: "Third"), at(5, 2000, 500, on: false), at(4, 100)]
+        board.look?()
+        XCTAssertEqual(board.list.windows, [5, 6])
+        XCTAssertEqual(hidden.windows.map(\.title), ["Third"])
+        // Shown again, with every tab.
+        hidden.show(window: 6)
+        XCTAssertTrue(board.list.windows.isEmpty)
+        XCTAssertTrue(board.list.beside.isEmpty)
+    }
+
+    /// Closed before the tab behind it was ever seen.
+    func testTheTabBehindAClosedOneStaysHidden() {
+        let hidden = hideTwo()
+        board.look?()
+        mac.placed = [at(7, 0, title: "Behind"), at(4, 100)]
+        board.look?()
+        XCTAssertEqual(board.list.windows, [7])
+        XCTAssertEqual(hidden.windows.map(\.title), ["Behind"])
+        mac.placed = [at(4, 100)]
+        board.look?()
+        XCTAssertTrue(board.list.windows.isEmpty)
+    }
+
+    func testSheetsAndMenusOfAHiddenWindowStayHidden() {
+        let hidden = hideTwo()
+        // A sheet on it, a menu that sticks out of it, and a menu and a window elsewhere.
+        mac.placed = [at(2, 0), at(4, 100), at(5, 200, 400, title: ""), at(6, 700, 300, title: "", normal: false), at(7, 3000, 200, title: "", normal: false), at(8, 3000)]
+        board.look?()
+        XCTAssertEqual(board.list.windows, [2, 5, 6])
+        XCTAssertEqual(board.list.beside, [11: [4, 7, 8]])
+        XCTAssertEqual(hidden.said(HideScreen()), "2 hidden")
+    }
+
+    func testANewWindowOverAHiddenOneShowsOnceItIsMovedAway() {
+        let hidden = hideTwo()
+        mac.windows.append(.init(id: 5, pid: 11, app: "Notes", title: "New"))
+        mac.placed = [at(2, 0), at(4, 100), at(5, 50)]
+        hidden.look()
+        XCTAssertEqual(board.list.windows, [2, 5])
+        XCTAssertEqual(hidden.said(HideScreen()), "3 hidden")
+        guard case let .menu(_, windows) = hidden.items(HideScreen())[1] else { return XCTFail() }
+        XCTAssertEqual(titles(windows), ["Bank · Notes (on)", "New · Notes (on)", "Inbox · Mail"])
+        mac.placed = [at(2, 0), at(4, 100), at(5, 2000)]
+        board.look?()
+        XCTAssertEqual(board.list.windows, [2])
+        // Or by hand, right where it is.
+        mac.placed = [at(2, 0), at(4, 100), at(9, 50)]
+        board.look?()
+        XCTAssertEqual(board.list.windows, [2, 9])
+        hidden.show(window: 9)
+        board.look?()
+        XCTAssertEqual(board.list.windows, [2])
+    }
+
+    func testTwoHiddenWindowsKeepTheirOwnTabs() {
+        mac.placed = [at(2, 0), at(4, 3000, 500)]
+        let hidden = model()
+        hidden.hide(window: mac.windows[1])
+        hidden.hide(window: .init(id: 4, pid: 11, app: "Notes", title: "Other"))
+        mac.placed = [at(2, 0, on: false), at(5, 0), at(4, 3000, 500, on: false), at(6, 3000, 500)]
+        board.look?()
+        XCTAssertEqual(board.list.windows, [2, 4, 5, 6])
+        hidden.show(window: 2)
+        XCTAssertEqual(board.list.windows, [4, 6])
+        board.look?()
+        XCTAssertEqual(board.list.windows, [4, 6])
     }
 
     func testCountIsOfWhatIsOpen() {
@@ -222,6 +327,8 @@ final class HiddenFromScreenTests: XCTestCase {
         XCTAssertNil(hidden.note(picked: "com.apple.mail"))
         XCTAssertEqual(hidden.note(window: 2), "You picked Notes, so it shows, also while it is on your hidden list.")
         XCTAssertNil(hidden.note(window: 1))
+        hidden.hide(window: mac.windows[0])
+        XCTAssertEqual(hidden.note(window: 1), "You picked a window you had hidden, so it shows.")
     }
 
     func testNothingIsCalledHiddenUnlessItIs() {
@@ -246,6 +353,21 @@ final class HiddenFromScreenTests: XCTestCase {
         hidden.ask { answers.append($0) }
         XCTAssertEqual(answers, [false, false, true, true])
         XCTAssertEqual(mac.asked, 3)
+    }
+
+    /// Two monitors ask, the second one while the question is up.
+    func testOneQuestionAnswersEveryMonitor() {
+        var system = mac.system, answers: [Bool] = [], asked = 0
+        var hidden: HiddenFromScreen?
+        system.question = {
+            asked += 1
+            hidden?.ask { answers.append($0) }
+            return .cancel
+        }
+        hidden = HiddenFromScreen(store: store, board: board, system: system, defaults: [], own: 99)
+        hidden?.ask { answers.append($0) }
+        XCTAssertEqual(answers, [false, false])
+        XCTAssertEqual(asked, 1)
     }
 
     func testChooseAnotherApp() {

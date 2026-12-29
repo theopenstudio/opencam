@@ -48,7 +48,7 @@ extension HiddenFromScreen {
             let open = openApps.map { HideItem.action($0.name, on: false, .hide($0)) }
             items.append(.menu("Hide an App", hidden + Self.capped(open) + (hidden.isEmpty && open.isEmpty ? [] : [.line]) + [.action("Choose Another App...", on: false, .chooseApp)]))
             func title(_ one: OpenWindow) -> String { "\(Self.cut(one.title)) · \(one.app)" }
-            let away = windows.map { HideItem.action(title($0), on: true, .showWindow($0.id)) }
+            let away = (windows + overWindows).map { HideItem.action(title($0), on: true, .showWindow($0.id)) }
             let here = openWindows.map { HideItem.action(title($0), on: false, .hideWindow($0)) }
             let all = away + Self.capped(here)
             items.append(.menu("Hide a Window", all.isEmpty ? [.note(allowed ? "No windows to hide" : "Needs macOS's Screen Recording switch")] : all))
@@ -111,10 +111,10 @@ extension HiddenFromScreen {
     }
 
     /// The one submenu for Present: on your face, in the menu bar and on the Dock.
-    func addSubmenu(to menu: NSMenu) {
+    func addSubmenu(_ screen: HideScreen = HideScreen(), to menu: NSMenu) {
         let item = NSMenuItem(title: "Hide from Screen", action: nil, keyEquivalent: ""), list = NSMenu()
         list.autoenablesItems = false
-        add(HideScreen(), to: list)
+        add(screen, to: list)
         item.image = NSImage(systemSymbolName: "eye.slash", accessibilityDescription: nil)
         item.submenu = list
         menu.addItem(item)
@@ -252,6 +252,7 @@ extension SceneModel {
     /// A capture asks before it shares a monitor it can't hide anything on, and says when that changes.
     func hides(_ capture: ScreenCapture) {
         capture.onAsk = { done in MainActor.assumeIsolated { HiddenFromScreen.shared.ask(done) } }
+        capture.onFine = { [weak self] why in MainActor.assumeIsolated { self?.onFine?(why) } }
         capture.onHides = { [weak self] in MainActor.assumeIsolated { self?.objectWillChange.send() } }
     }
 }
