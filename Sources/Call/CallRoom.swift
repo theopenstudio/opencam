@@ -52,6 +52,9 @@ package struct CallRoom: Codable, Equatable, Identifiable {
         package var made: Date
         /// It works until then.
         package var until: Date
+        /// Somebody came with this link's long form, which has no site and makes everybody the same one at the door. What OpenCam
+        /// answers there can be read by whoever else has the link, so nobody who comes by this link comes in without a click.
+        package var shared: Bool?
 
         package init(id: String = CallNames.newLink(), made: Date = Date()) {
             self.id = id
@@ -262,7 +265,7 @@ package struct CallRoom: Codable, Equatable, Identifiable {
     /// Whether whoever waits at the link's door comes in without a click. Asked only while you are in the room.
     /// `mail` is what the site sealed for this visit: it is read by the caller, who has the secret.
     package func comesIn(_ identity: String, mail: DoorMail?, now: Date = Date()) -> Bool {
-        guard state == .active, let link, link.works(now), CallNames.isVisitor(identity) else { return false }
+        guard state == .active, let link, link.works(now), link.shared != true, CallNames.isVisitor(identity) else { return false }
         // The first browser that opens an invite is that person. One sent after you turned somebody away is a new yes.
         if let mail, let invite = mail.invite, let one = person(mail.email), one.off == nil, one.turn == mail.turn {
             if let owner = one.opened?[invite] { if owner == identity && refused?.contains(identity) != true { return true } }
@@ -272,11 +275,26 @@ package struct CallRoom: Codable, Equatable, Identifiable {
         return guest(identity)?.link == link.id && refused?.contains(identity) != true
     }
 
+    /// Somebody came with the long form of the room's link.
+    package mutating func cameByLongLink() { link?.shared = true }
+
+    /// The address an invite proves is theirs. A typed one could be anybody's.
+    package func proven(_ mail: DoorMail?, by identity: String) -> String? {
+        guard let mail, let invite = mail.invite, let one = person(mail.email), one.off == nil, one.turn == mail.turn,
+              one.opened?[invite] == nil || one.opened?[invite] == identity else { return nil }
+        return mail.email
+    }
+
     /// Turned away or taken out: they wait until you let them in, and the codes they were sent let nobody in.
     /// `email`: one you can be sure is theirs, from when you let them in or from an invite they opened.
     package mutating func refuse(_ identity: String, email: String? = nil) {
-        if refused?.contains(identity) != true { refused = (refused ?? []) + [identity] }
-        if let email = email ?? guest(identity)?.email, person(email) != nil { onList(email) { $0.turn += 1 } }
+        var all = [identity]
+        if let email = email ?? guest(identity)?.email {
+            // The same person in another browser waits too.
+            all += (guests ?? []).filter { $0.email == email }.map(\.identity) + (person(email)?.opened.map { $0.values.sorted() } ?? [])
+            if person(email) != nil { onList(email) { $0.turn += 1 } }
+        }
+        for one in all where refused?.contains(one) != true { refused = (refused ?? []) + [one] }
     }
 
     /// Off the list: nothing they have lets them in any more. Their names in the call, to take out of it.

@@ -811,6 +811,62 @@ import XCTest
         await leave(rooms, call)
     }
 
+    /// Everybody with the long form of a link is the same one at the door, so whoever has it could read what somebody else is told there.
+    func testByTheLongLinkEverybodyWaitsForAClick() async throws {
+        let (rooms, call, server, page, id) = try await known()
+        await again(rooms, call, id, page)
+        let door = CallNames.door(id, try XCTUnwrap(rooms.find(id)?.room.link?.id))
+        server.doors[door] = [at("guest-door", "PA_7", "Sam", keep: RoomLink.keep(a, room: id, secret: "secret"))]
+        await rooms.lookAtDoor()
+        XCTAssertEqual(try CallRoom.read(in: XCTUnwrap(rooms.folder(id)))?.link?.shared, true, "Kept in the room's file")
+        // With Sam's name, and with an invite of theirs.
+        await waits(rooms, server, id, "What was said at the shared door is worth no entry")
+        XCTAssertTrue(rooms.waiting.contains { $0.id == a })
+        rooms.letIn(a, visit: "PA_9")
+        XCTAssertEqual(rooms.letting[a], "PA_9", "You still can")
+        // A new link starts clean.
+        rooms.newLink(in: id)
+        XCTAssertNil(rooms.find(id)?.room.link?.shared)
+        await leave(rooms, call)
+    }
+
+    func testATypedEmailChangesNobodysRow() async throws {
+        let (rooms, call, server, page, id) = try await known()
+        await again(rooms, call, id, page)
+        // Sam comes back by the plain link, and types somebody else's address.
+        let who = await look(rooms, server, id, [at(a, "PA_3", "Sam", mail: word(a, in: id, "alice@example.com"))])
+        XCTAssertEqual(who, [a], "It is still Sam's browser")
+        XCTAssertEqual(rooms.find(id)?.room.guest(a)?.email, sam)
+        XCTAssertNil(rooms.find(id)?.room.person("alice@example.com"))
+        await leave(rooms, call)
+    }
+
+    func testRemovedInOneBrowserTheyWaitInTheOther() async throws {
+        let (rooms, call, server, page, id) = try await known()
+        _ = await look(rooms, server, id, [at(b, "PB_1", "Sam", mail: word(b, in: id, invite: "code-2"))])
+        XCTAssertEqual(rooms.find(id)?.room.guest(b)?.email, sam)
+        call.remove(a)
+        XCTAssertEqual(Set(rooms.find(id)?.room.refused ?? []), [a, b])
+        await again(rooms, call, id, page)
+        let who = await look(rooms, server, id, [at(b, "PB_2", "Sam")])
+        XCTAssertEqual(who, [])
+        await leave(rooms, call)
+    }
+
+    /// A pass they got a moment ago ends with the list and with the link.
+    func testAPassEndsWithTheLinkAndTheList() async throws {
+        for newLink in [true, false] {
+            let (rooms, call, server, page, id, _) = try await inside()
+            XCTAssertTrue(rooms.mailLink(in: id, to: [sam]))
+            let who = await look(rooms, server, id, [at(a, "PA_1", "Sam", mail: word(a, in: id, invite: "code-1"))])
+            XCTAssertEqual(who, [a])
+            if newLink { rooms.newLink(in: id) } else { rooms.takeOff(try XCTUnwrap(rooms.find(id)?.room.members.first { $0.email == sam }), from: id) }
+            page().onMessage?(.state(.init(room: .connected, guests: [CallGuest(id: a, name: "Sam", visit: "PA_2")])))
+            XCTAssertTrue(call.guests.isEmpty, newLink ? "A new link" : "Off the list")
+            await leave(rooms, call)
+        }
+    }
+
     func testDeniedAtTheDoorTheyWaitFromThenOn() async throws {
         let (rooms, call, server, page, id) = try await known()
         await again(rooms, call, id, page)

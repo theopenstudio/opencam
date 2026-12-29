@@ -332,8 +332,9 @@ final class CallModel: ObservableObject {
         atDoor(guest, door) { CallServer.remove(guest: guest, room: door, server: $0.server, key: $0.key, secret: $1) }
     }
 
-    /// Everybody who waits there is told that the link doesn't work any more.
+    /// Everybody who waits there is told that the link doesn't work any more. A pass somebody got there a moment ago is worth nothing.
     func closeDoor(_ door: String) {
+        if let room, door.hasPrefix(CallNames.door(room, "")) { expected = [:] }
         guard missing == nil else { return }
         atDoor("", door) { CallServer.close(room: door, server: $0.server, key: $0.key, secret: $1) }
     }
@@ -364,6 +365,7 @@ final class CallModel: ObservableObject {
 
     /// Sends away somebody who waits. They can ask again.
     func drop(_ guest: String) {
+        expected[guest] = nil
         forget(guest)
         letGo(guest)
     }
@@ -575,7 +577,9 @@ final class CallModel: ObservableObject {
         let what = personal ? "link to record with \(who.isEmpty ? "me" : who)" : "link to my room"
         let body = "Here is \(personal ? "your" : "the") \(what):\n\n\(link)\n\nOpen it in Chrome on a computer, and wear headphones. "
             + (personal ? "The link is only for you: the page asks for this email address, and then I let you in." : "Then I let you in.")
-        return URL(string: "mailto:\(email.split(separator: ",").map { safe(String($0)) }.joined(separator: ","))?subject=\(safe("\(personal ? "Your" : "The") \(what)"))&body=\(safe(body))")
+        // Several people don't see each other's address.
+        let all = email.split(separator: ",").map { safe(String($0)) }
+        return URL(string: "mailto:\(all.count > 1 ? "?bcc=\(all.joined(separator: ","))&" : "\(all.first ?? "")?")subject=\(safe("\(personal ? "Your" : "The") \(what)"))&body=\(safe(body))")
     }
 
     /// You sent a reaction.

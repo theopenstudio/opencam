@@ -50,19 +50,26 @@ final class TourTests: XCTestCase {
     func testShowsOnceAndSkipIsRemembered() {
         let (a, defaults, done) = tour()
         defer { done() }
+        /// Opens by itself, with these parts on screen: what it shows.
+        func shows(_ t: TourModel, _ kind: TourKind, _ parts: Set<TourArea>) -> [String] {
+            guard t.startIfDue(kind) else { return [] }
+            t.update(shown: parts)
+            return t.steps.map(\.id)
+        }
         XCTAssertFalse(a.seen(.recording))
-        XCTAssertTrue(a.startIfDue(.recording))
-        a.update(shown: [.pickers, .picture])
+        XCTAssertEqual(shows(a, .recording, [.pickers, .picture]), ["pickers", "picture"])
         a.end()  // Skip
         XCTAssertFalse(a.isOpen)
-        XCTAssertFalse(a.startIfDue(.recording), "Not again")
+        XCTAssertEqual(shows(a, .recording, [.pickers, .picture]), [], "Not again")
+        XCTAssertFalse(a.isOpen)
         // After a restart of the app, with the same settings.
         let b = TourModel(defaults: defaults)
-        XCTAssertFalse(b.startIfDue(.recording))
+        XCTAssertEqual(shows(b, .recording, [.pickers, .picture]), [])
+        XCTAssertFalse(b.isOpen)
         // The editor tour is its own: skipping one does not skip the other.
         XCTAssertTrue(b.startIfDue(.editor))
         b.cancel()
-        XCTAssertFalse(b.startIfDue(.editor))
+        XCTAssertEqual(shows(b, .editor, [.timeline, .export]), [])
         // Show Tour in the menu works any time, and does not change what was seen.
         b.start(.recording)
         XCTAssertTrue(b.isOpen)

@@ -520,7 +520,7 @@ final class RoomsModel: ObservableObject {
         nameless = Set(people.filter(\.name.isEmpty).map(\.visit))
         forget(waiting, in: id)
         // Who comes in without a click. The room is asked again for each: an invite that one opened is not the next one's.
-        for one in people where letting[one.id] != one.visit && now?.room.comesIn(one.id, mail: mails[one.visit]) == true { letIn(one.id, visit: one.visit) }
+        for one in people where letting[one.id] != one.visit && now?.room.comesIn(one.id, mail: mails[one.visit]) == true { letInByLink(one.id, one.visit, clicked: false) }
     }
 
     /// Whoever still has no pass of their own gets one first, and whoever was sent away goes again. The others wait.
@@ -529,6 +529,8 @@ final class RoomsModel: ObservableObject {
         told = told.filter { one in !one.key.hasPrefix(door + "/") || all.contains { at(door, $0.visit) == one.key } }
         for one in all where one.id == CallNames.anybody && again(one) {
             guard let secret = call.secret() else { break }
+            // Written down first: from here on nobody comes in by this link without a click.
+            do { try change(room.id) { $0.cameByLongLink() } } catch { onProblem(error.localizedDescription); break }
             let own = told[at(door, one.visit)]?.guest ?? one.keep.flatMap { RoomLink.guest(keep: $0, room: room.id, secret: secret) } ?? CallNames.newVisitor()
             told[at(door, one.visit)] = (own, Date())
             call.ownPass(own, visit: one.visit, door: door, room: room.id, until: link.until)
@@ -588,22 +590,27 @@ final class RoomsModel: ObservableObject {
         offerAgain(guest, one.visit)
     }
 
-    private func letInByLink(_ guest: String, _ visit: String) {
+    /// `clicked`: you did. Without a click only an invite says whose address it is, and it is written down before they get a pass.
+    private func letInByLink(_ guest: String, _ visit: String, clicked: Bool = true) {
         guard let id = here, let link = now?.room.link, !turned.contains(guest), !out.contains(guest),
               let one = door.first(where: { $0.id == guest && $0.visit == visit }) else { return }
         let name = label(one), mail = mails[visit], invited = invitedName(one)
-        guard call.pass(guest, visit: visit, name: name, door: CallNames.door(id, link.id)) else { return }
-        if letting[guest] != visit { note(.letIn, who: guest, name: name) }
-        letting[guest] = visit
-        attempt {
+        do {
             try change(id) { r in
                 let known = r.guest(guest)
                 // A code of an earlier time round isn't theirs to claim.
                 let invite = mail.flatMap { m in r.person(m.email)?.turn == m.turn ? m.invite : nil }
+                let email = r.proven(mail, by: guest) ?? known?.email ?? (clicked ? mail?.email : nil)
                 r.letIn(.init(identity: guest, name: one.name.isEmpty ? known?.name ?? invited ?? "" : one.name, number: numbers[guest],
-                              email: mail?.email ?? known?.email, link: link.id), invite: invite)
+                              email: email, link: link.id), invite: email == mail?.email ? invite : nil)
             }
+        } catch {
+            onProblem(error.localizedDescription)
+            guard clicked else { return }
         }
+        guard call.pass(guest, visit: visit, name: name, door: CallNames.door(id, link.id)) else { return }
+        if letting[guest] != visit { note(.letIn, who: guest, name: name) }
+        letting[guest] = visit
         offerAgain(guest, visit)
     }
 

@@ -98,6 +98,7 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 - While you are in the room and it is active, two kinds of visitor come in without a click:
   - **A browser you let in before**, whose person is still on the room's list.
   - **The first browser that opens an emailed invite.** A second browser with the same invite waits like anybody, as anybody can pass a mail on.
+- Both need a guest page of your own. By the long link, which has no site behind it, everybody waits for a click: they are all the same one at the door, so one could read what another is told there.
 - A typed email never opens the door. Anybody can type an address.
 - No entry without a click after: taking somebody off the list, turning them away, removing them from the call, a new link, or closing the room. A room opened again needs new invites.
 - The invite's code is made by your site and checked by your Mac. Which browser opened it is written in the room's file, on your Mac.

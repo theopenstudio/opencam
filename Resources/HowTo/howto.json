@@ -99,7 +99,7 @@
 {"id":"stream","section":"Presenting with people","entry":"Open a room","features":["presenting-with-people","open-a-room"],"added":"1.120","updated":"1.132","words":"b559ad8e"},
 {"id":"email-an-invite","section":"Presenting with people","entry":"Email an invite","features":["presenting-with-people","open-a-room"],"added":"1.130","updated":"1.132","words":"4f061ab9"},
 {"id":"let-someone-join-during-a-take","section":"Presenting with people","entry":"Let someone join during a take","features":["presenting-with-people","presenter-mode"],"added":"1.120","updated":"1.132","words":"a5906844"},
-{"id":"let-people-into-a-stream","section":"Presenting with people","entry":"Who comes in","features":["presenting-with-people","let-a-guest-in"],"added":"1.120","updated":"1.132","words":"492b969f"},
+{"id":"let-people-into-a-stream","section":"Presenting with people","entry":"Who comes in","features":["presenting-with-people","let-a-guest-in"],"added":"1.120","updated":"1.132","words":"00ffc5b5"},
 {"id":"views-while-you-present","section":"Presenting with people","entry":"Views in presenter mode","features":["presenting-with-people"],"added":"1.120","updated":"1.129","words":"d8b05848"},
 {"id":"the-stream-panel","section":"Presenting with people","entry":"The pill by your face","features":["the-pill-by-your-face"],"added":"1.125","updated":"1.132","words":"2c2064d7"},
 {"id":"screens","section":"Presenting with people","entry":"Screens","features":["the-pill-by-your-face","presenter-mode"],"added":"1.125","updated":"1.129","words":"7ac6472f"},

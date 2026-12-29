@@ -175,6 +175,11 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(parts.path, "sam+b@example.com")
         XCTAssertTrue(try XCTUnwrap(parts.queryItems?.first { $0.name == "body" }?.value).contains("\n\(link)\n"))
         XCTAssertFalse(url.absoluteString.contains("+"), "Some mail apps read it as a space")
+        // Several people don't see each other's address.
+        let all = try XCTUnwrap(URLComponents(url: XCTUnwrap(CallModel.mail(link, to: ["sam@example.com", "kim@example.com"], host: "Ariel")), resolvingAgainstBaseURL: false))
+        XCTAssertEqual(all.path, "")
+        XCTAssertEqual(all.queryItems?.first { $0.name == "bcc" }?.value, "sam@example.com,kim@example.com")
+        XCTAssertTrue(try XCTUnwrap(all.queryItems?.first { $0.name == "body" }?.value).contains("\n\(link)\n"))
     }
 
     func testLevelsAreChecked() {
