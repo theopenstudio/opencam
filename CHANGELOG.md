@@ -4,7 +4,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.127.1 (2026-12-28)
 
-- A quick screen recording asks macOS not to hold back its frame timer, so a screen where nothing moves is still written thirty times a second. Seen on GitHub's virtual Mac, where it came out at half that (ARI-1273).
+- Cancel while you present or stream (ARI-1301): Cancel Recording in the menu on your face and in the menu bar, and a trash button beside Stop in the panel. The take stops and goes to the Trash, OpenCam's window comes back, and Put it back is there.
 
 ## 1.127 (2026-12-28)
 
@@ -68,7 +68,6 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.119 (2026-12-28)
 
-- For people working on OpenCam: GitHub now runs the tests on every pull request (ARI-1273). Nothing in the app changes.
 - Present several monitors at once (ARI-1244): tick one or more, or All monitors, then Present. Your ticks are remembered. Each monitor is saved whole in its own file.
 - Show them three ways: Follow my mouse (the usual one), Side by side, or Staggered. Switch while recording under Show, on your face, in the menu bar or in the Dock.
 - Your face floats on the monitor the mouse is on and moves with it, and dragging it to another monitor makes that one the main one. A soft line runs around each recorded monitor.
