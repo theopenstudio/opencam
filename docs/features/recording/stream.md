@@ -1,6 +1,6 @@
 # A room while you present
 
-Record your screen and your face while the people of a [room](podcast.md) watch, talk and write. It is [Present](present.md) with people in it: all that Present does holds here too. It was called Stream, and there is no special room for it any more.
+Show your screen and your face while the people of a [room](podcast.md) watch, talk and write, and record it when you want. It is [Present](present.md) with people in it: all that Present does holds here too. It was called Stream, and there is no special room for it any more.
 
 ## Rules
 
@@ -13,7 +13,7 @@ Record your screen and your face while the people of a [room](podcast.md) watch,
 - **Hide from Screen**, under the arrow on the pill, and in the menu bar and the Dock, keeps [apps and windows](hide-from-screen.md) out of the picture.
 - **View**, switched while recording: Faces Over the Screen, Faces Beside the Screen, Faces Above the Screen, Just Us (Just Me with nobody there) and Only the Screen.
 - A take is never ended, cut or lost by any of this. If a room can't be opened, nothing starts and a line says why. While you present already, the take goes on, and the line is at the pill.
-- Back to OpenCam lands in the Studio with everybody still there. Stop saves the take, and the call goes on until you leave the room.
+- Back to OpenCam lands in the Studio with everybody still there. Stop saves the take, presenter mode stays on with the people, and you can record again. The call goes on until you leave the room.
 - Saved, each on its own: each camera, each mic, each monitor, each guest's own recording, and where the pointer was and what was clicked, in `<take>.pointer.json`. No keys are ever recorded. The pointer is still drawn in the screen's video.
 
 ## The invite
@@ -37,7 +37,7 @@ Record your screen and your face while the people of a [room](podcast.md) watch,
 
 ## The pill by your face
 
-- One small pill of clear, icy glass, right under your face, in the middle, and it goes along when you drag your face. Your face stays just far enough from the edges of the monitor for the pill to fit there, on the monitor and in the video. Only with a guest right under your face, or no room at all, is it above. From the left: your camera, small and live, a red dot and the time (orange while paused), pause, stop, cancel (the trash), the chat in a room, and an arrow. It is there while you present, alone or in a room, also when your face is hidden.
+- One small pill of clear, icy glass, right under your face, in the middle, and it goes along when you drag your face. Your face stays just far enough from the edges of the monitor for the pill to fit there, on the monitor and in the video. Only with a guest right under your face, or no room at all, is it above. From the left: your camera, small and live, a red dot and the time (orange while paused), pause, stop, cancel (the trash), the chat in a room, and an arrow. While nothing records it says Presenting and has one Record button where pause, stop and cancel are. It is there while you present, alone or in a room, also when your face is hidden.
 - **Drag the pill anywhere.** The camera, the time and the empty glass are what it is dragged by, so a button is never taken for a drag. It stays there when your face moves, on whichever monitor your face is, and the next time too. It keeps 12 points from the edges, and let go near one it goes to it. Let go on another recorded monitor, that one is the main one, as with your face. Let go within 24 points of its place under your face, it is there again. Nothing in the video changes with it, but a face at the very edge comes in a little when the pill goes back under it. With the pill in a place of its own, your face can go all the way into a corner.
 - **Right-click the pill** for Top Left, Top Right, Bottom Left, Bottom Right, and By My Face, which puts it back. The menu in the menu bar and the Dock has the same under **Move the Pill**.
 - **Your camera is in the pill** the whole time, as in a mirror, also with your face hidden or in a view without it, so you always see yourself. With no camera connected there is a crossed-out camera in its place.
@@ -72,9 +72,9 @@ Record your screen and your face while the people of a [room](podcast.md) watch,
 1. Set up guest calls once, in Settings, Calls. See [Studio rooms](podcast.md).
 2. Click **Open a room**, on Home or in the Studio.
 3. Click Copy link and send it, or type email addresses and click [Email it](#email-it). Then click Open room.
-4. Click **Presenter mode**, and pick your monitor. Click Let in for whoever waits, at the pill by your face. To bring somebody in while you present alone, click the arrow on the pill, then Copy link.
+4. Click **Presenter mode**, and pick your monitor. Click Let in for whoever waits, at the pill by your face. Nothing is recorded until you click Record on the pill. To bring somebody in while you present alone, click the arrow on the pill, then Copy link.
 5. To write to them, click the chat button on the pill. Click it again to close the chat.
-6. The square on the pill ends the take, and the trash throws it away. Leave the room, or close it, to end the call.
+6. The square on the pill ends the take, and the trash throws it away. Presenter mode stays on. Leave the room, or close it, to end the call.
 7. Click the arrow for the rest: the shape and size of the faces, how you all show, and your screens. Click anywhere else to close it.
 
 ## Not checked yet

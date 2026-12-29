@@ -1,7 +1,7 @@
 import Call
 import SwiftUI
 
-/// A notice by the pill while you present: who waits to come in, that the link is copied, why nobody can join, or a message.
+/// A notice by the pill while you present: who waits to come in, that the link is copied, what became of a take, why nobody can join, or a message.
 /// The main window is hidden then, so this is where it is said. It makes no sound and never takes the front.
 struct PresentDoor: View {
     let says: PresentModel.Door
@@ -26,6 +26,8 @@ struct PresentDoor: View {
         switch says {
         case .copied:
             Label("Link copied. Send it to who should join.", systemImage: "link").font(.kit(.row))
+        case let .done(words):
+            Label(words, systemImage: "checkmark.circle.fill").font(.kit(.row))
         case .tip:
             Label("Drag this pill anywhere. Right-click it for a corner.", systemImage: "arrow.up.and.down.and.arrow.left.and.right").font(.kit(.row))
         case let .cant(why):

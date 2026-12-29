@@ -4,6 +4,7 @@ import Document
 import SwiftUI
 
 // The pill in presenter mode: your camera, small, the time, pause, stop, cancel, the chat, turning it off, and the rest.
+// While nothing records it says so, and has Record where pause, stop and cancel are.
 // It is under your face until it is dragged somewhere else. It and what opens from it are windows of OpenCam's, so they are in no recording.
 
 /// What is open from the pill. The notices are there whatever is open.
@@ -24,6 +25,8 @@ enum PillPlaces {
     static let margin = 12.0
 
     static let button = 26.0, time = 50.0
+    /// Record, in the place of pause, stop and cancel.
+    static let record = 3 * button + 2 * 2.0
     /// The pen's colors, widths, undo, clear and key.
     static let strip = CGSize(width: 300, height: 34)
 
@@ -206,6 +209,10 @@ struct PresentPill: View {
     var noCamera = false
     /// The window is gone and the take has not begun: there is no time yet, and nothing to press.
     var starting = false
+    /// A take runs. Else it says Presenting, and has Record.
+    var taking = true
+    /// Why Record waits, as the word it says then: the take is starting, or the last one is being saved.
+    var busy: String?
     var paused = false
     /// There is a chat: a stream is on.
     var chat = false
@@ -223,15 +230,22 @@ struct PresentPill: View {
             Group {
                 if starting {
                     Text("Starting").font(.system(size: 13, weight: .semibold)).frame(width: 8 + 6 + PillPlaces.time)
+                } else if !taking {
+                    Text("Presenting").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.presentWords).lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(width: 8 + 6 + PillPlaces.time).accessibilityLabel("Presenting, not recording")
                 } else {
                     PillTime(clock: clock, paused: paused)
                 }
             }
             .padding(.leading, 8).padding(.trailing, 4).allowsHitTesting(false)
             HStack(spacing: 2) {
-                button(paused ? "play.fill" : "pause.fill", paused ? "Go on recording" : "Pause", tint: paused ? .orange : nil) { model?.togglePause() }
-                button("stop.fill", "Stop and save", tint: Color(hex: 0xff6b81)) { model?.stop() }
-                button("trash", "Cancel Recording", says: "Cancel. The recording goes to the Trash, and you can put it back.") { model?.cancel() }
+                if taking {
+                    button(paused ? "play.fill" : "pause.fill", paused ? "Go on recording" : "Pause", tint: paused ? .orange : nil) { model?.togglePause() }
+                    button("stop.fill", "Stop and save", tint: Color(hex: 0xff6b81)) { model?.stop() }
+                    button("trash", "Cancel Recording", says: "Cancel. The recording goes to the Trash, and you can put it back.") { model?.cancel() }
+                } else {
+                    record
+                }
                 penButton
                 if chat {
                     button(open == .chat ? "bubble.left.fill" : "bubble.left", open == .chat ? "Hide Chat" : "Show Chat", on: open == .chat) { model?.showChat(open != .chat) }
@@ -267,6 +281,19 @@ struct PresentPill: View {
         .overlay(Capsule().strokeBorder(.white.opacity(0.35)).allowsHitTesting(false))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(noCamera ? "No camera" : "Your camera")
+    }
+
+    private var record: some View {
+        Button { model?.record() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "record.circle.fill").font(.system(size: 13, weight: .bold))
+                Text(busy ?? "Record").font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+            }
+            .frame(width: PillPlaces.record, height: PillPlaces.button).background(Kit.stop, in: Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).focusable(false).disabled(busy != nil)
+        .help("Record" + (SnippetMenu.hasKey ? " (\(SnippetKey.record.shown))" : ""))
+        .accessibilityLabel(busy ?? "Record")
     }
 
     /// Filled while the pen is on. Its name and tooltip say the key.

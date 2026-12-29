@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.136 (2026-12-29)
+
+- Turning presenter mode on records nothing (ARI-1363). The pill says Presenting and has a Record button, and the menu bar shows the presenter symbol: green, or red with the time while you record.
+- In a room, presenter mode stays on when a take ends, and you can record again. Alone, the take opens as before.
+- The Presenter mode button is green and at the far right of the bar. During a take there is one of it.
+- In a middle window the bar of a room no longer runs off the right edge.
+
 ## 1.135.1 (2026-12-29)
 
 - The pill of presenter mode sits right under your face, in the middle (ARI-1353). It was above a face that is low on the monitor, and to the side of one near an edge.

@@ -5,7 +5,7 @@ Record, pause, stop, mute, throw away.
 ## Rules
 
 - One key for each thing, and it works without clicking anywhere first.
-- There is one place to record, the Studio, alone or with people. When nothing records, its Control bar has Record, [Presenter mode](present.md), Add screen and Open a room, big, each with one line that says what it is, then Mute, Script and Full screen. In a narrow window the lines go first, then the names stand under the icons. During a take, and in a room, Presenter mode and Add screen stay in the bar. Pause, Scrap, Cut in, Cut out, Star and Undo show only during a take. The bar keeps its height.
+- There is one place to record, the Studio, alone or with people. When nothing records, its Control bar has Record, Add screen and Open a room, big, each with one line that says what it is, then Mute, Script and Full screen, and at the far right a green [Presenter mode](present.md). In a narrow window the lines go first, then the names stand under the icons. During a take, and in a room, Add screen stays in the bar and the green Presenter mode stays at its far right. Pause, Scrap, Cut in, Cut out, Star and Undo show only during a take. The bar keeps its height.
 - The picture is recorded at the camera's own size. Nothing is scaled.
 - HEVC is saved at 25 Mb/s for 4K at 30 frames a second, about 190 MB a minute, and less for smaller pictures (never under 8 Mb/s). HEVC, most detail is 60 Mb/s, about 450 MB a minute. A second camera is saved like HEVC.
 - Auto uses the biggest picture that works. It goes to a smaller one only when nothing arrives, and says so.
@@ -80,6 +80,7 @@ Record, pause, stop, mute, throw away.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | Presenter mode sat in the middle of the bar and was easy to miss. | It is green and at the far right, past Full screen (ARI-1363). |
 | 2026-12-28 | Recording alone and with people were two pages, and what to add to a take was only over the picture. | The Studio is both. Its bar has Record, Presenter mode, Add screen and Open a room, and the middle two stay during a take (ARI-1290). |
 | 2026-12-28 | Right after Stop there was no way to say which project the take belongs to, or to start one from it. | A Project menu in the bar and in the line in Record (ARI-1264). |
 | 2026-12-27 | Reported: after Stop on a take of 8 minutes, Record said Choose a camera, with the finished take's timeline and numbers under it and a big Record button. Nothing said that the take was saved, or how to open it. | Stop opens the take, with a bar that says it is saved and what can be done next. Record is cleared. Staying in Record is a setting, and it says so there too (ARI-1237). The bar uses the same place as other messages, above the editor, so nothing lies over the picture. |

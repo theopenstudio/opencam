@@ -153,6 +153,9 @@ final class PresentMonitorsTests: XCTestCase {
         mouse = CGPoint(x: two.frame.midX, y: two.frame.midY)
         present.start(on: monitors)
         try await wait("presenting") { self.present.isOn }
+        XCTAssertEqual(engine.started, 0, "Turning it on records nothing")
+        present.record()
+        try await wait("recording") { self.model.isTaking }
         XCTAssertEqual(scene.file.changes.count, 1)
         XCTAssertEqual(scene.file.changes[0].scene.mainScreen, .screen(1), "Where the mouse is")
         XCTAssertEqual(present.monitor, two)
@@ -447,6 +450,7 @@ final class PresentMonitorsTests: XCTestCase {
         try await wait("saved") { !self.present.isOn && !self.model.hasTake }
         present.start(on: monitors)
         try await wait("presenting again") { self.present.isOn }
+        present.record()
         XCTAssertEqual(engine.started, 2)
         XCTAssertEqual(scene.sources, [.me, .screen(0), .screen(1)])
     }
