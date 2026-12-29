@@ -144,6 +144,8 @@ final class SnippetModel: ObservableObject {
         recorder.onState = { [weak self] in self?.changed($0) }
         recorder.onLevel = { [weak self] in self?.level = $0 }
         recorder.onTrouble = { [weak self] in self?.trouble = $0 }
+        recorder.onFine = { [weak self] why in if self?.trouble == why { self?.trouble = nil } }
+        recorder.onAsk = { done in MainActor.assumeIsolated { HiddenFromScreen.shared.ask(done) } }
         recorder.onFinish = { [weak self] in self?.finished($0) }
         cameras = CaptureEngine.present()
         for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
@@ -340,7 +342,7 @@ final class SnippetModel: ObservableObject {
             do {
                 try await recorder.change(to: new.target, hide: windows.hidden)
                 guard mine == run, isRecording else { return }
-                trouble = nil
+                trouble = hiddenNote
                 placeFace()
             } catch {
                 guard mine == run, isRecording else { return }
@@ -379,7 +381,16 @@ final class SnippetModel: ObservableObject {
 
     func record(window: SnippetWindow) {
         start(.init(target: .window(window.id), label: window.app, icon: Mode.window.icon, rect: window.rect))
+        if trouble == nil { trouble = hiddenNote }
     }
+
+    /// One window that was picked shows, also when it is on the hidden list.
+    private var hiddenNote: String? {
+        if case .window(let id)? = pick?.target { return HiddenFromScreen.shared.note(window: id) }
+        return nil
+    }
+    /// For the menu while it records.
+    var hideScreen: HideScreen { HideScreen(whole: recorder.hidesNow != nil, hidesNow: recorder.hidesNow ?? false) }
 
     // MARK: Permission
 

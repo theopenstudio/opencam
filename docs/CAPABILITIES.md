@@ -219,6 +219,22 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 
 With Add screen, OpenCam's own window shows up if you record the whole screen it is on. Pick one window or app instead, or use Present.
 
+## Hide apps and windows
+
+Apps and windows that stay out of what is shared and recorded. Tested with made-up apps and windows. **Not tried on a real screen yet.** What is hidden is not recorded, so it can't be brought back. A name in the menu bar, an icon in the Dock and a password manager's popup inside a browser still show.
+
+| What | How | Status |
+|---|---|---|
+| Leave hidden apps and windows out of a whole monitor or an area, from the first picture, with their sound | Automatic | Built |
+| Hold the last good picture until macOS confirms a changed list, and say why if it can't | Automatic | Built |
+| Password managers hidden from the start, and one taken off stays off | Automatic | Tested |
+| Keep the list of apps after a restart. Windows until they close or OpenCam quits | Automatic | Tested with made-up windows |
+| Hide or show an app or a window, before or during a take | Screen on the picture, a right-click on the screen, the line in the Studio's Side panel, or Hide from Screen while presenting | What is in the menu tested, clicking built |
+| Say how many hidden things are open, with a red dot while a take records | The Screen pill and the line in the Studio | Tested, the pictures drawn off screen |
+| Add an app that isn't open, and take one off | Settings, General, Add App... and the x | The list tested, the buttons built |
+| Say so when you pick one window or app that is on the list, which then shows | Automatic | Tested with made-up apps |
+| Ask before sharing a monitor without the Screen Recording switch: Open the List, Share Anyway or Cancel | Automatic | The answers tested, the question built |
+
 ## Present
 
 A whole monitor, or several, in your take, with OpenCam's window out of the way. Tested with a made-up camera and made-up monitors. **Real monitors with a real camera have not been tried yet.**
@@ -559,6 +575,7 @@ Everything the app does, by area. Click a row to read how.
 - **Present a whole monitor**: OpenCam gets out of the way, your face floats on the monitor, and both go into your take. With several monitors, take more than one.
 - **Stream to people**: Present, and people join by a link while you talk. You let each one in, they see your monitor, and everyone is recorded apart.
 - **Quick screen recording**: Record an area, a window or a whole screen from the menu bar, and drag the video into a message.
+- **Hide apps from your screen**: Keep an app or a window out of a shared or recorded screen. Password managers are hidden from the start.
 - **Import a video you filmed separately**: Bring in a video from another camera and line it up with the mic recorded here.
 - **Editing: insert, record over, masking**: Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.
 - **Notes**: Write on the picture for whoever edits the video next. A note is never in the exported picture.
@@ -733,6 +750,18 @@ Present, with people in it. They join by one link and you let each one in. New: 
 - **Chat while you present**: What everyone writes shows in a small frosted block on your monitor, each name in a color of its own, with the time. It comes up with the first message. To write first, move your mouse over your face and click the chat button, or choose Show Chat in the menu. Click Message, write, and press Return: everyone sees it. Esc gives the keys back to the app you were in. Drag the block to move it, and drag an edge or a corner for another size. Hide it with the small x. While it is hidden, a number at your face counts the new messages. It is never in the video.
 - **What people in a stream see**: The monitor you are on, live, and each other. They see only monitors you ticked, never one you left out. They need only Chrome, Safari or Edge, with nothing to install.
 - **What a stream saves**: Each on its own: your camera, your mic, every monitor, and every guest's own recording from the moment they came, at full quality. Theirs come to this Mac during the call. Where your mouse pointer was and what you clicked is saved beside the take, as data, and so is what was written in the chat while it ran, with the times. No keys are ever recorded. The pointer is also drawn in the screen's video, as before.
+
+#### Hide apps and windows
+
+Keep an app or a window out of a shared or recorded screen. Password managers are on the list from the start. New: it has not been tried on a real screen yet.
+
+- **Hide from your screen, step by step**: 1. Share or present a whole monitor.
+2. In Record, click Screen on the picture, or right-click the shared screen. In the Studio, click the screen's line in the Side panel. While you present, stream or make a quick screen recording, choose Hide from Screen in the menu bar or in the Dock. When you present, the menu on your face has it too.
+3. Choose Hide an App or Hide a Window, and click what to hide. Choose Another App... picks one that isn't open.
+4. To show it again, click it once more. Settings, General has the list of hidden apps.
+- **Hide from a shared screen**: Viewers see what is behind a hidden window, with no box and nothing that says so. The screen's icon has a red dot while a take records, and the number of hidden things that are open. It works for calls, streams, takes and quick screen recordings. What is hidden is not recorded at all, so it can't be brought back afterwards. A hidden app's sound is left out of the screen's sound too.
+- **What stays hidden**: An app stays hidden until you show it again, also after OpenCam restarts, with every window it opens later. A window is hidden until it closes or OpenCam quits, with its other tabs, its sheets and its menus. A new window that opens over it stays hidden too, until you move it away. Password managers are hidden from the start: take any of them off the list, and an update doesn't put it back.
+- **What hiding can't do**: An app's name can still show in the menu bar, and its icon in the Dock, where a window you minimize can show as a small picture. A tab you pull out of a hidden window can show. A password manager's popup inside a browser is part of the browser's window, so it shows. One tab of a browser can't be hidden. If you pick one window or app to share, you get what you picked, also when it is on the list, and OpenCam says so. It needs macOS's Screen Recording switch: without it, sharing a whole monitor asks you first.
 
 #### Quick screen recording
 
@@ -1187,6 +1216,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.127**: Hide apps and windows from your screen. Password managers are hidden from the start. Click Screen on the picture, the screen's line in the Studio, or Hide from Screen while you present. What is hidden is never recorded.
 - **Version 1.124**: Start a stream from Home. Record and Start stream are above the picture, with Camera, Mic and Add screen. Start stream opens the invite first: copy the link or email it, then start. While you stream, a dark panel at the side of your monitor has the time, who is there, the link, the shape of the faces and your screens. Rest the mouse on a button to see what it does.
 - **Version 1.122**: A row for every person and every screen. Under the Layout row you see who and what is in the video, and when. Click a bar to select it and Hide takes exactly that away. Click an empty stretch to switch to the other screen, show it, or add a person.
 - **Version 1.121**: Chat while you stream. What people write floats on your monitor in a small frosted block, each name in its own color. Drag it, resize it or hide it, and write back. Each take saves its chat apart, with the times.
