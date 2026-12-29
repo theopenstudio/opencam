@@ -19,10 +19,16 @@ package struct HideList: Equatable, Sendable {
     }
 
     /// `own`: OpenCam's process, when its windows stay out too. `kept`: those of its windows that show anyway.
-    package func plan(apps running: [HidePlan.App], windows open: [HidePlan.Window], own: pid_t? = nil, kept: Set<CGWindowID> = []) -> HidePlan {
+    /// `ink`: the pen's windows, which are in the picture whatever the list says. Only `me` can have one, as macOS uses a number again.
+    package func plan(apps running: [HidePlan.App], windows open: [HidePlan.Window], own: pid_t? = nil, kept: Set<CGWindowID> = [],
+                      ink: Set<CGWindowID> = [], me: pid_t = ProcessInfo.processInfo.processIdentifier) -> HidePlan {
         let out = Set(running.filter { $0.pid == own || hides(app: $0.id) }.map(\.pid))
         // macOS turns an exception around: a window of an app that is left out would show. So a hidden window of a hidden app is never one.
-        let odd = open.filter { out.contains($0.pid) ? $0.pid == own && kept.contains($0.id) && !windows.contains($0.id) : windows.contains($0.id) }
+        let odd = open.filter { one in
+            let pen = one.pid == me && ink.contains(one.id)
+            guard out.contains(one.pid) else { return !pen && windows.contains(one.id) }
+            return pen || one.pid == own && kept.contains(one.id) && !windows.contains(one.id)
+        }
         return HidePlan(apps: out, exceptions: Set(odd.map(\.id)))
     }
 }
@@ -59,6 +65,16 @@ package final class HideBoard: @unchecked Sendable {
     /// Safe from any thread.
     package func hides(app id: String?) -> Bool { list.hides(app: id) }
 
+    private var drawn: Set<CGWindowID> = []
+    /// The pen's windows, which are in every picture of a monitor. Not part of `list`, which is filled anew by what is hidden.
+    package var ink: Set<CGWindowID> {
+        get { lock.withLock { drawn } }
+        set {
+            let old = lock.withLock { let old = drawn; drawn = newValue; return old }
+            if newValue != old { tell(.ink) }
+        }
+    }
+
     /// Looks at the windows of the apps with a hidden one, and puts what it finds in the list. Asked when one came that nobody looked at.
     package var look: (() -> Void)?
     private var looking = false
@@ -77,6 +93,8 @@ package final class HideBoard: @unchecked Sendable {
         case list(moreApps: Bool)
         /// An app on the list was opened, and macOS may not know yet that it is left out.
         case opened(pid_t)
+        /// The pen has other windows.
+        case ink
     }
 
     /// Said for every app that opens, also one without a Dock icon.

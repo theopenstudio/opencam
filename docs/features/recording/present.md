@@ -1,6 +1,6 @@
 # Present
 
-Show a whole monitor, or several, while you talk, without OpenCam's window on them. Your face floats on a monitor, and the take has both. With Stream, people join by a link: see [Stream](stream.md). To show one window or app and stay in Record, see [Screen sharing](screen-sharing.md). To send somebody a piece of your screen, see [Quick screen recording](quick-screen.md).
+Show a whole monitor, or several, while you talk, without OpenCam's window on them. Your face floats on a monitor, and the take has both. With Stream, people join by a link: see [Stream](stream.md). To draw on the monitor as you talk, see [The pen](pen.md). To show one window or app and stay in Record, see [Screen sharing](screen-sharing.md). To send somebody a piece of your screen, see [Quick screen recording](quick-screen.md).
 
 ## Rules
 
@@ -32,7 +32,7 @@ Show a whole monitor, or several, while you talk, without OpenCam's window on th
 - Back to OpenCam leaves just you in the picture. A window that was shared before is not shared again by itself.
 - Stop does what Stop always does: the take opens, or you stay in Record, as set in Settings, General.
 - **Hide from Screen**, under the arrow on the pill, and in the menu bar and the Dock, keeps [apps and windows](hide-from-screen.md) out of the picture.
-- None of OpenCam is ever in the picture: the lines around the monitors, your face as you see it, the menu or its windows.
+- None of OpenCam is in the picture but what you draw with [the pen](pen.md): not the lines around the monitors, your face as you see it, the menu or its windows.
 - The small windows never take the front from the app you are in, and are on every desktop and over apps that fill the display. Clicks go through the lines.
 - There is one line around each monitor that is recorded. It is thin, soft and slow. With Reduce Motion it stands still. macOS turns its colors, OpenCam draws nothing for each frame, and nothing runs when it isn't shown.
 
@@ -79,6 +79,7 @@ Present is tested with a made-up camera and made-up monitors, and the pictures w
 | 2026-12-28 | Could the list of monitors open twice with four buttons for it? | It opens on the one that was pressed, and only there. |
 | 2026-12-28 | Presenting showed every app on the monitor. | **Hide from Screen** in the menu, with the [same list](hide-from-screen.md) as everywhere (ARI-1287). |
 | 2026-12-28 | A circle was the only way a face could float over the screen. | Face Shape: Circle, Square or Wide, the same for everybody, changed at any time, and kept as part of the layout (ARI-1283). |
+| 2026-12-28 | To point at something you could only move the mouse over it. | [The pen](pen.md): draw on the monitor, with `Control+Option+D` or the pen on the pill. It is the one window of OpenCam that is in the picture. |
 
 ## Code
 
