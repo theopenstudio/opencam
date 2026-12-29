@@ -50,7 +50,7 @@ struct HomeStart: View {
     private func devices(names: Bool) -> some View {
         HStack(spacing: 7) {
             HStack(spacing: 7) {
-                CameraMenu(model: model, words: names).howTo("Camera, mic and format", nativeTooltip: false).showsHow(.camera)
+                HomeCameraPill(model: model, words: names).howTo("Camera, mic and format", nativeTooltip: false).showsHow(.camera)
                 MicMenu(model: model, name: names ? Self.short(model.micName ?? "No mic") : nil)
                     .howTo("Camera, mic and format", nativeTooltip: false).showsHow(.mic)
             }

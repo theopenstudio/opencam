@@ -6,13 +6,20 @@ struct HomeView: View {
     @ObservedObject var content: ContentModel
     @ObservedObject var library: TakeLibrary
     let actions: ContentActions
-    let model: AppModel
-    var name = Home.firstName()
+    @ObservedObject var model: AppModel
+    @ObservedObject private var scene: SceneModel
+    var name: String
     /// For pictures of the screen.
     var now: Date?
     @State private var ask = ""
     @State var attached: [Attachment] = []
     @Environment(\.fit) private var fit
+
+    init(content: ContentModel, library: TakeLibrary, actions: ContentActions, model: AppModel, name: String = Home.firstName(), now: Date? = nil, attached: [Attachment] = []) {
+        (self.content, self.library, self.actions, self.model, self.name, self.now) = (content, library, actions, model, name, now)
+        scene = model.scene
+        _attached = State(initialValue: attached)
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -20,7 +27,7 @@ struct HomeView: View {
             if geo.size.width < 740 {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Kit.gap) {
-                        mainColumn(height)
+                        mainColumn(height, narrow: true)
                         if hasActivity { sidePanel.readingGlass() }
                     }
                     .padding(.horizontal, 16).padding(.vertical, 8)
@@ -28,7 +35,7 @@ struct HomeView: View {
                 .scrollIndicators(.never)
             } else {
                 HStack(alignment: .top, spacing: Kit.gap) {
-                    ScrollView { mainColumn(height) }
+                    ScrollView { mainColumn(height, narrow: false) }
                         .scrollIndicators(.never)
                         .frame(maxWidth: .infinity)
                     if hasActivity {
@@ -43,6 +50,7 @@ struct HomeView: View {
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
         }
+        .background(HomeWindow(model: model))
         .onAppear { content.follow() }
     }
 
@@ -51,16 +59,15 @@ struct HomeView: View {
             || !content.waiting.isEmpty || !(content.jobs?.working.isEmpty ?? true)
     }
 
-    private func mainColumn(_ height: Double) -> some View {
+    private func mainColumn(_ height: Double, narrow: Bool) -> some View {
         VStack(alignment: .leading, spacing: Kit.gap) {
             TimelineView(.everyMinute) { hero(now ?? $0.date) }
             ContentProblem(content: content)
             HomeStart(model: model)
-            HomeCameraCheck(model: model)
-                .frame(minHeight: 220, maxHeight: .infinity)
+            HomeStage(model: model, scene: scene, library: library, now: now ?? Date(), narrow: narrow)
             if content.starter != nil {
                 HomeBox(content: content, library: library, ask: $ask, now: now ?? Date(), attached: $attached)
-                if let answer = content.answer { AnswerCard(content: content, answer: answer) } else { tries }
+                if let answer = content.answer { AnswerCard(content: content, answer: answer) } else if !model.cameraOn, height >= 640 { tries }
             }
         }
         .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
@@ -68,8 +75,11 @@ struct HomeView: View {
 
     private func hero(_ now: Date) -> some View {
         let size = 48 * max(fit, 0.62)
-        let line = Home.line(needsYou: content.jobs?.working.filter(\.needsYou).count ?? 0, toReview: content.jobs?.toReview.count ?? 0,
-                             uncutToday: Home.uncutToday(library.takes, now: now), ideas: content.waiting.count)
+        let takes = library.everyTake
+        let needsYou = content.jobs?.working.filter(\.needsYou).count ?? 0, toReview = content.jobs?.toReview.count ?? 0
+        let uncut = Home.uncutToday(takes, now: now)
+        let hidden = HomeTakes.hidesLine(picture: HomeStage.showsPicture(model, takes: !takes.isEmpty), needsYou: needsYou, toReview: toReview, uncutToday: uncut)
+        let line = hidden ? nil : Home.line(needsYou: needsYou, toReview: toReview, uncutToday: uncut, ideas: content.waiting.count)
         return VStack(alignment: .leading, spacing: 0) {
             Text(Home.greeting(now, name: name)).font(.system(size: size, weight: .light)).tracking(-0.025 * size).lineLimit(1).minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
@@ -97,18 +107,33 @@ struct HomeView: View {
 
     private var sidePanel: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let feed = content.library, !feed.newest.isEmpty {
-                NewStrip(feed: feed, now: now ?? Date())
-            }
             if let jobs = content.jobs, !jobs.working.isEmpty { WorkingNow(jobs: jobs) }
             if let jobs = content.jobs, !jobs.toReview.isEmpty {
                 ReviewStrip(jobs: jobs)
+            }
+            if let feed = content.library, !feed.newest.isEmpty {
+                NewStrip(feed: feed, now: now ?? Date()) { model.go(.all) }
             }
             if !content.waiting.isEmpty {
                 IdeasStrip(content: content, actions: actions, ideas: content.waiting) { content.open = $0.id; actions.go(.ideas) } all: { actions.go(.ideas) }
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A heading in the side panel, with the way to the whole list at its right.
+private struct AllTitle: View {
+    let text: String, count: Int?, tip: String
+    let all: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            PartTitle(text: text)
+            Spacer(minLength: 0)
+            Button(count.map { "All \($0)" } ?? "All", action: all).buttonStyle(.pill).controlSize(.small).fixedSize()
+                .help(tip).accessibilityLabel("All, \(text)")
+        }
     }
 }
 
@@ -128,7 +153,7 @@ private struct WorkingNow: View {
                                 Capsule().fill(.white.opacity(0.2)).frame(height: 3).overlay(alignment: .leading) { GeometryReader { Capsule().fill(.white).frame(width: $0.size.width * min(1, max(0, done))) } }
                             }
                         }
-                        .frame(maxWidth: 230, alignment: .leading).contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).help(job.title)
                     if job.needsYou { CornerPill("Needs you") } else if let started = job.started {
@@ -170,17 +195,18 @@ private struct ReviewStrip: View {
 
 private struct NewStrip: View {
     let feed: LibraryFeed, now: Date
+    let all: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                PartTitle(text: "New in the library")
+                AllTitle(text: "New in the library", count: feed.total, tip: "Opens all your footage.", all: all)
                 if let since = feed.since { Text(Home.since(since, now: now)).font(.kit(.small)).foregroundStyle(.quiet) }
             }
-            ForEach(feed.newest.prefix(6)) { clip in
+            ForEach(feed.newest.prefix(HomeLibrary.shown)) { clip in
                 Button { feed.open(clip.id) } label: {
                     HStack(spacing: 10) {
-                        Tile(file: clip.picture, width: 100, height: 64, bottom: clip.seconds.map(Home.time))
+                        Tile(file: clip.picture, width: 100, height: 56, bottom: clip.seconds.map(Home.time))
                         Text(clip.title).font(.kit(.row)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .contentShape(Rectangle())
@@ -199,8 +225,8 @@ private struct IdeasStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Button(action: all) { PartTitle(text: "Ideas waiting", count: "\(ideas.count)") }.buttonStyle(.plain).help("Opens Ideas.").padding(.bottom, 5)
-            ForEach(ideas.prefix(5)) { idea in
+            AllTitle(text: "Ideas waiting", count: ideas.count, tip: "Opens Ideas.", all: all).padding(.bottom, 5)
+            ForEach(ideas.prefix(3)) { idea in
                 let edit = { content.editing = true; open(idea) }
                 HStack(spacing: 2) {
                     Button { open(idea) } label: {
