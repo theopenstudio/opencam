@@ -42,6 +42,18 @@ final class HowToLibraryTests: XCTestCase {
         }
     }
 
+    /// The whole check, with its rule that everything new has a stop in a tour.
+    func testTheCheckFindsNothing() throws {
+        let check = Process(), said = Pipe()
+        check.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        check.arguments = ["python3", root.appendingPathComponent("scripts/howto.py").path, "check"]
+        check.standardOutput = said
+        try check.run()
+        let words = String(decoding: said.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        check.waitUntilExit()
+        XCTAssertEqual(check.terminationStatus, 0, "\(words) \(fix)")
+    }
+
     func testFeaturesAreTheRowsOfTheList() throws {
         let page = try String(contentsOf: root.appendingPathComponent("docs/FEATURES.md"), encoding: .utf8)
         let rows = page.split(separator: "\n").filter { $0.hasPrefix("| [") }.map { String($0.dropFirst(3).prefix { $0 != "]" }) }
@@ -155,5 +167,26 @@ final class HowToLibraryTests: XCTestCase {
         try await shot(card(.features, "Recording"), size, "howto-features", out)
         model.helpSearch.query = "hide"
         try await shot(card(), size, "howto-search", out)
+    }
+
+    /// Room for every word of a section, and a little over.
+    private static func tall(_ section: HelpSection) -> Double {
+        section.entries.reduce(900) { $0 + 64 + Double($1.text.count) / 90 * 22 + Double($1.text.filter { $0 == "\n" }.count) * 22 }
+    }
+
+    /// Every section of the card, one tall picture each, to check off one by one. HOWTO_ALL names a folder.
+    @MainActor
+    func testEverySection() async throws {
+        guard let out = ProcessInfo.processInfo.environment["HOWTO_ALL"] else { throw XCTSkip("no HOWTO_ALL") }
+        _ = NSApplication.shared
+        let model = AppModel(engine: PretendEngine())
+        let suite = UUID().uuidString, help = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { help.removePersistentDomain(forName: suite) }
+        for (n, section) in HelpCatalog.sections.enumerated() where section.title != "What's new" {
+            help.set(section.title, forKey: "helpSection")
+            let name = section.title.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
+            try await shot(HowToOverlay(model: model, library: library, tab: .howTo, area: nil).defaultAppStorage(help),
+                           CGSize(width: 1100, height: Self.tall(section)), String(format: "%02d-", n) + name, out)
+        }
     }
 }
