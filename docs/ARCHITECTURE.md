@@ -227,6 +227,8 @@ The call is a web page in WebKit, and WebKit slows pages it thinks nobody sees. 
 
 Keys and passwords found in a screen recording (see [Keys and passwords](features/editing/keys.md)) are kept by the screen file they show in, in that file's own time, as fractions of its picture. The covers are drawn on that picture before the layout, crop, zoom or cut, so they are right in every one of them, and in the parts added later. They are in the take's edit apart from the timeline, so Undo never uncovers a key. The recording is never changed, and what the text says is never saved.
 
+Still pictures use the same reading and rules. Footage runs the installed app with `--cover-keys`, which opens no window, because it is a Python tool and Vision is not. It reads `OpenCamCoversKeys` in the app's Info.plist first: an older app doesn't know the option and would open its window.
+
 *Instead of:* a mask like the ones drawn by hand. That is in the finished frame and in the edit's time, so it would have to follow every layout, move and cut.
 
 ### Shared camera preview

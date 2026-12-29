@@ -21,7 +21,7 @@ Nothing you say or film leaves your Mac for these.
 | [Underdog Bark 3.0](https://huggingface.co/FluidInference/bark-3.0-coreml), run by [FluidAudio](https://github.com/FluidInference/FluidAudio) | The transcript of a take | An add-on: Settings, Add-ons, or the first transcript, which asks. Needs macOS 15 | 436 MB | CC BY 4.0, FluidAudio is Apache 2.0 |
 | [Whisper small](https://huggingface.co/Systran/faster-whisper-small) by OpenAI, run by [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Writes down what is said in the footage in your Library | `scripts/setup-ai.sh` | About 480 MB, and 190 MB for what runs it | MIT |
 | Apple's speech | Teleprompter that follows your voice, words as you talk, and transcripts if you pick it | Comes with macOS | | |
-| Apple's Vision | Finds your face, so captions stay off it. Reads the text in your screen recordings, to cover keys and passwords | Comes with macOS | | |
+| Apple's Vision | Finds your face, so captions stay off it. Reads the text in your screen recordings, and in the four pictures of a clip before they are sent to Claude, to cover keys and passwords. Vision only reads. Fixed rules in OpenCam decide what is a key, and nothing is trained | Comes with macOS | | |
 | Apple's AI | Finds lines you said twice, when no other AI is connected | Comes with macOS 26, with Apple Intelligence on | | |
 | [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) 0.5.6 | Clear voice: takes the noise out from under your words | An add-on: Settings, Add-ons. To work on OpenCam from source, `scripts/get-deep-filter.sh` | 28 MB | MIT or Apache 2.0 |
 | [Ollama](https://ollama.com), with a model you choose | Clean up, fillers and repeats. It doesn't write scripts or talk about them | Install Ollama, then get a model in it | Depends on the model | Depends on the model |
@@ -32,7 +32,7 @@ These run on the company's servers. You pick them in Settings, AI.
 
 | AI | What it does | What is sent | How to get it |
 |---|---|---|---|
-| Claude, through [Claude Code](https://code.claude.com/docs/en/setup) and your Claude plan | Titles, descriptions and sections for your footage, with Claude Sonnet unless you pick another. Clean up, fillers and repeats, scripts and the chat about them, overlays and jobs. Answers to questions on Home, with Claude Sonnet | Words. For a clip in your footage, also four still pictures. Never the video, except that a job may look at pictures from your take | `scripts/setup-ai.sh`, then `claude auth login` |
+| Claude, through [Claude Code](https://code.claude.com/docs/en/setup) and your Claude plan | Titles, descriptions and sections for your footage, with Claude Sonnet unless you pick another. Clean up, fillers and repeats, scripts and the chat about them, overlays and jobs. Answers to questions on Home, with Claude Sonnet | Words. For a clip in your footage, also four still pictures, with the keys and passwords found in them covered on this Mac first. Never the video, except that a job may look at pictures from your take | `scripts/setup-ai.sh`, then `claude auth login` |
 | ChatGPT, through [Codex](https://github.com/openai/codex) and your ChatGPT plan | Clean up, fillers and repeats, scripts and the chat about them | Words | Install Codex and sign in |
 | Claude, with an API key | Clean up, fillers and repeats, scripts and the chat about them | Words | Put the key in Settings, AI. Anthropic charges for each use |
 | GPT Image 2.6 or Nano Banana 3, through [KIE](https://kie.ai) | Paints the room in Frame expansion | A still picture from your take | Put a KIE key in Settings, AI. A room costs about 25 to 50 cents |
@@ -44,7 +44,7 @@ Rough take uses the AI picked for Scripts, in Settings, AI, Scripts. First it ge
 
 ## Your own AI gateway
 
-Off unless you turn it on. If you run one address that asks AI for all your own apps, OpenCam can use it: Settings, AI, Connections, Use my own AI gateway. Then Clean up, fillers and repeats, scripts and footage descriptions go through it instead of Claude Code and Codex. The same words are sent, and for a clip in your footage the same four still pictures. Your gateway may keep a log of them. Overlays, jobs, answers on Home, an API key of your own, KIE and everything on your Mac don't go through it.
+Off unless you turn it on. If you run one address that asks AI for all your own apps, OpenCam can use it: Settings, AI, Connections, Use my own AI gateway. Then Clean up, fillers and repeats, scripts and footage descriptions go through it instead of Claude Code and Codex. The same words are sent, and for a clip in your footage the same four still pictures, covered the same way. Your gateway may keep a log of them. Overlays, jobs, answers on Home, an API key of your own, KIE and everything on your Mac don't go through it.
 
 The address must be https, or http on this Mac. The key is in your keychain, and Footage keeps its own copy there because it also works with OpenCam closed. If the gateway fails, the feature stops and says why.
 

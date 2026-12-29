@@ -35,7 +35,7 @@ Find, name, sort and trash what you recorded.
 - Right-clicking a folder renames it, shows it in Finder or moves it to the Trash, with the same questions as the project menu.
 - Takes with no project are called Unsorted. Their folder is still `Inbox.ftc`, so nothing that points to it breaks.
 - Footage lists every take where it is, with List takes in Footage on in Settings (it is on at first). Nothing is copied, and Footage only reads a take: it can't move or delete one. It hears about takes that are new, gone, moved or renamed, never about cuts. If it can't be told, nobody is bothered: the log says why.
-- Listing a take has Footage write down its words on the Mac, then send them and four pictures to Claude for a summary. Settings and How to say so. Turning the switch off stops that at once.
+- Listing a take has Footage write down its words on the Mac, then send them and four pictures to Claude for a summary. Keys and passwords found in the pictures are covered first. Settings and How to say so. Turning the switch off stops that at once.
 - A take is copied to Footage only with Copy every take to Footage on (off at first), or when it is filed on a drive from Footage's own page. There is no Send to Footage in the menus: Footage is one person's archive, not something every person has. Takes that Footage has say so. Without Footage installed, none of this shows.
 
 ## How to
@@ -55,6 +55,7 @@ In Record, edit the suggested next take name before recording. Click the folder 
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | The four pictures of a take that go to Claude could show a password. | They are covered on the Mac first (ARI-1336). |
 | 2026-12-28 | A new take could only be filed by going to the Cutting room and dragging it onto a folder, and a new project had to be made first, apart from the take. | A Project menu right after Stop, with New project from this... (ARI-1264). The project picked there is also where the next takes go. |
 | 2026-12-27 | The take that was open in the editor could not be deleted there. You had to go back and find it. | A trash can beside its name, with the same question. |
 | 2026-12-18 | Posted takes cluttered ongoing work. | A take can be marked as posted and reopened, with matching workflow views across the Cutting room, All footage and Finished videos. |

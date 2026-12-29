@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.133 (2026-12-29)
+
+- Keys and passwords are covered in the four pictures of a clip that Claude gets to describe it (ARI-1336). OpenCam finds and covers them on this Mac, at full size, before the pictures are made small and sent. Footage uses the installed app for it.
+- When the pictures can't be checked, only the words are sent. A clip with no words then waits and is tried again.
+- A picture made before this is never sent again, and is deleted once a covered one is made.
+
 ## 1.132.1 (2026-12-29)
 
 - The tour stops at Presenter mode, Add screen, Open a room and the View row (ARI-1327). In 1.132 they were passed over, because they sit inside a bigger part that has a stop of its own.

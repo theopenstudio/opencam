@@ -251,7 +251,7 @@ struct SettingsView: View {
             afterDetail
             if model.hasFootage {
                 Toggle("List takes in Footage", isOn: $model.listInFootage)
-                    .help("Footage can find your takes, where they are. Nothing is copied. Footage sends Claude each take's words and four pictures to describe it.")
+                    .help("Footage can find your takes, where they are. Nothing is copied. Footage sends Claude each take's words and four pictures to describe it, with keys and passwords covered.")
                     .padding(.top, 12)
                 Toggle("Copy every take to Footage", isOn: $model.autoFootage)
                     .help("Footage keeps a second copy of each take, on this Mac until its drive is plugged in. Off: nothing is copied.")

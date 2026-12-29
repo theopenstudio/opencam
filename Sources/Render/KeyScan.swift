@@ -1,5 +1,6 @@
 import AVFoundation
 import Document
+import ImageIO
 import Vision
 
 /// Reads a screen file picture by picture and finds the keys and passwords that show in it. On this Mac, with Apple's Vision: no picture leaves it.
@@ -9,6 +10,78 @@ package enum KeyScan {
     package static func look(at file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> [FoundKey] {
         let task = Task.detached(priority: .utility) { try await Scan(file, progress).run() }
         return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+    }
+}
+
+// MARK: Still pictures
+
+extension KeyScan {
+    /// Why nothing was written. Says nothing of what was read.
+    package struct NotCovered: Error { package var why: String, badArguments = false }
+
+    /// Writes each picture again with a solid black box over everything found, sure or not: nobody looks before it is sent on. How many boxes.
+    /// All of them or none: each is written beside its place first, and put there once every one is done.
+    package static func cover(_ pictures: [(from: URL, to: URL)]) throws -> Int {
+        let fm = FileManager.default
+        // The same file, however it is named: a link, other capitals.
+        func file(_ url: URL) -> String {
+            let real = url.standardizedFileURL.resolvingSymlinksInPath()
+            let id = (try? fm.attributesOfItem(atPath: real.path)).flatMap { a in (a[.systemFileNumber] as? Int).map { "\(a[.systemNumber] ?? 0):\($0)" } }
+            return id ?? real.path.lowercased()
+        }
+        var taken = Set(pictures.map { file($0.from) })
+        for (_, to) in pictures {
+            var folder: ObjCBool = false
+            guard ["png", "jpg", "jpeg"].contains(to.pathExtension.lowercased()) else { throw NotCovered(why: "An <out> must end in png or jpg.", badArguments: true) }
+            guard !(fm.fileExists(atPath: to.path, isDirectory: &folder) && folder.boolValue), taken.insert(file(to)).inserted else {
+                throw NotCovered(why: "An <out> must be a file of its own, not an <in>, not named twice and not a folder.", badArguments: true)
+            }
+        }
+        var waiting: [URL] = [], put: [URL] = [], covered = 0
+        defer { for url in waiting { try? fm.removeItem(at: url) } }
+        for (n, picture) in pictures.enumerated() {
+            let beside = picture.to.deletingLastPathComponent().appendingPathComponent(".covering-" + UUID().uuidString)
+            waiting.append(beside)
+            covered += try autoreleasepool { try cover(picture.from, into: beside, png: picture.to.pathExtension.lowercased() == "png", number: n + 1) }
+        }
+        for (n, picture) in pictures.enumerated() {
+            // In one step, over one left there before.
+            guard rename(waiting[n].path, picture.to.path) == 0 else {
+                for url in put { try? fm.removeItem(at: url) }
+                throw NotCovered(why: "Picture \(n + 1) could not be written.")
+            }
+            put.append(picture.to)
+        }
+        return covered
+    }
+
+    private static func cover(_ from: URL, into: URL, png: Bool, number: Int) throws -> Int {
+        // Upright, as it is shown: a camera often stores it turned and only says so.
+        guard let source = CGImageSourceCreateWithURL(from as CFURL, nil),
+              let about = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = about[kCGImagePropertyPixelWidth] as? Int, let h = about[kCGImagePropertyPixelHeight] as? Int,
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                                                          kCGImageSourceThumbnailMaxPixelSize: max(w, h)] as CFDictionary),
+              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete
+        else { throw NotCovered(why: "Picture \(number) could not be read.") }
+        let width = image.width, height = image.height, all = CGRect(x: 0, y: 0, width: width, height: height)
+        func canvas(_ space: CGColorSpace?) -> CGContext? {
+            guard let space, space.model == .rgb else { return nil }
+            return CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        }
+        guard let c = canvas(image.colorSpace) ?? canvas(CGColorSpace(name: CGColorSpace.sRGB)) else { throw NotCovered(why: "Picture \(number) could not be read.") }
+        // What is see-through goes on white, so what is read is what can be seen.
+        c.setFillColor(CGColor(gray: 1, alpha: 1)); c.fill(all)
+        c.draw(image, in: all)
+        guard let upright = c.makeImage(), let seen = try? Scan.read(VNImageRequestHandler(cgImage: upright), width: width, height: height)
+        else { throw NotCovered(why: "Picture \(number) could not be checked for keys.") }
+        c.setFillColor(CGColor(gray: 0, alpha: 1))
+        for s in seen { c.fill(CGRect(x: s.box.minX, y: CGFloat(height) - s.box.maxY, width: s.box.width, height: s.box.height)) }
+        guard let done = c.makeImage(), let to = CGImageDestinationCreateWithURL(into as CFURL, (png ? "public.png" : "public.jpeg") as CFString, 1, nil)
+        else { throw NotCovered(why: "Picture \(number) could not be written.") }
+        CGImageDestinationAddImage(to, done, [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
+        guard CGImageDestinationFinalize(to) else { throw NotCovered(why: "Picture \(number) could not be written.") }
+        return seen.count
     }
 }
 
@@ -33,7 +106,7 @@ private final class Scan {
     private struct Shot { var buffer: CVPixelBuffer, start: Double }
     /// A picture since the last look. `still`: nothing changed since the one before it.
     private struct Entry { var i: Int, gray: KeyFollow.Gray, still: Bool }
-    private struct Seen { var hit: KeyRules.Hit, box: CGRect }
+    struct Seen { var hit: KeyRules.Hit, box: CGRect }
 
     private static let block = 16, most = 40
 
@@ -154,12 +227,13 @@ private final class Scan {
 
     // MARK: Reading
 
-    private func read(_ buffer: CVPixelBuffer) throws -> [Seen] {
+    /// Every key and password in one picture, with where to cover it, in its pixels from the top left.
+    static func read(_ handler: VNImageRequestHandler, width: Int, height: Int) throws -> [Seen] {
         let ask = VNRecognizeTextRequest()
         ask.recognitionLevel = .accurate
         ask.usesLanguageCorrection = false
         ask.minimumTextHeight = 0
-        try VNImageRequestHandler(cvPixelBuffer: buffer).perform([ask])
+        try handler.perform([ask])
         let lines = (ask.results ?? []).compactMap { seen -> KeyRules.Line? in
             guard let top = seen.topCandidates(1).first else { return nil }
             let text = top.string
@@ -205,7 +279,7 @@ private final class Scan {
 
     /// Reads the last picture of the window and follows everything through the ones before it.
     private func look(_ buffer: CVPixelBuffer) throws {
-        let seen = try read(buffer)
+        let seen = try Self.read(VNImageRequestHandler(cvPixelBuffer: buffer), width: width, height: height)
         try Task.checkCancellation()
         follow(seen, seen.isEmpty ? nil : luma(buffer, halved: false))
     }

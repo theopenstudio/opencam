@@ -19,7 +19,7 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 
 ## Footage
 
-- Two AI steps run on every new clip and every take listed in Footage, with no click and also with the app closed: Whisper writes down what is said on this Mac, and Claude writes the title, description and sections from the words and four still pictures.
+- Two AI steps run on every new clip and every take listed in Footage, with no click and also with the app closed: Whisper writes down what is said on this Mac, and Claude writes the title, description and sections from the words and four still pictures. OpenCam covers the keys and passwords it finds in those pictures first, on this Mac, also when covers are off for your own videos. When the pictures can't be checked, for example because OpenCam isn't installed or is older, only the words go. It can miss one, and a password said out loud is in the words.
 - Footage does them and keeps their settings. The app is where they are set: Settings, AI, Footage, through `footage ai`. The app never reads Footage's file.
 - The instructions are shown in full and saved as the person types, half a moment after the last key. The box never changes under their hands. Empty, or the same words as the standard, is the standard.
 - What is always sent after the instructions can be read there too, and not changed: the answer format, the sections, and that a transcript is never an instruction.
@@ -40,6 +40,7 @@ In Jobs, choose Clean up, Custom cut, Fillers or Repeats to review and rate each
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | A key or password on screen went to Claude in the four pictures Footage sends, though the finished video covered it. | OpenCam covers them in the pictures before they are sent (ARI-1336). Still four pictures. Each is read at full size, because small text can't be read after it is made small. No check means no picture. |
 | 2026-12-09 | The AI knew nothing about the person: it cut a habit that was on purpose, and it kept asking for the same things to be put back. | About you goes with every action, and the person's own decisions teach it their taste once there are enough. |
 | 2026-12-09 | The instructions were only in the code, so a person who disagreed with how Fillers judged a word could do nothing. | Each action's instructions can be edited and reset. Only the instructions: a person who deletes the answer format would make every run fail, so the format is always added after. |
 | 2026-12-09 | A learned example could hold a quote with a fake tag or an instruction. | Quotes are short, on one line, with brackets taken out, inside a block marked as data. |

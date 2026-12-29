@@ -251,7 +251,10 @@ def _describe(cfg: Config, log: Log, describe_fn) -> None:
         t = heard or {}
         sheet = tagging.make_sheet(cfg, man["id"], folder / man["name"], man.get("duration"))
         clip = {**man, "camera": cfg.camera_about(man.get("device")), "heard": heard is not None}
-        note = describe_fn(clip, t.get("text", "") if t.get("speech") else "", sheet)
+        text = t.get("text", "") if t.get("speech") else ""
+        if tagging.nothing_to_go_on(man["name"], text, sheet, log):
+            continue
+        note = describe_fn(clip, text, sheet)
         if note:
             note = notes.keep_by_hand(notes.note(cfg, man["id"]) or {}, note)
             tagging.save_note(cfg, man["id"], note)

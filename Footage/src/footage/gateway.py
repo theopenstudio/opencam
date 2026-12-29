@@ -2,8 +2,8 @@
 
 Off unless it is set with `footage ai --gateway=URL`, with the key on the input so it is never in a
 list of running programs. The address is in ai.json, the key in the login keychain. When it is on,
-it is the only way: nothing goes around it when it fails. Only the words and the contact sheet are
-sent, as to Claude Code, and it is asked for no tools.
+it is the only way: nothing goes around it when it fails. Only the words and the contact sheet
+(checked for passwords, see covers.py) are sent, as to Claude Code, and it is asked for no tools.
 """
 
 from __future__ import annotations

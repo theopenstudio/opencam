@@ -2,7 +2,7 @@
 
 The part of [OpenCam](../README.md) that handles your camera's card. It copies your clips onto one drive, checks every copy byte for byte, writes down what is said in each one, and gives it a title, a description and sections. OpenCam's Library is where you see, search and play all of it. Footage also works alone, from the command line and a page in your browser.
 
-It runs on your Mac. Your videos and photos never leave it. If you let Claude describe your clips, it gets the words and four still pictures of each one. [Every AI it uses](../docs/AI.md).
+It runs on your Mac. Your videos and photos never leave it. If you let Claude describe your clips, it gets the words and four still pictures of each one, with anything that looks like a key or password covered first. If your Mac can't check them (that takes a current OpenCam), it gets only the words. [Every AI it uses](../docs/AI.md).
 
 ## Set it up
 

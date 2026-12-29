@@ -10,6 +10,9 @@ if CommandLine.arguments.contains("--selftest"), CommandLine.arguments.contains(
     // `scripts/bundle.sh`, before it replaces an app that may have an add-on inside. Opens no window.
     if CommandLine.arguments.count > i + 2 { AddOns.root = URL(fileURLWithPath: CommandLine.arguments[i + 2]) }
     exit(AddOns.carryOver(from: URL(fileURLWithPath: CommandLine.arguments[i + 1])) ? 0 : 1)
+} else if let i = CommandLine.arguments.firstIndex(of: "--cover-keys") {
+    // The `footage` tool, before it sends pictures anywhere. Opens no window.
+    CoverKeys.run(Array(CommandLine.arguments[(i + 1)...]))
 } else if CommandLine.arguments.contains("--room-check") {
     RoomCheck.run(CommandLine.arguments)
 } else if Updater.takesNewName() {

@@ -117,7 +117,7 @@ Your recording is never changed. Every cut can come back.
 - **Rough take.** Talk an idea through in one go and click Rough take. OpenCam finds what is worth recording in it, one long take and a few short ones, and writes each a script in your own words. It reads it as Business, Educational or Point of view, or your own way, and you can change that. It uses your own Claude or ChatGPT, and only the words are sent.
 - **Takes to record.** In Ideas, To record is a page of cards for the takes that came out of a rough one. Each has a script, a scratch pad, and links and pictures to show. Click a part of the script to hear how you said it the first time. A script keeps its older versions.
 - **One studio folder.** Pick a place, and OpenCam makes the folders for your ideas, skills, styles and a log of every job. They are plain files, laid out the [ICM](https://arxiv.org/abs/2603.16021) way, so any AI you open the folder with knows what to do there.
-- **You know what is sent.** Transcripts are made on your Mac. Clean up sends only words to the AI you picked, never the video. Describing footage sends its words and four stills to Claude. Frame expansion sends a still from your take to KIE.
+- **You know what is sent.** Transcripts are made on your Mac. Clean up sends only words to the AI you picked, never the video. Describing footage sends its words and four stills to Claude, with the keys and passwords OpenCam finds in them covered first. Frame expansion sends a still from your take to KIE.
 - **You know what it uses.** Bark and Whisper listen, Claude Sonnet describes your footage, and you pick the rest. [Every AI, what it's for and how to get it](docs/AI.md).
 
 ![Pick a wallpaper in Settings. It's never in your video.](docs/images/look.png)
