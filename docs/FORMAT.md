@@ -383,6 +383,8 @@ A key is missing until something was moved. One that can't be read, or makes no 
 
 ## Registered storage, in the app's settings
 
+The `hiddenFromScreen` key holds a dictionary, the list of apps kept out of a shared screen: `version` (1), `apps` (each with `id`, the bundle id, and `name`) and `added` (the ids of the password managers that were ever put on the list, so one taken off stays off). A list that is broken or of a newer version is read as what can be read plus all the password managers, never as empty, and is not written over until the person changes it. Hidden windows are not saved, and no take says what was hidden. New in 1.123.
+
 The `registeredStorage` key holds JSON, a list of disks explicitly registered in Settings, Storage. Each entry has `id` (the volume UUID when available, otherwise the mount path) and `name` (its last known display name). The value is missing or empty before a disk is registered. Configured recording and Footage destinations are derived from their own settings; nothing about the recording format changes. New in 1.99.12.
 
 ## Note tags and the template, in the app's settings

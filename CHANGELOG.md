@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.123 (2026-12-28)
+
+- Hide apps and windows from the shared screen (ARI-1287): in calls, streams, takes and quick screen recordings. Viewers see what is behind, and what is hidden is not recorded at all.
+- Password managers are on the list from the start. An app stays hidden until you show it again, a window until it closes or OpenCam quits.
+- The menu is on the Screen pill, on a right-click on the shared screen, on a line for each screen in the Studio's Side panel, and under Hide from Screen while you present. Settings, General has the list.
+- Tested with made-up apps and windows. Not tried on a real screen yet.
+
 ## 1.122 (2026-12-28)
 
 - Timeline rows (ARI-1282): under the Layout row there is a row for each person and each screen. A bar means it is in the video there, an empty stretch that it was recorded and is hidden, stripes that there is no recording of it.

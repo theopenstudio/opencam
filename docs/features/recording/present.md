@@ -45,6 +45,7 @@ Present, with people in it. All of them open one link.
 - Who opens the link waits. A card on your monitor shows their picture and name: **Let in** or **Not now**. Nobody comes in without Let in.
 - People can join at any time, also in the middle of a take, with the same link. Each is let in, floats beside the others, has a place of their own in the video and a recording of their own from when they came. Up to four are in the picture at once. Anyone after that is heard and recorded, and is not in the picture. With three or four their faces are smaller, also when yours is large.
 - They see the monitor you are on, live, and never one that isn't ticked.
+- **Hide from Screen**, in the menu on your face, the menu bar and the Dock, keeps [apps and windows](hide-from-screen.md) out of the picture.
 - **View**, switched while recording: Faces Over the Screen, Faces Beside the Screen, Faces Above the Screen, Just Us (Just Me with nobody there) and Only the Screen.
 - A take is never ended, cut or lost by any of this. If a stream can't open, Stream starts nothing and says why while OpenCam's window is still there. While you present already, the take goes on, and a small card near your face says why.
 - Back to OpenCam lands in the Studio with everybody still there. Stop saves the take, and the call goes on until you leave the room.
@@ -111,6 +112,8 @@ The size of your face and where it was are remembered. The keys and the menu bar
 | 2026-12-28 | An empty block over your screen is in the way. | It comes with the first message. |
 | 2026-12-28 | Should private messages go to an editor with the raw package? | No. They stay in the take's own file. |
 | 2026-12-28 | Could the list of monitors open twice with four buttons for it? | It opens on the one that was pressed, and only there. |
+| 2026-12-28 | Presenting showed every app on the monitor. | **Hide from Screen** in the menu, with the [same list](hide-from-screen.md) as everywhere (ARI-1287). |
+
 
 ## Code
 
