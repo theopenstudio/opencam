@@ -255,6 +255,8 @@ struct PresentPanel: View {
                 .buttonStyle(.pill).focusable(false)
             Button { model?.stop() } label: { Label("Stop", systemImage: "stop.fill") }
                 .buttonStyle(.pill(tint: Color(hex: 0xd9435b))).focusable(false).accessibilityLabel("Stop and Save")
+            Button { model?.cancel() } label: { Image(systemName: "trash").font(.system(size: 12)) }
+                .buttonStyle(.round(28)).focusable(false).help("Cancel. The recording goes to the Trash, and you can put it back.").accessibilityLabel("Cancel Recording")
         }
         .labelStyle(.titleAndIcon)
     }

@@ -78,6 +78,7 @@ The panel is tested with made-up monitors and people, and its pictures were draw
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-28 | "I just need a way to cancel." While presenting there was only Stop and Save, so a try that went wrong was always saved. | Cancel Recording in the face's menu and the menu bar, and a trash button beside Stop in the panel (ARI-1301). The same Cancel as in Record: to the Trash, with Put it back. It doesn't ask first, as nothing is lost. |
 | 2026-12-28 | "Discord style: someone can join a stream. Stream is the word." | Stream: Present, and people join by one link. A room of the Studio that OpenCam makes and uses again, so there is one call system and one recording. Instead of a call of its own inside Present. |
 | 2026-12-28 | Several people can join a stream, at any time, also in the middle of a take. | All with the same link, each let in, each with a place and a recording of their own. Four fit in the picture. |
 | 2026-12-28 | "Add the ability to chat midway, a separate item, stored as well so we can isolate it. Time stamps, minimal, iced out block, rounded edges blurring out, resizable and hidable, names in different colors." The chat was only in OpenCam's window, which is away while you present. | A frosted block on the monitor (ARI-1280), over the chat that was already there. Each take saves its own, apart from the video. |

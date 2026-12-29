@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.127.1 (2026-12-28)
+
+- Cancel while you present or stream (ARI-1301): Cancel Recording in the menu on your face and in the menu bar, and a trash button beside Stop in the panel. The take stops and goes to the Trash, OpenCam's window comes back, and Put it back is there.
+
 ## 1.127 (2026-12-28)
 
 - Hide apps and windows from the shared screen (ARI-1287): in calls, streams, takes and quick screen recordings. Viewers see what is behind, and what is hidden is not recorded at all.
