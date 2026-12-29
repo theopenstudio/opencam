@@ -113,6 +113,9 @@ All built: a How to card, tooltips on everything, `?` to read more about what th
 | Each stop has Learn more, which opens the How to card at that entry | Learn more | Links tested |
 | Search the How to card by name, words or key | Search field in the card | Tested |
 | Open the How to card from Settings | General, How to | Built |
+| Every how-to has its features and since which version, and the search finds it by its feature | Under each how-to | The data and the search tested, clicking a feature built |
+| Every feature by area, with its how-tos | Features, at the top of the How to card | Looked at in pictures, clicking built |
+| Short films without sound, played where they are | Click the picture. A play sign marks a how-to that has one | The files tested, playing built |
 | What's new guide: a page and a small picture for each recent change, and how to plan an edit with notes. Opens once per edition, after the tour, never while recording. Arrow keys page, Esc closes | Opens by itself, then Help, What's New in OpenCam, Settings, General, or the How to card's What's new | Words and once-per-edition tested, drawing built |
 
 ## Teleprompter
@@ -221,12 +224,12 @@ With Add screen, OpenCam's own window shows up if you record the whole screen it
 
 ## Hide apps and windows
 
-Apps and windows that stay out of what is shared and recorded. Tested with made-up apps and windows. **Not tried on a real screen yet.** What is hidden is not recorded, so it can't be brought back. A name in the menu bar, an icon in the Dock and a password manager's popup inside a browser still show.
+Apps and windows that stay out of what is shared and recorded. Tested with made-up apps and windows, and in real recordings of a real monitor. **Not tried in a stream or by hand yet.** What is hidden is not recorded, so it can't be brought back. A name in the menu bar, an icon in the Dock and a password manager's popup inside a browser still show.
 
 | What | How | Status |
 |---|---|---|
-| Leave hidden apps and windows out of a whole monitor or an area, from the first picture, with their sound | Automatic | Built |
-| Hold the last good picture until macOS confirms a changed list, and say why if it can't | Automatic | Built |
+| Leave hidden apps and windows out of a whole monitor or an area, from the first picture, with their sound | Automatic | Tested in a real recording of made-up apps, the sound built |
+| Hold the last good picture until macOS confirms a changed list, and say why if it can't | Automatic | Tested, about a second in a real recording |
 | Password managers hidden from the start, and one taken off stays off | Automatic | Tested |
 | Keep the list of apps after a restart. Windows until they close or OpenCam quits | Automatic | Tested with made-up windows |
 | Hide or show an app or a window, before or during a take | Screen on the picture, a right-click on the screen, the line in the Studio's Side panel, or Hide from Screen while presenting | What is in the menu tested, clicking built |
@@ -605,6 +608,7 @@ Recording and editing should be simple. This gets you the best raw footage, with
 - **Window status**: The top right shows separate Camera and Mic controls, Wi-Fi, AI, active Jobs and registered Storage in every room. Hover for the selected device, its connection state and other available choices. Click Camera to choose a camera or turn it off. Click Mic to select a microphone or mute it. Storage shows the connected count and disk space warnings.
 - **Fold the side panel** (`Ctrl Cmd S`): Click the panel button beside the name OpenCam. Only the icons stay, so your video and footage get more room. Put the mouse on an icon to see its name at once. Click the button again to bring the names back. OpenCam remembers it. In a small window it is always icons.
 - **Dismiss notifications**: Click the x at the right of any notification banner to hide it. Use its other buttons to open settings or take action. A new event can show a new banner. The 4K reminder stays hidden at the same camera and picture size, even when you visit another room.
+- **Films and features**: In How to, a play sign beside a name means there is a short film. Click the picture to play it where it is, without sound. Click it again to pause. Features, at the top, lists everything OpenCam does, by area. Click a how-to there to read it, or a feature's name under a how-to to see the others about it.
 - **Last take**: The card at the bottom left opens the take you recorded last.
 - **Wallpaper**: In Settings, Look. Dusk, Dune, Night, or a picture of yours behind the window. It is never in a recording or a video, and your camera's picture is never tinted by it.
 
@@ -751,7 +755,7 @@ Present, with people in it. They join by one link and you let each one in. New: 
 
 #### Hide apps and windows
 
-Keep an app or a window out of a shared or recorded screen. Password managers are on the list from the start. New: it has not been tried on a real screen yet.
+Keep an app or a window out of a shared or recorded screen. Password managers are on the list from the start. It takes effect within about a second.
 
 - **Hide from your screen, step by step**: 1. Share or present a whole monitor.
 2. In Record, click Screen on the picture, or right-click the shared screen. In the Studio, click the screen's line in the Side panel. While you present, stream or make a quick screen recording, choose Hide from Screen in the menu bar or in the Dock. When you present, the menu on your face has it too.
@@ -1214,6 +1218,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.128**: How to is a library now. Features lists everything OpenCam does, with the how-tos for each. Under each how-to are its features and since which version it is there. The first film shows an app being hidden from a shared screen. Click it to play.
 - **Version 1.127**: Hide apps and windows from your screen. Password managers are hidden from the start. Click Screen on the picture, the screen's line in the Studio, or Hide from Screen while you present. What is hidden is never recorded.
 - **Version 1.124**: Start a stream from Home. Record and Start stream are above the picture, with Camera, Mic and Add screen. Start stream opens the invite first: copy the link or email it, then start. While you stream, a dark panel at the side of your monitor has the time, who is there, the link, the shape of the faces and your screens. Rest the mouse on a button to see what it does.
 - **Version 1.122**: A row for every person and every screen. Under the Layout row you see who and what is in the video, and when. Click a bar to select it and Hide takes exactly that away. Click an empty stretch to switch to the other screen, show it, or add a person.
