@@ -201,7 +201,7 @@ struct MainView: View {
             } else { panels.stage(.lane) }
             if edit == nil, model.inPodcast {
                 if !panelHidden {
-                    StudioPanel(model: model, prompter: prompter)
+                    StudioPanel(model: model, prompter: prompter, filled: filled)
                         .modifier(ColumnGrip(StudioPanel.widthKey, edge: .leading, gap: filled ? StageLayout.Kind.over.edge : Kit.gap * max(fit, 0.7), help: "Side panel"))
                         .stage(.side)
                 }
@@ -291,11 +291,12 @@ private struct RecordBar: View {
             } else if model.inPodcast {
                 // A room's takes go in the room's project.
                 RoomPill(model: model, rooms: model.rooms, words: words)
-                PeoplePill(call: model.call, rooms: model.rooms, words: words)
             } else {
                 ProjectPill(model: model, library: library, words: words)
             }
             TopTime(state: model.state, clock: model.clock, base: model.before)
+            // Last, at the panel's own side.
+            if model.over == nil, model.inPodcast { PanelButton(call: model.call, rooms: model.rooms, words: words) }
         }
     }
 }

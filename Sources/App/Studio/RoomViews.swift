@@ -76,7 +76,7 @@ struct WaitingList: View {
         let all = rooms.waiting
         if !all.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                KitLabel("Waiting (\(all.count))")
+                HStack(spacing: 8) { KitLabel("At the door"); CountPill(all.count) }
                 ForEach(all) { row($0) }
             }
             .padding(12)
@@ -114,29 +114,25 @@ struct WaitingList: View {
     }
 }
 
-/// The room you are in, in the Take bar: its name and that it is active, then the two ways out, with words.
-/// The name's menu has the other rooms and the link.
+/// The room you are in, in the Take bar: its name, and how many people are in it. Its menu has the other rooms, the link,
+/// and the ways out, for when the panel is hidden.
 struct RoomPill: View {
     @ObservedObject var model: AppModel
     @ObservedObject var rooms: RoomsModel
-    /// Off where there is no room for words. The two ways out keep theirs, and the name goes.
-    var words = true
+    @ObservedObject var call: CallModel
+    /// Off where there is no room for words. The name goes, and the count stays.
+    var words: Bool
+
+    init(model: AppModel, rooms: RoomsModel, words: Bool = true) { (self.model, self.rooms, call, self.words) = (model, rooms, model.call, words) }
 
     var body: some View {
         if let now = rooms.now {
-            HStack(spacing: 6) {
-                name(now)
-                Button { model.askLeave() } label: { Text("Leave") }
-                    .howTo("Leave a room", "Leave. It asks whether the room stays active or is closed.")
-                Button { model.askClose(now) } label: { Text("Close room") }
-                    .howTo("Leave a room", "Close room. Its link stops and nobody can come in. Everything recorded stays.")
-            }
-            .buttonStyle(.pill).fixedSize().focusable(false).disabled(model.leaving != nil || model.state == .finishing).tourStop(.room)
+            name(now).buttonStyle(.pill).fixedSize().focusable(false).disabled(model.leaving != nil || model.state == .finishing)
         }
     }
 
     private func name(_ now: RoomsModel.Listed) -> some View {
-        let others = rooms.active.filter { $0.id != now.id }, waiting = rooms.waitingElsewhere
+        let others = rooms.active.filter { $0.id != now.id }, waiting = rooms.waitingElsewhere, inside = 1 + call.guests.count
         return PillMenu {
             if !others.isEmpty {
                 Section("Go to") {
@@ -149,16 +145,89 @@ struct RoomPill: View {
             LinkItems(model: model, rooms: rooms, one: now)
             Divider()
             Button("Session Log...") { rooms.logOf = now.id }
+            Divider()
+            Button("Leave Room") { model.askLeave() }
+            Button("Close Room...") { model.askClose(now) }
             Button("Delete Room...", role: .destructive) { model.askDelete(now) }
         } face: {
             Circle().fill(.green).frame(width: 7, height: 7).accessibilityHidden(true)
-            if words {
-                Text(now.name.count > 24 ? now.name.prefix(23) + "\u{2026}" : now.name)
-                Text("Active").foregroundStyle(.quiet)
-            }
-            if waiting > 0 { CountPill(waiting) }
+            if words { Text(now.name.count > 24 ? now.name.prefix(23) + "\u{2026}" : now.name) }
+            PeopleCount(inside)
+            // Beside the count of your own room, so it is marked as somebody at another door.
+            if waiting > 0 { WaitingBadge(count: waiting) }
         }
-        .howTo("Rooms", waiting > 0 ? "You are in \(now.name). \(waiting) waiting in another room." : "You are in \(now.name), an active room. Takes are saved in it.")
-        .accessibilityLabel("Room: \(now.name), active")
+        .howTo("Rooms", waiting > 0 ? "You are in \(now.name). \(waiting) waiting in another room." : "You are in \(now.name). \(RoomWords.people(inside)) in it. Takes are saved in it.")
+        .accessibilityLabel("Room: \(now.name), \(RoomWords.people(inside))" + (waiting > 0 ? ", \(waiting) waiting in another room" : ""))
+    }
+}
+
+/// How many people, with a small person beside the number.
+struct PeopleCount: View {
+    let count: Int
+    init(_ count: Int) { self.count = count }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "person.fill").font(.system(size: 9))
+            Text("\(count)").font(.system(size: 11.5)).monospacedDigit()
+        }
+        .foregroundStyle(.quiet).fixedSize()
+    }
+}
+
+/// How many wait at a door, in amber.
+struct WaitingBadge: View {
+    let count: Int
+    var body: some View { Text("\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.black).padding(.horizontal, 6).padding(.vertical, 1).background(Kit.amber, in: Capsule()) }
+}
+
+/// The sums and words of who is in a room, waited for and at the door.
+enum RoomWords {
+    static let sent = "Invite sent"
+
+    /// People in a room. Yours: you and your guests. Another: none while nobody can reach it, else what the call server last
+    /// said. nil: not known, so nothing is shown.
+    static func inside(here: Bool, guests: Int, calls: Bool, reachable: Bool, heard: Int?) -> Int? {
+        if here { return 1 + guests }
+        guard calls else { return nil }
+        return reachable ? heard : 0
+    }
+
+    static func people(_ n: Int) -> String { n == 1 ? "1 person" : "\(n) people" }
+
+    /// What a room's row in the sidebar is, in words.
+    static func row(_ name: String, here: Bool, waiting: Int, inside: Int?) -> String {
+        [name, here ? "you are in it" : nil, inside.map { $0 == 0 ? "empty" : people($0) }, waiting > 0 ? "\(waiting) waiting" : nil].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    static func rowTip(here: Bool) -> String { here ? "The room you are in." : "Still open, so its link works. Click to go in, or close it." }
+
+    /// How somebody on the list stands who is not here, in the order they are listed.
+    enum Stands: Int {
+        case waiting, notInvited, was
+        var words: String { switch self { case .waiting: "Waiting for them"; case .notInvited: "Not invited yet"; case .was: "Was here" } }
+        var icon: String { switch self { case .waiting: "hourglass"; case .notInvited: "envelope"; case .was: "checkmark" } }
+    }
+
+    static func stands(_ one: CallRoom.Member) -> Stands { one.joined != nil ? .was : one.invited != nil ? .waiting : .notInvited }
+
+    /// Who is listed under Invited: not whoever is in the room, and not whoever is at the door.
+    static func invited(_ all: [CallRoom.Member], isIn: (CallRoom.Member) -> Bool, atDoor: (CallRoom.Member) -> Bool) -> [CallRoom.Member] {
+        all.filter { !isIn($0) && !atDoor($0) }.enumerated()
+            .sorted { (stands($0.element).rawValue, $0.offset) < (stands($1.element).rawValue, $1.offset) }.map(\.element)
+    }
+
+    /// Up to two letters of a name. nil: no name.
+    static func initials(_ name: String) -> String? {
+        let letters = name.split(separator: " ").compactMap(\.first).filter(\.isLetter)
+        guard let first = letters.first else { return nil }
+        return (letters.count > 1 ? "\(first)\(letters[letters.count - 1])" : "\(first)").uppercased()
+    }
+
+    /// What the button of a hidden panel says. nil: nothing, and it is only its icon.
+    static func atButton(waiting: [String], unread: Int) -> String? {
+        if waiting.count == 1 { return "\(waiting[0].isEmpty ? "Your guest" : waiting[0]) is waiting" }
+        if !waiting.isEmpty { return "\(waiting.count) are waiting" }
+        return unread > 1 ? "\(unread) new messages" : unread == 1 ? "1 new message" : nil
     }
 }

@@ -18,7 +18,7 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 - **Open again** makes a closed room active, with a new link and the same people, takes and name.
 - There is no special room for streaming. One from before is an ordinary room called Stream.
 - A room is a lasting place, not one call. It keeps the same link, its people, its chat and everything recorded in it, in a project of its own, until you close it. Five can be active at once: the card says so and has **Close room** on each. You are in one at a time, and going to another one asks first.
-- **Leave** and **Close room** are two buttons with words, in the Take bar and at the bottom of the People panel. Leave asks once: **Leave, keep it active** (the default), **Leave and close it**, **Stay**. With a take running the same question says that it is stopped and saved first. Going to another part of OpenCam asks the same. Afterwards you are in the Studio, alone.
+- **Leave** and **Close room** are two buttons with words at the bottom of the Side panel, under every tab, Close room in red. The menu on the room's name in the Take bar has both too, for when the panel is hidden. Leave asks once: **Leave, keep it active** (the default), **Leave and close it**, **Stay**. With a take running the same question says that it is stopped and saved first. Going to another part of OpenCam asks the same. Afterwards you are in the Studio, alone.
 - Closing ends the room's link and lets nobody in, and keeps everything recorded in it. Delete room takes it off the list too. Neither moves or deletes a recording.
 - A room has one link for copying. **Copy link** takes it in one click. An invite by email is that link with a code of its own for that person.
 - New Link in the room's menu replaces it. The old one stops at once, also for whoever is waiting, and so does every invite sent before. People in the call stay. It is also the answer to somebody who was denied or removed and comes back as somebody new.
@@ -107,7 +107,11 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 
 ## The people of a room
 
-- The People tab of the Side panel has who is in, who waits, and **Can come in**: everybody on the room's list, with name and email, and **In now**, **Was here**, **Invited** or **Not invited yet**.
+- The People tab of the Side panel is read at a glance, top to bottom: **Copy link** and **Share a call's window**, **At the door**, **In the room** (you, then each guest), **Invited**, then the layouts and the note about headphones.
+- A guest's card has **Mute** (it says **Muted** while their mic is off) and **Remove** in plain sight. Camera and mic share a line, so the card stays low. **Take Off the List** is in its three dots.
+- **Invited** is everybody on the room's list who is neither in the room nor at the door: **Waiting for them**, **Not invited yet** or **Was here**, each with **Invite again** and an x. With nobody on the list it says so in one line.
+- The bar above the picture has the room's name with the number of people in it, and at its right end one button that shows and hides the panel. While the panel is hidden and somebody waits or wrote, the button says so in words.
+- The sidebar lists **Active rooms**: each open room, with how many are inside, or **Empty**, and an x under the mouse that closes it. Where the call server gave no answer, a room shows no number rather than a wrong one.
 - An email added there is invited. Several go in at once, with a comma or a space between them.
 - The small x takes a person off the list, after a question. If they are in the call they are taken out, and what they recorded still comes.
 
@@ -123,7 +127,7 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 1. Click **Open a room**, on Home or in the Studio. Give it a name if you like, then **Open room**. Bring somebody in with Copy link or an email, or record a call you are already on with Share a call's window in the Side panel. To share your own screen, pick it with the same tile.
 2. Click a small picture under Layout in the Side panel, or press its number, 1 to 9. The dots beside it have Swap sides, Fill and Margins. Right-click a picture for the rest. It works while recording.
 3. While recording, press D, or click Marker, to mark a moment. It shows on the bar, and later above the editor's timeline.
-4. To invite guests: in the card, click Copy link and send it, or type their emails and click Email it. Whoever you emailed comes straight in, and whoever has the copied link waits for your **Let in**. If the link gets around, New Link in the room's menu stops the old one. Record before or after: Space pauses and resumes for both of you. **Leave** keeps the room for next time, and **Close room** ends it. The first time, [set up guest calls](../../CALLS.md). The three dots on a guest's card take only that guest out. To see later who came and when, open the room's menu, then Session Log.
+4. To invite guests: in the card, click Copy link and send it, or type their emails and click Email it. Whoever you emailed comes straight in, and whoever has the copied link waits for your **Let in**. If the link gets around, New Link in the room's menu stops the old one. Record before or after: Space pauses and resumes for both of you. **Leave**, at the bottom of the Side panel, keeps the room for next time, and **Close room** ends it. The first time, [set up guest calls](../../CALLS.md). **Remove** on a guest's card takes only that guest out. To see later who came and when, open the room's menu, then Session Log.
 5. To record a call you are already on: click Share a call's window in the Side panel, and pick its window. Wear headphones. Afterwards, Guest under the editor's picture changes their voice, and Add Guest there takes a video they recorded themselves.
 6. To take one away, right-click it and choose Hide. Right-click any other to show it again.
 7. While you share a screen, hover over the picture and click Screen to change it, pick a layout, swap sides or fill its place.
@@ -197,6 +201,7 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 | 2026-12-28 | "If I leave the room, it should still be an active room, but if I choose to close the room, it should be obvious." | Leave and Close room are two buttons with words, and Leave asks once which of the two it is. |
 | 2026-12-28 | Letting in the same person by hand every week, and an emailed guest at a door they were invited to. | A browser you let in before, and the first browser that opens an emailed invite, come in by themselves while you are there. A typed email never does: it is only shown as what they say. Instead of a code by email or a Google sign-in, which each need a service every person would have to set up. |
 | 2026-12-28 | An email typed at a shared door could be read by others at it. | The site seals it for the host with a key made from the call secret both have. |
+| 2026-12-29 | The owner: the invited people must be easy to see, leave and close belong in the right-hand panel, and two other rooms listed under Studio read as parts of the open one. | The People tab lists At the door, In the room and Invited, with Mute, Remove and Invite again in plain sight. Leave and Close room moved from the Take bar to the bottom of the panel. The sidebar says Active rooms, and how many are in each. |
 
 ## Code
 

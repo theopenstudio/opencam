@@ -461,6 +461,46 @@ import XCTest
         XCTAssertEqual(rooms.waitingElsewhere, 1)
     }
 
+    /// The count of a room you aren't in: nothing while nobody knows, and none only where the server said so.
+    func testTheCountOfAnotherRoomIsKnownOrNothing() async throws {
+        let (rooms, _, _, _, _) = try made()
+        let id = try rooms.create("Dana"), quiet = try rooms.create("Lee")
+        _ = try rooms.add(email: "sam@example.com", name: "Sam", to: id)
+        let other = try XCTUnwrap(rooms.find(id))
+        XCTAssertNil(rooms.inside(other), "Not asked yet")
+        XCTAssertEqual(rooms.inside(try XCTUnwrap(rooms.find(quiet))), 0, "Nobody has a way into this one")
+        // Nobody is in it, so the server has no such room.
+        rooms.read = { _ in Data(#"{"rooms":[]}"#.utf8) }
+        await rooms.look()
+        XCTAssertEqual(rooms.inside(other), 0)
+        // It is there, but who is in it isn't answered.
+        rooms.read = { $0.url?.lastPathComponent == "ListRooms" ? Data(#"{"rooms":[{"name":"\#(id)"}]}"#.utf8) : nil }
+        await rooms.look()
+        XCTAssertNil(rooms.inside(other))
+        rooms.read = { request in
+            Data((request.url?.lastPathComponent == "ListRooms" ? #"{"rooms":[{"name":"\#(id)"}]}"# : #"{"participants":[{"identity":"guest-lee","permission":{"can_subscribe":true}}]}"#).utf8)
+        }
+        await rooms.look()
+        XCTAssertEqual(rooms.inside(other), 1)
+        rooms.read = { _ in nil }
+        await rooms.look()
+        XCTAssertNil(rooms.inside(other), "No answer, so an old number isn't shown")
+    }
+
+    func testWhoIsAtTheDoorOrInIsNotListedAsInvited() throws {
+        let (rooms, call, _, page, _) = try made()
+        let id = try rooms.create("Dana"), sam = try rooms.add(email: "sam@example.com", name: "Sam", to: id), lee = try rooms.add(email: "lee@example.com", name: "Lee", to: id)
+        _ = try rooms.add(email: "kim@example.com", name: "Kim", to: id)
+        inside(rooms, call, id, page, letIn: [sam.guest])
+        page().onMessage?(.state(.init(room: .connected, guests: [.init(id: sam.guest, name: "Sam", visit: "PA_2")], waiting: [knock(lee)])))
+        XCTAssertEqual(rooms.waiting.map(\.id), [lee.guest])
+        let listed = RoomWords.invited(try XCTUnwrap(rooms.now).room.members, isIn: rooms.isIn, atDoor: rooms.isAtDoor)
+        XCTAssertEqual(listed.map(\.name), ["Kim"])
+        XCTAssertEqual(rooms.inside(try XCTUnwrap(rooms.now)), 2, "You and Sam")
+        call.leave()
+        rooms.leave()
+    }
+
     func testTheChatStaysInTheRoom() throws {
         let (rooms, call, _, page, _) = try made()
         let id = try rooms.create("Dana")

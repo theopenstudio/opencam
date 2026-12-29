@@ -77,7 +77,7 @@ struct Sidebar: View {
                     ForEach(rooms) { room in
                         if room == .all { heading("Library") } else if room == rooms.first(where: { $0 == .skills || $0 == .styles }) { heading("Know-how") }
                         if room == .record {
-                            StudioRows(model: model, rooms: model.rooms, small: small, tip: $tip)
+                            StudioRows(model: model, rooms: model.rooms, call: model.call, small: small, tip: $tip)
                         } else {
                             row(room.label, room.icon, on: model.sidebarRoom == room, count: count(room)) { model.go(room) }
                                 .howTo(room.help.entry, room.help.text)
@@ -175,6 +175,8 @@ struct Sidebar: View {
     private struct StudioRows: View {
         @ObservedObject var model: AppModel
         @ObservedObject var rooms: RoomsModel
+        /// Who is in your room, for its count.
+        @ObservedObject var call: CallModel
         let small: Bool
         @Binding var tip: SideTip?
         @AppStorage(Sidebar.roomsShutKey) private var shut = false
@@ -183,6 +185,7 @@ struct Sidebar: View {
 
         var body: some View {
             let active = rooms.active, waiting = active.reduce(0) { $0 + self.waiting($1.id) }
+            let people = active.reduce(0) { $0 + (rooms.inside($1) ?? 0) }
             // On Home, while it records there, Home is the page.
             let on = model.sidebarRoom.films
             VStack(alignment: small ? .center : .leading, spacing: 2) {
@@ -193,15 +196,15 @@ struct Sidebar: View {
                             Text(AppRoom.record.label).font(.kit(.row)).lineLimit(1)
                             Spacer(minLength: 0)
                             // With the rooms put away, whoever waits still shows.
-                            if shut, waiting > 0 { Waiting(count: waiting) }
-                            if !active.isEmpty { CountPill(active.count) }
+                            if shut, waiting > 0 { WaitingBadge(count: waiting) }
+                            if people > 0 { PeopleCount(people) }
                         }
                     }
                     .padding(.trailing, small || active.isEmpty ? 0 : 22)
                 }
                 .buttonStyle(RowStyle(on: on, small: small))
-                .accessibilityLabel(AppRoom.record.label).accessibilityAddTraits(on ? .isSelected : [])
-                .modifier(TipWhenSmall(name: small ? AppRoom.record.label : nil, count: active.count, shown: $tip))
+                .accessibilityLabel(AppRoom.record.label).accessibilityValue(people > 0 ? "\(RoomWords.people(people)) in your rooms" : "").accessibilityAddTraits(on ? .isSelected : [])
+                .modifier(TipWhenSmall(name: small ? AppRoom.record.label : nil, count: people, people: true, shown: $tip))
                 .howTo(AppRoom.record.help.entry, AppRoom.record.help.text)
                 .overlay(alignment: .trailing) {
                     if !small, !active.isEmpty {
@@ -213,7 +216,14 @@ struct Sidebar: View {
                         .accessibilityLabel(shut ? "Show rooms" : "Hide rooms")
                     }
                 }
-                if !small, !shut { ForEach(active) { room($0) } }
+                if !small, !shut, !active.isEmpty {
+                    KitLabel("Active rooms").padding(.leading, 16).padding(.top, 8).padding(.bottom, 2)
+                    ForEach(active) { one in
+                        RoomRow(name: one.name, here: rooms.here == one.id, waiting: self.waiting(one.id), inside: rooms.inside(one),
+                                go: { model.openRoom(one.id) }, close: { model.askClose(one) })
+                            .contextMenu { menu(one) }
+                    }
+                }
             }
             .alert("Rename the room", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                 TextField("Name", text: $name)
@@ -223,22 +233,6 @@ struct Sidebar: View {
         }
 
         private func waiting(_ id: String) -> Int { id == rooms.here ? rooms.waiting.count : rooms.others[id]?.waiting.count ?? 0 }
-
-        private func room(_ one: RoomsModel.Listed) -> some View {
-            let here = rooms.here == one.id, waiting = waiting(one.id)
-            return Button { model.openRoom(one.id) } label: {
-                HStack(spacing: 8) {
-                    Circle().fill(here ? Color.green : .clear).frame(width: 7, height: 7).frame(width: 20)
-                    Text(one.name).font(.system(size: 12.5, weight: here ? .semibold : .regular)).lineLimit(1)
-                    Spacer(minLength: 0)
-                    if waiting > 0 { Waiting(count: waiting) }
-                }
-            }
-            .buttonStyle(RowStyle(on: false, small: false, height: 28))
-            .contextMenu { menu(one) }
-            .howTo("Rooms", here ? "The room you are in." : "Click to go in. Right-click for its link and more.")
-            .accessibilityLabel([one.name, here ? "you are in it" : nil, waiting > 0 ? "\(waiting) waiting" : nil].compactMap { $0 }.joined(separator: ", "))
-        }
 
         @ViewBuilder private func menu(_ one: RoomsModel.Listed) -> some View {
             Button("Go in") { model.openRoom(one.id) }.disabled(rooms.here == one.id)
@@ -254,11 +248,6 @@ struct Sidebar: View {
         private func link(_ one: RoomsModel.Listed, mail: Bool) {
             if let why = rooms.call.missing { model.problem = why } else { model.copyLink(one.id, mail: mail) }
         }
-
-        private struct Waiting: View {
-            let count: Int
-            var body: some View { Text("\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.black).padding(.horizontal, 6).padding(.vertical, 1).background(Kit.amber, in: Capsule()) }
-        }
     }
 
     private struct TakesStop: ViewModifier {
@@ -266,21 +255,23 @@ struct Sidebar: View {
         func body(content: Content) -> some View { if on { content.tourStop(.takes) } else { content } }
     }
 
-    private struct RowStyle: ButtonStyle {
+    fileprivate struct RowStyle: ButtonStyle {
         let on: Bool, small: Bool
         var height = 36.0
+        /// A soft fill with no edge: the room you are in.
+        var soft = false
 
-        func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, on: on, small: small, height: height) }
+        func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, on: on, small: small, height: height, soft: soft) }
 
         private struct Face: View {
-            let configuration: Configuration, on: Bool, small: Bool, height: Double
+            let configuration: Configuration, on: Bool, small: Bool, height: Double, soft: Bool
             @State private var over = false
 
             var body: some View {
                 let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
                 configuration.label
                     .padding(.horizontal, small ? 0 : 10).frame(height: height).frame(maxWidth: .infinity, alignment: small ? .center : .leading)
-                    .background(.white.opacity(on ? 0.18 : over ? 0.08 : 0), in: shape)
+                    .background(.white.opacity(on ? 0.18 : soft ? 0.14 : over ? 0.08 : 0), in: shape)
                     .overlay { if on { shape.strokeBorder(.white.opacity(0.4)) } }
                     .contentShape(shape)
                     .opacity(configuration.isPressed ? 0.75 : 1)
@@ -290,16 +281,55 @@ struct Sidebar: View {
     }
 }
 
+/// One active room under Studio: which one you are in, its name, who waits and how many are inside. Under the mouse, a way to close it.
+struct RoomRow: View {
+    let name: String, here: Bool, waiting: Int
+    /// nil: not known.
+    let inside: Int?
+    let go: () -> Void, close: () -> Void
+    /// The mouse is on it. Pictures of the panel set it.
+    @State var over = false
+
+    var body: some View {
+        Button(action: go) {
+            HStack(spacing: 8) {
+                Circle().fill(here ? Color.green : .clear).overlay { if !here { Circle().strokeBorder(.white.opacity(0.6)) } }.frame(width: 7, height: 7).frame(width: 20)
+                Text(name).font(.system(size: 12.5, weight: here ? .semibold : .regular)).lineLimit(1)
+                Spacer(minLength: 0)
+                if waiting > 0 { WaitingBadge(count: waiting) }
+                if let inside {
+                    if inside > 0 { PeopleCount(inside) } else { Text("Empty").font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).fixedSize() }
+                }
+            }
+            .padding(.trailing, over ? 20 : 0)
+        }
+        .buttonStyle(Sidebar.RowStyle(on: false, small: false, height: 28, soft: here))
+        .howTo("Rooms", RoomWords.rowTip(here: here))
+        .accessibilityLabel(RoomWords.row(name, here: here, waiting: waiting, inside: inside)).accessibilityAddTraits(here ? .isSelected : [])
+        .overlay(alignment: .trailing) {
+            if over {
+                Button(action: close) { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 22, height: 28).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).focusable(false).foregroundStyle(.quiet).padding(.trailing, 4)
+                    .howTo("Leave a room", "Close this room. It asks first.").accessibilityLabel("Close \(name)")
+            }
+        }
+        .onHover { over = $0 }
+    }
+}
+
 /// The name of an icon in the folded side panel. macOS waits more than a second before it shows a tooltip, and this one doesn't wait.
 struct SideTip: Equatable {
     static let space = "sidebar"
     let name: String, count: Int?, y: Double
+    /// The count is of people.
+    var people = false
 }
 
 /// Says which icon the mouse is on. Nothing when `name` is missing.
 private struct TipWhenSmall: ViewModifier {
     let name: String?
     var count: Int?
+    var people = false
     @Binding var shown: SideTip?
     @State private var middle = 0.0
 
@@ -308,7 +338,7 @@ private struct TipWhenSmall: ViewModifier {
             .onGeometryChange(for: Double.self) { $0.frame(in: .named(SideTip.space)).midY } action: { middle = $0 }
             .onHover { over in
                 // The mouse may already be on the next one, whose name stays.
-                if over, let name { shown = SideTip(name: name, count: count, y: middle) } else if shown?.name == name { shown = nil }
+                if over, let name { shown = SideTip(name: name, count: count, y: middle, people: people) } else if shown?.name == name { shown = nil }
             }
     }
 }
@@ -320,7 +350,9 @@ private struct SideTipView: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(tip.name).font(.system(size: 13, weight: .medium))
-            if let count = tip.count, count > 0 { Text("\(count)").font(.system(size: 12)).monospacedDigit().foregroundStyle(.quiet) }
+            if let count = tip.count, count > 0 {
+                if tip.people { PeopleCount(count) } else { Text("\(count)").font(.system(size: 12)).monospacedDigit().foregroundStyle(.quiet) }
+            }
         }
         .lineLimit(1).fixedSize().padding(.horizontal, 11).frame(height: Self.height)
         .foregroundStyle(.white)
