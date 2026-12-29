@@ -10,6 +10,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Without a guest page of your own, Email it works as before.
 - The site has a second function, `/api/invite`.
 - Checked with a pretend site and a pretend Resend. No real mail has been sent.
+- Tests only: a program that a test makes and runs stays for an hour instead of being removed at once. macOS's program checker could crash on it (ARI-1323). The keychain test now asks with a program of its own, because macOS stops a copy of `security` by itself.
 
 ## 1.129 (2026-12-28)
 
