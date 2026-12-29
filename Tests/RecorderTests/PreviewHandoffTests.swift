@@ -112,7 +112,7 @@ final class PreviewHandoffTests: XCTestCase {
         check(home: true, "Home after the take")
     }
 
-    func testChoosingACameraOnHomeOpensRecord() async throws {
+    func testChoosingACameraOnHomeStaysOnHome() async throws {
         let had = model.cameras
         defer { model.cameras = had }
         let osmo = DeviceInfo(id: "test-osmo", name: "OsmoPocket3"), mac = DeviceInfo(id: "test-mac", name: "MacBook Camera")
@@ -121,9 +121,9 @@ final class PreviewHandoffTests: XCTestCase {
             try await settle()
             model.cameras = [osmo, mac]
             model.choosePreviewCamera(osmo.id, second: second)
-            XCTAssertEqual(model.room, .record)
+            XCTAssertEqual(model.room, .home)
             try await settle()
-            check(home: false, "Record after choosing a camera")
+            check(home: true, "Home shows the camera that was chosen")
         }
         model.room = .home
         try await settle()

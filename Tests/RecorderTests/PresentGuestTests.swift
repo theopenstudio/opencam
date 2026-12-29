@@ -430,7 +430,7 @@ final class PresentGuestTests: XCTestCase {
 
     func testTheStreamOpensAfterTheMonitorIsSharedAndBeforeTheTake() async throws {
         var at: [(screen: Bool, taking: Bool, phase: PresentModel.Phase)] = [], shares = 0
-        present.openStream = { [unowned self] in
+        present.openStream = { [unowned self] _ in
             at.append((scene.screenSize != nil, model.isTaking, present.phase))
             return true
         }
@@ -451,7 +451,7 @@ final class PresentGuestTests: XCTestCase {
 
     /// The window is still there, so why is said where you look.
     func testAStreamThatCantOpenStartsNothing() async throws {
-        present.openStream = { [unowned self] in model.problem = "Set up calls first."; return false }
+        present.openStream = { [unowned self] _ in model.problem = "Set up calls first."; return false }
         engine.turnOff()
         present.press(streams: true)
         XCTAssertEqual(present.phase, .starting)
@@ -462,7 +462,7 @@ final class PresentGuestTests: XCTestCase {
     }
 
     func testWhyNobodyCanJoinIsSaidNearYourFace() async throws {
-        present.openStream = { [unowned self] in model.problem = "Set up calls first."; return false }
+        present.openStream = { [unowned self] _ in model.problem = "Set up calls first."; return false }
         try await presenting()
         present.invite()
         XCTAssertEqual(present.door, .cant("Set up calls first."))
@@ -498,7 +498,7 @@ final class PresentGuestTests: XCTestCase {
 
     func testTheButtonOpensAStreamOrCopiesItsLink() async throws {
         var opened = 0, copied = 0, streaming = false
-        present.openStream = { opened += 1; streaming = true; return true }
+        present.openStream = { _ in opened += 1; streaming = true; return true }
         present.copyStreamLink = { copied += 1 }
         present.isStreaming = { streaming }
         try await presenting()

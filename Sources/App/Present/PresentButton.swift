@@ -3,12 +3,12 @@ import SwiftUI
 
 /// The buttons the list of monitors can open on. Only one of them has it at a time, or SwiftUI opens two.
 enum PresentSpot: Equatable {
-    /// Record's big Present and Stream, the pill on the picture during a take, and the button in the Studio's Control bar.
-    case present, stream, pill, studio
+    /// Record's big Present, the pill on the picture during a take, and the button in the Studio's Control bar.
+    case present, pill, studio
 
     /// The one it opens on: the one that was pressed while it is there, else the one the window has now.
-    static func at(_ pressed: PresentSpot?, studio: Bool, taking: Bool, streams: Bool) -> PresentSpot {
-        let there: [PresentSpot] = studio ? (taking ? [.studio, .pill] : [.studio]) : taking ? [.pill] : streams ? [.stream, .present] : [.present, .stream]
+    static func at(_ pressed: PresentSpot?, studio: Bool, taking: Bool) -> PresentSpot {
+        let there: [PresentSpot] = studio ? (taking ? [.studio, .pill] : [.studio]) : taking ? [.pill] : [.present]
         return pressed.flatMap { there.contains($0) ? $0 : nil } ?? there[0]
     }
 }
@@ -28,7 +28,7 @@ struct PresentPopover: ViewModifier {
     var missing: Binding<String?> = .constant(nil)
 
     private var lists: Bool {
-        present.choosing && PresentSpot.at(press.spot, studio: present.app.inPodcast, taking: present.app.isTaking, streams: present.streams) == spot
+        present.choosing && PresentSpot.at(press.spot, studio: present.app.inPodcast, taking: present.app.isTaking) == spot
     }
 
     func body(content: Content) -> some View {
@@ -67,22 +67,21 @@ struct PresentStarts: View {
     }
 }
 
-/// The big Stream button of an idle Record.
+/// The big Stream button of an idle Record. It opens the invite, and a right-click starts at once.
 struct StreamButton: View {
     @ObservedObject var present: PresentModel
     let title: String
     var line: String?
+    /// Why a right-click's start can't be.
     @State private var missing: String?
 
     var body: some View {
-        StartButton(title: title, line: line, icon: "person.2.wave.2.fill", help: "Stream") {
-            if let why = present.app.streamMissing { return missing = why }
-            PresentPress.shared.spot = .stream
-            present.press(streams: true)
-        }
-        .disabled(present.phase != .off)
-        .modifier(PresentPopover(present: present, spot: .stream, edge: .top, missing: $missing))
-        .contextMenu { PresentStarts(present: present, streams: true, missing: $missing) }
+        StartButton(title: title, line: line, icon: "person.2.wave.2.fill", help: "Stream", shows: .stream) { present.app.invite.open() }
+            .disabled(present.phase != .off)
+            .popover(isPresented: Binding(get: { missing != nil }, set: { if !$0 { missing = nil } }), arrowEdge: .top) {
+                if let missing { StreamNeeds(app: present.app, why: missing) { self.missing = nil } }
+            }
+            .contextMenu { PresentStarts(present: present, streams: true, missing: $missing) }
     }
 }
 
@@ -227,7 +226,7 @@ struct PresentChoices: View {
         .environment(\.colorScheme, .dark)
     }
 
-    private static func icon(_ way: MonitorWay) -> String {
+    static func icon(_ way: MonitorWay) -> String {
         switch way {
         case .follow: "cursorarrow"
         case .side: "rectangle.split.2x1"
@@ -236,7 +235,7 @@ struct PresentChoices: View {
     }
 }
 
-private struct MonitorTile: View {
+struct MonitorTile: View {
     let monitor: Monitor, picture: CGImage?, width: Double, on: Bool
     @State private var over = false
 

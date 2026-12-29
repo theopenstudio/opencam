@@ -118,7 +118,7 @@ final class PresentModel: ObservableObject {
     var mouse: () -> CGPoint = { NSEvent.mouseLocation }
     var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
     // The stream, for tests too.
-    lazy var openStream: () -> Bool = { [weak self] in self?.app.openStream() == true }
+    lazy var openStream: (_ copies: Bool) -> Bool = { [weak self] in self?.app.openStream(copies: $0) == true }
     lazy var copyStreamLink: () -> Void = { [weak self] in self?.app.copyStreamLink() }
     lazy var shareAgain: () -> Void = { [weak self] in self?.app.shareAgain() }
     lazy var isStreaming: () -> Bool = { [weak self] in self?.app.isStreaming == true }
@@ -213,7 +213,7 @@ final class PresentModel: ObservableObject {
 
     /// The button on your face, and the menu: a stream is opened, or its link is copied again.
     func invite() {
-        if isStreaming() { copyStreamLink() } else if !openStream() { return say(.cant(app.problem ?? "The stream could not be opened.")) }
+        if isStreaming() { copyStreamLink() } else if !openStream(true) { return say(.cant(app.problem ?? "The stream could not be opened.")) }
         linkCopied()
     }
 
@@ -296,16 +296,22 @@ final class PresentModel: ObservableObject {
     func press(streams: Bool = false) {
         guard phase == .off, isFree() else { return }
         self.streams = streams
-        choices = there()
+        offer()
         guard choices.count > 1 else {
             if let one = choices.first { start(on: one) } else { app.problem = "OpenCam can't find a monitor to present." }
             return
         }
+        choosing = true
+    }
+
+    /// The monitors there are, ticked as the last time, with a picture of each when there are several: for the list and the invite.
+    func offer() {
+        choices = there()
         // The same ones as the last time, so it's two clicks.
         let last = Set((store.array(forKey: "presentMonitors") as? [Int] ?? []).map { CGDirectDisplayID($0) })
         ticked = last.intersection(choices.map(\.id))
-        if ticked.isEmpty { ticked = [choices[0].id] }
-        choosing = true
+        if ticked.isEmpty, let first = choices.first { ticked = [first.id] }
+        guard choices.count > 1 else { return }
         for one in choices { Task { if let picture = await still(one) { pictures[one.id] = picture } } }
     }
 
@@ -348,7 +354,8 @@ final class PresentModel: ObservableObject {
 
     /// The window stays until the monitors are in the take, so a failure is said where the person is looking.
     /// In the order given they are `screen`, then the ones recorded beside it.
-    func start(on chosen: [Monitor]) {
+    /// `copies`: a stream puts its link on the clipboard. Not when the invite copied or mailed it already.
+    func start(on chosen: [Monitor], copies: Bool = true) {
         let wantsStream = streams
         choosing = false
         streams = false
@@ -372,7 +379,7 @@ final class PresentModel: ObservableObject {
             // Stopped by hand meanwhile: that is what the person wants.
             if had, !app.isTaking { return fail(nil) }
             // The room is opened while the window is still there. When it can't be, why is said there, and nothing starts: a stream is what was asked for.
-            let opened = wantsStream && openStream()
+            let opened = wantsStream && openStream(copies)
             if wantsStream, !opened { return fail(app.problem ?? "The stream could not be opened. Try again.") }
             if !had {
                 // Opening the room can lay out the Studio's own again.
@@ -386,7 +393,7 @@ final class PresentModel: ObservableObject {
             }
             guard app.scene.screenSize != nil else { return fail(Self.lost(first, there())) }
             begin(chosen)
-            if opened { linkCopied() }
+            if opened, copies { linkCopied() }
         }
     }
 
@@ -554,7 +561,7 @@ final class PresentModel: ObservableObject {
     /// One was plugged in, taken out or changed. One that comes back is not added again by itself.
     func screensChanged() {
         let now = there()
-        if choosing {
+        if choosing || app.invite.isOpen {
             choices = now
             ticked.formIntersection(now.map(\.id))
         }

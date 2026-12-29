@@ -46,7 +46,8 @@ extension AppModel {
         }
     }
 
-    private var streamBlocked: String? {
+    /// What else is in the way of a stream. The invite says it in its card.
+    var streamBlocked: String? {
         if SnippetModel.shared.isOn { return "OpenCam is recording your screen. Stop that first, then stream." }
         if over != nil { return "You're recording into a take. Finish that first, then stream." }
         if placing || state == .finishing || hasTake && !isTaking { return "Your last take is still being saved. Try again in a moment." }
