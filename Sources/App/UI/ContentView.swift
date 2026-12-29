@@ -130,6 +130,7 @@ struct MainView: View {
         .overlay { guides }
         .tourLayer(model.tour, hidden: model.showHelp || model.showWhatsNew) { model.explain($0) }
         .onChange(of: model.edit?.take.id) { _, now in if now != nil { model.offerTour(.editor) } }
+        .overlay { StreamInviteLayer(model: model, invite: model.invite) }
         .overlay { if let asked = model.asked { AskedOverlay(asked: asked) { model.asked = nil } } }
         .confirmationDialog(model.asking?.question ?? "", isPresented: Binding(get: { model.asking != nil }, set: { if !$0 { model.asking = nil } }),
                             presenting: model.asking) { over in
@@ -613,10 +614,10 @@ struct ControlBar: View {
         let starting = present.phase == .starting
         return HStack(spacing: 8 * fit) {
             StartButton(title: model.placing ? "Saving" : model.count != nil ? "Starting" : "Record", line: lines ? StartWay.record.line : nil,
-                        key: "R", icon: "record.circle", filled: true, help: "Record") { model.record() }
+                        key: "R", icon: "record.circle", filled: true, help: "Record", shows: .record) { model.record() }
                 .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil || starting)
             StartButton(title: starting && !present.streams ? "Starting" : "Present", line: lines ? StartWay.present.line : nil,
-                        icon: "rectangle.inset.filled.and.person.filled", help: "Present") {
+                        icon: "rectangle.inset.filled.and.person.filled", help: "Present", shows: .present) {
                 PresentPress.shared.spot = .present
                 present.press()
             }
@@ -762,6 +763,8 @@ struct StartButton: View {
     var filled = false
     /// The name of its entry in the help catalog.
     let help: String
+    /// The moving picture under the mouse, in place of the words.
+    var shows: ShowKind?
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
 
@@ -771,7 +774,8 @@ struct StartButton: View {
             .focusable(false)
             .opacity(enabled ? 1 : 0.35)
             .accessibilityLabel(title)
-            .howTo(help)
+            .howTo(help, nativeTooltip: shows == nil)
+            .showsHow(shows)
     }
 }
 

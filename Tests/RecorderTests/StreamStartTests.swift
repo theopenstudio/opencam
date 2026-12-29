@@ -91,18 +91,16 @@ final class StreamStartTests: XCTestCase {
     }
 
     func testTheListOpensOnOneButtonOnly() {
-        func at(_ pressed: PresentSpot?, studio: Bool = false, taking: Bool = false, streams: Bool = false) -> PresentSpot {
-            PresentSpot.at(pressed, studio: studio, taking: taking, streams: streams)
+        func at(_ pressed: PresentSpot?, studio: Bool = false, taking: Bool = false) -> PresentSpot {
+            PresentSpot.at(pressed, studio: studio, taking: taking)
         }
         XCTAssertEqual(at(.present), .present)
-        XCTAssertEqual(at(.stream, streams: true), .stream)
         XCTAssertEqual(at(nil), .present)
-        XCTAssertEqual(at(nil, streams: true), .stream)
         XCTAssertEqual(at(.present, taking: true), .pill, "The big buttons are gone in a take")
-        XCTAssertEqual(at(.pill, taking: true, streams: true), .pill, "Picking People can join doesn't move it")
+        XCTAssertEqual(at(.pill, taking: true), .pill, "Picking People can join doesn't move it")
         XCTAssertEqual(at(.pill), .present, "No pill before a take")
         XCTAssertEqual(at(nil, studio: true), .studio)
-        XCTAssertEqual(at(.stream, studio: true, taking: true), .studio)
+        XCTAssertEqual(at(.present, studio: true, taking: true), .studio)
         XCTAssertEqual(at(.pill, studio: true, taking: true), .pill)
     }
 
