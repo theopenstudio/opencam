@@ -221,6 +221,47 @@ import XCTest
         XCTAssertEqual(copied, [], "A closed room has no link")
     }
 
+    /// The guest page reads "stream" from the end of the link. Every way the link goes out has it.
+    func testAStreamsRoomGivesAMarkedLink() throws {
+        let (rooms, call, _, _) = try made(), stream = try rooms.streamRoom(), other = try rooms.create("Show")
+        rooms.copyLink(in: other)
+        rooms.copyLink(in: stream)
+        XCTAssertFalse(copied[0].contains("#"), copied[0])
+        XCTAssertTrue(copied[1].hasSuffix("#stream"), copied[1])
+        XCTAssertEqual(try rooms.streamRoom(), stream)
+        rooms.reload()
+        XCTAssertEqual(rooms.roomLink(stream), copied[1], "Also read from disk")
+        let code = try XCTUnwrap(URL(string: copied[1])?.lastPathComponent)
+        XCTAssertNotNil(RoomLink.Code(code: code, secret: "secret"), "The code is as it was")
+        var mails: [URL] = []
+        rooms.openMail = { mails.append($0); return true }
+        rooms.mailLink(in: stream)
+        rooms.mailLink(in: stream, to: ["sam@example.com"])
+        rooms.mailLink(in: other)
+        for mail in mails.prefix(2) {
+            XCTAssertTrue(mail.absoluteString.contains("%23stream"), mail.absoluteString)
+            let items = try XCTUnwrap(URLComponents(url: mail, resolvingAgainstBaseURL: false)?.queryItems)
+            XCTAssertEqual(items.first { $0.name == "subject" }?.value, "The link to my stream")
+            let body = try XCTUnwrap(items.first { $0.name == "body" }?.value)
+            XCTAssertTrue(body.hasPrefix("Here is the link to my stream:\n\n\(copied[1])\n"), body)
+        }
+        XCTAssertEqual(mails.count, 3)
+        XCTAssertTrue(try XCTUnwrap(mails[2].absoluteString.removingPercentEncoding).contains("subject=The link to record with Ariel"))
+        rooms.newLink(in: stream)
+        XCTAssertTrue(try XCTUnwrap(copied.last).hasSuffix("#stream"))
+        XCTAssertNotEqual(copied.last, copied[1])
+        XCTAssertNil(call.missing)
+    }
+
+    func testAStreamsLongLinkIsMarkedAmongTheRest() throws {
+        let (rooms, _, _, _) = try made(site: ""), stream = try rooms.streamRoom()
+        let link = try XCTUnwrap(rooms.roomLink(stream))
+        XCTAssertTrue(link.hasPrefix(CallLink.publicPage + "#v=3&"), link)
+        XCTAssertTrue(link.hasSuffix("&r=\(stream)&w=stream"), link)
+        XCTAssertEqual(link.filter { $0 == "#" }.count, 1)
+        XCTAssertFalse(try XCTUnwrap(rooms.roomLink(try rooms.create("Show"))).contains("w=stream"))
+    }
+
     func testTheLongLink() throws {
         let (rooms, _, _, _) = try made(site: ""), id = try rooms.create("Show")
         rooms.copyLink(in: id)

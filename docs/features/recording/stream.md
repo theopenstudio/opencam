@@ -6,6 +6,7 @@ Record your screen and your face while people join by a link and watch, talk and
 
 - **Start stream** on Home and **Stream** in Record open the invite first. Starting it takes OpenCam's window away and runs the take. Before it can, guest calls have to be on and set up. Present always works. A right-click on Stream, with several monitors, still starts on them at once.
 - It can start in the middle of a take, and while you present: **Copy link** under the arrow on the pill, or **Let Someone Join** in the menu. The take goes on in the same file.
+- A stream's link ends in a mark, and whoever opens it reads "stream": Join Sam's stream, You left the stream. A Studio room's link says "call". It is only a word: the door, what is asked and what is recorded are the same.
 - Who opens the link waits. Their picture and name show at the pill by your face: **Let in** or **Not now**. Nobody comes in without Let in.
 - People can join at any time, also in the middle of a take, with the same link. Each is let in, floats beside the others, has a place of their own in the video and a recording of their own from when they came. Up to four are in the picture at once. Anyone after that is heard and recorded, and is not in the picture. With three or four their faces are smaller, also when yours is large.
 - They see the monitor you are on, live, and never one that isn't ticked.
@@ -47,7 +48,7 @@ Record your screen and your face while people join by a link and watch, talk and
 
 - The chat button on the pill opens it right there, in the same glass. It stays open while you click elsewhere, until you click the button again or the small x.
 - Each name has a color of its own, the same for the whole stream, also after leaving and coming back. The time is beside it. A private message says **only you**.
-- A web address in a message is a link: a click opens it in your browser. Only `http` and `https` addresses are, here and in the Studio's chat, and nothing opens by itself.
+- A web address in a message is a link: a click opens it in your browser. Only `http` and `https` addresses are, here, in the Studio's chat and on the guest's page, and nothing opens by itself.
 - It never opens by itself. While it is closed, a new message shows at the pill for a few seconds, with who wrote it, and a number on the chat button counts the new ones. Nothing makes a sound.
 - **Message** at the bottom is where you write, to everyone. A click there takes the keys, and Esc, closing it, or a click elsewhere gives them back. The app you are in stays in front. While you write, no key stops, pauses or marks the take.
 - It is in no video. Each take keeps what was written while it ran in `<take>.chat.json`, with the clock time and the time in the take. The room keeps all of it.
@@ -56,7 +57,7 @@ Record your screen and your face while people join by a link and watch, talk and
 
 1. Set up guest calls once, in Settings, Calls. See [Studio](podcast.md).
 2. On Home click Start stream, or in Record click Stream.
-3. Click Copy link and send it, or type email addresses and click Email it. With more than one monitor, tick yours. Then click Start streaming.
+3. Click Copy link and send it, or type email addresses and click Email it. Whoever opens it reads "stream". With more than one monitor, tick yours. Then click Start streaming.
 4. Click Let in for each person, at the pill by your face. To let people join in the middle of presenting, click the arrow on the pill, then Copy link.
 5. To write to them, click the chat button on the pill. Click it again to close the chat.
 6. The square on the pill ends the take, and the trash throws it away. Leave the room to end the call.
@@ -89,6 +90,8 @@ The pill is tested with made-up monitors and people, and its pictures were drawn
 | 2026-12-28 | A monitor could only be picked when presenting started. | Screens go in and out of the take in the middle of it, each in a file of its own. |
 | 2026-12-28 | "Quick buttons to start a stream, and right away it pops up an invite link and add emails." The link was only copied, after the start. | The invite comes first, with the link and the emails, and nothing runs until Start streaming. Mail opens in your own mail app, so OpenCam needs no mail service and sees no address. |
 | 2026-12-28 | "You could change it from a circle to a square to a rectangle, and it could capture those changes." | Three shapes at one height, for everybody at once, saved in the layout. |
+| 2026-12-28 | "Stream is the word", and the guest's page still said call (ARI-1300). The page couldn't tell a stream's link from a room's. | The link is marked at its end (`#stream`, or `&w=stream` on a long one), where the room's link is made. Instead of the call server saying it, so it is right before anything connects, and pages and apps from before ignore it. The mail says "the link to my stream". |
+| 2026-12-28 | A web address sent in the chat couldn't be clicked by a guest (ARI-1300). | On the guest's page, `http` and `https` addresses in any message are links that open in a new tab. The words stay as sent, and everything else is text. |
 
 ## Code
 

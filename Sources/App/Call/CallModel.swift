@@ -572,9 +572,11 @@ final class CallModel: ObservableObject {
         let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         func safe(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: plain) ?? "" }
         let who = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        let body = "Here is \(personal ? "your" : "the") link to record with \(who.isEmpty ? "me" : who):\n\n\(link)\n\nOpen it in Chrome on a computer, and wear headphones. "
+        let stream = CallLink.isStream(link)
+        let what = stream ? "link to my stream" : "link to record with \(who.isEmpty ? "me" : who)"
+        let body = "Here is \(personal ? "your" : "the") \(what):\n\n\(link)\n\nOpen it in Chrome on a computer, and wear headphones. "
             + (personal ? "The link is only for you: the page asks for this email address, and then I let you in." : "Then I let you in.")
-        return URL(string: "mailto:\(email.split(separator: ",").map { safe(String($0)) }.joined(separator: ","))?subject=\(safe("\(personal ? "Your" : "The") link to record with \(who.isEmpty ? "me" : who)"))&body=\(safe(body))")
+        return URL(string: "mailto:\(email.split(separator: ",").map { safe(String($0)) }.joined(separator: ","))?subject=\(safe("\(personal ? "Your" : "The") \(what)"))&body=\(safe(body))")
     }
 
     /// You sent a reaction.

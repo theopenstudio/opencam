@@ -871,3 +871,31 @@ test('a second guest in the middle of a part records it, and each is drawn where
   await toPage(host.page, { type: 'stop', take: 'REC_7', part: 2 });
   await Promise.all([host, sam, lee].map((p) => p.context.close()));
 });
+
+test('a web address in the chat can be clicked, and HTML in a message is only text', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const sam = await openGuest(browser, room, 'guest-sam');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.length).toBe(1);
+  // No network: whatever the link opens is made up here.
+  await sam.context.route('https://a.example/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Opened</title>' }));
+  const long = `https://a.example/${'x'.repeat(600)}`;
+  const message = `<img src=x onerror=alert(1)> Read https://a.example/notes. javascript:alert(1)\n${long}`;
+  await sam.page.click('#chat-toggle');
+  await toPage(host.page, { type: 'chat', to: 'guest-sam', name: 'Ariel', text: message });
+  const body = sam.page.locator('#chat-list li p');
+  await expect(body).toHaveText(message, { useInnerText: true });
+  expect(await body.evaluate((p) => p.textContent)).toBe(message);
+  await expect(sam.page.locator('#chat-list img')).toHaveCount(0);
+  const found = body.locator('a');
+  await expect(found).toHaveText(['https://a.example/notes', long]);
+  await expect(found.first()).toHaveAttribute('rel', 'noopener noreferrer');
+  // The long one wraps.
+  expect(await sam.page.locator('#chat-list').evaluate((list) => list.scrollWidth - list.clientWidth)).toBeLessThanOrEqual(0);
+  await found.first().focus();
+  const [opened] = await Promise.all([sam.context.waitForEvent('page'), sam.page.keyboard.press('Enter')]);
+  await expect(opened).toHaveTitle('Opened');
+  expect(await opened.evaluate(() => window.opener)).toBeNull();
+  if (process.env.SHOTS) await sam.page.screenshot({ path: `${process.env.SHOTS}/guest-chat-link.png` });
+  await Promise.all([host, sam].map((p) => p.context.close()));
+});

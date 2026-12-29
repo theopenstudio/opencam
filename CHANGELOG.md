@@ -7,6 +7,8 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - While you present or stream, a small pill of clear glass by your face has the time, pause, stop, cancel, the chat and an arrow for everything else (ARI-1302). It goes along with your face. What opens closes with a click elsewhere. The panel at the side and the buttons on your face are gone.
 - Chat, notices and who is at the door show right at the pill, in the same glass. The chat opens only when you click it and stays until you close it. A new message shows for a moment and is counted.
 - Web addresses in the chat are links, while you present and in the Studio.
+- Whoever opens a stream's link reads "stream" instead of "call": Join, You left, The stream has ended, and that the host left the stream (ARI-1300). A Studio room's link says "call" as before. The mail with a stream's link says "the link to my stream".
+- On the guest's page a web address in the chat can be clicked too, and opens in a new tab. Only http and https. The message reads as it was sent. The lines about the call server now just say "server", and "call settings" says "settings".
 - The shapes of the faces are small pictures. A right-click on a face has only its shape, its size, hide, and Cancel Recording.
 - Home's camera is on while Home is open (ARI-1303). The power button turns it off, and it stays off until you turn it on.
 - Record on Home films right there. The picture grows and Record's buttons come under it, with Open in Record for the whole page. After Cancel you are back on Home.

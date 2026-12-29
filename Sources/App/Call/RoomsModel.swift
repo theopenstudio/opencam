@@ -221,7 +221,9 @@ final class RoomsModel: ObservableObject {
         guard let room = find(id)?.room, room.state == .active else { return nil }
         if room.link?.works() != true { attempt { try change(id) { $0.replaceLink(with: .init()) } } }
         guard let link = find(id)?.room.link, link.works() else { return nil }
-        return call.link(link, in: id)
+        let made = call.link(link, in: id)
+        // The one place a stream's link is marked.
+        return room.stream == true ? made.map(CallLink.stream) : made
     }
 
     /// Guest calls are off, or not set up: what to do about it is shown instead.
