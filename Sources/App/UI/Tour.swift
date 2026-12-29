@@ -213,11 +213,6 @@ enum TourPlace {
     }
 }
 
-private struct CardSize: PreferenceKey {
-    static let defaultValue = CGSize.zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
-}
-
 /// Dims the window, lights the real part and shows the card. Drawn over the window, like the How to card, so the hotkeys keep working.
 struct TourLayer: View {
     @ObservedObject var tour: TourModel
@@ -252,15 +247,13 @@ struct TourLayer: View {
     }
 
     private func dim(_ bounds: CGRect, _ hole: CGRect) -> some View {
-        // A corner rounder than a low part is high leaves spikes at its ends.
-        let corner = min(20, hole.width / 2, hole.height / 2)
-        return ZStack {
+        ZStack {
             Path { p in
                 p.addRect(bounds)
-                p.addRoundedRect(in: hole, cornerSize: CGSize(width: corner, height: corner), style: .continuous)
+                p.addRoundedRect(in: hole, cornerSize: CGSize(width: 20, height: 20), style: .continuous)
             }
             .fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
-            RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.white.opacity(0.9), lineWidth: 2)
+            RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.9), lineWidth: 2)
                 .frame(width: hole.width, height: hole.height)
                 .position(x: hole.midX, y: hole.midY)
         }
@@ -290,8 +283,7 @@ struct TourLayer: View {
         .padding(16)
         .frame(width: width, alignment: .leading)
         .floatingGlass(18)
-        .background(GeometryReader { Color.clear.preference(key: CardSize.self, value: $0.size) })
-        .onPreferenceChange(CardSize.self) { size in if size != .zero, size != cardSize { cardSize = size } }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
     }
 }
 
