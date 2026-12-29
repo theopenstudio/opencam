@@ -184,6 +184,44 @@ final class KeyCoversTests: XCTestCase {
         try await check(movie, "moving", [(0, true), (1.5, true), (3, true), (5, true)])
     }
 
+    /// Two monitors, the key only on the second: it is covered when that one shows, also on the still it leaves behind in a smooth move.
+    func testSecondMonitor() async throws {
+        let movie = try await DrawnTakes.make(dir, 7, title: "", wide: true, seconds: 6) { c, s, _ in
+            c.setFillColor(CGColor(gray: 0.5, alpha: 1)); c.fill(CGRect(origin: .zero, size: s))
+        }
+        for n in 0...1 {
+            let made = try await DrawnTakes.make(dir.appendingPathComponent("screens\(n)"), 7, title: "", wide: true, seconds: 6) { c, s, _ in
+                if n == 1 { KeyTakes.screen(c, s) } else { c.setFillColor(CGColor(gray: 0.8, alpha: 1)); c.fill(CGRect(origin: .zero, size: s)) }
+            }
+            try FileManager.default.moveItem(at: made, to: SceneFile.monitorURL(for: movie, n))
+        }
+        try TakeStore.register(movie)
+        let has: [CardSource] = [.me, .screen(0), .screen(1)]
+        let one = SceneLayout().arranged(.side, has: has, main: .screen(0), .wide), other = one.turned(to: .screen(1))
+        try TakeStore.update(movie) { $0.scene = SceneFile(frame: .wide, changes: [.init(at: 0, scene: one), .init(at: 2, scene: other), .init(at: 4, scene: one)]) }
+        try KeyTakes.found(movie, SceneFile.monitorURL(for: movie, 1).lastPathComponent, [KeyTakes.key()])
+        try await check(movie, "monitor", [(1, false), (2.5, true), (3.5, true), (5.5, false)]) { $0.smooth = true }
+        // While it leaves, whatever still shows of it is covered.
+        let times = [1.95, 2.05, 2.15, 2.3, 3.95, 4.03, 4.08, 4.15, 4.25, 4.4]
+        for (i, image) in try await video(movie, covered: true, times, { $0.smooth = true }).enumerated() {
+            XCTAssertLessThan(look(image, image).seen, 5, "\(times[i])")
+        }
+    }
+
+    /// A part of another take put in: what is covered there is covered here.
+    func testInserted() async throws {
+        let movie = try await KeyTakes.quick(dir, 8), other = try await KeyTakes.quick(dir, 9)
+        try KeyTakes.found(movie, movie.lastPathComponent, [KeyTakes.key(0, 1)])
+        try KeyTakes.found(movie, other.lastPathComponent, [KeyTakes.key(3, 5)])
+        var edit = try Edit.load(for: movie)
+        var t = Timeline()
+        t.cuts = [.init(start: 2, end: 2, why: "Added", fill: .init(file: other.lastPathComponent, parts: [.init(start: 2, end: 5)]))]
+        edit.timeline = t
+        try edit.save(for: movie)
+        // 2 to 5 of the other one is put in at 2: its 3 to 5 is at 3 to 5 here.
+        try await check(movie, "inserted", [(0.5, true), (1.5, false), (2.5, false), (3.2, true), (4.8, true), (5.5, false)])
+    }
+
     /// Still pictures read straight from a screen file, for thumbnails, are covered too.
     func testThumbnails() async throws {
         let movie = try await KeyTakes.quick(dir, 6)

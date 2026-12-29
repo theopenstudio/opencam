@@ -49,6 +49,32 @@ final class KeysEndToEndTests: XCTestCase {
         }
     }
 
+    /// The take's movie as a screen recording is: 1920 wide, 30 pictures a second.
+    private func film(_ movie: URL) async throws {
+        try FileManager.default.removeItem(at: movie)
+        let w = try AVAssetWriter(outputURL: movie, fileType: .mov), size = CGSize(width: 1920, height: 1080)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: size.width, AVVideoHeightKey: size.height])
+        let adapt = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: size.width, kCVPixelBufferHeightKey as String: size.height])
+        w.add(input)
+        guard w.startWriting() else { throw w.error ?? CocoaError(.fileWriteUnknown) }
+        w.startSession(atSourceTime: .zero)
+        for i in 0..<360 {
+            while !input.isReadyForMoreMediaData { guard w.status == .writing else { throw w.error ?? CocoaError(.fileWriteUnknown) }; try await Task.sleep(for: .milliseconds(1)) }
+            var out: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, try XCTUnwrap(adapt.pixelBufferPool), &out)
+            let frame = try XCTUnwrap(out)
+            CVPixelBufferLockBaseAddress(frame, [])
+            let c = try XCTUnwrap(CGContext(data: CVPixelBufferGetBaseAddress(frame), width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(frame), space: CGColorSpaceCreateDeviceRGB(),
+                                            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
+            Self.draw(c, size, Double(i) / 30)
+            CVPixelBufferUnlockBaseAddress(frame, [])
+            guard adapt.append(frame, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 30)) else { throw w.error ?? CocoaError(.fileWriteUnknown) }
+        }
+        input.markAsFinished()
+        await w.finishWriting()
+    }
+
     private func read(_ image: CGImage) -> [String] {
         let ask = VNRecognizeTextRequest()
         ask.recognitionLevel = .accurate
@@ -79,14 +105,15 @@ final class KeysEndToEndTests: XCTestCase {
     }
 
     func testNothingCanBeReadInTheExport() async throws {
-        let movie = try await DrawnTakes.make(dir, 1, title: "", wide: true, seconds: 12) { Self.draw($0, $1, $2) }
+        let movie = try await DrawnTakes.make(dir, 1, title: "", wide: true, seconds: 12) { _, _, _ in }
+        try await film(movie)
         try TakeStore.register(movie)
         try KeyTakes.isScreen(movie)
         let before = try SHA(movie)
         // As it is, all of it can be read. Else the test would say nothing.
         var seen: Set<String> = []
         for (_, image) in try await pictures(movie) { let text = read(image); for s in Self.secrets where shows(s, in: text) { seen.insert(s) } }
-        XCTAssertEqual(seen.count, Self.secrets.count, "readable without covers: \(seen.count) of \(Self.secrets.count)")
+        XCTAssertEqual(seen.count, Self.secrets.count, "not readable without covers: \(Self.secrets.indices.filter { !seen.contains(Self.secrets[$0]) })")
 
         let finder = KeyFinder(isOn: { true }, mayLook: { true }, editor: { _ in nil }, place: { $0 })
         let found = await finder.check(movie)
