@@ -9,7 +9,7 @@ final class KeyFinder: ObservableObject {
     typealias Look = @Sendable (URL, @escaping @Sendable (Double) -> Void) async throws -> [FoundKey]
 
     /// The one place the app says what looks at a file.
-    nonisolated static let look: Look = { _, _ in [] }  // Part A goes here
+    nonisolated static let look: Look = { try await KeyScan.look(at: $0, progress: $1) }
 
     static let shared: KeyFinder = {
         let finder = KeyFinder()
