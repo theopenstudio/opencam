@@ -18,7 +18,9 @@ final class PretendEngine: CaptureControlling {
     var formats: [FormatInfo] { [activeFormat].compactMap { $0 } }
     let report = "", smaller: FormatInfo? = nil, isAuto = true, linkSpeed: Int? = nil, look = CameraLook()
     var currentTime = 0.0
-    var fileTime: CMTime? { nil }
+    /// Set by a test that writes the screen beside the take.
+    var filmed: (() -> CMTime?)?
+    var fileTime: CMTime? { filmed?() }
     private(set) var isMuted = false
     private(set) var currentFiles: TakeFiles?
     var projectFolder: URL?
