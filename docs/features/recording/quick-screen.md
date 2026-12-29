@@ -83,6 +83,7 @@ A real screen was recorded through macOS's own recorder, and another area was pi
 | 2026-12-27 | Should `Esc` stop a recording that is going on? | No. It is needed in the apps that are being shown, and would stop them by accident. It answers the question after X, and goes back in the picker. |
 | 2026-12-27 | After an update, macOS's list showed the switch on, and OpenCam still asked for it. macOS keeps the switch for one signature, and every build had another. | Builds are signed with one key of this Mac. Open the list also clears OpenCam's own old entry, once for each build, so it never clears a switch that was just turned on (ARI-1195). |
 | 2026-12-26 | Should the app count how often this is used? | No. The app sends no analytics, by an earlier decision, and this adds none. |
+| 2026-12-28 | On a busy or virtual Mac, macOS held the frame timer back, and a still screen was written at half the pictures. | The timer is strict. A screen recording is real-time work. (ARI-1273) |
 
 ## Code
 

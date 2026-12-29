@@ -42,7 +42,7 @@ package final class SnippetRecorder: NSObject {
     package var onFinish: ((SnippetResult) -> Void)?
     package static let fps = 30.0
 
-    private let work = DispatchQueue(label: "recorder.snippet", qos: .userInteractive)
+    let work = DispatchQueue(label: "recorder.snippet", qos: .userInteractive)
     private let micQueue = DispatchQueue(label: "recorder.snippet.mic")
     private var stream: SCStream?  // main
     private var files: TakeFiles?  // main
@@ -75,7 +75,6 @@ package final class SnippetRecorder: NSObject {
     private var voice: VoiceWriter?
     private var level: Float = 0, levelAt = Date.distantPast
     private var told = false
-    private var probeFirst = 0.0, probeLog: [String] = []
 
     package override init() {
         super.init()
@@ -290,10 +289,8 @@ package final class SnippetRecorder: NSObject {
             voice = sound ? VoiceWriter(url: Guest.voiceURL(for: files.movie), take: take) : nil
             told = false
             latest = nil
-            let strict = ProcessInfo.processInfo.environment["PROBE_STRICT"] != nil
-            let t = DispatchSource.makeTimerSource(flags: strict ? .strict : [], queue: work)
-            probeFirst = 0
-            probeLog = []
+            // Strict, or macOS may hold the timer back to save power, and fewer pictures are written.
+            let t = DispatchSource.makeTimerSource(flags: .strict, queue: work)
             t.schedule(deadline: .now(), repeating: 1 / Self.fps, leeway: .milliseconds(2))
             t.setEventHandler { [weak self] in self?.tick() }
             t.resume()
@@ -316,12 +313,6 @@ package final class SnippetRecorder: NSObject {
     /// On `work`. A picture thirty times a second, also of a screen where nothing moves: macOS sends only what changed.
     private func tick() {
         guard let latest, let take else { return }
-        let began = ProcessInfo.processInfo.systemUptime
-        if probeFirst == 0 { probeFirst = began }
-        defer {
-            probeLog.append("\(Int((began - probeFirst) * 1000))+\(Int((ProcessInfo.processInfo.systemUptime - began) * 1000))")
-            if probeLog.count % 40 == 0 { print("PROBE at+took", probeLog.joined(separator: " ")) }
-        }
         if format.map({ !CMVideoFormatDescriptionMatchesImageBuffer($0, imageBuffer: latest) }) ?? true {
             format = nil
             CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: latest, formatDescriptionOut: &format)
