@@ -16,9 +16,11 @@ struct StudioPanel: View {
     @ObservedObject var rooms: RoomsModel
     @AppStorage(StudioPanel.tabKey) private var picked = Tab.people
     @AppStorage(StudioPanel.hiddenKey) private var hidden = false
+    /// Nothing but the picture and this panel: the bar above the picture fades away, so the panel hides itself.
+    private let filled: Bool
 
-    init(model: AppModel, prompter: PrompterModel) {
-        (self.model, self.prompter, call, chat, rooms) = (model, prompter, model.call, model.call.chat, model.rooms)
+    init(model: AppModel, prompter: PrompterModel, filled: Bool = false) {
+        (self.model, self.prompter, call, chat, rooms, self.filled) = (model, prompter, model.call, model.call.chat, model.rooms, filled)
     }
 
     /// Chat is there with a call, and stays for what was written.
@@ -40,8 +42,10 @@ struct StudioPanel: View {
                 Spacer(minLength: 0)
                 Button { pick(tab == .settings ? .people : .settings) } label: { Image(systemName: "gearshape") }
                     .buttonStyle(.round).overlay { if tab == .settings { Circle().strokeBorder(.white.opacity(0.7)).allowsHitTesting(false) } }.accessibilityAddTraits(tab == .settings ? .isSelected : []).focusable(false).howTo("Studio settings").accessibilityLabel("Studio settings")
-                Button { hidden = true } label: { Image(systemName: "sidebar.right") }
-                    .buttonStyle(.round).focusable(false).howTo("Side panel", "Hides this panel, for a bigger picture. People, above the picture, brings it back.").accessibilityLabel("Hide this panel")
+                if filled {
+                    Button { hidden = true } label: { Image(systemName: "sidebar.right") }
+                        .buttonStyle(.round).focusable(false).howTo("Side panel", "Hide the Side panel, for a bigger picture. The button above the picture brings it back.").accessibilityLabel("Hide the Side panel")
+                }
             }
             .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
             if tab == .script {
@@ -56,6 +60,8 @@ struct StudioPanel: View {
             } else {
                 PeopleView(model: model, call: model.call, rooms: model.rooms, scene: model.scene)
             }
+            // The ways out of a room are under every tab. With no room there is only the menu, beside the people.
+            if rooms.now != nil || tab == .people { RoomFooter(model: model, call: model.call, rooms: model.rooms) }
         }
         .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.panel, style: .continuous))
         .glass()
@@ -86,8 +92,8 @@ struct StudioPanel: View {
     }
 }
 
-/// Shows and hides the panel. While it's hidden, it says how the call is.
-struct PeoplePill: View {
+/// Shows and hides the panel, beside it in the bar above the picture. While the panel is hidden and somebody waits or wrote, it says so in words.
+struct PanelButton: View {
     @ObservedObject var call: CallModel
     @ObservedObject var chat: ChatModel
     @ObservedObject var rooms: RoomsModel
@@ -98,24 +104,26 @@ struct PeoplePill: View {
 
     init(call: CallModel, rooms: RoomsModel, words: Bool = true) { (self.call, chat, self.rooms, self.words) = (call, call.chat, rooms, words) }
 
-    /// Somebody is at the door while the panel is hidden.
-    private var knocking: String? { hidden ? rooms.waiting.first.map { $0.name.isEmpty ? "Your guest" : $0.name } : nil }
-    private var said: String {
-        if let knocking { return rooms.waiting.count == 1 ? "\(knocking) is waiting" : "\(rooms.waiting.count) are waiting" }
-        if news { return chat.unread == 1 ? "1 new message" : "\(chat.unread) new messages" }
-        return hidden && call.isOn ? call.short : "People"
-    }
-
-    /// Somebody wrote while the panel is hidden.
-    private var news: Bool { hidden && call.isOn && chat.unread > 0 }
-
     var body: some View {
-        Button {
-            if knocking != nil { tab = .people } else if news, tab != .script { tab = .chat }
-            hidden.toggle()
-        } label: { ShortLabel(name: said, icon: knocking != nil ? "hand.raised" : news ? "bubble.left" : call.isOn ? "person.2.wave.2" : "person.2", words: words) }
-            .buttonStyle(.pill(on: !hidden || knocking != nil)).focusable(false)
-            .howTo("Side panel", hidden ? "Shows who is in the studio, and your script." : "Hides the Side panel, for a bigger picture.")
+        let knocking = hidden && !rooms.waiting.isEmpty
+        let said = hidden ? RoomWords.atButton(waiting: rooms.waiting.map(\.name), unread: call.isOn ? chat.unread : 0) : nil
+        let name = hidden ? "Show the Side panel" : "Hide the Side panel"
+        Group {
+            if let said {
+                Button {
+                    if knocking { tab = .people } else if tab != .script { tab = .chat }
+                    hidden = false
+                } label: { ShortLabel(name: said, icon: knocking ? "hand.raised" : "bubble.left", words: words) }
+                    .buttonStyle(.pill(on: knocking))
+                    .accessibilityLabel("\(said). \(name)")
+            } else {
+                Button { hidden.toggle() } label: { Image(systemName: "sidebar.right") }
+                    .buttonStyle(RoundStyle(size: 28, on: !hidden))
+                    .accessibilityLabel(name).accessibilityAddTraits(hidden ? [] : .isSelected)
+            }
+        }
+        .focusable(false)
+        .howTo("Side panel", hidden ? "Show the Side panel: who is in the room, and your script." : "Hide the Side panel, for a bigger picture.")
     }
 }
 
@@ -133,6 +141,10 @@ extension CallModel {
         case .connected: return guests.isEmpty ? "Waiting for your guest" : "In the call"
         }
     }
+
+    /// The status only where it matters: joining, joining again, out of the call, or getting what is left of it.
+    /// Who is here and who is waited for is what the lists say.
+    var trouble: String? { isOn && (phase == .ending || state.room != .connected) ? status : nil }
 
     /// The same, with who it is once they are here.
     var short: String {
@@ -160,7 +172,6 @@ private struct PeopleView: View {
     @ObservedObject var call: CallModel
     @ObservedObject var rooms: RoomsModel
     @ObservedObject var scene: SceneModel
-    @Environment(\.openSettings) private var openSettings
     /// The email being added to the room's list.
     @State private var adding = ""
     /// What happened to it.
@@ -168,52 +179,35 @@ private struct PeopleView: View {
     @State private var sending = false
     /// Your own address was missing, so it is asked for here.
     @State private var asksEmail = false
+    /// What happened when somebody was invited again, by their row.
+    @State private var again: [String: String] = [:]
+    /// Whose invite is on its way.
+    @State private var asking: Set<String> = []
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    // On one line where it fits, else the call's words are under it.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) { heading; Spacer(minLength: 8); status }
-                        VStack(alignment: .leading, spacing: 3) { heading; status }
-                    }
-                    ViewThatFits(in: .horizontal) {
-                        invites(0)
-                        invites(1)
-                        invites(2)
-                        invites(3)
-                    }
-                    if let now = rooms.now, rooms.form == .calls(now.id) { CallsOffer(rooms: rooms) }
-                    WaitingList(rooms: rooms)
-                    HiddenScreens(scene: scene, recording: taking)
-                    if !scene.choices.isEmpty { layouts }
-                    YouCard(model: model, call: call)
-                    ForEach(call.guests) { guest($0) }
-                    if scene.recordsSound { callWindow }
-                    if let now = rooms.now { canComeIn(now) }
-                    note
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                ViewThatFits(in: .horizontal) {
+                    invites(0)
+                    invites(1)
+                    invites(2)
+                    invites(3)
                 }
-                .padding(.horizontal, 14).padding(.vertical, 6)
+                if let now = rooms.now, rooms.form == .calls(now.id) { CallsOffer(rooms: rooms) }
+                WaitingList(rooms: rooms)
+                inRoom
+                if let now = rooms.now { invited(now) }
+                HiddenScreens(scene: scene, recording: taking)
+                if !scene.choices.isEmpty { layouts }
+                note
             }
-            .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
-            footer
+            .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 12)
         }
+        .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+        .onChange(of: rooms.here) { _, _ in (adding, said, sending, again, asking) = ("", nil, false, [:], []) }
     }
 
     // MARK: Bringing somebody in
-
-    private var heading: some View {
-        HStack(spacing: 8) {
-            KitLabel("In the room")
-            CountPill(1 + call.guests.count + (scene.recordsSound ? 1 : 0))
-        }
-        .fixedSize()
-    }
-
-    @ViewBuilder private var status: some View {
-        if call.isOn { Text(call.status).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1).fixedSize() }
-    }
 
     /// Small: `short` 0 has all the words, 1 has fewer, 2 only the link's, 3 is only the icons.
     private func invites(_ short: Int) -> some View {
@@ -252,33 +246,84 @@ private struct PeopleView: View {
 
     private var taking: Bool { model.state == .recording }
 
+    private var inRoom: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // On one line where it fits, else the call's words are under it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { heading; Spacer(minLength: 8); status }
+                VStack(alignment: .leading, spacing: 3) { heading; status }
+            }
+            YouCard(model: model, call: call)
+            ForEach(call.guests) { guest($0) }
+            if scene.recordsSound { callWindow }
+        }
+    }
+
+    private var heading: some View {
+        HStack(spacing: 8) {
+            KitLabel("In the room")
+            CountPill(1 + call.guests.count + (scene.recordsSound ? 1 : 0))
+        }
+        .fixedSize()
+    }
+
+    @ViewBuilder private var status: some View {
+        if let trouble = call.trouble { Text(trouble).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1).fixedSize() }
+    }
+
     private func guest(_ g: CallGuest) -> some View {
-        personCard(call.name(of: g.id), "person.fill") {
-            personLine(g.camera ? "video" : "video.slash", g.camera ? "Camera on" : "Camera off")
-            personLine(g.mic ? "mic" : "mic.slash", g.mic ? "Mic on" : "Mic off")
+        let name = call.name(of: g.id), member = rooms.now?.room.members.first { $0.identities.contains(g.id) }
+        let who = HStack(spacing: 8) {
+            Image(systemName: "person.fill").font(.system(size: 13, weight: .medium)).frame(width: 18)
+            Text(name).font(.kit(.title)).fixedSize(horizontal: false, vertical: true)
+        }
+        let acts = HStack(spacing: 6) {
+            Button(g.mic ? "Mute" : "Muted") { call.hush(g.id) }.disabled(!g.mic || call.phase != .on)
+                .howTo("Hear and mute your guests", "Mute \(name). They can turn their mic on again.").accessibilityLabel(g.mic ? "Mute \(name)" : "\(name) is muted")
+            Button("Remove") { model.removeGuest(g.id) }
+                .howTo("Leave a room", "Take \(name) out of the call. It asks first.").accessibilityLabel("Remove \(name)")
+        }
+        .buttonStyle(.pill).controlSize(.small).focusable(false).fixedSize()
+        return VStack(alignment: .leading, spacing: 6) {
+            // Where the whole name doesn't fit beside the buttons, they are under it, so a name is never cut.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { who.fixedSize(); Spacer(minLength: 2); acts }
+                VStack(alignment: .leading, spacing: 6) { who; acts.padding(.leading, 26) }
+            }
+            HStack(spacing: 8) {
+                // Camera and mic on one line, so the card stays low.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { camera(g, "Camera on", "Camera off"); mic(g) }
+                    VStack(alignment: .leading, spacing: 6) { camera(g, "Camera on", "Camera off"); mic(g) }
+                }
+                Spacer(minLength: 0)
+                if let member, let now = rooms.now {
+                    PillMenu(arrow: false) {
+                        Button("Take Off the List...") { askTakeOff(member, from: now.id) }
+                    } face: { Image(systemName: "ellipsis") }
+                        .buttonStyle(.pill).controlSize(.small).focusable(false).fixedSize()
+                        .howTo("Leave a room", "Take them off the room's list.").accessibilityLabel("More for \(name)")
+                }
+            }
             personLine(g.canRecord ? "desktopcomputer" : "exclamationmark.triangle", CallModel.place(g, taking: taking), g.canRecord ? Kit.quiet : Kit.amber)
             StudioMeter(meter: call.meter(of: g.id)).apart().frame(height: 6).padding(.leading, 26)
             HStack(spacing: 8) {
                 Image(systemName: "speaker.wave.2").font(.system(size: 11, weight: .medium)).frame(width: 18).foregroundStyle(.quiet)
-                Slider(value: Binding(get: { call.volumes[g.id] ?? 1 }, set: { call.setVolume($0, of: g.id) }), in: 0...1).controlSize(.mini).accessibilityLabel("How loud you hear \(call.name(of: g.id))")
+                Slider(value: Binding(get: { call.volumes[g.id] ?? 1 }, set: { call.setVolume($0, of: g.id) }), in: 0...1).controlSize(.mini).accessibilityLabel("How loud you hear \(name)")
             }
             .howTo("Hear and mute your guests", "How loud you hear them. Their recording stays as it is.")
             if let came = CallModel.came(here: call.here[g.id] ?? 0, left: call.left[g.id] ?? 0) { personLine("arrow.down.circle", came).monospacedDigit() }
             if g.isWeak { personLine("wifi.exclamationmark", "Weak connection. Their own recording isn't affected.", Kit.amber) }
         }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .plate(Kit.Corner.card)
+        .accessibilityElement(children: .contain).accessibilityLabel(name)
         .howTo("Side panel", "Your guest. What they recorded comes to this Mac while you talk.")
-        .contextMenu { guestMenu(g) }
-        .overlay(alignment: .topTrailing) {
-            PillMenu(arrow: false) { guestMenu(g) } face: { Image(systemName: "ellipsis") }
-                .buttonStyle(.pill).focusable(false).fixedSize().padding(6)
-                .howTo("Leave a room", "Mute them, or take them out.").accessibilityLabel("More for \(call.name(of: g.id))")
-        }
     }
 
-    @ViewBuilder private func guestMenu(_ g: CallGuest) -> some View {
-        Button("Mute \(call.name(of: g.id))") { call.hush(g.id) }.disabled(!g.mic || call.phase != .on)
-        Button("Remove \(call.name(of: g.id))...", role: .destructive) { model.removeGuest(g.id) }
-    }
+    private func camera(_ g: CallGuest, _ on: String, _ off: String) -> some View { personLine(g.camera ? "video" : "video.slash", g.camera ? on : off).fixedSize() }
+    private func mic(_ g: CallGuest) -> some View { personLine(g.mic ? "mic" : "mic.slash", g.mic ? "Mic on" : "Mic off").fixedSize() }
 
     private var callWindow: some View {
         personCard("The call's window", "macwindow") { personLine("waveform", taking ? "Recording its sound as your guest's voice" : "Its sound is recorded as your guest's voice") }.howTo("Record a call")
@@ -295,16 +340,17 @@ private struct PeopleView: View {
             }
     }
 
-    // MARK: Who can come in
+    // MARK: Who was invited
 
-    /// The room's list: who was invited and who has been let in. They stay on it until they are taken off.
-    private func canComeIn(_ now: RoomsModel.Listed) -> some View {
-        let people = now.room.members
+    /// Everybody on the room's list who is not in the room and not at the door, and the line that invites one more.
+    private func invited(_ now: RoomsModel.Listed) -> some View {
+        let all = now.room.members, people = RoomWords.invited(all, isIn: rooms.isIn, atDoor: rooms.isAtDoor)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                KitLabel("Can come in")
+                KitLabel("Invited")
                 if !people.isEmpty { CountPill(people.count) }
             }
+            if all.isEmpty { Text("Nobody is invited yet. Add an email, or send the link.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
             ForEach(people) { member($0, in: now.id) }
             HStack(spacing: 8) {
                 TextField("Add an email", text: $adding).kitField("envelope").onSubmit { add(to: now.id) }.accessibilityLabel("Email of somebody to invite")
@@ -312,29 +358,62 @@ private struct PeopleView: View {
                     .buttonStyle(.pill).controlSize(.small).focusable(false).disabled(sending || adding.trimmingCharacters(in: .whitespaces).isEmpty)
                     .howTo("Invite with a link", "Puts them on the list and mails them the room's link.")
             }
-            if asksEmail, !adding.isEmpty { MyEmail() }
+            if asksEmail, !adding.isEmpty || again.values.contains(RoomsModel.needsEmail) { MyEmail() }
             if let said { Text(said).font(.kit(.small)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true) }
         }
-        .onChange(of: now.id) { _, _ in (adding, said, sending) = ("", nil, false) }
         .onChange(of: adding.isEmpty) { _, empty in if !empty, rooms.myEmail == nil { asksEmail = true } }
     }
 
     private func member(_ one: CallRoom.Member, in room: String) -> some View {
-        let here = rooms.isIn(one)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(one.label).font(.kit(.body)).lineLimit(1).truncationMode(.middle)
-                if let email = one.email, email != one.label { Text(email).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1).truncationMode(.middle) }
-                Text(here ? "In now" : one.joined != nil ? "Was here" : one.invited != nil ? "Invited" : "Not invited yet").font(.kit(.small)).foregroundStyle(here ? Color.green : Kit.quiet)
+        let stands = RoomWords.stands(one)
+        let face = ZStack {
+            Circle().fill(.black.opacity(0.28))
+            if let initials = RoomWords.initials(one.name) { Text(initials).font(.kit(.tag)) } else { Image(systemName: "envelope").font(.system(size: 11)) }
+        }
+        .foregroundStyle(.quiet).frame(width: 28, height: 28).accessibilityHidden(true)
+        let how = HStack(spacing: 4) {
+            Image(systemName: stands.icon).font(.system(size: 10, weight: .medium))
+            Text(stands.words).font(.kit(.small))
+        }
+        .foregroundStyle(stands == .waiting ? Kit.amber : Kit.quiet).fixedSize()
+        let invite = Button(asking.contains(one.id) ? "Sending\u{2026}" : one.invited == nil && stands == .notInvited ? "Invite" : "Invite again") { if let email = one.email { invite(email, row: one.id, in: room) } }
+            .buttonStyle(.pill).controlSize(.small).focusable(false).disabled(asking.contains(one.id)).fixedSize()
+            .howTo("Invite with a link", "Mails them the room's link.").accessibilityLabel("Invite \(one.label) again")
+        let off = Button { askTakeOff(one, from: room) } label: { Image(systemName: "xmark") }
+            .buttonStyle(.round(22)).focusable(false).howTo("Leave a room", "Takes them off the list. They wait to be let in again.").accessibilityLabel("Take \(one.label) off the list")
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                face
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(one.label).font(.kit(.body)).lineLimit(1).truncationMode(.middle)
+                    if let email = one.email, email != one.label { Text(email).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1).truncationMode(.middle) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                off
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button { askTakeOff(one, from: room) } label: { Image(systemName: "xmark") }
-                .buttonStyle(.round(20)).focusable(false).howTo("Leave a room", "Takes them off the list. They wait to be let in again.").accessibilityLabel("Take \(one.label) off the list")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { how; Spacer(minLength: 0); if one.email != nil { invite } }
+                VStack(alignment: .leading, spacing: 6) { how; if one.email != nil { invite } }
+            }
+            .padding(.leading, 36)
+            if let what = again[one.id] { Text(what).font(.kit(.small)).foregroundStyle(what == RoomWords.sent ? Kit.green : Kit.amber).fixedSize(horizontal: false, vertical: true).padding(.leading, 36) }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .plate(Kit.Corner.tile)
-        .accessibilityElement(children: .contain).accessibilityLabel(one.label)
+        .accessibilityElement(children: .contain).accessibilityLabel("\(one.label), \(stands.words)")
+    }
+
+    private func invite(_ email: String, row: String, in room: String) {
+        guard asking.insert(row).inserted else { return }
+        again[row] = nil
+        if rooms.myEmail == nil { asksEmail = true }
+        Task {
+            let why = await rooms.invite([email], to: room)
+            guard rooms.here == room else { return }
+            asking.remove(row)
+            again[row] = why ?? RoomWords.sent
+        }
     }
 
     private func askTakeOff(_ one: CallRoom.Member, from room: String) {
@@ -358,37 +437,55 @@ private struct PeopleView: View {
         }
     }
 
-    // MARK: The call
+}
 
-    private var footer: some View {
-        HStack(spacing: 8) {
-            if let now = rooms.now {
-                Group {
-                    Button("Leave") { model.askLeave() }.howTo("Leave a room", "Leave. It asks whether the room stays active or is closed.")
-                    Button("Close room") { model.askClose(now) }.howTo("Leave a room", "Close room. Its link stops and nobody can come in. Everything recorded stays.")
-                }
-                .disabled(model.leaving != nil || model.state == .finishing)
-            }
-            Spacer(minLength: 0)
-            PillMenu(arrow: false) {
+/// The room's own buttons, under every tab of the panel: the two ways out, and the rest in a menu.
+private struct RoomFooter: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var call: CallModel
+    @ObservedObject var rooms: RoomsModel
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        VStack(spacing: 0) {
+            KitLine().padding(.horizontal, 14)
+            HStack(spacing: 8) {
                 if let now = rooms.now {
-                    Button("Mute All Guests") { call.hush() }.disabled(call.phase != .on || !call.guests.contains(where: \.mic))
-                    Divider()
-                    LinkItems(model: model, rooms: rooms, one: now)
-                    Divider()
+                    HStack(spacing: 8) {
+                        Button("Leave") { model.askLeave() }.buttonStyle(.pill).howTo("Leave a room", "Leave. It asks whether the room stays active or is closed.")
+                        Button("Close room") { model.askClose(now) }.buttonStyle(.pill(tint: Kit.stop)).howTo("Leave a room", "Close room. Its link stops and nobody can come in. Everything recorded stays.")
+                    }
+                    .disabled(busy)
+                    .tourStop(.room)
                 }
-                Button("Calls Settings...") {
-                    SettingsTab.calls.pick()
-                    NSApp.activate(ignoringOtherApps: true)
-                    openSettings()
-                }
-                Button("How to Invite a Guest...") { model.openHowTo("Invite with a link") }
-            } face: { Image(systemName: "ellipsis") }
-                .fixedSize().howTo("Invite with a link", "Mute everyone, copy a link, and the settings for calls.").accessibilityLabel("More for calls")
+                Spacer(minLength: 0)
+                PillMenu(arrow: false) {
+                    if let now = rooms.now {
+                        Button("Mute All Guests") { call.hush() }.disabled(call.phase != .on || !call.guests.contains(where: \.mic))
+                        Divider()
+                        LinkItems(model: model, rooms: rooms, one: now)
+                        Button("Session Log...") { rooms.logOf = now.id }
+                        Divider()
+                    }
+                    Button("Calls Settings...") {
+                        SettingsTab.calls.pick()
+                        NSApp.activate(ignoringOtherApps: true)
+                        openSettings()
+                    }
+                    Button("How to Invite a Guest...") { model.openHowTo("Invite with a link") }
+                    if let now = rooms.now {
+                        Divider()
+                        Button("Delete Room...", role: .destructive) { model.askDelete(now) }.disabled(busy)
+                    }
+                } face: { Image(systemName: "ellipsis") }
+                    .buttonStyle(.pill).fixedSize().howTo("Invite with a link", "Mute everyone, copy a link, the session log, and more.").accessibilityLabel("More for the room")
+            }
+            .focusable(false)
+            .padding(.horizontal, 14).padding(.vertical, 10)
         }
-        .buttonStyle(.pill).focusable(false)
-        .padding(.horizontal, 14).padding(.vertical, 12)
     }
+
+    private var busy: Bool { model.leaving != nil || model.state == .finishing }
 }
 
 private func personCard<Content: View>(_ name: String, _ icon: String, @ViewBuilder content: () -> Content) -> some View {

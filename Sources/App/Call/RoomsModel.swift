@@ -27,6 +27,8 @@ final class RoomsModel: ObservableObject {
     @Published private(set) var here: String?
     /// The rooms you aren't in, as the call server says.
     @Published private(set) var others: [String: People] = [:]
+    /// How many are inside each of those rooms, as the call server last said. A room it gave no answer about isn't in it.
+    @Published private(set) var heads: [String: Int] = [:]
     /// How whoever waits in this room looks now.
     @Published private(set) var faces: [String: NSImage] = [:]
     /// What is being filled in, in the Side panel.
@@ -299,6 +301,19 @@ final class RoomsModel: ObservableObject {
     /// In the call now, under any name they have.
     func isIn(_ member: CallRoom.Member) -> Bool { call.guests.contains { member.identities.contains($0.id) } }
 
+    /// At the door now: under a name in the call they have had, or with the email the site sealed for this visit.
+    func isAtDoor(_ member: CallRoom.Member) -> Bool {
+        waiting.contains { one in member.identities.contains(one.id) || member.email != nil && mails[one.visit]?.email == member.email }
+    }
+
+    /// People in a room, with you in your own. nil: not known.
+    func inside(_ one: Listed) -> Int? {
+        RoomWords.inside(here: one.id == here, guests: call.guests.count, calls: here == one.id || call.missing == nil, reachable: isReachable(one.room), heard: heads[one.id])
+    }
+
+    /// Somebody has a way in, so the call server is asked who is there.
+    private func isReachable(_ room: CallRoom) -> Bool { !room.invites.isEmpty || room.link?.works() == true }
+
     /// Off the room's list, and out of the call if they are in it. Nothing they have lets them in again.
     func takeOff(_ member: CallRoom.Member, from id: String) {
         var ids: [String] = []
@@ -389,7 +404,7 @@ final class RoomsModel: ObservableObject {
         if !keepsProject { library.current = room.name }
         attempt { try change(id) { $0.last = Date() } }
         here = id
-        others[id] = nil
+        (others[id], heads[id]) = (nil, nil)
         asking[id] = nil
         note(.entered, in: id)
         openCall(room.room)
@@ -436,7 +451,7 @@ final class RoomsModel: ObservableObject {
     private func finish(_ id: String, _ state: CallRoom.State) {
         guard let was = find(id) else { return }
         do { try change(id) { r in r.state = state; if r.closed == nil { r.closed = Date(); r.add(.init(.closed)) } } } catch { return onProblem(error.localizedDescription) }
-        others[id] = nil
+        (others[id], heads[id]) = (nil, nil)
         for link in links(was.room) { call.closeDoor(CallNames.door(id, link)) }
         if here == id { go(open: false) } else if was.room.state == .active { call.closeForGood(id) }
         library.reload()
@@ -653,7 +668,7 @@ final class RoomsModel: ObservableObject {
 
     /// Asks every few seconds who is at the other rooms, while one of them has a link.
     func watch(_ on: Bool) {
-        guard on else { polling?.cancel(); polling = nil; others = [:]; return }
+        guard on else { polling?.cancel(); polling = nil; (others, heads) = ([:], [:]); return }
         guard polling == nil else { return }
         polling = Task { [weak self] in
             while !Task.isCancelled {
@@ -665,22 +680,25 @@ final class RoomsModel: ObservableObject {
 
     func look() async {
         // The room that is still being left has guests who are only sending the rest.
-        let rooms = active.filter { $0.id != here && $0.id != call.room && (!$0.room.invites.isEmpty || $0.room.link?.works() == true) }
+        let rooms = active.filter { $0.id != here && $0.id != call.room && isReachable($0.room) }
         // Somebody can open the link of a closed one. It isn't open to be asked about, so they are told.
         let shut = all.filter { $0.room.state != .active && $0.id != here && $0.id != call.room && $0.room.invites.contains { $0.until > Date() } }
         let ended = all.flatMap { one in endedLinks(one.room).map { CallNames.door(one.id, $0) } }
         let doors = rooms.compactMap { one in one.room.link.flatMap { $0.works() ? CallNames.door(one.id, $0.id) : nil } }
         let place = call.place()
-        guard call.isAdded(), !rooms.isEmpty || !shut.isEmpty || !ended.isEmpty, !place.server.isEmpty, !place.key.isEmpty, let secret = call.secret() else { if !others.isEmpty { others = [:] }; return }
-        guard let ask = CallServer.rooms((rooms + shut).map(\.id) + doors + ended, server: place.server, key: place.key, secret: secret), let data = await read(ask), let open = CallServer.readRooms(data) else { return }
+        guard call.isAdded(), !rooms.isEmpty || !shut.isEmpty || !ended.isEmpty, !place.server.isEmpty, !place.key.isEmpty, let secret = call.secret() else { if !others.isEmpty { others = [:] }; if !heads.isEmpty { heads = [:] }; return }
+        guard let ask = CallServer.rooms((rooms + shut).map(\.id) + doors + ended, server: place.server, key: place.key, secret: secret), let data = await read(ask), let open = CallServer.readRooms(data) else { if !heads.isEmpty { heads = [:] }; return }
         for one in shut where open.contains(one.id) { call.closeForGood(one.id) }
         for one in ended where open.contains(one) { call.closeDoor(one) }
-        var new: [String: People] = [:]
+        var new: [String: People] = [:], count: [String: Int] = [:]
         for one in rooms {
             var here = People(), answered = false
+            // The server has no such room: nobody is in it.
+            if !open.contains(one.id) { count[one.id] = 0 }
             if open.contains(one.id), let ask = CallServer.people(in: one.id, server: place.server, key: place.key, secret: secret), let data = await read(ask), let people = CallServer.readPeople(data) {
                 here = People(inside: people.inside.count, waiting: people.waiting.filter { one.room.knows($0.id, proof: $0.proof) })
                 answered = true
+                count[one.id] = people.inside.count
             }
             if let link = one.room.link, case let door = CallNames.door(one.id, link.id), open.contains(door),
                let ask = CallServer.people(in: door, server: place.server, key: place.key, secret: secret), let data = await read(ask), let people = CallServer.readDoor(data) {
@@ -695,8 +713,9 @@ final class RoomsModel: ObservableObject {
             forget(here.waiting, in: one.id)
             new[one.id] = here
         }
-        if let here { new[here] = nil }
+        if let here { (new[here], count[here]) = (nil, nil) }
         if new != others { others = new }
+        if count != heads { heads = count }
     }
 
     /// Links that somebody can still open and that nobody answers any more: the replaced ones, and every one of a closed or deleted room.

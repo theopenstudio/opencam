@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.137 (2026-12-29)
+
+- In a room the Side panel shows who is at the door, who is in, and who you invited and are still waiting for (ARI-1364).
+- Mute and Remove are on each guest's card, and Invite again on each invite.
+- Leave, Close room (red) and the rest are at the bottom of the panel, under every tab. The bar above the picture has the room's name with how many are in it, and one button for the panel.
+- Active rooms under Studio say how many are inside, or Empty, and have an x to close.
+
 ## 1.136 (2026-12-29)
 
 - Turning presenter mode on records nothing (ARI-1363). The pill says Presenting and has a Record button, and the menu bar shows the presenter symbol: green, or red with the time while you record.
