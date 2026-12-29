@@ -1,25 +1,25 @@
 import Call
 import SwiftUI
 
-/// The small card near your face while you present: who waits to come in, that the link is copied, or why nobody can join.
+/// A notice by the pill while you present: who waits to come in, that the link is copied, why nobody can join, or a message.
 /// The main window is hidden then, so this is where it is said. It makes no sound and never takes the front.
 struct PresentDoor: View {
     let says: PresentModel.Door
     /// How whoever waits looks. nil: their page sent no picture.
     var face: NSImage?
+    /// The color of whoever wrote.
+    var tint = ChatTint.you
     var letIn: () -> Void = {}
     var deny: () -> Void = {}
-    /// Around the card, so its shadow fades out before the window ends.
-    static let room = 48.0
+    /// A click on a message.
+    var read: () -> Void = {}
 
     var body: some View {
         card
-            .padding(14)
+            .padding(.horizontal, 14).padding(.vertical, 11)
             .foregroundStyle(.white)
-            .floatingGlass(Kit.Corner.card)
+            .icy(Kit.Corner.card)
             .fixedSize()
-            .padding(Self.room)
-            .environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder private var card: some View {
@@ -28,6 +28,16 @@ struct PresentDoor: View {
             Label("Link copied. Send it to who should join.", systemImage: "link").font(.kit(.row))
         case let .cant(why):
             Label(why, systemImage: "exclamationmark.triangle.fill").font(.kit(.row)).frame(width: 270, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+        case let .message(_, name, text):
+            Button(action: read) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: name).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(tint).lineLimit(1)
+                    Text(verbatim: text).font(.system(size: 13)).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(width: 262, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).focusable(false).help("Open the chat")
+            .accessibilityLabel("Message from \(name): \(text)").accessibilityHint("Opens the chat")
         case let .knock(one, more, letting):
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
@@ -40,11 +50,11 @@ struct PresentDoor: View {
                 }
                 HStack(spacing: 8) {
                     Spacer()
-                    Button("Not now", action: deny).buttonStyle(.pill)
-                    Button(letting ? "Letting in" : "Let in", action: letIn).buttonStyle(.pillMain).disabled(letting)
+                    Button("Not now", action: deny).buttonStyle(.pill).focusable(false)
+                    Button(letting ? "Letting in" : "Let in", action: letIn).buttonStyle(.pillMain).disabled(letting).focusable(false)
                 }
             }
-            .frame(width: 270)
+            .frame(width: 262)
         }
     }
 
@@ -53,10 +63,10 @@ struct PresentDoor: View {
             if let face {
                 Image(nsImage: face).resizable().scaledToFill()
             } else {
-                Text(String(name.prefix(1)).uppercased()).font(.system(size: 19, weight: .semibold)).frame(maxWidth: .infinity, maxHeight: .infinity).background(Kit.on)
+                Text(String(name.prefix(1)).uppercased()).font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, maxHeight: .infinity).background(Kit.on)
             }
         }
-        .frame(width: 44, height: 44)
+        .frame(width: 40, height: 40)
         .clipShape(Circle())
         .overlay(Circle().strokeBorder(Kit.line))
         .accessibilityHidden(true)

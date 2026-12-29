@@ -131,53 +131,95 @@ private struct GlassBack: View {
     }
 }
 
-/// Frosted glass with soft edges, for a window of its own over other apps: what is behind the window shows through, blurred, and it melts into it.
-final class IcedGlass: NSView {
-    static let corner = 30.0, feather = 12.0
-    /// Over the blur, so white words read over a white page too.
-    static let tint = NSColor(srgbRed: 0.06, green: 0.07, blue: 0.1, alpha: 0.5)
-    private let blur = NSVisualEffectView(), shade = NSView()
+/// Crisp icy glass for what floats over other apps while you present: the pill, what opens from it and its notices.
+/// What is behind is blurred and lightly darkened, so white words read over a white page, with a bright hairline edge and no soft one.
+private struct IcyBack: View {
+    let corner: Double
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.icyStandIn) private var standIn
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous), strong = contrast == .increased
+        ZStack {
+            if solid || strong {
+                Color(red: 0.1, green: 0.12, blue: 0.16).opacity(0.97)
+            } else {
+                if let standIn {
+                    GeometryReader { geo in
+                        let at = geo.frame(in: .named(Icy.desk))
+                        Image(decorative: standIn, scale: 2).offset(x: -at.minX, y: -at.minY).frame(width: at.width, height: at.height, alignment: .topLeading)
+                    }
+                } else {
+                    IcyBlur(corner: corner)
+                }
+                Icy.tint
+            }
+            LinearGradient(colors: [.white.opacity(0.13), .white.opacity(0)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.5))
+        }
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(strong ? 0.9 : 0.62), .white.opacity(strong ? 0.7 : 0.22)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+        // Only around it: nothing is under the glass.
+        .background {
+            shape.fill(.black).shadow(color: .black.opacity(0.32), radius: 5, y: 2)
+                .mask { Rectangle().padding(-24).overlay { shape.blendMode(.destinationOut) }.compositingGroup() }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// macOS's own blur of what is behind the window, cut to the block's corners.
+private struct IcyBlur: NSViewRepresentable {
+    let corner: Double
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let blur = NSVisualEffectView()
         blur.material = .hudWindow
         blur.blendingMode = .behindWindow
         // The app is never in front while it shows.
         blur.state = .active
         blur.appearance = NSAppearance(named: .vibrantDark)
-        blur.maskImage = Self.mask()
-        shade.wantsLayer = true
-        shade.layer?.backgroundColor = Self.tint.cgColor
-        blur.addSubview(shade)
-        addSubview(blur)
+        blur.maskImage = Self.mask(corner)
+        return blur
     }
 
-    required init?(coder: NSCoder) { nil }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 
-    override func layout() {
-        super.layout()
-        blur.frame = bounds
-        shade.frame = blur.bounds
-    }
-
-    /// A rounded block whose edges fade out. It stretches to any size from its middle.
-    static func mask() -> NSImage {
-        let cap = corner + feather * 2, side = cap * 2 + 1
+    /// Stretches to any size from its middle.
+    static func mask(_ corner: Double) -> NSImage {
+        let cap = (corner * 1.6).rounded(.up), side = cap * 2 + 1
         let image = NSImage(size: CGSize(width: side, height: side), flipped: false) { all in
-            guard let c = NSGraphicsContext.current?.cgContext else { return false }
-            // Only the soft shadow of a block drawn far outside lands here, which is a blurred block.
-            let far = 4000.0, block = all.insetBy(dx: feather, dy: feather)
-            let scale = c.ctm.a
-            c.setShadow(offset: CGSize(width: far * scale, height: 0), blur: feather * scale, color: NSColor.black.cgColor)
-            c.addPath(CGPath(roundedRect: block.offsetBy(dx: -far, dy: 0), cornerWidth: corner, cornerHeight: corner, transform: nil))
-            c.fillPath()
+            NSColor.black.setFill()
+            NSBezierPath(cgPath: RoundedRectangle(cornerRadius: corner, style: .continuous).path(in: all).cgPath).fill()
             return true
         }
         image.capInsets = NSEdgeInsets(top: cap, left: cap, bottom: cap, right: cap)
         image.resizingMode = .stretch
         return image
     }
+}
+
+enum Icy {
+    static let tint = Color(red: 0.05, green: 0.09, blue: 0.15).opacity(0.44)
+    /// Room around a block in its window, for its shadow.
+    static let shadow = 12.0
+    /// Where a picture's stand-in for the blur is counted from.
+    static let desk = "icyDesk"
+}
+
+private struct IcyStandInKey: EnvironmentKey { static let defaultValue: CGImage? = nil }
+
+extension EnvironmentValues {
+    /// For pictures drawn in memory, where there is no blur: what is behind, blurred already, at two pixels a point.
+    var icyStandIn: CGImage? {
+        get { self[IcyStandInKey.self] }
+        set { self[IcyStandInKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Puts this on the icy glass of what floats over other apps.
+    func icy(_ corner: Double) -> some View { background { IcyBack(corner: corner) } }
 }
 
 struct SheetBack: View {

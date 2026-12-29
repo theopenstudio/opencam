@@ -42,7 +42,7 @@ struct ChatView: View {
             (Text(verbatim: head(l)).fontWeight(.semibold).foregroundStyle(chat.tint(l.from))
                 + Text(verbatim: "  \(ChatTint.clock(l.at))").monospacedDigit().foregroundStyle(Kit.quiet))
                 .font(.kit(.small)).lineLimit(1)
-            Text(verbatim: l.text).font(.kit(.body)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            Text(ChatLinks.styled(l.text)).font(.kit(.body)).tint(.white).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12).padding(.vertical, 8).plate(Kit.Corner.card)
         }
         .frame(maxWidth: .infinity, alignment: own ? .trailing : .leading)

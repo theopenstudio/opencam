@@ -308,7 +308,8 @@ final class StreamTests: XCTestCase {
         XCTAssertFalse(present.chatUp, "Nothing yet, so nothing in the way")
         engine.currentTime = 5
         page.onMessage?(.chat(guest: "guest-a", text: "Can you zoom in?", only: false))
-        try await wait("the block") { self.present.chatUp }
+        try await wait("said by the pill") { self.present.door == .message(from: "guest-a", name: self.model.call.name(of: "guest-a"), text: "Can you zoom in?") }
+        XCTAssertFalse(present.chatUp)
         engine.currentTime = 7
         XCTAssertTrue(present.say("Sure"))
         model.stop()

@@ -436,20 +436,20 @@ final class PresentTests: XCTestCase {
         }
         XCTAssertEqual(titles().first, "Record Area...")
         try await presenting()
-        XCTAssertEqual(titles(), ["Pause", "Stop and Save", "Cancel Recording", "Turn Mic Off", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Show Panel", "Back to OpenCam"])
+        XCTAssertEqual(titles(), ["Pause", "Stop and Save", "Cancel Recording", "Turn Mic Off", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Show Controls", "Back to OpenCam"])
         XCTAssertEqual(present.menu.dock().items.filter { !$0.isSeparatorItem }.map(\.title), titles())
         monitors = [one, two]
         model.togglePause()
         model.toggleMute()
         present.showFace(false)
-        XCTAssertEqual(titles(), ["Go On", "Stop and Save", "Cancel Recording", "Turn Mic On", "Camera: Camera", "Face Size", "Show My Face", "View", "Screens", "Monitor", "Hide from Screen", "Let Someone Join", "Show Panel", "Back to OpenCam"])
+        XCTAssertEqual(titles(), ["Go On", "Stop and Save", "Cancel Recording", "Turn Mic On", "Camera: Camera", "Face Size", "Show My Face", "View", "Screens", "Monitor", "Hide from Screen", "Let Someone Join", "Show Controls", "Back to OpenCam"])
         present.back()
         XCTAssertEqual(titles().first, "Record Area...")
     }
 
     func testCancelThrowsTheTakeInTheTrashWithAWayBack() async throws {
         try await presenting()
-        let movie = try XCTUnwrap(engine.movies.first), menu = NSMenu()
+        let movie = try XCTUnwrap(engine.currentFiles?.movie), menu = NSMenu()
         present.menu.menuNeedsUpdate(menu)
         let item = try XCTUnwrap(menu.items.first { $0.title == "Cancel Recording" })
         _ = NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
