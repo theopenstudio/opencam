@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import ImageIO
+import Render
 import SwiftUI
 
 /// Small pictures for the Library, read and made small away from the main thread, and kept while there is room.
@@ -15,6 +16,9 @@ final class Thumbs: @unchecked Sendable {
         reading.maxConcurrentOperationCount = 4
         reading.qualityOfService = .userInitiated
     }
+
+    /// Something is covered now that wasn't: every picture is read again.
+    func forget() { kept.removeAllObjects() }
 
     private static func key(_ url: URL, _ size: Int) -> NSString { "\(size) \(url.path)" as NSString }
 
@@ -53,7 +57,9 @@ final class Thumbs: @unchecked Sendable {
         maker.appliesPreferredTrackTransform = true
         maker.maximumSize = CGSize(width: size, height: size)
         (maker.requestedTimeToleranceBefore, maker.requestedTimeToleranceAfter) = (.positiveInfinity, .positiveInfinity)
-        return try? maker.copyCGImage(at: CMTime(seconds: 1, preferredTimescale: 600), actualTime: nil)
+        var actual = CMTime.zero
+        guard let image = try? maker.copyCGImage(at: CMTime(seconds: 1, preferredTimescale: 600), actualTime: &actual) else { return nil }
+        return KeyCovers.covered(image, movie: url, at: [1, actual.seconds])
     }
 }
 

@@ -27,7 +27,7 @@ Keep an app or a window out of what you share and record: a call, a stream, a ta
 - A password manager's popup inside a browser is part of the browser's window, so it shows.
 - One tab of a browser can't be hidden. macOS only knows whole windows.
 - Notification banners are not covered.
-- A password or a key inside an app that does show is not found or covered.
+- A password or a key inside an app that does show is not hidden while you share. In a recording it is looked for afterwards, see [Keys and passwords](../editing/keys.md).
 
 ## How to
 

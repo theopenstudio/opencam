@@ -113,6 +113,8 @@ package struct FilmVersions: Codable, Equatable {
             new.title = now.title
             new.partOf = now.partOf
             new.waiting = now.waiting
+            // A key that is covered stays covered in every version.
+            new.keys = now.keys
             // Said out loud: otherwise the layers file would bring back the ones of the version before.
             if LayersFile.exists(for: movie) {
                 new = new.filling([])

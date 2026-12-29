@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Capture
+import Combine
 import Document
 import Render
 import ScreenCaptureKit
@@ -51,6 +52,10 @@ final class SnippetModel: ObservableObject {
         var problem: String?
         /// Stop can be taken back: it goes on where it stopped.
         var canGoOn = false
+        /// How far the look for keys is. nil: there is none.
+        var looking: Double?
+        /// What the look found: how many are covered, how many may be a password, and whether it failed.
+        var covered = 0, asked = 0, unchecked = false
     }
 
     /// What the card says when there is no recording to show.
@@ -103,6 +108,10 @@ final class SnippetModel: ObservableObject {
     /// Videos being made to share, by their recording.
     private var exports: [URL: ExportJob] = [:]
     private var preparing: Set<URL> = []
+    /// Waiting for the look for keys, before their video is made.
+    private var looking: Set<URL> = []
+    /// Tests give it one with a look of their own.
+    var keyFinder = KeyFinder.shared
     /// Go to the Trash as soon as their video has stopped being made.
     private var trashing: Set<URL> = []
     /// Which recording this is, so what was asked for one never does anything to the next.
@@ -830,10 +839,23 @@ final class SnippetModel: ObservableObject {
     func prepare(_ movie: URL) {
         preparing.insert(movie)
         Task {
+            // No video and no picture before the screen was looked at: either could show a key.
+            if keyFinder.needsLook(movie) {
+                await look(movie)
+                if trashing.contains(movie) {
+                    preparing.remove(movie)
+                    return trashNow(movie)
+                }
+                // Nothing of it was read yet, so what changed meanwhile is in it.
+                redo.remove(movie)
+            }
+            noteKeys(movie)
             let still = AVAssetImageGenerator(asset: AVURLAsset(url: movie))
             still.maximumSize = CGSize(width: 720, height: 720)
             still.appliesPreferredTrackTransform = true
-            if let image = try? await still.image(at: .zero).image { change(movie) { $0.picture = NSImage(cgImage: image, size: .zero) } }
+            if let read = try? await still.image(at: .zero), let image = KeyCovers.covered(read.image, movie: movie, at: [0, read.actualTime.seconds]) {
+                change(movie) { $0.picture = NSImage(cgImage: image, size: .zero) }
+            }
             do {
                 let (media, timeline) = try await EditorModel.opened(await TakeLibrary.item(movie))
                 preparing.remove(movie)
@@ -858,6 +880,40 @@ final class SnippetModel: ObservableObject {
                 change(movie) { $0.problem = "The video could not be made: \(error.localizedDescription)" }
             }
         }
+    }
+
+    private func look(_ movie: URL) async {
+        looking.insert(movie)
+        change(movie) { $0.looking = 0 }
+        let watch = keyFinder.$progress.sink { [weak self] all in
+            if let part = all[movie.path] { self?.change(movie) { $0.looking = part } }
+        }
+        await keyFinder.check(movie, first: true)
+        watch.cancel()
+        looking.remove(movie)
+        change(movie) { $0.looking = nil }
+    }
+
+    private func noteKeys(_ movie: URL) {
+        let covered = keyFinder.covered(movie).count, asked = keyFinder.asked(movie).count, failed = keyFinder.failed(movie)
+        change(movie) { ($0.covered, $0.asked, $0.unchecked) = (covered, asked, failed) }
+    }
+
+    /// What is covered in it changed: the video made before is not offered any more, and is made again.
+    func keysChanged(_ movie: URL) {
+        if before?.movie == movie {
+            before?.share = nil
+            before?.made = nil
+        }
+        // Still being looked at for the first time: nothing was made yet.
+        guard !looking.contains(movie) else { return }
+        var shown = false
+        if case .saved(let s)? = card, s.movie == movie { shown = true }
+        if shown {
+            change(movie) { ($0.share, $0.made, $0.progress, $0.picture) = (nil, nil, 0, nil) }
+            noteKeys(movie)
+        }
+        if shown || preparing.contains(movie) || exports[movie] != nil { remake(movie) }
     }
 
     /// A video is still being made. Quitting waits for it no longer than for any export.
@@ -920,12 +976,20 @@ final class SnippetModel: ObservableObject {
         show(nil)
     }
 
-    /// In the Cutting room.
-    func edit() {
+    /// In the Cutting room. `look`: on Masking, with the first key picked.
+    func edit(look: Bool = false) {
         guard case .saved(let s)? = card else { return }
         show(nil)
         windows.openMain()
-        Task { app.openEditor(await TakeLibrary.item(app.library.now(s.movie))) }
+        if look { UserDefaults.standard.set("cuts", forKey: "editTab") }
+        Task {
+            app.openEditor(await TakeLibrary.item(app.library.now(s.movie)))
+            guard look, let edit = app.edit else { return }
+            for _ in 0..<100 where !edit.ready { try? await Task.sleep(for: .milliseconds(100)) }
+            guard app.edit === edit else { return }
+            let rows = edit.keyRows
+            if let first = rows.first(where: { $0.key.asks }) ?? rows.first(where: { $0.key.isCovered }) { edit.pickKey(first.id) } else { edit.show(.blurs) }
+        }
     }
 
     func trash() {
@@ -934,6 +998,7 @@ final class SnippetModel: ObservableObject {
         guard holds(s.movie) == nil else {
             trashing.insert(s.movie)
             exports[s.movie]?.cancel()
+            keyFinder.cancel(s.movie)
             return
         }
         trashNow(s.movie)
