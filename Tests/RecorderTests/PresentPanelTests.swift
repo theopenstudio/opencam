@@ -63,12 +63,12 @@ final class PresentPanelTests: XCTestCase {
         present.people = { [unowned self] in inCall }
         present.cards = { [unowned self] in cards }
         present.removePerson = { [unowned self] in removed.append($0) }
-        present.openStream = { [unowned self] in
+        present.openStream = { [unowned self] _ in
             opened += 1
             stream = "room-1"
             return true
         }
-        present.openStreamQuietly = present.openStream
+        present.openStreamQuietly = { [unowned self] in present.openStream(false) }
         present.copyStreamLink = { [unowned self] in copies += 1 }
         present.mailLink = { [unowned self] in
             guard mailWorks else { return false }
@@ -262,7 +262,7 @@ final class PresentPanelTests: XCTestCase {
         XCTAssertEqual(opened, 1)
         XCTAssertTrue(present.panelUp)
         XCTAssertNil(present.door)
-        present.openStream = { false }
+        present.openStream = { _ in false }
         stream = nil
         present.showPanel(true)
         present.copyFromPanel()

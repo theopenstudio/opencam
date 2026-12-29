@@ -4,9 +4,9 @@ Record your screen and your face while people join by a link and watch, talk and
 
 ## Rules
 
-- **Stream** asks for the monitors as Present does, copies the link, takes OpenCam's window away and runs the take. Before it can, guest calls have to be on and set up: if not, Stream says what is missing and opens that place in Settings. Present always works.
+- **Start stream** on Home and **Stream** in Record open the invite first. Starting it takes OpenCam's window away and runs the take. Before it can, guest calls have to be on and set up. Present always works. A right-click on Stream, with several monitors, still starts on them at once.
 - It can start in the middle of a take, and while you present: **Let Someone Join** in the menu. The take goes on in the same file.
-- Who opens the link waits. A card on your monitor shows their picture and name: **Let in** or **Not now**. Nobody comes in without Let in.
+- Who opens the link waits. The panel shows their picture and name, or a card near your face while the panel is hidden: **Let in** or **Not now**. Nobody comes in without Let in.
 - People can join at any time, also in the middle of a take, with the same link. Each is let in, floats beside the others, has a place of their own in the video and a recording of their own from when they came. Up to four are in the picture at once. Anyone after that is heard and recorded, and is not in the picture. With three or four their faces are smaller, also when yours is large.
 - They see the monitor you are on, live, and never one that isn't ticked.
 - **View**, switched while recording: Faces Over the Screen, Faces Beside the Screen, Faces Above the Screen, Just Us (Just Me with nobody there) and Only the Screen.
@@ -18,8 +18,8 @@ Record your screen and your face while people join by a link and watch, talk and
 
 - **Start stream** on Home and **Stream** in Record open a dark card in the middle of the window: **Invite people**. Nothing is recorded, no call is open and nobody can come in before **Start streaming**.
 - The link with **Copy link**, and a line for one or more email addresses with **Email it**. That opens a ready mail in your own mail app, and you send it. OpenCam sends nothing itself and keeps no list. An address that isn't one is said under the line, and then no mail is made.
-- With more than one monitor, which ones: each with its picture, ticked as last time.
-- Return starts, Esc cancels. A link that was neither copied nor mailed is copied when the stream starts. One that was is left alone, so what you copied since stays.
+- With more than one monitor, which ones: each with its picture, ticked as last time. A whole monitor added on Home is the one ticked. With two or more ticked, **Show** says how the video has them.
+- Return starts, and in the email line it mails, so going live is never a slip there. Esc cancels. A link that was neither copied nor mailed is copied when the stream starts. One that was is left alone, so what you copied since stays.
 - With guest calls off or not set up, the card says what is missing, with the button to that place in Settings, and shows no link.
 - In the middle of a take the list of monitors with **Just me** and **People can join** stays as it is.
 
@@ -61,13 +61,15 @@ Record your screen and your face while people join by a link and watch, talk and
 3. Click Copy link and send it, or type email addresses and click Email it. With more than one monitor, tick yours. Then click Start streaming.
 4. Click Let in for each person, in the panel. During a take, to let people join, choose Let Someone Join in the menu, or click Present and pick People can join.
 5. To write to them, move over your face and click the chat button. To hide the chat, click its small x.
-6. Change how you all show under View. Stop and Save ends the take. Leave the room to end the call.
+6. Change how you all show under View in the menu on your face. Stop in the panel ends the take. Leave the room to end the call.
 7. Pick Circle, Square or Wide under Faces to change everybody's shape.
 8. In the panel, turn a screen on or off under Screens. Hide gives you the whole monitor back, and the pill in the corner brings the panel up again.
 
 ## Not checked yet
 
 **A stream has not been tried with real people on a real Mac.** Still to try: the link, the card at the door, several people joining at different moments, what they see, each one's recording, and the chat over a real screen: how the glass looks on a white page, and typing in it with another app in front.
+
+The invite and the shapes of the faces are tested in the same way: still to try are typing an address in it, Return and Esc on a real keyboard, and square and wide faces of guests in a real call.
 
 The panel is tested with made-up monitors and people, and its pictures were drawn in memory, without the blur. On a real Mac, still to try: how it looks over real windows, clicks going through its glass and between its buttons, scrolling a long list, typing an address with another app in front, the menu behind the three dots, and adding and removing a real monitor in the middle of a take.
 
@@ -88,4 +90,4 @@ The panel is tested with made-up monitors and people, and its pictures were draw
 
 ## Code
 
-`Sources/App/Present`: `PresentPanel` has the panel, its glass and the sums for its place (`PanelPlaces`), `PresentWindows` its windows: the glass, which clicks go through, the column of buttons over it, and the pill. `PresentModel` puts screens in and out (`turn`). `PresentChat` has the chat, `PresentDoor` the card at the door, and `StreamFlow` opens the stream's room. The rest is as in [Present](present.md#code).
+`Sources/App/Present`: `PresentPanel` has the panel, its glass and the sums for its place (`PanelPlaces`), `PresentWindows` its windows: the glass, which clicks go through, the column of buttons over it, and the pill. `PresentModel` puts screens in and out (`turn`). `PresentChat` has the chat, `PresentDoor` the card at the door, and `StreamInvite` the invite, and `StreamFlow` opens the stream's room. The rest is as in [Present](present.md#code).

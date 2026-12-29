@@ -91,21 +91,11 @@ final class StreamInvite: ObservableObject {
         }
     }
 
-    /// The addresses in what was typed, with commas or spaces between them.
-    static func people(_ text: String) -> (good: [String], bad: [String]) {
-        var good: [String] = [], bad: [String] = []
-        for part in text.split(whereSeparator: { $0 == "," || $0 == ";" || $0.isWhitespace }).map(String.init) {
-            guard let one = GuestEmail.clean(part) else { bad.append(part); continue }
-            if !good.contains(one) { good.append(one) }
-        }
-        return (good, bad)
-    }
-
     /// A ready mail in the person's own mail app. They send it.
     func email() {
         guard let room, link != nil else { return }
-        let people = Self.people(address)
-        if let bad = people.bad.first { return said = "\(bad) is not an email address." }
+        let people = PanelPlaces.addresses(address)
+        if let bad = people.bad { return said = "\"\(SnippetPlaces.short(bad, 24))\" isn't an email address." }
         guard !people.good.isEmpty else { return }
         let was = app.problem
         app.problem = nil

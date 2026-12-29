@@ -152,7 +152,7 @@ final class StreamInviteTests: XCTestCase {
         invite.address = "sam@example.com, kim@"
         invite.email()
         XCTAssertTrue(mails.isEmpty)
-        XCTAssertEqual(invite.said, "kim@ is not an email address.")
+        XCTAssertEqual(invite.said, "\"kim@\" isn't an email address.")
         XCTAssertFalse(invite.taken)
         invite.address = "sam@example.com"
         XCTAssertNil(invite.said, "Gone when you type")
