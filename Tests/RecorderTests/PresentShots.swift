@@ -392,7 +392,8 @@ final class PresentShots: XCTestCase {
                        chat: Bool = true, new: Int = 0, paused: Bool = false, door: PresentModel.Door? = nil, open: PresentDrop.Open = .none,
                        lines: ChatModel? = nil, corner: PillPlaces.Place? = nil, noCamera: Bool = false, size screen: CGSize = PresentShots.room, _ folder: URL) async throws {
         let room = CGRect(origin: .zero, size: screen), back = try desk(kind, screen)
-        let face = CGRect(x: screen.width - d * shape.ratio - 90, y: high ? screen.height - d - 30 : 40, width: d * shape.ratio, height: d)
+        let start = CGRect(x: screen.width - d * shape.ratio - 90, y: high ? screen.height - d - 30 : 40, width: d * shape.ratio, height: d)
+        let face = corner == nil ? PillPlaces.over(start, in: room, of: room) : start
         let size = PillPlaces.size(chat: chat), pill = corner.map { PillPlaces.placed($0, size, in: room) } ?? PillPlaces.pill(size, face: face, guests: [], in: room)
         // As `PresentWindows.side` has it.
         let above = corner == nil ? PillPlaces.above(pill, face: face) : pill.midY < room.midY, near = corner == nil ? face : pill
@@ -486,6 +487,7 @@ final class PresentShots: XCTestCase {
         try await glass("all-below", .white, high: true, open: .all(state, height: 0), folder)
         try await glass("chat-empty", .white, open: .chat(PillPlaces.chat), lines: ChatModel(), folder)
         try await glass("knock-over-chat", .busy, door: .knock(sam, more: 0, letting: true), open: .chat(PillPlaces.chat), lines: talk(), folder)
+        try await glass("whole-under", .white, chat: false, folder)
         try await glass("whole-top-right", .white, chat: false, corner: .init(x: 1, y: 1), folder)
         try await glass("whole-bottom-left-open", .white, chat: false, open: .all(alone, height: 0), corner: .init(x: 0, y: 0), folder)
         try await glass("whole-tip", .busy, chat: false, door: .tip, folder)

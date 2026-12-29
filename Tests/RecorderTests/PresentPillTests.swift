@@ -87,15 +87,41 @@ final class PresentPillTests: XCTestCase {
         PillPlaces.pill(PillPlaces.size(chat: true), face: face, guests: guests, in: room)
     }
 
-    func testAboveAFaceThatIsLowAndBelowOneThatIsHigh() {
+    func testUnderTheFaceInTheMiddleAndAboveOnlyWithNoRoom() {
         let room = CGRect(x: 0, y: 70, width: 1920, height: 985)
-        let low = CGRect(x: 800, y: 150, width: 270, height: 270), high = CGRect(x: 800, y: 700, width: 270, height: 270)
+        for y in [150.0, 400, 700] {
+            let face = CGRect(x: 800, y: y, width: 270, height: 270), at = place(face, [], room)
+            XCTAssertEqual(at.maxY, face.minY - 8)
+            XCTAssertEqual(at.midX, face.midX)
+        }
+        let low = CGRect(x: 800, y: 75, width: 270, height: 270)
         XCTAssertEqual(place(low, [], room).minY, low.maxY + 8)
         XCTAssertEqual(place(low, [], room).midX, low.midX)
-        XCTAssertEqual(place(high, [], room).maxY, high.minY - 8)
-        // No room above or below on the side it wants: the other one.
-        let tall = CGRect(x: 800, y: 200, width: 270, height: 850)
-        XCTAssertEqual(place(tall, [], room).maxY, tall.minY - 8)
+    }
+
+    /// Wherever your face is put, on every monitor: it comes in just far enough, and the pill is right under its middle.
+    func testTheFaceLeavesRoomForThePillUnderItsMiddle() {
+        for size in sizes {
+            let screen = CGRect(origin: CGPoint(x: -300, y: 100), size: size)
+            let room = CGRect(x: screen.minX, y: screen.minY + 70, width: size.width, height: size.height - 95), d = SnippetPlaces.face(on: screen)
+            for wide in [1.0, 16.0 / 9] {
+                for x in [screen.minX, screen.midX - d / 2, screen.maxX - d * wide] {
+                    for y in [screen.minY, screen.midY - d / 2, screen.maxY - d] {
+                        let face = CGRect(x: x, y: y, width: d * wide, height: d), kept = PillPlaces.over(face, in: room, of: screen)
+                        XCTAssertEqual(kept.size, face.size)
+                        XCTAssertTrue(screen.contains(kept), "\(size) \(face)")
+                        XCTAssertEqual(PillPlaces.over(kept, in: room, of: screen), kept, "Once is enough")
+                        for chat in [false, true] {
+                            let at = PillPlaces.pill(PillPlaces.size(chat: chat), face: kept, guests: [], in: room)
+                            XCTAssertEqual(at.midX, kept.midX, accuracy: 0.01, "\(size) \(face)")
+                            XCTAssertEqual(at.maxY, kept.minY - 8, accuracy: 0.01, "\(size) \(face)")
+                        }
+                    }
+                }
+            }
+            let middle = CGRect(x: screen.midX - d / 2, y: screen.midY - d / 2, width: d, height: d)
+            XCTAssertEqual(PillPlaces.over(middle, in: room, of: screen), middle, "With room already nothing moves")
+        }
     }
 
     func testInEveryCornerOfEveryMonitorItIsInsideAndOffTheFace() {
@@ -133,14 +159,14 @@ final class PresentPillTests: XCTestCase {
             XCTAssertTrue(room.contains(at))
             XCTAssertFalse(guests.contains { $0.intersects(at) }, "\(at) \(guests)")
         }
-        // In the middle there is room below.
-        let middle = CGRect(x: 800, y: 300, width: 200, height: 200), over = CGRect(x: 800, y: 505, width: 200, height: 200)
-        XCTAssertEqual(place(middle, [over], room).maxY, middle.minY - 8)
+        // A guest right under your face: above it.
+        let middle = CGRect(x: 800, y: 500, width: 200, height: 200), under = CGRect(x: 800, y: 295, width: 200, height: 200)
+        XCTAssertEqual(place(middle, [under], room).minY, middle.maxY + 8)
     }
 
     func testWhatOpensIsOnTheFarSide() {
         let room = CGRect(x: 0, y: 70, width: 1920, height: 985)
-        let low = CGRect(x: 800, y: 150, width: 270, height: 270), pill = place(low, [], room)
+        let low = CGRect(x: 800, y: 75, width: 270, height: 270), pill = place(low, [], room)
         let size = CGSize(width: 290, height: 300)
         XCTAssertEqual(PillPlaces.drop(size, pill: pill, above: true, face: low, in: room).minY, pill.maxY + 6)
         let high = CGRect(x: 800, y: 700, width: 270, height: 270), under = place(high, [], room)
@@ -247,6 +273,32 @@ final class PresentPillTests: XCTestCase {
         present.start(on: [one])
         try await wait("again") { self.present.isOn }
         XCTAssertEqual(present.windows.wanted.pill, at)
+    }
+
+    /// Dropped about under your face, it is right under it again. In the corner your face comes in for it, in the video too.
+    func testLetGoNearYourFaceItIsUnderItsMiddleAgain() async throws {
+        try await presenting(stream: nil)
+        let first = try XCTUnwrap(present.windows.wanted.pill)
+        XCTAssertEqual(first.midX, present.circle.midX, accuracy: 0.01)
+        XCTAssertEqual(first.maxY, present.circle.minY - 8, accuracy: 0.01)
+        present.putPill(.init(x: 0, y: 1))
+        let corner = CGRect(x: one.frame.maxX - present.circle.width, y: one.frame.minY, width: present.circle.width, height: present.circle.height)
+        present.faceMoved(to: corner)
+        present.dragEnded()
+        XCTAssertEqual(present.circle, corner, "With the pill somewhere else your face goes all the way")
+        let there = model.scene.scene.card(.me)?.box
+        let home = PillPlaces.over(corner, in: one.room, of: one.frame)
+        present.pillMoved(to: CGRect(x: home.midX - first.width / 2 + 20, y: home.minY - 8 - first.height - 15, width: first.width, height: first.height))
+        present.dragEnded()
+        XCTAssertNil(present.pillPlace)
+        XCTAssertEqual(present.circle, home)
+        XCTAssertNotEqual(model.scene.scene.card(.me)?.box, there, "The video has your face where the monitor has it")
+        let pill = try XCTUnwrap(present.windows.wanted.pill)
+        XCTAssertEqual(pill.midX, home.midX, accuracy: 0.01)
+        XCTAssertEqual(pill.maxY, home.minY - 8, accuracy: 0.01)
+        // Your face dragged into the corner again stops where the pill still fits.
+        present.faceMoved(to: corner)
+        XCTAssertEqual(present.circle, home)
     }
 
     func testDraggingThePillChangesNothingInTheVideo() async throws {
