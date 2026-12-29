@@ -60,7 +60,7 @@ package extension Timeline {
     /// Every stretch where a layer shows, by start. Like blurs, a layer stays on what it was put on: it goes along with a part that was moved or copied,
     /// and a layer whose part was cut has none.
     func layerRuns(_ pieces: [Piece]) -> [LayerRun] {
-        let all = (layers ?? []).filter(\.isUsable)
+        let all = joinedLayers.filter(\.isUsable)
         guard !all.isEmpty else { return [] }
         let (stretches, once) = Self.stretches(pieces)
         func played(_ l: Layer, before t: Double, after: Bool) -> Double { Self.played(l, before: t, after: after, once) }

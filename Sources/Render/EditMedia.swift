@@ -537,7 +537,8 @@ package struct EditMedia {
         let cards = owns.map { CardTrack(source: $0.source, track: $0.track.trackID, turns: $0.turns, cubes: $0.colors.map { ($0.at, $0.grade.flatMap { GradeTools.cube($0) }) }, has: $0.source.isScreen ? $0.has : nil) }
         let whole = videoSize(t, size), resized = whole != frameSize(t)
         let laid = videoOut == nil ? LaidLayers() : try layLayers(t, pieces: pieces, in: out, size: whole)
-        if let videoOut, !covers.isEmpty || !laid.draws.isEmpty || hasScreen || zoomed || arranged || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil || resized {
+        let dark = videoOut == nil ? [] : t.blacked(pieces, in: length)
+        if let videoOut, !dark.isEmpty || !covers.isEmpty || !laid.draws.isEmpty || hasScreen || zoomed || arranged || shape != .native || !t.hidden.isEmpty || mixed || colored || !stretched.isEmpty || room != nil || resized {
             let v = AVMutableVideoComposition()
             v.customVideoCompositorClass = SceneCompositor.self
             v.renderSize = whole
@@ -546,10 +547,10 @@ package struct EditMedia {
             func instruction(_ range: CMTimeRange, passthrough: Bool = false, layers: [LayerDraw] = []) -> SceneInstruction {
                 SceneInstruction(range, camera: videoOut.trackID, screen: screenOut?.trackID, screenHas: several ? screenHas : nil, turns: turns, scenes: scenes, blurs: t.hidden, before: before, pieces: pieces,
                                  colors: colored ? colors : [], shapes: stretched, room: room, second: room == nil ? [] : second, passthrough: passthrough ? videoOut.trackID : nil, layers: layers,
-                                 cards: cards, flipped: t.flipped == true, chosen: size != .camera, glides: glides, stills: stills.mapValues(\.trackID), grounds: grounds, covers: covers)
+                                 cards: cards, flipped: t.flipped == true, chosen: size != .camera, glides: glides, stills: stills.mapValues(\.trackID), grounds: grounds, covers: covers, dark: dark)
             }
             // When the fix is all there is to draw, the frames it does not touch are passed through as they are.
-            let plain = !hasScreen && !zoomed && !arranged && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity && !resized
+            let plain = dark.isEmpty && !hasScreen && !zoomed && !arranged && shape == .native && t.hidden.isEmpty && !mixed && !colored && room == nil && base.transform == .identity && !resized
             // With covers, every picture is composed: a passed-through one is only there when its file has a new one.
             if plain, covers.isEmpty, !stretched.isEmpty || !laid.draws.isEmpty {
                 var parts = laid.draws.map { CMTimeRange(start: Self.time($0.start), end: Self.time($0.end)) }

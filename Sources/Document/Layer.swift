@@ -97,6 +97,10 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
     private mutating func set(_ key: String, _ value: Double?) { if value?.isFinite != false { fields[key] = value.map(JSONValue.number) } }
 
     package var id: String { get { text("id") ?? "" } set { set("id", newValue) } }
+    /// After a split, on the second half: the id of the half before it. While the two touch and look alike they play as one, see `joinedLayers`.
+    package var goesOn: String? { get { text("goesOn") } set { set("goesOn", newValue) } }
+    /// And the words a split caption had before it.
+    package var whole: String? { get { text("whole") } set { set("whole", newValue) } }
     /// nil: a kind this version does not know.
     package var kind: Kind? { text("kind").flatMap(Kind.init) }
     package var by: String { get { text("by") ?? Self.you } set { set("by", newValue) } }
@@ -294,5 +298,46 @@ extension Edit {
         if t.layers == nil, LayersFile.read(for: movie) == nil { return self }
         try LayersFile.write(t.layers ?? [], for: movie)
         return filling([])
+    }
+}
+
+extension Layer {
+    /// This and `next`, its second half, as the one they were. nil: they don't go on from each other any more, because one was moved, trimmed or changed.
+    func joined(_ next: Layer) -> Layer? {
+        guard isUsable, next.isUsable, kind != .transition, abs(end - next.start) < 0.0005, next.enter == .cut else { return nil }
+        var a = fields, b = next.fields
+        for key in ["id", "start", "end", "from", "enter", "answered", "note", "goesOn", "whole", "text"] { a[key] = nil; b[key] = nil }
+        guard a == b else { return nil }
+        var one = self
+        one.end = next.end
+        if kind == .caption {
+            func plain(_ s: String) -> [String.SubSequence] { s.replacingOccurrences(of: "*", with: "").split(whereSeparator: \.isWhitespace) }
+            // A word that was changed in one of them makes them two captions.
+            guard let whole = next.whole, plain((words ?? "") + " " + (next.words ?? "")) == plain(whole) else { return nil }
+            one.words = whole
+        }
+        return one
+    }
+}
+
+package extension Timeline {
+    /// The layers as they play: halves of a split that still touch are one again, so a split changes nothing in the video.
+    var joinedLayers: [Layer] {
+        var all = layers ?? []
+        guard all.contains(where: { $0.goesOn != nil }) else { return all }
+        var found = true
+        while found {
+            found = false
+            for j in all.indices {
+                guard let before = all[j].goesOn, let i = all.firstIndex(where: { $0.id == before }), i != j, let one = all[i].joined(all[j]) else { continue }
+                let gone = all[j].id
+                all[i] = one
+                for k in all.indices where all[k].goesOn == gone { all[k].goesOn = one.id }
+                all.remove(at: j)
+                found = true
+                break
+            }
+        }
+        return all
     }
 }

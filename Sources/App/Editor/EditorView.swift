@@ -518,13 +518,18 @@ struct EditTimeline: View {
                 }
                 .pointer(pointer)
                 .contextMenu {
-                    if let id = overBlur { BlurMenu(edit: edit, id: id) }
-                    if let id = overNote { NoteMenu(edit: edit, id: id) }
+                    if let id = overBlur { BlurMenu(edit: edit, id: id, at: edit.left + mouse.x * perPoint(width)) }
+                    if let id = overNote { NoteMenu(edit: edit, id: id, at: edit.left + mouse.x * perPoint(width)) }
                     switch over {
                     case let .layout(part)?, let .layoutEnd(part, _)?:
                         LayoutChoicesMenu(edit: edit, time: (part.range.start + part.range.end) / 2)
-                        if edit.canJoinScreen(at: part.range.start) { Divider(); Button("Join with the Part Before") { edit.joinScreen(at: part.range.start) } }
-                    case let .layoutRow(t)?: LayoutChoicesMenu(edit: edit, time: t)
+                        Divider()
+                        splitViewItem(edit.left + mouse.x * perPoint(width))
+                        if edit.canJoinScreen(at: part.range.start) { Button("Join with the Part Before") { edit.joinScreen(at: part.range.start) } }
+                    case let .layoutRow(t)?:
+                        LayoutChoicesMenu(edit: edit, time: t)
+                        Divider()
+                        splitViewItem(edit.left + mouse.x * perPoint(width))
                     case let .item(source, t)?, let .itemEnd(source, t, _, _)?: itemMenu(source, at: t)
                     case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
                     case let .edge(id, _)?: Button("Don't Cut") { edit.restore(id) }
@@ -585,16 +590,45 @@ struct EditTimeline: View {
             Button("Use Camera 1") { edit.switchCamera(1, in: s) }
             Button("Use Camera 2") { edit.switchCamera(2, in: s) }
         }
-        Button("Split Here") {
-            edit.scrub(to: edit.left + mouse.x * perPoint(width))
-            edit.split()
-        }
+        splitMenu(s, width)
         ShapeMenu(edit: edit) { edit.recorded(at: edit.left + mouse.x * perPoint(width)) }
         let all = edit.sections
         Button("Move to Start") { edit.move(s, before: all.first?.section) }.disabled(all.first?.section == s)
         Button("Move to End") { edit.move(s, before: nil) }.disabled(all.last?.section == s)
         Divider()
         Button("Delete") { edit.delete(s) }
+    }
+
+    private func splitViewItem(_ v: Double) -> some View {
+        Button("Split View Here") { edit.scrub(to: v); edit.splitScreen() }.disabled(!edit.canSplitScreen(at: edit.recorded(at: v))).howTo("Split")
+    }
+
+    /// Which of the two rows is at this height.
+    private func track(at y: Double) -> Timeline.Track? {
+        if y >= Self.ruler, y < Self.ruler + tall { return .picture }
+        let voiceTop = Self.ruler + tall + Self.gap
+        return y >= voiceTop && y < voiceTop + tall ? .voice : nil
+    }
+
+    /// The splits of the row under the mouse, and what goes with a stretch such a split made.
+    @ViewBuilder private func splitMenu(_ s: Timeline.Section, _ width: Double) -> some View {
+        let v = edit.left + mouse.x * perPoint(width), t = edit.recorded(at: v), row = track(at: mouse.y)
+        // Footage that was put in: its picture and voice are one.
+        let other = if case let .part(id) = s { edit.timeline.cuts.first { $0.id == id }?.fill?.isHere != true } else { false }
+        if other {
+            Button("Split Part Here") { edit.scrub(to: v); edit.splitPartHere() }.disabled(!edit.canSplitPart(at: v)).howTo("Split")
+        } else if let row {
+            Button(row == .voice ? "Split Voice Here" : "Split Picture Here") { edit.scrub(to: v); edit.splitRow(row) }.disabled(!edit.canSplitRow(row, at: t)).howTo("Split")
+        }
+        Button("Split Everything Here") { edit.scrub(to: v); edit.split() }.disabled(!edit.canSplitEverything(at: v)).howTo("Split")
+        if let row, !other, let r = edit.offStretch(row, at: v, in: s) {
+            if row == .voice {
+                Button(edit.isSilent(r) ? "Bring Voice Back" : "Silence Voice") { edit.change("Silence") { $0.toggleQuiet(r, in: edit.length) } }.howTo("Silence")
+            } else {
+                Button(edit.isPictureHidden(r) ? "Bring Picture Back" : "Hide Picture") { edit.togglePictureHidden(r) }.howTo("Split")
+            }
+            if edit.canJoinRow(row, r) { Button("Join with the Part Before") { edit.joinRow(row, r) }.howTo("Split") }
+        }
     }
 
     private var labels: some View {
@@ -908,10 +942,10 @@ struct EditTimeline: View {
         case .layoutEnd? where abs(now.x - press.x) < 2 && item(at: press, per) != nil: clickItem(at: now, per)
         case .head? where abs(now.x - press.x) < 3 && layout(at: press, per) != nil:  // a click on the Layout row
             laying = .init(time: edit.recorded(at: v), x: now.x)
-        case .head? where abs(now.x - press.x) < 3, .section? where !moving: edit.select(view: v)
+        case .head? where abs(now.x - press.x) < 3, .section? where !moving: edit.select(view: v, row: track(at: press.y))
         case .trim? where trimmed == 0:
             edit.scrub(to: v)
-            edit.select(view: v)
+            edit.select(view: v, row: track(at: press.y))
         case let .section(s)?: if let to = edit.drop(s, at: v) { edit.move(s, before: to.before) }
         default: break
         }
@@ -1011,17 +1045,28 @@ struct EditTimeline: View {
         let top = Self.ruler, voiceTop = Self.ruler + tall + Self.gap, both = tall * 2 + Self.gap
 
         // Every part is a block of its own, with a gap between.
-        var blocks: [CGRect] = [], starts: [Double] = []
+        var blocks: [CGRect] = [], starts: [Double] = [], ranges: [Timeline.Range] = []
         for part in edit.blocks where part.end > left && part.start < right {
             let begin = (axis.view(part.start) + axis.added(at: part.start) - shownLeft) / per
             let from = max(-8, begin), to = min(width + 8, x(part.end))
             guard to > from else { continue }
             blocks.append(CGRect(x: from, y: top, width: to - from, height: tall))
             starts.append(part.start + (from - begin) * per)
+            ranges.append(part)
         }
+        /// Each row is divided also where it alone was split.
+        func divided(_ track: Timeline.Track) -> [CGRect] {
+            let splits = t.splits(of: track)
+            return zip(blocks, ranges).flatMap { b, part -> [CGRect] in
+                let at = splits.filter { $0 > part.start + 0.001 && $0 < part.end - 0.001 }.map(x).filter { $0 > b.minX && $0 < b.maxX }
+                let edges = [b.minX] + at + [b.maxX]
+                return zip(edges, edges.dropFirst()).map { CGRect(x: $0, y: b.minY, width: $1 - $0, height: b.height) }
+            }
+        }
+        let pictureBlocks = divided(.picture), voiceBlocks = divided(.voice)
         func shape(_ y: Double) -> Path {
             var p = Path()
-            for b in blocks {
+            for b in y == top ? pictureBlocks : voiceBlocks {
                 let r = CGRect(x: b.minX + 2.5, y: y, width: max(1, b.width - 5), height: tall)
                 p.addRoundedRect(in: r, cornerSize: CGSize(width: min(6, r.width / 2), height: 6))
             }
@@ -1124,6 +1169,19 @@ struct EditTimeline: View {
             }
         }
         silence()
+        for q in t.dark ?? [] {
+            for r in spans(q.start, q.end, top, tall) {
+                c.fill(Path(r), with: .color(.black.opacity(0.85)))
+                if r.width > 40 { c.draw(Text("hidden").font(.system(size: 11)).foregroundColor(.white.opacity(0.7)), at: CGPoint(x: r.midX, y: top + tall / 2)) }
+            }
+        }
+        // Where one row alone was split inside a moved or copied part of this take.
+        for track in [Timeline.Track.picture, .voice] {
+            let y = track == .picture ? top : voiceTop
+            for s in edit.rowStretches(track) where s.own && edit.axis.inside(s.view + s.length / 2) != nil {
+                if edit.axis.inside(s.view - 0.001) != nil { c.fill(Path(CGRect(x: (s.view - shownLeft) / per - 2.5, y: y, width: 5, height: tall)), with: .color(.black)) }
+            }
+        }
         // Not the ones inside something that was recorded over.
         for cut in t.cuts where cut.on && cut.gone != true && cut.fill == nil && cut.end >= left && cut.start < right && !edit.hidesCuts && axis.view(cut.end) - axis.view(cut.start) - axis.added(at: cut.start) > 0.001 {
             let r = rect(cut.start, cut.end, top, both)
@@ -1140,7 +1198,7 @@ struct EditTimeline: View {
         }
         var selected: Timeline.Range?
         switch edit.selection {
-        case .card?: break
+        case .card?, .voice?, .picture?: break
         case let .clip(r)?: selected = r
         case let .cut(id)?: selected = (t.cuts.first { $0.id == id } ?? edit.finds?.cuts?.first { $0.id == id }).map { .init(start: $0.start, end: $0.end) }
         case .blur?, .note?, .layer?, nil: break
@@ -1273,6 +1331,18 @@ struct EditTimeline: View {
             selected = nil
             let from = max(-4, (b.view - shownLeft) / per), to = min(width + 4, (b.end - shownLeft) / per)
             if to > from { c.stroke(Path(roundedRect: CGRect(x: from, y: top, width: to - from, height: both), cornerRadius: 3), with: .color(.white), lineWidth: 3) }
+        }
+        // A stretch of one row is outlined in that row only.
+        let stretch: (track: Timeline.Track, range: Timeline.Range)? = switch edit.selection {
+        case let .voice(r)?: (.voice, r)
+        case let .picture(r)?: (.picture, r)
+        default: nil
+        }
+        if let stretch {
+            for s in edit.rowStretches(stretch.track) where s.own && s.range == stretch.range {
+                let r = CGRect(x: (s.view - shownLeft) / per, y: stretch.track == .picture ? top : voiceTop, width: s.length / per, height: tall)
+                c.stroke(Path(roundedRect: r, cornerRadius: 3), with: .color(.white), lineWidth: 3)
+            }
         }
         if let s = selected, s.length > 0 { c.stroke(Path(roundedRect: rect(s.start, s.end, top, both), cornerRadius: 3), with: .color(.white), lineWidth: 3) }
         if let start = edit.cutIn { c.fill(Path(CGRect(x: x(start) + edit.cutInside / per - 1, y: 0, width: 3, height: height)), with: .color(.orange)) }
@@ -1476,8 +1546,8 @@ struct EditorBar: View {
                 Group {
                     ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
                     ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
-                    ControlButton("Split", "S", "square.split.2x1", help: "Split") { edit.split() }
-                    ControlButton(isCut ? "Don't cut" : item != nil ? "Hide" : edit.selectedBlur != nil ? "Unmask" : edit.selectedNote != nil ? "End note" : "Delete", "Delete", isCut ? "plus.rectangle" : item != nil ? "eye.slash" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut",
+                    ControlButton("Split", "C", "square.split.2x1", help: "Split") { edit.split() }
+                    ControlButton(isCut ? "Don't cut" : pickedStretch ?? (item != nil ? "Hide" : edit.selectedBlur != nil ? "Unmask" : edit.selectedNote != nil ? "End note" : "Delete"), "Delete", isCut ? "plus.rectangle" : item != nil ? "eye.slash" : edit.selectedBlur != nil ? "eye" : edit.selectedNote != nil ? "xmark.circle" : "trash", help: edit.selectedNote != nil ? "End a note" : "Delete or Don't cut",
                                   tip: stays ? "It's the only thing in the video here, so it can't be hidden." : nil) { edit.deleteSelection() }
                         .disabled(edit.selection == nil && edit.picked.isEmpty || stays)
                     if let all = edit.showAllScreens {
@@ -1521,6 +1591,15 @@ struct EditorBar: View {
 
     /// The person or screen that is picked, on the picture or on its row.
     private var item: CardSource? { if edit.picked.isEmpty, case let .card(source)? = edit.selection { source } else { nil } }
+    /// What Delete does to a picked stretch of the Picture or Voice row.
+    private var pickedStretch: String? {
+        guard edit.picked.isEmpty else { return nil }
+        switch edit.selection {
+        case let .voice(r)?: return edit.isSilent(r) ? "Unsilence" : "Silence"
+        case let .picture(r)?: return edit.isPictureHidden(r) ? "Unhide" : "Hide"
+        default: return nil
+        }
+    }
     /// It is all there is where it was picked.
     private var stays: Bool { item.map { !edit.canHideCard($0) } ?? false }
 

@@ -25,7 +25,7 @@ final class Laying {
 extension EditorModel {
     // MARK: Their files
 
-    private func keys(_ t: Timeline) -> Set<String> { Set((t.layers ?? []).filter(\.isUsable).compactMap(LayerMedia.key)) }
+    private func keys(_ t: Timeline) -> Set<String> { Set(((t.layers ?? []) + t.joinedLayers).filter(\.isUsable).compactMap(LayerMedia.key)) }
 
     /// A layer added, changed or brought back by undo may need a file that isn't open. The rest plays meanwhile.
     func openNewLayers() {

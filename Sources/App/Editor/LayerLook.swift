@@ -43,9 +43,30 @@ extension Layer.Enter {
     var title: String { switch self { case .cut: "At once"; case .fade: "Fade"; case .pop: "Pop"; case .slide: "Slide" } }
 }
 
+/// The split in the menu of one layer, mask or note. `view`: under the mouse, in the timeline's time, or nil to split at the playhead, offered only where it can be.
+struct SplitItem: View {
+    let edit: EditorModel
+    var view: Double?
+    let can: (Double) -> Bool
+    let split: (Double) -> Void
+
+    var body: some View {
+        if let view {
+            Button("Split Here") {
+                edit.scrub(to: view)
+                split(edit.recorded(at: view))
+            }.disabled(!can(edit.recorded(at: view))).howTo("Split")
+        } else if can(edit.head.recorded) {
+            Button("Split at Playhead") { split(edit.head.recorded) }.howTo("Split")
+        }
+    }
+}
+
 struct LayerMenu: View {
     let edit: EditorModel
     let id: String
+    /// Where the mouse is on its bar, in the timeline's time.
+    var at: Double?
 
     var body: some View {
         if edit.timeline.layer(id)?.kind == .caption {
@@ -55,6 +76,7 @@ struct LayerMenu: View {
             Divider()
         }
         if edit.timeline.layer(id)?.kind?.isPlaced == true { LayerOrderMenu(edit: edit, id: id) }
+        SplitItem(edit: edit, view: at, can: { edit.canSplitLayer(id, at: $0) }, split: { edit.splitLayer(id, at: $0) })
         Button("Duplicate") { edit.duplicateLayer(id) }
         Button("Delete") { edit.deleteLayer(id) }
     }
@@ -83,7 +105,6 @@ struct CaptionCutMenus: View {
     var body: some View {
         if let l = edit.timeline.layer(id), l.kind == .caption {
             let words = CaptionSplit.words(l.words ?? "")
-            if edit.canSplitCaptionAtPlayhead(id) { Button("Split at Playhead") { edit.splitCaptionAtPlayhead(id) } }
             if words.count > 1 {
                 Menu("Split Before") { ForEach(Array(words.enumerated()).dropFirst(), id: \.offset) { item in Button(item.element) { edit.splitCaption(id, before: item.offset) } } }
                 Menu("Delete Word") { ForEach(Array(words.enumerated()), id: \.offset) { item in Button(item.element) { edit.removeCaptionWord(id, word: item.offset) } } }

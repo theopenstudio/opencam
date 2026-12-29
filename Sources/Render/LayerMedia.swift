@@ -137,7 +137,8 @@ package extension EditMedia {
     /// Opens the files of `t`'s layers that are not open yet, and lets go of the others. `original`: for an export, every one again as the real file.
     mutating func openLayers(_ t: Timeline, original: Bool = false, assets: any LayerAssets = LayerLibrary.assets) async {
         var open: [String: LayerMedia] = [:]
-        for l in t.layers ?? [] {
+        // Halves of a split caption play the clip of the one they were, so that one's file is opened too.
+        for l in (t.layers ?? []) + t.joinedLayers {
             guard l.isUsable, let key = LayerMedia.key(l), open[key] == nil else { continue }
             // One that was missing may be there by now.
             if !original, let had = layers[key], had.missing == nil { open[key] = had } else {

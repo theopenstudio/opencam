@@ -76,6 +76,7 @@ package extension Timeline {
         let asset = copy.asset
         copy.id = UUID().uuidString
         copy.by = Layer.you
+        (copy.goesOn, copy.whole) = (nil, nil)
         // Its file is still the job's.
         if let asset { copy.asset = asset }
         let n = copy.length

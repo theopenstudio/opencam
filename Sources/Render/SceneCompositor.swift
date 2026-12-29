@@ -63,6 +63,8 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     let room: RoomLook?
     /// Where camera 2 is the camera drawn, in the edited video's time. There the picture is as without a room.
     let second: [(at: Double, end: Double)]
+    /// Where the picture is hidden, in the edited video's time: black, with the layers still over it. Empty: nowhere.
+    let dark: [Timeline.Range]
     /// Drawn over the finished picture, in this order.
     let layers: [LayerDraw]
     /// The pictures of cards beside the camera and the screen.
@@ -84,8 +86,9 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, screenHas: [CMTimeRange]? = nil, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
          blurs: [Blur] = [], before: [UUID: MasksBefore] = [:], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], room: RoomLook? = nil,
          second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil, layers: [LayerDraw] = [], cards: [CardTrack] = [], flipped: Bool = false, chosen: Bool = false, glides: [Glide.Step] = [], stills: [CardSource: CMPersistentTrackID] = [:], grounds: [String: CIImage] = [:],
-         covers: [CMPersistentTrackID: [CoverRun]] = [:]) {
+         covers: [CMPersistentTrackID: [CoverRun]] = [:], dark: [Timeline.Range] = []) {
         self.covers = covers
+        self.dark = dark
         self.grounds = grounds
         self.cards = cards
         self.stills = stills
@@ -190,6 +193,7 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
             var picture = stops.count > 1
                 ? Self.moving(stops, plan, .init(size: size, camera: camera, screen: screen, others: others, cube: cube, now: now, room: plan.secondCamera(at: now) ? nil : plan.room.map { gradedRoom($0, cube) }))
                 : Self.frame(scene, size: size, camera: camera, screen: screen, cube: cube, blurs: plan.blurs, parts: parts, at: recorded, room: room, others: others, flipped: plan.flipped, chosen: plan.chosen, grounds: plan.grounds)
+            if plan.dark.contains(where: { now >= $0.start - 0.0005 && now < $0.end - 0.0005 }) { picture = CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: size)) }
             if !plan.layers.isEmpty { picture = LayerDraw.draw(plan.layers, on: picture, size: size, at: now) { request.sourceFrame(byTrackID: $0) } }
             context.render(picture, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: Self.space(of: request.sourceFrame(byTrackID: plan.camera)))
             request.finish(withComposedVideoFrame: out)

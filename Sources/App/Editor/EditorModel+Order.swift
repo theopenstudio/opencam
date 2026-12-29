@@ -22,17 +22,12 @@ extension EditorModel {
 
     /// Cuts the caption the playhead is in, between the word before it and the next one.
     func splitCaptionAtPlayhead(_ id: String) {
-        guard let l = timeline.layer(id), l.kind == .caption else { return }
-        let t = head.recorded
-        guard let word = CaptionSplit.word(at: t, times: captionTimes(l)) else { return }
-        change("Split Caption") { $0.splitCaption(id, before: word, at: t) }
+        if canSplitCaptionAtPlayhead(id) { splitLayer(id, at: head.recorded) }
     }
 
     /// Whether the playhead is in the caption, with a word said before it and one after.
     func canSplitCaptionAtPlayhead(_ id: String) -> Bool {
-        guard let l = timeline.layer(id), l.kind == .caption, l.length >= 2 * Layer.shortest else { return false }
-        let t = head.recorded
-        return t > l.start + Layer.shortest && t < l.end - Layer.shortest && CaptionSplit.word(at: t, times: captionTimes(l)) != nil
+        timeline.layer(id)?.kind == .caption && canSplitLayer(id, at: head.recorded)
     }
 
     /// Leaves one word out of a caption. The last word takes the caption with it.
