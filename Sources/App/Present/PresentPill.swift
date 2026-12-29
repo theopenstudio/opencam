@@ -22,7 +22,7 @@ enum PillPlaces {
 
     static let button = 26.0, time = 50.0
     /// The pen's colors, widths, undo, clear and key.
-    static let strip = CGSize(width: 312, height: 34)
+    static let strip = CGSize(width: 300, height: 34)
 
     /// The dot and the time, five buttons, the chat in a stream, and the line before the chevron.
     static func size(chat: Bool) -> CGSize {
@@ -151,7 +151,7 @@ struct PresentPill: View {
     private var penButton: some View {
         let key = SnippetMenu.hasKey ? SnippetKey.pen : nil
         return Button { model?.pen.toggle() } label: {
-            Image(systemName: "pencil.tip").font(.system(size: 13, weight: .bold)).foregroundStyle(pen ? .black : .white)
+            Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(pen ? .black : .white)
                 .frame(width: PillPlaces.button, height: PillPlaces.button).background(.white.opacity(pen ? 0.95 : 0), in: Circle()).contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusable(false)
