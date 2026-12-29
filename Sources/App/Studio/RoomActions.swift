@@ -34,9 +34,10 @@ extension AppModel {
         if rooms.here == id { return true }
         if rooms.here != nil { leaveRoom(.to(id)); return rooms.here == id }
         if isTaking, over == nil { takeIntoStudio(id); return rooms.here == id }
-        go(.podcast)
+        go(.podcast, entering: true)
         guard room == .podcast else { return false }
         enterRoom(id)
+        if rooms.here != id { backToStudio() }
         return rooms.here == id
     }
 

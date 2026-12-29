@@ -18,8 +18,9 @@ enum AppRoom: String, CaseIterable, Identifiable {
     /// The rest have their own.
     private var own: (label: String, icon: String) {
         switch self {
-        case .record: return ("Record", "record.circle")
-        case .podcast: return ("Studio", "person.2")
+        // One place for both: alone, and in a room. The sidebar has one row for them.
+        case .record: return ("Studio", "record.circle")
+        case .podcast: return ("Studio", "record.circle")
         case .cutting: return ("Cutting room", "scissors")
         case .jobs: return ("Jobs", "list.bullet.indent")
         default: return (rawValue, "film")
@@ -31,8 +32,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
         case .ideas: return ("Ideas", "Your ideas, from your own files.")
         case .skills: return ("Skills folder", "What Claude knows how to do with your videos.")
         case .styles: return ("Styles folder", "Looks for a finished video.")
-        case .record: return ("1. Record", "Your camera, your script and the record button.")
-        case .podcast: return ("Studio", "Record two people: you, and a guest on a call.")
+        case .record, .podcast: return ("Studio", "Your camera, your script and the record button, by yourself or in a room with people.")
         case .cutting: return ("Open a take", "Everything you recorded. Click a take to cut it.")
         case .jobs: return ("Jobs", "All AI work, its steps, tools and feedback.")
         case .all: return ("The Library", "Everything you filmed. Click a clip to play it.")
@@ -59,6 +59,8 @@ struct Sidebar: View {
 
     /// Kept for the next time the app opens.
     static let foldedKey = "sidebarFolded"
+    /// The rooms under Studio are put away.
+    static let roomsShutKey = "sidebarRoomsShut"
     /// Only icons.
     private var small: Bool { tight || folded }
 
@@ -74,9 +76,13 @@ struct Sidebar: View {
                 VStack(alignment: small ? .center : .leading, spacing: 2) {
                     ForEach(rooms) { room in
                         if room == .all { heading("Library") } else if room == rooms.first(where: { $0 == .skills || $0 == .styles }) { heading("Know-how") }
-                        row(room.label, room.icon, on: model.sidebarRoom == room, count: count(room)) { model.go(room) }
-                            .howTo(room.help.entry, room.help.text)
-                            .modifier(TakesStop(on: room == .cutting))
+                        if room == .record {
+                            StudioRows(model: model, rooms: model.rooms, small: small, tip: $tip)
+                        } else {
+                            row(room.label, room.icon, on: model.sidebarRoom == room, count: count(room)) { model.go(room) }
+                                .howTo(room.help.entry, room.help.text)
+                                .modifier(TakesStop(on: room == .cutting))
+                        }
                     }
                 }
             }
@@ -109,7 +115,8 @@ struct Sidebar: View {
             .modifier(TipWhenSmall(name: small ? "Show names" : nil, shown: $tip))
     }
 
-    private var rooms: [AppRoom] { AppRoom.allCases.filter { $0.content.map(content.shows) ?? $0.place.map(footage.has) ?? true } }
+    /// `podcast` has no row of its own: it is the Studio with a room.
+    private var rooms: [AppRoom] { AppRoom.allCases.filter { $0 != .podcast && $0.content.map(content.shows) ?? $0.place.map(footage.has) ?? true } }
 
     private func count(_ room: AppRoom) -> Int? {
         switch room {
@@ -164,6 +171,96 @@ struct Sidebar: View {
         .modifier(TipWhenSmall(name: small ? title : nil, count: count, shown: $tip))
     }
 
+    /// The Studio, and under it the rooms that are active. With none it is one row like any other.
+    private struct StudioRows: View {
+        @ObservedObject var model: AppModel
+        @ObservedObject var rooms: RoomsModel
+        let small: Bool
+        @Binding var tip: SideTip?
+        @AppStorage(Sidebar.roomsShutKey) private var shut = false
+        @State private var renaming: RoomsModel.Listed?
+        @State private var name = ""
+
+        var body: some View {
+            let active = rooms.active, waiting = active.reduce(0) { $0 + self.waiting($1.id) }
+            // On Home, while it records there, Home is the page.
+            let on = model.sidebarRoom.films
+            VStack(alignment: small ? .center : .leading, spacing: 2) {
+                Button { model.go(rooms.here == nil ? .record : .podcast) } label: {
+                    HStack(spacing: 11) {
+                        Image(systemName: AppRoom.record.icon).font(.system(size: 15)).frame(width: 20)
+                        if !small {
+                            Text(AppRoom.record.label).font(.kit(.row)).lineLimit(1)
+                            Spacer(minLength: 0)
+                            // With the rooms put away, whoever waits still shows.
+                            if shut, waiting > 0 { Waiting(count: waiting) }
+                            if !active.isEmpty { CountPill(active.count) }
+                        }
+                    }
+                    .padding(.trailing, small || active.isEmpty ? 0 : 22)
+                }
+                .buttonStyle(RowStyle(on: on, small: small))
+                .accessibilityLabel(AppRoom.record.label).accessibilityAddTraits(on ? .isSelected : [])
+                .modifier(TipWhenSmall(name: small ? AppRoom.record.label : nil, count: active.count, shown: $tip))
+                .howTo(AppRoom.record.help.entry, AppRoom.record.help.text)
+                .overlay(alignment: .trailing) {
+                    if !small, !active.isEmpty {
+                        Button { shut.toggle() } label: {
+                            Image(systemName: shut ? "chevron.right" : "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.quiet).frame(width: 26, height: 36).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).focusable(false).padding(.trailing, 2)
+                        .howTo("Rooms", shut ? "Show your rooms." : "Put your rooms away.")
+                        .accessibilityLabel(shut ? "Show rooms" : "Hide rooms")
+                    }
+                }
+                if !small, !shut { ForEach(active) { room($0) } }
+            }
+            .alert("Rename the room", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField("Name", text: $name)
+                Button("Save") { if let one = renaming { model.attempt { try rooms.rename(one.id, to: name) } } }
+                Button("Cancel", role: .cancel) {}
+            }
+        }
+
+        private func waiting(_ id: String) -> Int { id == rooms.here ? rooms.waiting.count : rooms.others[id]?.waiting.count ?? 0 }
+
+        private func room(_ one: RoomsModel.Listed) -> some View {
+            let here = rooms.here == one.id, waiting = waiting(one.id)
+            return Button { model.openRoom(one.id) } label: {
+                HStack(spacing: 8) {
+                    Circle().fill(here ? Color.green : .clear).frame(width: 7, height: 7).frame(width: 20)
+                    Text(one.name).font(.system(size: 12.5, weight: here ? .semibold : .regular)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if waiting > 0 { Waiting(count: waiting) }
+                }
+            }
+            .buttonStyle(RowStyle(on: false, small: false, height: 28))
+            .contextMenu { menu(one) }
+            .howTo("Rooms", here ? "The room you are in." : "Click to go in. Right-click for its link and more.")
+            .accessibilityLabel([one.name, here ? "you are in it" : nil, waiting > 0 ? "\(waiting) waiting" : nil].compactMap { $0 }.joined(separator: ", "))
+        }
+
+        @ViewBuilder private func menu(_ one: RoomsModel.Listed) -> some View {
+            Button("Go in") { model.openRoom(one.id) }.disabled(rooms.here == one.id)
+            Button("Copy link") { link(one, mail: false) }
+            Button("Invite by email") { link(one, mail: true) }
+            Divider()
+            Button("Rename...") { name = one.name; renaming = one }
+            Button("Close room...") { model.askClose(one) }
+            Button("Delete...", role: .destructive) { model.askDelete(one) }
+        }
+
+        /// With calls not set up, what to do is in the room's own panel, which may not be on screen: it is said instead.
+        private func link(_ one: RoomsModel.Listed, mail: Bool) {
+            if let why = rooms.call.missing { model.problem = why } else { model.copyLink(one.id, mail: mail) }
+        }
+
+        private struct Waiting: View {
+            let count: Int
+            var body: some View { Text("\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.black).padding(.horizontal, 6).padding(.vertical, 1).background(Kit.amber, in: Capsule()) }
+        }
+    }
+
     private struct TakesStop: ViewModifier {
         let on: Bool
         func body(content: Content) -> some View { if on { content.tourStop(.takes) } else { content } }
@@ -171,17 +268,18 @@ struct Sidebar: View {
 
     private struct RowStyle: ButtonStyle {
         let on: Bool, small: Bool
+        var height = 36.0
 
-        func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, on: on, small: small) }
+        func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, on: on, small: small, height: height) }
 
         private struct Face: View {
-            let configuration: Configuration, on: Bool, small: Bool
+            let configuration: Configuration, on: Bool, small: Bool, height: Double
             @State private var over = false
 
             var body: some View {
                 let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
                 configuration.label
-                    .padding(.horizontal, small ? 0 : 10).frame(height: 36).frame(maxWidth: .infinity, alignment: small ? .center : .leading)
+                    .padding(.horizontal, small ? 0 : 10).frame(height: height).frame(maxWidth: .infinity, alignment: small ? .center : .leading)
                     .background(.white.opacity(on ? 0.18 : over ? 0.08 : 0), in: shape)
                     .overlay { if on { shape.strokeBorder(.white.opacity(0.4)) } }
                     .contentShape(shape)

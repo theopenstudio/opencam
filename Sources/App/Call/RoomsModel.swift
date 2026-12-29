@@ -555,7 +555,9 @@ final class RoomsModel: ObservableObject {
 
     // MARK: The other rooms
 
-    /// Asks every few seconds who is at the other rooms, while the Studio is open.
+    var isWatching: Bool { polling != nil }
+
+    /// Asks every few seconds who is at the other rooms, while one of them has a link.
     func watch(_ on: Bool) {
         guard on else { polling?.cancel(); polling = nil; others = [:]; return }
         guard polling == nil else { return }
