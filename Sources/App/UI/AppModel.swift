@@ -139,6 +139,8 @@ final class AppModel: ObservableObject {
     var onScreen = OnScreenModel()
     /// The take that was just recorded in the Studio, until the next one or until it is put away.
     @Published var studioTake: URL?
+    /// The finished take a room's bar shows. Kept apart from `studioTake`, so putting that notice away leaves the bar's buttons.
+    @Published private(set) var barTake: URL?
     let scene = SceneModel()
     let pointer = PointerRecorder()
     let chatLog = ChatRecorder()
@@ -786,6 +788,15 @@ final class AppModel: ObservableObject {
         refreshDevices()
     }
 
+    /// Off in tests, unless one is about it, like `wakesAtHome`.
+    var wakesToPresent = NSClassFromString("XCTestCase") == nil
+
+    /// Presenter mode floats your face, so the camera you use comes on, or it would be black. Nothing is recorded.
+    func wakeToPresent() {
+        guard wakesToPresent, !cameraOn, state == .idle, cameraAllowed, ownCard || cameraID.map(cameras.map(\.id).contains) == true else { return }
+        turnOn()
+    }
+
     // MARK: Home's camera
 
     /// Off in tests, unless one is about it: nothing turns a camera on there by itself.
@@ -826,7 +837,8 @@ final class AppModel: ObservableObject {
 
     /// Turns the camera and mic off, unless a take needs them, or guests who see you. `asked`: you turned it off yourself, or the Mac sleeps.
     func restCamera(asked: Bool = false) {
-        guard asked || !call.isLive, engine.isOn, engine.state == .idle, active == nil, !warming, !recordAfter, !placing,
+        // Presenter mode floats your face with the window hidden.
+        guard asked || !call.isLive && present.phase == .off, engine.isOn, engine.state == .idle, active == nil, !warming, !recordAfter, !placing,
               over == nil || (over?.kind == .more && countdown == nil) else { return }
         engine.turnOff()
         rested = true
@@ -1453,7 +1465,7 @@ final class AppModel: ObservableObject {
             if over == nil { prompter.rewind() }
         } else if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             sendAfter(result.files.movie, json: json)
-            if over == nil, inPodcast { studioTake = result.files.movie }
+            if over == nil, inPodcast { (studioTake, barTake) = (result.files.movie, result.files.movie) }
         } else {
             handoffChanged(id, .failed("No video was recorded."))
         }
@@ -1572,7 +1584,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private var roomWatch: AnyCancellable?, doorsWatch: AnyCancellable?, doorsAdded: Set<AnyCancellable> = []
+    private var roomWatch: AnyCancellable?, barWatch: AnyCancellable?, doorsWatch: AnyCancellable?, doorsAdded: Set<AnyCancellable> = []
     private var presentWatch: AnyCancellable?
     /// What the guests see now. Only this one is watched.
     private(set) var watched: ScreenCapture?
@@ -1593,9 +1605,13 @@ final class AppModel: ObservableObject {
         rooms.sharesScreen = { [weak self] in self?.scene.hasScreen == true }
         // Going in or out changes the whole window: the lobby, the Take bar and the Control bar.
         roomWatch = rooms.$here.removeDuplicates().dropFirst().sink { [weak self] _ in MainActor.assumeIsolated {
+            // Another room, or none: the last one's take leaves the bar.
+            if self?.barTake != nil { self?.clearClock() }
             self?.objectWillChange.send()
             self?.followRoomSoon()
         } }
+        // Moved, to another room's project or anywhere: the list is read again, and the bar lets the take go.
+        barWatch = library.$takes.receive(on: DispatchQueue.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.dropBarTake() } }
         // The sidebar lists the rooms from the start, not only once the Studio was open.
         doorsWatch = rooms.$all.sink { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.watchDoors() } } }
         NotificationCenter.default.publisher(for: AddOnStore.changed).receive(on: DispatchQueue.main)
@@ -1774,8 +1790,11 @@ final class AppModel: ObservableObject {
         if !copies.isEmpty { message += Self.footage(copies) }
         library.reload()
         if footageRoom.shown != nil { footageRoom.reload() }
-        clock.take = nil
-        clock.time = 0
+        // A take that was thrown away as it stopped leaves nothing behind. A finished one goes only if it was this.
+        if barTake == nil, !hasTake { clearClock() }
+        dropBarTake()
+        if let movie = studioTake, !FileManager.default.fileExists(atPath: movie.path) { studioTake = nil }
+        if let movie = savedTake?.movie, !FileManager.default.fileExists(atPath: movie.path) { savedTake = nil }
         guard !moved.isEmpty || receipt != nil else { return }
         offerBack(Trashed(message: message, moved: moved, copies: copies, receipt: receipt))
     }
@@ -1824,12 +1843,24 @@ final class AppModel: ObservableObject {
 
     /// The bar and the numbers are only for the take being recorded. A finished one never looks as if it went on.
     private func clearClock() {
+        barTake = nil
         clock.take = nil
         clock.time = 0
         clock.fileSize = 0
         clock.dropped = 0
         clock.bar = RecordingBar(words: clock.bar.words)
         if !clock.place.whole { clock.place.live() }
+    }
+
+    /// Deleted, or moved away: the bar doesn't go on showing it.
+    private func dropBarTake() {
+        if let barTake, !FileManager.default.fileExists(atPath: barTake.path) { clearClock() }
+    }
+
+    /// The take of `barTake`, once nothing records. nil until its list has it.
+    var barItem: TakeItem? {
+        guard state == .idle, !hasTake, let movie = barTake?.standardizedFileURL else { return nil }
+        return library.takes.first { $0.movie.standardizedFileURL == movie }
     }
 
     private func stopClock() {
@@ -2397,6 +2428,8 @@ final class AppModel: ObservableObject {
             if placing || over?.take.id == take.id { return "Finish recording into this take first" }
             if isExporting(take) { return "\(take.title) is being exported. Try again when it's done." }
             if let why = jobs.busy(take.movie) { return why }
+            // Their files are still being written beside it.
+            if let who = call.coming(take.name) { return "\(who)'s part is still coming in. Try again in a moment." }
         }
         return nil
     }
@@ -3712,10 +3745,12 @@ extension AppModel: CaptureEngineDelegate {
         MainActor.assumeIsolated {
             scene.finish(at: result.durationSeconds) { [self] why, unheard, monitor in
                 MainActor.assumeIsolated {
+                    let thrown = throwAway
                     finished(result)
                     if let monitor { problem = monitor }
                     if let unheard { problem = unheard + " Your own voice and video are fine." }
                     if let why { problem = "The screen was not saved: \(why) The camera video is fine." }
+                    present.takeSaved(thrown ? "The recording is in the Trash" : result.durationSeconds > 0 ? "Saved" : "No video was recorded")
                 }
             }
         }

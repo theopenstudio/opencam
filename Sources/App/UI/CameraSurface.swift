@@ -55,7 +55,7 @@ struct CameraSurface<Picture: View>: View {
     /// Under the bar.
     private var under: Double { fills ? StageLayout.Kind.over.bar : 56 }
 
-    private var controlsVisible: Bool { (full.on ? full.shown : hovering) || model.showCamera || model.tour.isOpen || model.present.choosing && model.isTaking }
+    private var controlsVisible: Bool { (full.on ? full.shown : hovering) || model.showCamera || model.tour.isOpen }
 
     private var pictureInspector: some View {
         GeometryReader { geo in
@@ -130,7 +130,7 @@ struct CameraControls: View {
                         .buttonStyle(.pill).accessibilityLabel("Turn off camera and mic").howTo("Camera on and off")
                 }
             }
-            SceneBar(model: model, scene: scene, compact: compact, presents: !home, screens: !home)
+            SceneBar(model: model, scene: scene, compact: compact, screens: !home)
         }
     }
 }

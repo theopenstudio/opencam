@@ -105,24 +105,34 @@ final class PresentTests: XCTestCase {
         XCTAssertEqual(engine.started, 1)
     }
 
-    func testWithNoTakeOneStartsTheNormalWay() async throws {
+    func testWithNoTakeRecordStartsOneTheNormalWay() async throws {
         engine.turnOff()
         present.press()
         try await wait("presenting") { self.present.isOn }
+        XCTAssertEqual(engine.started, 0, "Presenter mode records nothing by itself")
+        XCTAssertEqual(model.state, .idle)
+        present.record()
+        try await wait("recording") { self.model.isTaking }
         XCTAssertEqual(engine.started, 1)
-        XCTAssertEqual(model.state, .recording)
         XCTAssertEqual(model.room, .record)
         XCTAssertEqual(model.scene.file.changes.first?.scene.arrangement, .round, "The monitor is in it from the start")
     }
 
-    func testATakeThatCantStartLeavesEverythingAsItWas() async throws {
+    func testATakeThatCantStartIsSaidAtThePillAndItStaysOn() async throws {
         engine.movies = []
         present.press()
-        try await wait("given up") { self.present.phase == .off && self.shared == [91] }
+        try await wait("presenting") { self.present.isOn }
+        present.record()
+        try await wait("said") { self.present.door != nil && self.present.busy == nil }
+        guard case let .cant(why)? = present.door else { return XCTFail("\(String(describing: present.door))") }
+        XCTAssertFalse(why.isEmpty)
+        XCTAssertNil(model.problem, "Not left where nobody sees it")
         XCTAssertFalse(model.isTaking)
+        XCTAssertTrue(present.isOn)
+        XCTAssertNotNil(model.scene.screenSize)
+        present.back()
         XCTAssertNil(model.scene.screenSize)
         XCTAssertTrue(model.scene.scene.isJustMe)
-        XCTAssertNotNil(model.problem)
         XCTAssertNil(present.menu.present)
     }
 

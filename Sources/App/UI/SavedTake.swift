@@ -53,8 +53,13 @@ extension AppModel {
     /// It was made a moment ago, and Put it back is right there, so nothing is asked.
     func trashSaved() {
         guard let edit, savedTake?.movie == edit.take.movie else { return }
-        edit.pause()
-        trash([edit.take])
+        deleteNow(edit.take)
+    }
+
+    /// A take made a moment ago: to the Trash at once, as Put it back follows. Says why when it can't.
+    func deleteNow(_ take: TakeItem) {
+        if edit?.take.id == take.id { edit?.pause() }
+        trash([take])
     }
 }
 
@@ -86,6 +91,7 @@ struct SavedTakeNotice: View {
                 SavedTakeRow(model: model, title: saved.title, saved: saved) {
                     HStack(spacing: 8) {
                         Button("Open it") { model.openSaved() }.focusable(false).howTo("After you stop", "Opens this take in the editor.")
+                        DeleteNowButton(model: model, library: model.library, movie: saved.movie)
                         TakeProjectMenu(model: model, library: model.library, movie: saved.movie) { ask(saved.movie, saved.title) }
                     }
                 }
@@ -94,6 +100,20 @@ struct SavedTakeNotice: View {
     }
 
     private func ask(_ movie: URL, _ title: String) { (naming, name) = (movie, title) }
+}
+
+/// Delete on a line that says a take is saved.
+struct DeleteNowButton: View {
+    let model: AppModel
+    @ObservedObject var library: TakeLibrary
+    let movie: URL
+
+    var body: some View {
+        if let take = library.takes.first(where: { $0.movie.standardizedFileURL == movie.standardizedFileURL }) {
+            Button { model.deleteNow(take) } label: { Label("Delete", systemImage: "trash") }
+                .focusable(false).howTo("Delete what you just recorded", "Moves this take to the Mac's Trash. You can put it back.")
+        }
+    }
 }
 
 /// Which project the new take is in, to put it in another or in one made for it.

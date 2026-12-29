@@ -363,10 +363,11 @@ private struct SideTipView: View {
 }
 
 /// The newest take, so what you just recorded is one click away, and says what is happening to it.
-private struct LastTake: View {
+struct LastTake: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
-    @State private var over = false
+    /// The mouse is on it.
+    @State var over = false
 
     var body: some View {
         if let take = library.takes.filter({ $0.partOf == nil }).max(by: { $0.date < $1.date }), model.state == .idle {
@@ -383,14 +384,32 @@ private struct LastTake: View {
                     }
                     Spacer(minLength: 0)
                 }
+                // Room for the trash can, so it covers no words.
+                .padding(.trailing, over ? 28 : 0)
                 .padding(8)
                 .background(.white.opacity(over ? 0.14 : 0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(.plain).focusable(false)
-            .onHover { over = $0 }
             .howTo("Last take", "Your last take: \(take.title). Click to cut it.")
             .accessibilityLabel("Last take, \(take.title)")
+            .accessibilityAction(named: "Move to Trash...") { model.askTrash([take]) }
+            .overlay(alignment: .trailing) {
+                if over {
+                    Button { model.askTrash([take]) } label: { Image(systemName: "trash") }
+                        .buttonStyle(RoundStyle(size: 26, on: false)).focusable(false)
+                        .howTo("Delete what you just recorded", "Moves it to the Trash. Asks first.")
+                        .accessibilityLabel("Move to Trash...")
+                        .padding(.trailing, 8)
+                }
+            }
+            .onHover { over = $0 }
+            .contextMenu {
+                Button("Open") { model.openEditor(take) }
+                Button("Reveal in Finder") { model.reveal([take]) }
+                Divider()
+                Button("Move to Trash...") { model.askTrash([take]) }
+            }
         }
     }
 

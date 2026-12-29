@@ -70,9 +70,11 @@ final class PresentNoCameraTests: XCTestCase {
         XCTAssertTrue(until(), "Never: \(what)")
     }
 
+    /// Presenter mode on, and Record on its pill.
     private func presenting() async throws {
         present.press()
         try await wait("presenting") { self.present.isOn }
+        present.record()
     }
 
     private var shown: [CardSource] { model.scene.scene.shownCards }
@@ -139,6 +141,7 @@ final class PresentNoCameraTests: XCTestCase {
         monitors = [one, two]
         present.start(on: [one, two])
         try await wait("presenting") { self.present.isOn }
+        present.record()
         XCTAssertFalse(shown.contains(.me))
         for way in MonitorWay.allCases {
             present.setWay(way)
@@ -170,15 +173,15 @@ final class PresentNoCameraTests: XCTestCase {
 
     func testATakeThatDoesNotStartLeavesNothingBehind() async throws {
         engine.movies = []
-        present.press()
-        try await wait("given up") { self.present.phase == .off && self.shared == [91] }
-        XCTAssertEqual(hidden.count, 1)
-        XCTAssertFalse(present.isAway)
-        XCTAssertNil(present.windows.wanted.pill)
-        XCTAssertTrue(present.windows.wanted.rims.isEmpty)
+        try await presenting()
+        try await wait("said") { self.present.door != nil }
+        XCTAssertTrue(present.isOn, "Presenter mode stays on")
+        XCTAssertNil(model.problem, "Said at the pill, not left unseen")
+        XCTAssertFalse(model.isTaking)
         XCTAssertNil(engine.without)
+        present.back()
         XCTAssertNil(model.scene.screenSize)
-        XCTAssertNotNil(model.problem)
+        XCTAssertFalse(present.isAway)
     }
 
     func testRecordAloneStillSaysThereIsNoCamera() {
@@ -188,44 +191,41 @@ final class PresentNoCameraTests: XCTestCase {
         XCTAssertNil(engine.without)
     }
 
-    func testTheWindowGoesBeforeASlowCamera() async throws {
+    func testRecordWaitsForASlowCamera() async throws {
         engine.videoDevices = [DeviceInfo(id: "camera", name: "Camera")]
         engine.selectedVideoID = "camera"
         engine.turnOff()
         engine.slow = true
         present.press()
-        try await wait("hidden") { !self.hidden.isEmpty }
+        try await wait("presenting") { self.present.isOn }
+        XCTAssertEqual(hidden.count, 1)
         XCTAssertEqual(hidden.first?.state, .idle)
-        XCTAssertEqual(hidden.first?.phase, .starting)
-        XCTAssertEqual(hidden.first?.starting, true)
-        XCTAssertTrue(present.isAway)
         XCTAssertTrue(present.keepsOpen, "Or the app could quit with no window")
-        XCTAssertNotNil(present.windows.wanted.pill)
-        XCTAssertEqual(present.windows.wanted.rims.count, 1)
-        XCTAssertNil(present.windows.wanted.face)
+        present.record()
+        XCTAssertEqual(present.windows.pillNow.busy, "Starting")
         XCTAssertNil(engine.without, "There is a camera")
         engine.slow = false
-        try await wait("presenting") { self.present.isOn }
-        XCTAssertFalse(present.windows.pillNow.starting)
+        try await wait("recording") { self.model.isTaking }
+        try await wait("started") { self.present.busy == nil }
         XCTAssertNotNil(present.windows.wanted.face)
         XCTAssertTrue(model.scene.scene.shows(.me))
         XCTAssertEqual(hidden.count, 1)
     }
 
-    func testTheWindowComesBackWhenTheCameraNeverDoes() async throws {
+    func testACameraThatNeverComesLeavesPresenterModeOn() async throws {
         engine.videoDevices = [DeviceInfo(id: "camera", name: "Camera")]
         engine.selectedVideoID = "camera"
         engine.movies = []
         engine.turnOff()
         engine.slow = true
         present.press()
-        try await wait("hidden") { !self.hidden.isEmpty }
+        try await wait("presenting") { self.present.isOn }
+        present.record()
         engine.slow = false
-        try await wait("back") { self.present.phase == .off }
-        XCTAssertFalse(present.isAway)
-        XCTAssertNil(present.windows.wanted.pill)
-        XCTAssertNil(model.scene.screenSize)
-        XCTAssertNotNil(model.problem)
+        try await wait("said") { self.present.busy == nil && self.present.door != nil }
+        XCTAssertTrue(present.isOn)
+        XCTAssertFalse(model.isTaking)
+        XCTAssertNil(model.problem)
     }
 
     /// The engine's black picture: only with no camera, at the size asked for.

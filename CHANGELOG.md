@@ -9,6 +9,20 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Leave, Close room (red) and the rest are at the bottom of the panel, under every tab. The bar above the picture has the room's name with how many are in it, and one button for the panel.
 - Active rooms under Studio say how many are inside, or Empty, and have an x to close.
 
+## 1.136 (2026-12-29)
+
+- Turning presenter mode on records nothing (ARI-1363). The pill says Presenting and has a Record button, and the menu bar shows the presenter symbol: green, or red with the time while you record.
+- In a room, presenter mode stays on when a take ends, and you can record again. Alone, the take opens as before.
+- The Presenter mode button is green and at the far right of the bar. During a take there is one of it.
+- In a middle window the bar of a room no longer runs off the right edge.
+
+## 1.135.2 (2026-12-29)
+
+- Delete what you just recorded (ARI-1365): a Delete button on the line that says a take is saved, in a room and in the Studio alone. It goes to the Trash at once, with Put it back.
+- In a room, the line under the recording bar now says Take 1, saved, with Open and Delete. A right-click on the bar has them too, and the bar empties when its take is deleted or moved.
+- The last take card at the bottom left has a trash can and a right-click menu. It asks first.
+- A take can't be deleted while a guest's part of it is still coming in, and the room only says that it is coming while it is.
+
 ## 1.135.1 (2026-12-29)
 
 - The pill of presenter mode sits right under your face, in the middle (ARI-1353). It was above a face that is low on the monitor, and to the side of one near an edge.

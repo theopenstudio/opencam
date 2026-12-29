@@ -307,7 +307,7 @@ struct PresentControlsList: View {
                     Label(state.sending ? "Sending…" : state.sent ? "Sent" : state.mailed ? "Mail ready" : "Email it", systemImage: state.sent || state.mailed ? "checkmark" : "envelope")
                 }
                 .buttonStyle(.pill(on: state.mailOpen)).focusable(false).disabled(state.sending)
-                .help("Sends the invite, or opens your mail app on the screen that is being recorded.")
+                .help("Sends the invite, or opens your mail app on the screen you are presenting.")
             }
             .labelStyle(.titleAndIcon)
             if state.mailOpen { mail }

@@ -10,6 +10,10 @@ enum Kit {
 
     static let line = Color.white.opacity(0.22), fill = Color.white.opacity(0.12), on = Color.white.opacity(0.28)
     static let green = Color(hex: 0x7be0a0), amber = Color(hex: 0xffc46b), red = Color(hex: 0xff5d6c), stop = Color(hex: 0xe9556b)
+    /// Presenter mode's green: its button, with white on it, and with black on the brighter one while it is on.
+    static let present = Color(hex: 0x17804a), presentOn = Color(hex: 0x4fdd8d)
+    /// Green that can be read as words on glass.
+    static let presentWords = Color(hex: 0x8ff0b8)
     /// Red that can be read as words on glass.
     static let warn = Color(hex: 0xffb0b8)
     /// Words that matter less. Still easy to read on glass.
