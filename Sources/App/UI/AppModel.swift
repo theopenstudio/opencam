@@ -580,6 +580,7 @@ final class AppModel: ObservableObject {
         // While the paused take plays back, the mic hears it, not a line being read.
         playback.onPlaying = { [voice] playing in voice.hold(!Self.followsVoice(playing: playing)) }
         scene.onProblem = { [weak self] in self?.problem = $0 }
+        scene.onFine = { [weak self] why in if self?.problem?.contains(why) == true { self?.problem = nil } }
         scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
         scene.willChange = { [weak self] in self?.sceneWillChange($0) }
         scene.onArranged = { [weak self] in self?.findFaces() }

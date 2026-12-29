@@ -1,6 +1,6 @@
 # Screen sharing
 
-Show your screen while you talk. Everything about the shared screen is here, also what you can change afterwards in the editor. To show a whole monitor with OpenCam's window out of the way, see [Present](present.md).
+Show your screen while you talk. Everything about the shared screen is here, also what you can change afterwards in the editor. To show a whole monitor with OpenCam's window out of the way, see [Present](present.md). To keep apps and windows out of it, see [Hide apps and windows](hide-from-screen.md).
 
 ## Rules
 
@@ -69,6 +69,8 @@ Show your screen while you talk. Everything about the shared screen is here, als
 | 2026-12-24 | In the finished video, one layout jumped to the next. | Smooth moves (ARI-1081), on for new recordings, with one choice for the whole take: Cut or Smooth. Only the finished video moves: the live picture and what is recorded are as before. It is a mark saved with the take, so older takes look the same. |
 | 2026-12-24 | A hidden screen kept playing while it faded, so something private opened right after could show for a moment. | What leaves is a still from right before it left, in the editor and the export. The same for you, a guest and camera 2. |
 | 2026-12-23 | In a small window the row of layouts left almost no room for the video. | There it is one menu next to Original. |
+| 2026-12-28 | Whatever was on a shared screen showed, a password manager too. | The Screen menu and a right-click on the screen have [Hide an App and Hide a Window](hide-from-screen.md), and the Studio has a line for each shared screen (ARI-1287). |
+
 
 ## Code
 

@@ -55,7 +55,9 @@ final class SceneModel: ObservableObject {
         }
     }
     /// What is shared, as far as macOS says.
-    private var pick = ScreenPick()
+    private(set) var pick = ScreenPick()
+    /// What was said about a picked app that is on the hidden list, once.
+    private var toldHidden: String?
     /// Its sound is recorded as a guest's voice: by itself for a call, or because the person said so. Only in the Studio.
     @Published private(set) var wantsSound = false
     var recordsSound: Bool { podcast && wantsSound && screenSize != nil }
@@ -193,6 +195,8 @@ final class SceneModel: ObservableObject {
     }
 
     var onProblem: ((String) -> Void)?
+    /// What was said is over.
+    var onFine: ((String) -> Void)?
     /// What is shared changed, or its shape did.
     var onShared: (() -> Void)?
     /// For the preview.
@@ -209,6 +213,7 @@ final class SceneModel: ObservableObject {
         screen.onSource = { [weak self] n, t, crop in MainActor.assumeIsolated { self?.sourceChanged(n, t, crop) } }
         screen.onPicked = { [weak self] pick in MainActor.assumeIsolated { self?.picked(pick) } }
         screen.onProblem = { [weak self] why in MainActor.assumeIsolated { self?.onProblem?(why) } }
+        hides(screen)
     }
 
     var scene: SceneLayout {
@@ -484,6 +489,11 @@ final class SceneModel: ObservableObject {
         crop = new
         let first = screenSize == nil
         screenSize = size
+        let note = size == nil || screen.monitorID != nil ? nil : HiddenFromScreen.shared.note(picked: pick.app)
+        if note != toldHidden {
+            toldHidden = note
+            if let note { onProblem?(note) }
+        }
         if let t = time?() { switches.append((t, source, new)) }
         if size == nil {
             // With other monitors still in the take, only this one's card goes.
@@ -523,6 +533,7 @@ final class SceneModel: ObservableObject {
         capture.onSource = { [weak self] file, t, _ in MainActor.assumeIsolated { self?.monitorSource(n, file, t) } }
         // Whatever goes wrong with one, the camera and the other monitors are left alone.
         capture.onProblem = { [weak self] why in MainActor.assumeIsolated { self?.onProblem?("Monitor \(n + 1): \(why) The rest is recorded as before.") } }
+        hides(capture)
         monitors[n] = capture
         record(n, capture)
         do { try await share(capture) } catch {
@@ -686,10 +697,14 @@ final class SceneModel: ObservableObject {
 struct ScreenMenu: View {
     @ObservedObject var scene: SceneModel
     var compact = false
+    /// A take records it now.
+    var recording = false
+    @ObservedObject var hidden = HiddenFromScreen.shared
     /// Home shows its own picture card in place of the words.
     var tip = true
 
     var body: some View {
+        let shared = scene.hideScreen, said = hidden.said(shared)
         let fills = LayoutChoices.canFill(scene.scene)
         PillMenu {
             Button("Change screen...") { scene.chooseScreen() }
@@ -704,11 +719,19 @@ struct ScreenMenu: View {
             if scene.scene.canGap { Toggle("Margins", isOn: $scene.gaps) }
             if floating { Menu("Faces") { FaceChoices(shape: scene.faces) { scene.faces = $0 } } }
             if let size = scene.recorded { Text("Screen \(Int(size.width))x\(Int(size.height))") }
+            Divider()
+            HideItems(items: hidden.items(shared))
         } face: {
-            Image(systemName: "display")
+            HideIcon(recording: recording)
             if !compact { Text("Screen") }
+            if let said {
+                if !compact { Text(said).foregroundStyle(.quiet) }
+                else if said == "Nothing is hidden" { Image(systemName: "eye") } else { Text("\(hidden.count)").foregroundStyle(.quiet) }
+            }
         }
-        .accessibilityLabel("Screen layout").howTo("Add screen", nativeTooltip: tip)
+        .onAppear { hidden.look() }
+        .onHover { if $0 { hidden.look() } }
+        .accessibilityLabel(["Screen layout", said].compactMap { $0 }.joined(separator: ", ")).howTo("Add screen", nativeTooltip: tip)
     }
 }
 
@@ -805,7 +828,7 @@ struct SceneBar: View {
     var body: some View {
         HStack(spacing: compact ? 4 : 7) {
             if screens {
-                if !scene.hasScreen { AddScreenButton(scene: scene, compact: compact) } else { ScreenMenu(scene: scene, compact: compact) }
+                if !scene.hasScreen { AddScreenButton(scene: scene, compact: compact) } else { ScreenMenu(scene: scene, compact: compact, recording: model.state == .recording) }
             }
             // Before a take, the big buttons below start it.
             if presents, model.isTaking, !model.inLobby { PresentButton(present: model.present, compact: compact) }

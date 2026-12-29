@@ -36,6 +36,8 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 
 A quick screen recording doesn't go this way. `SnippetRecorder`, also in `Capture`, takes the picture from ScreenCaptureKit and hands it to the same `TakeWriter`, as if the screen were the camera. macOS sends a picture only when something changed, so a timer writes the last one again, 30 times a second. `SecondCapture` and `SecondWriter` film the face, and `VoiceWriter` writes the Mac's sound. All of them are on the Mac's own clock. See decision 18.
 
+What stays off a shared screen is one list, `HideBoard` in `Capture`. The app fills it (`HiddenFromScreen`), saves the apps and says when an app opens, and every capture of a whole monitor goes by it. See [Hide apps and windows](features/recording/hide-from-screen.md).
+
 `AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record, Cutting room, or one of the Library's). The recorder stays in the window behind the other rooms. Home and Record attach the same native preview and wait for explicit camera selection when it is off. The camera rests in other rooms and after inactivity. WindowStatusModel monitors networking and AI clients; StorageRegistry observes external mounts and matches configured destinations or explicit registrations. The persistent window status row combines these with individual camera, microphone and Jobs controls. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
 
 ## From an edit to a video
