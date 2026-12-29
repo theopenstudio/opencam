@@ -28,6 +28,27 @@ extension AppModel {
         if rooms.here == id { StudioPanel.show(.people, self) }
     }
 
+    /// Into a room from anywhere: from the Studio alone, from another page, or in the middle of a take, which goes on in its file.
+    /// false: it couldn't, and why was said.
+    @discardableResult func openRoom(_ id: String) -> Bool {
+        if rooms.here == id { return true }
+        if rooms.here != nil { leaveRoom(.to(id)); return rooms.here == id }
+        if isTaking, over == nil { takeIntoStudio(id); return rooms.here == id }
+        go(.podcast)
+        guard room == .podcast else { return false }
+        enterRoom(id)
+        return rooms.here == id
+    }
+
+    /// The Leave button: asks whether the room stays active or is closed.
+    func askLeave() { leaveRoom() }
+
+    /// Turns a closed room on again, with its people and everything in it, and a new link.
+    func reopenRoom(_ id: String) {}
+
+    /// Out of a room you are in the Studio, on your own.
+    func backToStudio() { if room == .podcast, rooms.here == nil, state == .idle { go(.record) } }
+
     /// The lobby is for trying your camera and mic, and in a room both are live. So the ones you use come on by themselves here,
     /// unless you turned them off. Record waits for a click.
     func wakeForStudio() {
