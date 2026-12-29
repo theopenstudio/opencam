@@ -55,7 +55,8 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     /// What is by the pill and where, without its shadow's room. nil: nothing.
     var dropped: (view: PresentDrop, rect: CGRect)? {
-        guard let pill = pillRect, let monitor = model.monitor else { return nil }
+        // With the pen on, what opens goes past its strip.
+        guard let pill = pillRect.map({ model.pen.stripRect?.union($0) ?? $0 }), let monitor = model.monitor else { return nil }
         let door = model.door, above = PillPlaces.above(pill, face: model.circle)
         guard door != nil || model.pillOpen == .all || model.chatUp else { return nil }
         var view = PresentDrop(door: door, above: above, model: model, chat: model.app.call.chat)
@@ -105,6 +106,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         model.keepPictures()
         readChat()
         watchElsewhere()
+        model.pen.sync()
         if model.pillOpen != .chat, !(model.pillOpen == .all && model.mailOpen) { releaseKeys() }
         guard !SnippetWindows.isOff else { return }
         guard model.isOn else { return close() }
@@ -150,15 +152,18 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         pillView?.rootView = pillNow
         front.setFrame(at.insetBy(dx: -Icy.shadow, dy: -Icy.shadow), display: true)
         front.orderFrontRegardless()
+        model.pen.placeStrip()
         guard let (view, rect) = dropped else { drop?.orderOut(nil); return }
         let panel = drop ?? makeDrop()
         dropView?.host.rootView = view
         panel.setFrame(rect.insetBy(dx: -Icy.shadow, dy: -Icy.shadow), display: true)
         panel.orderFrontRegardless()
+        // Its strip stays over what opened.
+        model.pen.strip?.orderFrontRegardless()
     }
 
     private var pillNow: PresentPill {
-        PresentPill(paused: model.isPaused, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, model: model, clock: model.app.clock)
+        PresentPill(paused: model.isPaused, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, pen: model.pen.isOn, model: model, clock: model.app.clock)
     }
 
     func makePill() -> SnippetPanel {
@@ -192,7 +197,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     /// The window a click landed in. nil: in another app.
     func clicked(in window: NSWindow?) {
-        if let window, window === pill || window === drop { return }
+        if let window, window === pill || window === drop || window === model.pen.strip { return }
         model.clickedAway()
     }
 
@@ -279,7 +284,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         return SnippetPanel(guestView, level: Self.faceLevel, moves: true)
     }
 
-    private static let faceLevel = NSWindow.Level(NSWindow.Level.screenSaver.rawValue + 1)
+    static let faceLevel = NSWindow.Level(NSWindow.Level.screenSaver.rawValue + 1)
 
     private func remove(_ rim: SnippetPanel) {
         (rim.contentView as? PresentRim)?.stop()

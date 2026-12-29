@@ -13,7 +13,7 @@ import XCTest
 /// Pictures of Present, when RECORDER_SHOTS names a folder. Drawn in memory: no window is on the screen, and the desktop is made up.
 @MainActor
 final class PresentShots: XCTestCase {
-    private final class Sharp: NSWindow { override var backingScaleFactor: CGFloat { 2 } }
+    final class Sharp: NSWindow { override var backingScaleFactor: CGFloat { 2 } }
 
     private func picture(_ view: some View, _ size: CGSize? = nil) async throws -> CGImage {
         let host = NSHostingView(rootView: view.preferredColorScheme(.dark))
@@ -32,12 +32,12 @@ final class PresentShots: XCTestCase {
         return try XCTUnwrap(rep.cgImage)
     }
 
-    private func save(_ image: CGImage, _ name: String, _ folder: URL) throws {
+    func save(_ image: CGImage, _ name: String, _ folder: URL) throws {
         try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent(name + ".png"))
     }
 
     /// Layers as macOS draws them, masks and wheels of color too, into memory.
-    private func draw(_ root: CALayer, scale: CGFloat, at time: CFTimeInterval = CACurrentMediaTime()) throws -> CGImage {
+    func draw(_ root: CALayer, scale: CGFloat, at time: CFTimeInterval = CACurrentMediaTime()) throws -> CGImage {
         let gpu = try XCTUnwrap(MTLCreateSystemDefaultDevice()), w = Int(root.bounds.width * scale), h = Int(root.bounds.height * scale)
         let kind = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
         kind.usage = [.renderTarget, .shaderRead]
@@ -138,13 +138,13 @@ final class PresentShots: XCTestCase {
 
     // MARK: With people in it
 
-    private func person(hue: Double) throws -> CGImage {
+    func person(hue: Double) throws -> CGImage {
         let c = try XCTUnwrap(CGContext(data: nil, width: 1280, height: 720, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         DrawnTakes.person(c, CGSize(width: 1280, height: 720), hue: hue, sway: 0)
         return try XCTUnwrap(c.makeImage())
     }
 
-    private func canvas(_ size: CGSize, _ draw: (CGContext) -> Void) throws -> CGImage {
+    func canvas(_ size: CGSize, _ draw: (CGContext) -> Void) throws -> CGImage {
         let c = try XCTUnwrap(CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         draw(c)
         return try XCTUnwrap(c.makeImage())
@@ -287,11 +287,11 @@ final class PresentShots: XCTestCase {
 
     // MARK: The pill, what opens from it and its notices
 
-    private enum Desk: String, CaseIterable { case dark, busy, white }
+    enum Desk: String, CaseIterable { case dark, busy, white }
 
     private static let room = CGSize(width: 1100, height: 760)
 
-    private func desk(_ kind: Desk, _ size: CGSize) throws -> CGImage {
+    func desk(_ kind: Desk, _ size: CGSize) throws -> CGImage {
         try canvas(CGSize(width: size.width * 2, height: size.height * 2)) { c in
             c.scaleBy(x: 2, y: 2)
             c.setFillColor(kind == .dark ? NSColor(white: 0.07, alpha: 1).cgColor : .white)
@@ -316,7 +316,7 @@ final class PresentShots: XCTestCase {
     /// What is behind, as the window's blur shows it. A real blur of what is behind a window can't be drawn in memory, so this does what
     /// `.hudWindow` in vibrant dark is made of, read from its layers on macOS 27: a blur of 30 points, colors 1.6 times as strong,
     /// a 0.157 grey at 40 percent over it, and nothing darker than 0.08. `Icy.tint` then goes on top, as in the app.
-    private func behind(_ desk: CGImage) throws -> CGImage {
+    func behind(_ desk: CGImage) throws -> CGImage {
         let all = CIImage(cgImage: desk), flat = CIContext(options: [.workingColorSpace: NSNull()])
         let soft = all.clampedToExtent().applyingGaussianBlur(sigma: 60).applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.6]).cropped(to: all.extent)
         let blurred = try XCTUnwrap(flat.createCGImage(soft, from: all.extent))
@@ -332,7 +332,7 @@ final class PresentShots: XCTestCase {
     }
 
     /// A picture as Core Animation puts it on a screen. `cacheDisplay` adds thin straight lines beside capsules and circles that aren't there.
-    private func screen(_ view: some View, _ size: CGSize) async throws -> CGImage {
+    func screen(_ view: some View, _ size: CGSize) async throws -> CGImage {
         let host = NSHostingView(rootView: view.preferredColorScheme(.dark))
         host.frame = CGRect(origin: .zero, size: size)
         let window = Sharp(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
