@@ -41,7 +41,7 @@ package enum RoomLink {
 
     // MARK: Keep
 
-    /// What lets a browser be the same guest again, after New Link too. It never lets anybody in.
+    /// What lets a browser be the same guest again, after New Link too. It lets nobody in by itself: `CallRoom.comesIn` decides that.
     package static func keep(_ guest: String, room: String, secret: String) -> String {
         guest + "." + Base64URL.encode(Data(mac(guest, room, secret)).prefix(16))
     }
