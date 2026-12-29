@@ -96,6 +96,15 @@ final class StudioOneTests: XCTestCase {
         XCTAssertFalse(model.inPodcast)
     }
 
+    func testATakeThatStoppedEarlyInARoomIsCarriedOnThere() throws {
+        let id = try rooms.create("Show")
+        XCTAssertTrue(model.openRoom(id), model.problem ?? "")
+        model.showInterruptedTake(dir.appendingPathComponent("Not there.mov"))
+        XCTAssertEqual(model.room, .podcast)
+        XCTAssertTrue(model.inPodcast)
+        XCTAssertTrue(model.canRecoverTake)
+    }
+
     func testEveryActiveRoomIsARow() throws {
         func height(_ small: Bool) -> Double {
             NSHostingController(rootView: Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, tight: small).fixedSize(horizontal: false, vertical: true))

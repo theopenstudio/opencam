@@ -5,7 +5,7 @@ import XCTest
 @testable import Document
 @testable import Recorder
 
-/// The three ways to start in Record, the one button that has the list of monitors, and what a stream needs first.
+/// The ways to start in the Studio, the one button that has the list of monitors, and what a stream needs first.
 /// Made-up camera and monitors, drawn in memory: nothing is on the screen.
 @MainActor
 final class StreamStartTests: XCTestCase {
