@@ -98,6 +98,7 @@ final class StreamInviteTests: XCTestCase {
         invite.open()
         XCTAssertTrue(invite.isOpen)
         XCTAssertTrue(invite.link?.hasPrefix("https://guests.example.com") == true, invite.link ?? "no link")
+        XCTAssertTrue(invite.link?.hasSuffix("#stream") == true, invite.link ?? "no link")
         nothingStarted()
         XCTAssertTrue(copied.isEmpty && mails.isEmpty)
         XCTAssertTrue(invite.canStart)

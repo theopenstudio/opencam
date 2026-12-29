@@ -249,6 +249,7 @@ Present, with people who join by a link. **Not tried with real people yet.**
 | What | How | Status |
 |---|---|---|
 | Start a stream, before a take or in the middle of one. The link is copied | Stream, or Let Someone Join in the menu, or People can join in the list of monitors | Built |
+| Say "stream" on the guest's page, and in the mail "the link to my stream". A Studio room's link says "call" | A stream's link, which ends in `#stream` | Tested in headless Chrome. Needs the new page online |
 | Say what is missing when guest calls are off or not set up, and open that place in Settings. Present still works | Stream | Tested, opening Settings built |
 | See and write the chat on your monitor while you present: names in colors, the time, dragged, resized and hidden, with a count of what is new | By itself with the first message, the chat button on your face, or Show Chat in the menu | Tested with made-up people, pictures looked at. The real blur and typing over another app not tried |
 | Keep the chat of each take in a file of its own, with the clock time and the time in the take. Private messages stay out of the raw package | Automatic | Tested with made-up people |

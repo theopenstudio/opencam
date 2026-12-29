@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## Next
+
+- Whoever opens a stream's link reads "stream" instead of "call": Join, You left, The stream has ended (ARI-1300). A Studio room's link says "call" as before. The mail with a stream's link says "the link to my stream".
+- On both, the lines about the call server now just say "server", and "call settings" says "settings".
+- The guest page has to be put online for this; old links and old pages keep working.
+
 ## 1.126 (2026-12-28)
 
 - Home with the camera off shows your takes instead of a black box (ARI-1291): today's takes with no cuts as big pictures with a Cut button, or the latest ones, and All takes.
