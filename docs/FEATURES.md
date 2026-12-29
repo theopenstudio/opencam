@@ -160,7 +160,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | Feature | What it does | Status |
 |---|---|---|
 | [Timeline and playing](features/editing/basics.md) | Play with the cuts skipped, show the original, scrub and zoom on long takes, drag the overview strip, and change the timeline height | Built |
-| [Cut, split and delete](features/editing/basics.md) | Cut from here to there, split, delete a part, or keep a cut with Don't cut | Built |
+| [Cut, split and delete](features/editing/basics.md) | Cut from here to there, delete a part, or keep a cut with Don't cut. C or S splits everything at the playhead: picture, voice, view, layers, captions, masks and notes | Built |
+| [Split one thing](features/editing/basics.md) | Right-click the picture, the voice, the view, or the bar of a layer, a caption, a mask or a note to split only that. Silence a piece of the voice, or hide a piece of the picture | Built, tested |
 | [Undo history](features/editing/basics.md) | Undo and redo everything, 10 steps or as many as you set, kept after you quit | Built |
 | [Save a version](features/editing/versions.md) | Save version, or `Cmd+S`, keeps the whole edit under a name: cuts, notes, layers, color, sound, frame and parts | Built |
 | [Go to another version](features/editing/versions.md) | The menu beside it opens any version, and saves what you changed first. Rename and delete there. A take says "3 versions" in All footage and the Cutting room | Built |

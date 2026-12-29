@@ -57,7 +57,8 @@ package enum ItemRows {
     }
 
     /// Each item's stretches. Neighbours that are the same are one, so a bar goes over as many layouts as it shows in.
-    package static func rows(_ layout: [SceneFile.Shown], recorded: [CardSource: [Timeline.Range]]) -> [CardSource: [Stretch]] {
+    /// `breaks`: where a person split the layout, so bars break there, to hide one side alone.
+    package static func rows(_ layout: [SceneFile.Shown], recorded: [CardSource: [Timeline.Range]], breaks: [Double] = []) -> [CardSource: [Stretch]] {
         let edges = recorded.values.flatMap { $0.flatMap { [$0.start, $0.end] } }.sorted()
         var out = recorded.mapValues { _ in [Stretch]() }
         for part in layout {
@@ -68,7 +69,7 @@ package enum ItemRows {
                 let mid = (a + b) / 2, seen = showing(part.scene, at: mid, recorded)
                 for item in recorded.keys {
                     let state: State = !there(item, at: mid, recorded) ? .none : seen.contains(item) ? .shown : .hidden
-                    if let last = out[item]?.last, last.state == state, abs(last.range.end - a) <= least {
+                    if let last = out[item]?.last, last.state == state, abs(last.range.end - a) <= least, !breaks.contains(where: { abs($0 - a) <= least }) {
                         out[item]![out[item]!.count - 1].range.end = b
                     } else {
                         out[item]!.append(.init(range: .init(start: a, end: b), state: state))

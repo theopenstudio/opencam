@@ -30,7 +30,7 @@ final class Playhead: ObservableObject {
 /// One take, open in the editor.
 @MainActor
 final class EditorModel: ObservableObject {
-    enum Selection: Equatable { case clip(Timeline.Range), cut(UUID), blur(UUID), note(UUID), layer(String), card(CardSource) }
+    enum Selection: Equatable { case clip(Timeline.Range), voice(Timeline.Range), picture(Timeline.Range), cut(UUID), blur(UUID), note(UUID), layer(String), card(CardSource) }
 
     @Published private(set) var take: TakeItem
     /// The only thing in the app that makes sound. Tests must never be heard.
@@ -1147,7 +1147,7 @@ final class EditorModel: ObservableObject {
     var inOtherPart: Bool { spot.flatMap { s in timeline.cuts.first { $0.id == s.id }?.fill }.map { !$0.isHere } ?? false }
 
     /// The part that was put in where the playhead is, and how far into it.
-    private var spot: (id: UUID, seconds: Double)? {
+    var spot: (id: UUID, seconds: Double)? {
         var left = place
         for p in pieces {
             if left < p.length { return p.cut.map { ($0, left) } }
@@ -1368,6 +1368,9 @@ final class EditorModel: ObservableObject {
         if case let .layer(id)? = selection, timeline.layer(id) == nil { selection = nil }
         openNewLayers()
         if case let .clip(r)? = selection, !clips.contains(r) { selection = nil }
+        // A stretch of one row, once its split is gone.
+        if case let .voice(r)? = selection, !rowStretches(.voice).contains(where: { $0.own && $0.range == r }) { selection = nil }
+        if case let .picture(r)? = selection, !rowStretches(.picture).contains(where: { $0.own && $0.range == r }) { selection = nil }
         if onlyNotes {  // the picture and sound are the same, so playback goes on
             save()
             return
@@ -1501,24 +1504,14 @@ final class EditorModel: ObservableObject {
         learnByHand(min(start, end), max(start, end), step: "Cut")
     }
 
-    func split() {
-        if let spot {
-            var new: UUID?
-            change("Split") { new = $0.splitPart(spot.id, at: spot.seconds) }
-            if let new { show(part: new) }
-            return
-        }
-        let t = head.time
-        change("Split") { if !$0.splits.contains(where: { abs($0 - t) < 0.02 }) { $0.splits.append(t) } }
-        select(at: t)
-    }
-
     /// Parts are deleted. A cut is put back.
     func deleteSelection() {
         if wordPick != nil { return cutPick() }
         if !picked.isEmpty { return removePicked() }
         switch selection {
         case let .clip(r)?: change("Delete Part") { $0.delete(r, in: length) }
+        case .voice?: silence()
+        case let .picture(r)?: togglePictureHidden(r)
         case let .cut(id)? where timeline.cuts.first { $0.id == id }?.fill != nil: deletePart(id)
         case let .cut(id)?: dontCut([id])
         case let .blur(id)?: change("Remove Masking") { $0.removeBlur(id) }
@@ -1542,7 +1535,7 @@ final class EditorModel: ObservableObject {
 
     var selectedSection: Timeline.Section? {
         switch selection {
-        case .card?: return nil
+        case .card?, .voice?, .picture?: return nil
         case let .clip(r)?: return .clip(r)
         case let .cut(id)?: return timeline.cuts.contains { $0.id == id && $0.fill != nil } ? .part(id) : nil
         case .blur?, .note?, .layer?, nil: return nil
@@ -1550,7 +1543,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// Selects it, and goes to its start.
-    private func show(part id: UUID) {
+    func show(part id: UUID) {
         selection = .cut(id)
         if let part = axis.inserts.first(where: { $0.id == id }) { scrub(to: part.view) }
         follow()
@@ -1646,7 +1639,7 @@ final class EditorModel: ObservableObject {
             kind = .blurs
             picked = [.blur(id)]
             lastPick = .blur(id)
-        case .clip?, .note?, .layer?, .card?, nil: if !picked.isEmpty { picked = [] }
+        case .clip?, .voice?, .picture?, .note?, .layer?, .card?, nil: if !picked.isEmpty { picked = [] }
         }
     }
 
@@ -1736,15 +1729,20 @@ final class EditorModel: ObservableObject {
             cutIn = nil
             let range = Timeline.Range(start: min(start, head.time), end: max(start, head.time))
             if range.length > Timeline.shortest { change("Silence") { $0.toggleQuiet(range, in: length) } }
-        } else if case let .clip(r)? = selection {
-            change("Silence") { $0.toggleQuiet(r, in: length) }
+        } else {
+            switch selection {
+            case let .clip(r)?, let .voice(r)?: change("Silence") { $0.toggleQuiet(r, in: length) }
+            default: break
+            }
         }
     }
 
     var canSilence: Bool {
         if cutIn != nil { return true }
-        if case .clip? = selection { return true }
-        return false
+        switch selection {
+        case .clip?, .voice?: return true
+        default: return false
+        }
     }
 
     // MARK: Another camera's picture
@@ -2657,8 +2655,12 @@ final class EditorModel: ObservableObject {
     // MARK: The timeline on screen
 
     /// In the timeline's time.
-    func select(view v: Double) {
-        if let part = axis.inside(v)?.part {
+    /// `row`: the click was on the Picture or the Voice row. A stretch that row's own split made is then picked alone.
+    func select(view v: Double, row: Timeline.Track? = nil) {
+        if let row, let r = rowStretch(row, at: v) {
+            wordPick = nil
+            selection = row == .voice ? .voice(r) : .picture(r)
+        } else if let part = axis.inside(v)?.part {
             wordPick = nil
             selection = .cut(part.id)
         } else {

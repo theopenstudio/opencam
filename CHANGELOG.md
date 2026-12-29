@@ -2,6 +2,13 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.134 (2026-12-29)
+
+- C splits everything under the playhead in one step (ARI-1346): the picture and voice, the View row, and every layer, caption, mask and note that is there. S and the Split button do the same. A split changes nothing in the video or the sound.
+- Right-click one thing to split only that: Split Voice Here, Split Picture Here, Split View Here, or Split Here on the bar of a layer, caption, mask or note.
+- A piece of the voice can be silenced, and a piece of the picture hidden: it is black there, and the voice, captions and layers go on. Join with the Part Before takes a split of one row away.
+- Show original is now U. It was C.
+
 ## 1.133.1 (2026-12-29)
 
 - Presenter mode works with no camera connected (ARI-1345): your screen and your voice are recorded, and OpenCam says so once. Before, it waited eight seconds for a camera and then put everything back.

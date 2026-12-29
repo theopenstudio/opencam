@@ -110,7 +110,7 @@ A caption's own panel also has the older styles: Glow serif, Clean and Big.
 #### Split at Playhead
 
 - **What it does:** cuts a caption in two where you paused.
-- **How:** pause between two of its words, right-click the caption and choose Split at Playhead.
+- **How:** pause between two of its words, right-click the caption and choose Split at Playhead. On its bar under the timeline the same is called Split Here, and splits where the mouse is. `C` splits it together with everything else at the playhead.
 - **Good to know:** it is in the menu only when the playhead is in that caption, with a word before it and one after.
 
 #### Move one caption
@@ -227,6 +227,7 @@ Which layer is over which is on the [Layers](layers.md#order) page.
 | 2026-12-17 | Ariel: "And I should always be able to change the color." Only another style changed it. | Two colors in every style, for all captions or one. Dragging in the color panel is one change once it rests, so Undo takes it back at once and not shade by shade. |
 | 2026-12-17 | A caption could only be deleted whole, so one wrong word meant making it again, and a picture always lay under the captions. | Captions split at a word or the playhead and lose a word without the rest, and B-roll, pictures, graphics and captions share one order, set with Order. Both are only layers: nothing is cut from a recording. |
 | 2026-12-18 | Ariel: "We could have all the documentation ready on how each individual item works." Captions were spread over the Layers and Overlays pages. | This page, with each control by itself and a first lesson, ready for a tour or a tutorial. |
+| 2026-12-29 | A caption could only be split by itself. | `C` splits it with everything else at the playhead, between two words. While the two halves touch, they show as the one caption did (ARI-1346). |
 
 ## Not yet
 

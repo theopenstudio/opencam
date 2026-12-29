@@ -224,8 +224,11 @@ struct BlurLayer: View {
 struct BlurMenu: View {
     let edit: EditorModel
     let id: UUID
+    /// Where the mouse is on its bar, in the timeline's time.
+    var at: Double?
 
     var body: some View {
+        SplitItem(edit: edit, view: at, can: { edit.canSplitBlur(id, at: $0) }, split: { edit.splitBlur(id, at: $0) })
         Button("Duplicate") { edit.duplicateBlur(id) }
         Button("Delete") { edit.deleteBlur(id) }
     }

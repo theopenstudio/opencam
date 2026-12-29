@@ -174,7 +174,7 @@ extension EditorModel {
         var data = ItemData()
         guard let media, hasLayouts else { return data }
         let shared = take.ofScreen
-        var offset = 0.0
+        var offset = 0.0, breaks: [Double] = []
         for part in media.files(in: .init(start: 0, end: length)) {
             let long = part.range.length
             defer { offset += long }
@@ -184,6 +184,8 @@ extension EditorModel {
                 continue
             }
             let file = m.layouts(timeline), name = m.movie.lastPathComponent
+            // Where a person split the View row, the rows break too.
+            breaks += file.changes.filter { $0.starts == true && $0.at < long }.map { offset + $0.at }
             var t = 0.0
             while t < long - 0.001 {
                 let stretch = file.stretch(at: t, in: long), end = min(max(stretch.range.end, t + 0.001), long)
@@ -222,7 +224,7 @@ extension EditorModel {
                 }
             }
         }
-        data.stretches = ItemRows.rows(data.layout, recorded: data.recorded)
+        data.stretches = ItemRows.rows(data.layout, recorded: data.recorded, breaks: breaks)
 
         var order: [CardSource] = shared ? [.camera2] : [.me]
         order += (timeline.guests ?? []).map { .guest($0.id) }
@@ -386,7 +388,8 @@ extension EditorModel {
 
     // MARK: The stretch
 
-    var canSplitScreen: Bool { layout(at: head.recorded).map { $0.media.layouts(timeline).canSplit(at: head.recorded - $0.offset, in: $0.length) } ?? false }
+    var canSplitScreen: Bool { canSplitScreen(at: head.recorded) }
+    func canSplitScreen(at t: Double) -> Bool { layout(at: t).map { $0.media.layouts(timeline).canSplit(at: t - $0.offset, in: $0.length) } ?? false }
 
     /// What is after the playhead can then be laid out on its own.
     func splitScreen() {

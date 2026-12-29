@@ -67,7 +67,7 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 - **Projects.** Your takes sit in project folders across the top: a series, a client, a theme. Drag takes onto one to file them, or look at All Takes.
 - **Clean up.** One click cuts the pauses, repeats, ums and slips. You can see each one, and put back what you want.
 - **Transcript.** Delete words to cut them from the video. Click a crossed-out word to restore it.
-- **Timeline.** Cut, split, move, trim and duplicate parts. Press H to hide cuts and scrub through what stays. Undo anything, even after you quit.
+- **Timeline.** Cut, split, move, trim and duplicate parts. Press C to split everything where you are, or right-click the voice, the picture, a caption or a mask to split only that. Press H to hide cuts and scrub through what stays. Undo anything, even after you quit.
 - **Versions.** Save the film as it is, try another cut, and go back and forth. Switching never loses anything.
 - **Your own layout.** Drag the words, the picture, the timeline and the tools where you want them: side by side, on top of each other, or small at the bottom. The editor remembers it.
 - **Insert, continue and record over.** Forgot a line? Add it where it belongs. Use the timeline + to return to the Recorder and add to the end with all your recording controls.
@@ -177,7 +177,7 @@ Click a saved take to edit it:
 |---|---|
 | `Space` | Play and pause, with the cuts skipped |
 | `I`, `O` | Cut from here to there |
-| `S`, `Delete` | Split, then delete the part you clicked |
+| `C` or `S`, `Delete` | Split everything where you are, then delete the part you clicked |
 | Drag a part | Move it. Drag its edges to make it shorter |
 | `Cmd+D` | Duplicate the part you clicked |
 | `H` | Hide or show the cuts |
@@ -190,7 +190,7 @@ Click a saved take to edit it:
 | `A` | Insert: split the take where you are and add a new part. Nothing is removed |
 | `B` | Masking: hide part of the picture |
 | `W` | Write a note on the picture |
-| `C` | Show the original |
+| `U` | Show the original |
 | `E` | Open the Recorder to continue from the end of this take, or click the + at the end of the timeline |
 | `Left`, `Right` | One frame back or forward. Add `Shift` for a second |
 | `X` | Cut the words you selected in the transcript |

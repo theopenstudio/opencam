@@ -37,6 +37,7 @@ package final class FaceFinder: @unchecked Sendable {
         t.layers = (t.layers ?? []).filter { $0.kind == .zoom && $0.isUsable }
         (t.blurs, t.notes, t.generalNotes, t.grade, t.grade2, t.gradeParts, t.sound, t.declined) = (nil, nil, nil, nil, nil, nil, nil, nil)
         (t.stars, t.quiet) = ([], [])
+        (t.voiceSplits, t.pictureSplits, t.dark) = (nil, nil, nil)
         (t.voiceOn, t.clean, t.volume) = (false, false, 1)
         return t
     }

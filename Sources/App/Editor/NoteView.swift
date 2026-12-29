@@ -717,11 +717,14 @@ struct LinkField: View {
 struct NoteMenu: View {
     let edit: EditorModel
     let id: UUID
+    /// Where the mouse is on its bar, in the timeline's time.
+    var at: Double?
 
     var body: some View {
         let tag = edit.note(id)?.tag, place = edit.note(id)?.placement, link = edit.note(id)?.link, kit = edit.kits.kit
         if edit.canEndNoteHere(id) { Button("End Here") { edit.endNoteHere(id) }.howTo("End a note") }
         Button("Edit Text") { edit.editNote(id) }.howTo("Note")
+        SplitItem(edit: edit, view: at, can: { edit.canSplitNote(id, at: $0) }, split: { edit.splitNote(id, at: $0) })
         Button("Duplicate") { edit.duplicateNote(id) }.howTo("Duplicate a note")
         Divider()
         // A menu may not show a tooltip, so each item says it in the item too.

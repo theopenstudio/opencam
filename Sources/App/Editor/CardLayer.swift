@@ -86,7 +86,7 @@ private struct LayoutPartMenu: View {
         MonitorItems(edit: edit, time: t)
         if edit.hasMonitors { Divider() }
         Button("Use for the Whole Take") { edit.layoutForAll() }
-        Button("Split Here") { edit.splitScreen() }.disabled(!edit.canSplitScreen)
+        Button("Split View Here") { edit.splitScreen() }.disabled(!edit.canSplitScreen).howTo("Split")
         if edit.canJoinScreen(at: t) { Button("Join with the Part Before") { edit.joinScreen(at: t) } }
         Divider()
         if edit.canSwap(at: t) { Button("Swap Sides") { edit.swapSides(at: t) } }

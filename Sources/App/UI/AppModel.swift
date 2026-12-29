@@ -3543,7 +3543,7 @@ extension AppModel {
         switch key {
         case " ": return .play
         case "\r": return .continueRecording
-        case "s": return .split
+        case "s", "c": return .split
         case "h": return .toggleCuts
         default: return nil
         }
@@ -3621,7 +3621,7 @@ extension AppModel {
         case " ": action = edit.togglePlay
         case "i": action = edit.markIn
         case "o": action = edit.markOut
-        case "s": action = edit.split
+        case "s", "c": action = edit.split
         case "m": action = edit.silence
         case "n": action = recordOver
         case "a": action = insertHere
@@ -3636,7 +3636,7 @@ extension AppModel {
             let row = edit.layoutChoices(at: edit.head.recorded), at = Int(key)! - 1
             guard row.indices.contains(at) else { return false }
             action = { edit.pickLayout(row[at]) }
-        case "c": action = edit.toggleOriginal
+        case "u": action = edit.toggleOriginal
         case "h": action = edit.toggleCuts
         default: return false
         }

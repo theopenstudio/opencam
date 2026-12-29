@@ -72,6 +72,8 @@ private struct LayerRow: View {
     let per: Double, height: Double, width: Double
     /// The layer being dragged, and where its start and end were on the timeline.
     @State private var held: (id: String, start: Double, end: Double)?
+    /// Where the mouse last was on a bar, in the timeline's time, for Split Here.
+    @State private var pointed: Double?
 
     var body: some View {
         let axis = edit.axis
@@ -82,7 +84,7 @@ private struct LayerRow: View {
                 // Also where the part it's on was copied to.
                 ForEach(Array(edit.views(.init(start: l.start, end: l.end), axis).enumerated()), id: \.offset) { _, r in
                     let x = (r.start - edit.left) / per, w = max(r.length / per, 6)
-                    if x < width, x + w > 0 { bar(l, w, axis).offset(x: x) }
+                    if x < width, x + w > 0 { bar(l, w, axis, from: r.start).offset(x: x) }
                 }
                 .zIndex(edit.selection == .layer(l.id) ? 1 : 0)
             }
@@ -90,7 +92,7 @@ private struct LayerRow: View {
         .frame(height: height)
     }
 
-    private func bar(_ l: Layer, _ w: Double, _ axis: Timeline.Axis) -> some View {
+    private func bar(_ l: Layer, _ w: Double, _ axis: Timeline.Axis, from: Double) -> some View {
         let on = edit.selection == .layer(l.id), shape = RoundedRectangle(cornerRadius: 5, style: .continuous), lost = edit.missing(l) != nil
         return HStack(spacing: 3) {
             if lost { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(on ? Color(Layer.Kind.ink) : Kit.amber) }
@@ -110,7 +112,8 @@ private struct LayerRow: View {
         .overlay(alignment: .leading) { edge(l, true, w, axis) }
         .overlay(alignment: .trailing) { edge(l, false, w, axis) }
         .help(lost ? edit.missing(l) ?? "" : "\(l.label), \(l.when). Drag to move, drag an end to trim.")
-        .contextMenu { LayerMenu(edit: edit, id: l.id) }
+        .onContinuousHover(coordinateSpace: .local) { if case let .active(p) = $0 { pointed = from + p.x * per } }
+        .contextMenu { LayerMenu(edit: edit, id: l.id, at: pointed) }
         .accessibilityElement().accessibilityLabel("\(kind.title), \(l.label), \(l.when)").accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { edit.selectLayer(l.id) }
     }

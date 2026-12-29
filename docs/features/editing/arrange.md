@@ -24,7 +24,7 @@ Change the order of a take, copy a part of it, or make a part shorter.
 1. Hold `Cmd` or `Shift` and drag a part to move it. The yellow line shows where it lands.
 2. Click a part and press `Cmd+D` to duplicate it. The copy goes right after it.
 3. Drag a part's left or right edge to make it shorter or longer.
-4. To put a clip in between, press `S` where it should go, then drag the clip from Footage or Finder onto the split.
+4. To put a clip in between, press `C` where it should go, then drag the clip from Footage or Finder onto the split.
 5. Press `H` to hide the red cuts. Drag across the timeline to review what stays, then press `H` again to see the cuts.
 
 ## Decisions

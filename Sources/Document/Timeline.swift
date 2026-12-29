@@ -197,6 +197,10 @@ package struct Timeline: Codable, Equatable {
     package var splits: [Double] = []
     /// Where the voice is silent and the picture plays on.
     package var quiet: [Range] = []
+    /// Splits of the voice alone and of the picture alone, and where the picture is hidden while the voice plays on. Recording time, as `splits` and `quiet`. nil: none.
+    package var voiceSplits: [Double]?
+    package var pictureSplits: [Double]?
+    package var dark: [Range]?
     package var stars: [Double] = []
     package var voiceOn = true
     package var pictureOn = true
@@ -483,6 +487,17 @@ package struct Timeline: Codable, Equatable {
                 Range(start: at + $0.start - piece.span.start, end: at + $0.end - piece.span.start)
             }
         }
+    }
+
+    /// Where the picture is hidden, as times in the cut video. A moved or copied part of this recording takes it along, as it does `quiet`.
+    package func blacked(_ pieces: [Piece], in length: Double) -> [Range] {
+        let dark = Self.merged(dark ?? [], in: length)
+        guard !dark.isEmpty else { return [] }
+        var t = Timeline()
+        t.quiet = dark
+        // Hidden is what a silence there would leave out.
+        let end = pieces.reduce(0) { $0 + $1.length }
+        return Self.subtract(t.audible(pieces, in: length), from: [.init(start: 0, end: end)]).filter { $0.length > 0.0005 }
     }
 
     /// Recording time to cut-video time. Inside a cut it is where the cut closes.

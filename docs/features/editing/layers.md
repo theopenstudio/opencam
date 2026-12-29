@@ -8,6 +8,7 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 - A layer shows in four places: a chip in the words, a bar under the timeline, an outline on the picture, and its panel. Selecting it in one selects it in all, solid in its color.
 - Chips never make the words hard to read. When there are many, they are dots, and only the selected one is written out. The words it covers are underlined.
 - Dragging a bar moves it, and dragging an end trims it. One drag is one Undo. Trimming the start of B-roll keeps the same moment showing.
+- `C` splits every layer under the playhead with the take, and Split Here in the menu of its bar splits that one. Both halves keep everything, the second goes on where the first was, and while they touch they play as one: nothing fades, pops or starts again at the split.
 - On the picture, drag to move and drag a corner to resize. The shape stays. With a zoom selected, dragging the picture chooses what it's on.
 - The panel is beside the words on a vertical take and beside the picture on a horizontal one. It has only what that kind can change.
 - What's inside a graphic was made by Claude, and the app says so: to change it, ask Claude, which makes that one clip again.
@@ -60,7 +61,7 @@ They have a page of their own: [Captions](captions.md).
 1. Ask Claude for what you want over your take, for example captions and a few zooms. It needs Let agents edit directly, in Settings, AI, Overlays.
 2. Click a chip in the words, or a bar under the timeline. Its settings open in the panel. When layers show as dots, click a dot to read its label.
 3. Drag the bar to move it, or an end to trim it. Pause where it shows to drag it on the picture.
-4. Delete removes it. Right-click for Duplicate.
+4. Delete removes it. Right-click for Duplicate, or for Split Here, which cuts it in two where the mouse is on its bar.
 5. To take back everything Claude added, open Items, find the list it added, and click Take back all.
 6. To show a picture or a video of your own, drag it from Finder onto the picture or the timeline. Drag it to move it. It is also under Footage, Assets.
 7. To cover a sentence, click Footage at the top, then drag a clip onto the sentence. Or click a word, then Cover.
@@ -88,6 +89,7 @@ They have a page of their own: [Captions](captions.md).
 | 2026-12-17 | A transition could only be a clip somebody made, so it had a shape of its own and left the sides of the film open. | Transition is a kind the app draws itself, on the finished frame (ARI-715). |
 | 2026-12-17 | Ariel: "Where is room expansion...." The handles were there and too faint to find, and in a small window the Footage panel lay over its own. | One clear handle everywhere, and the panel is never narrower than what is in it (ARI-718). |
 | 2026-12-17 | Each caption searched the transcript from the first word on every redraw. | Match layers to words in one pass and reuse the result while the words, layers and selection stay the same. |
+| 2026-12-29 | Only a caption could be split. | Every layer can be: with everything else (`C`), or alone (right-click). See [Editing basics](basics.md) (ARI-1346). |
 
 ## Not yet
 

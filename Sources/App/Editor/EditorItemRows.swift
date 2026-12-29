@@ -143,6 +143,10 @@ extension EditTimeline {
         } else {
             Button("No Recording of \(name) Here") {}.disabled(true)
         }
+        Button("Split View Here") {
+            edit.scrub(to: edit.axis.view(t))
+            edit.splitScreen()
+        }.disabled(!edit.canSplitScreen(at: t)).howTo("Split")
     }
 
     // MARK: Labels
