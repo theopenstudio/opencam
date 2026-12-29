@@ -71,15 +71,12 @@ final class PresentModel: ObservableObject {
     private var notice: Door?
     private var noticeEnds: Task<Void, Never>?
     var noticeFor = 5.0
-    /// Hide Chat or Show Chat was picked, and in which stream. nil: it comes with the first message.
-    var chatPick: (stream: String, shown: Bool)?
-    /// Where the chat is, as fractions of the monitor, before it was ever moved.
-    var chatStart: [Double]?
-    /// Show Panel or Hide was picked, and in which stream. nil: it comes up in a stream.
-    var panelPick: (stream: String, shown: Bool)?
-    var panelRight = true
-    /// What the side of the panel was last decided for.
-    var panelKey: String?
+    /// What is open from the pill: nothing, everything, or the chat.
+    @Published private(set) var pillOpen = PillOpen.none
+    /// The newest line of the chat that was here, so only a new one is said.
+    var seenLine: UUID?
+    /// What is written in the chat's line and not sent yet.
+    var chatText = ""
     var panelCopied = false, mailSent = false, mailOpen = false
     var mailNote: String?
     var mailText = ""
@@ -197,15 +194,12 @@ final class PresentModel: ObservableObject {
         case knock(CallKnock, more: Int, letting: Bool)
         case copied
         case cant(String)
+        /// What a guest wrote, while the chat is closed.
+        case message(from: String, name: String, text: String)
     }
 
     var door: Door? {
         guard isOn else { return nil }
-        // With the panel up, who waits is in it, and so is Copied when its own button was clicked.
-        if panelUp {
-            if case .copied? = notice, panelCopied { return nil }
-            return notice
-        }
         let all = knocks()
         if let one = all.first { return .knock(one, more: all.count - 1, letting: app.rooms.letting[one.id] != nil) }
         return notice
@@ -220,7 +214,8 @@ final class PresentModel: ObservableObject {
     /// Said for a few seconds, as the window that would say it is hidden.
     func linkCopied() { say(.copied) }
 
-    private func say(_ what: Door) {
+    /// By the pill, for a few seconds.
+    func say(_ what: Door) {
         guard isOn else { return }
         notice = what
         windows.sync()
@@ -232,6 +227,24 @@ final class PresentModel: ObservableObject {
             windows.sync()
         }
     }
+
+    // MARK: The pill
+
+    /// The chevron, and the menu.
+    func setOpen(_ new: PillOpen) {
+        guard isOn, new != pillOpen, new != .chat || inStream() else { return }
+        if pillOpen == .all { closeMail() }
+        windows.releaseKeys()
+        pillOpen = new
+        // What it would say is in front of you.
+        if new == .chat, case .message? = notice { notice = nil }
+        windows.sync()
+    }
+
+    func toggleControls() { setOpen(pillOpen == .all ? .none : .all) }
+
+    /// A click somewhere else. The chat stays: only its button or its x close it.
+    func clickedAway() { if pillOpen == .all { setOpen(.none) } }
 
     // MARK: Views
 
@@ -416,6 +429,8 @@ final class PresentModel: ObservableObject {
         monitors = chosen
         phase = .on
         (last, hid) = (view, false)
+        pillOpen = .none
+        seenLine = app.call.chat.lines.last?.id
         keepsOpen = true
         menu.present = self
         // Values are sent just before they change, so each is looked at a moment later.
@@ -425,6 +440,7 @@ final class PresentModel: ObservableObject {
             }.store(in: &watching)
         }
         watch(app.$state) { $0.stateChanged() }
+        watch(app.$muted) { $0.windows.sync() }
         watch(app.clock.$time) { $0.menu.tick() }
         watch(app.scene.$screenSize) { $0.screensStopped() }
         watch(app.scene.$monitorSizes) { $0.screensStopped() }
@@ -495,10 +511,9 @@ final class PresentModel: ObservableObject {
         numbers = [:]
         noticeEnds?.cancel()
         (notice, last, hid) = (nil, nil, false)
-        chatStart = nil
         closeMail()
-        (panelCopied, mailSent, quietOpening, panelKey, panelPictures) = (false, false, false, nil, [:])
-        if panelPick?.stream == "" { panelPick = nil }
+        (pillOpen, seenLine, chatText) = (.none, nil, "")
+        (panelCopied, mailSent, quietOpening, panelPictures) = (false, false, false, [:])
         adding = nil
         addTurn += 1
         watchMouse()
@@ -580,7 +595,7 @@ final class PresentModel: ObservableObject {
             monitors[i] = same
             changed = true
         }
-        // The panel lists what is connected.
+        // What is open lists what is connected.
         guard changed, let monitor else { return windows.sync() }
         circle = spot(on: monitor)
         row = guestRow(on: monitor)
@@ -845,7 +860,7 @@ final class PresentModel: ObservableObject {
         // The window is where it was dragged to already.
         if let other { turn(to: other, moving: false) } else { placeFace() }
         windows.syncGuest()
-        if other != nil { windows.syncChat() }
+        windows.placeControls()
     }
 
     // MARK: Your guests' faces
@@ -865,12 +880,12 @@ final class PresentModel: ObservableObject {
         row = row.moved(by: by)
         rememberGuests(on: monitor)
         placeGuests()
+        windows.placeControls()
     }
 
-    /// The mouse let go of a face. Now the panel may change sides.
+    /// The mouse let go of a face.
     func dragEnded() {
         guestDropped()
-        panelKey = nil
         windows.sync()
     }
 
@@ -1020,17 +1035,6 @@ enum PresentPlaces {
             }
         }
         return their
-    }
-
-    /// The card at the door: above your face, else below or beside the faces, else in a top corner. Never over one.
-    static func card(_ size: CGSize, near face: CGRect, over faces: [CGRect], in room: CGRect) -> CGRect {
-        let room = room.insetBy(dx: 8, dy: 8), gap = 12.0
-        let all = faces.reduce(face) { $0.union($1) }
-        let tries = [CGPoint(x: face.maxX - size.width, y: all.maxY + gap), CGPoint(x: face.maxX - size.width, y: all.minY - gap - size.height),
-                     CGPoint(x: all.minX - gap - size.width, y: face.minY), CGPoint(x: all.maxX + gap, y: face.minY),
-                     CGPoint(x: room.maxX - size.width, y: room.maxY - size.height), CGPoint(x: room.minX, y: room.maxY - size.height)]
-        let places = tries.map { SnippetPlaces.kept(CGRect(origin: $0, size: size), in: room) }
-        return places.first { r in !([face] + faces).contains { $0.intersects(r) } } ?? places[0]
     }
 
     /// A face on the monitor as the place of your card in the video, wherever that layout shows the monitor: with bars around it, or cut off by Fill.

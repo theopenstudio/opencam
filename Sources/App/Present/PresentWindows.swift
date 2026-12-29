@@ -4,7 +4,7 @@ import Capture
 import Document
 import SwiftUI
 
-/// Your face, your guest's, the card at the door, the panel, and a rim on every monitor that is recorded. `sync` makes them what the model says. Neither is ever in the recording: all of OpenCam is left out of it.
+/// Your face, your guest's, the pill by your face with what opens from it, and a rim on every monitor that is recorded. `sync` makes them what the model says. Neither is ever in the recording: all of OpenCam is left out of it.
 @MainActor
 final class PresentWindows: NSObject, NSWindowDelegate {
     private unowned let model: PresentModel
@@ -17,14 +17,14 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     private var held: NSView?
     /// Where the page was last told to draw each guest.
     private var placed: [String: CGRect]?, placedRound = false
-    /// The chat, while you present with a call.
-    private(set) var chat: SnippetPanel?
-    private(set) var chatView: PresentChatView?
-    private var card: SnippetPanel?, cardView: SnippetHost<PresentDoor>?
-    /// The panel: its glass, which clicks go through, the buttons over it, and the pill while it is hidden.
-    private(set) var glass: SnippetPanel?, panel: SnippetPanel?, pill: SnippetPanel?
-    private(set) var panelView: PanelContent?
+    /// The pill by your face, and what opens from it.
+    private(set) var pill: SnippetPanel?, drop: SnippetPanel?
+    private(set) var dropView: DropContent?
     private var pillView: SnippetHost<PresentPill>?
+    /// Looks for a click anywhere else, only while everything is open. Tests put their own here.
+    var watchClicks: (@escaping @MainActor (NSWindow?) -> Void) -> [Any] = PresentWindows.clickMonitors
+    var unwatchClicks: (Any) -> Void = { NSEvent.removeMonitor($0) }
+    private var watchers: [Any] = []
     /// For tests, as nothing is hidden there.
     var willHide: (() -> Void)?
     private var placing = false, isHidden = false
@@ -40,11 +40,47 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     init(_ model: PresentModel) { self.model = model }
 
-    /// What there should be: a rim around each recorded monitor, one face, the guest's window while there is a call, the card at the door, and the panel or its pill.
-    var wanted: (rims: [CGDirectDisplayID: CGRect], face: CGRect?, guest: CGRect?, chat: CGRect?, door: PresentModel.Door?, panel: CGRect?, pill: CGRect?) {
-        guard model.isOn else { return ([:], nil, nil, nil, nil, nil, nil) }
+    /// What there should be: a rim around each recorded monitor, one face, the guest's window while there is a call, the pill and what opens from it.
+    var wanted: (rims: [CGDirectDisplayID: CGRect], face: CGRect?, guest: CGRect?, pill: CGRect?, drop: CGRect?, door: PresentModel.Door?) {
+        guard model.isOn else { return ([:], nil, nil, nil, nil, nil) }
         let guest = model.hasGuest || model.pageView() != nil ? guestFrame : nil
-        return (Dictionary(model.monitors.map { ($0.id, $0.frame) }) { a, _ in a }, model.showsFace ? model.circle : nil, guest, model.chatUp ? model.chatRect : nil, model.door, model.panelRect, model.pillRect)
+        return (Dictionary(model.monitors.map { ($0.id, $0.frame) }) { a, _ in a }, model.showsFace ? model.circle : nil, guest, pillRect, dropped?.rect, model.door)
+    }
+
+    /// Where the pill is: by your face, also while it is hidden.
+    var pillRect: CGRect? {
+        guard model.isOn, let monitor = model.monitor else { return nil }
+        return PillPlaces.pill(PillPlaces.size(chat: model.inStream()), face: model.circle, guests: model.hasGuest ? model.row.circles : [], in: monitor.room)
+    }
+
+    /// What is by the pill and where, without its shadow's room. nil: nothing.
+    var dropped: (view: PresentDrop, rect: CGRect)? {
+        guard let pill = pillRect, let monitor = model.monitor else { return nil }
+        let door = model.door, above = PillPlaces.above(pill, face: model.circle)
+        guard door != nil || model.pillOpen == .all || model.chatUp else { return nil }
+        var view = PresentDrop(door: door, above: above, model: model, chat: model.app.call.chat)
+        if case let .knock(one, _, _)? = door { view.face = model.app.rooms.faces[one.id] }
+        if case let .message(from, _, _)? = door { view.tint = model.app.call.chat.tint(from) }
+        var most = PillPlaces.most(pill: pill, above: above, in: monitor.room)
+        if door != nil { most -= Self.measure(view).height + PillPlaces.apart }
+        if model.chatUp {
+            view.open = .chat(CGSize(width: PillPlaces.chat.width, height: min(PillPlaces.chat.height, max(160, most))))
+        } else if model.pillOpen == .all {
+            let state = model.controlsState
+            view.open = .all(state, height: min(Self.measure(PresentControlsList(state: state, model: model)).height, max(120, most)))
+        }
+        let size = door == nil && view.open == .none ? .zero : Self.measure(view)
+        return (view, PillPlaces.drop(size, pill: pill, above: above, face: model.circle, in: monitor.room))
+    }
+
+    /// Without the room for the shadow.
+    private static func measure(_ view: PresentDrop) -> CGSize {
+        let size = NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: 4000, height: 20000))
+        return CGSize(width: size.width - Icy.shadow * 2, height: size.height - Icy.shadow * 2)
+    }
+
+    private static func measure(_ view: PresentControlsList) -> CGSize {
+        NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: PillPlaces.all, height: 20000))
     }
 
     /// With nobody in yet the page still has a window, the size of a small picture, where nobody sees it.
@@ -62,15 +98,13 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         // First, so the page is in its window before the big one hides, and out of it before the big one is back.
         hold()
         arrangeGuests()
-        model.placePanel()
+        model.keepPictures()
         readChat()
-        if !model.panelUp || !model.mailOpen { releasePanel() }
+        watchElsewhere()
+        if model.pillOpen != .chat, !(model.pillOpen == .all && model.mailOpen) { releaseKeys() }
         guard !SnippetWindows.isOff else { return }
         guard model.isOn else { return close() }
         let wanted = wanted
-        // Before the lines, which lie over it, and before the faces, the chat and the card.
-        showPanel(wanted.panel)
-        showPill(wanted.pill)
         for (id, edge) in rims where wanted.rims[id] == nil {
             remove(edge)
             rims[id] = nil
@@ -93,89 +127,85 @@ final class PresentWindows: NSObject, NSWindowDelegate {
             face?.orderOut(nil)
         }
         showGuests()
-        showChat(wanted.chat)
-        (face?.contentView as? SnippetFaceView).map { $0.shape = model.faceShape; $0.badge = model.chatNew; $0.needsLayout = true }
-        syncCard(wanted.door)
+        (face?.contentView as? SnippetFaceView).map { $0.shape = model.faceShape; $0.needsLayout = true }
+        // Over the faces.
+        placeControls()
     }
 
-    // MARK: The panel
+    // MARK: The pill and what opens from it
 
-    /// Under the faces, the chat and the card at the door.
-    private static let panelLevel = NSWindow.Level.screenSaver
-
-    private func showPanel(_ at: CGRect?) {
-        guard let at, let monitor = model.monitor else {
-            glass?.orderOut(nil)
-            panel?.orderOut(nil)
+    /// Also while a face is dragged.
+    func placeControls() {
+        guard !SnippetWindows.isOff else { return }
+        guard let at = pillRect else {
+            pill?.orderOut(nil)
+            drop?.orderOut(nil)
             return
         }
-        let back = glass ?? {
-            let new = SnippetPanel(PanelGlass(), level: Self.panelLevel)
-            new.ignoresMouseEvents = true
-            return new
-        }()
-        glass = back
-        (back.contentView as? PanelGlass)?.right = model.panelRight
-        back.setFrame(at, display: true)
-        back.orderFrontRegardless()
-        let front = panel ?? makePanel()
-        let state = model.panelState, height = PanelPlaces.height(state)
-        let place = PanelPlaces.buttons(height, in: monitor.room, right: model.panelRight)
-        panelView?.host.rootView = PresentPanel(state: state, model: model, clock: model.app.clock, scrolls: height > place.height)
-        front.setFrame(place, display: true)
+        let front = pill ?? makePill()
+        pillView?.rootView = pillNow
+        front.setFrame(at.insetBy(dx: -Icy.shadow, dy: -Icy.shadow), display: true)
         front.orderFrontRegardless()
+        guard let (view, rect) = dropped else { drop?.orderOut(nil); return }
+        let panel = drop ?? makeDrop()
+        dropView?.host.rootView = view
+        panel.setFrame(rect.insetBy(dx: -Icy.shadow, dy: -Icy.shadow), display: true)
+        panel.orderFrontRegardless()
     }
 
-    func makePanel() -> SnippetPanel {
-        let view = PanelContent(PresentPanel(state: model.panelState, model: model, clock: model.app.clock))
-        let new = SnippetPanel(view, level: Self.panelLevel)
-        (panel, panelView) = (new, view)
+    private var pillNow: PresentPill {
+        PresentPill(paused: model.isPaused, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, model: model, clock: model.app.clock)
+    }
+
+    func makePill() -> SnippetPanel {
+        let view = SnippetHost(rootView: pillNow)
+        view.sizingOptions = []
+        let new = SnippetPanel(view, level: Self.faceLevel)
+        (pill, pillView) = (new, view)
         return new
     }
 
-    private func showPill(_ at: CGRect?) {
-        guard let at else { pill?.orderOut(nil); return }
-        let view = PresentPill(waiting: model.knocks().count, paused: model.isPaused, right: model.panelRight, model: model, clock: model.app.clock)
-        let host = pillView ?? SnippetHost(rootView: view)
-        host.rootView = view
-        pillView = host
-        let new = pill ?? SnippetPanel(host, level: Self.panelLevel)
-        pill = new
-        new.setFrame(at, display: true)
-        new.orderFrontRegardless()
+    func makeDrop() -> SnippetPanel {
+        let view = DropContent(dropped?.view ?? PresentDrop(model: model, chat: model.app.call.chat))
+        let new = SnippetPanel(view, level: Self.faceLevel)
+        (drop, dropView) = (new, view)
+        return new
     }
 
-    func releasePanel() { panelView?.release() }
+    func releaseKeys() { dropView?.release() }
+
+    // MARK: A click elsewhere
+
+    private func watchElsewhere() {
+        guard model.isOn, model.pillOpen == .all else {
+            watchers.forEach(unwatchClicks)
+            watchers = []
+            return
+        }
+        if watchers.isEmpty { watchers = watchClicks { [weak self] in self?.clicked(in: $0) } }
+    }
+
+    /// The window a click landed in. nil: in another app.
+    func clicked(in window: NSWindow?) {
+        if let window, window === pill || window === drop { return }
+        model.clickedAway()
+    }
+
+    static func clickMonitors(_ act: @escaping @MainActor (NSWindow?) -> Void) -> [Any] {
+        let down: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        let here = NSEvent.addLocalMonitorForEvents(matching: down) { event in
+            MainActor.assumeIsolated { act(event.window) }
+            return event
+        }
+        let away = NSEvent.addGlobalMonitorForEvents(matching: down) { _ in MainActor.assumeIsolated { act(nil) } }
+        return [here, away].compactMap { $0 }
+    }
 
     /// What is on screen is read. The main window is hidden while presenting, so its chat reads nothing.
     private func readChat() {
         let chat = model.app.call.chat
         chat.studioCovered = model.isOn
         chat.shows(.present, model.chatUp)
-        if !model.chatUp { chatView?.release() }
-    }
-
-    func syncChat() {
-        readChat()
-        guard !SnippetWindows.isOff else { return }
-        showChat(wanted.chat)
-    }
-
-    private func showChat(_ at: CGRect?) {
-        guard let at else { chat?.orderOut(nil); return }
-        let panel = chat ?? makeChat()
-        // While it is dragged it is where the mouse has it.
-        if chatView?.isHeld != true, panel.frame != at { panel.setFrame(at, display: true) }
-        if !panel.isVisible { panel.orderFrontRegardless() }
-    }
-
-    /// The same level as your face, and every desktop.
-    func makeChat() -> SnippetPanel {
-        let view = PresentChatView(model)
-        let panel = SnippetPanel(view, level: Self.faceLevel)
-        panel.setFrame(model.chatRect, display: false)
-        (chat, chatView) = (panel, view)
-        return panel
     }
 
     /// The page goes into the guest's window while presenting, and back to the main window after.
@@ -200,6 +230,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     func syncGuest() {
         arrangeGuests()
         showGuests()
+        placeControls()
     }
 
     private func showGuests() {
@@ -237,39 +268,13 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     func makeGuest() -> SnippetPanel {
         guestView.grip.makeMenu = { [weak model] in
             let menu = NSMenu()
-            if let model { model.fill(menu, with: model.menu) }
+            if let model { model.fillFace(menu, with: model.menu) }
             return menu
         }
         return SnippetPanel(guestView, level: Self.faceLevel, moves: true)
     }
 
     private static let faceLevel = NSWindow.Level(NSWindow.Level.screenSaver.rawValue + 1)
-
-    private func syncCard(_ says: PresentModel.Door?) {
-        guard let says, let monitor = model.monitor else { card?.orderOut(nil); return }
-        let view = doorView(says)
-        let host = cardView ?? SnippetHost(rootView: view)
-        host.rootView = view
-        cardView = host
-        let panel = card ?? SnippetPanel(host, level: Self.faceLevel)
-        card = panel
-        host.layoutSubtreeIfNeeded()
-        let size = host.fittingSize, pad = PresentDoor.room
-        // Nor over the chat.
-        let faces = (model.showsFace ? [model.circle] : []) + (model.hasGuest ? model.row.circles : []) + (model.chatUp ? [model.chatRect] : []) + [model.pillRect].compactMap { $0 }
-        let at = PresentPlaces.card(CGSize(width: size.width - pad * 2, height: size.height - pad * 2), near: model.circle, over: faces, in: model.besidePanel)
-        panel.setFrame(at.insetBy(dx: -pad, dy: -pad), display: true)
-        panel.orderFrontRegardless()
-        // Its clear edge must not take the clicks meant for your face.
-        if let face, face.isVisible { panel.order(.below, relativeTo: face.windowNumber) }
-    }
-
-    private func doorView(_ says: PresentModel.Door) -> PresentDoor {
-        guard case let .knock(one, _, _) = says else { return PresentDoor(says: says) }
-        return PresentDoor(says: says, face: model.app.rooms.faces[one.id],
-                           letIn: { [weak model] in model?.app.rooms.letIn(one.id, visit: one.visit) },
-                           deny: { [weak model] in model?.app.rooms.deny(one.id) })
-    }
 
     private func remove(_ rim: SnippetPanel) {
         (rim.contentView as? PresentRim)?.stop()
@@ -281,11 +286,10 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         settling?.invalidate()
         if isHidden || back != nil { showMain() }
         for edge in rims.values { remove(edge) }
-        chatView?.release()
-        releasePanel()
-        for panel in [face, guest, chat, card, glass, self.panel, pill] { panel?.orderOut(nil) }
-        (glass, panel, panelView, pill, pillView) = (nil, nil, nil, nil, nil)
-        (rims, face, guest, chat, chatView, card, cardView) = ([:], nil, nil, nil, nil, nil, nil)
+        releaseKeys()
+        for panel in [face, guest, pill, drop] { panel?.orderOut(nil) }
+        (pill, pillView, drop, dropView) = (nil, nil, nil, nil)
+        (rims, face, guest) = ([:], nil, nil)
     }
 
     /// Over everything on that monitor, and every click goes through it.
@@ -301,11 +305,9 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         view.toolTip = "Drag your face to where you want it in the video. Right-click for more."
         view.makeMenu = { [weak model] in
             let menu = NSMenu()
-            if let model { model.fill(menu, with: model.menu) }
+            if let model { model.fillFace(menu, with: model.menu) }
             return menu
         }
-        view.controls = SnippetHost(rootView: PresentControls(app: model.app))
-        view.badge = model.chatNew
         return SnippetPanel(view, level: Self.faceLevel, moves: true)
     }
 
@@ -509,35 +511,4 @@ final class PresentGrip: NSView {
     }
     /// What is shown, for tests.
     var shownName: String? { plate.isHidden ? nil : label.stringValue }
-}
-
-/// On the face while the mouse is there: somebody to join, the chat, stop and pause.
-struct PresentControls: View {
-    @ObservedObject var app: AppModel
-    @ObservedObject var present: PresentModel
-
-    init(app: AppModel) { (self.app, self.present) = (app, app.present) }
-
-    var body: some View {
-        let paused = app.state == .paused
-        HStack(spacing: 6) {
-            Button { app.present.invite() } label: {
-                Image(systemName: "person.badge.plus").font(.system(size: 12.5, weight: .bold)).frame(width: 30, height: 30)
-                    .background(.black.opacity(0.62), in: Circle()).overlay(Circle().strokeBorder(Kit.line)).contentShape(Circle())
-            }
-            .buttonStyle(.plain).focusable(false).help("Let someone join. Copies the link.").accessibilityLabel("Let someone join")
-            if present.inStream() {
-                let up = present.chatUp
-                Button { present.showChat(!up) } label: {
-                    Image(systemName: up ? "bubble.left.fill" : "bubble.left").font(.system(size: 12.5, weight: .bold)).frame(width: 30, height: 30)
-                        .background(.black.opacity(0.62), in: Circle()).overlay(Circle().strokeBorder(up ? .white.opacity(0.55) : Kit.line)).contentShape(Circle())
-                }
-                .buttonStyle(.plain).focusable(false).help(up ? "Hide the chat" : "Show the chat").accessibilityLabel(up ? "Hide Chat" : "Show Chat")
-            }
-            RecordStop(tip: "Stop and save. Or press \(SnippetKey.record.shown).") { app.stop() }
-            RecordPause(paused: paused, back: .black.opacity(0.62)) { app.togglePause() }
-        }
-        .foregroundStyle(.white)
-        .environment(\.colorScheme, .dark)
-    }
 }

@@ -5,7 +5,7 @@ import Call
 @testable import Recorder
 import XCTest
 
-/// Present with people in it: their circles, the views and the card at the door. A made-up camera, made-up monitors and made-up guests.
+/// Present with people in it: their circles, the views and the notice at the door. A made-up camera, made-up monitors and made-up guests.
 /// Nothing is on the screen, nothing of the screen is recorded and nothing goes out.
 @MainActor
 final class PresentGuestTests: XCTestCase {
@@ -508,21 +508,6 @@ final class PresentGuestTests: XCTestCase {
         XCTAssertEqual(present.door, .copied)
     }
 
-    func testThePlaceForTheCardIsOverNoFace() {
-        let size = CGSize(width: 300, height: 130)
-        for m in [small, one] {
-            for x in stride(from: 0.0, through: 1, by: 0.5) {
-                for y in stride(from: 0.0, through: 1, by: 0.5) {
-                    let face = CGRect(x: x * (m.frame.width - 250), y: y * (m.frame.height - 250), width: 250, height: 250)
-                    let row = PresentPlaces.row(2, size: 250, at: nil, beside: face, in: m.frame), all = [face] + row.circles
-                    let at = PresentPlaces.card(size, near: face, over: all, in: m.room)
-                    XCTAssertTrue(m.room.contains(at), "\(m.name) \(x),\(y)")
-                    XCTAssertFalse(all.contains { $0.intersects(at) }, "\(m.name) \(x),\(y): \(at)")
-                }
-            }
-        }
-    }
-
     // MARK: The menu
 
     private func titles(_ menu: NSMenu) -> [String] { menu.items.filter { !$0.isSeparatorItem }.map(\.title) }
@@ -536,7 +521,7 @@ final class PresentGuestTests: XCTestCase {
         var streaming = false
         present.isStreaming = { streaming }
         try await presenting()
-        XCTAssertEqual(titles(menu()), ["Pause", "Stop and Save", "Cancel Recording", "Turn Mic Off", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Show Panel", "Back to OpenCam"])
+        XCTAssertEqual(titles(menu()), ["Pause", "Stop and Save", "Cancel Recording", "Turn Mic Off", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Show Controls", "Back to OpenCam"])
         var views = try XCTUnwrap(menu().items.first { $0.title == "View" }?.submenu)
         XCTAssertEqual(titles(views), ["Face Over the Screen", "Face Beside the Screen", "Face Above the Screen", "Just Me", "Only the Screen"])
         XCTAssertEqual(views.items.map(\.state), [.on, .off, .off, .off, .off])

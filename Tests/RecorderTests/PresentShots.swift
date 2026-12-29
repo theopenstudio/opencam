@@ -6,6 +6,7 @@ import QuartzCore
 @testable import Capture
 @testable import Document
 @testable import Recorder
+import CoreImage
 import SwiftUI
 import XCTest
 
@@ -109,7 +110,7 @@ final class PresentShots: XCTestCase {
             model.present.choosing = false
         }
 
-        for (name, back, still, hover) in [("present-screen", dark, false, false), ("present-screen-light", light, true, true)] {
+        for (name, back, still) in [("present-screen", dark, false), ("present-screen-light", light, true)] {
             let root = CALayer(), rim = PresentRim(still: still)
             root.bounds = CGRect(origin: .zero, size: size)
             root.contents = back
@@ -126,12 +127,6 @@ final class PresentShots: XCTestCase {
             stand.frame = face.bounds
             stand.masksToBounds = true
             layer.superlayer?.insertSublayer(stand, above: layer)
-            if hover {
-                let buttons = try await picture(PresentControls(app: model)), on = CALayer(), w = Double(buttons.width) / 2, h = Double(buttons.height) / 2
-                on.contents = buttons
-                on.frame = CGRect(x: (face.bounds.width - w) / 2, y: face.bounds.height * 0.1, width: w, height: h)
-                face.layer?.addSublayer(on)
-            }
             root.addSublayer(try XCTUnwrap(face.layer))
             face.layer?.frame = face.frame
             let image = try draw(root, scale: 2)
@@ -164,8 +159,8 @@ final class PresentShots: XCTestCase {
     private static let hues = [0.08, 0.33, 0.86, 0.14]
     private static let names = ["Sam", "Dana", "Alexandra Montgomery-Whitfield", "Lee"]
 
-    /// The desktop as you see it while you present: your face, your guests and the card at the door.
-    private func scene(_ name: String, _ size: CGSize, _ guests: Int, face d: Double, door: PresentModel.Door?, faces: NSImage? = nil, hover: Int? = nil, _ folder: URL) async throws {
+    /// The desktop as you see it while you present: your face and your guests.
+    private func scene(_ name: String, _ size: CGSize, _ guests: Int, face d: Double, hover: Int? = nil, _ folder: URL) async throws {
         let screen = CGRect(origin: .zero, size: size), room = CGRect(x: 0, y: 60, width: size.width, height: size.height - 85)
         let root = CALayer()
         root.bounds = screen
@@ -183,12 +178,6 @@ final class PresentShots: XCTestCase {
         face.layout()
         stand.frame = face.bounds
         layer.superlayer?.insertSublayer(stand, above: layer)
-        if hover != nil {
-            let buttons = try await picture(PresentControls(app: AppModel(engine: PretendEngine()))), on = CALayer(), w = Double(buttons.width) / 2, h = Double(buttons.height) / 2
-            on.contents = buttons
-            on.frame = CGRect(x: (d - w) / 2, y: d * 0.1, width: w, height: h)
-            face.layer?.addSublayer(on)
-        }
         root.addSublayer(try XCTUnwrap(face.layer))
         face.layer?.frame = mine
         var circles: [CGRect] = [], keep: [NSWindow] = []
@@ -224,13 +213,6 @@ final class PresentShots: XCTestCase {
             root.addSublayer(try XCTUnwrap(view.layer))
             view.layer?.frame = all
         }
-        if let door {
-            let card = try await picture(PresentDoor(says: door, face: faces)), on = CALayer(), pad = PresentDoor.room
-            let inner = CGSize(width: Double(card.width) / 2 - pad * 2, height: Double(card.height) / 2 - pad * 2)
-            on.contents = card
-            on.frame = PresentPlaces.card(inner, near: mine, over: [mine] + circles, in: room).insetBy(dx: -pad, dy: -pad)
-            root.addSublayer(on)
-        }
         let image = try draw(root, scale: 1)
         try save(image, name, folder)
     }
@@ -239,14 +221,9 @@ final class PresentShots: XCTestCase {
         guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
         _ = NSApplication.shared
         let folder = URL(fileURLWithPath: out), big = CGSize(width: 1600, height: 1000), small = CGSize(width: 1440, height: 900)
-        let sam = CallKnock(id: "visitor-a", name: "Sam", proof: "", visit: "1"), long = CallKnock(id: "visitor-b", name: "Alexandra Montgomery-Whitfield", proof: "", visit: "2")
-        let face = NSImage(cgImage: try person(hue: 0.08), size: CGSize(width: 160, height: 90))
-        try await scene("people-1-door", big, 1, face: 270, door: .knock(sam, more: 0, letting: false), faces: face, hover: 0, folder)
-        try await scene("people-0-cant", big, 0, face: 270, door: .cant("Add a call server in Settings before people can join."), folder)
-        try await scene("people-0-copied", big, 0, face: 270, door: .copied, folder)
-        try await scene("people-2-letting", big, 2, face: 270, door: .knock(long, more: 2, letting: true), folder)
-        try await scene("people-4-small-large", small, 4, face: 378, door: .knock(sam, more: 1, letting: false), faces: face, folder)
-        try await scene("people-4", big, 4, face: 270, door: nil, hover: 2, folder)
+        try await scene("people-1", big, 1, face: 270, hover: 0, folder)
+        try await scene("people-4-small-large", small, 4, face: 378, folder)
+        try await scene("people-4", big, 4, face: 270, hover: 2, folder)
     }
 
     /// The five views with one, two and four guests, placed as the take places them.
@@ -308,174 +285,141 @@ final class PresentShots: XCTestCase {
         present.menu.present = nil
     }
 
-    // MARK: The chat
+    // MARK: The pill, what opens from it and its notices
 
-    /// A desktop with much going on behind the chat.
-    private func busy(_ size: CGSize) throws -> CGImage {
-        try canvas(size) { c in
-            var seed: UInt64 = 7
-            func next(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int(seed >> 33) % n }
-            c.setFillColor(NSColor(white: 0.5, alpha: 1).cgColor)
+    private enum Desk: String, CaseIterable { case dark, busy, white }
+
+    private static let room = CGSize(width: 1100, height: 760)
+
+    private func desk(_ kind: Desk, _ size: CGSize) throws -> CGImage {
+        try canvas(CGSize(width: size.width * 2, height: size.height * 2)) { c in
+            c.scaleBy(x: 2, y: 2)
+            c.setFillColor(kind == .dark ? NSColor(white: 0.07, alpha: 1).cgColor : .white)
             c.fill(CGRect(origin: .zero, size: size))
-            for _ in 0..<520 {
-                c.setFillColor(NSColor(hue: Double(next(100)) / 100, saturation: Double(next(90)) / 100, brightness: 0.2 + Double(next(80)) / 100, alpha: 1).cgColor)
-                let r = CGRect(x: next(Int(size.width)) - 80, y: next(Int(size.height)) - 40, width: 30 + next(260), height: 10 + next(next(3) == 0 ? 180 : 30))
-                if next(4) == 0 { c.fillEllipse(in: r) } else { c.fill(r) }
+            if kind == .busy {
+                var seed: UInt64 = 7
+                func next(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int(seed >> 33) % n }
+                for _ in 0..<420 {
+                    c.setFillColor(NSColor(hue: Double(next(100)) / 100, saturation: Double(next(90)) / 100, brightness: 0.25 + Double(next(75)) / 100, alpha: 1).cgColor)
+                    let r = CGRect(x: next(Int(size.width)) - 80, y: next(Int(size.height)) - 40, width: 30 + next(240), height: 10 + next(next(3) == 0 ? 160 : 30))
+                    if next(4) == 0 { c.fillEllipse(in: r) } else { c.fill(r) }
+                }
             }
-        }
-    }
-
-    /// The block as it is drawn, without its glass: a real blur of what is behind a window can't be drawn in memory.
-    private func chatPicture(_ view: PresentChatView, _ size: CGSize) async throws -> CGImage {
-        let window = Sharp(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        view.glass.isHidden = true
-        window.contentView = view
-        defer { window.contentView = nil; window.close() }
-        view.frame = CGRect(origin: .zero, size: size)
-        view.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(300))
-        let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: rep)
-        return try XCTUnwrap(rep.cgImage)
-    }
-
-    /// The glass, made up here with the block's own mask and tint: what is behind is blurred and darkened the way macOS's dark material does, then tinted.
-    private func iced(_ back: CGImage, _ at: CGRect, scale: Double) throws -> CGImage {
-        let px = CGRect(x: at.minX * scale, y: at.minY * scale, width: at.width * scale, height: at.height * scale)
-        let all = CIImage(cgImage: back)
-        let soft = all.clampedToExtent().applyingGaussianBlur(sigma: 24 * scale).cropped(to: all.extent)
-        let ci = CIContext()
-        let blurred = try XCTUnwrap(ci.createCGImage(soft, from: px))
-        let mask = IcedGlass.mask()
-        return try canvas(px.size) { c in
-            c.draw(blurred, in: CGRect(origin: .zero, size: px.size))
-            // The material, then the tint over it.
-            c.setFillColor(NSColor(white: 0.13, alpha: 0.48).cgColor)
-            c.fill(CGRect(origin: .zero, size: px.size))
-            c.setFillColor(IcedGlass.tint.cgColor)
-            c.fill(CGRect(origin: .zero, size: px.size))
-            c.setBlendMode(.destinationIn)
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
-            c.scaleBy(x: scale, y: scale)
-            mask.draw(in: CGRect(origin: .zero, size: at.size), from: .zero, operation: .destinationIn, fraction: 1)
+            let words: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: kind == .dark ? NSColor(white: 0.75, alpha: 1) : .black]
+            for i in 0..<Int(size.height / 30) { (String(repeating: "A page of words behind the glass, as any app has them. ", count: 4) as NSString).draw(at: CGPoint(x: 30, y: size.height - 30 - CGFloat(i) * 30), withAttributes: words) }
             NSGraphicsContext.restoreGraphicsState()
         }
     }
 
-    func testChat() async throws {
-        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
-        _ = NSApplication.shared
-        let folder = URL(fileURLWithPath: out), screen = CGSize(width: 1440, height: 900), scale = 2.0
-        let model = AppModel(engine: PretendEngine()), chat = model.call.chat
-        chat.there = { ["a", "b", "c"] }
-        let start = Calendar.current.date(bySettingHour: 16, minute: 17, second: 0, of: Date())!
-        let said: [(String?, String, String, Bool, Int)] = [
-            ("a", "Sam", "can you hear me ok?", false, 0),
-            (nil, "You", "loud and clear", false, 0),
-            ("b", "Dana", "the numbers on this slide look different from the deck you sent yesterday, which one is right?", false, 1),
-            (nil, "You", "this one. I updated it this morning", false, 1),
-            ("c", "Alexandra Montgomery-Whitfield", "**not bold** https://example.com stays as it is", false, 2),
-            ("a", "Sam", "can we go back one?", true, 3),
-            ("b", "Dana", "perfect, thank you", false, 3)]
-        chat.show(said.map { ChatLine(at: start.addingTimeInterval(Double($0.4) * 60), from: $0.0, to: nil, name: $0.1, text: $0.2, only: $0.3) })
-
-        let dark = try await picture(desktop(), screen)
-        // A page that is white all over, a dark desktop, and much going on.
-        let plain = try canvas(CGSize(width: screen.width * scale, height: screen.height * scale)) { c in
-            c.setFillColor(.white)
-            c.fill(CGRect(x: 0, y: 0, width: screen.width * scale, height: screen.height * scale))
-            c.setFillColor(NSColor(white: 0.25, alpha: 1).cgColor)
-            for i in 0..<48 { c.fill(CGRect(x: 90, y: screen.height * scale - 120 - Double(i) * 36, width: [1500.0, 1100, 1320, 900][i % 4], height: 14)) }
-        }
-        let black = try canvas(CGSize(width: screen.width * scale, height: screen.height * scale)) { c in
-            c.draw(dark, in: CGRect(x: 0, y: 0, width: screen.width * scale, height: screen.height * scale))
-            c.setFillColor(NSColor(white: 0.02, alpha: 0.75).cgColor)
-            c.fill(CGRect(x: 0, y: 0, width: screen.width * scale, height: screen.height * scale))
-        }
-        let much = try busy(CGSize(width: screen.width * scale, height: screen.height * scale))
-
-        let usual = CGRect(origin: CGPoint(x: 100, y: 90), size: ChatPlaces.usual)
-        let shots: [(String, CGImage, CGRect, Bool)] = [
-            ("chat-light", plain, usual, true), ("chat-dark", black, usual, false), ("chat-busy", much, usual, false),
-            ("chat-small", plain, CGRect(origin: usual.origin, size: ChatPlaces.least), false),
-            ("chat-large", much, CGRect(x: 60, y: 90, width: screen.width * ChatPlaces.most, height: screen.height * ChatPlaces.most), false)]
-        for (name, back, at, over) in shots {
-            let view = PresentChatView(model.present)
-            view.close.isHidden = !over
-            let words = try await chatPicture(view, at.size), glass = try iced(back, at, scale: scale)
-            let whole = try canvas(CGSize(width: screen.width * scale, height: screen.height * scale)) { c in
-                c.draw(back, in: CGRect(x: 0, y: 0, width: screen.width * scale, height: screen.height * scale))
-                let px = CGRect(x: at.minX * scale, y: at.minY * scale, width: at.width * scale, height: at.height * scale)
-                c.draw(glass, in: px)
-                c.draw(words, in: px)
-            }
-            // What is around it too. An image counts from the top.
-            let around = at.insetBy(dx: -50, dy: -50)
-            let cut = name == "chat-large" ? whole : try XCTUnwrap(whole.cropping(to: CGRect(x: around.minX * scale, y: (screen.height - around.maxY) * scale, width: around.width * scale, height: around.height * scale)))
-            try save(cut, name, folder)
-        }
-
-        // Hidden, with three new: the number on your face, and the face's buttons.
-        model.present.inStream = { true }
-        for (name, d) in [("chat-hidden-3-new", 270.0), ("chat-hidden-3-new-small-face", 175.0)] {
-            let layer = AVSampleBufferDisplayLayer(), face = SnippetFaceView(layer), stand = CALayer(), root = CALayer()
-            stand.contents = try person()
-            stand.contentsGravity = .resizeAspectFill
-            stand.masksToBounds = true
-            face.controls = SnippetHost(rootView: PresentControls(app: model))
-            face.badge = 3
-            face.frame = CGRect(x: 30, y: 30, width: d, height: d)
-            face.layout()
-            let buttons = try XCTUnwrap(face.controls), image = try await picture(PresentControls(app: model)), on = CALayer()
-            stand.frame = face.bounds
-            layer.superlayer?.insertSublayer(stand, above: layer)
-            on.contents = image
-            on.frame = buttons.frame
-            root.bounds = CGRect(x: 0, y: 0, width: d + 60, height: d + 60)
-            root.contents = try canvas(CGSize(width: (d + 60) * 2, height: (d + 60) * 2)) { c in
-                c.setFillColor(NSColor(white: 0.93, alpha: 1).cgColor)
-                c.fill(CGRect(x: 0, y: 0, width: (d + 60) * 2, height: (d + 60) * 2))
-            }
-            let circle = try XCTUnwrap(face.layer)
-            circle.addSublayer(on)
-            // Its number is a view of its own: drawn here where the view has it.
-            let badge = try XCTUnwrap(face.subviews.first { $0 !== buttons && $0.subviews.first is NSTextField })
-            let pill = try await chatBadge(badge)
-            let number = CALayer()
-            number.contents = pill
-            number.frame = badge.frame
-            number.zPosition = 20
-            circle.addSublayer(number)
-            root.addSublayer(circle)
-            circle.frame = CGRect(x: 30, y: 30, width: d, height: d)
-            try save(try draw(root, scale: 3), name, folder)
+    /// What is behind, as macOS's dark material shows it: blurred and darkened. A real blur of what is behind a window can't be drawn in memory.
+    private func behind(_ desk: CGImage) throws -> CGImage {
+        let all = CIImage(cgImage: desk)
+        let soft = all.clampedToExtent().applyingGaussianBlur(sigma: 36).cropped(to: all.extent)
+        let blurred = try XCTUnwrap(CIContext().createCGImage(soft, from: all.extent))
+        return try canvas(CGSize(width: desk.width, height: desk.height)) { c in
+            let r = CGRect(x: 0, y: 0, width: desk.width, height: desk.height)
+            c.draw(blurred, in: r)
+            c.setFillColor(NSColor(white: 0.14, alpha: 0.5).cgColor)
+            c.fill(r)
         }
     }
 
-    private func chatBadge(_ view: NSView) async throws -> CGImage {
-        let window = Sharp(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        let copy = NSView(frame: view.bounds)
-        copy.wantsLayer = true
-        copy.layer?.backgroundColor = view.layer?.backgroundColor
-        copy.layer?.cornerRadius = view.layer?.cornerRadius ?? 0
-        copy.layer?.borderColor = view.layer?.borderColor
-        copy.layer?.borderWidth = view.layer?.borderWidth ?? 0
-        let text = try XCTUnwrap(view.subviews.first as? NSTextField), words = NSTextField(labelWithString: text.stringValue)
-        (words.font, words.textColor, words.alignment, words.frame) = (text.font, text.textColor, .center, text.frame)
-        copy.addSubview(words)
-        window.contentView = copy
-        defer { window.contentView = nil; window.close() }
-        try await Task.sleep(for: .milliseconds(100))
-        let rep = try XCTUnwrap(copy.bitmapImageRepForCachingDisplay(in: copy.bounds))
-        copy.cacheDisplay(in: copy.bounds, to: rep)
-        return try XCTUnwrap(rep.cgImage)
+    /// The desktop with your face, the pill where it goes and what opens from it, as the windows place them.
+    private func glass(_ name: String, _ kind: Desk, face d: Double = 200, high: Bool = false, shape: FaceShape = .circle,
+                       chat: Bool = true, new: Int = 0, paused: Bool = false, door: PresentModel.Door? = nil, open: PresentDrop.Open = .none,
+                       lines: ChatModel? = nil, size screen: CGSize = PresentShots.room, _ folder: URL) async throws {
+        let room = CGRect(origin: .zero, size: screen), back = try desk(kind, screen)
+        let face = CGRect(x: screen.width - d * shape.ratio - 90, y: high ? screen.height - d - 30 : 40, width: d * shape.ratio, height: d)
+        let pill = PillPlaces.pill(PillPlaces.size(chat: chat), face: face, guests: [], in: room), above = PillPlaces.above(pill, face: face)
+        let clock = ClockModel()
+        clock.time = 134
+        let pic = try XCTUnwrap(door.map { if case .knock = $0 { try person(hue: 0.08) } else { try person(hue: 0.6) } } ?? person(hue: 0.6))
+        var opened = open
+        var most = PillPlaces.most(pill: pill, above: above, in: room)
+        var drop = PresentDrop(door: door, above: above, chat: lines)
+        if case .knock? = door { drop.face = NSImage(cgImage: pic, size: CGSize(width: 160, height: 90)) }
+        if case .message? = door { drop.tint = ChatTint.guests[1] }
+        if door != nil { most -= NSHostingController(rootView: drop).sizeThatFits(in: screen).height - Icy.shadow * 2 + PillPlaces.apart }
+        if case let .all(state, _) = open {
+            let natural = NSHostingController(rootView: PresentControlsList(state: state)).sizeThatFits(in: CGSize(width: PillPlaces.all, height: 20000)).height
+            opened = .all(state, height: min(natural, max(120, most)))
+        }
+        if case .chat = open { opened = .chat(CGSize(width: PillPlaces.chat.width, height: min(PillPlaces.chat.height, max(160, most)))) }
+        drop.open = opened
+        var dropAt = CGRect.zero
+        if door != nil || opened != .none {
+            let size = NSHostingController(rootView: drop).sizeThatFits(in: CGSize(width: 4000, height: 20000))
+            dropAt = PillPlaces.drop(CGSize(width: size.width - Icy.shadow * 2, height: size.height - Icy.shadow * 2), pill: pill, above: above, face: face, in: room)
+            XCTAssertTrue(room.contains(dropAt), name)
+        }
+        func put(_ view: some View, _ r: CGRect) -> some View {
+            view.padding(.leading, r.minX).padding(.top, screen.height - r.maxY).frame(width: screen.width, height: screen.height, alignment: .topLeading)
+        }
+        let me = try person(hue: 0.58)
+        let whole = ZStack(alignment: .topLeading) {
+            Image(decorative: back, scale: 2)
+            put(Image(decorative: me, scale: 1).resizable().scaledToFill().frame(width: face.width, height: face.height)
+                .clipShape(RoundedRectangle(cornerRadius: shape.radius(d), style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: shape.radius(d), style: .continuous).strokeBorder(.white.opacity(0.7), lineWidth: 2)), face)
+            put(PresentPill(paused: paused, chat: chat, new: new, open: { if case .all = open { .all } else if case .chat = open { .chat } else { .none } }(), clock: clock).padding(Icy.shadow), pill.insetBy(dx: -Icy.shadow, dy: -Icy.shadow))
+            if dropAt != .zero { put(drop, dropAt.insetBy(dx: -Icy.shadow, dy: -Icy.shadow)) }
+        }
+        .frame(width: screen.width, height: screen.height)
+        .coordinateSpace(name: Icy.desk)
+        .environment(\.icyStandIn, try behind(back))
+        let image = try await picture(whole, screen)
+        // What is around the pill and what opened, twice the size. An image counts from the top.
+        let around = pill.union(dropAt == .zero ? pill : dropAt).insetBy(dx: -40, dy: -40).intersection(room)
+        let scale = Double(image.width) / screen.width
+        try save(try XCTUnwrap(image.cropping(to: CGRect(x: around.minX * scale, y: (screen.height - around.maxY) * scale, width: around.width * scale, height: around.height * scale))), name, folder)
+        if name.hasPrefix("whole") { try save(image, name, folder) }
+    }
+
+    private func talk() -> ChatModel {
+        let chat = ChatModel()
+        chat.there = { ["a", "b"] }
+        let start = Calendar.current.date(bySettingHour: 16, minute: 17, second: 0, of: Date())!
+        let said: [(String?, String, String)] = [
+            ("a", "Sam", "can you hear me ok?"), (nil, "You", "loud and clear"),
+            ("b", "Alexandra Montgomery-Whitfield", "here is the deck: https://example.com/decks/quarterly-numbers-v2 and **not bold** stays as it is"),
+            (nil, "You", "thanks, opening it now"), ("a", "Sam", "page 4 is the one, see www.example.org")]
+        chat.show(said.enumerated().map { i, l in ChatLine(at: start.addingTimeInterval(Double(i) * 60), from: l.0, to: nil, name: l.1, text: l.2, only: false) })
+        return chat
+    }
+
+    func testPill() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        let folder = URL(fileURLWithPath: out)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let desk = Monitor(id: 91, name: "Built-in Retina Display", frame: .zero, room: .zero), tv = Monitor(id: 92, name: "A Television With A Long Name", frame: .zero, room: .zero)
+        var state = ControlsState(streaming: true, faces: .circle, size: .medium, view: .over, screens: [.init(monitor: desk, on: true, fixed: true), .init(monitor: tv)])
+        state.people = [.init(id: "a", name: "Sam"), .init(id: "b", name: "Alexandra Montgomery-Whitfield")]
+        var full = state
+        (full.mailOpen, full.copied, full.faces, full.way, full.guest, full.muted) = (true, true, .wide, .follow, true, true)
+        full.mailNote = "\"sam@example\" isn't an email address."
+        full.screens = [.init(monitor: desk, on: true), .init(monitor: tv, on: true)]
+        let alone = ControlsState(faces: .square, size: .large, view: .beside)
+        let sam = CallKnock(id: "a", name: "Sam", proof: "", visit: "1")
+        for kind in Desk.allCases {
+            let k = kind.rawValue
+            try await glass("pill-\(k)", kind, new: 3, folder)
+            try await glass("whole-all-\(k)", kind, open: .all(state, height: 0), folder)
+            try await glass("chat-\(k)", kind, open: .chat(PillPlaces.chat), lines: talk(), folder)
+            try await glass("notice-copied-\(k)", kind, door: .copied, folder)
+            try await glass("notice-knock-\(k)", kind, door: .knock(sam, more: 2, letting: false), folder)
+            try await glass("notice-message-\(k)", kind, new: 1, door: .message(from: "b", name: "Dana", text: "the numbers on this slide look different from the deck you sent yesterday, which one is right? https://example.com"), folder)
+        }
+        try await glass("notice-cant", .white, chat: false, door: .cant("Add a call server in Settings before people can join."), folder)
+        try await glass("pill-alone-paused", .white, chat: false, paused: true, folder)
+        try await glass("pill-wide-face", .busy, shape: .wide, new: 120, folder)
+        try await glass("all-everything", .white, face: 150, open: .all(full, height: 0), size: CGSize(width: 1100, height: 1000), folder)
+        try await glass("all-alone", .white, chat: false, open: .all(alone, height: 0), folder)
+        try await glass("all-below", .white, high: true, open: .all(state, height: 0), folder)
+        try await glass("chat-empty", .white, open: .chat(PillPlaces.chat), lines: ChatModel(), folder)
+        try await glass("knock-over-chat", .busy, door: .knock(sam, more: 0, letting: true), open: .chat(PillPlaces.chat), lines: talk(), folder)
+        try await glass("whole-small-monitor", .white, face: 170, open: .all(full, height: 0), size: CGSize(width: 800, height: 520), folder)
     }
 }

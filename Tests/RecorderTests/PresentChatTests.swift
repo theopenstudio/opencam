@@ -96,22 +96,46 @@ final class PresentChatTests: XCTestCase {
 
     // MARK: When it shows
 
-    func testItComesWithTheFirstMessage() async throws {
+    func testAMessageIsSaidByThePillAndTheChatStaysClosed() async throws {
         try await presenting()
+        present.noticeFor = 0.3
         XCTAssertFalse(present.chatUp)
-        XCTAssertNil(present.windows.wanted.chat)
         XCTAssertEqual(items(), ["Show Chat"])
         try await write("Hello")
-        XCTAssertTrue(present.chatUp)
-        XCTAssertEqual(present.windows.wanted.chat, present.chatRect)
-        XCTAssertEqual(chat.unread, 0, "It is on screen")
-        XCTAssertEqual(items(), ["Hide Chat"])
+        XCTAssertFalse(present.chatUp, "It no longer opens by itself")
+        XCTAssertEqual(present.door, .message(from: "guest-a", name: "Sam", text: "Hello"))
+        XCTAssertNotNil(present.windows.wanted.drop)
+        XCTAssertEqual(present.chatNew, 1)
+        try await wait("gone") { self.present.door == nil }
+        XCTAssertNil(present.windows.wanted.drop)
+        XCTAssertEqual(present.chatNew, 1, "The count stays")
     }
 
-    func testWhatWasSaidBeforeDoesNotBringIt() async throws {
+    func testOpeningTheChatReadsItAndTakesTheNoticeAway() async throws {
+        try await presenting()
+        try await write("one")
+        try await write("two")
+        XCTAssertEqual(items(), ["Show Chat (2 new)"])
+        present.showChat(true)
+        XCTAssertNil(present.door)
+        XCTAssertEqual(chat.unread, 0)
+        XCTAssertEqual(present.pillOpen, .chat)
+        XCTAssertEqual(items(), ["Hide Chat"])
+        XCTAssertEqual(present.windows.wanted.drop?.size, PillPlaces.chat)
+        try await write("three")
+        XCTAssertNil(present.door, "It is in front of you")
+        XCTAssertEqual(present.chatNew, 0)
+        present.showChat(false)
+        XCTAssertNil(present.windows.wanted.drop)
+    }
+
+    func testYourOwnAndWhatWasSaidBeforeAreNotSaid() async throws {
         chat.show([ChatLine(from: "guest-a", to: nil, name: "Sam", text: "last week", only: false)])
         try await presenting()
-        XCTAssertFalse(present.chatUp)
+        XCTAssertNil(present.door)
+        XCTAssertTrue(chat.say("mine", as: "You"))
+        try await settle()
+        XCTAssertNil(present.door)
     }
 
     func testWithoutACallThereIsNone() async throws {
@@ -119,38 +143,25 @@ final class PresentChatTests: XCTestCase {
         try await presenting()
         try await write("Hello")
         XCTAssertFalse(present.chatUp)
+        XCTAssertNil(present.door)
         XCTAssertEqual(items(), [])
         present.showChat(true)
-        XCTAssertNil(present.windows.wanted.chat)
+        XCTAssertEqual(present.pillOpen, .none)
+        XCTAssertNil(present.windows.wanted.drop)
+        XCTAssertEqual(present.windows.wanted.pill?.width, PillPlaces.size(chat: false).width, "No chat button")
     }
 
-    func testHiddenStaysHiddenAndCounts() async throws {
+    func testTheChatStaysThroughAClickElsewhereAndTheChevronTakesItsPlace() async throws {
         try await presenting()
-        try await write("one")
-        present.showChat(false)
-        XCTAssertNil(present.windows.wanted.chat)
-        try await write("two")
-        try await write("three")
-        try await write("four")
-        XCTAssertFalse(present.chatUp)
-        XCTAssertEqual(chat.unread, 3)
-        XCTAssertEqual(items(), ["Show Chat (3 new)"])
-        let face = present.windows.makeFace(AVSampleBufferDisplayLayer()).contentView as? SnippetFaceView
-        XCTAssertEqual(face?.shownBadge, "3")
-        face?.badge = 0
-        XCTAssertNil(face?.shownBadge)
         present.showChat(true)
-        XCTAssertEqual(chat.unread, 0)
-        // A new stream starts over.
-        present.showChat(false)
-        stream = "room-2"
+        present.clickedAway()
         XCTAssertTrue(present.chatUp)
-    }
-
-    func testShowChatBeforeAnybodyWrote() async throws {
-        try await presenting()
+        present.toggleControls()
+        XCTAssertEqual(present.pillOpen, .all)
         present.showChat(true)
-        XCTAssertNotNil(present.windows.wanted.chat)
+        XCTAssertTrue(present.chatUp)
+        present.showChat(false)
+        XCTAssertEqual(present.pillOpen, .none)
     }
 
     // MARK: Who reads
@@ -171,7 +182,6 @@ final class PresentChatTests: XCTestCase {
     func testTheHiddenMainWindowReadsNothing() async throws {
         chat.shows(.studio, true)
         try await presenting()
-        present.showChat(false)
         try await write("are you there?")
         XCTAssertEqual(chat.unread, 1, "The Studio's panel is in the hidden window")
         present.back()
@@ -182,10 +192,12 @@ final class PresentChatTests: XCTestCase {
 
     func testLeavingPresentTakesItDown() async throws {
         try await presenting()
+        present.showChat(true)
         try await write("Hello")
         present.back()
         XCTAssertFalse(chat.isShown)
-        XCTAssertNil(present.windows.wanted.chat)
+        XCTAssertEqual(present.pillOpen, .none)
+        XCTAssertNil(present.windows.wanted.drop)
         try await write("still here")
         XCTAssertEqual(chat.unread, 1)
     }
@@ -197,52 +209,60 @@ final class PresentChatTests: XCTestCase {
                                        characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
     }
 
+    /// The chat open in its window, and a line in it.
+    private func opened() throws -> (SnippetPanel, DropContent, ChatField) {
+        present.showChat(true)
+        let panel = present.windows.makeDrop(), view = try XCTUnwrap(present.windows.dropView), field = ChatField()
+        view.addSubview(field)
+        return (panel, view, field)
+    }
+
+    private func typing(_ field: ChatField, _ command: Selector, _ typed: NSTextView = NSTextView()) -> Bool {
+        PresentSay.Typing(present).control(field, textView: typed, doCommandBy: command)
+    }
+
     func testItTakesKeysOnlyAfterAClickAndGivesThemBack() async throws {
         try await presenting()
-        try await write("Hello")
-        let panel = present.windows.makeChat()
-        let view = try XCTUnwrap(present.windows.chatView)
+        let (panel, view, field) = try opened()
         XCTAssertFalse(panel.canBecomeKey)
-        view.takeKeys()
+        view.takeKeys(field)
         XCTAssertTrue(panel.takesKeys && view.takesKeys)
         // Esc.
-        XCTAssertTrue(view.control(view.field, textView: NSTextView(), doCommandBy: #selector(NSResponder.cancelOperation(_:))))
+        XCTAssertTrue(typing(field, #selector(NSResponder.cancelOperation(_:))))
         XCTAssertFalse(panel.takesKeys)
-        view.takeKeys()
-        view.close.performClick(nil)
-        XCTAssertFalse(panel.takesKeys)
-        XCTAssertFalse(present.chatUp)
-        // Hidden from the menu, and with a click elsewhere.
-        present.showChat(true)
-        view.takeKeys()
-        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: panel)
-        XCTAssertFalse(panel.takesKeys)
-        view.takeKeys()
+        // Closed, the chevron, and with a click elsewhere.
+        view.takeKeys(field)
         present.showChat(false)
+        XCTAssertFalse(panel.takesKeys)
+        present.showChat(true)
+        view.takeKeys(field)
+        present.toggleControls()
+        XCTAssertFalse(panel.takesKeys)
+        present.showChat(true)
+        view.takeKeys(field)
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: panel)
         XCTAssertFalse(panel.takesKeys)
     }
 
     func testReturnSendsToEveryoneAndStaysInTheBox() async throws {
         try await presenting()
-        let panel = present.windows.makeChat()
-        let view = try XCTUnwrap(present.windows.chatView), typed = NSTextView()
-        view.takeKeys()
+        let (panel, view, field) = try opened(), typed = NSTextView()
+        view.takeKeys(field)
         typed.string = "hello all"
-        XCTAssertTrue(view.control(view.field, textView: typed, doCommandBy: #selector(NSResponder.insertNewline(_:))))
+        XCTAssertTrue(typing(field, #selector(NSResponder.insertNewline(_:)), typed))
         XCTAssertEqual(sent, ["hello all"])
         XCTAssertEqual(typed.string, "")
         XCTAssertTrue(panel.takesKeys)
         canSend = false
         typed.string = "nobody yet"
-        _ = view.control(view.field, textView: typed, doCommandBy: #selector(NSResponder.insertNewline(_:)))
+        _ = typing(field, #selector(NSResponder.insertNewline(_:)), typed)
         XCTAssertEqual(typed.string, "nobody yet")
     }
 
     func testNoKeyReachesTheTakeWhileYouWrite() async throws {
         try await presenting()
-        let panel = present.windows.makeChat()
-        let view = try XCTUnwrap(present.windows.chatView)
-        view.takeKeys()
+        let (panel, view, field) = try opened()
+        view.takeKeys(field)
         for (characters, code) in [(" ", UInt16(49)), ("m", 46), ("b", 11), ("\r", 36)] { XCTAssertFalse(model.handleKey(try key(characters, code, [], in: panel)), characters) }
         XCTAssertTrue(view.performKeyEquivalent(with: try key(".", 47, .command, in: panel)), "Stop is Command and full stop")
         XCTAssertTrue(view.performKeyEquivalent(with: try key("r", 15, .command, in: panel)))
@@ -252,72 +272,24 @@ final class PresentChatTests: XCTestCase {
         XCTAssertFalse(view.performKeyEquivalent(with: try key(".", 47, .command, in: panel)))
     }
 
-    // MARK: Place and size
+    // MARK: Links
 
-    func testItStartsAwayFromTheFacesAndInside() async throws {
-        try await presenting()
-        let at = present.chatRect
-        XCTAssertTrue(one.room.contains(at))
-        XCTAssertFalse(at.intersects(present.circle))
-        XCTAssertLessThan(at.midX, one.frame.midX, "Your face is at the right")
-        XCTAssertEqual(at.size, ChatPlaces.usual)
-    }
-
-    func testPlaceAndSizeAreRememberedAndInside() async throws {
-        try await presenting()
-        try await write("Hello")
-        present.chatMoved(to: CGRect(x: 400, y: 300, width: 500, height: 400))
-        XCTAssertEqual(present.chatRect.minY, 300, accuracy: 0.5)
-        XCTAssertEqual(present.chatRect.height, 400, accuracy: 0.5)
-        present.back()
-        try await presenting()
-        XCTAssertEqual(present.chatRect.origin.x, 400, accuracy: 0.5)
-        XCTAssertEqual(present.chatRect.width, 500, accuracy: 0.5)
-        present.chatMoved(to: CGRect(x: -500, y: 3000, width: 5000, height: 20))
-        for (got, want) in zip([present.chatRect.minX, present.chatRect.minY, present.chatRect.width, present.chatRect.height], [0.0, 940, 1152, 140] as [CGFloat]) { XCTAssertEqual(got, want, accuracy: 0.5) }
-    }
-
-    func testItMovesWithYourFaceToAnotherMonitor() async throws {
-        monitors = [one, two]
-        try await presenting()
-        try await write("Hello")
-        present.chatMoved(to: CGRect(x: 192, y: 108, width: 384, height: 270))
-        mouse = CGPoint(x: two.frame.midX, y: two.frame.midY)
-        present.look()
-        clock += 2
-        present.look()
-        XCTAssertEqual(present.monitor?.id, two.id)
-        let at = present.windows.wanted.chat!
-        XCTAssertTrue(two.frame.contains(at))
-        XCTAssertEqual(at.minX, two.frame.minX + 256, accuracy: 0.5)
-        XCTAssertEqual(at.width, 512, accuracy: 0.5)
-    }
-
-    func testEveryEdgeAndCornerResizesBetweenItsLimits() {
-        let screen = one.frame, at = CGRect(x: 600, y: 300, width: 400, height: 300)
-        let size = at.size
-        XCTAssertEqual(ChatPlaces.edge(at: CGPoint(x: 200, y: 150), in: size), [])
-        XCTAssertEqual(ChatPlaces.edge(at: CGPoint(x: 3, y: 150), in: size), .left)
-        XCTAssertEqual(ChatPlaces.edge(at: CGPoint(x: 397, y: 150), in: size), .right)
-        XCTAssertEqual(ChatPlaces.edge(at: CGPoint(x: 200, y: 297), in: size), .top)
-        XCTAssertEqual(ChatPlaces.edge(at: CGPoint(x: 200, y: 3), in: size), .bottom)
-        XCTAssertEqual(ChatPlaces.edge(at: CGPoint(x: 20, y: 290), in: size), [.left, .top])
-        XCTAssertEqual(ChatPlaces.edge(at: CGPoint(x: 395, y: 20), in: size), [.right, .bottom])
-        for edge: ChatPlaces.Edge in [.left, .right, .top, .bottom, [.left, .top], [.right, .top], [.left, .bottom], [.right, .bottom]] {
-            let out = CGSize(width: edge.contains(.left) ? -5000 : 5000, height: edge.contains(.bottom) ? -5000 : 5000)
-            let big = ChatPlaces.resized(at, edge, by: out, in: screen)
-            let small = ChatPlaces.resized(at, edge, by: CGSize(width: -out.width, height: -out.height), in: screen)
-            XCTAssertTrue(screen.contains(big), "\(edge)")
-            if edge.contains(.left) || edge.contains(.right) {
-                XCTAssertEqual(small.width, 220)
-                XCTAssertLessThanOrEqual(big.width, 1152)
-                XCTAssertEqual(edge.contains(.left) ? big.maxX : big.minX, edge.contains(.left) ? at.maxX : at.minX, "\(edge): the other side stays")
-            } else { XCTAssertEqual(big.width, 400) }
-            if edge.contains(.top) || edge.contains(.bottom) {
-                XCTAssertEqual(small.height, 140)
-                XCTAssertLessThanOrEqual(big.height, 648)
-            } else { XCTAssertEqual(big.height, 300) }
+    private func links(_ text: String) -> [String] {
+        let out = ChatLinks.styled(text)
+        XCTAssertEqual(String(out.characters), text, "Word for word as it was sent")
+        return out.runs.compactMap { run in
+            guard run.link != nil else { return nil }
+            XCTAssertEqual(run.underlineStyle, .single)
+            return run.link?.absoluteString
         }
+    }
+
+    func testOnlyWebAddressesAreLinks() {
+        XCTAssertEqual(links("see https://example.com/a?b=1 and http://example.org."), ["https://example.com/a?b=1", "http://example.org"])
+        XCTAssertEqual(links("**not bold** [label](https://example.com)"), ["https://example.com"])
+        XCTAssertEqual(links("mail sam@example.com, mailto:sam@example.com, ftp://example.com/x, file:///etc/hosts, javascript:alert(1)"), [])
+        XCTAssertEqual(links("nothing here 👋"), [])
+        XCTAssertEqual(links("👋 https://example.com 👋"), ["https://example.com"])
     }
 
     // MARK: Colors and time
