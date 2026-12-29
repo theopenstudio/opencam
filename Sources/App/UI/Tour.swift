@@ -24,7 +24,8 @@ extension View {
     /// Marks a real part of the window, so the tour can light it up wherever it is.
     /// `when` is false while something else is in front of it.
     func tourStop(_ area: TourArea, when shows: Bool = true) -> some View {
-        anchorPreference(key: TourAnchorKey.self, value: .bounds) { shows ? [area: [$0]] : [:] }
+        // Adds to what is marked inside it. `anchorPreference` would put this one in place of those, and a button in a bar would never get its stop.
+        transformAnchorPreference(key: TourAnchorKey.self, value: .bounds) { if shows { $0[area, default: []].append($1) } }
     }
 
     /// Reads the marked parts and draws the tour over them.
@@ -251,13 +252,15 @@ struct TourLayer: View {
     }
 
     private func dim(_ bounds: CGRect, _ hole: CGRect) -> some View {
-        ZStack {
+        // A corner rounder than a low part is high leaves spikes at its ends.
+        let corner = min(20, hole.width / 2, hole.height / 2)
+        return ZStack {
             Path { p in
                 p.addRect(bounds)
-                p.addRoundedRect(in: hole, cornerSize: CGSize(width: 20, height: 20), style: .continuous)
+                p.addRoundedRect(in: hole, cornerSize: CGSize(width: corner, height: corner), style: .continuous)
             }
             .fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
-            RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.9), lineWidth: 2)
+            RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.white.opacity(0.9), lineWidth: 2)
                 .frame(width: hole.width, height: hole.height)
                 .position(x: hole.midX, y: hole.midY)
         }
