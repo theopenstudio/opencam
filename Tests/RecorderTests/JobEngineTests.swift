@@ -292,7 +292,7 @@ final class JobEngineTests: XCTestCase {
     func testARenderWaits() throws {
         // A program by that name that only waits.
         let bin = root.deletingLastPathComponent().appendingPathComponent("bin"), tool = bin.appendingPathComponent("ffmpeg")
-        try fm.createDirectory(at: bin, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: bin, withDestinationURL: RanPrograms.folder())
         try Data("#include <unistd.h>\nint main(void) { sleep(120); return 0; }".utf8).write(to: bin.appendingPathComponent("a.c"))
         let cc = Process()
         cc.executableURL = URL(fileURLWithPath: "/usr/bin/cc")
