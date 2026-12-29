@@ -160,6 +160,8 @@ final class SceneModel: ObservableObject {
     /// When the size last changed, which starts a new file a moment later.
     private var resized: Double?
     private(set) var file = SceneFile()
+    /// Presenter mode is on. Noted on every change of the take from then.
+    var presenting = false
 
     /// Before something changes. true: something is being dragged.
     var willChange: ((Bool) -> Void)?
@@ -675,7 +677,7 @@ final class SceneModel: ObservableObject {
     }
 
     private func changed() {
-        if let t = time?() { file.add(scene, at: t) }
+        if let t = time?() { file.add(scene, at: t, presenter: presenting) }
         onLayout?()
     }
 
@@ -689,7 +691,7 @@ final class SceneModel: ObservableObject {
         stopped = [:]
         nextMonitor = (monitors.keys.max() ?? 0) + 1
         file = SceneFile(frame: frame, smooth: true)
-        file.add(scene, at: 0)
+        file.add(scene, at: 0, presenter: presenting)
     }
 }
 

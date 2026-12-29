@@ -2,9 +2,9 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-/// Keys for a quick recording that work in any app: the ones the person picked, or ours.
+/// Keys for a quick recording and presenter mode that work in any app: the ones the person picked, or ours.
 struct SnippetKey: Equatable {
-    enum Use: String { case record, pause }
+    enum Use: String, CaseIterable { case record, pause, presenter }
 
     /// The key itself, wherever it is on this keyboard.
     var code: Int
@@ -14,11 +14,17 @@ struct SnippetKey: Equatable {
 
     static let real: NSEvent.ModifierFlags = [.command, .option, .control, .shift]
     static func usual(_ use: Use) -> SnippetKey {
-        use == .record ? .init(code: kVK_ANSI_R, flags: [.control, .option], name: "R") : .init(code: kVK_ANSI_P, flags: [.control, .option], name: "P")
+        let (code, name) = switch use {
+        case .record: (kVK_ANSI_R, "R")
+        case .pause: (kVK_ANSI_P, "P")
+        case .presenter: (kVK_ANSI_F, "F")
+        }
+        return .init(code: code, flags: [.control, .option], name: name)
     }
 
     static var record: SnippetKey { saved(.record) }
     static var pause: SnippetKey { saved(.pause) }
+    static var presenter: SnippetKey { saved(.presenter) }
 
     static func saved(_ use: Use) -> SnippetKey {
         guard let d = UserDefaults.standard.dictionary(forKey: name(use)), let code = d["code"] as? Int, let flags = d["flags"] as? Int, let name = d["name"] as? String else { return usual(use) }
@@ -30,7 +36,13 @@ struct SnippetKey: Equatable {
         UserDefaults.standard.set(["code": code, "flags": Int(flags.rawValue), "name": name], forKey: Self.name(use))
     }
 
-    private static func name(_ use: Use) -> String { use == .record ? "snippetRecordKeys" : "snippetPauseKeys" }
+    private static func name(_ use: Use) -> String {
+        switch use {
+        case .record: "snippetRecordKeys"
+        case .pause: "snippetPauseKeys"
+        case .presenter: "presenterKeys"
+        }
+    }
 
     /// As macOS writes it.
     var shown: String {
@@ -109,14 +121,16 @@ struct SnippetKeyField: View {
                 case .stop: end()
                 case .no(let text): why = text
                 case .key(let new):
-                    if new.code == other.code, new.flags == other.flags { why = "\(new.shown) is taken by the other one here." } else { pick(new) }
+                    if taken(new) { why = "\(new.shown) is taken by another one here." } else { pick(new) }
                 }
             }
             return nil
         }
     }
 
-    private var other: SnippetKey { .saved(use == .record ? .pause : .record) }
+    private func taken(_ new: SnippetKey) -> Bool {
+        SnippetKey.Use.allCases.contains { one in one != use && SnippetKey.saved(one).code == new.code && SnippetKey.saved(one).flags == new.flags }
+    }
 
     private func pick(_ new: SnippetKey) {
         new.save(use)

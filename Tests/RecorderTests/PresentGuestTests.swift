@@ -521,7 +521,7 @@ final class PresentGuestTests: XCTestCase {
         var streaming = false
         present.isStreaming = { streaming }
         try await presenting()
-        XCTAssertEqual(titles(menu()), ["Pause", "Stop and Save", "Cancel Recording", "Turn Mic Off", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Show Controls", "Back to OpenCam"])
+        XCTAssertEqual(titles(menu()), ["Pause", "Stop and Save", "Cancel Recording", "Turn Mic Off", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Show Controls", "Turn Off Presenter Mode"])
         var views = try XCTUnwrap(menu().items.first { $0.title == "View" }?.submenu)
         XCTAssertEqual(titles(views), ["Face Over the Screen", "Face Beside the Screen", "Face Above the Screen", "Just Me", "Only the Screen"])
         XCTAssertEqual(views.items.map(\.state), [.on, .off, .off, .off, .off])
@@ -531,7 +531,7 @@ final class PresentGuestTests: XCTestCase {
         views = try XCTUnwrap(menu().items.first { $0.title == "View" }?.submenu)
         XCTAssertEqual(titles(views)[3], "Just Us")
         XCTAssertEqual(views.items.map(\.state), [.off, .off, .off, .on, .off])
-        XCTAssertTrue(titles(menu()).contains("Copy Stream Link"))
+        XCTAssertTrue(titles(menu()).contains("Copy Room Link"))
     }
 
     func testEachGuestCanBeTakenOutFromTheMenu() async throws {
@@ -550,7 +550,7 @@ final class PresentGuestTests: XCTestCase {
         let all = titles(menu())
         XCTAssertTrue(all.contains("Sam") && all.contains("Dana"), "\(all)")
         let sam = try XCTUnwrap(menu().items.first { $0.title == "Sam" }?.submenu)
-        XCTAssertEqual(titles(sam), ["Take Out of the Stream"])
+        XCTAssertEqual(titles(sam), ["Take Out of the Room"])
         let out = sam.items[0]
         _ = (out.target as? NSObject)?.perform(out.action, with: out)
         try await settle()

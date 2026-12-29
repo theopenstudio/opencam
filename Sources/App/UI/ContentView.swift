@@ -619,14 +619,7 @@ struct ControlBar: View {
             StartButton(title: model.placing ? "Saving" : model.count != nil ? "Starting" : "Record", line: lines ? StartWay.record.line : nil,
                         key: "R", icon: "record.circle", filled: true, help: "Record", shows: .record) { model.record() }
                 .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil || starting)
-            StartButton(title: starting && !present.streams ? "Starting" : "Present", line: lines ? StartWay.present.line : nil,
-                        icon: "rectangle.inset.filled.and.person.filled", help: "Present", shows: .present) {
-                PresentPress.shared.spot = .present
-                present.press()
-            }
-            .disabled(present.phase != .off)
-            .modifier(PresentPopover(present: present, spot: .present, edge: .top))
-            .contextMenu { PresentStarts(present: present, streams: false) }
+            PresenterModeButton(present: present, big: true, lines: lines)
             StreamButton(present: present, title: starting && present.streams ? "Starting" : "Stream", line: lines ? StartWay.stream.line : nil)
         }
     }

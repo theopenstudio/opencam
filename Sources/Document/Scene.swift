@@ -239,11 +239,14 @@ package struct SceneFile: Codable, Equatable {
         package var at: Double, scene: SceneLayout
         /// A person split the stretch here, so it isn't one with the same layout before it. New in 1.99.23.
         package var starts: Bool?
+        /// Presenter mode was on from here to the next change. nil: it wasn't. New in 1.132.
+        package var presenter: Bool?
 
-        package init(at: Double, scene: SceneLayout, starts: Bool? = nil) {
+        package init(at: Double, scene: SceneLayout, starts: Bool? = nil, presenter: Bool? = nil) {
             self.at = at
             self.scene = scene
             self.starts = starts
+            self.presenter = presenter
         }
     }
 
@@ -290,10 +293,10 @@ package struct SceneFile: Codable, Equatable {
             if screen == 0 { new.crop = crop }
             return new
         }
-        let now = used(scene(at: t))
+        let now = used(scene(at: t)), mark = presenter(at: t)
         for i in changes.indices where changes[i].at >= t { changes[i].scene = used(changes[i].scene) }
         if changes.last(where: { $0.at <= t })?.scene != now {
-            changes.append(.init(at: t, scene: now))
+            changes.append(.init(at: t, scene: now, presenter: mark))
             changes.sort { $0.at < $1.at }
         }
     }
@@ -313,12 +316,29 @@ package struct SceneFile: Codable, Equatable {
     package func scene(at t: Double) -> SceneLayout { changes.last { $0.at <= t }?.scene ?? changes.first?.scene ?? SceneLayout() }
 
     /// At most 30 a second, so dragging does not fill the file.
-    package mutating func add(_ scene: SceneLayout, at t: Double) {
+    /// `presenter`: presenter mode is on or off from here. nil: as it was.
+    package mutating func add(_ scene: SceneLayout, at t: Double, presenter: Bool? = nil) {
+        let mark = presenter.map { $0 ? true : nil } ?? changes.last?.presenter
         if let last = changes.last {
-            if last.scene == scene { return }
-            if t - last.at < 1.0 / 30, changes.count > 1 || t <= 0 { changes[changes.count - 1].scene = scene; return }
+            if last.scene == scene, last.presenter == mark { return }
+            if t - last.at < 1.0 / 30, changes.count > 1 || t <= 0 { (changes[changes.count - 1].scene, changes[changes.count - 1].presenter) = (scene, mark); return }
         }
-        changes.append(.init(at: t, scene: scene))
+        changes.append(.init(at: t, scene: scene, presenter: mark))
+    }
+
+    /// The mark at `t`.
+    package func presenter(at t: Double) -> Bool? { changes.last { $0.at <= t }?.presenter ?? changes.first?.presenter }
+
+    /// Where presenter mode was on, in a recording `length` long.
+    package func presented(in length: Double) -> [Timeline.Range] {
+        let sorted = changes.sorted { $0.at < $1.at }
+        var out: [Timeline.Range] = []
+        for (i, c) in sorted.enumerated() where c.presenter == true {
+            let start = i == 0 ? 0 : min(max(c.at, 0), length), end = i + 1 < sorted.count ? min(max(sorted[i + 1].at, 0), length) : length
+            guard end > start else { continue }
+            if let last = out.last, start - last.end < 0.001 { out[out.count - 1].end = end } else { out.append(.init(start: start, end: end)) }
+        }
+        return out
     }
 
     /// Where `source` shows during `r`.
@@ -362,9 +382,10 @@ package struct SceneFile: Codable, Equatable {
     package mutating func put(_ scene: SceneLayout, from start: Double, to end: Double) {
         guard end > start else { return }
         let after = self.scene(at: end), split = changes.last { $0.at > start && $0.at <= end }?.starts
-        if changes.isEmpty || changes[0].at > 0 { changes.insert(.init(at: 0, scene: changes.first?.scene ?? SceneLayout()), at: 0) }
+        let mark = presenter(at: start), later = presenter(at: end)
+        if changes.isEmpty || changes[0].at > 0 { changes.insert(.init(at: 0, scene: changes.first?.scene ?? SceneLayout(), presenter: changes.first?.presenter), at: 0) }
         changes.removeAll { $0.at >= start && $0.at <= end }
-        changes += [.init(at: start, scene: scene), .init(at: end, scene: after, starts: split)]
+        changes += [.init(at: start, scene: scene, presenter: mark), .init(at: end, scene: after, starts: split, presenter: later)]
         changes.sort { $0.at < $1.at }
     }
 
@@ -436,10 +457,10 @@ package struct SceneFile: Codable, Equatable {
     /// What is after `t` can be laid out on its own. The picture stays the same.
     package mutating func split(at t: Double, in length: Double) {
         guard canSplit(at: t, in: length) else { return }
-        let now = scene(at: t)
-        if changes.isEmpty || changes[0].at > 0 { changes.insert(.init(at: 0, scene: changes.first?.scene ?? now), at: 0) }
+        let now = scene(at: t), mark = presenter(at: t)
+        if changes.isEmpty || changes[0].at > 0 { changes.insert(.init(at: 0, scene: changes.first?.scene ?? now, presenter: changes.first?.presenter), at: 0) }
         changes.removeAll { abs($0.at - t) < 0.0001 }
-        changes.append(.init(at: t, scene: now, starts: true))
+        changes.append(.init(at: t, scene: now, starts: true, presenter: mark))
         changes.sort { $0.at < $1.at }
     }
 

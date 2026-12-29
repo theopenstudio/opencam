@@ -11,7 +11,7 @@ enum ShowKind: String, CaseIterable {
         case .mic: "Mic"
         case .screen: "Add screen"
         case .record: "Record"
-        case .present: "Present"
+        case .present: "Presenter mode"
         case .stream: "Start stream"
         }
     }
@@ -22,7 +22,7 @@ enum ShowKind: String, CaseIterable {
         case .camera, .mic: "Camera, mic and format"
         case .screen: "Add screen"
         case .record: "Record"
-        case .present: "Present"
+        case .present: "Presenter mode"
         case .stream: "Stream"
         }
     }
@@ -253,7 +253,7 @@ struct ShowPicture: View {
         let gone = on(0.16, 0.38), settled = on(0.38, 0.62)
         return ZStack {
             page
-            window("Present").scaleEffect(1 - 0.3 * gone).opacity(1 - gone)
+            window("Presenter mode").scaleEffect(1 - 0.3 * gone).opacity(1 - gone)
             face(.me, 50).position(x: 120 + 86 * settled, y: 70 + 34 * settled).opacity(Self.ease(gone, 0.3, 1))
         }
     }
