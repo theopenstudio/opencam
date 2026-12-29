@@ -2,6 +2,24 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.129 (2026-12-28)
+
+- While you present or stream, a small pill of clear glass by your face has the time, pause, stop, cancel, the chat and an arrow for everything else (ARI-1302). It goes along with your face. What opens closes with a click elsewhere. The panel at the side and the buttons on your face are gone.
+- Chat, notices and who is at the door show right at the pill, in the same glass. The chat opens only when you click it and stays until you close it. A new message shows for a moment and is counted.
+- Web addresses in the chat are links, while you present and in the Studio.
+- The shapes of the faces are small pictures. A right-click on a face has only its shape, its size, hide, and Cancel Recording.
+- Home's camera is on while Home is open (ARI-1303). The power button turns it off, and it stays off until you turn it on.
+- Record on Home films right there. The picture grows and Record's buttons come under it, with Open in Record for the whole page. After Cancel you are back on Home.
+- Home shows the last one or two takes you edited, each with Open.
+- Checked with a pretend camera, made-up monitors and people, and pictures drawn off screen. Not tried with a real camera or a real screen yet.
+
+## 1.128 (2026-12-28)
+
+- How to is a library (ARI-1298). Each how-to says its features and since which version, and Features lists every feature by area with its how-tos. The search finds a how-to by its feature too.
+- Films in How to: click the picture and it plays there, without sound. The first shows an app being hidden from a shared screen. It is two real recordings by OpenCam, of made-up apps.
+- Hiding an app is measured in a real recording now: gone after 0.5 to 1 second, and nothing else in the picture changes.
+- For who builds the app: `docs/FEATURES.md` and the help catalog are the source, `scripts/howto.py` makes the data, a test fails when a how-to has no feature, and the skill `add-to-how-to` says how to add one and film it.
+
 ## 1.127.1 (2026-12-28)
 
 - Cancel while you present or stream (ARI-1301): Cancel Recording in the menu on your face and in the menu bar, and a trash button beside Stop in the panel. The take stops and goes to the Trash, OpenCam's window comes back, and Put it back is there.

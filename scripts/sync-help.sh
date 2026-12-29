@@ -12,3 +12,4 @@ doc = open(path).read()
 a, b = doc.index("### What you can do"), doc.index("## Where a take goes")
 open(path, "w").write(doc[:a] + new + "\n\n" + doc[b:])
 P
+python3 scripts/howto.py sync

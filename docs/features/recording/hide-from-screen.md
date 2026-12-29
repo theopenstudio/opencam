@@ -42,7 +42,9 @@ Keep an app or a window out of what you share and record: a call, a stream, a ta
 
 ## Not checked yet
 
-**Nothing here has been tried on a real screen.** The list, the menus and the words are tested with made-up apps and windows, and the pictures were drawn off screen. Still to try on a real Mac: a hidden app staying out of a real recording and a stream, one opened during a take, hiding a window while nothing moves, the menus with a real mouse, the red dot, Settings opening from the menus, Choose Another App, and the question without the Screen Recording switch.
+Tried in real recordings of a real monitor, with made-up apps on it: a hidden app was gone from the recording and what is behind it showed, 0.5 to 1 second after it was hidden, on a very busy Mac. The rest of the picture stayed the same. Until then the last picture stands still, so the app shows in it for that long. With one app on the list macOS answers in about a quarter of a second, with every app on the Mac on it in about two. `scripts/film/hide-from-screen.sh` makes these recordings again and measures them. They are the film in How to.
+
+Still to try by hand: a stream, an app opened during a take, hiding one window while nothing moves, the menus with a real mouse, the red dot, Settings opening from the menus, Choose Another App, and the question without the Screen Recording switch.
 
 ## Decisions
 
@@ -61,3 +63,4 @@ Keep an app or a window out of what you share and record: a call, a stream, a ta
 ## Code
 
 `Sources/Capture/HideList.swift` has the list every picture of a monitor goes by. `Sources/App/Screen/HiddenFromScreen.swift` keeps and saves it and watches what is open, `HideMenu.swift` is the menu and the line, and `HideSettings.swift` the part of Settings. `HideWatch.swift` and `HideGate.swift` hold a capture's pictures until macOS confirmed. The saved form is in [the format page](../../FORMAT.md). Tests: `HideListTests`, `HideGateTests` and `HiddenFromScreenTests`.
+| 2026-12-28 | Words alone did not show what viewers see. | A film in How to, made of two real recordings side by side: your screen, and what everyone else sees. |
