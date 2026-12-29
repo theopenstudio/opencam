@@ -2,7 +2,7 @@
 // (https://api.resend.com/emails). It runs on Vercel (build.mjs puts it in dist/vercel/api/invite.mjs) and needs:
 //
 //   RESEND_API_KEY       a Resend key that may send
-//   INVITE_FROM          who the mail is from. Left out: OpenCam <invite@theopencam.com>
+//   INVITE_FROM          who the mail is from. Left out: OpenCam <invite@opencam.studio>
 //   INVITE_SITE          the site's own address, for the link in the mail. Left out: the address Vercel says the project has
 //   LIVEKIT_API_KEY      the same two that join.ts has
 //   LIVEKIT_API_SECRET
@@ -33,7 +33,7 @@ export type Problem = 'setup' | 'link' | 'expired' | 'busy' | 'refused' | 'faile
 /** `failed`: it did not go. `unsure`: Resend gave no clear answer, so it may have gone. */
 export type InviteReply = ({ sent: number } | { problem: Problem }) & { failed?: string[]; unsure?: string[] };
 
-export const FROM = 'OpenCam <invite@theopencam.com>';
+export const FROM = 'OpenCam <invite@opencam.studio>';
 /** What the pass is for. */
 export const PURPOSE = 'opencam invite mail';
 export const TO_MOST = 10;

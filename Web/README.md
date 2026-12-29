@@ -108,7 +108,7 @@ OpenCam asks your guest page's site to mail a stream's invite (`src/server/invit
 | Setting on the site | What it is |
 | --- | --- |
 | `RESEND_API_KEY` | A Resend key that may send. |
-| `INVITE_FROM` | The sender. Default `OpenCam <invite@theopencam.com>`. Its domain has to be checked in Resend. |
+| `INVITE_FROM` | The sender. Default `OpenCam <invite@opencam.studio>`. Its domain has to be checked in Resend. |
 | `INVITE_SITE` | The address in the mail's link, `https://…`. Default: `https://` and `VERCEL_PROJECT_PRODUCTION_URL`, which Vercel sets (with system environment variables exposed, as is the default). |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | The same as for `/api/join`. |
 

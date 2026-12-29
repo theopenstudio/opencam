@@ -27,7 +27,7 @@ Record your screen and your face while people join by a link and watch, talk and
 
 ## Email it
 
-- With a guest page of your own that is set up for mail ([Calls](../../CALLS.md#invites-by-email)), your site sends it, from invite@theopencam.com unless the site names another sender, through Resend. Each person gets their own mail, so nobody sees another's address. It has your name, one **Join** button, the link in plain text, and a line that says it can be ignored. A stream's mail says "stream".
+- With a guest page of your own that is set up for mail ([Calls](../../CALLS.md#invites-by-email)), your site sends it, from invite@opencam.studio unless the site names another sender, through Resend. Each person gets their own mail, so nobody sees another's address. It has your name, one **Join** button, the link in plain text, and a line that says it can be ignored. A stream's mail says "stream".
 - The button says **Sending…** and then **Sent**, and the line is empty again for the next person. Who didn't get it stays in the line. Ten addresses at a time. **Start streaming** waits for the answer.
 - Without a guest page of your own, or with a link that isn't on it, your mail app opens a ready mail as before, and you send it.
 - When the site isn't set up, can't be reached or says no, the same ready mail opens, with one sentence that says why. When there was no clear answer, the mail may have gone, so nothing else happens by itself: the button says **Open mail**, and a click makes the ready mail. Return doesn't.
@@ -103,7 +103,8 @@ The pill is tested with made-up monitors and people, and its pictures were drawn
 | 2026-12-28 | "You could change it from a circle to a square to a rectangle, and it could capture those changes." | Three shapes at one height, for everybody at once, saved in the layout. |
 | 2026-12-28 | "Stream is the word", and the guest's page still said call (ARI-1300). The page couldn't tell a stream's link from a room's. | The link is marked at its end (`#stream`, or `&w=stream` on a long one), where the room's link is made. Instead of the call server saying it, so it is right before anything connects, and pages and apps from before ignore it. The mail says "the link to my stream". |
 | 2026-12-28 | A web address sent in the chat couldn't be clicked by a guest (ARI-1300). | On the guest's page, `http` and `https` addresses in any message are links that open in a new tab. The words stay as sent, and everything else is text. |
-| 2026-12-28 | "Email it" only made a mail for you to send in your own app. Ariel: "Yes, set it up." | Your guest page's site sends the invite from invite@theopencam.com through Resend (ARI-1305), with the ready mail as the way back. Only the host can ask it: a pass signed with the call secret, for one body, for two minutes. The mail is our own words and a link the site makes itself, so the site can't be used to mail anything else. It goes back on "OpenCam sends nothing itself". |
+| 2026-12-28 | "Email it" only made a mail for you to send in your own app. Ariel: "Yes, set it up." | Your guest page's site sends the invite from invite@opencam.studio through Resend (ARI-1305), with the ready mail as the way back. Only the host can ask it: a pass signed with the call secret, for one body, for two minutes. The mail is our own words and a link the site makes itself, so the site can't be used to mail anything else. It goes back on "OpenCam sends nothing itself". |
+| 2026-12-28 | Which domain the mails and links use. Ariel: "we have opencam.studio linked up." | Mails come from invite@opencam.studio, and links can start with join.opencam.studio. |
 
 ## Code
 

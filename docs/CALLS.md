@@ -68,7 +68,7 @@ Your page's site can send a stream's invite for you, so **Email it** needs no ma
 | Name | Value |
 | --- | --- |
 | `RESEND_API_KEY` | a Resend key that may send (mark it **Sensitive**) |
-| `INVITE_FROM` | who the mail is from, like `OpenCam <invite@your-domain.com>`. Left out, it is `OpenCam <invite@theopencam.com>`, which only works for whoever owns that domain |
+| `INVITE_FROM` | who the mail is from, like `OpenCam <invite@your-domain.com>`. Left out, it is `OpenCam <invite@opencam.studio>`, which only works for whoever owns that domain |
 | `INVITE_SITE` | only if the link in the mail should use another address than your project's own, like `https://your-site.vercel.app` |
 
 Without them, or when a send fails, your mail app opens with the mail ready. If you want answers to an invite, fill in **Replies to your invites go to** in Settings, Calls.
