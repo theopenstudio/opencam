@@ -9,6 +9,10 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Hiding an app is measured in a real recording now: gone after 0.5 to 1 second, and nothing else in the picture changes.
 - For who builds the app: `docs/FEATURES.md` and the help catalog are the source, `scripts/howto.py` makes the data, a test fails when a how-to has no feature, and the skill `add-to-how-to` says how to add one and film it.
 
+## 1.127.1 (2026-12-28)
+
+- Cancel while you present or stream (ARI-1301): Cancel Recording in the menu on your face and in the menu bar, and a trash button beside Stop in the panel. The take stops and goes to the Trash, OpenCam's window comes back, and Put it back is there.
+
 ## 1.127 (2026-12-28)
 
 - Hide apps and windows from the shared screen (ARI-1287): in calls, streams, takes and quick screen recordings. Viewers see what is behind, and what is hidden is not recorded at all.

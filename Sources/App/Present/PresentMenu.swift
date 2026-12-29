@@ -7,6 +7,7 @@ extension PresentModel {
         menu.autoenablesItems = false
         kit.add(menu, isPaused ? "Go On" : "Pause", isPaused ? "play.fill" : "pause.fill", key: .pause) { [weak self] in self?.togglePause() }
         kit.add(menu, "Stop and Save", "stop.fill", key: .record) { [weak self] in self?.stop() }
+        kit.add(menu, "Cancel Recording", "trash") { [weak self] in self?.cancel() }
         kit.add(menu, app.muted ? "Turn Mic On" : "Turn Mic Off", app.muted ? "mic" : "mic.slash") { [weak self] in self?.app.toggleMute() }
         menu.addItem(.separator())
         // A take keeps its camera, so here it only says which one it is.

@@ -92,6 +92,7 @@
 {"id":"present","section":"Present","entry":"Present","features":["present"],"added":"1.115","updated":"1.119","words":"4459f4e8"},
 {"id":"several-monitors","section":"Present","entry":"Several monitors","features":["present"],"added":"1.119","updated":"1.119","words":"be81f51e"},
 {"id":"while-you-present","section":"Present","entry":"While you present","features":["present"],"added":"1.115","updated":"1.119","words":"815e7daa"},
+{"id":"cancel-while-you-present","section":"Present","entry":"Cancel while you present","features":["present","stream","stream-panel"],"added":"1.127.1","updated":"1.127.1","words":"8966887e"},
 {"id":"back-to-opencam","section":"Present","entry":"Back to OpenCam","features":["present"],"added":"1.115","updated":"1.121","words":"ba2589b5"},
 {"id":"stream-step-by-step","section":"Stream","entry":"Stream, step by step","features":["stream","invite-people","ways-to-start"],"added":"1.120","updated":"1.125","words":"8a31b430"},
 {"id":"stream","section":"Stream","entry":"Stream","features":["stream","invite-people"],"added":"1.120","updated":"1.125","words":"8a5591f9"},

@@ -476,6 +476,8 @@ final class PresentModel: ObservableObject {
     func togglePause() { app.togglePause() }
     /// Ends the take. The window comes back as soon as it has.
     func stop() { app.stop() }
+    /// Ends the take and puts it in the Trash. The window comes back and offers to put it back.
+    func cancel() { app.cancelTake() }
 
     /// OpenCam is back in Record and the take goes on, without the monitor.
     func back(_ why: String? = nil) {
