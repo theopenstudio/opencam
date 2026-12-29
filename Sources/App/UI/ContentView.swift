@@ -692,7 +692,7 @@ struct ControlBar: View {
             FullPictureButton(model: model, full: model.full).frame(minWidth: 172 * fit * fit, maxWidth: tight ? 172 * fit * fit : 190)
             // Always at the far right.
             if model.over == nil, model.state != .finishing {
-                if tight { presenterMode.frame(width: 112) } else { presenterMode.frame(maxWidth: most) }
+                presenterMode.frame(width: tight ? 112 : 136 * min(fit, 1))
             }
         }
         .frame(maxWidth: .infinity)
