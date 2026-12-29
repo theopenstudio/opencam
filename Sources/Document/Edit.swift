@@ -18,6 +18,8 @@ package struct Edit: Codable, Equatable {
     package var finds: Finds?
     /// Who talks when, for each recording's file, in its own time. Worked out again when a guest comes or goes. Not part of undo. New in 1.100.
     package var turns: [String: [Turn]]?
+    /// Keys and passwords found in each screen file's picture, and what was chosen for each. Not part of undo, so undo never uncovers one. New in 1.130.
+    package var keys: KeysFound?
 
     /// Which transcript each look was made on, as a fingerprint of its words. A look made on other words is out of date.
     package struct Finds: Codable, Equatable {

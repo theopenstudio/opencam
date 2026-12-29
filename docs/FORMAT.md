@@ -200,6 +200,19 @@ Something else picked in the middle changes no files: the video keeps its size, 
 
 Older versions open it as a take with two cameras.
 
+## Keys found in a screen
+
+New in 1.131. The take's edit has `keys`, optional, beside `finds` and `turns` and apart from the timeline, so Undo never changes it. Missing: nothing was looked at.
+
+| Key | What it is |
+|---|---|
+| `files` | One entry for each screen file that was looked at, by its file name |
+| `version` | Of the look. A file looked at by an older one is looked at again |
+| `found` | What was found: `id`, `kind` (`key`, `token`, `code`, `card`, `password`, `link`, `privateKey` or `other`; an unknown one reads as `other`), `name` (a few words, like Stripe key), `sure`, `choice` (`cover` or `show`; missing: a sure one is covered and the rest is asked about), `spans` and `grown` (the size set by hand, 1 is as found) |
+| `spans` | Each time it shows: `start` and `end`, and `places`, each with `at` and `box`. Between two places it glides |
+
+Times are seconds in that screen file's own time, and boxes are fractions of its picture from the top left, so they are right in every layout and cut. **The text itself is never saved.** A file with nothing found has an empty `found`.
+
 ## Take progress
 
 `<take>.progress.json` in `takes/` (or beside a legacy recording) has an optional `postedAt` date, encoded as seconds since the Apple reference date (2001-01-01 UTC). If absent, a take is Edited when it has a finished video export and Editing otherwise. A posted take and its finished exports are Done until reopened. Reopening saves the file with no `postedAt`. The progress file moves and goes to Trash with the take. A take without this file loads as usual. New in 1.99.15.

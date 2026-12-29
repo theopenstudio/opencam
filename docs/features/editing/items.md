@@ -43,6 +43,8 @@ The panel at the right. Everything done to a take, one type at a time.
 - Join finds run by themselves once the words of the added part are ready, and again when a part is added, changed or removed. They are kept in the take's finds with their own mark, so the AI's and the rules' finds never wipe them and theirs never wipe the AI's. A stretch found by both is listed once. Don't cut, Show declined, finds under a cut, Clean up and Check again work as for any other find.
 - A jump in loudness at a join is not built. There is nothing to cut, and a row with only a reason and a Fine button would need its own kind of row, count and Clean up rule.
 
+- Under Masking, above the masks, is what was found in a screen recording: [Keys and passwords](keys.md). Each has Cover, Leave it or Show it.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
@@ -68,6 +70,7 @@ The panel at the right. Everything done to a take, one type at a time.
 | 2026-12-13 | Ariel wanted each feature to pick its own AI and only see what is connected. One picker drove every feature. | Settings, AI has Connections and a page for Clean up and one for Fillers and repeats, each with its own AI and model. Slips and the general read use Clean up's AI, fillers and what was said twice use Fillers and repeats'. A find by itself only sends text with an AI the person picked or used once, and an Ollama that isn't open is never swapped for one that sends. |
 | 2026-12-13 | Ariel: fix the rough edges left from the AI settings. The line under Clean up said Apple's AI when the Ollama picked was closed, the result named the fillers AI when fillers and repeats were off, and both pages showed Clean up's Ollama model. | The line says the Ollama isn't open. The result names only the AIs that read. Each page shows its own model. |
 | 2026-12-15 | Ariel: Clean up left little empty pieces, 2.5 seconds of them in a row in one take (ARI-622). Pauses were found by sound alone, so faint ticks close together in a 20-second silence split it and a sliver stayed around each. Where a pause met a filler or repeat that was cut, the breath left at its end stood by itself. | The transcript is used too: a faint, short noise with no words is silence. What stays of a pause goes to the side that has a word. Checked on six real takes: what is left without words is a real sound. |
+| 2026-12-28 | Keys found in a screen recording needed a place to be checked. | They are listed under Masking, above the masks, with no new tab or button (ARI-1288). |
 
 ## How to
 

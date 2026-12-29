@@ -286,3 +286,9 @@ package enum Mark: Codable, Equatable {
         }
     }
 }
+
+extension Take {
+    /// What the camera is called in a take whose main picture is the screen.
+    package static let ofScreen = "Screen recording"
+    package var isOfScreen: Bool { camera == Self.ofScreen }
+}

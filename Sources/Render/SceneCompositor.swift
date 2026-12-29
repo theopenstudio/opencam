@@ -77,11 +77,15 @@ package final class SceneInstruction: NSObject, AVVideoCompositionInstructionPro
     let stills: [CardSource: CMPersistentTrackID]
     /// The pictures behind the tiles, by file name, as large as the frame. One that couldn't be read isn't here: the plain color shows.
     let grounds: [String: CIImage]
+    /// The covers over keys and passwords, on each track that has any.
+    let covers: [CMPersistentTrackID: [CoverRun]]
 
     /// `scenes` in time order, in the edited video's time.
     init(_ range: CMTimeRange, camera: CMPersistentTrackID, screen: CMPersistentTrackID?, screenHas: [CMTimeRange]? = nil, turns: [(at: Double, transform: CGAffineTransform)], scenes: [SceneFile.Change],
          blurs: [Blur] = [], before: [UUID: MasksBefore] = [:], pieces: [Timeline.Piece] = [], colors: [(at: Double, grade: Grade?)] = [], shapes: [ShapeRun] = [], room: RoomLook? = nil,
-         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil, layers: [LayerDraw] = [], cards: [CardTrack] = [], flipped: Bool = false, chosen: Bool = false, glides: [Glide.Step] = [], stills: [CardSource: CMPersistentTrackID] = [:], grounds: [String: CIImage] = [:]) {
+         second: [(at: Double, end: Double)] = [], passthrough: CMPersistentTrackID? = nil, layers: [LayerDraw] = [], cards: [CardTrack] = [], flipped: Bool = false, chosen: Bool = false, glides: [Glide.Step] = [], stills: [CardSource: CMPersistentTrackID] = [:], grounds: [String: CIImage] = [:],
+         covers: [CMPersistentTrackID: [CoverRun]] = [:]) {
+        self.covers = covers
         self.grounds = grounds
         self.cards = cards
         self.stills = stills
@@ -149,8 +153,14 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
                 return request.finish(with: CocoaError(.featureUnsupported))
             }
             let size = request.renderContext.size
-            let image = { (id: CMPersistentTrackID?) in id.flatMap { request.sourceFrame(byTrackID: $0) }.map { CIImage(cvPixelBuffer: $0) } }
             let now = request.compositionTime.seconds, scene = plan.scene(at: now)
+            // Covered here, on the file's own picture, so nothing that is done with it after can show what is under.
+            let image = { (id: CMPersistentTrackID?) -> CIImage? in
+                guard let id, let frame = request.sourceFrame(byTrackID: id) else { return nil }
+                let picture = CIImage(cvPixelBuffer: frame)
+                guard let runs = plan.covers[id] else { return picture }
+                return KeyCovers.draw(runs.flatMap { $0.boxes(at: now) }, on: picture)
+            }
             let stops = Glide.stops(plan.glides, at: now)
             /// When one that is on its way out left. nil: it shows now, or it isn't there at all.
             func left(_ source: CardSource) -> Double? { scene.shows(source) ? nil : stops.dropLast().last { $0.scene.shows(source) }?.seen }

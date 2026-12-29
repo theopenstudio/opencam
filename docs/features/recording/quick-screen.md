@@ -38,6 +38,8 @@ Record a piece of your screen to send to somebody. From any app, in a few second
 
 Not in it: links to share, zooms on clicks, a drawn cursor, a countdown, iPhone screens.
 
+- The video and the card's picture are made only after the screen was looked at for [keys and passwords](../editing/keys.md). The card says how many are covered, and **Look** opens them.
+
 ## How to
 
 1. Click OpenCam in the menu bar, or right-click it in the Dock, and choose Record Area, Record Window or Record Whole Screen. Or press `Control+Option+R` in any app.
@@ -85,7 +87,7 @@ A real screen was recorded through macOS's own recorder, and another area was pi
 | 2026-12-27 | After an update, macOS's list showed the switch on, and OpenCam still asked for it. macOS keeps the switch for one signature, and every build had another. | Builds are signed with one key of this Mac. Open the list also clears OpenCam's own old entry, once for each build, so it never clears a switch that was just turned on (ARI-1195). |
 | 2026-12-26 | Should the app count how often this is used? | No. The app sends no analytics, by an earlier decision, and this adds none. |
 | 2026-12-28 | A quick recording of a screen showed every app on it. | It goes by the [hidden list](hide-from-screen.md) (ARI-1287). |
-
+| 2026-12-28 | A key on the screen went straight into the video somebody drags into a message. | It is read first and covered, so the card waits a moment and says how many (ARI-1288). |
 
 ## Code
 
