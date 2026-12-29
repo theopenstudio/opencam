@@ -76,7 +76,7 @@ struct StreamButton: View {
     @State private var missing: String?
 
     var body: some View {
-        StartButton(title: title, line: line, icon: "person.2.wave.2.fill", help: "Stream", shows: .stream) { present.app.invite.open() }
+        StartButton(title: title, line: line, icon: "person.2.wave.2.fill", help: "Open a room", shows: .stream) { present.app.invite.open() }
             .disabled(present.phase != .off)
             .popover(isPresented: Binding(get: { missing != nil }, set: { if !$0 { missing = nil } }), arrowEdge: .top) {
                 if let missing { StreamNeeds(app: present.app, why: missing) { self.missing = nil } }

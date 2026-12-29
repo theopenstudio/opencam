@@ -1,6 +1,6 @@
 # Guest calls: what you need
 
-In the Studio, a guest joins you from a link, in their browser. Each of you is recorded on your own computer at full quality, and their recording comes to your Mac while you talk.
+In a room of the Studio, a guest joins you from a link, in their browser. Each of you is recorded on your own computer at full quality, and their recording comes to your Mac while you talk.
 
 Your guests need nothing: no account, no app, just the link and Chrome, Safari or Edge. (Firefox can join, but only the call's copy of them is kept.)
 
@@ -18,21 +18,21 @@ The free plan covers about 7 hours of two-person calls a month, less if you shar
 
 Open **Settings**, then **Calls**. If it says guest calls are off, click **Turn on guest calls**. Then fill in:
 
-- **Your name**: what your guest sees on their page. Left empty, it's the first name of your Mac's account.
+- **You**: your name, which is what your guest sees on their page (left empty, it's the first name of your Mac's account), and your email, which is needed to invite by email.
 - **LiveKit address**, **API key**: from step 1.
 - **API secret**: paste it and click **Save**. It's kept in your Mac's keychain and never goes in a link.
 - **Guest page**: leave it empty. Your guests open OpenCam's own page.
 
-Now open the **Studio**. Click **New room**. It is ready at once, and **Rename** gives it a name of your own. Click **Copy link** and send the link to your guests however you like: it is the same link for everybody. Click **Enter room**. Whoever opens the link checks their camera, types a name if they want to, and waits until you click **Let in**. Press Record when you're both in. Guests can also come after you've started recording, and they're recorded from when you let them in.
+Now click **Open a room**, on Home or in the Studio. Give it a name if you like. Click **Copy link** and send the link however you like, or type email addresses and click **Email it**. Then click **Open room**. Whoever opens the link checks their camera, types a name, and their email if your page has a site, and waits until you click **Let in**. Whoever opens an invite you emailed from your own site comes straight in while you're in the room. Press Record when you're both in. Guests can also come after you've started recording, and they're recorded from when they come in.
 
 ## During the call
 
 - **Your guest's side**: they pick their camera, mic and speaker before joining, and again with the settings button in the call. While you record, camera and mic are held. When you share a screen they see it too, and pick how it's laid out on their page.
-- **Leaving**: click **Leave room** in the Side panel at any time, or quit OpenCam. Your guest's page says the call has ended. If some of their recording is still on its way, it says how much, and asks them to keep the page open until it's done. The room and its link stay, so the same link works next time. **Close Room**, behind the three dots, ends it for good.
-- **One guest out**: the three dots on their card, then **Remove**.
+- **Leaving**: click **Leave** at any time, at the top or at the bottom of the People panel, or quit OpenCam. It asks whether the room stays active or is closed. Your guest's page says the call has ended. If some of their recording is still on its way, it says how much, and asks them to keep the page open until it's done. An active room keeps its link, so the same link works next time. **Close room** stops the link and lets nobody in, and keeps everything recorded. **Open again** gives it a new link.
+- **One guest out**: the three dots on their card, then **Remove**. To take somebody off the room's list for good, use the x beside them under **Can come in**.
 - **A link that got around**: **New Link** in the room's menu. The old link stops working, also for whoever is waiting. People already in the call stay, and you send the new link to whoever still has to come.
 
-If you share a screen, it uses more of LiveKit's free data. If you put a guest page of your own online before rooms had one link for everybody, put it online again (see below). An older page can't open the new links.
+If you share a screen, it uses more of LiveKit's free data. If you have a guest page of your own from before OpenCam 1.132, put it online again (see below). An older page asks for no email and makes no invite codes, so invites don't come straight in.
 
 ## Your own guest page (you don't need this)
 
@@ -63,7 +63,7 @@ Last, in OpenCam, open **Settings**, then **Calls**, and put your page's address
 
 ### Invites by email
 
-Your page's site can send a stream's invite for you, so **Email it** needs no mail app. It uses [Resend](https://resend.com), which has a free plan of 100 mails a day. You need a domain of your own that you have added and checked in Resend. Then add these to the same project on Vercel and deploy again:
+Your page's site can send a room's invites for you, so **Email it** needs no mail app. It uses [Resend](https://resend.com), which has a free plan of 100 mails a day. You need a domain of your own that you have added and checked in Resend. Then add these to the same project on Vercel and deploy again:
 
 | Name | Value |
 | --- | --- |
@@ -71,7 +71,7 @@ Your page's site can send a stream's invite for you, so **Email it** needs no ma
 | `INVITE_FROM` | who the mail is from, like `OpenCam <invite@your-domain.com>`. Left out, it is `OpenCam <invite@opencam.studio>`, which only works for whoever owns that domain |
 | `INVITE_SITE` | only if the link in the mail should use another address than your project's own, like `https://your-site.vercel.app` |
 
-Without them, or when a send fails, your mail app opens with the mail ready. If you want answers to an invite, fill in **Replies to your invites go to** in Settings, Calls.
+Without them, or when a send fails, your mail app opens with the mail ready, and you send it. Every invite needs your own email, in Settings, Calls, under **You**: answers to an invite go to it.
 
 ## Trying it by yourself first
 
@@ -97,9 +97,23 @@ What your guest sees, and what to do. The first two are about a guest page of yo
 ## What stays private
 
 - Your secret is only in your keychain, and in your Vercel settings if you have your own page. No link ever has it.
-- With **Email it** and your own site, the addresses you type, the link's code and your reply address go to your site, and the addresses and the mail go on to Resend, which sends it and keeps what it sends as its own terms say. OpenCam and the site keep no list and log no address.
+- With **Email it** and your own site, the addresses you type, the link's code, your name and your email go to your site, and the addresses and the mail go on to Resend, which sends it and keeps what it sends as its own terms say. OpenCam and the site keep no list and log no address.
 - With OpenCam's page, the link carries a pass, after a `#`. Browsers don't send that part to the site, so the page's site never gets it. The pass opens only that room's waiting room, until you make a new link, close the room, or a year has gone by.
-- Whoever has the link can ask to come in, and nobody comes in without your click. While they wait they can't see or hear the room, or who else is there or waiting. The name they type is not proof of who they are: look at who is waiting before you click Let in.
-- While they wait, only you get their name and a small picture of them. Their mic is not sent.
+- Whoever has the link can ask to come in. Without your click, only two kinds of visitor get in, and only while you are in the room: a browser you let in before whose person is still on the list, and the first browser that opens an emailed invite. While somebody waits they can't see or hear the room, or who else is there or waiting. A name or email they type is not proof of who they are: look at who is waiting before you click Let in.
+- An email typed on your page is sealed by your site so that only your Mac can read it, not others at the door. Neither your site nor OpenCam logs it. It is kept in the room's file on your Mac.
+- While they wait, only you get their name, their email and a small picture of them. Their mic is not sent.
 - The guest page has no ads, cookies or trackers, and nothing of the call is kept on its site. The call goes from your guest's browser to your LiveKit account.
 - Your recording and your guest's are separate files, on your Mac. Nothing is mixed unless you export it that way.
+
+## Where it all runs
+
+Everybody who uses OpenCam has their own of each of these. There is no OpenCam account and no OpenCam server.
+
+| Where | What is there |
+| --- | --- |
+| Your Mac | OpenCam, your recordings, each room's file (its people and their emails, the chat, the log), and the call secret in your keychain |
+| Your LiveKit project | The call while it happens, the waiting room with who is at the door, and your guests' recordings on their way to your Mac |
+| Your guest page's site, if you have one | The guest page, and two small functions that check a link and send invites. It keeps the call settings you gave it, and no list of anybody |
+| Resend, if you set it up | The invite mails it sends for you, kept as its own terms say |
+
+Without a page of your own, your guests open OpenCam's page. It is only a web page: the pass is in the part of the link that the page's site never gets.

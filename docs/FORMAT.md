@@ -61,7 +61,7 @@ While the take records, `<take>.pointer.log` gets the same things a line at a ti
 
 ## The chat of a take
 
-`<take>.chat.json`, beside the movie, has what you and your guests wrote in the call's chat while the take ran. `schema` is `freethecam.chat/1`. A take where nothing was written has no such file. What is written outside a take is only in the room (`room.json`, which also still keeps all of it). A take in Record that becomes a stream in the middle has its chat from then on. Like the pointer file it is not in the take document's `media`.
+`<take>.chat.json`, beside the movie, has what you and your guests wrote in the call's chat while the take ran. `schema` is `freethecam.chat/1`. A take where nothing was written has no such file. What is written outside a take is only in the room (`room.json`, which also still keeps all of it). A take that was recorded alone and gets people in the middle has its chat from then on. Like the pointer file it is not in the take document's `media`.
 
 ```json
 {
@@ -87,10 +87,12 @@ A project with this file is a room in the Studio. `schema` is `freethecam.room/1
 | `id` | The call server's name for the room, `oc-` and 16 hex digits |
 | `made`, `last`, `closed` | When it was made, when you were last in it, and when you closed it |
 | `state` | `active`, `closed`, or `deleted`: off the list, with its recordings still in the project |
-| `stream` | `true` for the room OpenCam makes for Stream. It doesn't count toward the five open rooms. Missing in every other room |
+| `stream` | `true` on the room OpenCam made for Stream, before 1.132. It is an ordinary room now and counts toward the five. Nothing writes it any more |
 | `link` | The room's one link: `id` (8 letters, a part of the link), `made` and `until`. The link itself isn't saved: it is made again from this and the secret in the keychain. Missing until the first Copy Link |
 | `oldLinks` | The `id` of each link that New Link replaced, so whoever still comes with one is told |
-| `guests` | Whoever was let in by the room's link: `identity` (who they are in the call), `name`, `number` (the 2 of Guest 2) and `joined` (first let in) |
+| `guests` | Whoever was let in by the room's link: `identity` (who they are in the call), `name`, `number` (the 2 of Guest 2), `joined` (first let in), `email` (when the site or an invite said it) and `link` (the id of the link they came by). Only somebody whose `link` is the current one comes back in without a click |
+| `people` | Everybody on the room's list by email, since 1.132: `email`, `name`, `invited` (when an invite last went out), `turn` (which time round they are on the list: it goes up when they are taken off, turned away or removed, and with a new link, and an invite of an earlier turn lets nobody in by itself), `off` (when you took them off) and `opened` (for each invite that was used, its id and the `identity` of the first browser that opened it) |
+| `refused` | The `identity` of each one you turned away or took out. They wait until you let them in |
 | `invites` | Personal links from before rooms had one link: `guest`, `email`, `name`, `sent`, `until`, `joined` (first let in) and `ended` (you ended their link). Nothing adds to it any more |
 | `chat` | What was written: `at`, `from` and `to` (a guest, or missing for you and for everyone), `name`, `text` and `only` (between the two of you) |
 | `events` | The session log, oldest first. It is only ever added to. Missing in a room from before it was kept |
@@ -109,7 +111,7 @@ Each of the `events` has `at` and `kind`. Where it applies it also has `who` (th
 | `screen_on`, `screen_off` | You shared your screen, or stopped |
 | `arrived`, `missing` | All of a guest's own recording of `take` was here, or the call was over and some of it wasn't. `arrived` can come after `missing`, when the rest came another day |
 
-It has your guests' names in it, and in an older room their email addresses. Take it out before you give the project to somebody else. A `room.json` that can't be read is left as it is.
+It has your guests' names and email addresses in it. Take it out before you give the project to somebody else. A `room.json` that can't be read is left as it is. Every key added in 1.132 is optional: a room from before opens as it is, and an older OpenCam reads the file and leaves those keys out when it next writes it.
 
 ## The take document
 

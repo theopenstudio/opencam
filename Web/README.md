@@ -133,7 +133,7 @@ Content-Type: application/json
 {"c":"<the room link's code>","reply":"me@example.com","to":["sam@example.com"],"n":[0]}
 ```
 
-- `c` is a version 3 code, the one link of a room, not expired. `to`: 1 to 10 addresses. `reply` (optional) becomes `reply_to` when it is one address. `w` is `"stream"` for a stream and left out for a room. The code doesn't say which, as the mark is at the end of the link. At most 4 KB.
+- `c` is a version 3 code, the one link of a room, not expired. `to`: 1 to 10 addresses. `reply` (optional) becomes `reply_to` when it is one address. `n` (optional) says, for each address, which time round that person is on the room's list, and goes into their code. A `w` from an app from before 1.132 is not read. At most 4 KB.
 - **The pass** is a JWT signed HS256 with `LIVEKIT_API_SECRET`: `{"iss": <API key>, "oc": "opencam invite mail", "body": <SHA-256 of the exact body, hex>, "exp": <at most 300 s from now>}`. OpenCam makes it good for 120 s. A LiveKit token has no `oc` and no `body`, and one with `video` in it is refused.
 - **The mail** is the site's own words, the host's name from the code, and the link `<site>/j/<c>#i=<code>`, a code of its own for that address, with a Join button and the link as text. Nothing else from the request is in it. Each address gets its own mail.
 - **Answers:** `200 {"sent": n}`, with `failed` (didn't go) and `unsure` (no clear answer from Resend: a timeout, 409 or 5xx) when not all went. When none went: `{"problem": …}` with `setup` (503), `link` (404), `expired` (410), `busy` (429), `refused` (400, 401, 413) or `failed` (502), and the same two lists.

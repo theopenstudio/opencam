@@ -84,7 +84,7 @@ struct HomeStart: View {
             .accessibilityLabel("Record").howTo("1. Record", nativeTooltip: false).showsHow(.record)
             Button(present.phase == .starting ? "Starting" : "Start stream") { model.invite.open() }
                 .buttonStyle(.pillMain).disabled(model.homeRecordWaits)
-                .howTo("Stream", nativeTooltip: false).showsHow(.stream)
+                .howTo("Open a room", nativeTooltip: false).showsHow(.stream)
         }
         .controlSize(.large).fixedSize()
     }
