@@ -2,9 +2,9 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-/// Keys for a quick recording that work in any app: the ones the person picked, or ours.
+/// Keys for a quick recording and presenter mode that work in any app: the ones the person picked, or ours.
 struct SnippetKey: Equatable {
-    enum Use: String { case record, pause }
+    enum Use: String, CaseIterable { case record, pause, presenter, pen }
 
     /// The key itself, wherever it is on this keyboard.
     var code: Int
@@ -14,11 +14,18 @@ struct SnippetKey: Equatable {
 
     static let real: NSEvent.ModifierFlags = [.command, .option, .control, .shift]
     static func usual(_ use: Use) -> SnippetKey {
-        use == .record ? .init(code: kVK_ANSI_R, flags: [.control, .option], name: "R") : .init(code: kVK_ANSI_P, flags: [.control, .option], name: "P")
+        switch use {
+        case .record: .init(code: kVK_ANSI_R, flags: [.control, .option], name: "R")
+        case .pause: .init(code: kVK_ANSI_P, flags: [.control, .option], name: "P")
+        case .presenter: .init(code: kVK_ANSI_F, flags: [.control, .option], name: "F")
+        case .pen: .init(code: kVK_ANSI_D, flags: [.control, .option], name: "D")
+        }
     }
 
     static var record: SnippetKey { saved(.record) }
     static var pause: SnippetKey { saved(.pause) }
+    static var presenter: SnippetKey { saved(.presenter) }
+    static var pen: SnippetKey { saved(.pen) }
 
     static func saved(_ use: Use) -> SnippetKey {
         guard let d = UserDefaults.standard.dictionary(forKey: name(use)), let code = d["code"] as? Int, let flags = d["flags"] as? Int, let name = d["name"] as? String else { return usual(use) }
@@ -30,11 +37,23 @@ struct SnippetKey: Equatable {
         UserDefaults.standard.set(["code": code, "flags": Int(flags.rawValue), "name": name], forKey: Self.name(use))
     }
 
-    private static func name(_ use: Use) -> String { use == .record ? "snippetRecordKeys" : "snippetPauseKeys" }
+    private static func name(_ use: Use) -> String {
+        switch use {
+        case .record: "snippetRecordKeys"
+        case .pause: "snippetPauseKeys"
+        case .presenter: "presenterKeys"
+        case .pen: "snippetPenKeys"
+        }
+    }
 
     /// As macOS writes it.
     var shown: String {
         (flags.contains(.control) ? "\u{2303}" : "") + (flags.contains(.option) ? "\u{2325}" : "") + (flags.contains(.shift) ? "\u{21E7}" : "") + (flags.contains(.command) ? "\u{2318}" : "") + name
+    }
+
+    /// The same in words, for VoiceOver and tooltips.
+    var spoken: String {
+        [(NSEvent.ModifierFlags.control, "Control"), (.option, "Option"), (.shift, "Shift"), (.command, "Command")].filter { flags.contains($0.0) }.map { $0.1 + " " }.joined() + name
     }
 
     /// The same, for `RegisterEventHotKey`.
@@ -109,14 +128,14 @@ struct SnippetKeyField: View {
                 case .stop: end()
                 case .no(let text): why = text
                 case .key(let new):
-                    if new.code == other.code, new.flags == other.flags { why = "\(new.shown) is taken by the other one here." } else { pick(new) }
+                    if others.contains(where: { $0.code == new.code && $0.flags == new.flags }) { why = "\(new.shown) is taken by another one here." } else { pick(new) }
                 }
             }
             return nil
         }
     }
 
-    private var other: SnippetKey { .saved(use == .record ? .pause : .record) }
+    private var others: [SnippetKey] { SnippetKey.Use.allCases.filter { $0 != use }.map(SnippetKey.saved) }
 
     private func pick(_ new: SnippetKey) {
         new.save(use)

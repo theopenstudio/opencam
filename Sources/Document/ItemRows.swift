@@ -133,12 +133,12 @@ extension SceneFile {
     /// A change at `t` with the layout that plays there, so what is before and after it can differ. The picture stays the same, and it isn't a split a person made.
     package mutating func cut(at t: Double, in length: Double) {
         guard t > 0.001, t < length - 0.001 else { return }
-        let now = scene(at: t)
+        let now = scene(at: t), mark = presenter(at: t)
         if changes.isEmpty { changes = [.init(at: 0, scene: now)] }
         // The first one already plays from the start.
         changes[0].at = 0
         guard !changes.contains(where: { abs($0.at - t) < 0.0001 }) else { return }
-        changes.append(.init(at: t, scene: now))
+        changes.append(.init(at: t, scene: now, presenter: mark))
         changes.sort { $0.at < $1.at }
     }
 }

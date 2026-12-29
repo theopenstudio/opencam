@@ -106,7 +106,7 @@ extension PresentModel {
         // Presenting alone, the stream is opened first. Nothing is copied.
         if !isStreaming() {
             quietOpening = true
-            guard openStreamQuietly() else { quietOpening = false; return mailFailed("The stream could not be opened.") }
+            guard openStreamQuietly() else { quietOpening = false; return mailFailed("The room could not be opened.") }
         }
         // The second click, after a send that may have gone.
         if mailUnsure { return mailApp(good) }
@@ -340,7 +340,7 @@ struct PresentControlsList: View {
             Text(one.name).font(.system(size: 13)).lineLimit(1)
             Spacer(minLength: 4)
             Menu {
-                Button("Take Out of the Stream", role: .destructive) { model?.removePerson(one.id) }
+                Button("Take Out of the Room", role: .destructive) { model?.removePerson(one.id) }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 12, weight: .bold)).frame(width: 28, height: 24).contentShape(Rectangle())
             }
@@ -425,8 +425,8 @@ struct PresentControlsList: View {
             Button { model?.popHideMenu() } label: { Image(systemName: "eye.slash") }
                 .buttonStyle(.round).focusable(false).help("Hide from Screen").accessibilityLabel("Hide from Screen")
             Spacer(minLength: 0)
-            Button { model?.back() } label: { Label("Back to OpenCam", systemImage: "macwindow.on.rectangle") }
-                .labelStyle(.titleAndIcon).buttonStyle(.pill).focusable(false)
+            // Words only: with the icon they are cut off.
+            Button("Turn Off Presenter Mode") { model?.back() }.buttonStyle(.pill).focusable(false)
         }
     }
 }

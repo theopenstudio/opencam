@@ -12,7 +12,7 @@ extension AppModel {
     }
 }
 
-/// Above Home's picture, always there: what films and hears you on the left, the two ways to start on the right.
+/// Above Home's picture, always there: what films and hears you on the left, the ways to start on the right.
 struct HomeStart: View {
     @ObservedObject var model: AppModel
     @ObservedObject var scene: SceneModel
@@ -31,7 +31,13 @@ struct HomeStart: View {
             row(names: false)
             VStack(alignment: .leading, spacing: Kit.Space.s) {
                 devices(names: false)
-                HStack(spacing: Kit.Space.s) { Spacer(minLength: 0); starts }
+                HStack(spacing: Kit.Space.s) {
+                    Spacer(minLength: 0)
+                    ViewThatFits(in: .horizontal) {
+                        starts
+                        buttons.controlSize(.regular).fixedSize()
+                    }
+                }
             }
         }
         .padding(Kit.Space.s).frame(maxWidth: .infinity, alignment: .leading)
@@ -58,8 +64,9 @@ struct HomeStart: View {
             HStack(spacing: 4) {
                 if scene.hasScreen {
                     ScreenMenu(scene: scene, compact: !names, tip: false).showsHow(.screen)
+                    let several = scene.screenCount > 1
                     Button { scene.removeScreens() } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.round(22)).accessibilityLabel("Remove screen").howTo("Remove screen")
+                        .buttonStyle(.round(22)).accessibilityLabel(several ? "Remove all screens" : "Remove screen").howTo("Remove screen", several ? "Remove all screens." : nil)
                 } else {
                     AddScreenButton(scene: scene, compact: !names, tip: false).showsHow(.screen)
                 }
@@ -72,20 +79,24 @@ struct HomeStart: View {
     /// A very long name would push the others into icons.
     static func short(_ name: String) -> String { name.count > 24 ? name.prefix(23).trimmingCharacters(in: .whitespaces) + "..." : name }
 
-    private var starts: some View {
+    private var starts: some View { buttons.controlSize(.large).fixedSize().tourStop(.start, when: model.previewAtHome) }
+
+    private var buttons: some View {
         HStack(spacing: Kit.Space.s) {
             Button { model.recordFromHome() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "record.circle")
-                    Text("Record")
+                    Text("Record now")
                 }
             }
             .buttonStyle(.pill(tint: Kit.stop)).disabled(model.homeRecordWaits)
-            .accessibilityLabel("Record").howTo("1. Record", nativeTooltip: false).showsHow(.record)
-            Button(present.phase == .starting ? "Starting" : "Start stream") { model.invite.open() }
-                .buttonStyle(.pillMain).disabled(model.homeRecordWaits)
-                .howTo("Stream", nativeTooltip: false).showsHow(.stream)
+            .accessibilityLabel("Record now").howTo("1. Record", nativeTooltip: false).showsHow(.record)
+            Button("Enter studio") { model.go(.record) }
+                .buttonStyle(.pill)
+                .howTo("Studio", "The Studio: your camera, your script and everything a take needs. Nothing is recorded until you press Record.", nativeTooltip: false)
+            Button(present.phase == .starting ? "Starting" : "Open a room") { model.invite.open() }
+                .buttonStyle(.pill).disabled(model.homeRecordWaits)
+                .howTo("Open a room", nativeTooltip: false).showsHow(.stream)
         }
-        .controlSize(.large).fixedSize()
     }
 }

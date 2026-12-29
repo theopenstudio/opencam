@@ -58,6 +58,25 @@ extension AppModel {
         }
         alert.beginSheetModal(for: window) { if $0 == .alertSecondButtonReturn { go() } }
     }
+
+    static func question(_ title: String, _ text: String, _ answers: [String]) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        for one in answers { alert.addButton(withTitle: one) }
+        alert.buttons.last?.keyEquivalent = "\u{1b}"
+        return alert
+    }
+
+    /// The same with more answers. The first is the one Return gives, the last the one Esc gives. `go` gets which one.
+    func askInWindow(_ title: String, _ text: String, _ answers: [String], _ go: @escaping (Int) -> Void) {
+        // A test answers for itself. Never a question on the screen from one.
+        guard NSClassFromString("XCTestCase") == nil else { return }
+        let alert = Self.question(title, text, answers)
+        let answer = { (response: NSApplication.ModalResponse) in go(response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue) }
+        guard let window, window.isVisible, window.attachedSheet == nil else { return answer(alert.runModal()) }
+        alert.beginSheetModal(for: window, completionHandler: answer)
+    }
 }
 
 /// While OpenCam waits to quit: what it waits for, and a way to not wait.

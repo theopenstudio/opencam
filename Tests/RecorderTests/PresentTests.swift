@@ -27,7 +27,7 @@ final class PresentTests: XCTestCase {
         model.library.use(dir)
         engine.movies = [try await DrawnTakes.make(dir, 1, title: "x", wide: true, seconds: 3)]
         engine.turnOn()
-        for key in ["presentFacePlace", "presentFaceSize"] { d.removeObject(forKey: key) }
+        for key in ["presentFacePlace", "presentFaceSize", "presentMonitors"] { d.removeObject(forKey: key) }
         monitors = [one]
         (shared, refuses, onShare) = ([], nil, nil)
         present.there = { [unowned self] in monitors }
@@ -56,7 +56,7 @@ final class PresentTests: XCTestCase {
         SnippetModel.shared.show(nil)
         present.menu.present = nil
         for (key, value) in was { UserDefaults.standard.set(value, forKey: key) }
-        for key in ["presentFacePlace", "presentFaceSize"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["presentFacePlace", "presentFaceSize", "presentMonitors"] { UserDefaults.standard.removeObject(forKey: key) }
         try? FileManager.default.removeItem(at: dir)
         (model, engine) = (nil, nil)
     }
@@ -226,7 +226,7 @@ final class PresentTests: XCTestCase {
         present.press()
         XCTAssertEqual(present.phase, .off)
         XCTAssertEqual(shared, [])
-        XCTAssertEqual(model.problem, "Enter a room first, then present.")
+        XCTAssertEqual(model.problem, "Enter a room first, then turn on presenter mode.")
         XCTAssertEqual(engine.started, 0)
     }
 
@@ -436,13 +436,13 @@ final class PresentTests: XCTestCase {
         }
         XCTAssertEqual(titles().first, "Record Area...")
         try await presenting()
-        XCTAssertEqual(titles(), ["Pause", "Stop and Save", "Cancel Recording", "Turn Mic Off", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Show Controls", "Back to OpenCam"])
+        XCTAssertEqual(titles(), ["Pause", "Stop and Save", "Cancel Recording", "Turn Mic Off", "Draw on the Screen", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Show Controls", "Turn Off Presenter Mode"])
         XCTAssertEqual(present.menu.dock().items.filter { !$0.isSeparatorItem }.map(\.title), titles())
         monitors = [one, two]
         model.togglePause()
         model.toggleMute()
         present.showFace(false)
-        XCTAssertEqual(titles(), ["Go On", "Stop and Save", "Cancel Recording", "Turn Mic On", "Camera: Camera", "Face Size", "Show My Face", "View", "Screens", "Monitor", "Hide from Screen", "Let Someone Join", "Show Controls", "Back to OpenCam"])
+        XCTAssertEqual(titles(), ["Go On", "Stop and Save", "Cancel Recording", "Turn Mic On", "Draw on the Screen", "Camera: Camera", "Face Size", "Show My Face", "View", "Screens", "Monitor", "Hide from Screen", "Let Someone Join", "Show Controls", "Turn Off Presenter Mode"])
         present.back()
         XCTAssertEqual(titles().first, "Record Area...")
     }

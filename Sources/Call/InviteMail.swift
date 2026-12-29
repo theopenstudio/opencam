@@ -13,7 +13,8 @@ package enum InviteMail {
     package static let waits: TimeInterval = 25
 
     /// The ask for this link. nil: the link isn't a short one on your own site, so the site can't mail it.
-    package static func request(link: String, to people: [String], reply: String, place: CallPlace, secret: String, now: Date = Date()) -> URLRequest? {
+    /// `turns` goes with `people`, one each: which time round they are on the room's list, for the code in their mail.
+    package static func request(link: String, to people: [String], turns: [Int] = [], reply: String, place: CallPlace, secret: String, now: Date = Date()) -> URLRequest? {
         guard !place.site.isEmpty, CallPlace.siteAllowed(place.site) else { return nil }
         let start = CallLink.short(site: place.site, code: "")
         guard link.hasPrefix(start), let url = URL(string: String(start.dropLast(3)) + "/api/invite") else { return nil }
@@ -21,7 +22,7 @@ package enum InviteMail {
         guard RoomLink.Code(code: code, secret: secret) != nil else { return nil }
         var said: [String: Any] = ["c": code, "to": people]
         if let reply = GuestEmail.clean(reply) { said["reply"] = reply }
-        if CallLink.isStream(link) { said["w"] = "stream" }
+        if turns.count == people.count { said["n"] = turns }
         guard let body = try? JSONSerialization.data(withJSONObject: said, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
         var request = URLRequest(url: url, timeoutInterval: waits)
         request.httpMethod = "POST"

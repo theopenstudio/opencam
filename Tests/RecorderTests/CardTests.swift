@@ -788,7 +788,7 @@ final class CardTests: XCTestCase {
             }
             XCTAssertGreaterThan(me.zPosition, [7, 8].contains(n) ? screen.zPosition : -1)
             let titles = try XCTUnwrap(view.menu(at: CGPoint(x: 400, y: 200))).items.map(\.title)
-            XCTAssertEqual(Array(titles.dropFirst(3).prefix(9)), scene.choices.map(\.menuTitle), "The row's names, after Change and Remove")
+            XCTAssertEqual(Array(titles.dropFirst(4).prefix(9)), scene.choices.map(\.menuTitle), "The row's names, after Change and Remove")
             XCTAssertEqual(titles.contains("Swap Sides"), n != 9)
             XCTAssertEqual(titles.contains("Margins"), [5, 6].contains(n))
             XCTAssertFalse(titles.contains("Reset Size"))

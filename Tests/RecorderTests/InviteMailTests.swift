@@ -9,10 +9,10 @@ final class InviteMailTests: XCTestCase {
     private let place = CallPlace(server: "wss://calls.example.com", key: "APIkey", site: "https://guests.example.com/")
     private let now = Date(timeIntervalSince1970: 1_790_000_000)
 
-    private func link(host: String = "Sam", stream: Bool = false) throws -> (link: String, code: String) {
+    private func link(host: String = "Sam") throws -> (link: String, code: String) {
         let code = try RoomLink.Code(room: "oc-00112233445566ff", link: "AQIDBAUG", expires: 1_790_086_400, host: host).code(secret: "hush")
         let link = CallLink.short(site: place.site, code: code)
-        return (stream ? CallLink.stream(link) : link, code)
+        return (link, code)
     }
 
     private func said(_ request: URLRequest) throws -> [String: Any] {
@@ -20,17 +20,17 @@ final class InviteMailTests: XCTestCase {
     }
 
     func testTheAskHasTheCodeAndTheAddressesAndNoSecret() throws {
-        let (link, code) = try link(stream: true)
-        let request = try XCTUnwrap(InviteMail.request(link: link, to: ["a@example.com", "b@example.com"], reply: " Me@Example.com ", place: place, secret: "hush", now: now))
+        let (link, code) = try link()
+        let request = try XCTUnwrap(InviteMail.request(link: link, to: ["a@example.com", "b@example.com"], turns: [0, 2], reply: " Me@Example.com ", place: place, secret: "hush", now: now))
         XCTAssertEqual(request.url?.absoluteString, "https://guests.example.com/api/invite")
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
         let body = try said(request)
-        XCTAssertEqual(body.keys.sorted(), ["c", "reply", "to", "w"])
+        XCTAssertEqual(body.keys.sorted(), ["c", "n", "reply", "to"])
         XCTAssertEqual(body["c"] as? String, code)
         XCTAssertEqual(body["to"] as? [String], ["a@example.com", "b@example.com"])
         XCTAssertEqual(body["reply"] as? String, "me@example.com")
-        XCTAssertEqual(body["w"] as? String, "stream")
+        XCTAssertEqual(body["n"] as? [Int], [0, 2], "Which time round each is on the list, for their code")
         XCTAssertFalse(String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self).contains("hush"))
         XCTAssertFalse(String(describing: request.allHTTPHeaderFields).contains("hush"))
     }
@@ -59,7 +59,7 @@ final class InviteMailTests: XCTestCase {
             InviteMail.request(link: link, to: ["a@example.com"], reply: "not one", place: place, secret: secret, now: now)
         }
         XCTAssertNil(try said(XCTUnwrap(ask(link, place)))["reply"], "A bad reply address is left out")
-        XCTAssertNil(try said(XCTUnwrap(ask(link, place)))["w"], "A room's link says nothing")
+        XCTAssertNil(try said(XCTUnwrap(ask(link, place)))["n"], "No turns, no codes")
         XCTAssertNil(ask(link, CallPlace(server: place.server, key: place.key)), "No guest page of your own")
         XCTAssertNil(ask("https://other.example.com/j/\(code)", place))
         XCTAssertNil(ask(CallLink.publicPage + "#v=3", place))

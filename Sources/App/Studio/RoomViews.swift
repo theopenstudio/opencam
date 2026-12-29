@@ -2,136 +2,6 @@ import AppKit
 import Call
 import SwiftUI
 
-/// The Studio's lobby, in the Side panel: the open rooms and the closed ones. Your camera and mic are only previews here.
-struct LobbyView: View {
-    @ObservedObject var model: AppModel
-    @ObservedObject var rooms: RoomsModel
-    @ObservedObject var call: CallModel
-    @AppStorage("closedRoomsShown") private var history = false
-    @State private var renaming: RoomsModel.Listed?
-    @State private var name = ""
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                YouCard(model: model, call: call)
-                Text("Only you see and hear this. Nothing is sent or recorded until you enter a room.")
-                    .font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    KitLabel("Active")
-                    CountPill(rooms.active.count)
-                    Spacer(minLength: 0)
-                    Button { model.newRoom() } label: { ShortLabel(name: "New room", icon: "plus", words: true) }
-                        .buttonStyle(.pill).controlSize(.small).focusable(false).howTo("Rooms", "Makes a room. Up to five can be open.")
-                }
-                if rooms.active.isEmpty {
-                    Text("Make a room for each guest or show. It has one link to share, and keeps everything you record in it, until you close it.")
-                        .font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-                }
-                ForEach(rooms.active) { room($0) }
-                if call.phase == .ending {
-                    Label(call.status, systemImage: "arrow.down.circle").font(.kit(.small)).foregroundStyle(.quiet).monospacedDigit()
-                }
-                if !rooms.closed.isEmpty {
-                    Button { history.toggle() } label: {
-                        HStack(spacing: 8) {
-                            KitLabel("Closed")
-                            CountPill(rooms.closed.count)
-                            Image(systemName: history ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.quiet)
-                            Spacer(minLength: 0)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).focusable(false).howTo("Rooms", "Rooms you closed, with everything in them.").accessibilityLabel(history ? "Hide closed rooms" : "Show closed rooms")
-                    if history { ForEach(rooms.closed) { room($0) } }
-                }
-            }
-            .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 14)
-        }
-        .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
-        .alert("Rename the room", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Name", text: $name)
-            Button("Save") { if let one = renaming { model.attempt { try rooms.rename(one.id, to: name) } } }
-            Button("Cancel", role: .cancel) {}
-        }
-    }
-
-    // MARK: One room
-
-    private func room(_ one: RoomsModel.Listed) -> some View {
-        let on = rooms.picked == one.id, open = one.room.state == .active, people = rooms.others[one.id]
-        return VStack(alignment: .leading, spacing: 8) {
-            Button { rooms.picked = one.id } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: open ? "door.left.hand.open" : "door.left.hand.closed").font(.system(size: 13, weight: .medium)).frame(width: 18)
-                        Text(one.name).font(.kit(.title)).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
-                    if let people, people.inside + people.waiting.count > 0 { RoomPeople(inside: people.inside, waiting: people.waiting).padding(.leading, 26) }
-                    Text(about(one)).font(.kit(.small)).foregroundStyle(.quiet).padding(.leading, 26).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.trailing, 40)
-                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).focusable(false).accessibilityAddTraits(on ? .isSelected : [])
-            if on, open {
-                if rooms.form == .calls(one.id) { CallsOffer(rooms: rooms) }
-                Flow(spacing: 6, line: 6) {
-                    Button { model.enterRoom(one.id) } label: { ShortLabel(name: "Enter room", icon: "arrow.right.circle", words: true) }
-                        .buttonStyle(.pillMain).howTo("Rooms", "Your camera and mic go live, and whoever waits can be let in.")
-                    Button { model.copyLink(one.id) } label: { ShortLabel(name: "Copy link", icon: "link", words: true) }
-                        .buttonStyle(.pill).howTo("Invite with a link", "Copies the room's link. Send it to anyone, and let them in when they come.")
-                    if rooms.fresh == one.id {
-                        Button { rename(one) } label: { ShortLabel(name: "Rename", icon: "pencil", words: true) }
-                            .buttonStyle(.pill).howTo("Rooms", "Give the room a name of your own. You can also do it later, behind the three dots.")
-                    }
-                }
-                .controlSize(.small).focusable(false)
-            } else if on {
-                Flow(spacing: 6, line: 6) {
-                    Button { model.openRoomTakes(one) } label: { ShortLabel(name: "Open in Cutting room", icon: "scissors", words: true) }.howTo("Rooms", "Every take recorded in it.")
-                    Button { model.revealProject(one.name) } label: { ShortLabel(name: "Show in Finder", icon: "folder", words: true) }.howTo("Rooms", "The room's folder: its takes, each person's files and the chat.")
-                }
-                .buttonStyle(.pill).controlSize(.small).focusable(false)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .plate(Kit.Corner.card, on: on)
-        .overlay(alignment: .topTrailing) {
-            PillMenu(arrow: false) { menu(one) } face: { Image(systemName: "ellipsis") }
-                .focusable(false).fixedSize().padding(6).howTo("Rooms", "Rename, copy a link, close or delete.").accessibilityLabel("More for \(one.name)")
-        }
-        .contextMenu { menu(one) }
-        .accessibilityElement(children: .contain).accessibilityLabel(one.name)
-    }
-
-    private func rename(_ one: RoomsModel.Listed) { name = one.name; renaming = one }
-
-    /// What is in it, in one line.
-    private func about(_ one: RoomsModel.Listed) -> String {
-        let takes = model.library.shown(in: one.name).count
-        var out = [takes == 0 ? "No recordings yet" : takes == 1 ? "1 recording" : "\(takes) recordings"]
-        if let closed = one.room.closed { out.append("closed \(closed.formatted(date: .abbreviated, time: .omitted))") } else if let last = one.room.last { out.append("last used \(last.formatted(date: .abbreviated, time: .omitted))") }
-        return out.joined(separator: ", ")
-    }
-
-    @ViewBuilder private func menu(_ one: RoomsModel.Listed) -> some View {
-        if one.room.state == .active {
-            LinkItems(model: model, rooms: rooms, one: one)
-            Divider()
-            Button("Rename Room...") { rename(one) }
-        }
-        Button("Open in Cutting Room") { model.openRoomTakes(one) }
-        Button("Session Log...") { rooms.logOf = one.id }
-        Button("Show in Finder") { model.revealProject(one.name) }
-        Divider()
-        if one.room.state == .active { Button("Close Room...") { model.askClose(one) } }
-        Button("Delete Room...", role: .destructive) { model.askDelete(one) }
-    }
-}
-
 /// How many are in a room, and who waits.
 struct RoomPeople: View {
     let inside: Int
@@ -161,7 +31,7 @@ struct LinkItems: View {
 
     var body: some View {
         Button("Copy Link") { model.copyLink(one.id) }
-        Button("Email Link...") { model.copyLink(one.id, mail: true) }
+        Button("Invite by Email...") { model.copyLink(one.id, mail: true) }
         if one.room.link != nil { Button("New Link...") { model.askNewLink(one) } }
         let old = one.room.invites.filter { $0.works() }
         if !old.isEmpty {
@@ -226,6 +96,8 @@ struct WaitingList: View {
         .frame(width: 40, height: 28).clipShape(RoundedRectangle(cornerRadius: Kit.Corner.small, style: .continuous)).accessibilityHidden(true)
         let who = VStack(alignment: .leading, spacing: 1) {
             Text(name).font(.kit(.body)).lineLimit(2)
+            // Typed by them, so it is what they say and no more.
+            if let says = rooms.says(one.id) { Text("Says they are \(says)").font(.kit(.small)).foregroundStyle(.quiet).lineLimit(2).truncationMode(.middle) }
             if rooms.wasHere(one.id) { Text(rooms.isBack(one.id) ? "Dropped out" : "Was here before").font(.kit(.small)).foregroundStyle(Kit.amber) }
         }
         let choice = HStack(spacing: 6) {
@@ -242,62 +114,51 @@ struct WaitingList: View {
     }
 }
 
-/// The room you are in, in the Take bar: the other rooms, its links, and the way out.
+/// The room you are in, in the Take bar: its name and that it is active, then the two ways out, with words.
+/// The name's menu has the other rooms and the link.
 struct RoomPill: View {
     @ObservedObject var model: AppModel
     @ObservedObject var rooms: RoomsModel
+    /// Off where there is no room for words. The two ways out keep theirs, and the name goes.
     var words = true
 
     var body: some View {
         if let now = rooms.now {
-            let others = rooms.active.filter { $0.id != now.id }, waiting = rooms.waitingElsewhere
-            PillMenu {
-                if !others.isEmpty {
-                    Section("Go to") {
-                        ForEach(others) { one in
-                            let n = rooms.others[one.id]?.waiting.count ?? 0
-                            Button(n > 0 ? "\(one.name) (\(n) waiting)" : one.name) { model.leaveRoom(.to(one.id)) }
-                        }
-                    }
-                }
-                LinkItems(model: model, rooms: rooms, one: now)
-                Divider()
-                Button("Session Log...") { rooms.logOf = now.id }
-                Divider()
-                Button("Back to Lobby") { model.leaveRoom() }
-                Button("Close Room...") { model.askClose(now) }
-                Button("Delete Room...", role: .destructive) { model.askDelete(now) }
-            } face: {
-                Image(systemName: "door.left.hand.open")
-                if words { Text(now.name.count > 24 ? now.name.prefix(23) + "\u{2026}" : now.name) }
-                if waiting > 0 { CountPill(waiting) }
+            HStack(spacing: 6) {
+                name(now)
+                Button { model.askLeave() } label: { Text("Leave") }
+                    .howTo("Leave a room", "Leave. It asks whether the room stays active or is closed.")
+                Button { model.askClose(now) } label: { Text("Close room") }
+                    .howTo("Leave a room", "Close room. Its link stops and nobody can come in. Everything recorded stays.")
             }
-            .fixedSize().focusable(false).disabled(model.leaving != nil || model.state == .finishing)
-            .howTo("Rooms", waiting > 0 ? "You are in \(now.name). \(waiting) waiting in another room." : "You are in \(now.name). Takes are saved in it.")
-            .accessibilityLabel("Room: \(now.name)")
+            .buttonStyle(.pill).fixedSize().focusable(false).disabled(model.leaving != nil || model.state == .finishing).tourStop(.room)
         }
     }
-}
 
-/// The Control bar in the lobby: into the room that is picked, or a new one.
-struct LobbyBar: View {
-    @ObservedObject var model: AppModel
-    @ObservedObject var rooms: RoomsModel
-    @Environment(\.fit) private var fit
-
-    private var picked: RoomsModel.Listed? { rooms.picked.flatMap(rooms.find).flatMap { $0.room.state == .active ? $0 : nil } }
-
-    var body: some View {
-        HStack(spacing: 8 * fit) {
-            if let picked {
-                // A name too long for the button is on the list, and marked there.
-                ControlButton(picked.name.count > 22 ? "Enter room" : "Enter \(picked.name)", "", "arrow.right.circle.fill", help: "Rooms", tip: "Enter room. Your camera and mic go live there.", tint: .green, filled: true) { model.enterRoom(picked.id) }
-                    .frame(maxWidth: 320 * max(fit, 0.8))
+    private func name(_ now: RoomsModel.Listed) -> some View {
+        let others = rooms.active.filter { $0.id != now.id }, waiting = rooms.waitingElsewhere
+        return PillMenu {
+            if !others.isEmpty {
+                Section("Go to") {
+                    ForEach(others) { one in
+                        let n = rooms.others[one.id]?.waiting.count ?? 0
+                        Button(n > 0 ? "\(one.name) (\(n) waiting)" : one.name) { model.openRoom(one.id) }
+                    }
+                }
             }
-            ControlButton("New room", "", "plus", help: "Rooms", tip: "Makes a room. Up to five can be open.", filled: picked == nil) { model.newRoom() }
-                .frame(maxWidth: 190 * max(fit, 0.8))
+            LinkItems(model: model, rooms: rooms, one: now)
+            Divider()
+            Button("Session Log...") { rooms.logOf = now.id }
+            Button("Delete Room...", role: .destructive) { model.askDelete(now) }
+        } face: {
+            Circle().fill(.green).frame(width: 7, height: 7).accessibilityHidden(true)
+            if words {
+                Text(now.name.count > 24 ? now.name.prefix(23) + "\u{2026}" : now.name)
+                Text("Active").foregroundStyle(.quiet)
+            }
+            if waiting > 0 { CountPill(waiting) }
         }
-        .frame(maxWidth: .infinity)
-        .environment(\.keylessControls, true)
+        .howTo("Rooms", waiting > 0 ? "You are in \(now.name). \(waiting) waiting in another room." : "You are in \(now.name), an active room. Takes are saved in it.")
+        .accessibilityLabel("Room: \(now.name), active")
     }
 }

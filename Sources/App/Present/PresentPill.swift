@@ -2,7 +2,7 @@ import AppKit
 import Document
 import SwiftUI
 
-// The pill by your face while you present or stream: the time, pause, stop, cancel, the chat and the rest.
+// The pill by your face in presenter mode: the time, pause, stop, cancel, the chat, turning it off, and the rest.
 // It and what opens from it are windows of OpenCam's, so they are in no recording.
 
 /// What is open from the pill. The notices are there whatever is open.
@@ -21,10 +21,13 @@ enum PillPlaces {
     static let margin = 12.0
 
     static let button = 26.0, time = 50.0
+    /// The pen's colors, widths, undo, clear and key.
+    static let strip = CGSize(width: 300, height: 34)
 
-    /// The dot and the time, four buttons, the chat in a stream, and the line before the chevron.
+    /// The dot and the time, five buttons, the chat with people there, and the line after the take's own.
     static func size(chat: Bool) -> CGSize {
-        let buttons = chat ? 5.0 : 4.0
+        // The pen is one more.
+        let buttons = (chat ? 6.0 : 5.0) + 1
         return CGSize(width: 12 + 8 + 6 + time + 4 + buttons * button + (buttons - 1) * 2 + 9 + 4, height: height)
     }
 
@@ -41,6 +44,11 @@ enum PillPlaces {
         if let one = tries.first(where: { $0.minY >= room.minY && $0.maxY <= room.maxY && free($0) }) { return one }
         let kept = tries.map { SnippetPlaces.kept($0, in: room) }
         return kept.first(where: free) ?? kept[0]
+    }
+
+    /// The pen's strip: on the far side of the pill from your face, and never over the pill.
+    static func strip(pill: CGRect, face: CGRect, in room: CGRect) -> CGRect {
+        drop(strip, pill: pill, above: above(pill, face: face), face: face, in: room)
     }
 
     /// Whether the pill is above the face, and so what opens goes further up.
@@ -110,6 +118,8 @@ struct PresentPill: View {
     /// Messages nobody has read.
     var new = 0
     var open = PillOpen.none
+    /// The pen is on.
+    var pen = false
     var model: PresentModel?
     let clock: ClockModel
 
@@ -120,6 +130,7 @@ struct PresentPill: View {
                 button(paused ? "play.fill" : "pause.fill", paused ? "Go on recording" : "Pause", tint: paused ? .orange : nil) { model?.togglePause() }
                 button("stop.fill", "Stop and save", tint: Color(hex: 0xff6b81)) { model?.stop() }
                 button("trash", "Cancel Recording", says: "Cancel. The recording goes to the Trash, and you can put it back.") { model?.cancel() }
+                penButton
                 if chat {
                     button(open == .chat ? "bubble.left.fill" : "bubble.left", open == .chat ? "Hide Chat" : "Show Chat", on: open == .chat) { model?.showChat(open != .chat) }
                         .overlay(alignment: .topTrailing) { badge }
@@ -127,6 +138,8 @@ struct PresentPill: View {
                 }
             }
             Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 16).padding(.horizontal, 4)
+            button(PresenterModeButton.icon, "Turn Off Presenter Mode", says: SnippetMenu.hasKey ? "Turn Off Presenter Mode (\(SnippetKey.presenter.shown))" : nil, on: true) { model?.back() }
+                .padding(.trailing, 2)
             button(open == .all ? "chevron.up" : "chevron.down", open == .all ? "Hide Controls" : "Show Controls", on: open == .all) { model?.toggleControls() }
         }
         .padding(.trailing, 4)
@@ -134,6 +147,20 @@ struct PresentPill: View {
         .foregroundStyle(.white)
         .icy(PillPlaces.height / 2)
         .environment(\.colorScheme, .dark)
+        // The pen's dot is for drawing: here it is the arrow.
+        .onHover { if $0, pen { model?.pen.unpoint() } }
+    }
+
+    /// Filled while the pen is on. Its name and tooltip say the key.
+    private var penButton: some View {
+        let key = SnippetMenu.hasKey ? SnippetKey.pen : nil
+        return Button { model?.pen.toggle() } label: {
+            Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(pen ? .black : .white)
+                .frame(width: PillPlaces.button, height: PillPlaces.button).background(.white.opacity(pen ? 0.95 : 0), in: Circle()).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusable(false)
+        .help("Draw on the screen." + (key.map { " \($0.spoken), from any app." } ?? ""))
+        .accessibilityLabel("Draw on the screen" + (key.map { ", \($0.spoken)" } ?? "")).accessibilityValue(pen ? "On" : "Off")
     }
 
     @ViewBuilder private var badge: some View {

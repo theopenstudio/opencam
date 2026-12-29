@@ -1,23 +1,26 @@
 import AppKit
 import Call
-import Capture
 import Document
 import SwiftUI
 
-/// The card before a stream: the link, who to mail it to, and which monitors. Nothing is recorded, no call is open and
-/// nobody can come in before Start streaming.
+/// The card that opens a room: its name, its link, who to mail it to, and the rooms from before. It also invites to a
+/// room there is. Nothing is recorded, and nobody can come in until you are in the room.
 @MainActor
 final class StreamInvite: ObservableObject {
     unowned let app: AppModel
     @Published private(set) var isOpen = false
+    /// The room there is that the card invites to. nil: the card opens a new one.
+    @Published private(set) var of: String?
+    /// The new room's name.
+    @Published var name = ""
+    /// The new room, once its link was copied or mailed: it is there from then on, whatever the card does next.
+    @Published private(set) var written: String?
     /// The room's link. nil: not yet, and the card says why.
     @Published private(set) var link: String?
     /// Guest calls are off or not set up.
     @Published private(set) var missing: String?
-    /// Something else is in the way of a stream.
+    /// Something else is in the way of going into a room.
     @Published private(set) var blocked: String?
-    /// macOS doesn't let OpenCam record the screen yet.
-    @Published private(set) var needsScreen = false
     /// What is typed in the email field.
     @Published var address = "" { didSet { if address != oldValue { (said, mailed, sent, unsure) = (nil, false, false, false) } } }
     /// Under the field.
@@ -29,20 +32,15 @@ final class StreamInvite: ObservableObject {
     @Published private(set) var sent = false
     /// It may have been sent, so the next click opens your mail app and sends nothing from the site.
     @Published private(set) var unsure = false
+    /// Your own address was missing when the card opened, so it asks for it here.
+    @Published private(set) var asksEmail = false
+    /// The cursor is in a field where Return doesn't mail anybody.
+    var elsewhere = false
     /// Goes up when the card closes, so a late answer is for nobody.
     private var turn = 0
-    /// The link was copied or mailed here, so starting leaves the clipboard alone.
-    private(set) var taken = false
-    private var room: String?
-    /// Why no link could be made. Not tried again while the card is open.
-    private var failed: String?
+    /// The new room as it will be, so its link can be shown before it is made.
+    private var draft = CallRoom()
     private var copiedEnds: Task<Void, Never>?
-
-    /// The whole monitor shared with Add screen. A test puts its own here.
-    lazy var shared: () -> CGDirectDisplayID? = { [weak self] in
-        guard let scene = self?.app.scene, scene.screenSize != nil else { return nil }
-        return scene.screen.monitorID
-    }
 
     init(_ app: AppModel) { self.app = app }
 
@@ -56,41 +54,54 @@ final class StreamInvite: ObservableObject {
         return (good, nil)
     }
 
-    private var present: PresentModel { app.present }
+    private var rooms: RoomsModel { app.rooms }
+    /// The room the card is about, when there is one yet.
+    var room: String? { of ?? written }
+    /// A new room can't be made: five are open.
+    var full: Bool { room == nil && rooms.isFull }
 
+    /// A new room.
     func open() {
-        guard !isOpen, present.phase == .off else { return }
-        present.choosing = false
+        guard !isOpen, app.present.phase == .off else { return }
+        show(nil)
+    }
+
+    /// Invite by email, for a room there is.
+    func open(room id: String) {
+        guard app.present.phase == .off else { return }
+        rooms.reload()
+        guard rooms.find(id)?.room.state == .active else { return }
+        cancel()
+        show(id)
+    }
+
+    private func show(_ id: String?) {
+        app.present.choosing = false
         app.showHelp = false
         app.tour.cancel()
-        // The field takes the keys only when it is clicked.
+        // A field takes the keys only when it is clicked.
         app.window?.makeFirstResponder(nil)
-        (link, room, failed, taken, copied) = (nil, nil, nil, false, false)
+        rooms.reload()
+        draft = CallRoom()
+        draft.replaceLink(with: .init())
+        (of, written, link, copied, elsewhere) = (id, nil, nil, false, false)
         address = ""
         (said, mailed, sent, unsure) = (nil, false, false, false)
-        present.offer()
-        if let one = shared(), present.choices.contains(where: { $0.id == one }) { present.ticked = [one] }
+        name = id.flatMap(rooms.find)?.name ?? rooms.nextName
+        asksEmail = rooms.myEmail == nil
         isOpen = true
         refresh()
     }
 
-    /// Looks again at everything that can be in the way. The link is made as soon as nothing is.
+    /// Looks again at everything that can be in the way.
     func refresh() {
         guard isOpen else { return }
+        // Closed or deleted meanwhile: there is nothing to invite to.
+        if let id = room, rooms.find(id)?.room.state != .active { return cancel() }
         missing = app.streamMissing
         blocked = missing == nil ? app.streamBlocked : nil
-        needsScreen = !present.isAllowed()
-        guard missing == nil, blocked == nil else { return link = nil }
-        if link == nil, failed == nil { makeLink() }
-        blocked = failed
-    }
-
-    /// What goes wrong with it is said in the card, not behind it.
-    private func makeLink() {
-        let was = app.problem
-        app.problem = nil
-        if let made = app.streamInvite() { (room, link) = (made.room, made.link) } else { failed = app.problem ?? "The stream's link could not be made." }
-        app.problem = was
+        let new = missing == nil && !full ? room.map(rooms.roomLink) ?? rooms.link(of: draft) : nil
+        if link != new { link = new }
     }
 
     func cancel() {
@@ -100,9 +111,37 @@ final class StreamInvite: ObservableObject {
         copiedEnds?.cancel()
     }
 
+    /// The room is made the first time it is needed, and takes the name in the field. nil: why is said in the card.
+    private func write() -> String? {
+        if let of { return of }
+        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            if let written {
+                if !typed.isEmpty { try rooms.rename(written, to: typed) }
+                return written
+            }
+            written = try rooms.create(typed, draft: draft)
+            return written
+        } catch {
+            said = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// What goes wrong inside is said in the card, not behind it.
+    private func quietly<T>(_ work: () -> T) -> (T, String?) {
+        let was = app.problem
+        app.problem = nil
+        let out = work(), why = app.problem
+        app.problem = was
+        return (out, why)
+    }
+
     func copy() {
-        guard let room, link != nil, app.rooms.copyLink(in: room) else { return }
-        (taken, copied) = (true, true)
+        guard link != nil, let id = write() else { return }
+        let (went, why) = quietly { rooms.copyLink(in: id) }
+        guard went else { return said = why }
+        copied = true
         copiedEnds?.cancel()
         copiedEnds = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))
@@ -112,18 +151,16 @@ final class StreamInvite: ObservableObject {
 
     /// Sent by your guest page's site. When it can't be, a ready mail opens in your own mail app, and you send it.
     func email() {
-        guard !sending, let room, link != nil else { return }
+        guard !sending, link != nil else { return }
         let people = Self.addresses(address)
         if let bad = people.bad { return said = "\"\(SnippetPlaces.short(bad, 24))\" isn't an email address." }
         guard !people.good.isEmpty else { return }
+        guard rooms.myEmail != nil else { asksEmail = true; return said = "Type your own email too: an invite needs it." }
+        guard let room = write() else { return }
         // The second click, after a send that may have gone.
         if unsure { return mailApp(room, people.good) }
         let to = Array(people.good.prefix(InviteMail.most))
-        let was = app.problem
-        app.problem = nil
-        let site = app.rooms.siteMail(in: room, to: people.good)
-        app.problem = was
-        guard let site else { return mailApp(room, people.good) }
+        guard let site = quietly({ rooms.siteMail(in: room, to: to) }).0 else { return mailApp(room, people.good) }
         if people.good.count > to.count { return said = "Ten addresses at a time." }
         (sending, said) = (true, nil)
         let typed = address, turn = turn
@@ -141,11 +178,9 @@ final class StreamInvite: ObservableObject {
         let same = address == typed
         switch next {
         case .sent:
-            taken = true
             if same { address = "" }
             sent = true
         case let .missed(who):
-            taken = true
             if same { address = who.joined(separator: ", ") }
             said = next.says
         case let .unsure(who):
@@ -157,40 +192,35 @@ final class StreamInvite: ObservableObject {
     }
 
     private func mailApp(_ room: String, _ people: [String], why: String? = nil) {
-        let was = app.problem
-        app.problem = nil
-        if app.rooms.mailLink(in: room, to: people) {
-            (taken, mailed, unsure, said) = (true, true, false, why)
+        let (went, problem) = quietly { rooms.mailLink(in: room, to: people) }
+        if went {
+            (mailed, unsure, said) = (true, false, why)
         } else {
-            said = app.problem ?? "No mail app opened. Copy the link instead, and paste it in a message."
+            said = problem ?? "No mail app opened. Copy the link instead, and paste it in a message."
         }
-        app.problem = was
-    }
-
-    /// The monitors it will stream. With one there is nothing to tick.
-    var chosen: [Monitor] {
-        present.choices.count > 1 ? present.choices.filter { present.ticked.contains($0.id) } : present.choices
     }
 
     /// Not while an invite is on its way: it takes a moment, and it may end in your mail app.
-    var canStart: Bool { link != nil && missing == nil && blocked == nil && !needsScreen && !chosen.isEmpty && !sending }
+    var canOpen: Bool { missing == nil && blocked == nil && !full && !sending }
 
     var mailButton: String { sending ? "Sending…" : unsure ? "Open mail" : sent ? "Sent" : mailed ? "Mail ready" : "Email it" }
 
-    /// Exactly the stream's start from Record's monitors.
-    func start() {
+    /// Makes the room, when the card hasn't yet, and goes in.
+    func openRoom() {
         refresh()
-        guard isOpen, canStart else { return }
-        let monitors = chosen, copies = !taken
-        cancel()
-        present.streams = true
-        present.start(on: monitors, copies: copies)
+        guard isOpen, canOpen, let id = write() else { return }
+        go(to: id)
     }
 
-    /// The list in macOS's settings, with its card.
-    func askForScreen() {
+    /// Into a room there is.
+    func go(to id: String) {
         cancel()
-        SnippetModel.shared.askPermission { [weak self] in self?.open() }
+        app.openRoom(id)
+    }
+
+    func reopen(_ id: String) {
+        cancel()
+        app.reopenRoom(id)
     }
 
     /// A key while the card is open. false: it goes on, to the field or the menus.
@@ -198,10 +228,10 @@ final class StreamInvite: ObservableObject {
         if command { return false }
         switch code {
         case 53: cancel()
-        // In the field, Return mails what is typed: going live is never a slip there, also not right after the field was emptied.
-        // It also never opens the mail app for a mail that may have gone: that takes a click.
+        // In the email field, Return mails what is typed, and going in is never a slip there, also not right after the field
+        // was emptied. It also never opens the mail app for a mail that may have gone: that takes a click.
         case 36, 76:
-            if typing, !address.trimmingCharacters(in: .whitespaces).isEmpty { if !unsure { email() } } else if !(typing && sent) { start() }
+            if typing, !elsewhere, !address.trimmingCharacters(in: .whitespaces).isEmpty { if !unsure { email() } } else if !(typing && sent) { if of != nil, app.rooms.here == of { cancel() } else { openRoom() } }
         case 48: return false
         default: return !typing
         }
@@ -209,7 +239,7 @@ final class StreamInvite: ObservableObject {
     }
 }
 
-/// Over the whole window while the invite is open.
+/// Over the whole window while the card is open.
 struct StreamInviteLayer: View {
     @ObservedObject var model: AppModel
     @ObservedObject var invite: StreamInvite
@@ -234,45 +264,41 @@ struct StreamInviteLayer: View {
         }
     }
 
-    private var card: some View { StreamInviteCard(app: model, invite: invite, present: model.present) }
+    private var card: some View { StreamInviteCard(app: model, invite: invite, rooms: model.rooms) }
 }
 
 struct StreamInviteCard: View {
     let app: AppModel
     @ObservedObject var invite: StreamInvite
-    @ObservedObject var present: PresentModel
-    @FocusState private var typing: Bool
-    private static let width = 420.0
+    @ObservedObject var rooms: RoomsModel
+    private enum Field { case name, email, own }
+    @FocusState private var typing: Field?
+    private static let width = 420.0, row = 34.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Invite people").font(.system(size: 24, weight: .light)).accessibilityAddTraits(.isHeader)
-                Text("They open the link in a browser. You let each one in.").font(.kit(.body)).foregroundStyle(.quiet)
+                Text(invite.of == nil ? "Open a room" : "Invite to \(invite.name)").font(.system(size: 24, weight: .light)).lineLimit(2).accessibilityAddTraits(.isHeader)
+                Text(about).font(.kit(.body)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             if let missing = invite.missing {
                 VStack(alignment: .leading, spacing: 10) {
                     warning(missing)
                     StreamSettingsButton(app: app)
                 }
+            } else if invite.full {
+                warning(RoomsModel.fullWords)
             } else {
-                if let link = invite.link { share(link) }
-                if present.choices.count > 1 { monitors }
-                if let why = invite.blocked { warning(why) }
-                if invite.needsScreen {
-                    VStack(alignment: .leading, spacing: 10) {
-                        warning("macOS doesn't let OpenCam record your screen yet. Turn it on in the list, then start the stream.")
-                        Button("Open the list") { invite.askForScreen() }.buttonStyle(.pill)
+                VStack(alignment: .leading, spacing: 8) {
+                    if invite.of == nil {
+                        TextField(rooms.nextName, text: $invite.name).focused($typing, equals: .name).kitField("door.left.hand.open").accessibilityLabel("Room name")
                     }
+                    if let link = invite.link { share(link) }
                 }
-                if present.choices.isEmpty { warning("OpenCam can't find a monitor to present.") }
+                if let why = invite.blocked { warning(why) }
             }
-            HStack(spacing: 8) {
-                Button("Cancel") { invite.cancel() }.buttonStyle(.pill)
-                Spacer(minLength: 12)
-                Button("Start streaming") { invite.start() }.buttonStyle(.pill(tint: Kit.stop)).disabled(!invite.canStart)
-            }
-            .controlSize(.large)
+            if invite.of == nil { before }
+            buttons
         }
         .frame(width: Self.width, alignment: .leading)
         .padding(22).fixedSize(horizontal: false, vertical: true)
@@ -281,7 +307,28 @@ struct StreamInviteCard: View {
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .focusable(false)
-        .onAppear { typing = false }
+        .onAppear { typing = nil }
+        .onChange(of: typing) { _, now in invite.elsewhere = now == .name || now == .own }
+        // A room was closed, renamed or made meanwhile.
+        .onChange(of: rooms.all) { _, _ in invite.refresh() }
+    }
+
+    /// An emailed invite comes straight in only when your own site sends it.
+    private var about: String {
+        app.call.place().site.isEmpty ? "They join from a browser, and you let each one in."
+            : "They join from a browser. People you email come straight in while you're there. Anyone with the copied link waits for you."
+    }
+
+    private var buttons: some View {
+        let inIt = invite.of != nil && rooms.here == invite.of
+        return HStack(spacing: 8) {
+            Button(invite.written != nil || invite.of != nil ? "Done" : "Cancel") { invite.cancel() }.buttonStyle(.pill)
+            Spacer(minLength: 12)
+            if !inIt {
+                Button(invite.of == nil ? "Open room" : "Go in") { invite.openRoom() }.buttonStyle(.pillMain).disabled(!invite.canOpen)
+            }
+        }
+        .controlSize(.large)
     }
 
     private func warning(_ why: String) -> some View {
@@ -294,38 +341,83 @@ struct StreamInviteCard: View {
                 Text(link).font(.kit(.body)).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12).frame(height: 30)
                     .background(.black.opacity(0.18), in: Capsule()).overlay(Capsule().strokeBorder(Kit.line))
-                    .accessibilityLabel("Your stream's link: \(link)")
-                Button { invite.copy() } label: { Text(invite.copied ? "Copied" : "Copy link").frame(width: 62) }.buttonStyle(.pillMain)
+                    .accessibilityLabel("The room's link: \(link)")
+                Button { invite.copy() } label: { Text(invite.copied ? "Copied" : "Copy link").frame(width: 62) }.buttonStyle(.pill)
             }
             HStack(spacing: 8) {
-                TextField("Add an email", text: $invite.address).focused($typing).kitField("envelope").accessibilityLabel("Email addresses")
+                TextField("Emails to invite", text: $invite.address).focused($typing, equals: .email).kitField("envelope").accessibilityLabel("Email addresses to invite")
                 Button { invite.email() } label: { Text(invite.mailButton).frame(width: 62) }
                     .buttonStyle(.pill).disabled(invite.sending || invite.address.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            // What is wrong with the addresses is said right under them.
             if let said = invite.said { warning(said) }
+            if invite.asksEmail, !invite.address.isEmpty { MyEmail().focused($typing, equals: .own) }
         }
     }
 
-    private var monitors: some View {
-        let count = Double(present.choices.count), width = min(190, (Self.width - 12 * (count - 1)) / count)
-        return VStack(alignment: .leading, spacing: 10) {
-            KitLabel("Monitors")
-            HStack(alignment: .top, spacing: 12) {
-                ForEach(present.choices) { one in
-                    let on = present.ticked.contains(one.id)
-                    Button { present.tick(one) } label: { MonitorTile(monitor: one, picture: present.pictures[one.id], width: width, on: on) }
-                        .buttonStyle(.plain).accessibilityLabel(one.name).accessibilityAddTraits(on ? .isSelected : [])
-                        .accessibilityHint(on ? "Takes it out" : "Adds it")
+    // MARK: The rooms from before
+
+    @ViewBuilder private var before: some View {
+        let active = rooms.active.filter { $0.id != invite.written }, closed = rooms.closed
+        // With the fields gone there is room for more rows. Half a row says the list goes on.
+        let most = invite.full || invite.missing != nil ? 6.5 : 4.5
+        if !active.isEmpty || !closed.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                KitLabel("Your rooms")
+                // A long list scrolls, in the card.
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(active) { line($0) }
+                        ForEach(closed) { line($0) }
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: min(Double(active.count + closed.count), most) * Self.row)
+            }
+        }
+    }
+
+    private func line(_ one: RoomsModel.Listed) -> some View {
+        let open = one.room.state == .active, here = rooms.here == one.id, waiting = rooms.others[one.id]?.waiting.count ?? 0
+        return HStack(spacing: 8) {
+            Circle().fill(open ? Color.green : .clear).overlay(Circle().strokeBorder(open ? .clear : Kit.quiet)).frame(width: 7, height: 7).accessibilityHidden(true)
+            Text(one.name).font(.kit(.body)).lineLimit(1).truncationMode(.middle)
+            Text(!open ? "Closed" : here ? "You're in it" : waiting > 0 ? "\(waiting) waiting" : "Active").font(.kit(.small)).foregroundStyle(waiting > 0 && !here ? Kit.amber : Kit.quiet).lineLimit(1).fixedSize()
+            Spacer(minLength: 8)
+            Group {
+                if !open {
+                    Button("Open again") { invite.reopen(one.id) }.disabled(rooms.isFull || invite.blocked != nil || invite.missing != nil)
+                } else if invite.full {
+                    Button("Close room") { app.askClose(one) }
+                } else if !here {
+                    Button("Go in") { invite.go(to: one.id) }.disabled(invite.blocked != nil)
                 }
             }
-            if invite.chosen.count > 1 {
-                HStack(spacing: 8) {
-                    KitLabel("Show")
-                    KitTabs(tabs: MonitorWay.allCases.map { (tag: $0, name: $0.label, icon: PresentChoices.icon($0)) },
-                            picked: Binding(get: { present.way }, set: { present.setWay($0) }))
-                        .accessibilityElement(children: .contain).accessibilityLabel("How the monitors show")
-                }
-            }
+            .buttonStyle(.pill).controlSize(.small).fixedSize()
+        }
+        .frame(height: Self.row)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if open { Button("Close Room...") { app.askClose(one) } }
+            Button("Open in Cutting Room") { invite.cancel(); app.openRoomTakes(one) }
+            Button("Show in Finder") { app.revealProject(one.name) }
+            Button("Session Log...") { rooms.logOf = one.id }
+            Divider()
+            Button("Delete Room...", role: .destructive) { app.askDelete(one) }
+        }
+        .accessibilityElement(children: .contain).accessibilityLabel(one.name)
+    }
+}
+
+/// Your own address, asked for where it is first needed. The same one as in Settings, Calls.
+struct MyEmail: View {
+    @AppStorage("call.replies") private var email = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            TextField("Your own email", text: $email).kitField("person").accessibilityLabel("Your email")
+            Text(!email.isEmpty && GuestEmail.clean(email) == nil ? "That isn't an email address yet." : "Answers to your invites go there.")
+                .font(.kit(.small)).foregroundStyle(.quiet)
         }
     }
 }

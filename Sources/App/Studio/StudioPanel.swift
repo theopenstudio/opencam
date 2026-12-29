@@ -36,17 +36,15 @@ struct StudioPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                if model.inLobby { Text("Rooms").font(.kit(.title)).accessibilityAddTraits(.isHeader) } else { KitTabs(tabs: tabs, picked: Binding(get: { tab }, set: pick)).howTo("Side panel") }
+                KitTabs(tabs: tabs, picked: Binding(get: { tab }, set: pick)).howTo("Side panel")
                 Spacer(minLength: 0)
                 Button { pick(tab == .settings ? .people : .settings) } label: { Image(systemName: "gearshape") }
                     .buttonStyle(.round).overlay { if tab == .settings { Circle().strokeBorder(.white.opacity(0.7)).allowsHitTesting(false) } }.accessibilityAddTraits(tab == .settings ? .isSelected : []).focusable(false).howTo("Studio settings").accessibilityLabel("Studio settings")
-                if !model.inLobby { Button { hidden = true } label: { Image(systemName: "sidebar.right") }
-                    .buttonStyle(.round).focusable(false).howTo("Side panel", "Hides this panel, for a bigger picture. People, above the picture, brings it back.").accessibilityLabel("Hide this panel") }
+                Button { hidden = true } label: { Image(systemName: "sidebar.right") }
+                    .buttonStyle(.round).focusable(false).howTo("Side panel", "Hides this panel, for a bigger picture. People, above the picture, brings it back.").accessibilityLabel("Hide this panel")
             }
             .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
-            if model.inLobby, tab != .settings {
-                LobbyView(model: model, rooms: model.rooms, call: call)
-            } else if tab == .script {
+            if tab == .script {
                 PrompterHeader(model: model)
                 PrompterView(model: prompter, overlay: false)
             } else if tab == .chat {
@@ -163,6 +161,13 @@ private struct PeopleView: View {
     @ObservedObject var rooms: RoomsModel
     @ObservedObject var scene: SceneModel
     @Environment(\.openSettings) private var openSettings
+    /// The email being added to the room's list.
+    @State private var adding = ""
+    /// What happened to it.
+    @State private var said: String?
+    @State private var sending = false
+    /// Your own address was missing, so it is asked for here.
+    @State private var asksEmail = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -186,6 +191,7 @@ private struct PeopleView: View {
                     YouCard(model: model, call: call)
                     ForEach(call.guests) { guest($0) }
                     if scene.recordsSound { callWindow }
+                    if let now = rooms.now { canComeIn(now) }
                     note
                 }
                 .padding(.horizontal, 14).padding(.vertical, 6)
@@ -289,21 +295,79 @@ private struct PeopleView: View {
             }
     }
 
-    // MARK: The call
+    // MARK: Who can come in
 
-    private func leave(words: Bool) -> some View {
-        Button { model.leaveRoom() } label: { ShortLabel(name: "Leave room", icon: "rectangle.portrait.and.arrow.right", words: words) }
-            .disabled(model.leaving != nil || model.state == .finishing)
-            .howTo("Leave a room", model.state == .idle ? "Leave room. Back to the lobby. The room and its link stay." : "Leave room. Stops the recording first.")
+    /// The room's list: who was invited and who has been let in. They stay on it until they are taken off.
+    private func canComeIn(_ now: RoomsModel.Listed) -> some View {
+        let people = now.room.members
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                KitLabel("Can come in")
+                if !people.isEmpty { CountPill(people.count) }
+            }
+            ForEach(people) { member($0, in: now.id) }
+            HStack(spacing: 8) {
+                TextField("Add an email", text: $adding).kitField("envelope").onSubmit { add(to: now.id) }.accessibilityLabel("Email of somebody to invite")
+                Button { add(to: now.id) } label: { Text(sending ? "Sending\u{2026}" : "Invite") }
+                    .buttonStyle(.pill).controlSize(.small).focusable(false).disabled(sending || adding.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .howTo("Invite with a link", "Puts them on the list and mails them the room's link.")
+            }
+            if asksEmail, !adding.isEmpty { MyEmail() }
+            if let said { Text(said).font(.kit(.small)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true) }
+        }
+        .onChange(of: now.id) { _, _ in (adding, said, sending) = ("", nil, false) }
+        .onChange(of: adding.isEmpty) { _, empty in if !empty, rooms.myEmail == nil { asksEmail = true } }
     }
+
+    private func member(_ one: CallRoom.Member, in room: String) -> some View {
+        let here = rooms.isIn(one)
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(one.label).font(.kit(.body)).lineLimit(1).truncationMode(.middle)
+                if let email = one.email, email != one.label { Text(email).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1).truncationMode(.middle) }
+                Text(here ? "In now" : one.joined != nil ? "Was here" : one.invited != nil ? "Invited" : "Not invited yet").font(.kit(.small)).foregroundStyle(here ? Color.green : Kit.quiet)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button { askTakeOff(one, from: room) } label: { Image(systemName: "xmark") }
+                .buttonStyle(.round(20)).focusable(false).howTo("Leave a room", "Takes them off the list. They wait to be let in again.").accessibilityLabel("Take \(one.label) off the list")
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .plate(Kit.Corner.tile)
+        .accessibilityElement(children: .contain).accessibilityLabel(one.label)
+    }
+
+    private func askTakeOff(_ one: CallRoom.Member, from room: String) {
+        let here = rooms.isIn(one)
+        model.confirm("Take \(one.label) off the list?", (here ? "They leave the call now. " : "") + "They can't come in by themselves any more, and wait until you let them in. What they recorded stays.", "Cancel", "Take Off") { [rooms] in rooms.takeOff(one, from: room) }
+    }
+
+    private func add(to room: String) {
+        let typed = adding.trimmingCharacters(in: .whitespaces)
+        guard !typed.isEmpty, !sending else { return }
+        let people = StreamInvite.addresses(typed)
+        if let bad = people.bad { return said = "\"\(SnippetPlaces.short(bad, 24))\" isn't an email address." }
+        guard !people.good.isEmpty else { return }
+        (sending, said) = (true, nil)
+        Task {
+            let why = await rooms.invite(people.good, to: room)
+            // Another room by now: this was about that one.
+            guard rooms.here == room else { return }
+            (sending, said) = (false, why)
+            if why == nil { adding = "" }
+        }
+    }
+
+    // MARK: The call
 
     private var footer: some View {
         HStack(spacing: 8) {
-            if rooms.here != nil {
-                ViewThatFits(in: .horizontal) {
-                    leave(words: true)
-                    leave(words: false)
+            if let now = rooms.now {
+                Group {
+                    Button("Leave") { model.askLeave() }.howTo("Leave a room", "Leave. It asks whether the room stays active or is closed.")
+                    Button("Close room") { model.askClose(now) }.howTo("Leave a room", "Close room. Its link stops and nobody can come in. Everything recorded stays.")
                 }
+                .disabled(model.leaving != nil || model.state == .finishing)
             }
             Spacer(minLength: 0)
             PillMenu(arrow: false) {
@@ -311,8 +375,6 @@ private struct PeopleView: View {
                     Button("Mute All Guests") { call.hush() }.disabled(call.phase != .on || !call.guests.contains(where: \.mic))
                     Divider()
                     LinkItems(model: model, rooms: rooms, one: now)
-                    Divider()
-                    Button("Close Room...") { model.askClose(now) }
                     Divider()
                 }
                 Button("Calls Settings...") {
@@ -322,7 +384,7 @@ private struct PeopleView: View {
                 }
                 Button("How to Invite a Guest...") { model.openHowTo("Invite with a link") }
             } face: { Image(systemName: "ellipsis") }
-                .fixedSize().howTo("Invite with a link", "Mute everyone, copy a link, close the room, and the settings for calls.").accessibilityLabel("More for calls")
+                .fixedSize().howTo("Invite with a link", "Mute everyone, copy a link, and the settings for calls.").accessibilityLabel("More for calls")
         }
         .buttonStyle(.pill).focusable(false)
         .padding(.horizontal, 14).padding(.vertical, 12)
@@ -351,7 +413,7 @@ private func personLine(_ icon: String, _ text: String, _ color: Color = Kit.qui
     .foregroundStyle(color)
 }
 
-/// You, as you are recorded. In the lobby it says how you look and sound before anybody is there.
+/// You, as you are recorded.
 struct YouCard: View {
     @ObservedObject var model: AppModel
     @ObservedObject var call: CallModel
@@ -364,12 +426,10 @@ struct YouCard: View {
             }
             personLine(model.muted ? "mic.slash" : "mic", model.muted ? "\(model.micName ?? "Mic"), muted" : model.micName ?? "No mic", model.muted || model.micID == nil ? Kit.amber : Kit.quiet)
             StudioMeter(meter: model.meter).apart().frame(height: 6).padding(.leading, 26)
-            if !model.inLobby {
-                personLine("internaldrive", model.state == .recording ? "Recording on this Mac" : "Records on this Mac")
-                if call.sharing { personLine("rectangle.on.rectangle", call.guests.isEmpty ? "Your guest will see the screen you share" : "\(call.names) can see the screen you share") }
-            }
+            personLine("internaldrive", model.state == .recording ? "Recording on this Mac" : "Records on this Mac")
+            if call.sharing { personLine("rectangle.on.rectangle", call.guests.isEmpty ? "Your guest will see the screen you share" : "\(call.names) can see the screen you share") }
         }
-        .howTo("Side panel", model.inLobby ? "Try your camera and mic. The bar moves when you talk. Only you see and hear this." : "You, as you are recorded: your camera's own size, and your mic.")
+        .howTo("Side panel", "You, as you are recorded: your camera's own size, and your mic.")
     }
 }
 

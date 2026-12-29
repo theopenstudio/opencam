@@ -1,42 +1,43 @@
-# Stream
+# A room while you present
 
-Record your screen and your face while people join by a link and watch, talk and write. It is [Present](present.md) with people in it: all that Present does holds here too.
+Record your screen and your face while the people of a [room](podcast.md) watch, talk and write. It is [Present](present.md) with people in it: all that Present does holds here too. It was called Stream, and there is no special room for it any more.
 
 ## Rules
 
-- **Start stream** on Home and **Stream** in Record open the invite first. Starting it takes OpenCam's window away and runs the take. Before it can, guest calls have to be on and set up. Present always works. A right-click on Stream, with several monitors, still starts on them at once.
-- It can start in the middle of a take, and while you present: **Copy link** under the arrow on the pill, or **Let Someone Join** in the menu. The take goes on in the same file.
-- A stream's link ends in a mark, and whoever opens it reads "stream": Join Sam's stream, You left the stream. A Studio room's link says "call". It is only a word: the door, what is asked and what is recorded are the same.
-- Who opens the link waits. Their picture and name show at the pill by your face: **Let in** or **Not now**. Nobody comes in without Let in.
-- People can join at any time, also in the middle of a take, with the same link. Each is let in, floats beside the others, has a place of their own in the video and a recording of their own from when they came. Up to four are in the picture at once. Anyone after that is heard and recorded, and is not in the picture. With three or four their faces are smaller, also when yours is large.
+- **Open a room** opens its [card](#the-invite) first. It starts no take and no presenting. Present is turned on inside the room, or alone. Guest calls have to be on and set up for a room with people. Present always works.
+- People can be brought in in the middle of a take, and while you present alone: **Copy link** under the arrow on the pill, or **Let Someone Join** in the menu. A new room is made for it, and the take goes on in the same file.
+- A room's link has no mark at its end. One from before that ends in `#stream` still works, and its page says call like any other.
+- Whoever has the copied link waits. Their picture and name show at the pill by your face: **Let in** or **Not now**. Only a browser you let in before and the first browser to open an emailed invite come in by themselves, while you are in the room: see [Who may come in](podcast.md#who-may-come-in).
+- People can join at any time, also in the middle of a take, with the same link. Each floats beside the others, has a place of their own in the video and a recording of their own from when they came. Up to four are in the picture at once. Anyone after that is heard and recorded, and is not in the picture. With three or four their faces are smaller, also when yours is large.
 - They see the monitor you are on, live, and never one that isn't ticked.
 - **Hide from Screen**, under the arrow on the pill, and in the menu bar and the Dock, keeps [apps and windows](hide-from-screen.md) out of the picture.
 - **View**, switched while recording: Faces Over the Screen, Faces Beside the Screen, Faces Above the Screen, Just Us (Just Me with nobody there) and Only the Screen.
-- A take is never ended, cut or lost by any of this. If a stream can't open, Stream starts nothing and says why while OpenCam's window is still there. While you present already, the take goes on, and a line at the pill says why.
+- A take is never ended, cut or lost by any of this. If a room can't be opened, nothing starts and a line says why. While you present already, the take goes on, and the line is at the pill.
 - Back to OpenCam lands in the Studio with everybody still there. Stop saves the take, and the call goes on until you leave the room.
 - Saved, each on its own: each camera, each mic, each monitor, each guest's own recording, and where the pointer was and what was clicked, in `<take>.pointer.json`. No keys are ever recorded. The pointer is still drawn in the screen's video.
 
 ## The invite
 
-- **Start stream** on Home and **Stream** in Record open a dark card in the middle of the window: **Invite people**. Nothing is recorded, no call is open and nobody can come in before **Start streaming**.
-- The link with **Copy link**, and a line for one or more email addresses with **Email it**, which [sends the invite](#email-it). An address that isn't one is said under the line, and then nothing is sent.
-- With more than one monitor, which ones: each with its picture, ticked as last time. A whole monitor added on Home is the one ticked. With two or more ticked, **Show** says how the video has them.
-- Return starts, and in the email line it mails, so going live is never a slip there. Esc cancels. A link that was neither copied nor mailed is copied when the stream starts. One that was is left alone, so what you copied since stays.
+- **Open a room** opens a dark card in the middle of the window. Nothing is recorded, no call is open and nobody can come in before you are in the room.
+- The name, the link with **Copy link**, and a line for one or more email addresses with **Email it**, which [sends the invite](#email-it). An address that isn't one is said under the line, and then nothing is sent. Copying or mailing makes the room, so the link is its own from then on.
+- **Your rooms** are under it: **Go in** for an active one, **Open again** for a closed one. With five active, the card says so and each has **Close room**.
+- **Invite by Email** for a room there is opens the same card for it, with **Go in** when you aren't in it.
+- Return opens the room, and in the email line it mails, so going in is never a slip there. Esc cancels.
 - With guest calls off or not set up, the card says what is missing, with the button to that place in Settings, and shows no link.
-- In the middle of a take the list of monitors with **Just me** and **People can join** stays as it is.
+- There are no monitors in it. Which monitors you present is picked when you start presenting.
 
 ## Email it
 
-- With a guest page of your own that is set up for mail ([Calls](../../CALLS.md#invites-by-email)), your site sends it, from invite@opencam.studio unless the site names another sender, through Resend. Each person gets their own mail, so nobody sees another's address. It has your name, one **Join** button, the link in plain text, and a line that says it can be ignored. A stream's mail says "stream".
-- The button says **Sending…** and then **Sent**, and the line is empty again for the next person. Who didn't get it stays in the line. Ten addresses at a time. **Start streaming** waits for the answer.
-- Without a guest page of your own, or with a link that isn't on it, your mail app opens a ready mail as before, and you send it.
+- With a guest page of your own that is set up for mail ([Calls](../../CALLS.md#invites-by-email)), your site sends it, from invite@opencam.studio unless the site names another sender, through Resend. Each person gets their own mail, so nobody sees another's address. It has your name, one **Join** button, the link in plain text, and a line that says it can be ignored. The link has a code for that person, and the first browser that opens it comes straight in.
+- The button says **Sending…** and then **Sent**, and the line is empty again for the next person. Who didn't get it stays in the line. Ten addresses at a time. **Open room** waits for the answer.
+- Without a guest page of your own, or with a link that isn't on it, your mail app opens a ready mail with the room's plain link, and you send it.
 - When the site isn't set up, can't be reached or says no, the same ready mail opens, with one sentence that says why. When there was no clear answer, the mail may have gone, so nothing else happens by itself: the button says **Open mail**, and a click makes the ready mail. Return doesn't.
-- **Replies to your invites go to**, in Settings, Calls, shows with a guest page of your own. Empty: no reply address is sent. OpenCam never reads an address from your Mac.
-- **What leaves your Mac:** the addresses, the link's code and your reply address go to your site, and the site gives the addresses and the mail to Resend. OpenCam and the site keep no list and log no address. Resend keeps what it sends, as its own terms say.
+- **Your email** is needed for any invite: Settings, Calls, **You**. The card asks for it there when it is empty, and answers to your invites go to it. OpenCam never reads an address from your Mac.
+- **What leaves your Mac:** the addresses, the link's code, your name and your email go to your site, and the site gives the addresses and the mail to Resend. OpenCam and the site keep no list and log no address. Resend keeps what it sends, as its own terms say.
 
 ## The pill by your face
 
-- One small pill of clear, icy glass, right above or below your face, and it goes along when you drag it. From the left: a red dot and the time (orange while paused), pause, stop, cancel (the trash), the chat in a stream, and an arrow. It is there while you present and while you stream, also when your face is hidden.
+- One small pill of clear, icy glass, right above or below your face, and it goes along when you drag it. From the left: a red dot and the time (orange while paused), pause, stop, cancel (the trash), the chat in a room, and an arrow. It is there while you present, alone or in a room, also when your face is hidden.
 - Nothing else is on your screen until you ask for it. There is no panel at the side.
 - **The arrow** opens everything else, on the pill's far side from your face: **Invite** (Copy link and Email it), **People** (who is in, with **Take Out of the Stream** behind the three dots), **Faces** (the shapes as small pictures, three sizes, and Hide My Face), **View**, **Screens**, how several monitors show, the mic, **Hide from Screen** and **Back to OpenCam**. A click on the arrow, or anywhere else, closes it. With two people and two monitors all of it fits on a small screen, beside the pill if there is no room over it. A longer list scrolls and says so, and the pill's own buttons are never covered.
 - **What OpenCam has to say** shows right at the pill, in the same glass, for a few seconds: Link copied, a new message, a monitor that can't be recorded. Somebody at the door stays there until you click **Let in** or **Not now**, and comes before the other notices.
@@ -44,7 +45,7 @@ Record your screen and your face while people join by a link and watch, talk and
 - The glass blurs what is behind it, with a crisp bright edge that doesn't fade out, and white words that can be read over a white page. With Reduce Transparency or Increase Contrast it is nearly solid.
 - It never takes the front from the app you are in, is on every desktop, and is never in the video or in what guests see.
 - **Email it** opens a line for one or more addresses, with a comma or a space between them. Return, or the arrow, [sends the invite](#email-it). The line takes keys only after a click in it, and gives them back on Esc, when it goes, or with a click elsewhere. While it has them, no key stops, pauses or marks the take.
-- Presenting alone, Copy link and Email it open the stream first. The take goes on in the same file.
+- Presenting alone, Copy link and Email it open a new room first. The take goes on in the same file.
 - **Screens**: a click adds that monitor to the take or takes it out, without stopping it. With several, the video follows Show. The last one can't be turned off. One that can't be recorded is said at the pill, and the take goes on without it. A monitor that is taken out and added again in one take is saved in a new file, so it has a number of its own in the editor, such as Screen 3. The menu has the same choice under **Screens**.
 
 ## The shape of the faces
@@ -56,7 +57,7 @@ Record your screen and your face while people join by a link and watch, talk and
 ## Chat
 
 - The chat button on the pill opens it right there, in the same glass. It stays open while you click elsewhere, until you click the button again or the small x.
-- Each name has a dot in a color of its own, the same for the whole stream, also after leaving and coming back. The time is beside it. A private message says **only you**.
+- Each name has a dot in a color of its own, the same for the whole room, also after leaving and coming back. The time is beside it. A private message says **only you**.
 - A web address in a message is a link: a click opens it in your browser. Only `http` and `https` addresses are, here, in the Studio's chat and on the guest's page, and nothing opens by itself.
 - It never opens by itself. While it is closed, a new message shows at the pill for a few seconds, with who wrote it, and a number on the chat button counts the new ones. Nothing makes a sound.
 - **Message** at the bottom is where you write, to everyone. A click there takes the keys, and Esc, closing it, or a click elsewhere gives them back. The app you are in stays in front. While you write, no key stops, pauses or marks the take.
@@ -64,19 +65,19 @@ Record your screen and your face while people join by a link and watch, talk and
 
 ## How to
 
-1. Set up guest calls once, in Settings, Calls. See [Studio](podcast.md).
-2. On Home click Start stream, or in Record click Stream.
-3. Click Copy link and send it, or type email addresses and click [Email it](#email-it). Whoever opens it reads "stream". With more than one monitor, tick yours. Then click Start streaming.
-4. Click Let in for each person, at the pill by your face. To let people join in the middle of presenting, click the arrow on the pill, then Copy link.
+1. Set up guest calls once, in Settings, Calls. See [Studio rooms](podcast.md).
+2. Click **Open a room**, on Home or in the Studio.
+3. Click Copy link and send it, or type email addresses and click [Email it](#email-it). Then click Open room.
+4. Click **Presenter mode**, and pick your monitor. Click Let in for whoever waits, at the pill by your face. To bring somebody in while you present alone, click the arrow on the pill, then Copy link.
 5. To write to them, click the chat button on the pill. Click it again to close the chat.
-6. The square on the pill ends the take, and the trash throws it away. Leave the room to end the call.
+6. The square on the pill ends the take, and the trash throws it away. Leave the room, or close it, to end the call.
 7. Click the arrow for the rest: the shape and size of the faces, how you all show, and your screens. Click anywhere else to close it.
 
 ## Not checked yet
 
 **No invite mail has really been sent.** The site and the app are tested with a pretend Resend and a pretend site. Still to try: a real send, how the mail looks in Gmail, Apple Mail and Outlook, and whether it lands in spam.
 
-**A stream has not been tried with real people on a real Mac.** Still to try: the link, the card at the door, several people joining at different moments, what they see, each one's recording, and the chat over a real screen: how the glass looks on a white page, and typing in it with another app in front.
+**One real session was held, on 28 December 2026, before rooms and their door changed in 1.132.** Still to try with real people: the link, the card at the door, several people joining at different moments, what they see, each one's recording, and the chat over a real screen: how the glass looks on a white page, and typing in it with another app in front. Also a real invite opened in a real browser, and that the second browser with it waits.
 
 The invite and the shapes of the faces are tested in the same way: still to try are typing an address in it, Return and Esc on a real keyboard, and square and wide faces of guests in a real call.
 
@@ -105,7 +106,8 @@ The pill is tested with made-up monitors and people, and its pictures were drawn
 | 2026-12-28 | A web address sent in the chat couldn't be clicked by a guest (ARI-1300). | On the guest's page, `http` and `https` addresses in any message are links that open in a new tab. The words stay as sent, and everything else is text. |
 | 2026-12-28 | "Email it" only made a mail for you to send in your own app. Ariel: "Yes, set it up." | Your guest page's site sends the invite from invite@opencam.studio through Resend (ARI-1305), with the ready mail as the way back. Only the host can ask it: a pass signed with the call secret, for one body, for two minutes. The mail is our own words and a link the site makes itself, so the site can't be used to mail anything else. It goes back on "OpenCam sends nothing itself". |
 | 2026-12-28 | Which domain the mails and links use. Ariel: "we have opencam.studio linked up." | Mails come from invite@opencam.studio, and links can start with join.opencam.studio. |
+| 2026-12-28 | "We should just have the studio." A stream was a second kind of room with its own words, its own card and its own link mark. | A stream is a room. The card opens a room, there is no Stream room of its own, links have no mark, and the mail says room. |
 
 ## Code
 
-`Sources/App/Present`: `PresentPill` has the pill and the sums for its place (`PillPlaces`), `PresentDrop` what opens from it (the notices, the controls and the chat, in one window), and `PresentWindows` the windows. The glass is `.icy()` in the kit. `PresentModel` puts screens in and out (`turn`). `PresentChat` has the chat, `PresentDoor` the notices and who is at the door, `ChatLinks` finds the web addresses in a message, and `StreamInvite` the invite, `InviteOutcome` what a send came to, `Sources/Call/InviteMail` the ask to the site (`Web/src/server/invite-mail.ts`), and `StreamFlow` opens the stream's room. The rest is as in [Present](present.md#code).
+`Sources/App/Present`: `PresentPill` has the pill and the sums for its place (`PillPlaces`), `PresentDrop` what opens from it (the notices, the controls and the chat, in one window), and `PresentWindows` the windows. The glass is `.icy()` in the kit. `PresentModel` puts screens in and out (`turn`). `PresentChat` has the chat, `PresentDoor` the notices and who is at the door, `ChatLinks` finds the web addresses in a message, and `StreamInvite` the invite, `InviteOutcome` what a send came to, `Sources/Call/InviteMail` the ask to the site (`Web/src/server/invite-mail.ts`), and `StreamFlow` makes a room when presenting alone needs one. The rest is as in [Present](present.md#code).

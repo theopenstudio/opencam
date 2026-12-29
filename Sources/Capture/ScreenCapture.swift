@@ -77,7 +77,17 @@ package final class ScreenCapture: NSObject {
 
     // MARK: Picking
 
+    /// The picker is one for the whole app and tells every capture that asked it before, so each answer is for one of them only.
+    private static weak var asking: ScreenCapture?
+    /// The answer in the picker is for this one: macOS names its stream, or else it is the one that asked last.
+    func isFor(_ stream: SCStream?) -> Bool { stream.map { $0 === self.stream } ?? (Self.asking.map { $0 === self } ?? true) }
+    /// Something was picked for it and is shared, or about to be. Main thread.
+    package var isSharing: Bool { stream != nil }
+    /// The picker was closed with nothing picked, for this one. Main thread.
+    package var onCancel: (() -> Void)?
+
     package func choose() {
+        Self.asking = self
         let picker = SCContentSharingPicker.shared
         if !watching {
             picker.add(self)
@@ -93,9 +103,12 @@ package final class ScreenCapture: NSObject {
 
     /// Shares a whole display without the picker, with every window of OpenCam left out of it, also ones that open later. macOS has to allow OpenCam to record the screen.
     /// Returns once it is shared. When it can't be, it says why and nothing is shared any more.
-    @MainActor package func share(_ display: CGDirectDisplayID) async throws {
+    @MainActor package func share(_ display: CGDirectDisplayID) async throws { try await share(display, own: true) }
+
+    /// `own`: OpenCam's windows stay out of it, also with no call.
+    @MainActor private func share(_ display: CGDirectDisplayID, own: Bool) async throws {
         turn += 1
-        let mine = turn, watch = watcher(own: true)
+        let mine = turn, watch = watcher(own: own)
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
             watch.prepare { [self] result in
                 guard mine == turn else { return done.resume(throwing: CancellationError()) }
@@ -110,6 +123,30 @@ package final class ScreenCapture: NSObject {
                 }
             }
         }
+    }
+
+    /// What is shared now, to share it again later without asking. nil: nothing is.
+    package var kept: Kept? { picked.map { Kept(filter: $0) } }
+    package struct Kept { fileprivate let filter: SCContentFilter }
+
+    /// Puts back what was shared. It throws when that is gone, and then what is shared now is left as it is.
+    @MainActor package func share(again kept: Kept) async throws {
+        let filter = kept.filter
+        // A whole monitor is made anew, as the hidden list may have changed.
+        if filter.style == .display, let id = Self.monitor(filter) { return try await share(id, own: false) }
+        guard Self.isThere(filter) else { throw RecorderError("It is closed.") }
+        turn += 1
+        coming?.end()
+        coming = nil
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            start(filter) { error in if let error { done.resume(throwing: error) } else { done.resume() } }
+        }
+    }
+
+    /// A window that was closed meanwhile is not there to share. macOS only says which window a filter is of from 15.2.
+    private static func isThere(_ filter: SCContentFilter) -> Bool {
+        guard #available(macOS 15.2, *), filter.style == .window, let id = filter.includedWindows.first?.windowID else { return true }
+        return !((CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [Any]) ?? []).isEmpty
     }
 
     /// What is on a display now, small and without OpenCam and what is hidden, to pick it by.
@@ -180,6 +217,10 @@ package final class ScreenCapture: NSObject {
         coming?.end()
         coming = nil
         stream?.stopCapture { _ in }
+        if watching {
+            SCContentSharingPicker.shared.remove(self)
+            watching = false
+        }
         ended()
     }
 
@@ -232,7 +273,8 @@ package final class ScreenCapture: NSObject {
         var size = Self.even(CGSize(width: filter.contentRect.width * scale, height: filter.contentRect.height * scale))
         if let fileSize { size = fileSize }
         guard size.width >= 2, size.height >= 2 else { done?(RecorderError("macOS sent no picture of it.")); return }
-        onPicked?(Self.picked(filter))
+        pick = Self.picked(filter)
+        onPicked?(pick)
         let sound = sound, setup = Self.setup(size, sound: sound)
         running = false
         let style = filter.style
@@ -315,6 +357,8 @@ package final class ScreenCapture: NSObject {
     private var asked = CGSize.zero  // main: what it was last told to be
     /// What was picked, as far as macOS says, each time something is.
     package var onPicked: ((ScreenPick) -> Void)?
+    /// The last of those. Main thread.
+    package private(set) var pick = ScreenPick()
     /// Its sound is recorded too, in a file of its own during a take. Main thread.
     package var sound = false {
         didSet {
@@ -497,15 +541,23 @@ package final class ScreenCapture: NSObject {
 
 extension ScreenCapture: SCContentSharingPickerObserver {
     package func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
-        DispatchQueue.main.async { self.take(filter) }
+        DispatchQueue.main.async { if self.isFor(stream) { self.take(filter) } }
     }
 
     package func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
-        DispatchQueue.main.async { if self.stream == nil { picker.isActive = false } }
+        DispatchQueue.main.async {
+            guard self.isFor(stream), self.stream == nil else { return }
+            picker.isActive = false
+            self.onCancel?()
+        }
     }
 
     package func contentSharingPickerStartDidFailWithError(_ error: Error) {
-        DispatchQueue.main.async { self.onProblem?("Could not open the screen picker: \(error.localizedDescription)") }
+        DispatchQueue.main.async {
+            guard self.isFor(nil) else { return }
+            self.onProblem?("Could not open the screen picker: \(error.localizedDescription)")
+            if self.stream == nil { self.onCancel?() }
+        }
     }
 }
 

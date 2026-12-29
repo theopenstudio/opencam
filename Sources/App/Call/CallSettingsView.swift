@@ -25,7 +25,7 @@ struct CallSettingsView: View {
 
     var body: some View {
         Form {
-            Text("Guests join your podcast from a link, in their browser. Each of you is recorded on your own computer, so your picture and voice and theirs stay apart. Theirs comes to this Mac while you talk.")
+            Text("Guests join your room from a link, in their browser. Each of you is recorded on your own computer, so your picture and voice and theirs stay apart. Theirs comes to this Mac while you talk.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             if !addOns.isHere(.calls) {
                 HStack(spacing: 10) {
@@ -34,9 +34,16 @@ struct CallSettingsView: View {
                 }
                 .padding(.top, 8)
             }
-            TextField("Your name", text: $name, prompt: Text(NSFullUserName().split(separator: " ").first.map(String.init) ?? ""))
-                .help("What your guest sees on their page.")
-                .padding(.top, 12)
+            Section {
+                TextField("Your name", text: $name, prompt: Text(NSFullUserName().split(separator: " ").first.map(String.init) ?? ""))
+                    .help("What your guest sees on their page.")
+                TextField("Your email", text: $replies, prompt: Text("you@example.com"))
+                    .help("Needed to invite somebody by email. Their answer goes there. Copying a link doesn't need it.")
+                if !replies.trimmingCharacters(in: .whitespaces).isEmpty, GuestEmail.clean(replies) == nil {
+                    Text("That isn't an email address yet.").font(.callout).foregroundStyle(Kit.amber)
+                }
+            } header: { Text("You").font(.headline) }
+            .padding(.top, 8)
             TextField("LiveKit address", text: $server, prompt: Text("wss://your-project.livekit.cloud"))
                 .help("Your LiveKit Cloud project's address. The call goes through it.")
                 .padding(.top, 12)
@@ -61,12 +68,6 @@ struct CallSettingsView: View {
             }
             // Only your own site sends invites.
             if !site.trimmingCharacters(in: .whitespaces).isEmpty {
-                TextField("Replies to your invites go to", text: $replies, prompt: Text("you@example.com"))
-                    .help("Optional. Left empty, an invite has no reply address of yours.")
-                    .padding(.top, 12)
-                if !replies.trimmingCharacters(in: .whitespaces).isEmpty, GuestEmail.clean(replies) == nil {
-                    Text("That isn't an email address, so it is left out.").font(.callout).foregroundStyle(Kit.amber)
-                }
                 Text("With Email it, your site mails the invite through Resend, so the addresses you type go to your site and to Resend.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 Button("Email an invite...") { model.openHowTo("Email an invite") }.help("Opens the How to card in the main window.")

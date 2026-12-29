@@ -21,7 +21,7 @@ struct Monitor: Identifiable, Equatable {
     }
 }
 
-/// Present: the take goes on with a whole monitor in it, OpenCam's window is out of the way, and your face floats on that monitor.
+/// Presenter mode: the take goes on with a whole monitor in it, OpenCam's window is out of the way, and your face floats on that monitor.
 ///
 /// It owns no recording. The take is AppModel's, the screen is SceneModel's, and where the face is goes into the take's layout, so all of it can be changed in the editor.
 /// Whatever goes wrong here, the take is left alone and the window comes back.
@@ -51,7 +51,7 @@ final class PresentModel: ObservableObject {
     @Published var choosing = false {
         didSet {
             guard choosing != oldValue else { return }
-            // Closed without picking: the next Present is not a stream.
+            // Closed without picking: the next time is not a stream.
             if !choosing { streams = false }
             app.objectWillChange.send()
         }
@@ -93,12 +93,16 @@ final class PresentModel: ObservableObject {
     /// The monitor on its way into the take. No other is switched meanwhile.
     private(set) var adding: CGDirectDisplayID?
     private var addTurn = 0
+    /// `screen` was given to a monitor of presenter mode.
+    private var took = false
     /// The app has no window on the screen, and must not quit because of that.
     private(set) var keepsOpen = false
 
     unowned let app: AppModel
     private let store = UserDefaults.standard
     private(set) lazy var windows = PresentWindows(self)
+    /// Drawing on the screen while you present.
+    private(set) lazy var pen = PenModel(self)
     /// The menu bar item, the Dock menu and the keys, which quick recordings have too.
     var menu: SnippetMenu { SnippetModel.shared.windows.menu }
     /// Another monitor is on its way.
@@ -111,12 +115,28 @@ final class PresentModel: ObservableObject {
     static let dwell = 1.0
     private var watching: Set<AnyCancellable> = []
     private var work: Task<Void, Never>?
+    /// The take as it was before presenter mode, to give back.
+    private struct Before {
+        let layout: SceneLayout
+        /// Shares again what was on `screen`. nil: nothing was.
+        let screen: (() async throws -> Void)?
+        let others: [CardSource]
+        let sound: Bool
+    }
+    private var before: Before?
+    /// The screen is on its way back.
+    private var returning: Task<Void, Never>?
 
     // macOS, for tests to put their own in place of.
     lazy var there: () -> [Monitor] = { [weak self] in Monitor.all(first: self?.app.window) }
     var isAllowed: () -> Bool = { CGPreflightScreenCaptureAccess() }
     lazy var share: (CGDirectDisplayID) async throws -> Void = { [weak self] in try await self?.app.scene.screen.share($0) }
     lazy var unshare: () -> Void = { [weak self] in self?.app.scene.screen.stop() }
+    /// What is on `screen` now, as a way to put it there again. nil: nothing is.
+    lazy var keep: () -> (() async throws -> Void)? = { [weak self] in
+        guard let screen = self?.app.scene.screen, self?.app.scene.screenSize != nil, let kept = screen.kept else { return nil }
+        return { try await screen.share(again: kept) }
+    }
     var shareMore: (CGDirectDisplayID, ScreenCapture) async throws -> Void = { try await $1.share($0) }
     var mouse: () -> CGPoint = { NSEvent.mouseLocation }
     var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
@@ -196,7 +216,8 @@ final class PresentModel: ObservableObject {
     private var guestCards: [CardSource] { guestIDs.map(CardSource.guest) }
     /// Everything there is to lay out, with everybody who has a place.
     private var inTake: [CardSource] {
-        let screens = app.scene.sources.filter(\.isScreen), rest = app.scene.others.filter { if case .guest = $0 { false } else { true } }
+        // Screens added beside are recorded, and not shown in presenter mode.
+        let screens = monitors.map(source), rest = app.scene.others.filter { if case .guest = $0 { false } else { true } }
         return [.me] + guestCards + rest + screens
     }
 
@@ -218,7 +239,7 @@ final class PresentModel: ObservableObject {
 
     /// The button on your face, and the menu: a stream is opened, or its link is copied again.
     func invite() {
-        if isStreaming() { copyStreamLink() } else if !openStream(true) { return say(.cant(app.problem ?? "The stream could not be opened.")) }
+        if isStreaming() { copyStreamLink() } else if !openStream(true) { return say(.cant(app.problem ?? "The room could not be opened.")) }
         linkCopied()
     }
 
@@ -309,31 +330,56 @@ final class PresentModel: ObservableObject {
 
     /// What is in the way of it, in one line. nil: nothing.
     var inTheWay: String? {
-        if SnippetModel.shared.isOn { return "OpenCam is recording your screen. Stop that first, then present." }
-        if app.inLobby { return "Enter a room first, then present." }
-        if app.over != nil { return "You're recording into a take. Finish that first, then present." }
+        if SnippetModel.shared.isOn { return "OpenCam is recording your screen. Stop that first, then turn on presenter mode." }
+        if app.inLobby { return "Enter a room first, then turn on presenter mode." }
+        if app.over != nil { return "You're recording into a take. Finish that first, then turn on presenter mode." }
         if app.state == .finishing || app.hasTake && !app.isTaking { return "Your last take is still being saved. Try again in a moment." }
         return nil
     }
 
-    /// The button.
+    /// The button, and the keys from any app.
+    func toggle() {
+        switch phase {
+        case .on: back()
+        case .off: press()
+        case .starting: break
+        }
+    }
+
+    /// On. The same monitors as the last time, without asking, while all of them are connected.
     func press(streams: Bool = false) {
         guard phase == .off, isFree() else { return }
         self.streams = streams
+        let all = there()
+        if !streams, all.count > 1, hasLastUsed(all) { return start(on: all.filter { lastUsed.contains($0.id) }) }
         offer()
         guard choices.count > 1 else {
-            if let one = choices.first { start(on: one) } else { app.problem = "OpenCam can't find a monitor to present." }
+            if let one = choices.first { start(on: one) } else { app.problem = "OpenCam can't find a monitor for presenter mode." }
             return
         }
         choosing = true
+    }
+
+    /// The list again, to pick other ones.
+    func choose() {
+        guard phase == .off, isFree() else { return }
+        streams = false
+        offer()
+        if choices.count > 1 { choosing = true }
+    }
+
+    private var lastUsed: Set<CGDirectDisplayID> { Set((store.array(forKey: "presentMonitors") as? [Int] ?? []).map { CGDirectDisplayID($0) }) }
+    /// The ones of the last time are picked and all of them are connected.
+    func hasLastUsed(_ there: [Monitor]) -> Bool {
+        let last = lastUsed
+        return !last.isEmpty && last.isSubset(of: there.map(\.id))
     }
 
     /// The monitors there are, ticked as the last time, with a picture of each when there are several: for the list and the invite.
     func offer() {
         choices = there()
         // The same ones as the last time, so it's two clicks.
-        let last = Set((store.array(forKey: "presentMonitors") as? [Int] ?? []).map { CGDirectDisplayID($0) })
-        ticked = last.intersection(choices.map(\.id))
+        ticked = lastUsed.intersection(choices.map(\.id))
         if ticked.isEmpty, let first = choices.first { ticked = [first.id] }
         guard choices.count > 1 else { return }
         for one in choices { Task { if let picture = await still(one) { pictures[one.id] = picture } } }
@@ -366,10 +412,10 @@ final class PresentModel: ObservableObject {
     private func isFree() -> Bool {
         if let why = inTheWay { app.problem = why; return false }
         guard !isAllowed() else { return true }
-        app.problem = "macOS doesn't let OpenCam record your screen yet. Turn it on in the list, then click Present again."
+        app.problem = "macOS doesn't let OpenCam record your screen yet. Turn it on in the list, then turn on presenter mode again."
         SnippetModel.shared.askPermission { [weak self] in
             self?.app.problem = nil
-            self?.app.show("You can present now")
+            self?.app.show("You can turn on presenter mode now")
         }
         return false
     }
@@ -388,6 +434,9 @@ final class PresentModel: ObservableObject {
         phase = .starting
         let had = app.isTaking
         work = Task {
+            // What was there is noted once it is back from the last time.
+            await returning?.value
+            before = Before(layout: app.scene.scene, screen: keep(), others: app.scene.others, sound: app.scene.wantsSound)
             let main = chosen.count > 1 ? chosen.first { NSMouseInRect(mouse(), $0.frame, false) } ?? first : first
             numbers = [first.id: 0]
             mainID = main.id
@@ -399,12 +448,15 @@ final class PresentModel: ObservableObject {
             circle = spot(on: main)
             row = guestRow(on: main)
             app.scene.expect(layout(view, on: main, among: chosen))
+            // Noted with the layout that comes with the monitor.
+            app.scene.presenting = true
+            took = true
             do { try await share(first.id) } catch { return fail("OpenCam could not record that monitor: \(error.localizedDescription)") }
             // Stopped by hand meanwhile: that is what the person wants.
             if had, !app.isTaking { return fail(nil) }
             // The room is opened while the window is still there. When it can't be, why is said there, and nothing starts: a stream is what was asked for.
             let opened = wantsStream && openStream(copies)
-            if wantsStream, !opened { return fail(app.problem ?? "The stream could not be opened. Try again.") }
+            if wantsStream, !opened { return fail(app.problem ?? "The room could not be opened. Try again.") }
             if !had {
                 // Opening the room can lay out the Studio's own again.
                 if opened { app.scene.arrange(layout(view, on: main, among: chosen)) }
@@ -429,11 +481,46 @@ final class PresentModel: ObservableObject {
 
     private func fail(_ why: String?) {
         app.scene.expect(nil)
-        app.scene.removeMonitors()
-        if app.scene.screenSize != nil { unshare() }
-        numbers = [:]
         phase = .off
         if let why { app.problem = why }
+        giveBack()
+    }
+
+    /// Takes the monitors of presenter mode out of the take, and puts back what was there. Screens added beside stayed in it all along.
+    private func giveBack() {
+        let was = before, ours = numbers.values.filter { $0 != 0 }, screen = app.scene.screenSize != nil, took = took
+        (before, numbers, self.took) = (nil, [:], false)
+        // Something to share again: the mark stays on the monitor's picture until that has come.
+        let again = took ? was?.screen : nil
+        if again == nil { app.scene.presenting = false }
+        for n in ours { app.scene.removeMonitor(n) }
+        guard let was else { return }
+        guard let again else {
+            if took, screen { unshare() }
+            return lay(was)
+        }
+        app.scene.expect(restored(was))
+        app.scene.presenting = false
+        returning = Task {
+            do {
+                try await again()
+                if app.scene.wantsSound != was.sound { app.scene.toggleSound() }
+            } catch {
+                app.scene.expect(nil)
+                unshare()
+                lay(was)
+                app.problem = "OpenCam could not share your screen again: \(error.localizedDescription) Your take goes on without it."
+            }
+        }
+    }
+
+    private func lay(_ was: Before) { app.scene.arrange(restored(was)) }
+
+    /// The layout from before, with whoever came meanwhile in it too.
+    private func restored(_ was: Before) -> SceneLayout {
+        var new = was.layout
+        for one in app.scene.others where !was.others.contains(one) { new = new.showing(one, has: app.scene.sources, app.scene.frame) }
+        return new
     }
 
     private func begin(_ chosen: [Monitor]) {
@@ -484,6 +571,7 @@ final class PresentModel: ObservableObject {
             if hasGuest || !app.scene.others.isEmpty { app.scene.arrange(layout(view, on: monitor)) }
         }
         app.scene.onArranged?()
+        pen.start()
         windows.sync()
         windows.hideMain()
         watchMouse()
@@ -519,7 +607,6 @@ final class PresentModel: ObservableObject {
         streams = false
         watching = []
         monitors = []
-        numbers = [:]
         noticeEnds?.cancel()
         (notice, last, hid) = (nil, nil, false)
         closeMail()
@@ -531,11 +618,10 @@ final class PresentModel: ObservableObject {
         addTurn += 1
         watchMouse()
         app.scene.preferred = nil
+        pen.end()
         windows.sync()
         menu.present = nil
-        let had = app.scene.screenSize != nil
-        app.scene.removeMonitors()
-        if had { unshare() }
+        giveBack()
         shareAgain()
         // Its last small window closes a moment before the big one is up.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if self?.phase == .off { self?.keepsOpen = false } }

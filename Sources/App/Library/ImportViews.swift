@@ -36,7 +36,7 @@ struct PictureMenu: View {
         Button("Replace Picture with Camera File...") { model.startLineUp(edit.take) }.help(HelpCatalog.tip("Replace the picture"))
         Button("Add Second Camera...") { model.startLineUp(edit.take, second: true) }.help(HelpCatalog.tip("Second camera"))
         if edit.take.podcast || !edit.guests.isEmpty { GuestItems(model: model, edit: edit) }
-        if edit.podcast, edit.hasLayouts { Menu("Layout") { LayoutChoicesMenu(edit: edit, time: edit.head.recorded) }.help(HelpCatalog.tip("Layout row")) }
+        if edit.podcast, edit.hasLayouts { Menu("View") { LayoutChoicesMenu(edit: edit, time: edit.head.recorded) }.help(HelpCatalog.tip("View row")) }
         if edit.hasSecondCamera { Button("Remove Second Camera") { edit.removeSecondCamera() }.help(HelpCatalog.tip("Second camera")) }
         if shape { ShapeMenu(edit: edit) }
         if edit.timeline.pictures != nil {

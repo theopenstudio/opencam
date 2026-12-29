@@ -2,6 +2,7 @@
 // The test plays OpenCam's part (`OneLink` in pages.ts).
 
 import { expect, test, type Page } from '@playwright/test';
+import { doorAbout, unseal } from '../../src/server/seal.ts';
 import { askIn, complete, guestState, inCall, joinPieces, lastState, messages, OneLink, openHost, probe, SERVER, serverAsks, toPage, visitor } from './pages.ts';
 
 const seesHost = (page: Page) => page.evaluate(() => document.querySelector<HTMLVideoElement>('#host-video')!.videoWidth > 0);
@@ -56,7 +57,16 @@ test('somebody at the door sees nobody and sends only a small picture and a name
   }
   const sam = await one.newPage(), lee = await two.newPage();
   await sam.goto(link.url);
-  await expect(sam.locator('#email-field')).toBeHidden();
+  // With a site behind the link, the host is told an email too.
+  await expect(sam.locator('#email-field')).toBeVisible();
+  await expect(sam.locator('#email')).toHaveAttribute('placeholder', 'So Ariel knows who is asking');
+  await sam.fill('#name', 'Sam');
+  await expect(sam.locator('#join')).toBeEnabled();
+  await sam.click('#join');
+  await expect(sam.locator('#lobby-problem-text')).toHaveText('Type your email address.');
+  await sam.fill('#email', 'not an address');
+  await sam.click('#join');
+  await expect(sam.locator('#waiting')).toBeHidden();
   await expect(sam.locator('#name')).toHaveAttribute('placeholder', 'You can leave this empty');
   await expect(sam.locator('#join')).toHaveText('Ask to join');
   await shot(sam, 'link-lobby');
@@ -69,7 +79,10 @@ test('somebody at the door sees nobody and sends only a small picture and a name
   await expect.poll(async () => (await link.waiting()).filter((p) => p.attributes.face).map((p) => p.name).sort()).toEqual(['Lee', 'Sam']);
   const who = await link.one((p) => p.name === 'Sam');
   // LiveKit's own library adds one of its own, `lk.…`.
-  expect(Object.keys(who.attributes).filter((k) => !k.startsWith('lk.'))).toEqual(['face']);
+  expect(Object.keys(who.attributes).filter((k) => !k.startsWith('lk.')).sort()).toEqual(['face', 'mail']);
+  // Everybody at the door can see it, and nobody there can read it. The host opens it with the secret.
+  expect(who.attributes.mail).not.toContain('sam');
+  expect(JSON.parse(unseal(who.attributes.mail, doorAbout(link.room, who.identity), 'secret')!)).toEqual({ e: 'sam@example.com' });
   const face = Buffer.from(who.attributes.face!, 'base64');
   expect(face.subarray(0, 2).toString('hex')).toBe('ffd8');
   expect(face.length).toBeLessThanOrEqual(12 * 1024);

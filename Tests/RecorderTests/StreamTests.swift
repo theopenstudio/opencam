@@ -5,7 +5,7 @@ import AppKit
 @testable import Recorder
 import XCTest
 
-/// Stream, with a made-up camera, monitors and call server. Nothing is on the screen, and nothing goes out.
+/// Presenting with people in it, with a made-up camera, monitors and call server. Nothing is on the screen, and nothing goes out.
 @MainActor
 final class StreamTests: XCTestCase {
     private var dir: URL!, model: AppModel!, engine: PretendEngine!, page: CallPage!
@@ -81,16 +81,16 @@ final class StreamTests: XCTestCase {
         XCTAssertTrue(until(), "Never: \(what)")
     }
 
-    func testFromRecordItEntersTheStreamRoomAndUsesItAgain() throws {
+    /// A new room every time: whoever was let into one from before would walk into this.
+    func testFromRecordItOpensARoomOfItsOwn() throws {
         XCTAssertTrue(model.openStream())
         let first = try XCTUnwrap(rooms.now)
-        XCTAssertEqual(first.name, "Stream")
-        XCTAssertEqual(first.room.stream, true)
-        XCTAssertNil(rooms.fresh)
+        XCTAssertEqual(first.name, "Room 1")
+        XCTAssertNil(first.room.stream)
         XCTAssertTrue(model.inPodcast)
         XCTAssertFalse(model.inLobby)
         XCTAssertTrue(model.isStreaming)
-        XCTAssertEqual(model.library.current, "Stream")
+        XCTAssertEqual(model.library.current, "Room 1")
         XCTAssertEqual(copied.count, 1)
         // Again, while in it: only the link.
         XCTAssertTrue(model.openStream())
@@ -100,8 +100,8 @@ final class StreamTests: XCTestCase {
         XCTAssertNil(model.library.current)
         model.room = .record
         XCTAssertTrue(model.openStream())
-        XCTAssertEqual(rooms.here, first.id)
-        XCTAssertEqual(rooms.all.count, 1)
+        XCTAssertNotEqual(rooms.here, first.id)
+        XCTAssertEqual(rooms.all.count, 2)
     }
 
     func testInTheMiddleOfATakeItIsTheSameTake() async throws {
@@ -116,7 +116,7 @@ final class StreamTests: XCTestCase {
         XCTAssertEqual(model.room, .podcast)
         XCTAssertTrue(model.inPodcast)
         XCTAssertFalse(model.inLobby)
-        XCTAssertEqual(rooms.now?.name, "Stream")
+        XCTAssertEqual(rooms.now?.name, "Room 1")
         XCTAssertEqual(model.library.current, "Mine", "The take stays where it began")
         // The call joined it, from where it is now.
         XCTAssertEqual(model.call.parts(of: files.baseName).map(\.start), [2])
@@ -153,7 +153,7 @@ final class StreamTests: XCTestCase {
         XCTAssertFalse(model.inPodcast)
         XCTAssertNil(rooms.here)
         XCTAssertTrue(copied.isEmpty)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: Package.url("Stream", in: dir).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: Package.url("Room 1", in: dir).path))
     }
 
     func testNotDuringAQuickRecording() {
@@ -163,16 +163,14 @@ final class StreamTests: XCTestCase {
         XCTAssertNotNil(model.problem)
     }
 
-    func testItWorksWithFiveRoomsOpen() throws {
+    func testWithFiveRoomsOpenItSaysSoAndNothingChanges() throws {
         rooms.reload()
         for _ in 0..<CallRoom.most { try rooms.create() }
-        XCTAssertTrue(rooms.isFull)
-        XCTAssertTrue(model.openStream())
-        XCTAssertEqual(rooms.now?.room.stream, true)
-        XCTAssertEqual(rooms.active.count, CallRoom.most + 1)
-        // Closing one of the five makes room again: the stream's doesn't count.
-        rooms.close(try XCTUnwrap(rooms.active.first { $0.room.stream != true }).id)
-        XCTAssertFalse(rooms.isFull)
+        XCTAssertFalse(model.openStream())
+        XCTAssertEqual(model.problem, RoomsModel.fullWords)
+        XCTAssertNil(rooms.here)
+        XCTAssertEqual(rooms.active.count, CallRoom.most)
+        XCTAssertTrue(copied.isEmpty)
     }
 
     func testAGuestKeepsTheMonitorThatShows() async throws {
@@ -221,7 +219,7 @@ final class StreamTests: XCTestCase {
         XCTAssertEqual(model.call.findTake("REC_20261228_120000")?.standardizedFileURL, movie.standardizedFileURL)
         XCTAssertNil(model.call.findTake("REC_20261228_120001"))
         // The room's own comes first.
-        let own = Package.url("Stream", in: dir).appendingPathComponent("media/REC_20261228_120000.mov")
+        let own = Package.url("Room 1", in: dir).appendingPathComponent("media/REC_20261228_120000.mov")
         try FileManager.default.createDirectory(at: own.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data([2]).write(to: own)
         XCTAssertEqual(model.call.findTake("REC_20261228_120000")?.standardizedFileURL, own.standardizedFileURL)
@@ -238,7 +236,6 @@ final class StreamTests: XCTestCase {
         XCTAssertTrue(model.openStream())
         XCTAssertEqual(rooms.here, id)
         XCTAssertEqual(rooms.all.count, 1)
-        XCTAssertNil(rooms.now?.room.stream)
         present.start(on: [one])
         try await wait("presenting") { self.present.phase == .on }
         XCTAssertEqual(rooms.here, id)
@@ -259,7 +256,7 @@ final class StreamTests: XCTestCase {
         present.press(streams: true)
         try await wait("presenting") { self.present.isOn }
         XCTAssertNil(model.problem)
-        XCTAssertEqual(rooms.now?.room.stream, true)
+        XCTAssertNotNil(rooms.here)
         XCTAssertTrue(model.isTaking)
         XCTAssertEqual(copied.count, 1)
         XCTAssertEqual(present.door, .copied)
@@ -342,7 +339,7 @@ final class StreamTests: XCTestCase {
         XCTAssertTrue(model.watched === model.scene.screen)
     }
 
-    func testARoomFromBeforeHasNoStream() throws {
+    func testARoomFileWithoutTheOldStreamMarkGetsNone() throws {
         let project = dir.appendingPathComponent("old")
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
         try Data(#"{"chat":[],"id":"oc-0123456789abcdef","invites":[],"made":"2026-12-01T10:00:00Z","schema":"freethecam.room/1","state":"active"}"#.utf8)

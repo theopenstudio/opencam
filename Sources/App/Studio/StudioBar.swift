@@ -29,7 +29,7 @@ struct StudioMore: View {
             }
             if model.rooms.here != nil {
                 Divider()
-                Button("Leave Room") { model.leaveRoom() }.disabled(model.leaving != nil || model.state == .finishing)
+                Button("Leave Room") { model.askLeave() }.disabled(model.leaving != nil || model.state == .finishing)
             }
         } label: { ControlFace(title: "More", key: "", icon: "ellipsis") }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).focusable(false)

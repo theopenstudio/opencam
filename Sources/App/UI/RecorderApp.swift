@@ -286,6 +286,8 @@ struct SettingsView: View {
             if snippetKey {
                 SnippetKeyField(.record, "Record, stop and save")
                 SnippetKeyField(.pause, "Pause and go on")
+                SnippetKeyField(.presenter, "Presenter mode, on and off")
+                SnippetKeyField(.pen, "Draw on the screen")
             }
             LabeledContent("How to") {
                 Button("Open How to...") { model.openHowTo() }.help("Opens the How to card in the main window.")

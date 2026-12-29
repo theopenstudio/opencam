@@ -11,8 +11,8 @@ enum ShowKind: String, CaseIterable {
         case .mic: "Mic"
         case .screen: "Add screen"
         case .record: "Record"
-        case .present: "Present"
-        case .stream: "Start stream"
+        case .present: "Presenter mode"
+        case .stream: "Open a room"
         }
     }
     var line: String { HelpCatalog.shown[self] ?? "" }
@@ -22,8 +22,8 @@ enum ShowKind: String, CaseIterable {
         case .camera, .mic: "Camera, mic and format"
         case .screen: "Add screen"
         case .record: "Record"
-        case .present: "Present"
-        case .stream: "Stream"
+        case .present: "Presenter mode"
+        case .stream: "Open a room"
         }
     }
     /// One loop.
@@ -242,7 +242,7 @@ struct ShowPicture: View {
         let gone = on(0.16, 0.36), link = on(0.42, 0.52), friend = on(0.62, 0.76)
         return ZStack {
             page
-            window("Start stream").scaleEffect(1 - 0.5 * gone).offset(x: 62 * gone, y: 30 * gone).opacity(1 - gone)
+            window("Open a room").scaleEffect(1 - 0.5 * gone).offset(x: 62 * gone, y: 30 * gone).opacity(1 - gone)
             face(.me, 46).position(x: 208, y: 104).opacity(Self.ease(gone, 0.4, 1))
             face(.friend, 46).position(x: 156 - 14 * (1 - friend), y: 104).opacity(friend)
             pill("Link copied", "link").position(x: 120, y: 20).opacity(link)
@@ -253,7 +253,7 @@ struct ShowPicture: View {
         let gone = on(0.16, 0.38), settled = on(0.38, 0.62)
         return ZStack {
             page
-            window("Present").scaleEffect(1 - 0.3 * gone).opacity(1 - gone)
+            window("Presenter mode").scaleEffect(1 - 0.3 * gone).opacity(1 - gone)
             face(.me, 50).position(x: 120 + 86 * settled, y: 70 + 34 * settled).opacity(Self.ease(gone, 0.3, 1))
         }
     }
