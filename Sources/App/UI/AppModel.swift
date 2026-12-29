@@ -3374,6 +3374,12 @@ final class AppModel: ObservableObject {
         return tour.startIfDue(kind)
     }
 
+    /// The stops that are new, for someone who has been around already.
+    func offerNew(_ kind: TourKind) {
+        guard tour.seen(kind) else { return }
+        offerTour(kind)
+    }
+
     /// Show Tour in the Help menu: the one for what is on screen.
     func showTour() { runTour(edit != nil && over == nil ? .editor : .recording) }
 

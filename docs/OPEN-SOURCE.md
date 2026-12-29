@@ -8,7 +8,7 @@ Of the projects looked at here, OpenCam is the only one found that puts all of t
 
 ## Features against projects
 
-"no" means it was not found in the project's readme, docs or source. That is not proof that it can't. "1.132" means it is being built now, and is not in the app yet.
+"no" means it was not found in the project's readme, docs or source. That is not proof that it can't.
 
 The names across the top: [OpenCam](https://github.com/theopenstudio/opencam), [OBS](https://github.com/obsproject/obs-studio), [Cap](https://github.com/CapSoftware/Cap), [OpenScreen](https://github.com/getopenscreen/openscreen), [Recordly](https://github.com/webadderallorg/Recordly), [Screenity](https://github.com/alyssaxuu/screenity), [Takes](https://github.com/marvtub/takes-public), [VDO.Ninja](https://github.com/steveseguin/vdo.ninja), [p2p.video](https://github.com/omniharmonic/p2p.video), [Tributary](https://github.com/Realmullens/tributary), [Creekside](https://github.com/meetjames24/creekside), [Jitsi](https://github.com/jitsi/jitsi-meet) (with [Jibri](https://github.com/jitsi/jibri)), [BBB](https://github.com/bigbluebutton/bigbluebutton) (BigBlueButton), [Hopp](https://github.com/gethopp/hopp).
 
@@ -20,7 +20,7 @@ The names across the top: [OpenCam](https://github.com/theopenstudio/opencam), [
 | Each guest recorded on their own computer | yes[^oc-room] | no | no | no | no | no | no | yes[^vdo-rec] | yes[^p2p] | yes[^tr] | yes[^cr] | partly[^ji-local] | no | no |
 | Your face over your screen | yes[^oc-present] | yes[^obs] | yes[^cap-cam] | yes[^os] | yes[^rl] | yes[^sc-pr] | partly[^tk] | no | no | no | no | no | no | partly[^hp-cam] |
 | Change the view after recording | yes[^oc-layout] | no | yes[^cap-studio] | yes[^os] | partly[^rl] | no | partly[^tk] | no | no | no | partly[^cr] | no | no | no |
-| Pen on the screen while recording or sharing | 1.132 | no | yes[^cap-070] | no | no | yes[^sc] | no | no | no | no | no | no | partly[^bbb] | yes[^hp-draw] |
+| Pen on the screen while recording or sharing | yes | no | yes[^cap-070] | no | no | yes[^sc] | no | no | no | no | no | no | partly[^bbb] | yes[^hp-draw] |
 | Script beside the camera | yes[^oc-prompt] | no | yes[^cap-prompt] | no | no | yes[^sc-pr] | yes[^tk] | partly[^vdo-prompt] | yes[^p2p] | yes[^tr] | no | no | no | no |
 | Mark a flub while recording, and it is cut | yes[^oc-marks] | no | partly[^cap-063] | no | no | no | partly[^tk] | no | no | no | partly[^cr] | no | no | no |
 | Edit by deleting words | yes[^oc-words] | no | yes[^cap-063] | yes[^os] | no | no | partly[^tk] | no | no | yes[^tr] | no | no | no | no |

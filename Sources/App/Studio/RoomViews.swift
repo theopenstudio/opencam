@@ -131,7 +131,7 @@ struct RoomPill: View {
                 Button { model.askClose(now) } label: { Text("Close room") }
                     .howTo("Leave a room", "Close room. Its link stops and nobody can come in. Everything recorded stays.")
             }
-            .buttonStyle(.pill).fixedSize().focusable(false).disabled(model.leaving != nil || model.state == .finishing)
+            .buttonStyle(.pill).fixedSize().focusable(false).disabled(model.leaving != nil || model.state == .finishing).tourStop(.room)
         }
     }
 

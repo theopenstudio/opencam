@@ -8,7 +8,7 @@ enum TourKind: String, CaseIterable {
 /// A part of the window a stop can light up. A part that is not on screen is skipped.
 enum TourArea: String, CaseIterable {
     // Recording.
-    case start, pickers, picture, controls, recordingBar, script, screen, presenter, room, takes
+    case start, pickers, picture, controls, recordingBar, script, screen, addScreen, presenter, room, takes
     // Editing.
     case editorPicture, timeline, view, editTools, masking, note, panel, export
 }

@@ -106,7 +106,7 @@ extension PresentModel {
         // Presenting alone, the stream is opened first. Nothing is copied.
         if !isStreaming() {
             quietOpening = true
-            guard openStreamQuietly() else { quietOpening = false; return mailFailed("The stream could not be opened.") }
+            guard openStreamQuietly() else { quietOpening = false; return mailFailed("The room could not be opened.") }
         }
         // The second click, after a send that may have gone.
         if mailUnsure { return mailApp(good) }

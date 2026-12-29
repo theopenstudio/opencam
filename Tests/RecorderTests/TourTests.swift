@@ -22,8 +22,8 @@ final class TourTests: XCTestCase {
         for kind in TourKind.allCases {
             let n = stops.filter { $0.tour == kind }.count
             switch kind {
-            case .recording: XCTAssertTrue((5...7).contains(n), "\(n)")
-            case .editor: XCTAssertTrue((7...9).contains(n), "\(n)")
+            case .recording: XCTAssertTrue((5...10).contains(n), "\(n)")
+            case .editor: XCTAssertTrue((7...11).contains(n), "\(n)")
             case .notes: XCTAssertTrue((4...6).contains(n), "\(n)")
             }
         }
@@ -74,6 +74,55 @@ final class TourTests: XCTestCase {
         XCTAssertFalse(fresh.seen(.notes))
     }
 
+    /// Someone who saw the tour before gets only what came later, each stop once, when its part is on screen.
+    func testNewStopsShowOnceToPeopleWhoSawTheTour() {
+        let (old, defaults, done) = tour()
+        defer { done() }
+        defaults.set(true, forKey: "tour.recording.seen")
+        // On Home.
+        XCTAssertTrue(old.startIfDue(.recording))
+        old.update(shown: [.start, .pickers, .takes])
+        XCTAssertEqual(old.steps.map(\.id), ["start"], "Not the old ones again")
+        XCTAssertTrue(old.onlyNew)
+        old.next()
+        XCTAssertFalse(old.isOpen)
+        // In the Studio, after a restart.
+        let later = TourModel(defaults: defaults)
+        XCTAssertTrue(later.startIfDue(.recording))
+        later.update(shown: [.controls, .addScreen, .presenter, .room])
+        XCTAssertEqual(later.steps.map(\.id), ["add-screen", "presenter", "room"])
+        later.next()
+        XCTAssertEqual([later.number, later.count], [2, 3], "The ones already passed stay, so Back works")
+        later.end()  // Skip
+        XCTAssertFalse(later.startIfDue(.recording), "Skip counts for all that were there")
+        // A recording that starts in the middle is no skip.
+        XCTAssertTrue(later.startIfDue(.editor))
+        later.end()
+        defaults.set(true, forKey: "tour.editor.seen")
+        XCTAssertTrue(later.startIfDue(.editor))
+        later.update(shown: [.view, .panel])
+        XCTAssertEqual(later.steps.map(\.id), ["view", "keys"])
+        later.cancel()
+        XCTAssertTrue(later.startIfDue(.editor))
+        // A take without a View row: that stop waits for one that has it.
+        later.update(shown: [.panel])
+        later.next()
+        XCTAssertTrue(later.startIfDue(.editor))
+        later.update(shown: [.panel])
+        XCTAssertFalse(later.isOpen, "Nothing new is on screen")
+        XCTAssertTrue(later.hasNew(.editor))
+        // Asked for, it is the whole tour.
+        later.start(.editor)
+        later.update(shown: [.view, .panel, .export])
+        XCTAssertGreaterThan(later.count, 5)
+    }
+
+    func testNewStopsSayTheirVersion() {
+        let new = HelpCatalog.tourStops.filter { $0.since != nil }
+        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "presenter", "room", "view", "keys"])
+        for stop in new { XCTAssertNotNil(stop.since?.range(of: #"^1\.\d+$"#, options: .regularExpression), stop.id) }
+    }
+
     func testStopsWhoseAreaIsMissingAreSkipped() {
         let (t, _, done) = tour()
         defer { done() }
@@ -111,11 +160,12 @@ final class TourTests: XCTestCase {
         t.panelWanted = { wanted.append($0) }
         t.start(.editor)
         t.update(shown: [.panel, .export])
-        XCTAssertEqual(t.steps.map(\.id), ["items", "transcript", "color", "sound", "export"])
+        XCTAssertEqual(t.steps.map(\.id), ["keys", "items", "transcript", "color", "sound", "export"])
+        t.next()
         t.next(); t.next()
         t.next(); t.next()
         t.end()
-        XCTAssertEqual(wanted, ["cuts", "transcript", "color", "sound", nil, nil])
+        XCTAssertEqual(wanted, ["cuts", "cuts", "transcript", "color", "sound", nil, nil])
     }
 
     /// A take with no voice of its own shows Items in place of Sound, so the Sound stop is passed over.
@@ -127,8 +177,8 @@ final class TourTests: XCTestCase {
         t.skipped = { ["sound"] }
         t.start(.editor)
         t.update(shown: [.panel, .export])
-        XCTAssertEqual(t.steps.map(\.id), ["items", "transcript", "color", "export"])
-        t.next(); t.next(); t.next()
+        XCTAssertEqual(t.steps.map(\.id), ["keys", "items", "transcript", "color", "export"])
+        t.next(); t.next(); t.next(); t.next()
         XCTAssertEqual(t.current?.id, "export")
         XCTAssertFalse(wanted.contains("sound"))
     }
@@ -272,7 +322,7 @@ final class TourTests: XCTestCase {
                 try await Task.sleep(for: .seconds(1))
                 XCTAssertGreaterThan(model.tour.count, 3, "\(kind) \(size)")
                 var n = 0
-                while model.tour.isOpen, n < 12 {
+                while model.tour.isOpen, n < 16 {
                     let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: rep)
                     let name = "tour-\(kind.rawValue)-\(Int(size.width))-\(n + 1)-\(model.tour.current?.id ?? "none")"

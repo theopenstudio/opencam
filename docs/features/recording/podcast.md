@@ -38,7 +38,7 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 - The shared screen has the same Screen menu as in Record, on the picture's hover bar. Here it can also record the screen's sound.
 - What can't change in the middle of a take stays in its place, off, and says why. Held: the camera, its size and frame rate, the mic and Frame.
 - The bottom row has only what is pressed in the middle of a talk. The rest keep their keys and are in More.
-- A guest can come by a link, in their browser, with nothing to install. Each of you is recorded on your own computer at full quality: your camera, your mic, their camera and their mic are four separate files, never mixed. The call itself only lets you see and hear each other.
+- A guest can come by a link, in their browser, with nothing to install. Each of you is recorded on your own computer, apart from the call: your camera, your mic, their camera and their mic are four separate files, never mixed. The call itself only lets you see and hear each other.
 - Their recording comes to this Mac in pieces while you talk, and their browser keeps each piece until OpenCam has written it. A dropped connection or a reload loses nothing. After Stop it goes into the take by itself, lined up by the Mac's clock, as their own card and voice.
 - With a guest page of your own, the link is short, on that site, and says nothing about the call until the site checks it. The secret that signs it stays in the keychain and on that site.
 - A call by link is set up once, in Settings, Calls. Until then Open a room says what is missing, with a button to the settings. Guest calls are an [add-on](../add-ons.md): when they are off, it offers to turn them on.

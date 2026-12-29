@@ -1,6 +1,6 @@
 # Guest calls: what you need
 
-In a room of the Studio, a guest joins you from a link, in their browser. Each of you is recorded on your own computer at full quality, and their recording comes to your Mac while you talk.
+In a room of the Studio, a guest joins you from a link, in their browser. Each of you is recorded on your own computer, apart from the call, and their recording comes to your Mac while you talk.
 
 Your guests need nothing: no account, no app, just the link and Chrome, Safari or Edge. (Firefox can join, but only the call's copy of them is kept.)
 

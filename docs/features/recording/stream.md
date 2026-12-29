@@ -68,7 +68,7 @@ Record your screen and your face while the people of a [room](podcast.md) watch,
 1. Set up guest calls once, in Settings, Calls. See [Studio rooms](podcast.md).
 2. Click **Open a room**, on Home or in the Studio.
 3. Click Copy link and send it, or type email addresses and click [Email it](#email-it). Then click Open room.
-4. Click Present, and pick your monitor. Click Let in for whoever waits, at the pill by your face. To bring somebody in while you present alone, click the arrow on the pill, then Copy link.
+4. Click **Presenter mode**, and pick your monitor. Click Let in for whoever waits, at the pill by your face. To bring somebody in while you present alone, click the arrow on the pill, then Copy link.
 5. To write to them, click the chat button on the pill. Click it again to close the chat.
 6. The square on the pill ends the take, and the trash throws it away. Leave the room, or close it, to end the call.
 7. Click the arrow for the rest: the shape and size of the faces, how you all show, and your screens. Click anywhere else to close it.
@@ -77,7 +77,7 @@ Record your screen and your face while the people of a [room](podcast.md) watch,
 
 **No invite mail has really been sent.** The site and the app are tested with a pretend Resend and a pretend site. Still to try: a real send, how the mail looks in Gmail, Apple Mail and Outlook, and whether it lands in spam.
 
-**Presenting with people in a room has not been tried with real people on a real Mac.** Still to try: the link, the card at the door, several people joining at different moments, what they see, each one's recording, and the chat over a real screen: how the glass looks on a white page, and typing in it with another app in front. Also a real invite opened in a real browser, and that the second browser with it waits.
+**One real session was held, on 28 December 2026, before rooms and their door changed in 1.132.** Still to try with real people: the link, the card at the door, several people joining at different moments, what they see, each one's recording, and the chat over a real screen: how the glass looks on a white page, and typing in it with another app in front. Also a real invite opened in a real browser, and that the second browser with it waits.
 
 The invite and the shapes of the faces are tested in the same way: still to try are typing an address in it, Return and Esc on a real keyboard, and square and wide faces of guests in a real call.
 

@@ -158,7 +158,7 @@ extension EditTimeline {
                 .howTo("Timeline rows", itemsOpen ? "Hide the rows of people and screens." : "A row for each person and screen.")
                 .accessibilityLabel(itemsOpen ? "Hide the rows of people and screens" : "Show a row for each person and screen")
             }
-            Text("View").howTo("View row")
+            Text("View").howTo("View row").tourStop(.view)
         }
     }
 

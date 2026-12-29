@@ -79,7 +79,7 @@ struct HomeStart: View {
     /// A very long name would push the others into icons.
     static func short(_ name: String) -> String { name.count > 24 ? name.prefix(23).trimmingCharacters(in: .whitespaces) + "..." : name }
 
-    private var starts: some View { buttons.controlSize(.large).fixedSize() }
+    private var starts: some View { buttons.controlSize(.large).fixedSize().tourStop(.start, when: model.previewAtHome) }
 
     private var buttons: some View {
         HStack(spacing: Kit.Space.s) {

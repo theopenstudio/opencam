@@ -239,7 +239,7 @@ final class PresentModel: ObservableObject {
 
     /// The button on your face, and the menu: a stream is opened, or its link is copied again.
     func invite() {
-        if isStreaming() { copyStreamLink() } else if !openStream(true) { return say(.cant(app.problem ?? "The stream could not be opened.")) }
+        if isStreaming() { copyStreamLink() } else if !openStream(true) { return say(.cant(app.problem ?? "The room could not be opened.")) }
         linkCopied()
     }
 
@@ -456,7 +456,7 @@ final class PresentModel: ObservableObject {
             if had, !app.isTaking { return fail(nil) }
             // The room is opened while the window is still there. When it can't be, why is said there, and nothing starts: a stream is what was asked for.
             let opened = wantsStream && openStream(copies)
-            if wantsStream, !opened { return fail(app.problem ?? "The stream could not be opened. Try again.") }
+            if wantsStream, !opened { return fail(app.problem ?? "The room could not be opened. Try again.") }
             if !had {
                 // Opening the room can lay out the Studio's own again.
                 if opened { app.scene.arrange(layout(view, on: main, among: chosen)) }

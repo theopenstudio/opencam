@@ -133,6 +133,8 @@ struct MainView: View {
         .overlay { guides }
         .tourLayer(model.tour, hidden: model.showHelp || model.showWhatsNew) { model.explain($0) }
         .onChange(of: model.edit?.take.id) { _, now in if now != nil { model.offerTour(.editor) } }
+        // What is new in the Studio, the first time you come in. A room that is opening shows its card first.
+        .onChange(of: model.room) { _, now in if now.films, !model.invite.isOpen { model.offerNew(.recording) } }
         .overlay { StreamInviteLayer(model: model, invite: model.invite) }
         .overlay { if let asked = model.asked { AskedOverlay(asked: asked) { model.asked = nil } } }
         .confirmationDialog(model.asking?.question ?? "", isPresented: Binding(get: { model.asking != nil }, set: { if !$0 { model.asking = nil } }),
@@ -627,10 +629,10 @@ struct ControlBar: View {
             StartButton(title: model.placing ? "Saving" : model.count != nil ? "Starting" : "Record", line: lines ? StartWay.record.line : nil,
                         key: stacked ? "" : "R", icon: "record.circle", filled: true, help: "Record", shows: .record, stacked: stacked) { model.record() }
                 .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil || starting)
-            PresenterModeButton(present: present, big: true, line: lines ? StartWay.presenter.line : nil, stacked: stacked)
+            PresenterModeButton(present: present, big: true, line: lines ? StartWay.presenter.line : nil, stacked: stacked).tourStop(.presenter)
             StartButton(title: "Add screen", line: lines ? StartWay.screen.line : nil, icon: "plus.rectangle.on.rectangle", help: "Add screen", shows: .screen, stacked: stacked) { scene.addScreen() }
-                .disabled(present.phase != .off)
-            StreamButton(present: present, title: starting && present.streams ? "Starting" : "Open a room", line: lines ? StartWay.room.line : nil, stacked: stacked)
+                .disabled(present.phase != .off).tourStop(.addScreen)
+            StreamButton(present: present, title: starting && present.streams ? "Starting" : "Open a room", line: lines ? StartWay.room.line : nil, stacked: stacked).tourStop(.room)
         }
     }
 

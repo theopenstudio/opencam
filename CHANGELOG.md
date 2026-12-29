@@ -2,6 +2,20 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.132 (2026-12-28)
+
+- Record and Studio are one Studio, with your active rooms under it in the sidebar (ARI-1290). Home has Record now, Enter studio and Open a room.
+- Add screen adds as many as four screens, windows or apps, each saved as its own file and with its own X.
+- Presenter mode is one button, also on Control Option F from any app (ARI-1325). Turning it off gives back the screen and layout you had, and the take remembers when it was on.
+- The editor's Layout row is now View, with set views for one part, the presenter parts or the whole take.
+- In presenter mode you can draw on the screen (ARI-1326): click the pen by your face or press Control Option D. The lines are in the video, and guests see them.
+- Open a room is one card, and Leave and Close room are two buttons in the room (ARI-1324). Each room has a list of people by email. People you let in before, and the first browser to open an emailed invite, come straight in while you're there. Everybody else waits for Let in. An invite needs your own email in Settings, Calls.
+- A guest page of your own has to be put online again for that. An older page still works, and then everybody waits for Let in.
+- The tour has stops for all of this and for covered passwords (ARI-1327). Someone who saw it before gets only the new ones, once.
+- `docs/OPEN-SOURCE.md` compares OpenCam with other open source recorders. The words about guests' recordings now say what they are: made on their own computer, apart from the call.
+- Undo while recording never takes presenter mode or a new screen out of the take.
+- Checked with a made-up camera, monitors and people. Not tried yet: drawing on a real screen, two real windows at once, two real monitors, and the new door with real people.
+
 ## 1.131 (2026-12-28)
 
 - Keys and passwords in a screen recording are covered (ARI-1288). After you record, OpenCam reads the screen's text on this Mac, covers keys, tokens, codes, card numbers and passwords it is sure of for as long as they show, also while the page scrolls, and asks about what only looks like a password.
