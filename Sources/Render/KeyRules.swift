@@ -345,8 +345,9 @@ package enum KeyRules {
                 // Words that go on after a plain word are a sentence.
                 if !sure, row.words(from: e).filter({ row.raw[$0].allSatisfy { $0.isLetter } }).count >= 2 { continue }
                 let name = String(row.f[a..<b])
-                s.add(name.contains(String(fold("token"))) ? .token : name.contains(String(fold("pass"))) || name.contains("pwd") ? .password : .key,
-                      sure ? "Secret" : "Possible secret", sure, [(n, v..<e)])
+                let kind: FoundKey.Kind = name.contains(String(fold("token"))) ? .token : name.contains(String(fold("pass"))) || name.contains("pwd") ? .password : .key
+                let said = kind == .password ? "password" : "secret"
+                s.add(kind, sure ? said.capitalized : "Possible " + said, sure, [(n, v..<e)])
             }
         }
     }
