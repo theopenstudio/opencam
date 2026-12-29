@@ -31,7 +31,7 @@ Not in it: the pen in a quick screen recording or with a shared window, more col
 
 ## Not checked yet
 
-The pen is tested with made-up monitors, and the pictures were drawn in memory. On a real Mac, still to try: drawing with a real mouse and a trackpad, how the line follows the hand, the pointer turning into a dot, over an app that fills the display, on a second monitor, the pen's keys in other apps, and drawing while people are in a stream.
+The pen is tested with made-up monitors, and the pictures were drawn in memory. A real recording on one Mac, with every window under the desktop picture, showed that the pen's line is in the file and the pill and other windows of OpenCam are not, that a pen window added during a recording comes into it, and that macOS gives a click to the pen's window only while the pen is on. On a real Mac, still to try: drawing with a real mouse and a trackpad, how the line follows the hand, the pointer turning into a dot, over an app that fills the display, on a second monitor, the pen's keys in other apps, and drawing while people are in a stream.
 
 ## Decisions
 
@@ -44,4 +44,4 @@ The pen is tested with made-up monitors, and the pictures were drawn in memory. 
 
 ## Code
 
-`Sources/App/Present`: `PenModel` has on and off, the lines, the keys, the windows and the strip, `PenCanvas` the clear window over a monitor, `PenInk` the colors, the widths, the look of a line and the pointer, and `PenStrip` the strip. `PillPlaces.strip` says where the strip goes. The exception that keeps the pen's window in the picture is in `HideList.plan` and `HideWatch`, in `Sources/Capture`. The pointer is a dot by a call of macOS that is not public (`PenPointer.allow`): if it is ever gone, the pointer stays an arrow. Tests: `PenTests`.
+`Sources/App/Present`: `PenModel` has on and off, the lines, the keys, the windows and the strip, `PenCanvas` the clear window over a monitor, `PenInk` the colors, the widths, the look of a line and the pointer, and `PenStrip` the strip. `PillPlaces.strip` says where the strip goes. The exception that keeps the pen's window in the picture is in `HideList.plan` and `HideWatch`, in `Sources/Capture`. The pointer is a dot by a call of macOS that is not public (`PenPointer.allow`): if it is ever gone, the pointer stays an arrow. Tests: `PenTests`, and `PenCaptureTests`, which makes the real recording when `PEN_CAPTURE=1`.
