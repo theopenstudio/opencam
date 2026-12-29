@@ -145,6 +145,8 @@ struct PresentPill: View {
         .foregroundStyle(.white)
         .icy(PillPlaces.height / 2)
         .environment(\.colorScheme, .dark)
+        // The pen's dot is for drawing: here it is the arrow.
+        .onHover { if $0, pen { model?.pen.unpoint() } }
     }
 
     /// Filled while the pen is on. Its name and tooltip say the key.

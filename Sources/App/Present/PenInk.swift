@@ -96,10 +96,10 @@ enum PenPointer {
     /// OpenCam too, the way screen drawing apps do: with a call macOS has but does not list. Where it is not there, the arrow stays.
     static func allow(_ on: Bool) {
         typealias Connection = @convention(c) () -> Int32
-        typealias Set = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
+        typealias Change = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
         let here = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
         guard let find = dlsym(here, "_CGSDefaultConnection"), let set = dlsym(here, "CGSSetConnectionProperty") else { return }
         let id = unsafeBitCast(find, to: Connection.self)()
-        _ = unsafeBitCast(set, to: Set.self)(id, id, "SetsCursorInBackground" as CFString, on ? kCFBooleanTrue : kCFBooleanFalse)
+        _ = unsafeBitCast(set, to: Change.self)(id, id, "SetsCursorInBackground" as CFString, on ? kCFBooleanTrue : kCFBooleanFalse)
     }
 }
