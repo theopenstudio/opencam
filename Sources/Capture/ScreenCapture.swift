@@ -9,6 +9,8 @@ package final class ScreenCapture: NSObject {
     /// The size of the picture, and the part of it with something in it as fractions from the top left (nil: all). No size when it stops. Main thread.
     package var onChange: ((CGSize?, CGRect?) -> Void)?
     package var onProblem: ((String) -> Void)?
+    /// A problem that was said is over. Main thread.
+    package var onFine: ((String) -> Void)?
     /// Every new picture as it comes, and the part of it with something in it. Called in the background. For a call, which shows it to the guests.
     package func watch(_ body: ((CVPixelBuffer, CGRect?) -> Void)?) {
         queue.async { [self] in
@@ -39,6 +41,40 @@ package final class ScreenCapture: NSObject {
     /// More than anyone needs. After that, one size for the rest of the take.
     private static let most = 24
 
+    // MARK: Hidden apps and windows
+
+    var mac = HideMac.real
+    var board = HideBoard.shared
+    /// A whole monitor from the picker, apps on the hidden list, and no Screen Recording switch. true shares it as it is. Without this it is not shared.
+    package var onAsk: ((@escaping (Bool) -> Void) -> Void)?
+    /// The hidden list is applied to what is shared now. Main thread.
+    package private(set) var hidesNow = false
+    /// `hidesNow` or what is shared changed. Main thread.
+    package var onHides: (() -> Void)?
+    private var hiding: HideWatch?  // main: of the stream there is
+    private var coming: HideWatch?  // main: of the one being made ready
+    private var turn = 0  // main: which pick this is
+    /// The one stream whose pictures count, and its gate.
+    private let lock = NSLock()
+    private var live: (stream: ObjectIdentifier, gate: HideGate?)?
+
+    private func tellHides(always: Bool = false) {
+        let now = running && monitorID != nil && hiding?.applies == true
+        guard always || now != hidesNow else { return }
+        hidesNow = now
+        onHides?()
+    }
+
+    private func watcher(own: Bool) -> HideWatch {
+        let watch = HideWatch(mac: mac, board: board, own: { [weak self] in own || self?.hidesOwnApp == true })
+        watch.onProblem = { [weak self] why in self?.onProblem?(why) }
+        watch.onFine = { [weak self] why in self?.onFine?(why) }
+        watch.onChange = { [weak self, weak watch] in if let self, watch === self.hiding { self.tellHides() } }
+        watch.onAsk = { [weak self] in self?.onAsk }
+        coming = watch
+        return watch
+    }
+
     // MARK: Picking
 
     package func choose() {
@@ -58,34 +94,100 @@ package final class ScreenCapture: NSObject {
     /// Shares a whole display without the picker, with every window of OpenCam left out of it, also ones that open later. macOS has to allow OpenCam to record the screen.
     /// Returns once it is shared. When it can't be, it says why and nothing is shared any more.
     @MainActor package func share(_ display: CGDirectDisplayID) async throws {
-        let filter = try await Self.whole(display)
+        turn += 1
+        let mine = turn, watch = watcher(own: true)
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
-            start(filter) { error in if let error { done.resume(throwing: error) } else { done.resume() } }
+            watch.prepare { [self] result in
+                guard mine == turn else { return done.resume(throwing: CancellationError()) }
+                do {
+                    let (content, plan) = try result.get()
+                    start(try HideWatch.filter(content, plan, display: display), watch) { error in
+                        if let error { done.resume(throwing: error) } else { done.resume() }
+                    }
+                } catch {
+                    if coming === watch { coming = nil }
+                    done.resume(throwing: error)
+                }
+            }
         }
     }
 
-    private static func whole(_ display: CGDirectDisplayID) async throws -> SCContentFilter {
-        let all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false), us = ProcessInfo.processInfo.processIdentifier
-        guard let one = all.displays.first(where: { $0.displayID == display }) else { throw RecorderError("That monitor is not connected any more.") }
-        return SCContentFilter(display: one, excludingApplications: all.applications.filter { $0.processID == us }, exceptingWindows: [])
-    }
-
-    /// What is on a display now, small and without OpenCam, to pick it by.
-    package static func still(of display: CGDirectDisplayID, width: Int) async -> CGImage? {
-        guard let filter = try? await whole(display), filter.contentRect.width > 0 else { return nil }
+    /// What is on a display now, small and without OpenCam and what is hidden, to pick it by.
+    @MainActor package static func still(of display: CGDirectDisplayID, width: Int) async -> CGImage? {
+        let (watch, filter) = await withCheckedContinuation { (done: CheckedContinuation<(HideWatch, SCContentFilter?), Never>) in
+            let watch = HideWatch(mac: .real, board: .shared, own: { true })
+            watch.prepare { result in
+                done.resume(returning: (watch, (try? result.get()).flatMap { try? HideWatch.filter($0.0, $0.1, display: display) }))
+            }
+        }
+        defer { watch.end() }
+        guard let filter, filter.contentRect.width > 0 else { return nil }
         let setup = SCStreamConfiguration()
         setup.width = width
         setup.height = Int(Double(width) * filter.contentRect.height / filter.contentRect.width)
         setup.showsCursor = false
-        return try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: setup)
+        let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: setup)
+        // Not when the list changed or a hidden app opened meanwhile.
+        return watch.settled && watch.gate.lets(watch.now) ? image : nil
+    }
+
+    /// Picked in the macOS picker. A whole monitor starts with the hidden list applied already.
+    private func take(_ filter: SCContentFilter) {
+        turn += 1
+        coming?.end()
+        coming = nil
+        // One window or app is what was picked, also when it is on the list.
+        guard filter.style == .display else { return start(filter) }
+        let mine = turn, list = board.list, allowed = mac.allowed()
+        guard let id = Self.monitor(filter) else {
+            if list.isEmpty { return start(filter) }
+            return refuse("OpenCam could not tell which monitor that is, so it did not share it. Pick it again.")
+        }
+        let watch = watcher(own: false)
+        if list.isEmpty, !hidesOwnApp || !allowed { return start(filter, watch) }
+        if !allowed {
+            // With nothing to hide, only our own windows are in question, and that is said once it runs.
+            guard let onAsk else { return refuse(HideWatch.refused) }
+            return onAsk { [weak self] yes in
+                guard let self, mine == self.turn else { return }
+                guard yes else { return self.refuse(nil) }
+                watch.anyway = true
+                self.start(filter, watch)
+            }
+        }
+        watch.prepare { [weak self] result in
+            guard let self, mine == self.turn else { return }
+            do {
+                let (content, plan) = try result.get()
+                self.start(try HideWatch.filter(content, plan, display: id), watch)
+            } catch {
+                // With nothing on the list it is shared as it was picked.
+                if self.board.list.isEmpty { return self.start(filter, watch) }
+                self.refuse("OpenCam could not hide an app from your screen, so it did not share it: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func refuse(_ why: String?) {
+        coming?.end()
+        coming = nil
+        if stream == nil { SCContentSharingPicker.shared.isActive = false }
+        if let why { onProblem?(why) }
     }
 
     package func stop() {
+        turn += 1
+        coming?.end()
+        coming = nil
         stream?.stopCapture { _ in }
         ended()
     }
 
     private func ended() {
+        hiding?.end()
+        hiding = nil
+        lock.withLock { live = nil }
+        running = false
         stream = nil
         picked = nil
         shown = nil
@@ -95,6 +197,7 @@ package final class ScreenCapture: NSObject {
         queue.async { self.latest = nil }
         display.flushAndRemoveImage()
         onChange?(nil, nil)
+        tellHides(always: true)
     }
 
     /// Every pixel of it, up to what the encoder takes. Even numbers, for the encoder.
@@ -123,7 +226,8 @@ package final class ScreenCapture: NSObject {
     }
 
     /// `done` hears how it went. Without it, `onProblem` does.
-    private func start(_ filter: SCContentFilter, done: ((Error?) -> Void)? = nil) {
+    private func start(_ filter: SCContentFilter, _ watch: HideWatch? = nil, done: ((Error?) -> Void)? = nil) {
+        if coming === watch { coming = nil }
         let scale = CGFloat(filter.pointPixelScale)
         var size = Self.even(CGSize(width: filter.contentRect.width * scale, height: filter.contentRect.height * scale))
         if let fileSize { size = fileSize }
@@ -137,11 +241,15 @@ package final class ScreenCapture: NSObject {
         shown = nil
         queue.async { self.style = style; self.look = nil }
         stream?.stopCapture { _ in }
+        hiding?.end()
+        hiding = watch
+        lock.withLock { live = nil }
         let new = SCStream(filter: filter, configuration: setup, delegate: self)
         do { try new.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue) } catch {
             if let done { done(error) } else { onProblem?("Could not record the screen: \(error.localizedDescription)") }
             return
         }
+        lock.withLock { live = (ObjectIdentifier(new), watch?.gate) }
         listening = false
         if sound { listen(to: new) }
         stream = new
@@ -156,39 +264,52 @@ package final class ScreenCapture: NSObject {
                     self.size = size
                     self.asked = size
                     self.running = true
-                    if self.hidesOwnApp { self.hideOwnApp(in: filter) }
+                    if self.hidesOwnApp, filter.style == .display, !self.mac.allowed() { self.onOwnApp?() }
+                    watch?.started(self.link(new, watch))
                     if self.sound != sound { self.tellSound() }
                     if self.shown == nil { self.onChange?(size, nil) }
+                    self.tellHides(always: true)
                     done?(nil)
                 }
             }
         }
     }
 
+    private func link(_ stream: SCStream, _ watch: HideWatch?) -> HideWatch.Link {
+        let id = monitorID
+        return .init(update: { content, plan, done in
+            do {
+                guard let id else { throw RecorderError("OpenCam could not tell which monitor that is.") }
+                stream.updateContentFilter(try HideWatch.filter(content, plan, display: id)) { error in DispatchQueue.main.async { done(error) } }
+            } catch { done(error) }
+        }, ask: { [weak self, weak stream] in
+            guard let self, let stream, self.stream === stream else { return }
+            stream.updateConfiguration(HideWatch.nudged(Self.setup(self.asked, sound: self.sound))) { _ in }
+        })
+    }
+
     /// OpenCam's own windows stay out of a whole display that is shared. In a call they would show the guest the call inside the call.
     /// macOS lets an app choose that only when it may record the screen. Without it the display is shared as it is.
     package var hidesOwnApp = false {
-        didSet { if hidesOwnApp != oldValue, stream != nil, let picked { hideOwnApp(in: picked) } }
-    }
-    private var picked: SCContentFilter?  // main
-    /// A whole display is shared with OpenCam on it. Main thread.
-    package var onOwnApp: (() -> Void)?
-
-    private func hideOwnApp(in filter: SCContentFilter) {
-        guard filter.style == .display, let stream else { return }
-        guard hidesOwnApp else { return stream.updateContentFilter(filter) { _ in } }
-        guard CGPreflightScreenCaptureAccess() else { onOwnApp?(); return }
-        let rect = filter.contentRect
-        Task { @MainActor [weak self] in
-            guard let all = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) else { return }
-            var display = all.displays.first { $0.frame == rect }
-            if #available(macOS 15.2, *), let id = filter.includedDisplays.first?.displayID { display = all.displays.first { $0.displayID == id } ?? display }
-            guard let self, self.stream === stream, self.hidesOwnApp, let display = display ?? (all.displays.count == 1 ? all.displays.first : nil) else { return }
-            let mine = all.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-            guard !mine.isEmpty else { return }
-            try? await stream.updateContentFilter(SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: []))
+        didSet {
+            guard hidesOwnApp != oldValue else { return }
+            coming?.changed()
+            guard stream != nil, picked?.style == .display else { return }
+            if !mac.allowed() { if hidesOwnApp { onOwnApp?() } } else { hiding?.changed() }
         }
     }
+    private var picked: SCContentFilter? { didSet { monitorID = picked.flatMap(Self.monitor) } }  // main
+    /// The monitor that is shared whole. nil: none, or a window or an app. Main thread.
+    package private(set) var monitorID: CGDirectDisplayID?
+
+    static func monitor(_ filter: SCContentFilter) -> CGDirectDisplayID? {
+        guard filter.style == .display else { return nil }
+        if #available(macOS 15.2, *), let id = filter.includedDisplays.first?.displayID { return id }
+        var id = CGDirectDisplayID(), found: UInt32 = 0
+        return CGGetDisplaysWithRect(filter.contentRect, 1, &id, &found) == .success && found == 1 && CGDisplayBounds(id) == filter.contentRect ? id : nil
+    }
+    /// A whole display is shared with OpenCam on it. Main thread.
+    package var onOwnApp: (() -> Void)?
 
     private var size = CGSize.zero  // main: what the stream is set to
     private var asked = CGSize.zero  // main: what it was last told to be
@@ -376,7 +497,7 @@ package final class ScreenCapture: NSObject {
 
 extension ScreenCapture: SCContentSharingPickerObserver {
     package func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
-        DispatchQueue.main.async { self.start(filter) }
+        DispatchQueue.main.async { self.take(filter) }
     }
 
     package func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
@@ -394,12 +515,16 @@ extension ScreenCapture: SCStreamDelegate, SCStreamOutput {
     }
 
     package func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
+        // Only from the stream there is, and only while nothing on the hidden list can be in it.
+        guard let now = lock.withLock({ live }), now.stream == ObjectIdentifier(stream) else { return }
+        let time = CMSampleBufferGetPresentationTimeStamp(sb)
         if type == .audio {
-            if hears, let voice, let samples = VoiceWriter.mono(sb) { voice.append(samples, pts: CMSampleBufferGetPresentationTimeStamp(sb)) }
+            if hears, let voice, now.gate?.hears(time) != false, let samples = VoiceWriter.mono(sb) { voice.append(samples, pts: CMSampleBufferGetPresentationTimeStamp(sb)) }
             return
         }
         guard type == .screen, let info = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
-              let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete, let image = CMSampleBufferGetImageBuffer(sb) else { return }
+              let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete, let image = CMSampleBufferGetImageBuffer(sb),
+              now.gate?.lets(time) != false else { return }
         got(image)
         func rect(_ key: SCStreamFrameInfo) -> CGRect? { (info[key] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }
         func number(_ key: SCStreamFrameInfo) -> CGFloat? { (info[key] as? NSNumber).map { CGFloat(truncating: $0) } }

@@ -24,7 +24,8 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Read an idea's script beside the camera, and link the take to it | Record it | Linking tested, not with a live recording |
 | See what each skill does and its lessons, and the styles you saved | Skills, Styles | Reading tested, screens built |
 | Say what needs you, with real numbers, and hide what is empty | Home, recent clips in the full-height right panel and Claude prompt at the bottom | Layout checked in large and compact window pictures |
-| Check live camera and microphone before recording | Home, choose an available camera. Record opens with the picture, the shared screen and the meter. Go back to Home to see them there | The move between Home and Record is tested in the real window. Live camera not tested |
+| Show the takes waiting to be cut as pictures, and open one with one click | Home, while the camera is off. One low row under the picture while it is on | Which takes and when tested, layout looked at in pictures. Clicking not tried by hand |
+| Check live camera and microphone before recording | Home, Turn on camera. The picture and mic level show there, and Record has the same picture | The picture coming with the camera and moving between Home and Record tested with a pretend camera. Live camera not tested |
 | Show what is being worked on, what is ready to look at and what was filmed in the last month | Home | Built, tests written, not run yet |
 | Start a job with a sentence, a skill, a style or an idea, and say why when it can't | The box on Home, Use it, Use this style, Start an edit | Built, tests written, not run yet. Never with the real Claude |
 | Give Claude a take, a clip or a file to work with | Attach, under the box on Home, or drag it onto the box | What a job gets tested. The menu and dragging built, not tried by hand |
@@ -192,10 +193,11 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 | Even space and round corners between the pictures in the side by side layouts, on or off, also after recording. Takes from before stay edge to edge | Margins | Tested, with masks on both, and pictures of every old layout compared pixel for pixel |
 | Keep several watermarks and show one, in a corner or in the middle of the top or bottom. The one used last is on again next time | Watermark, under Brand in the Studio's Show tab | Saving, the six places and the layer after Stop tested. The strip looked at in pictures. Not tried in a live recording |
 | A picture behind the people and the screen, in the margins, between them and beside a screen that doesn't fill its place. It can change while recording, and for any part afterwards. A file that is gone leaves the plain color, and takes without one look as before | Background, under Brand in the Studio's Show tab. In the editor, right-click the Layout row, or This part | Saving, switching during a take, the drawn picture, smooth moves and a missing file tested with made-up pictures. Record never has it, also tested. Not tried in a live recording |
-| You, your guests and the screen glide to their new places when the layout changes, in 0.4 seconds, and what comes or goes fades, in the editor and the export. One choice for the whole take. Takes from before cut, as they did | Layout Changes: Cut or Smooth, right-click the Screen row, or This part | Tested with made-up takes, wide and tall, guests included. Old takes compared frame by frame. Not yet with a real recording |
+| You, your guests and the screen glide to their new places when the layout changes, in 0.4 seconds, and what comes or goes fades, in the editor and the export. One choice for the whole take. Takes from before cut, as they did | Layout Changes: Cut or Smooth, right-click the Layout row, or This part | Tested with made-up takes, wide and tall, guests included. Old takes compared frame by frame. Not yet with a real recording |
 | Record every screen at its own size, also after switching or resizing a window | Automatic | Files and export tested, not with a live screen |
 | Remove the screen, or right-click it for more | The X on it | Built |
-| Change when and how the screen shows, after recording, with every layout, also when it never showed | Screen row in the editor | Changes and export tested, dragging built |
+| Change when and how the screen shows, after recording, with every layout, also when it never showed | Layout row in the editor | Changes and export tested, dragging built |
+| See every person and screen on a row of its own, with a bar where it is in the video, empty where hidden and stripes where not recorded. Click a bar to select it and Hide exactly that bar. Click an empty stretch to switch to that screen, show it or add the person, and Show both. One undo step each | [Timeline rows](features/editing/layout.md), under the Layout row | Tested with made-up takes: what the rows say, hiding, switching, showing, clicks and drags. Looked at in pictures drawn off screen. Not tried by hand, with VoiceOver or with a real recording |
 | Move, resize and crop your face or the screen after recording, with snapping, or nudge it with the arrow keys | Click it on the editor's picture | Tested with made-up takes and a simulated mouse, horizontal, vertical and camera-shaped, editor against export |
 | Put either one in front, hide it, or put it back where the layout has it | The buttons next to it, or right-click it | Tested |
 | Pick another layout for the part at the playhead, or for the whole take, and split a part | The row under the video, and This part. In a small window, Layout next to Original | Tested |
@@ -217,13 +219,30 @@ The camera and the screen are saved as separate videos at full size (`<take>.mov
 
 With Add screen, OpenCam's own window shows up if you record the whole screen it is on. Pick one window or app instead, or use Present.
 
+## Hide apps and windows
+
+Apps and windows that stay out of what is shared and recorded. Tested with made-up apps and windows. **Not tried on a real screen yet.** What is hidden is not recorded, so it can't be brought back. A name in the menu bar, an icon in the Dock and a password manager's popup inside a browser still show.
+
+| What | How | Status |
+|---|---|---|
+| Leave hidden apps and windows out of a whole monitor or an area, from the first picture, with their sound | Automatic | Built |
+| Hold the last good picture until macOS confirms a changed list, and say why if it can't | Automatic | Built |
+| Password managers hidden from the start, and one taken off stays off | Automatic | Tested |
+| Keep the list of apps after a restart. Windows until they close or OpenCam quits | Automatic | Tested with made-up windows |
+| Hide or show an app or a window, before or during a take | Screen on the picture, a right-click on the screen, the line in the Studio's Side panel, or Hide from Screen while presenting | What is in the menu tested, clicking built |
+| Say how many hidden things are open, with a red dot while a take records | The Screen pill and the line in the Studio | Tested, the pictures drawn off screen |
+| Add an app that isn't open, and take one off | Settings, General, Add App... and the x | The list tested, the buttons built |
+| Say so when you pick one window or app that is on the list, which then shows | Automatic | Tested with made-up apps |
+| Ask before sharing a monitor without the Screen Recording switch: Open the List, Share Anyway or Cancel | Automatic | The answers tested, the question built |
+
 ## Present
 
 A whole monitor, or several, in your take, with OpenCam's window out of the way. Tested with a made-up camera and made-up monitors. **Real monitors with a real camera have not been tried yet.**
 
 | What | How | Status |
 |---|---|---|
-| Present one or more monitors, before or during a take. The same take goes on in the same file | Present, beside Add screen | Tested, the window going away built |
+| Start by one of three big buttons, each with a line that says what it is. The bar is as high as in a take | Record, Present or Stream, when nothing records | Tested with a made-up camera |
+| Present one or more monitors, before or during a take. The same take goes on in the same file | Present: in Record's bar before a take, beside Add screen during one, and in the Studio's Control bar | Tested, the window going away built |
 | Tick monitors in a list with a picture and the name of each, or All monitors. Ticks are remembered | Click, then Present or Return, with more than one monitor | Tested, the pictures built |
 | Every chosen monitor saved whole, in a file of its own | Automatic | Tested with made-up monitors |
 | Show them Follow my mouse (the video goes where the mouse stayed about a second), Side by side, or Staggered | The list, or Show in the menu while recording | Tested with a made-up mouse |
@@ -238,6 +257,24 @@ A whole monitor, or several, in your take, with OpenCam's window out of the way.
 | Not start at all if one of the chosen monitors can't be recorded, and say why | Automatic | Tested with made-up monitors |
 | After recording: the way for the whole take, and the main monitor of a part | The layout menus, Monitors, Whole Take and Main Monitor, This Part | Tested with made-up monitors |
 | Each monitor as a track of its own in Separate Tracks and the raw package | Export | Tested with made-up monitors |
+
+## Stream
+
+Present, with people who join by a link. **Not tried with real people yet.**
+
+| What | How | Status |
+|---|---|---|
+| Start a stream, before a take or in the middle of one. The link is copied | Stream, or Let Someone Join in the menu, or People can join in the list of monitors | Built |
+| Say what is missing when guest calls are off or not set up, and open that place in Settings. Present still works | Stream | Tested, opening Settings built |
+| See and write the chat on your monitor while you present: names in colors, the time, dragged, resized and hidden, with a count of what is new | By itself with the first message, the chat button on your face, or Show Chat in the menu | Tested with made-up people, pictures looked at. The real blur and typing over another app not tried |
+| Keep the chat of each take in a file of its own, with the clock time and the time in the take. Private messages stay out of the raw package | Automatic | Tested with made-up people |
+| Several people join with the same link, at any time, also in the middle of a take. Each waits until you let them in | The card: Let in or Not now | Built |
+| Each person let in floats beside the others and has a place of their own in the video. Up to four at once, the others are heard and recorded | Automatic | Built |
+| Faces over, beside or above the screen, only the people, or only the screen, switched while recording | View in the menu | Built |
+| They see the monitor you are on, and only monitors you ticked | Automatic | Built |
+| Every camera, mic, monitor and guest recorded on its own, each guest from when they came | Automatic | Built |
+| Where the pointer was and what was clicked, beside the take. Never keys | Automatic | Built |
+| Go back with everybody still there, in the Studio. The call goes on after Stop, until you leave the room | Back to OpenCam | Built |
 | Say what is in the way before the window goes: macOS's switch, a call, a quick screen recording, a take still being saved | Automatic | Tested |
 | Leave all of OpenCam out of the picture | Automatic | Built |
 
@@ -534,7 +571,9 @@ Everything the app does, by area. Click a row to read how.
 - **Recording and fixing as you go**: Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.
 - **Screen sharing**: Show a window or app while you talk, over you, under you or side by side. Switch any time, even while recording.
 - **Present a whole monitor**: OpenCam gets out of the way, your face floats on the monitor, and both go into your take. With several monitors, take more than one.
+- **Stream to people**: Present, and people join by a link while you talk. You let each one in, they see your monitor, and everyone is recorded apart.
 - **Quick screen recording**: Record an area, a window or a whole screen from the menu bar, and drag the video into a message.
+- **Hide apps from your screen**: Keep an app or a window out of a shared or recorded screen. Password managers are hidden from the start.
 - **Import a video you filmed separately**: Bring in a video from another camera and line it up with the mic recorded here.
 - **Editing: insert, record over, masking**: Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.
 - **Notes**: Write on the picture for whoever edits the video next. A note is never in the exported picture.
@@ -551,7 +590,7 @@ Everything the app does, by area. Click a row to read how.
 
 Recording and editing should be simple. This gets you the best raw footage, without the fidgeting.
 
-- **1. Record** (`R`): Pick your camera and mic at the top. Press R to start, Space to pause and Cmd . to stop.
+- **1. Record** (`R`): Pick your camera and mic on Home and click Record there, which starts the take. In Record, press R to start, Space to pause and Cmd . to stop.
 - **2. Messed up? Mark it** (`X`): Press X, then say it again. The sentence you just said is marked to cut. Or press E to go back and fix it right away, then E again and R to keep recording.
 - **3. Fix it**: Open the Cutting room and click a take. Cut a part, record over it, or add something you forgot. Your recording is never changed, so you can always undo.
 - **4. Get help with the cuts**: In the take, click Make transcript. Then click Items and Clean up. It cuts repeats, long pauses and ums for you, and Cmd Z brings them back.
@@ -586,9 +625,9 @@ Recording and editing should be simple. This gets you the best raw footage, with
 
 #### Camera and sound
 
-- **Camera, mic and format**: Home and Record show the available camera choices while the preview is off. Select one to start it, Both when two are available, or Don't use camera to keep the preview off. On Home, choosing a camera opens Record. Hover over a live camera preview for its device controls. The camera and mic menus show your current devices. The picture is never scaled. You can't change them during a take.
+- **Camera, mic and format**: While the preview is off, Record shows the available cameras in the picture: select one to start it, Both when two are available, or Don't use camera to keep it off. On Home, click Turn on camera in the row at the top and pick a camera or Both. You stay on Home. In Record, hover over the picture for its camera and mic menus. The menus show your current devices. The picture is never scaled. You can't change them during a take.
 - **Your cameras**: Plug in a camera, or bring your iPhone near, and it shows up by itself. The camera you chose comes first. When it isn't connected, OpenCam uses another one that is. Settings, Cameras lists what is connected. Click Hide on one you never want to use, and Show to get it back. A built-in camera is unavailable when a Mac notebook is closed.
-- **Camera on and off**: To save battery, the camera and mic are only on when you need them. When the preview is off, Home and Record wait for you to select a camera. They go off when you edit, when the window is hidden, and after 2 minutes without activity. Select a camera in the picture to wake them, or press R.
+- **Camera on and off**: To save battery, the camera and mic are only on when you need them. When the preview is off, Home and Record wait for you to pick a camera. They go off when you edit, when the window is hidden, and after 2 minutes without activity. To wake them, click Turn on camera on Home, select a camera in Record's picture, or press R.
 - **Camera settings**: Hover over the camera and click Picture to choose the size, frames a second and type in a panel inside the preview. Drag its header to move it. Click outside it when done. Auto uses the best your camera offers, and tries a smaller one if nothing arrives. If your camera sends its picture the other way up, with black bars, the size is turned around for you before you record. A green dot means the picture is arriving. An Osmo sends only 720p, 1080p or 4K over USB, wide or tall. For 2.7K or 3K, click Use its card to record to its own card.
 - **Zoom the picture**: In Picture, the Zoom slider zooms in on the middle of your camera's picture, from 1x (all of it) up to 4x. The buttons jump to 1x, 1.5x, 2x or 3x, and the one you are on is filled in. With an iPhone that has two lenses there is also 0.5x, its wider lens. Choose it here, as the phone's own screen has no lens choice. The lens can't change during a take. Each time the camera starts, or comes back after a pause on the phone, the app tells the iPhone its lens again, so the picture switches once for a moment. If it still doesn't match the filled-in button, click that button. When you are zoomed in, two more sliders move left and right and up and down. Zoom is kept for each camera. Your recording always keeps the whole picture: only the finished video is zoomed, so you can change it later in the editor. A big zoom looks softer, because it is a smaller part of the picture. Zoom works with any camera.
 - **Camera look**: In Picture, when your camera can do it. Wider view turns on Center Stage, which uses an iPhone's wide lens and keeps you in the picture. It is also in Control Center. Video Effects opens the Mac's panel for Studio Light, portrait and reactions. Your Mac does not let an app change a camera's zoom or focus, so zoom is done on the picture.
@@ -651,35 +690,36 @@ Read from a script while you record. You can fix the words as you go.
 
 Record your screen while you talk. There are nine layouts, and you can switch at any time, even while recording.
 
-- **Share your screen, step by step**: 1. Hover over the picture and click Add screen.
+- **Share your screen, step by step**: 1. On Home, click Add screen above the picture. In Record, hover over the picture and click Add screen.
 2. Pick a window or app.
 3. Click a layout in the row of small pictures above the recording buttons, or press its number.
 4. Press R to record. You can switch any time while recording.
 5. Stop. You and your screen are saved as two videos.
-To change when it shows, open the take and use the Screen row of the timeline.
-- **Add screen**: Hover over the picture and click Add screen to pick a screen, window or app. A window or app is best: a whole screen can show OpenCam too. The box takes the window's shape. The size it's recorded at is at the right.
+To change when it shows, open the take and use the Layout row of the timeline.
+- **Add screen**: Puts a screen, window or app in the video with you. On Home, Add screen is above the picture, and the x beside the Screen menu takes it out again. In Record, hover over the picture. A window or app is best: a whole screen can show OpenCam too. The box takes the window's shape. The size it's recorded at is at the right.
 - **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle. In a vertical frame, Screen above me puts the whole screen across the top and the camera below it.
 - **Me over screen** (`3`): Your screen sits behind you, and you float over it. In a vertical frame, Me above screen puts you on top and the screen below.
 - **Just me** (`1`): Hides the screen. Press 2 or 3 to bring it back.
 - **Layouts** (`1 to 9`): While you share a screen, each small picture above the recording buttons is a layout. In the Studio they are in the Side panel, under People. Click one, or press its number. After the first three come Screen beside me, Side by side, Side by side with the screen wider, Round me in the corner, Me on the edge, and Only screen. A vertical frame has five. Your camera and screen are always saved whole, so you can pick another layout later.
 - **Swap sides**: In the Screen menu, or right-click the picture. Puts you on the other side when you and your screen share the picture.
 - **Fill**: Your screen covers its whole place and its edges may be cut off. Off shows all of it. It's there when you are over the screen or next to it.
-- **Margins**: Even space around and between the pictures in Side by side, Stacked, and Side by side with the screen wider, with round corners. It's on for new recordings. To turn it off, right-click the picture, or use the Screen menu. After recording, right-click a bar on the Screen row, or use This part under the video. The other layouts have their own space, and one picture alone fills the frame. In the Studio, a Background can show there. Older takes stay edge to edge until you turn it on or pick one of these layouts again.
+- **Margins**: Even space around and between the pictures in Side by side, Stacked, and Side by side with the screen wider, with round corners. It's on for new recordings. To turn it off, right-click the picture, or use the Screen menu. After recording, right-click a bar on the Layout row, or use This part under the video. The other layouts have their own space, and one picture alone fills the frame. In the Studio, a Background can show there. Older takes stay edge to edge until you turn it on or pick one of these layouts again.
+- **Faces**: Circle, Square or Wide: how the faces are cut where they float over your screen, in Round me in the corner and with several monitors side by side or staggered. It's the same for everybody. A wide face is 16 to 9. All three are as high as each other, so a face never gets smaller, unless several wide ones have to fit in a row. While you record, pick it in the Screen menu, or right-click the picture. While presenting, use Face Shape on your face, in the menu bar or in the Dock. After recording, use Faces for any part, on the Layout row or This part under the video. It's remembered for the next take.
 - **Move it**: Drag the floating rectangle to move it, or a corner to resize it. In a vertical frame, drag the dividing edge to change the sizes, or drag either panel across it to swap them. Double-click a panel, drag the picture inside it to reframe, then click outside the panel to finish. Right-click and choose Reset Size to fit the screen again. Moves you make while recording are in the video.
 - **Remove screen**: The X on your screen, or right-click it for more. You can add, change or remove a screen while recording, and the video goes on.
 - **From another app** (`Control Option 1`, `to 9`): Switches while you're in the app you're showing. Control Option Space pauses.
-- **Change it later**: Open the take. On the Screen row of the timeline, drag the ends of a bar to change when your screen shows. Right-click a bar for the other layouts, only you, or only the screen. Right-click an empty part of the row to show your screen there.
+- **Change it later**: Open the take. On the Layout row of the timeline, drag the ends of a bar to change when your screen shows. Right-click a bar for the other layouts, only you, or only the screen. Right-click an empty part of the row to show your screen there. Under it, you and your screen each have a row, where a click hides or shows one.
 - **Move your face and the screen** (`Arrows`): After recording, open the take and click your face or the screen on the picture. Drag it to move it, or drag a corner to resize it. It snaps to the edges, the middle and the margins: hold Command to turn that off. The arrow keys move it a little, and with Shift more. Crop zooms in and lets you drag what shows inside. To front, Hide and Reset are next to it, and in the right-click menu. Delete hides it. Your recordings never change.
-- **Layout for a part or the whole take**: The small pictures under the video choose what shows: only you, only the screen, or both. Click one, or press its number. It changes the part of the Screen row at the playhead. In This part, choose Use for the Whole Take to change all of it, or Split Here to change only what comes after the playhead. Reset Places puts everything back where the layout has it.
-- **Monitors after recording**: For a take with several monitors. Under the video, open This part, or right-click a bar on the Screen row. Under Monitors, Whole Take, pick Follow My Mouse, Side by Side or Staggered. Under Main Monitor, This Part, pick the monitor that part is about. The Screen row says which monitor each part shows.
-- **Layout Changes**: How one layout becomes the next in the finished video. Smooth moves you and your screen to their new places in under half a second, and what comes or goes fades. Cut switches at once. After recording, right-click a bar on the Screen row, or use This part under the video. It's one choice for the whole take. New recordings start on Smooth, and older takes stay on Cut until you change it. While you record, the picture always switches at once.
+- **Layout for a part or the whole take**: The small pictures under the video choose what shows: only you, only the screen, or both. Click one, or press its number. It changes the part of the Layout row at the playhead. In This part, choose Use for the Whole Take to change all of it, or Split Here to change only what comes after the playhead. Reset Places puts everything back where the layout has it.
+- **Monitors after recording**: For a take with several monitors. Under the video, open This part, or right-click a bar on the Layout row. Under Monitors, Whole Take, pick Follow My Mouse, Side by Side or Staggered. Under Main Monitor, This Part, pick the monitor that part is about. The Layout row says which monitor each part shows.
+- **Layout Changes**: How one layout becomes the next in the finished video. Smooth moves you and your screen to their new places in under half a second, and what comes or goes fades. Cut switches at once. After recording, right-click a bar on the Layout row, or use This part under the video. It's one choice for the whole take. New recordings start on Smooth, and older takes stay on Cut until you change it. While you record, the picture always switches at once.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
 
 #### Present
 
 Show a whole monitor, or several, while you talk, without OpenCam's window on them. Your face floats on a monitor, and in the video it is where you put it.
 
-- **Present, step by step**: 1. Hover over the picture and click Present, beside Add screen. You can do this before or during a take.
+- **Present, step by step**: 1. In Record, before a take, click the big Present button beside Record. During a take, hover over the picture and click Present, beside Add screen. In a room of the Studio, Present is in the Control bar.
 2. With more than one monitor, tick the ones you present, or click All monitors, then click Present or press Return. Your ticks are remembered.
 3. OpenCam's window goes away, a soft moving line runs around each monitor, and you are recording. If you already were, the same take goes on.
 4. Drag your face to where you want it in the video.
@@ -687,7 +727,39 @@ Show a whole monitor, or several, while you talk, without OpenCam's window on th
 - **Present**: Puts a whole monitor, or several, in your take. OpenCam's window goes away and your face floats on a monitor. With no take running, it starts one.
 - **Several monitors**: Each is saved whole in its own file. With two or more ticked, pick Show. Follow my mouse shows the monitor the mouse stayed on for about a second. Side by side shows all of them the same size. Staggered shows the mouse's monitor big and the others over its corner. Change it while recording under Show, in the menu on your face, in the menu bar or in the Dock. Your face moves with the mouse, and dragging it to another monitor makes that one the main one. If one is unplugged, your take goes on without it, and it isn't added again when you plug it back in. If one can't be recorded at the start, presenting doesn't start and says why.
 - **While you present** (`Control Option R`, `Control Option P`): Move your mouse over your face for stop and pause. Right-click it for the mic, the size of your face, Hide My Face, another monitor (or Show, with several) and Back to OpenCam. The menu bar shows the time, with a red dot, or an orange one when it's paused. Right-click it for the same menu. Control Option R stops and saves, and Control Option P pauses. The lines, your face as you see it and the menu are never in the video.
-- **Back to OpenCam**: Click OpenCam in the menu bar. Your take goes on in Record with just you, and no monitor is in it any more. The same happens when the last monitor is unplugged or macOS stops sharing it, and OpenCam says so. To change where you and the monitors are after recording, open the take and use the Screen row.
+- **Back to OpenCam**: Click OpenCam in the menu bar. Your take goes on in Record with just you, and no monitor is in it any more. When people are with you, you land in the Studio and they are all still there. The same happens when the last monitor is unplugged or macOS stops sharing it, and OpenCam says so. To change where you and the monitors are after recording, open the take and use the Layout row.
+
+#### Stream
+
+Present, with people in it. They join by one link and you let each one in. New: it has not been tried with real people on a real Mac yet.
+
+- **Stream, step by step**: 1. Once: set up guest calls, in Settings, Calls. Stream says what is missing and takes you there.
+2. Click Start stream on Home, or the big Stream button in Record. The card Invite people opens. Nothing is recorded yet and nobody can come in.
+3. Click Copy link, or type email addresses and click Email it: your mail app opens a ready mail, and you send it. With more than one monitor, tick the ones you present.
+4. Click Start streaming, or press Return. OpenCam's window goes away and you are recording. If you neither copied nor mailed the link, it is copied now.
+5. A dark panel comes up along the side of your monitor. When somebody opens the link, their picture and name show in it. Click Let in or Not now.
+6. To end the take, click Stop in the panel. The call goes on until you leave the room.
+- **Stream**: Present your screen with your face on it, and people join by a link. You let each one in. Start stream on Home and Stream in Record open Invite people first, with the link, an email field and your monitors. Nothing is recorded until Start streaming, and Esc leaves it. Right-click Stream, with several monitors, to start on them at once.
+- **Let someone join during a take**: A stream can start at any moment. While you present, choose Let Someone Join in the menu on your face, in the menu bar or in the Dock. In Record during a take, click Present and pick People can join, or right-click Present and choose Start a Stream. The take goes on in the same file. If the call can't open, the take goes on without it, and one line says why.
+- **Let people into a stream**: Everyone opens the same link, at any time, also in the middle of a take. Each one waits until you click Let in, in the panel, or on the card near your face while the panel is hidden. Nobody comes in without it, and Not now turns them away. Everyone you let in floats beside the others and has a place of their own in the video. Up to four fit in the picture at once. Anyone after that is heard and recorded, and is not in the picture.
+- **Views while you present**: Changes how you, your guests and the monitor share the video, also while recording. Pick it under View in the menu on your face, in the menu bar or in the Dock. Faces Over the Screen puts the faces over your monitor. Faces Beside the Screen and Faces Above the Screen give them their own room, so nothing covers the monitor. Just Us shows only the people, and Only the Screen only the monitor. With nobody there it says Face and Just Me. You can change it later in the editor.
+- **The stream panel**: In a stream a dark, see-through panel stands along the side of your monitor. It has the time, Pause and Stop, who is in and who waits, with Let in and Not now, Copy link and Email it, the shape of the faces and your screens. Clicks go through it everywhere but on its buttons. Hide leaves the time in the top corner, and a click brings it back. It is on the right, and moves to the left when a face lies over its buttons. Presenting alone, choose Show Panel in the menu on your face, in the menu bar or in the Dock. It is never in the video.
+- **Screens**: Every connected monitor is listed in the panel and in the menu under Screens. Click one to add it to the take or take it out, without stopping. The last one stays on. If one can't be recorded, a card near your face says why and the take goes on.
+- **Chat while you present**: What everyone writes shows in a small frosted block on your monitor, each name in a color of its own, with the time. It comes up with the first message. To write first, move your mouse over your face and click the chat button, or choose Show Chat in the menu. Click Message, write, and press Return: everyone sees it. Esc gives the keys back to the app you were in. Drag the block to move it, and drag an edge or a corner for another size. Hide it with the small x. While it is hidden, a number at your face counts the new messages. It is never in the video.
+- **What people in a stream see**: The monitor you are on, live, and each other. They see only monitors you ticked, never one you left out. They need only Chrome, Safari or Edge, with nothing to install.
+- **What a stream saves**: Each on its own: your camera, your mic, every monitor, and every guest's own recording from the moment they came, at full quality. Theirs come to this Mac during the call. Where your mouse pointer was and what you clicked is saved beside the take, as data, and so is what was written in the chat while it ran, with the times. No keys are ever recorded. The pointer is also drawn in the screen's video, as before.
+
+#### Hide apps and windows
+
+Keep an app or a window out of a shared or recorded screen. Password managers are on the list from the start. New: it has not been tried on a real screen yet.
+
+- **Hide from your screen, step by step**: 1. Share or present a whole monitor.
+2. In Record, click Screen on the picture, or right-click the shared screen. In the Studio, click the screen's line in the Side panel. While you present, stream or make a quick screen recording, choose Hide from Screen in the menu bar or in the Dock. When you present, the menu on your face has it too.
+3. Choose Hide an App or Hide a Window, and click what to hide. Choose Another App... picks one that isn't open.
+4. To show it again, click it once more. Settings, General has the list of hidden apps.
+- **Hide from a shared screen**: Viewers see what is behind a hidden window, with no box and nothing that says so. The screen's icon has a red dot while a take records, and the number of hidden things that are open. It works for calls, streams, takes and quick screen recordings. What is hidden is not recorded at all, so it can't be brought back afterwards. A hidden app's sound is left out of the screen's sound too.
+- **What stays hidden**: An app stays hidden until you show it again, also after OpenCam restarts, with every window it opens later. A window is hidden until it closes or OpenCam quits, with its other tabs, its sheets and its menus. A new window that opens over it stays hidden too, until you move it away. Password managers are hidden from the start: take any of them off the list, and an update doesn't put it back.
+- **What hiding can't do**: An app's name can still show in the menu bar, and its icon in the Dock, where a window you minimize can show as a small picture. A tab you pull out of a hidden window can show. A password manager's popup inside a browser is part of the browser's window, so it shows. One tab of a browser can't be hidden. If you pick one window or app to share, you get what you picked, also when it is on the list, and OpenCam says so. It needs macOS's Screen Recording switch: without it, sharing a whole monitor asks you first.
 
 #### Quick screen recording
 
@@ -716,7 +788,7 @@ Record two people. Everything in the Record room works here too.
 - **Bottom panel**: Under the Stage, once you are in a room: your words as you talk, and the numbers of the picture. Drag its top edge down and it folds in steps: first the numbers go, then the words, and a thin handle stays. Click the handle, or drag it up, to bring it back. It stays the way you left it. The small icons under your words open the Side panel at Mic and sound, People or Script.
 - **Side panel**: The panel beside the Stage, which is the picture with everyone in it. Its tabs are People, Chat, Script and Show, and the gear has the Studio's settings. People has who is in the studio, the layouts, and how each of you is recorded. Drag the panel's edge to make it narrower or wider: when the names of the tabs don't fit, they are icons, and each says its name under the mouse. To hide the panel, click the button in its corner. People, above the Stage, brings it back. Double-click the edge for the usual size.
 - **What you can change while recording**: At any time: the layout, the screen and how it is shown, who is in the picture, mute, markers, Star and Scrap, and inviting a guest. Held until you stop: the camera, its size and frame rate, the mic and Frame, so your recording stays one video of one size.
-- **The Control bar in the Studio**: Record or Stop, Pause, Mute, Marker, Star, Scrap and Undo. More has the rest: Cut In, Cut Out and Back Line, where your script shows, and starting over. Their keys work as always.
+- **The Control bar in the Studio**: Record or Stop, Pause, Mute, Present, Marker, Star, Scrap and Undo. Present shows your monitor, and the people in the room come along. More has the rest: Cut In, Cut Out and Back Line, where your script shows, and starting over. Their keys work as always.
 - **Studio layouts** (`1 to 9`): The same small pictures as in Record, in the Side panel under People, for whoever is there: you, your guest, a second camera and the screen. Click one, or press its number, also while recording. With you, a guest and a screen: 1 is just you, 2 the screen over you, 3 you over the screen, 4 the screen beside you both, 5 side by side, 6 stacked, 7 your guest big, 8 the screen as a stage and 9 only the screen. Swap sides and Fill are in the Screen menu. Right-click a picture for more ways. Your face is kept in the picture.
 - **Show only one**: Right-click a picture and choose Full Screen to show only that one, or Hide to take it away. Show brings it back. Everything is still recorded.
 - **Marker** (`D`): Marks this moment while you record, to find it again when you edit. It cuts nothing. Cmd Z takes it back.
@@ -743,7 +815,8 @@ Record two people. Everything in the Record room works here too.
 - **Record a call**: Start your Zoom, Meet or FaceTime call first, with the same camera if you like. In the Studio, click Share a call's window in the Side panel, and pick the call's window. The two of you share the picture, and the call's sound is recorded as your guest's own voice, apart from yours. Wear headphones, or your mic hears them too. To turn that sound off, or on for another app, right-click the call's picture and click Record Its Sound. Tell your guest you are recording.
 - **Your guest's voice**: In a podcast take, click Guest under the picture. Rename them, change how loud they are, remove noise, pick a sound, turn them off, or silence them in the part you selected. None of it changes your own voice. A cut takes both of you.
 - **Add a guest**: Did your guest record themselves? Open the podcast take, click Guest and choose Add Guest, then pick their video. It's copied into the project and lined up by sound. If it can't tell, drag their waveform until the two fit, or click Line up the clap. If they were on a call, their own video and voice take the call's place. Remove Guest takes it away, and Undo brings it back.
-- **Layout row**: Open a podcast take. Click the Layout row of the timeline to pick another layout for that stretch. Drag the ends of a bar to change when it starts and stops. Each change can be undone.
+- **Layout row**: Open a take with a screen or a second camera. Click the Layout row of the timeline to pick another layout for that stretch, or right-click it. Drag the ends of a bar to change when it starts and stops. Each change can be undone.
+- **Timeline rows**: Under the Layout row there is a row for each person and each screen. A bar means it is in the video there, an empty stretch means it is hidden, and stripes mean there is no recording of it there. Click a bar to select it, and Hide or the Delete key hides exactly that bar. Point at an empty stretch and an outline says what a click does: switch to that screen, show it, or add that person. With a screen selected, Show both puts the other one there too. The arrow beside Layout folds the rows away. Each change can be undone.
 
 ### Editing
 
@@ -1008,7 +1081,7 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 - **The studio folder**: One folder for your ideas, skills, styles and the logs of every job. OpenCam makes it: you only pick the place, when you first open the app or in Settings, Content. If you pick a folder that has these stages already, it is used as it is, and only what is missing is added. Nothing in it is ever replaced.
 - **How the studio is laid out**: It follows ICM, the Interpretable Context Methodology by Jake Van Clief and David McDermott: folders with numbers are the steps, and a short CONTEXT.md in each says what to read, what to do and what to leave there. So Claude, or any AI you open the folder with, knows where it is. In ICM each step hands on files. Here the whole idea moves to the next folder.
 - **Logs of every job**: When a job ends, the studio logs folder gets a page with the process, tools, skills, locations, steps, files and any known cost. Ratings stay in Training. Passwords and keys that can be recognized are taken out. The page is written again if the job goes on.
-- **Home**: Check your camera and mic in the middle of Home. The preview fills the available space. Choose an available camera, Both, or Don't use camera in the picture. The camera starts when you select it, and Record opens with your picture in it. Don't use camera stays on Home. Hover over a live preview to pick devices and speak to see the mic level. Record opens the recorder. Ask Claude in the box at the bottom. The full-height panel on the right shows recent clips, work and ideas. Click an item to open it.
+- **Home**: With the camera off, Home shows the takes waiting to be cut: click one, or Cut, to open it. All takes opens the Cutting room. The row above has Turn on camera, Mic and Add screen on the left, and Record and Start stream on the right. Record starts the take in one click. Start stream opens the invite, and nothing is recorded until you start there. Rest the mouse on a button to see what it does. With the camera or a screen on, its picture is there, your mic level is at its bottom right and the takes are one row under it. Hover over the picture for Picture, the power button and the frame. Ask Claude in the box at the bottom. The panel on the right shows work, new clips and ideas, and All opens the whole list.
 - **Ask a question on Home**: Type a question in the box, like What have I not used yet? or Find every clip where I talk about coffee. Claude looks in your takes, your footage and your ideas, and answers right there. It can only look. Click a clip it found to open it at that moment. Make it a job gives it more time. It needs Claude Code and works with background work off. Jobs keeps the time, outcome and tools used. The question and answer disappear when closed.
 - **Attach a take, clip or file**: Click Attach under the box: your latest take, other recent takes, new clips, or a file. Or drag one onto the box. A job with a take goes in that take's project. It can edit that take, and what it makes goes in the take's exports.
 - **Start a job from Home**: Type what Claude should make, and press Return. Pick a skill, or let Claude pick. Use it on a skill, Use this style, and Start an edit on an idea start one too. If jobs are off, it says so, with a button to Settings.
@@ -1141,6 +1214,11 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.127**: Hide apps and windows from your screen. Password managers are hidden from the start. Click Screen on the picture, the screen's line in the Studio, or Hide from Screen while you present. What is hidden is never recorded.
+- **Version 1.124**: Start a stream from Home. Record and Start stream are above the picture, with Camera, Mic and Add screen. Start stream opens the invite first: copy the link or email it, then start. While you stream, a dark panel at the side of your monitor has the time, who is there, the link, the shape of the faces and your screens. Rest the mouse on a button to see what it does.
+- **Version 1.122**: A row for every person and every screen. Under the Layout row you see who and what is in the video, and when. Click a bar to select it and Hide takes exactly that away. Click an empty stretch to switch to the other screen, show it, or add a person.
+- **Version 1.121**: Chat while you stream. What people write floats on your monitor in a small frosted block, each name in its own color. Drag it, resize it or hide it, and write back. Each take saves its chat apart, with the times.
+- **Version 1.120**: Stream. Present, and people join by a link: you let each one in, they see your monitor and float beside you, and everyone is recorded apart. Record now starts with three big buttons: Record, Present and Stream. Present is in the Studio's Control bar too.
 - **Version 1.119**: Present several monitors at once. Tick them, or All monitors. Each is saved whole, and the video follows your mouse, or shows them side by side or staggered. Change it while recording or later in the editor.
 - **Version 1.118**: Right after you stop, click Project in the bar to put the take in a project, or make a new project that starts from it. Rough take on a take in no project makes its project first, and takes you record from its cards go there.
 - **Version 1.116**: The script chat is in the editor too. Click Chat above the words and ask about the script of the take you are cutting. It is the same chat as in Record, and Use this changes the script, never the video.

@@ -20,10 +20,12 @@ struct LayoutChoicesMenu: View {
         ForEach(more) { item($0) }
         MonitorItems(edit: edit, time: time)
         let on = edit.fills(at: time), gaps = edit.gaps(at: time), swaps = edit.canSwap(at: time)
-        if swaps || on != nil || gaps != nil || edit.canBack(at: time) { Divider() }
+        let faces = edit.faces(at: time)
+        if swaps || on != nil || gaps != nil || faces != nil || edit.canBack(at: time) { Divider() }
         if swaps { Button("Swap Sides") { edit.swapSides(at: time) } }
         if let on { Toggle("Fill", isOn: Binding(get: { on }, set: { _ in edit.toggleFill(at: time) })) }
         if let gaps { Toggle("Margins", isOn: Binding(get: { gaps }, set: { _ in edit.toggleGaps(at: time) })) }
+        if let faces { Menu("Faces") { FaceChoices(shape: faces) { edit.setFaces($0, at: time) } } }
         if edit.canBack(at: time) { Menu("Background") { BackgroundChoices(edit: edit, time: time) } }
         Divider()
         LayoutChangesPicker(edit: edit)
@@ -85,6 +87,7 @@ struct LayoutPicker: View {
                 if edit.canSwap(at: time) { Button("Swap sides") { edit.swapSides(at: time) }.buttonStyle(.pill).howTo("Swap sides") }
                 if let on = edit.fills(at: time) { Button("Fill") { edit.toggleFill(at: time) }.buttonStyle(.pill(on: on)).howTo("Fill") }
                 if let gaps = edit.gaps(at: time) { Button("Margins") { edit.toggleGaps(at: time) }.buttonStyle(.pill(on: gaps)).howTo("Margins") }
+                if let faces = edit.faces(at: time) { PillMenu { FaceChoices(shape: faces) { edit.setFaces($0, at: time) } } face: { Text("Faces") }.fixedSize().howTo("Faces") }
                 if edit.canBack(at: time) { PillMenu { BackgroundChoices(edit: edit, time: time) } face: { Text("Background") }.fixedSize().howTo("Background") }
             }
         }

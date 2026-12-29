@@ -12,6 +12,7 @@ Record a piece of your screen to send to somebody. From any app, in a few second
 - The mic and the camera go on when the picker opens, so the first word and the first look are in it. They go off after it.
 - The small windows never take the front from the app you are in, and are on every desktop.
 - OpenCam's own small windows are never in the picture: the pill, your face as you see it, and the line around the area. The main window is, if it is open where you record.
+- Apps and windows on the [hidden list](hide-from-screen.md) are left out of a screen or an area. A window you pick shows, and the pill says so when it is on the list.
 - Something else can be picked in the middle of it: another area, window or screen. It pauses, and goes on as soon as you let go of an area or click a window or screen, in the same video. `Esc` goes on with what it had. If the new one can't be recorded, it goes on with the old one and says so.
 - A video keeps the shape it began with. Something of another shape is shown whole, with black beside it.
 - The video has the shape of what was picked first, at every pixel it has, with the mouse pointer. It is 30 pictures a second, also of a screen where nothing moves. It is always HEVC, whatever the codec setting.
@@ -83,6 +84,8 @@ A real screen was recorded through macOS's own recorder, and another area was pi
 | 2026-12-27 | Should `Esc` stop a recording that is going on? | No. It is needed in the apps that are being shown, and would stop them by accident. It answers the question after X, and goes back in the picker. |
 | 2026-12-27 | After an update, macOS's list showed the switch on, and OpenCam still asked for it. macOS keeps the switch for one signature, and every build had another. | Builds are signed with one key of this Mac. Open the list also clears OpenCam's own old entry, once for each build, so it never clears a switch that was just turned on (ARI-1195). |
 | 2026-12-26 | Should the app count how often this is used? | No. The app sends no analytics, by an earlier decision, and this adds none. |
+| 2026-12-28 | A quick recording of a screen showed every app on it. | It goes by the [hidden list](hide-from-screen.md) (ARI-1287). |
+
 | 2026-12-28 | On a busy or virtual Mac, macOS held the frame timer back, and a still screen was written at half the pictures. | The timer is strict. A screen recording is real-time work. (ARI-1273) |
 
 ## Code

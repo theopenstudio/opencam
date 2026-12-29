@@ -8,7 +8,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 | How it must behave, and why | These pages |
 | How the code works | [ARCHITECTURE.md](../ARCHITECTURE.md) |
 
-**Recording:** [Basic controls](recording/basics.md) · [Camera records to its own card](recording/own-card.md) · [Screen sharing](recording/screen-sharing.md) · [Present](recording/present.md) · [Quick screen recording](recording/quick-screen.md) · [Studio](recording/podcast.md) · [Reading a script and Follow Voice](recording/teleprompter.md) · [Marking mistakes](recording/marks.md) · [Notes while you record](recording/notes.md)
+**Recording:** [Basic controls](recording/basics.md) · [Camera records to its own card](recording/own-card.md) · [Screen sharing](recording/screen-sharing.md) · [Hide apps and windows](recording/hide-from-screen.md) · [Present](recording/present.md) · [Stream](recording/stream.md) · [Quick screen recording](recording/quick-screen.md) · [Studio](recording/podcast.md) · [Reading a script and Follow Voice](recording/teleprompter.md) · [Marking mistakes](recording/marks.md) · [Notes while you record](recording/notes.md)
 
 **Editing:** [Editing basics](editing/basics.md) · [Rearrange the editor](editing/layout.md) · [Versions](editing/versions.md) · [Arrange](editing/arrange.md) · [Add to a take](editing/add-to-a-take.md) · [Replace the picture](editing/replace-picture.md) · [Two camera angles](editing/angles.md) · [Fix Stretched Picture](editing/fix-stretched-picture.md) · [Items](editing/items.md) · [AI instructions and learning](editing/ai-instructions.md) · [Transcript](editing/transcript.md) · [Frame expansion](editing/rooms.md) · [Blur](editing/blur.md) · [Notes](editing/notes.md) · [Color](editing/color.md) · [Sound](editing/sound.md) · [Script](editing/script.md) · [Overlays](editing/overlays.md) · [Captions](editing/captions.md) · [Layers](editing/layers.md) · [Agents](editing/agents.md)
 
@@ -32,7 +32,7 @@ How each feature is meant to feel, and why it ended up that way. One page for ea
 |---|---|---|
 | Basic controls | Recording, pausing, muting, crash recovery. Used for real takes | Restart and Cancel with a live camera |
 | Camera records to its own card | The black picture, which takes wait, which clip is offered | A real take with a real camera |
-| Screen sharing | Files, layouts and export | Capturing a live screen, the Screen row with a mouse |
+| Screen sharing | Files, layouts and export | Capturing a live screen, the Layout row with a mouse |
 | Present | Starting in a take and with none, one and several monitors, the three ways, following the mouse, one unplugged, your face in the layout, Back, stop, pause, the keys, the menu, no permission, in a call, and the editor and export, with made-up monitors | Two real monitors with a real camera, dragging by hand, full screen, what the lines and several recordings at once cost |
 | Quick screen recording | The sums for areas and displays, a still screen, pause, mute, saving as a take, the MP4, your face in it, X and its answers, Put it back, going on in the same recording, saving before quitting, with made-up pictures and sound. A real screen, with another area picked in the middle | A real camera, macOS's own picker, dragging the video into another app, Continue as a screen recording by hand |
 | Studio | Every layout exported in every frame, undo, markers saved, a guest who joins in the middle of a take | A real call, two live cameras side by side, the Layout row with a mouse |

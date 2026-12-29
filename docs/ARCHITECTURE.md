@@ -36,6 +36,8 @@ Only `App` may use SwiftUI or AppKit. `testNoInterfaceInTheCore` checks.
 
 A quick screen recording doesn't go this way. `SnippetRecorder`, also in `Capture`, takes the picture from ScreenCaptureKit and hands it to the same `TakeWriter`, as if the screen were the camera. macOS sends a picture only when something changed, so a timer writes the last one again, 30 times a second. `SecondCapture` and `SecondWriter` film the face, and `VoiceWriter` writes the Mac's sound. All of them are on the Mac's own clock. See decision 18.
 
+What stays off a shared screen is one list, `HideBoard` in `Capture`. The app fills it (`HiddenFromScreen`), saves the apps and says when an app opens, and every capture of a whole monitor goes by it. See [Hide apps and windows](features/recording/hide-from-screen.md).
+
 `AppModel` is the window's model, and decides what the keys do. It knows which room is open (`AppRoom`: Record, Cutting room, or one of the Library's). The recorder stays in the window behind the other rooms. Home and Record attach the same native preview and wait for explicit camera selection when it is off. The camera rests in other rooms and after inactivity. WindowStatusModel monitors networking and AI clients; StorageRegistry observes external mounts and matches configured destinations or explicit registrations. The persistent window status row combines these with individual camera, microphone and Jobs controls. Things that change many times a second, such as the mic level, the clock and the playhead, are objects of their own, so only they redraw.
 
 ## From an edit to a video
@@ -212,6 +214,14 @@ To add a tile:
 With several monitors, each has its own capture and writer: `SceneModel` keeps one more `ScreenCapture` for each beside the first, all on the take's clock. The first is `screen:0` as always, the others `screen:1` and up, in `.monitor2.screen.mov` and up (see [FORMAT.md](FORMAT.md)). What the video shows is only layouts, so it can all be changed later. To play and export, each extra monitor is drawn on a card track of its own, filled only where it shows, so a hidden one is not decoded. `--selftest monitors <dir>` records a made-up 4K camera and two monitors at once (real ones when macOS has them and allows it, else made up) and counts lost pictures. `--selftest layouts` draws the layouts with two monitors.
 
 *Instead of:* a quick screen recording with the face on. That is another recorder and another kind of take, and it can't start in the middle of one.
+
+### 21. A stream is the Studio's call and the take's recording
+
+Stream is Present with people in it (see [Stream](features/recording/stream.md)). There is one call system, the Studio's: a stream is a room that OpenCam makes and uses again (`StreamFlow`), so the door, the guests' own recordings and their transfer are the same code. There is one recording, the take's. Present only changes how it is shown.
+
+The call is a web page in WebKit, and WebKit slows pages it thinks nobody sees. Measured with a hidden app on 2026-12-28: a page in a hidden window runs its timers at half speed or less and draws nothing. In a panel with `canHide = false`, also a see-through one, it runs at full speed. So while you present, the call's page is always in a window that stays, moved there before OpenCam's window hides.
+
+*Instead of:* a call of its own inside Present, which would be a second door, a second recorder and a second set of files. Or inviting only from a room of the Studio, where one has to know beforehand that somebody comes.
 
 ### Shared camera preview
 

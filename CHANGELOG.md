@@ -2,9 +2,65 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.119.2 (2026-12-28)
+## 1.127.1 (2026-12-28)
 
 - A quick screen recording asks macOS not to hold back its frame timer, so a screen where nothing moves is still written thirty times a second. Seen on GitHub's virtual Mac, where it came out at half that (ARI-1273).
+
+## 1.127 (2026-12-28)
+
+- Hide apps and windows from the shared screen (ARI-1287): in calls, streams, takes and quick screen recordings. Viewers see what is behind, and what is hidden is not recorded at all.
+- Password managers are on the list from the start. An app stays hidden until you show it again, a window until it closes or OpenCam quits.
+- The menu is on the Screen pill, on a right-click on the shared screen, on a line for each screen in the Studio's Side panel, and under Hide from Screen while you present. Settings, General has the list.
+- A hidden window's other tabs, sheets and menus stay hidden with it. A new window that opens over it does too, until it is moved away.
+- Tested with made-up apps and windows. Not tried on a real screen yet.
+
+## 1.126 (2026-12-28)
+
+- Home with the camera off shows your takes instead of a black box (ARI-1291): today's takes with no cuts as big pictures with a Cut button, or the latest ones, and All takes.
+- With the camera or a screen on, the picture is there with the mic level at its corner, and the takes are one row under it.
+- The camera button in Home's row says Turn on camera, and offers each camera, Both and the camera's own card. A power button beside it turns it off.
+- The right panel shows Working now and To review first, then three new clips and three ideas, each with All, and fits a 1440 by 900 window.
+- Checked with made-up takes, a pretend camera and pictures drawn off screen. Not tried with a real camera yet.
+
+## 1.124 (2026-12-28)
+
+- Start a stream from Home (ARI-1283): above the picture, outside it and always there, are Camera, Mic, Add screen, Record and Start stream. Record starts the take in one click.
+- Start stream, and Stream in Record, open Invite people first: the link with Copy link, an email line for one or more people, and which monitors. Nothing is recorded and nobody can come in before Start streaming. Email it opens a ready mail in your own mail app.
+- A dark see-through panel along the side of your monitor while you stream: the time, Pause and Stop, who is in and who waits, the link, the shape of the faces and your screens. Clicks go through it everywhere but on its buttons. Hide leaves the time in the corner. Never in the video.
+- Screens go in and out of a take while it runs. Each is saved whole in a file of its own.
+- Faces over a screen can be Circle, Square or Wide, for everybody at once, also while recording and later in the editor, for each part. Older takes look as they did.
+- Rest the mouse on a way to start, or on a button above Home's picture, and a small moving picture shows what it does.
+- Choosing a camera on Home stays on Home. It opened Record before.
+- Checked with made-up monitors, people and pictures drawn off screen. Not tried with real people, or on a real screen, yet.
+
+## 1.122 (2026-12-28)
+
+- Timeline rows (ARI-1282): under the Layout row there is a row for each person and each screen. A bar means it is in the video there, an empty stretch that it was recorded and is hidden, stripes that there is no recording of it.
+- A click on a bar selects it. Hide, the Delete key or a right-click hides exactly that bar, also over several layouts, in one undo step. The last one in the picture stays.
+- A click on an empty stretch switches to that screen, shows it or adds the person, for as long as the dashed outline says. With a screen picked, Show both adds the other one.
+- The row is called Layout in every take, never Screen, and a click opens the layouts there. Its bars are gray, people are one color and screens another.
+- The arrow beside Layout folds the rows away. With all of the take in view, scrolling up and down over the timeline scrolls the part it is in.
+- Nothing about recording or saved files changed, so older takes have the rows too.
+- Checked with made-up takes and pictures drawn off screen. Not tried by hand yet.
+
+## 1.121 (2026-12-28)
+
+- Chat while you stream (ARI-1280): a small frosted block on your monitor with what everyone writes, each name in a color of its own, and the time. Write back in it without leaving the app you are in.
+- Drag it, resize it from any side, hide it. It comes up with the first message. While it is hidden, a small number at your face counts what is new. It is never in the video.
+- Each take keeps the chat written while it ran in a file of its own beside it, with the clock time and the time in the take. The raw package has it too, without private messages.
+- The Studio's chat has the same colors, and the time.
+- Not tried with real people yet.
+
+## 1.120 (2026-12-28)
+
+- Stream (ARI-1278): present, and people join by a link. You let each one in from a card on your monitor, and they see the monitor you are on.
+- Several people can join, at any time, also in the middle of a take, all with the same link. Each floats beside the others, has a place of their own in the video and a recording of their own. Up to four are in the picture at once: anyone after that is heard and recorded.
+- View, switched while recording: faces over, beside or above the screen, only the people, or only the screen.
+- A stream can start in the middle of a take. If guest calls are off or not set up, Stream says what is missing and opens that place in Settings.
+- Where your mouse pointer was and what you clicked is saved beside the take. No keys.
+- Record's bar, when nothing records: three big buttons, Record, Present and Stream, each with a line that says what it is. The buttons of a take show only during one, and the bar keeps its height.
+- Present is in the Studio's Control bar, and the people of the room come along. The small Present button over the picture shows only during a take.
+- Not tried with real people yet.
 
 ## 1.119.1 (2026-12-28)
 

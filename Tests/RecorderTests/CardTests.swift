@@ -499,7 +499,7 @@ final class CardTests: XCTestCase {
         scene.time = { at }
         scene.begin()
         XCTAssertFalse(scene.quick(7), "No screen to put beside anybody")
-        scene.linkedChanged("a")
+        scene.linkedChanged(["a"])
         XCTAssertEqual(scene.arrangement, .side)
         at = 2
         scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
@@ -538,7 +538,7 @@ final class CardTests: XCTestCase {
         scene.podcast = true
         scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
         scene.set(.overlay)
-        scene.linkedChanged("a")
+        scene.linkedChanged(["a"])
         XCTAssertEqual(scene.arrangement, .beside)
         XCTAssertEqual(Set(scene.scene.shownCards), [.me, .guest("a"), .screen(0)])
     }
@@ -825,13 +825,13 @@ final class CardTests: XCTestCase {
     /// The same keys in the Studio, for whoever is there, also with no screen. D is still Marker.
     @MainActor func testKeysInTheStudio() throws {
         let model = AppModel.shared, scene = model.scene, frame = scene.frame, room = model.room
-        defer { scene.linkedChanged(nil); scene.screen.onChange?(nil, nil); scene.set(.camera); scene.frame = frame; model.room = room }
+        defer { scene.linkedChanged([]); scene.screen.onChange?(nil, nil); scene.set(.camera); scene.frame = frame; model.room = room }
         model.room = .podcast
         scene.frame = .wide
         func press(_ n: Int) throws -> Bool {
             model.act(try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "\(n)", charactersIgnoringModifiers: "\(n)", isARepeat: false, keyCode: 0)))
         }
-        scene.linkedChanged("a")
+        scene.linkedChanged(["a"])
         XCTAssertEqual(scene.choices.map(\.title), ["Just me", "Side by side", "Stacked", "Speaker, guest big"])
         for n in 1...4 {
             XCTAssertTrue(try press(n))
@@ -844,7 +844,7 @@ final class CardTests: XCTestCase {
             XCTAssertTrue(try press(n))
             XCTAssertEqual(scene.choices.map(\.on).firstIndex(of: true), n - 1)
         }
-        scene.linkedChanged(nil)
+        scene.linkedChanged([])
         XCTAssertEqual(scene.choices.map(\.title), LayoutChoices.row(SceneLayout(), has: [.me, .screen(0)], .wide).map(\.title), "You and a screen: just as in Record")
         XCTAssertTrue(try press(7))
         model.room = .record

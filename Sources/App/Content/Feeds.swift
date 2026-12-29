@@ -47,6 +47,8 @@ import Jobs
     /// What was filmed last, newest first, and since when.
     var newest: [HomeClip] { get }
     var since: Date? { get }
+    /// How many there are in all. nil: not known.
+    var total: Int? { get }
     /// A clip by its id, or a take by its id. nil: it isn't there any more.
     func clip(_ id: String) -> HomeClip?
     /// `at`: the moment to show, in seconds.
@@ -54,6 +56,7 @@ import Jobs
 }
 
 extension LibraryFeed {
+    var total: Int? { nil }
     func open(_ id: String) { open(id, at: nil) }
 }
 

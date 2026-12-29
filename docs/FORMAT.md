@@ -16,6 +16,8 @@ Course.ftc/
     REC_20261206_171430.monitor2.screen.mov   a second monitor, recorded at the same time as .screen.mov
     REC_20261206_171430.monitor2.2.screen.mov the second monitor at another size, later
     REC_20261206_171430.monitor3.screen.mov   a third monitor, and so on
+    REC_20261206_171430.pointer.json where the pointer was and what was clicked, if a monitor was recorded
+    REC_20261206_171430.chat.json    what was written in the call's chat during the take, if anything was
   takes/
     REC_20261206_171430.json         the take's document
     REC_20261206_171430.progress.json  posting status, when set
@@ -28,7 +30,51 @@ Takes with no project are in `Inbox.ftc`, which the app shows as Unsorted. A pro
 
 While a take is being recorded, a hidden `.recording_<take>.json` is in the recordings folder, beside the projects. It has the movie's path, the camera and mic, the second camera's file and its time against the take, the take it goes into, the notes written on the picture so far (`notes`, as in the take's timeline), and which app on which Mac is recording it (for disks that can't lock files). It is gone once the take is saved. One that is left over is a take that was cut short: the app finishes it at the next start, so leave it there.
 
-## project.json
+## The pointer
+
+`<take>.pointer.json`, beside the movie, has where the pointer was and what was clicked while a whole monitor was in the take, so zooms and highlights can be made later. The pointer is in the screen's video too, as before. `schema` is `freethecam.pointer/1`. A take with no monitor in it has no such file, and neither has one of a shared window or app, a quick screen recording, or a take from before it was there. The take opens the same without it, also when it can't be read. It has no keys, no text and no window names. A click on OpenCam's own windows isn't in it: they are left out of the video. It is not in the take document's `media`, so older versions still read the document.
+
+```json
+{
+  "schema": "freethecam.pointer/1",
+  "screens": [{"n": 0, "from": 0, "to": 42.5, "w": 1920, "h": 1080}],
+  "moves": {"t": [1.017, 1.033, 6.2], "n": [0, 0, -1], "x": [0.5, 0.5042, 0], "y": [0.25, 0.2556, 0]},
+  "events": [
+    {"t": 2.4, "k": "down", "n": 0, "x": 0.5042, "y": 0.2556, "b": 0, "c": 1},
+    {"t": 2.5, "k": "up", "n": 0, "x": 0.5042, "y": 0.2556, "b": 0, "c": 1},
+    {"t": 3.1, "k": "scroll", "n": 0, "x": 0.5042, "y": 0.2556, "dx": 0, "dy": -48}
+  ]
+}
+```
+
+Times are the take's: seconds from the start, with pauses left out, to the millisecond. `n` is which monitor, as the screen files are numbered: 0 is `.screen.mov`, 1 is `.monitor2.screen.mov`. `x` and `y` are fractions of that monitor from its top left, 0 to 1.
+
+| Key | What it is |
+|---|---|
+| `screens` | Each stretch a monitor was recorded: `n`, `from`, `to`, and its size in points, `w` and `h`. One that goes and comes back, or changes size, has another entry |
+| `moves` | Four lists of the same length, one place in each for a sample. Up to 60 a second, and only when the pointer moved more than half a point. An `n` of -1: it left every recorded monitor, and nothing about it is kept until it is back. Between two samples at most 0.1 s apart it moved from one to the other; further apart, it stood where the first says |
+| `events` | In order of `t`. `k` is `down`, `up` or `scroll`. Of a button, `b` is 0 left, 1 right, 2 another, and `c` how many clicks, 2 for a double click. A scroll is one entry for a whole burst (less than 0.25 s between its steps), with where and when it began, and `dx` and `dy` added up as macOS gave them |
+
+Only what happened over a recorded monitor is there, so a drag that ends elsewhere has no `up`. Clicks on OpenCam's own windows are there too, though those windows are not in the screen's video.
+
+While the take records, `<take>.pointer.log` gets the same things a line at a time, at least once a second: `s n from w h` (a monitor comes), `e n to` (it goes), `m t n x y`, and `c t kind n x y button count dx dy`. Stop makes the `.json` from it and removes it. A take that was cut short gets its `.json` at the next start, ending where the video ends. In a raw package both are in `Pointer/`.
+
+## The chat of a take
+
+`<take>.chat.json`, beside the movie, has what you and your guests wrote in the call's chat while the take ran. `schema` is `freethecam.chat/1`. A take where nothing was written has no such file. What is written outside a take is only in the room (`room.json`, which also still keeps all of it). A take in Record that becomes a stream in the middle has its chat from then on. Like the pointer file it is not in the take document's `media`.
+
+```json
+{
+  "schema": "freethecam.chat/1",
+  "lines": [
+    {"t": 12.4, "at": "2026-12-28T15:02:11Z", "from": "guest-4f2a", "name": "Sam", "text": "Can you hear the fan?", "only": false},
+    {"t": 15, "at": "2026-12-28T15:02:14Z", "to": "guest-4f2a", "name": "Ariel", "text": "A little", "only": true}
+  ]
+}
+```
+
+`t` is the take's time, as in the pointer file: seconds from the start, with pauses left out. A line written while the take was paused has the time it is paused at. `at` is the clock time. `from` is the guest who wrote it, missing when it was you. `only` is true for a private line, between you and one guest: the one in `to` when you wrote it, the one in `from` when they did. The words are as other people wrote them, only without control characters and at most 1000 characters. It has names and private messages in it, so look before you pass a take on. In a raw package it is in `Chat/`, without the private lines.
+
 
 `schema` is `freethecam.project/1`. Also `id`, `name` and `created_at`.
 
@@ -41,6 +87,7 @@ A project with this file is a room in the Studio. `schema` is `freethecam.room/1
 | `id` | The call server's name for the room, `oc-` and 16 hex digits |
 | `made`, `last`, `closed` | When it was made, when you were last in it, and when you closed it |
 | `state` | `active`, `closed`, or `deleted`: off the list, with its recordings still in the project |
+| `stream` | `true` for the room OpenCam makes for Stream. It doesn't count toward the five open rooms. Missing in every other room |
 | `link` | The room's one link: `id` (8 letters, a part of the link), `made` and `until`. The link itself isn't saved: it is made again from this and the secret in the keychain. Missing until the first Copy Link |
 | `oldLinks` | The `id` of each link that New Link replaced, so whoever still comes with one is told |
 | `guests` | Whoever was let in by the room's link: `identity` (who they are in the call), `name`, `number` (the 2 of Guest 2) and `joined` (first let in) |
@@ -122,7 +169,7 @@ A take from the Studio also has `studio`: `"podcast"`, and `markers`: moments ma
 
 `smooth`, next to `frame` and `changes`, is true when the layouts glide into each other in the edited video (new in 1.101). New recordings have it. Missing or false: they cut, as before. `timeline.smooth` goes before it. The move itself is not saved: `changes` has only when each layout starts. Older versions ignore it and cut. Since 1.101 a take with a screen recorded beside it always has its scene saved, also when only `camera` showed. Before, a take in the `native` frame with only `camera`, not zoomed or moved, had none.
 
-A `scene` can have an `arrangement` (new in 1.99.19): `solo`, `side`, `stack`, `speaker`, `stage`, `beside` (the screen big, people in a column next to it), `wider` (side by side, the screen on two thirds), `round` (the screen whole, people in circles in a corner) or `edge` (people upright over the side of the screen), `monitors` (several monitors the same size, in the order of their numbers, people in circles over the main one) or `staggered` (the main monitor big, the others smaller over its corner, people in circles over the main one), both new in 1.119. It is never there together with `stack`. Then `cards` lists what shares the picture, the first one being the big one in `speaker`. Each has a `source`: `me` (camera 1), `camera2`, `screen:0`, `screen:1` and up (a monitor recorded beside the first), or `guest:<id>`. Record writes only `me` and screens. The Studio also writes `camera2` and guests with a picture of their own (1.100). `hidden` is true for one that isn't shown. `face` is where the face is in that camera's picture as filmed, as fractions from the top left, so it is kept when the picture is cut to fit. `screenSide` says which end the shared screen is at: `first` is left or on top, `last` is right or at the bottom, and in `round` it is the end you are not at. Missing: the layout's own way, `last` in `side`, `stack` and `stage`, `first` in the others. `gaps` true (new after 1.99.29) means even space around and between the cards of `side`, `stack` and `wider`, with round corners: a fortieth of the frame's shorter side, for both. Missing or false: edge to edge, as before. Older versions ignore it and show them edge to edge. `behind` is the picture behind the cards, by its file name in the project's `assets/` folder, the same folder as for a layer whose `job` is `you`. It fills the frame, cut evenly, wherever no card is. It can be there without an `arrangement` too, and then shows beside a screen that doesn't fill the frame. Only takes from the Studio get one while recording. Missing, or a file that isn't there: the plain color, as before. Older versions ignore it, show the plain color, and drop it when they save. `mode` is still there, as what older versions show instead. An `arrangement` or a card this version doesn't know is left out, and `mode` applies. Without an `arrangement`, `schema` stays `recorder.scene/1`.
+A `scene` can have an `arrangement` (new in 1.99.19): `solo`, `side`, `stack`, `speaker`, `stage`, `beside` (the screen big, people in a column next to it), `wider` (side by side, the screen on two thirds), `round` (the screen whole, people in circles in a corner) or `edge` (people upright over the side of the screen), `monitors` (several monitors the same size, in the order of their numbers, people in circles over the main one) or `staggered` (the main monitor big, the others smaller over its corner, people in circles over the main one), both new in 1.119. It is never there together with `stack`. Then `cards` lists what shares the picture, the first one being the big one in `speaker`. Each has a `source`: `me` (camera 1), `camera2`, `screen:0`, `screen:1` and up (a monitor recorded beside the first), or `guest:<id>`. Record writes only `me` and screens. The Studio also writes `camera2` and guests with a picture of their own (1.100). `hidden` is true for one that isn't shown. `face` is where the face is in that camera's picture as filmed, as fractions from the top left, so it is kept when the picture is cut to fit. `screenSide` says which end the shared screen is at: `first` is left or on top, `last` is right or at the bottom, and in `round` it is the end you are not at. Missing: the layout's own way, `last` in `side`, `stack` and `stage`, `first` in the others. `gaps` true (new after 1.99.29) means even space around and between the cards of `side`, `stack` and `wider`, with round corners: a fortieth of the frame's shorter side, for both. Missing or false: edge to edge, as before. Older versions ignore it and show them edge to edge. `faces` (new in 1.123) says how the faces that float over a screen are cut, in `round`, `monitors` and `staggered`, all of them the same: `square` or `wide` (16 to 9). Missing, or a word this version doesn't know: circles, as in every take from before it was there. The three are as high as each other, so a wide one is wider. A card's `box.width` is the width of the face as drawn. Older versions ignore it and show circles. `behind` is the picture behind the cards, by its file name in the project's `assets/` folder, the same folder as for a layer whose `job` is `you`. It fills the frame, cut evenly, wherever no card is. It can be there without an `arrangement` too, and then shows beside a screen that doesn't fill the frame. Only takes from the Studio get one while recording. Missing, or a file that isn't there: the plain color, as before. Older versions ignore it, show the plain color, and drop it when they save. `mode` is still there, as what older versions show instead. An `arrangement` or a card this version doesn't know is left out, and `mode` applies. Without an `arrangement`, `schema` stays `recorder.scene/1`.
 
 **Several monitors** (new in 1.119). The first screen in `cards`, shown or not, is the main monitor: the one the mouse was on. It is noted in every way of showing them, also `monitors` and `staggered`, so one can become another later. Follow my mouse is `round` (or `solo` without you) with the main monitor's card shown.
 
@@ -335,6 +382,8 @@ Not in a take. `editorTilesWide` and `editorTilesTall` hold JSON, the layout for
 A key is missing until something was moved. One that can't be read, or makes no sense, counts as missing. A tile that is missing in it gets a place by itself. The widths dragged in a layout nobody moved stay where they were, in `editorWordsWidth`, `editorTallWidth` and `editorPanelWidth`, and the timeline's height is `timelineSize` in every layout. New in 1.114.
 
 ## Registered storage, in the app's settings
+
+The `hiddenFromScreen` key holds a dictionary, the list of apps kept out of a shared screen: `version` (1), `apps` (each with `id`, the bundle id, and `name`) and `added` (the ids of the password managers that were ever put on the list, so one taken off stays off). A list that is broken or of a newer version is read as what can be read plus all the password managers, never as empty, and is not written over until the person changes it. Hidden windows are not saved, and no take says what was hidden. New in 1.123.
 
 The `registeredStorage` key holds JSON, a list of disks explicitly registered in Settings, Storage. Each entry has `id` (the volume UUID when available, otherwise the mount path) and `name` (its last known display name). The value is missing or empty before a disk is registered. Configured recording and Footage destinations are derived from their own settings; nothing about the recording format changes. New in 1.99.12.
 

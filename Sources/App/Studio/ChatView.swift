@@ -32,14 +32,16 @@ struct ChatView: View {
             }
             box
         }
-        .onAppear { chat.isShown = true }
-        .onDisappear { chat.isShown = false }
+        .onAppear { chat.shows(.studio, true) }
+        .onDisappear { chat.shows(.studio, false) }
     }
 
     private func line(_ l: ChatLine) -> some View {
         let own = l.from == nil
         return VStack(alignment: own ? .trailing : .leading, spacing: 3) {
-            Text(head(l)).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1)
+            (Text(verbatim: head(l)).fontWeight(.semibold).foregroundStyle(chat.tint(l.from))
+                + Text(verbatim: "  \(ChatTint.clock(l.at))").monospacedDigit().foregroundStyle(Kit.quiet))
+                .font(.kit(.small)).lineLimit(1)
             Text(verbatim: l.text).font(.kit(.body)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12).padding(.vertical, 8).plate(Kit.Corner.card)
         }

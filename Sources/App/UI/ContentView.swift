@@ -130,6 +130,7 @@ struct MainView: View {
         .overlay { guides }
         .tourLayer(model.tour, hidden: model.showHelp || model.showWhatsNew) { model.explain($0) }
         .onChange(of: model.edit?.take.id) { _, now in if now != nil { model.offerTour(.editor) } }
+        .overlay { StreamInviteLayer(model: model, invite: model.invite) }
         .overlay { if let asked = model.asked { AskedOverlay(asked: asked) { model.asked = nil } } }
         .confirmationDialog(model.asking?.question ?? "", isPresented: Binding(get: { model.asking != nil }, set: { if !$0 { model.asking = nil } }),
                             presenting: model.asking) { over in
@@ -531,37 +532,100 @@ struct ControlBar: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
     @ObservedObject var scene: SceneModel
+    @ObservedObject var present: PresentModel
     @Environment(\.fit) private var fit
 
     init(model: AppModel, prompter: PrompterModel) {
         self.model = model
         self.prompter = prompter
         scene = model.scene
+        present = model.present
     }
 
+    /// Nothing records, so the big buttons are the three ways to start. Not in the Studio, which records in its room.
+    var starts: Bool {
+        !model.inPodcast && model.state == .idle && model.over == nil && !model.canRecoverTake && (!model.warming || present.phase == .starting)
+    }
+
+    /// Nothing is above the buttons. They take that room too, so the bar is as high as in a take and the picture doesn't jump.
+    private var bare: Bool { !model.inPodcast && model.over == nil && !model.canRecoverTake && !model.isTaking && scene.choices.isEmpty }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // The Studio has the layouts in the Side panel, under People.
-            if scene.choices.isEmpty || model.inPodcast { extras } else {
-                // On one line with the small buttons, so the picture keeps its size when recording starts.
-                HStack(spacing: 12) {
-                    extras.fixedSize()
-                    LiveLayoutRow(scene: scene).frame(maxWidth: .infinity)
+        Group {
+            if bare {
+                VStack(alignment: .leading, spacing: 8) {
+                    // The room of the row a take has.
+                    small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") {}
+                    Color.clear.frame(height: ControlButton.height(fit))
                 }
-            }
-            if model.inPodcast { studio } else {
-                HStack(spacing: 20 * fit * fit) {
-                    HStack(spacing: 8 * fit * fit) { transport }
-                    HStack(spacing: 8 * fit * fit) { marks }.disabled(!model.isTaking)
-                    HStack(spacing: 8 * fit * fit) {
-                        script
-                        FullPictureButton(model: model, full: model.full).frame(maxWidth: 300 * fit - 80)  // 220, and 100 in the smallest window
+                .hidden().accessibilityHidden(true)
+                .overlay { row.environment(\.fillsBar, true) }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    // The Studio has the layouts in the Side panel, under People.
+                    if scene.choices.isEmpty || model.inPodcast { extras } else {
+                        // On one line with the small buttons, so the picture keeps its size when recording starts.
+                        HStack(spacing: 12) {
+                            extras.fixedSize()
+                            LiveLayoutRow(scene: scene).frame(maxWidth: .infinity)
+                        }
                     }
+                    row
                 }
             }
         }
         .padding(12)
         .glass()
+    }
+
+    @ViewBuilder private var row: some View {
+        if model.inPodcast { studio } else if starts { ways } else {
+            HStack(spacing: 20 * fit * fit) {
+                HStack(spacing: 8 * fit * fit) { transport }
+                HStack(spacing: 8 * fit * fit) { marks }.disabled(!model.isTaking)
+                HStack(spacing: 8 * fit * fit) {
+                    script
+                    FullPictureButton(model: model, full: model.full).frame(maxWidth: 300 * fit - 80)  // 220, and 100 in the smallest window
+                }
+            }
+        }
+    }
+
+    /// Record, Present and Stream, each with a line that says what it is. The lines go first when there is no room.
+    private var ways: some View {
+        HStack(spacing: 20 * fit * fit) {
+            ViewThatFits(in: .horizontal) {
+                startButtons(lines: true)
+                startButtons(lines: false)
+            }
+            HStack(spacing: 8 * fit * fit) {
+                Group {
+                    mute
+                    script
+                    FullPictureButton(model: model, full: model.full)
+                }
+                .frame(width: max(82, 112 * fit))
+            }
+            .environment(\.stackedControls, true)
+        }
+    }
+
+    private func startButtons(lines: Bool) -> some View {
+        let starting = present.phase == .starting
+        return HStack(spacing: 8 * fit) {
+            StartButton(title: model.placing ? "Saving" : model.count != nil ? "Starting" : "Record", line: lines ? StartWay.record.line : nil,
+                        key: "R", icon: "record.circle", filled: true, help: "Record", shows: .record) { model.record() }
+                .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil || starting)
+            StartButton(title: starting && !present.streams ? "Starting" : "Present", line: lines ? StartWay.present.line : nil,
+                        icon: "rectangle.inset.filled.and.person.filled", help: "Present", shows: .present) {
+                PresentPress.shared.spot = .present
+                present.press()
+            }
+            .disabled(present.phase != .off)
+            .modifier(PresentPopover(present: present, spot: .present, edge: .top))
+            .contextMenu { PresentStarts(present: present, streams: false) }
+            StreamButton(present: present, title: starting && present.streams ? "Starting" : "Stream", line: lines ? StartWay.stream.line : nil)
+        }
     }
 
     @ViewBuilder private var studio: some View {
@@ -573,6 +637,8 @@ struct ControlBar: View {
         HStack(spacing: 8 * fit) {
             Group {
                 transport
+                // The people of the room come along, so there is no Stream here.
+                if model.over == nil, model.state != .finishing { StudioPresent(present: present) }
                 Group {
                     ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() }
                     ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { model.keeper() }
@@ -647,6 +713,10 @@ struct ControlBar: View {
                           tint: .yellow, filled: paused) { model.togglePause() }
             .disabled(!model.isTaking)
         }
+        mute
+    }
+
+    private var mute: some View {
         ControlButton(model.muted ? "Unmute" : "Mute", "M", model.muted ? "mic.slash.fill" : "mic.fill", help: "Mute",
                       tint: model.muted ? .red : .white, filled: model.muted) { model.toggleMute() }
     }
@@ -666,6 +736,108 @@ struct ControlBar: View {
         if prompter.layout == .hidden || (prompter.layout == .overlay && prompter.script == nil) {
             ControlButton("Script", "T", "text.alignleft", help: "Script: side, box, off") { model.setScriptLayout(.side) }
         }
+    }
+}
+
+/// The three ways to start, and the line that says what each is.
+enum StartWay: CaseIterable {
+    case record, present, stream
+
+    var line: String {
+        switch self {
+        case .record: "You, on camera"
+        case .present: "Your screen, with your face on it"
+        case .stream: "Present, and people join by link"
+        }
+    }
+    /// Every button is as wide as the longest line needs, so they all show their lines, or none does.
+    static let longest = allCases.map(\.line).max { $0.count < $1.count }!
+}
+
+/// One of the big buttons of an idle Record.
+struct StartButton: View {
+    let title: String
+    var line: String?
+    var key = ""
+    let icon: String
+    var filled = false
+    /// The name of its entry in the help catalog.
+    let help: String
+    /// The moving picture under the mouse, in place of the words.
+    var shows: ShowKind?
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        Button(action: action) { StartFace(title: title, line: line, key: key, icon: icon, filled: filled) }
+            .buttonStyle(PressStyle())
+            .focusable(false)
+            .opacity(enabled ? 1 : 0.35)
+            .accessibilityLabel(title)
+            .howTo(help, nativeTooltip: shows == nil)
+            .showsHow(shows)
+    }
+}
+
+private struct StartFace: View {
+    let title: String
+    let line: String?
+    let key: String, icon: String
+    let filled: Bool
+    @Environment(\.fit) private var fit
+    @Environment(\.fillsBar) private var fills
+    @Environment(\.isEnabled) private var enabled
+    @State private var over = false
+
+    private var height: CGFloat? {
+        if fills { return nil }
+        return CGFloat(ControlButton.height(fit))
+    }
+    private var tallest: CGFloat? { fills ? .infinity : nil }
+    private var back: Color { filled ? Kit.stop : over && enabled ? Color.white.opacity(0.2) : Kit.fill }
+    private var edge: Color { Color.white.opacity(filled ? 0.3 : 0.14) }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous) }
+
+    var body: some View {
+        VStack(spacing: 6 * fit) {
+            name
+            if let line { words(line) }
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .frame(maxHeight: tallest)
+        .background(back, in: shape)
+        .overlay(shape.strokeBorder(edge))
+        .contentShape(shape)
+        .onHover { over = $0 }
+    }
+
+    private var name: some View {
+        HStack(spacing: 7) {
+            Image(systemName: icon).font(.system(size: 19 * max(fit, 0.8)))
+            Text(title).font(.system(size: 18 * max(fit, 0.8), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+            if !key.isEmpty { KeyCap(key) }
+        }
+    }
+
+    private func words(_ line: String) -> some View {
+        ZStack {
+            Text(StartWay.longest).hidden()
+            Text(line).opacity(filled ? 0.9 : 0.65)
+        }
+        .font(.system(size: 12 * max(fit, 0.92))).lineLimit(1)
+    }
+}
+
+private struct FillsBarKey: EnvironmentKey { static let defaultValue = false }
+
+private extension EnvironmentValues {
+    /// The bar's buttons are as high as the whole bar.
+    var fillsBar: Bool {
+        get { self[FillsBarKey.self] }
+        set { self[FillsBarKey.self] = newValue }
     }
 }
 
@@ -732,10 +904,23 @@ struct ControlFace: View {
     @Environment(\.tallControls) private var tall
     @Environment(\.keylessControls) private var keyless
     @Environment(\.iconControls) private var icons
+    @Environment(\.fillsBar) private var fills
     @Environment(\.isEnabled) private var enabled
     @State private var over = false
 
     private var textColor: Color { filled && tint != .red ? .black : .white }
+    /// nil: as high as the bar.
+    private var height: CGFloat? {
+        if icons { return 34 }
+        if fills { return nil }
+        return CGFloat(ControlButton.height(fit, tall: tall))
+    }
+    private var tallest: CGFloat? { fills ? .infinity : nil }
+    private var back: Color {
+        if filled { return tint == .red ? Kit.stop : tint == .yellow ? Kit.amber : tint }
+        return over && enabled ? Color.white.opacity(0.2) : Kit.fill
+    }
+    private var edge: Color { Color.white.opacity(filled ? 0.3 : 0.14) }
 
     var body: some View {
         VStack(spacing: 5 * fit) {
@@ -764,9 +949,10 @@ struct ControlFace: View {
         .foregroundStyle(textColor)
         .padding(.horizontal, icons ? 0 : 3)
         .frame(maxWidth: .infinity)
-        .frame(height: icons ? 34 : ControlButton.height(fit, tall: tall))
-        .background(filled ? tint == .red ? Kit.stop : tint == .yellow ? Kit.amber : tint : over && enabled ? .white.opacity(0.2) : Kit.fill, in: shape)
-        .overlay(shape.strokeBorder(.white.opacity(filled ? 0.3 : 0.14)))
+        .frame(height: height)
+        .frame(maxHeight: tallest)
+        .background(back, in: shape)
+        .overlay(shape.strokeBorder(edge))
         .contentShape(shape)
         .onHover { over = $0 }
     }

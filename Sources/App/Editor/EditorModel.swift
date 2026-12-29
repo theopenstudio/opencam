@@ -342,8 +342,19 @@ final class EditorModel: ObservableObject {
         var sections: [Timeline.Block]?
         var blocks: [Timeline.Range]?
         var editedLength: Double?
+        var items: ItemData?
     }
     private var layout = Layout()
+
+    /// What the rows of items are worked out from, asked for all the time while the timeline draws.
+    var itemData: ItemData {
+        if let items = layout.items { return items }
+        let value = makeItemData()
+        layout.items = value
+        return value
+    }
+    /// When in the recording the selected item was picked, so its bar stays the picked one while the playhead moves on.
+    @Published var pickedAt = 0.0
 
     var editedLength: Double {
         if let length = layout.editedLength { return length }
@@ -371,7 +382,7 @@ final class EditorModel: ObservableObject {
         var range: Timeline.Range { .init(start: shown.range.start + offset, end: shown.range.end + offset) }
     }
 
-    /// Made of more than one picture side by side or on each other: for two people, or your face on a screen recording. Only then the Layout row takes the place of the Screen row.
+    /// Made of more than one picture side by side or on each other: for two people, or your face on a screen recording. A take like that is laid out as a whole, with its guests.
     var podcast: Bool { take.podcast || take.ofScreen }
 
     /// The files in this take with something to lay out, and where they start.
@@ -452,7 +463,10 @@ final class EditorModel: ObservableObject {
         func placed(_ was: SceneLayout) -> SceneLayout {
             // Its own crop, file and zoom, as they were at that moment.
             var new = was
-            (new.mode, new.box, new.arrangement, new.cards, new.stack, new.gaps) = (scene.mode, scene.box, scene.arrangement, scene.cards, scene.stack, scene.gaps)
+            // Each moment keeps the shape its faces had, and one that had no layout takes the picked one's.
+            let shape = (was.arrangement == nil ? scene.faces : was.faces) ?? .circle
+            (new.mode, new.box, new.arrangement, new.cards, new.stack, new.gaps) = (scene.mode, scene.box, scene.arrangement, scene.shaped(shape).cards, scene.stack, scene.gaps)
+            new.faces = new.arrangement == nil || shape == .circle ? nil : shape
             if new.arrangement == nil { new.screenSide = nil }
             if new.arrangement == nil, new.mode != .background { new.fill = nil }
             for (source, face) in faces { new = new.knowing(face, in: source) }
@@ -493,6 +507,13 @@ final class EditorModel: ObservableObject {
     func toggleGaps(at t: Double) {
         guard let on = gaps(at: t), let part = layoutPart(at: t) else { return }
         change("Margins") { relayout(&$0, part.file) { $0.change(part.shown) { var new = $0; new.gaps = !on; return new } } }
+    }
+
+    /// The shape of the faces there. nil: none floats over a screen.
+    func faces(at t: Double) -> FaceShape? { layout(at: t).flatMap { $0.scene.floatsFaces ? $0.scene.faces ?? .circle : nil } }
+    func setFaces(_ new: FaceShape, at t: Double) {
+        guard faces(at: t) != nil, let part = layoutPart(at: t) else { return }
+        change("Faces") { relayout(&$0, part.file) { $0.change(part.shown) { $0.shaped(new) } } }
     }
 
     /// The Studio's backgrounds, newest first.
@@ -1577,6 +1598,7 @@ final class EditorModel: ObservableObject {
         endNudge()
         var card = false
         if case .card? = selection { card = true }
+        if card { pickedAt = head.recorded }
         if card || selectedBlur != nil { waitForMove() }
         if !card, cropping { cropping = false }
         guard !picking else { return }

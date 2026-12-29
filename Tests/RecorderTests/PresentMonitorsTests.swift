@@ -21,7 +21,7 @@ final class PresentMonitorsTests: XCTestCase {
     private let one = Monitor(id: 91, name: "Desk", frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), room: CGRect(x: 0, y: 70, width: 1920, height: 985))
     private let two = Monitor(id: 92, name: "Wall", frame: CGRect(x: 1920, y: 0, width: 2560, height: 1440), room: CGRect(x: 1920, y: 0, width: 2560, height: 1415))
     private let three = Monitor(id: 93, name: "Side", frame: CGRect(x: -1280, y: 0, width: 1280, height: 720), room: CGRect(x: -1280, y: 0, width: 1280, height: 700))
-    private let keys = ["recordingsFolder", "project", "frame", "screenFill", AfterStop.key, "afterTake", "presentFacePlace", "presentFaceSize", "presentMonitors", "presentWay"]
+    private let keys = ["recordingsFolder", "project", "frame", "screenFill", AfterStop.key, "afterTake", "presentFacePlace", "presentFaceSize", "presentMonitors", "presentWay", "presentView", "faceShape"]
 
     override func setUp() async throws {
         _ = NSApplication.shared

@@ -55,7 +55,7 @@ struct CameraSurface<Picture: View>: View {
     /// Under the bar.
     private var under: Double { fills ? StageLayout.Kind.over.bar : 56 }
 
-    private var controlsVisible: Bool { (full.on ? full.shown : hovering) || model.showCamera || model.tour.isOpen || model.present.choosing }
+    private var controlsVisible: Bool { (full.on ? full.shown : hovering) || model.showCamera || model.tour.isOpen || model.present.choosing && model.isTaking }
 
     private var pictureInspector: some View {
         GeometryReader { geo in
@@ -113,48 +113,64 @@ struct CameraControls: View {
 
     private func row(compact: Bool) -> some View {
         HStack(spacing: compact ? 4 : 7) {
+            // On Home the camera and the mic are in the row above the picture.
             HStack(spacing: compact ? 4 : 7) {
-                PillMenu {
-                    Picker("Camera", selection: Binding(get: { model.ownCard ? AppModel.card : model.cameraID ?? "" }, set: { model.selectCamera($0) })) {
-                        if model.cameraID == nil, !model.ownCard { Text("No camera").tag("") }
-                        ForEach(model.cameras) { Text($0.name).tag($0.id) }
-                        Divider()
-                        Text("Camera records to its own card").tag(AppModel.card)
-                    }.pickerStyle(.inline).labelsHidden()
-                } face: {
-                    Image(systemName: model.ownCard ? "sdcard" : "video")
-                    if !compact { Text(model.ownCard ? "On its own card" : model.cameraName ?? "No camera").lineLimit(1) }
+                if !home {
+                    CameraMenu(model: model, words: !compact).howTo("Camera, mic and format", model.held ?? model.cameraName ?? "No camera")
+                    MicMenu(model: model, name: compact ? String((model.micName ?? "No mic").prefix(11)) : model.micName ?? "No mic")
+                        .howTo("Camera, mic and format", model.held ?? model.micName ?? "No mic")
                 }
-                .fixedSize().accessibilityLabel("Camera: \(model.cameraName ?? "No camera")")
-                .howTo("Camera, mic and format", model.held ?? model.cameraName ?? "No camera")
-                .disabled(model.state != .idle)
-                PillMenu {
-                    MicrophonePicker(model: model)
-                } face: {
-                    Image(systemName: "mic")
-                    Text(compact ? String((model.micName ?? "No mic").prefix(11)) : model.micName ?? "No mic").lineLimit(1)
-                }
-                .fixedSize().accessibilityLabel("Mic: \(model.micName ?? "No mic")")
-                .howTo("Camera, mic and format", model.held ?? model.micName ?? "No mic").disabled(model.state != .idle)
                 CameraButton(model: model, compact: compact)
             }
-            .tourStop(.pickers)
+            .tourStop(.pickers, when: !home)
             Spacer(minLength: 1)
             if home {
                 if model.cameraOn {
                     Button { model.restCamera() } label: { Image(systemName: "power") }
                         .buttonStyle(.pill).accessibilityLabel("Turn off camera and mic").howTo("Camera on and off")
                 }
-                Button { model.go(.record) } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "record.circle")
-                        if !compact { Text("Record") }
-                    }
-                }
-                .buttonStyle(.pill(on: true)).accessibilityLabel("Open Record").howTo("1. Record")
             }
-            SceneBar(model: model, scene: scene, compact: compact, presents: !home && !model.inPodcast)
+            SceneBar(model: model, scene: scene, compact: compact, presents: !home, screens: !home)
         }
+    }
+}
+
+/// The camera that films, in the bar over the picture and in Home's row.
+struct CameraMenu: View {
+    @ObservedObject var model: AppModel
+    var words = true
+
+    var body: some View {
+        PillMenu {
+            Picker("Camera", selection: Binding(get: { model.ownCard ? AppModel.card : model.cameraID ?? "" }, set: { model.selectCamera($0) })) {
+                if model.cameraID == nil, !model.ownCard { Text("No camera").tag("") }
+                ForEach(model.cameras) { Text($0.name).tag($0.id) }
+                Divider()
+                Text("Camera records to its own card").tag(AppModel.card)
+            }.pickerStyle(.inline).labelsHidden()
+        } face: {
+            Image(systemName: model.ownCard ? "sdcard" : "video")
+            if words { Text(model.ownCard ? "On its own card" : model.cameraName ?? "No camera").lineLimit(1) }
+        }
+        .fixedSize().accessibilityLabel("Camera: \(model.cameraName ?? "No camera")")
+        .disabled(model.state != .idle)
+    }
+}
+
+/// The mic that hears. `name` is what it says beside the icon. nil: only the icon.
+struct MicMenu: View {
+    @ObservedObject var model: AppModel
+    var name: String?
+
+    var body: some View {
+        PillMenu {
+            MicrophonePicker(model: model)
+        } face: {
+            Image(systemName: "mic")
+            if let name { Text(name).lineLimit(1) }
+        }
+        .fixedSize().accessibilityLabel("Mic: \(model.micName ?? "No mic")")
+        .disabled(model.state != .idle)
     }
 }
 

@@ -155,6 +155,7 @@ From OpenCam:
 | `devices` | `camera`, `mic` | The camera or mic changed, came on or went off during the call. Same shapes as in `connect`. |
 | `volume` | `value`, `guest` | How loud guests play, 0 to 1. With `guest`, only that one, on top of the volume for all. |
 | `fit` | `fit` | `cover` (fill the card) or `contain` (whole picture). |
+| `places` | `places`, `round` | Where each guest is drawn: `{guest: {x, y, width, height}}`, as fractions of the page from its top left, filled, in circles with `round`. A guest without a place is not drawn and is still heard. The page is see-through between them. `null`: all in a grid. Sent again after the page loads again. |
 | `screen` | `screen`: `{url, width, height, fps}` or `null` | What Ariel shares now, sent to the guests as a screen track of its own. The page gets each picture from `url`: 200 with a JPEG, or 204 when it's still the same. |
 | `picture` | | There is a new picture at that `url`. OpenCam says so because a covered page's own timers are slowed down. |
 | `face` | `guest`, `data` | The picture somebody at the door sent, base64. The page opens it, draws a new one at most 320 wide and answers `knock`. What isn't a small JPEG is ignored. OpenCam never opens a stranger's picture itself. |
