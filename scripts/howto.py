@@ -9,6 +9,7 @@ This writes Resources/HowTo/features.json and keeps Resources/HowTo/howto.json i
     howto.py list [--feature ID] [--section TITLE] [--since VERSION] [--no-film]
     howto.py tag ID FEATURE...        say which features a how-to is about
     howto.py film ID NAME             Resources/HowTo/Films/NAME.mp4 shows it
+    howto.py no-tour ID WHY...        why a new feature needs no stop in a tour
     howto.py check                    one line for each problem, exit 1 if any
 """
 import argparse
@@ -28,6 +29,8 @@ HOWTO = os.path.join(ROOT, "Resources/HowTo/howto.json")
 FILMS = os.path.join(ROOT, "Resources/HowTo/Films")
 # Signposts and release notes, not how-tos.
 NOT_HOWTOS = ("What you can do", "What's new")
+# A feature that is new since this version has a stop in a tour, or says why not.
+TOUR_SINCE = "1.132"
 
 
 def read(path):
@@ -131,6 +134,26 @@ def catalog(source):
                             "text": value(a["text"], constants)})
         sections.append((value(section["title"], constants), entries))
     return sections
+
+
+def tour_links(source):
+    """What the stops of the tours lead to: names of how-tos or of sections."""
+    opening = re.search(r"static let tourStops\b[^=]*=\s*\[", source)
+    if not opening:
+        return set()
+    return {value(arguments(stop)["learn"], {}) for stop in split(source, opening.end() - 1)}
+
+
+def without_tour(records, links):
+    """Features that are new, have no stop in a tour, and don't say why. With the how-to to say it on."""
+    first, covered = {}, set()
+    for r in records:
+        for name in r["features"]:
+            first.setdefault(name, []).append(r)
+            if r["entry"] in links or r["section"] in links or r.get("tour"):
+                covered.add(name)
+    return [(name, rs[0]["id"]) for name, rs in first.items()
+            if name not in covered and all(numbers(r["added"]) >= numbers(TOUR_SINCE) for r in rs)]
 
 
 def words_hash(entry):
@@ -284,6 +307,12 @@ def film(ident, name):
     save(records)
 
 
+def no_tour(ident, why):
+    records = load()
+    pick(records, ident)["tour"] = why
+    save(records)
+
+
 def numbers(version):
     return tuple(int(n) for n in version.split("."))
 
@@ -335,6 +364,10 @@ def problems():
             films.add(r["film"] + ".mp4")
             if not os.path.isfile(os.path.join(FILMS, r["film"] + ".mp4")):
                 found.append("film missing for %s: Resources/HowTo/Films/%s.mp4" % (ident, r["film"]))
+    if not found:
+        for name, ident in without_tour(load(), tour_links(read(CATALOG))):
+            found.append("new, but in no tour: %s. Add a stop to tourStops in HelpCatalog.swift, or say why not: "
+                         "howto.py no-tour %s WHY" % (name, ident))
     for place in wanted:
         if place not in places:
             found.append("missing record: %s in %s" % (place[1], place[0]))
@@ -358,6 +391,9 @@ def main():
     p = commands.add_parser("tag")
     p.add_argument("id")
     p.add_argument("features", nargs="+")
+    p = commands.add_parser("no-tour")
+    p.add_argument("id")
+    p.add_argument("why", nargs="+")
     p = commands.add_parser("film")
     p.add_argument("id")
     p.add_argument("name")
@@ -370,6 +406,8 @@ def main():
         listing(args)
     elif args.command == "tag":
         tag(args.id, args.features)
+    elif args.command == "no-tour":
+        no_tour(args.id, " ".join(args.why))
     elif args.command == "film":
         film(args.id, args.name)
     else:
