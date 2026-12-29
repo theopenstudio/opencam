@@ -104,6 +104,23 @@ final class KeyRulesTests: XCTestCase {
         XCTAssertEqual(under.first?.boxes.first?.minY ?? 0, 0.335, accuracy: 0.0001)
     }
 
+    /// The reader often gives a label and its value as one piece of text.
+    func testLabelAndValueInOnePiece() {
+        assertSure("Password  hunter2x9", .password, "password in one piece")
+        assertSure("PIN 4821", .password, "PIN in one piece")
+        for t in ["Password manager", "Password reset", "Password settings", "password must have 8 characters", "Pin 3 tabs"] { XCTAssertTrue(hits(t).isEmpty, t) }
+    }
+
+    /// A key without a known beginning, by the label beside it.
+    func testLabelledKeys() {
+        let hex = "9f8a7b6c5d4e3f2a" + "1b0c9d8e7f6a5b4c"
+        assertSure("API key  " + hex, .key, "hex in one piece")
+        assertSure("Client secret: " + tail, .key, "client secret")
+        XCTAssertTrue(KeyRules.hits(in: [line("Secret key", 0.1, 0.2), line(hex, 0.35, 0.2)]).contains { $0.sure }, "to the right")
+        XCTAssertTrue(KeyRules.hits(in: [line("Access token", 0.1, 0.2), line(hex, 0.1, 0.24)]).contains { $0.sure }, "under it")
+        for t in ["commit " + hex, "Secret santa 2026", "API key " + "ph" + "c_" + long, "Token count 4096", "API key settings"] { XCTAssertFalse(hits(t).contains { $0.sure }, t) }
+    }
+
     func testAsks() {
         for t in ["Password: sunflower", "API_KEY=sunflower", "4111 1111 1111 1112", "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cF0"] {
             let h = hits(t)

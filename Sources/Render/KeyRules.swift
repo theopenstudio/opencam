@@ -149,6 +149,7 @@ package enum KeyRules {
         links(&s)
         named(&s)
         labelled(&s)
+        keyed(&s)
         recovery(&s)
         cards(&s)
         codes(&s)
@@ -388,7 +389,15 @@ package enum KeyRules {
                 var j = e
                 while j < row.n, row.raw[j] == " " { j += 1 }
                 let colon = j < row.n && ":=：".contains(row.raw[j])
-                if colon { j += 1 } else if j < row.n { continue }
+                if colon { j += 1 } else if j < row.n {
+                    // "Password  hunter2x" in one piece: the label and one thing that is surely no word.
+                    let words = row.words(from: j)
+                    if i == 0, words.count == 1, word.count > 3 || row.text(i..<e) == "PIN" {
+                        let r = row.trimmed(words[0])
+                        if judgePassword(Array(row.raw[r])) == true { s.add(.password, "Password", true, [(n, r)]) }
+                    }
+                    continue
+                }
                 if word.count == 3, !colon, row.text(i..<e) != "PIN" { continue }
                 let words = row.words(from: j)
                 if let first = words.first {
@@ -401,6 +410,44 @@ package enum KeyRules {
                 }
             }
         }
+    }
+
+    private static let keyLabels = ["api key", "secret key", "access key", "secret access key", "access token", "api token", "auth token", "personal access token", "client secret", "signing secret", "webhook secret", "app secret", "secret", "token"].map { String(fold($0)) }
+
+    /// A key without a known beginning, beside or under a label that says what it is. Also one of only 0 to 9 and a to f.
+    private static func keyed(_ s: inout Search) {
+        func value(_ k: Int, _ r: Range<Int>) -> Range<Int>? {
+            let r = s.rows[k].trimmed(r), v = Array(s.rows[k].raw[r])
+            guard (16...200).contains(v.count), v.allSatisfy(isKeyChar), random(v), v.contains(where: { $0.isNumber }), !isPlaceholder(String(v)), !isNumeric(String(v)) else { return nil }
+            return r
+        }
+        for (n, row) in s.rows.enumerated() {
+            let words = row.words()
+            guard !words.isEmpty, words.count <= 5 else { continue }
+            func says(_ r: Range<Int>) -> Bool {
+                var label = String(row.f[r])
+                while let c = label.last, " :：".contains(c) { label.removeLast() }
+                return keyLabels.contains(label)
+            }
+            if words.count > 1, says(0..<words[words.count - 2].upperBound), let r = value(n, words[words.count - 1]) {
+                s.add(.key, "Secret", true, [(n, r)])
+            } else if says(0..<row.n), let k = near(s, n), s.rows[k].words().count == 1, let r = value(k, s.rows[k].words()[0]) {
+                s.add(.key, "Secret", true, [(k, r)])
+            }
+        }
+    }
+
+    /// The piece of text to the right on the same row, else the one right under it.
+    private static func near(_ s: Search, _ n: Int) -> Int? {
+        let l = s.rows[n].box
+        let right = s.rows.indices.filter { k in
+            let b = s.rows[k].box
+            return k != n && abs(b.midY - l.midY) < l.height * 0.7 && b.minX > l.maxX - 0.005 && b.minX - l.maxX < 0.45
+        }.min { s.rows[$0].box.minX < s.rows[$1].box.minX }
+        return right ?? s.rows.indices.filter { k in
+            let b = s.rows[k].box
+            return k != n && b.minY > l.maxY - l.height * 0.3 && b.minY < l.maxY + l.height * 2.2 && abs(b.minX - l.minX) < 0.02
+        }.min { s.rows[$0].box.minY < s.rows[$1].box.minY }
     }
 
     /// The value in its own piece of text: to the right on the same row, or right under the label.
