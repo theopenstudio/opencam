@@ -1,0 +1,91 @@
+import SwiftUI
+
+extension AppModel {
+    /// What Record's own button waits for, so Home's waits for it too.
+    var homeRecordWaits: Bool { !prepared || placing || state == .finishing || startingContinuation || count != nil || present.phase != .off }
+
+    /// Record on Home: goes to Record and starts the take, in one click. A recording that was cut short is asked about there first.
+    func recordFromHome() {
+        go(.record)
+        guard room == .record, !canRecoverTake else { return }
+        record()
+    }
+}
+
+/// Above Home's picture, always there: what films and hears you on the left, the two ways to start on the right.
+struct HomeStart: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var scene: SceneModel
+    @ObservedObject var present: PresentModel
+
+    init(model: AppModel) {
+        self.model = model
+        scene = model.scene
+        present = model.present
+    }
+
+    var body: some View {
+        // In a small window the names go first, then it takes two lines.
+        ViewThatFits(in: .horizontal) {
+            row(names: true)
+            row(names: false)
+            VStack(alignment: .leading, spacing: Kit.Space.s) {
+                devices(names: false)
+                HStack(spacing: Kit.Space.s) { Spacer(minLength: 0); starts }
+            }
+        }
+        .padding(Kit.Space.s).frame(maxWidth: .infinity, alignment: .leading)
+        .glass()
+        .focusable(false)
+    }
+
+    private func row(names: Bool) -> some View {
+        HStack(spacing: 7) {
+            devices(names: names)
+            Spacer(minLength: Kit.Space.m)
+            starts
+        }
+    }
+
+    private func devices(names: Bool) -> some View {
+        HStack(spacing: 7) {
+            HStack(spacing: 7) {
+                CameraMenu(model: model, words: names).howTo("Camera, mic and format", nativeTooltip: false).showsHow(.camera)
+                MicMenu(model: model, name: names ? Self.short(model.micName ?? "No mic") : nil)
+                    .howTo("Camera, mic and format", nativeTooltip: false).showsHow(.mic)
+            }
+            .tourStop(.pickers, when: model.previewAtHome)
+            HStack(spacing: 4) {
+                if scene.hasScreen {
+                    ScreenMenu(scene: scene, compact: !names, tip: false).showsHow(.screen)
+                    Button { scene.removeScreens() } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.round(22)).accessibilityLabel("Remove screen").howTo("Remove screen")
+                } else {
+                    AddScreenButton(scene: scene, compact: !names, tip: false).showsHow(.screen)
+                }
+            }
+            .tourStop(.screen, when: model.previewAtHome)
+        }
+        .fixedSize()
+    }
+
+    /// A very long name would push the others into icons.
+    static func short(_ name: String) -> String { name.count > 24 ? name.prefix(23).trimmingCharacters(in: .whitespaces) + "..." : name }
+
+    private var starts: some View {
+        HStack(spacing: Kit.Space.s) {
+            Button { model.recordFromHome() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "record.circle")
+                    Text("Record")
+                }
+            }
+            .buttonStyle(.pill(tint: Kit.stop)).disabled(model.homeRecordWaits)
+            .accessibilityLabel("Record").howTo("1. Record", nativeTooltip: false).showsHow(.record)
+            Button(present.phase == .starting ? "Starting" : "Start stream") { model.invite.open() }
+                .buttonStyle(.pillMain).disabled(model.homeRecordWaits)
+                .howTo("Stream", nativeTooltip: false).showsHow(.stream)
+        }
+        .controlSize(.large).fixedSize()
+    }
+}

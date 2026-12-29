@@ -679,6 +679,8 @@ final class SceneModel: ObservableObject {
 struct ScreenMenu: View {
     @ObservedObject var scene: SceneModel
     var compact = false
+    /// Home shows its own picture card in place of the words.
+    var tip = true
 
     var body: some View {
         let fills = LayoutChoices.canFill(scene.scene)
@@ -697,7 +699,24 @@ struct ScreenMenu: View {
             Image(systemName: "display")
             if !compact { Text("Screen") }
         }
-        .accessibilityLabel("Screen layout").howTo("Add screen")
+        .accessibilityLabel("Screen layout").howTo("Add screen", nativeTooltip: tip)
+    }
+}
+
+/// Picks a screen, window or app.
+struct AddScreenButton: View {
+    @ObservedObject var scene: SceneModel
+    var compact = false
+    var tip = true
+
+    var body: some View {
+        Button { scene.chooseScreen() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "display")
+                if !compact { Text("Add screen...") }
+            }
+        }
+        .buttonStyle(.pill).accessibilityLabel("Add screen").howTo("Add screen", nativeTooltip: tip)
     }
 }
 
@@ -762,19 +781,13 @@ struct SceneBar: View {
     var compact = false
     /// Home doesn't have it.
     var presents = false
+    /// Home has Add screen and the Screen menu in the row above the picture.
+    var screens = true
 
     var body: some View {
         HStack(spacing: compact ? 4 : 7) {
-            if !scene.hasScreen {
-                Button { scene.chooseScreen() } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "display")
-                        if !compact { Text("Add screen...") }
-                    }
-                }
-                .buttonStyle(.pill).accessibilityLabel("Add screen").howTo("Add screen")
-            } else {
-                ScreenMenu(scene: scene, compact: compact)
+            if screens {
+                if !scene.hasScreen { AddScreenButton(scene: scene, compact: compact) } else { ScreenMenu(scene: scene, compact: compact) }
             }
             // Before a take, the big buttons below start it.
             if presents, model.isTaking, !model.inLobby { PresentButton(present: model.present, compact: compact) }
@@ -787,6 +800,6 @@ struct SceneBar: View {
             }
             .fixedSize().disabled(model.state != .idle).accessibilityLabel("Frame: \(scene.frame.label)").howTo("Frame", model.held)
         }
-        .fixedSize().focusable(false).tourStop(.screen)
+        .fixedSize().focusable(false).tourStop(.screen, when: screens)
     }
 }

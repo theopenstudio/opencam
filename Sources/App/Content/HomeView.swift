@@ -55,6 +55,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: Kit.gap) {
             TimelineView(.everyMinute) { hero(now ?? $0.date) }
             ContentProblem(content: content)
+            HomeStart(model: model)
             HomeCameraCheck(model: model)
                 .frame(minHeight: 220, maxHeight: .infinity)
             if content.starter != nil {
