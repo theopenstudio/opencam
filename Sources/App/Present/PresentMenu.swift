@@ -32,6 +32,7 @@ extension PresentModel {
                 for one in all { kit.add(list, one.name, nil, checked: one.id == monitor?.id) { [weak self] in self?.move(to: one) } }
             }
         }
+        HiddenFromScreen.shared.addSubmenu(to: menu)
         menu.addItem(.separator())
         kit.add(menu, isStreaming() ? "Copy Stream Link" : "Let Someone Join", isStreaming() ? "link" : "person.badge.plus") { [weak self] in self?.invite() }
         if inStream() {

@@ -181,6 +181,7 @@ private struct PeopleView: View {
                     }
                     if let now = rooms.now, rooms.form == .calls(now.id) { CallsOffer(rooms: rooms) }
                     WaitingList(rooms: rooms)
+                    HiddenScreens(scene: scene, recording: taking)
                     if !scene.choices.isEmpty { layouts }
                     YouCard(model: model, call: call)
                     ForEach(call.guests) { guest($0) }

@@ -431,6 +431,10 @@ final class PreviewNSView: NSView {
         } else if LayoutChoices.canFill(scene.scene) { add("Fill", on: scene.fill) { scene.fill.toggle() } }
         if scene.scene.canGap { add("Margins", on: scene.gaps) { scene.gaps.toggle() } }
         if scene.arrangement == nil { add("Reset Size") { scene.resetSize() } }
+        if scene.hasScreen {
+            menu.addItem(.separator())
+            HiddenFromScreen.shared.add(scene.hideScreen, to: menu)
+        }
         return menu
     }
 
@@ -450,6 +454,8 @@ final class PreviewNSView: NSView {
             add("Change Screen...") { scene.chooseScreen() }
             add("Remove Screen") { scene.removeScreens() }
             add("Record Its Sound", on: scene.wantsSound) { scene.toggleSound() }
+            menu.addItem(.separator())
+            HiddenFromScreen.shared.add(scene.hideScreen(card), to: menu)
             menu.addItem(.separator())
         }
         if card == .camera2 {

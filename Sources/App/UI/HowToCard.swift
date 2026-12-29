@@ -160,6 +160,7 @@ private struct HowToSection: View {
             if section.title == "Notes" {
                 Button("Show Notes Tour") { notesTour() }.focusable(false).help("A short walk through notes: adding, tags, links and sending them to Claude.")
             }
+            if section.title == "Hide apps and windows" { HideSettingsButton() }
             if section.group == HelpCatalog.ai { AISettingsButton(page: .connections) { Text("Open AI settings") }.focusable(false).help("Opens the AI settings.") }
             ForEach(section.entries, id: \.name) { entry in
                 VStack(alignment: .leading, spacing: 3) {

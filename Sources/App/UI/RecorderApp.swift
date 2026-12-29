@@ -76,6 +76,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AddOnStore.shared.lookForLost()
         Task { await AgentClient.moveOver(to: AgentSettings.program) }
         SnippetModel.shared.windows.menu.install()
+        // The hidden list has to be there before anything shares a screen.
+        _ = HiddenFromScreen.shared
     }
 
     /// Right-click on OpenCam in the Dock.
@@ -255,6 +257,8 @@ struct SettingsView: View {
                     .help("Footage keeps a second copy of each take, on this Mac until its drive is plugged in. Off: nothing is copied.")
                     .padding(.top, 12)
             }
+            HiddenAppsSettings { model.openHowTo("Hide from your screen, step by step") }
+                .padding(.top, 12)
             Toggle("Ask before Record over and Insert", isOn: $model.askFirst)
                 .help("Off: they start right away, after the countdown.")
                 .padding(.top, 12)

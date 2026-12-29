@@ -379,6 +379,7 @@ final class SnippetModel: ObservableObject {
 
     func record(window: SnippetWindow) {
         start(.init(target: .window(window.id), label: window.app, icon: Mode.window.icon, rect: window.rect))
+        if trouble == nil { trouble = HiddenFromScreen.shared.note(window: window.id) }
     }
 
     // MARK: Permission
