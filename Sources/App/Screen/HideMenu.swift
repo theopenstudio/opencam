@@ -241,12 +241,16 @@ extension SceneModel {
         return whole.isEmpty ? all.first ?? HideScreen(whole: false) : HideScreen(hidesNow: whole.allSatisfy(\.hidesNow))
     }
 
+    /// What a screen in the take is called: the monitor's name, the window's title or the app's name.
     func screenName(_ source: CardSource) -> String {
-        if let id = capture(of: source)?.monitorID {
+        let capture = capture(of: source)
+        if let id = capture?.monitorID {
             return NSScreen.screens.first { $0.displayID == id }?.localizedName ?? "Monitor"
         }
-        if let title = pick.title, !title.isEmpty { return title }
-        return pick.app.flatMap { id in HiddenFromScreen.shared.running.first { $0.id == id }?.name } ?? "Shared screen"
+        let pick = capture === screen ? pick : capture?.pick ?? ScreenPick()
+        if let title = pick.title, !title.isEmpty { return title.count > 40 ? title.prefix(39) + "…" : title }
+        return pick.app.flatMap { id in HiddenFromScreen.shared.running.first { $0.id == id }?.name }
+            ?? (source == .screen(0) ? "Shared screen" : "Screen \((source.screenNumber ?? 0) + 1)")
     }
 
     /// A capture asks before it shares a monitor it can't hide anything on, and says when that changes.

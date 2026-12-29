@@ -19,8 +19,7 @@ final class AddOnTests: XCTestCase {
     private static let license = Data("Do what you like.".utf8)
 
     override func setUp() async throws {
-        dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        dir = try RanPrograms.folder()
         (wasRoot, wasTools) = (AddOns.root, VoiceClear.tools)
         AddOns.root = dir.appendingPathComponent("Free the Cam")
         VoiceClear.tools = nil
@@ -40,7 +39,6 @@ final class AddOnTests: XCTestCase {
             AppModel.shared.tell(nil)
         }
         SoundFixture.clearCaches(for: dir)
-        try? FileManager.default.removeItem(at: dir)
     }
 
     private static func sum(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }

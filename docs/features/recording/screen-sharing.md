@@ -5,6 +5,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
 ## Rules
 
 - A screen can be added, changed or removed at any time, also while recording.
+- Add screen adds one more with every click: a window, an app or a monitor, up to four, before a take or during one, in every kind of session. Each has its own capture, its own file and its own x. Two or more stand side by side with your face kept.
 - In a horizontal or camera-shaped frame the floating box takes the shape of what is shared.
 - In a vertical frame the camera and screen each fill a full-width panel. The screen starts at the shared window’s aspect ratio, within the range of the divider. Resize crops the image to fill the new panel without stretching it. Double-click either panel to drag its contents, keeping the panel filled.
 - While a screen is shared, a row of small pictures above the recording buttons shows the layouts, in the order of their number keys. One click switches, also while recording. The one on is outlined. With no screen there is no row. In a small window its pictures get smaller, then the row scrolls. It never gets taller.
@@ -28,7 +29,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
 
 ## How to
 
-1. On Home, click Add screen above the picture. In Record, hover over the picture and click Add screen. When a screen is selected, the Screen menu holds the layout, change, remove and Fill controls. Frame stays at the right of the shared hover bar.
+1. Click Add screen: in the Studio's bar, on Home above the picture, or over the picture. Click it again for one more. When a screen is selected, the Screen menu holds the layout, change, remove and Fill controls. Frame stays at the right of the shared hover bar.
 2. Click a layout in the row above the recording buttons, or press its number. From another app, hold Control and Option with the number.
    - `1` Just me.
    - `2` Screen over me, `3` Me over screen.
@@ -41,7 +42,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
    - A vertical frame has five: Just me, Screen above me, Me above screen, Round me in the corner, Only screen.
    - Swap sides, in the Screen menu or with a right-click on the picture, puts you on the other side in 4 to 8. Fill lets the screen cover its place. Margins, in the same menus, is the space between the pictures in 5 and 6.
 3. In a vertical frame, choose Screen above me or Me above screen. Drag the shared edge up or down to resize both panels. Drag either panel across the divider to swap their positions. Double-click either panel, then drag its contents to choose what shows. Click outside the panel to finish. Right-click and choose Reset Size to return to the starting sizes and centers. In other frames, drag the floating rectangle to move it, or a corner to resize it.
-4. Click the X on it to remove it. You can do all of this while recording.
+4. Click the X on one to remove it. The Screen menu also has Remove for each and Remove all screens. You can do all of this while recording.
 5. After recording, open the take and use the Layout row of the timeline to change when and how it shows, or the row of the screen under it to hide or show it with a click. Right-click a bar for every layout, Swap Sides, Fill and Margins. Right-click an empty part of the row to start one there, also in a take where you never switched. It goes on until the next bar, or for 5 seconds. Drag its ends.
    - Layout Changes, in the same menu, is how one layout becomes the next in the whole take: Smooth glides, Cut switches at once.
 6. To place things yourself, click your face or the screen on the editor's picture.
@@ -55,6 +56,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-28 | Only one screen could be added, and more only by presenting. | Every click of Add screen adds one more, up to four, each with its own file and X. The button is in the Studio's bar too (ARI-1290). |
 | 2026-12-17 | The separate camera and screen rows reduced the picture area. | Screen and Frame live in the single camera hover bar. |
 | 2026-12-06 | There was no way to show a screen. | Screen over me, and Me over screen, on keys 1 to 3. |
 | 2026-12-07 | A thin window sat in a full-size box with black around it, and was not sharp. | The box takes the window's shape, and the recording has every pixel. Fill covers the whole picture. |

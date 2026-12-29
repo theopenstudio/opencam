@@ -3,12 +3,13 @@ import SwiftUI
 
 /// The buttons the list of monitors can open on. Only one of them has it at a time, or SwiftUI opens two.
 enum PresentSpot: Equatable {
-    /// Record's big Present, the pill on the picture during a take, and the button in the Studio's Control bar.
+    /// The big Presenter mode before a take, the pill on the picture during one, and the button in the Control bar of a room or a take.
     case present, pill, studio
 
     /// The one it opens on: the one that was pressed while it is there, else the one the window has now.
     static func at(_ pressed: PresentSpot?, studio: Bool, taking: Bool) -> PresentSpot {
-        let there: [PresentSpot] = studio ? (taking ? [.studio, .pill] : [.studio]) : taking ? [.pill] : [.present]
+        // During a take the button in the bar is there with a room and without one.
+        let there: [PresentSpot] = studio ? (taking ? [.studio, .pill] : [.studio]) : taking ? [.pill, .studio] : [.present]
         return pressed.flatMap { there.contains($0) ? $0 : nil } ?? there[0]
     }
 }
@@ -72,11 +73,12 @@ struct StreamButton: View {
     @ObservedObject var present: PresentModel
     let title: String
     var line: String?
+    var stacked = false
     /// Why a right-click's start can't be.
     @State private var missing: String?
 
     var body: some View {
-        StartButton(title: title, line: line, icon: "person.2.wave.2.fill", help: "Open a room", shows: .stream) { present.app.invite.open() }
+        StartButton(title: title, line: line, icon: "person.2.wave.2.fill", help: "Open a room", shows: .stream, stacked: stacked) { present.app.invite.open() }
             .disabled(present.phase != .off)
             .popover(isPresented: Binding(get: { missing != nil }, set: { if !$0 { missing = nil } }), arrowEdge: .top) {
                 if let missing { StreamNeeds(app: present.app, why: missing) { self.missing = nil } }
@@ -156,18 +158,31 @@ struct PresentButton: View {
     }
 }
 
-/// Present in the Studio's Control bar.
-struct StudioPresent: View {
+/// Presenter mode in the Studio's bar, before a take and during one, alone or in a room. What a press does is all in here.
+struct PresenterModeButton: View {
     @ObservedObject var present: PresentModel
+    /// One of the big ways to start. Else a button like the others in the bar.
+    var big = false
+    var line: String?
+    var stacked = false
+    /// Off: the icon alone, where the bar has no room for words.
+    var words = true
 
     var body: some View {
-        ControlButton(present.phase == .starting ? "Starting" : "Present", "", "rectangle.inset.filled.and.person.filled", help: "Present") {
-            PresentPress.shared.spot = .studio
-            present.press()
+        let title = present.phase == .starting && !present.streams ? "Starting" : "Presenter mode"
+        let icon = "rectangle.inset.filled.and.person.filled"
+        Group {
+            if big { StartButton(title: title, line: line, icon: icon, help: "Present", shows: .present, stacked: stacked, action: press) }
+            else { ControlButton(words ? title : "", "", icon, help: "Present", action: press).accessibilityLabel(title) }
         }
         .disabled(present.phase != .off)
-        .modifier(PresentPopover(present: present, spot: .studio, edge: .top))
+        .modifier(PresentPopover(present: present, spot: big ? .present : .studio, edge: .top))
         .contextMenu { PresentStarts(present: present, streams: false) }
+    }
+
+    private func press() {
+        PresentPress.shared.spot = big ? .present : .studio
+        present.press()
     }
 }
 

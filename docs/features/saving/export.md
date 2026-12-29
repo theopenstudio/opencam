@@ -5,6 +5,7 @@ Get the video out.
 ## Rules
 
 - What you see in the editor is what is exported.
+- A finished video has the [keys and passwords](../editing/keys.md) in its screen covered. It waits for that look, and asks about what is left. The raw package and the separate tracks show everything.
 - An export never replaces an earlier one.
 - Size: Same as camera (the default), 1080p or 4K. The frame keeps its shape: 1080p fits in 1920 x 1080 and 4K in 3840 x 2160, lying or standing, so a square is 1080 x 1080 or 2160 x 2160. The menu shows the real pixels of this take.
 - A chosen size is drawn from the original recordings, never made larger from a smaller picture. Everything on the picture is placed by its share of the frame, so it looks the same at every size. Same as camera is made exactly as it was before there was a choice.
@@ -47,6 +48,7 @@ Click the x on the Save to progress or result notification to hide it. Saving co
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-28 | An export could be made before anybody saw a key in the screen. | Export waits for the look for [keys](../editing/keys.md), says how far it is, can go on without it, and asks about what is left (ARI-1288). |
 | 2026-12-23 | The video was always the camera's size, so with a 1080p camera and a sharper screen the screen's text came out softer than it was recorded. | Size under Export, drawn from the recordings. The default stays, so nobody's exports change. It is a menu row, not a window, and it only recommends a size when the take has the detail for it. |
 | 2026-12-17 | Save to progress could not be dismissed. | Progress and results use the shared notification banner. |
 | 2026-12-06 | An editor needs the whole recording, not the cut one. | Raw package. |

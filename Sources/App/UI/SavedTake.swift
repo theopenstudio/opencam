@@ -6,7 +6,7 @@ enum AfterStop: String, CaseIterable, Identifiable {
 
     static let key = "afterStop"
     var id: String { rawValue }
-    var label: String { self == .open ? "Open it in the editor" : "Stay in Record" }
+    var label: String { self == .open ? "Open it in the editor" : "Stay in the Studio" }
 
     static func saved(_ defaults: UserDefaults = .standard) -> AfterStop { defaults.string(forKey: key).flatMap(AfterStop.init) ?? .open }
 }
@@ -149,7 +149,7 @@ private struct SavedTakeBar: View {
             Button(short ? "Continue" : "Continue recording") { model.recordMore() }.disabled(edit.media == nil)
                 .focusable(false).howTo("After you stop", "Records more at the end of this take. Or press E.")
             Button("New recording") { model.newRecording() }
-                .focusable(false).howTo("After you stop", "Goes back to Record for a new take. Or press R.")
+                .focusable(false).howTo("After you stop", "Goes back to the Studio for a new take. Or press R.")
             TakeProjectMenu(model: model, library: model.library, movie: saved.movie, most: short ? 10 : 18, new: newProject)
             Button("Trash") { model.trashSaved() }
                 .focusable(false).howTo("After you stop", "Moves this take to the Mac's Trash. You can put it back.")

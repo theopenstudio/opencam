@@ -208,7 +208,7 @@ private struct HowToResults: View {
     }
 }
 
-private struct HowToSection: View {
+struct HowToSection: View {
     let section: HelpSection
     let marked: String?
     let library: HowToLibrary

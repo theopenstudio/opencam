@@ -352,12 +352,18 @@ extension AppModel {
     }
 
     /// Asks first when most of the take would not be in the export.
-    /// `clear`: first, when it asks for Clear voice and would not have it.
-    func checkLeftOut(clear: Bool = true, _ go: @escaping () -> Void) {
+    /// `clear`: first, when it asks for Clear voice and would not have it. `keys`: then, the look for keys in its screen.
+    func checkLeftOut(clear: Bool = true, keys: Bool = true, _ go: @escaping () -> Void) {
         guard let edit, let media = edit.media else { return go() }
         if clear, edit.clearMissing {
             edit.pause()
-            return askClearVoice([edit.take.title]) { [weak self] in self?.checkLeftOut(clear: false, go) }
+            return askClearVoice([edit.take.title]) { [weak self] in self?.checkLeftOut(clear: false, keys: keys, go) }
+        }
+        if keys {
+            return askKeys([(edit.take.movie, edit.take.title)]) { [weak self, weak edit] in
+                guard let self, self.edit === edit else { return }
+                self.checkLeftOut(clear: false, keys: false, go)
+            }
         }
         let out = Self.leftOut(edit.timeline, media), waits = Self.isWaiting(edit.take)
         guard out != nil || waits else { return go() }
@@ -407,7 +413,8 @@ extension AppModel {
         }
         if listed { SaveLocations.use(folder, .standard) }
         let unclear = takes.filter(EditorModel.isClearMissing)
-        if unclear.isEmpty { save(takes, to: folder) } else { askClearVoice(unclear.map(\.title)) { [weak self] in self?.save(takes, to: folder) } }
+        let go = { [weak self] () -> Void in self?.askKeys(takes.map { ($0.movie, $0.title) }) { self?.save(takes, to: folder) } }
+        if unclear.isEmpty { go() } else { askClearVoice(unclear.map(\.title), go) }
     }
 
     private func save(_ takes: [TakeItem], to folder: URL) {
@@ -483,6 +490,15 @@ extension AppModel {
 
     /// The finished video, with its notes and words. Made first if need be, by the ordinary export.
     func copyFinishedHandoff() {
+        guard let edit, edit.media != nil, !exporting else { return }
+        // A video made before may show a key that is covered or asked about now: the look and the question come first.
+        askKeys([(edit.take.movie, edit.take.title)]) { [weak self, weak edit] in
+            guard let self, self.edit === edit else { return }
+            self.copyFinished()
+        }
+    }
+
+    private func copyFinished() {
         guard let edit, let package = finished(edit), !exporting else { return }
         let take = edit.take
         let place = Package.of(take.movie)?.appendingPathComponent("exports") ?? take.folder
@@ -491,7 +507,7 @@ extension AppModel {
             Self.copy(Handoff.finishedPrompt(title: take.title, folder: ready))
             return tell(.init(text: Self.pasteIt))
         }
-        checkLeftOut { [weak self] in self?.makeFinished(in: place) }
+        checkLeftOut(keys: false) { [weak self] in self?.makeFinished(in: place) }
     }
 
     private static let pasteIt = "A message for Claude is copied. Paste it into Claude. It won't be in Jobs."

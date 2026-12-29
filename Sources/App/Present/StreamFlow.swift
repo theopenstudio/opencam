@@ -28,9 +28,10 @@ extension AppModel {
         if isTaking {
             takeIntoStudio(id)
         } else {
-            go(.podcast)
+            go(.podcast, entering: true)
             guard room == .podcast else { return false }
             enterRoom(id)
+            if rooms.here != id { backToStudio() }
         }
         guard rooms.here == id else { return false }
         return !copies || copyRoomLink()
