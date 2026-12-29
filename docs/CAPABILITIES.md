@@ -239,6 +239,21 @@ Apps and windows that stay out of what is shared and recorded. Tested with made-
 | Say so when you pick one window or app that is on the list, which then shows | Automatic | Tested with made-up apps |
 | Ask before sharing a monitor without the Screen Recording switch: Open the List, Share Anyway or Cancel | Automatic | The answers tested, the question built |
 
+## Keys and passwords
+
+Keys, codes and passwords in a screen recording are found and covered. The recording keeps them. Tested with made-up recordings. **Not tried on a real recording by a person yet.** It can miss things, an ordinary password in plain text most of all.
+
+| What | How | Status |
+|---|---|---|
+| Read the screen's text on this Mac and cover API keys, tokens, codes, card numbers and passwords it is sure of, for as long as they show, also while the page scrolls | Automatic, after a recording with a screen | Tested: nothing planted in a made-up recording can be read in its export |
+| Keep what a key says out of every saved file, and leave the recording as it was | Automatic | Tested |
+| Ask about what only looks like a password | Items, Masking: Cover or Leave it. Before an export too | Built |
+| Take a cover off, or make it bigger or smaller | Show it, Size | Built |
+| Read the whole recording again, keeping what was chosen | Check again | Built |
+| Wait for the look before an export, or go on without it | Automatic | Built |
+| Say how many are covered on the quick recording card | Automatic | Built, the card drawn off screen |
+| Turn it off | Settings, General, Cover keys and passwords | Built |
+
 ## Present
 
 A whole monitor, or several, in your take, with OpenCam's window out of the way. Tested with a made-up camera and made-up monitors. **Real monitors with a real camera have not been tried yet.**

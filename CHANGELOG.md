@@ -2,6 +2,15 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.131 (2026-12-28)
+
+- Keys and passwords in a screen recording are covered (ARI-1288). After you record, OpenCam reads the screen's text on this Mac, covers keys, tokens, codes, card numbers and passwords it is sure of for as long as they show, also while the page scrolls, and asks about what only looks like a password.
+- Items, Masking lists what was found: Cover, Leave it, Show it, Size and Check again.
+- Covers are solid and are in what is exported, dragged or copied. The recording, the raw package and the separate tracks show everything.
+- An export waits for the look and asks about what is left. The quick recording card says how many are covered.
+- Settings, General: Cover keys and passwords.
+- It can miss things, an ordinary password in plain text most of all. Tried on made-up recordings only.
+
 ## 1.130 (2026-12-28)
 
 - **Email it** sends the invite (ARI-1305). With a guest page of your own that is set up for mail, your site sends it from invite@opencam.studio, through Resend: one mail to each person, with a Join button. Before a stream and in the pill's controls. The addresses go to your site and to Resend.
