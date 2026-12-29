@@ -439,7 +439,7 @@ private struct Notices: View {
                     }
                 }
             }
-            if model.state == .idle, model.room == .podcast, let movie = model.studioTake { StudioTakeNotice(model: model, library: model.library, movie: movie) }
+            if model.state == .idle, model.room == .podcast, let movie = model.studioTake { StudioTakeNotice(model: model, library: model.library, call: model.call, movie: movie) }
             if model.state == .paused, model.over == nil {
                 notice("Paused. Space keeps recording. E lets you go back and edit, then keep recording.", .careful) {
                     Button("Edit now (E)") { model.editNow() }.focusable(false).howTo("2. Messed up? Mark it")
@@ -505,16 +505,22 @@ private struct Notices: View {
 }
 
 /// After a recording in the Studio: it is saved, and each person's files are one click away.
-private struct StudioTakeNotice: View {
+struct StudioTakeNotice: View {
     @ObservedObject var model: AppModel
     /// The take gets into its list a moment after Stop.
     @ObservedObject var library: TakeLibrary
+    @ObservedObject var call: CallModel
     let movie: URL
+
+    static func words(_ title: String, guestComing: Bool) -> String { "Saved \(title)." + (guestComing ? " Your guest's part goes on coming in." : "") }
 
     var body: some View {
         if let take = library.takes.first(where: { $0.movie.standardizedFileURL == movie.standardizedFileURL }) {
-            NoticeRow(message: "Saved \(take.title)." + (model.call.isOn ? " Your guest's part goes on coming in." : ""), kind: .plain, identity: movie, visible: true, onDismiss: { model.studioTake = nil },
-                      extra: Button("Separate tracks...") { model.showTracks(take) }.focusable(false).howTo("Separate tracks", "Each person's video and sound, the screen and the words, as files of their own."))
+            NoticeRow(message: Self.words(take.title, guestComing: call.coming(take.name) != nil), kind: .plain, identity: movie, visible: true, onDismiss: { model.studioTake = nil },
+                      extra: HStack(spacing: 8) {
+                          Button("Separate tracks...") { model.showTracks(take) }.focusable(false).howTo("Separate tracks", "Each person's video and sound, the screen and the words, as files of their own.")
+                          DeleteNowButton(model: model, library: library, movie: movie)
+                      })
         }
     }
 }

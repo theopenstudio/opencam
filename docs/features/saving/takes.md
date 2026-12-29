@@ -46,7 +46,7 @@ In Record, edit the suggested next take name before recording. Click the folder 
 2. Choose Current, Editing, Edited, Done or All stages. After posting, right-click a take and choose Mark as Posted (Done). Choose Move Back to Current to reopen it. Its status follows it in All footage and Finished videos. Cmd-click or Shift-click to pick several takes.
 3. Click a project folder at the top to see its takes, or All Takes and All stages to see everything. New takes are saved in the project you picked.
 4. To move takes, drag one onto a folder. Cmd-click several first to move them together.
-5. To trash the take you are editing, click the trash can beside its name. To trash one from the list, click the trash can in the Cutting room or right-click an original take in All footage and choose Delete. You are asked first, and Put it back brings it back. For a filed copy in All footage, open the original in the Cutting room to delete it.
+5. To trash the take you are editing, click the trash can beside its name. To trash one from the list, click the trash can in the Cutting room or right-click an original take in All footage and choose Delete. You are asked first, and Put it back brings it back. What you just recorded has a Delete button on the line that says it is saved, which does not ask, and the last take card at the bottom left has a trash can, which does. For a filed copy in All footage, open the original in the Cutting room to delete it.
 
 6. Click the x to dismiss a move or Trash confirmation. Undo in the Cutting room still works while the confirmation is recent.
 7. Right after you stop, click **Project** in the bar at the top (or in the line in Record). Pick a project, or **New project from this...** and name it. Click Move back to undo.
@@ -75,6 +75,7 @@ In Record, edit the suggested next take name before recording. Click the folder 
 | 2026-12-17 | Ariel wanted folders to organize what he filmed, and didn't know projects existed: they were hidden behind one small button. | Projects are a row of folders with counts, All Takes shows everything, and takes are dragged onto a folder. One project per take, Ariel's pick. |
 | 2026-12-17 | Deleting an original take from All footage was refused even though its menu had Delete. | All footage opens the usual OpenCam Trash question for one or several original takes. |
 | 2026-12-12 | A reel Claude left in a take's exports stayed behind when the take moved or went to the Trash. | Any export of the take, by its name, goes with it. |
+| 2026-12-29 | A take recorded by accident had no easy way out. | Delete where the take says it is saved, and on the last take card. The first doesn't ask: the take is a moment old and Put it back follows. |
 
 ## Code
 
