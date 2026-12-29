@@ -654,14 +654,21 @@ struct ControlBar: View {
 
     /// The Studio's in a room: only what is pressed in the middle of a talk, centered. The rest has its keys, and is in More.
     private var inRoom: some View {
-        HStack(spacing: 8 * fit) {
+        let most = 128 * max(fit, 0.8)
+        return HStack(spacing: 8 * fit) {
             Group {
                 transport
-                // The people of the room come along, so there is no Open a room here.
-                if model.over == nil, model.state != .finishing {
+            }
+            .frame(maxWidth: most)
+            // The people of the room come along, so there is no Open a room here. As icons they take no more than they need.
+            if model.over == nil, model.state != .finishing {
+                Group {
                     presenterMode
                     addScreen
                 }
+                .frame(maxWidth: wordless ? 40 : most)
+            }
+            Group {
                 Group {
                     ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() }
                     ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { model.keeper() }
@@ -672,9 +679,9 @@ struct ControlBar: View {
                 CallOnly(call: model.call) { ReactButton(model: model) }
                 StudioMore(model: model, prompter: prompter, call: model.call)
             }
-            .frame(maxWidth: 128 * max(fit, 0.8))
+            .frame(maxWidth: most)
             // Its name fits next to its picture.
-            FullPictureButton(model: model, full: model.full).frame(minWidth: 172 * fit * fit, maxWidth: 190)
+            FullPictureButton(model: model, full: model.full).frame(minWidth: 172 * fit * fit, maxWidth: wordless ? 172 * fit * fit : 190)
         }
         .frame(maxWidth: .infinity)
     }
