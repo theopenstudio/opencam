@@ -8,7 +8,7 @@ final class JobSandboxTests: XCTestCase {
     private var root: URL!, job: URL!, recording: URL!
 
     override func setUpWithError() throws {
-        root = fm.temporaryDirectory.appendingPathComponent("ftc-walls é (a) [b] $c+ \(UUID().uuidString)").resolvingSymlinksInPath()
+        root = try RanPrograms.folder().appendingPathComponent("ftc-walls é (a) [b] $c+ \(UUID().uuidString)").resolvingSymlinksInPath()
         job = root.appendingPathComponent("Course.ftc/jobs/JOB_1")
         recording = root.appendingPathComponent("Course.ftc/media/REC_1.mov")
         for d in [job!, recording.deletingLastPathComponent(), root.appendingPathComponent("Course.ftc/exports"), root.appendingPathComponent("home/.ssh"), root.appendingPathComponent("home/.config/gh")] { try fm.createDirectory(at: d, withIntermediateDirectories: true) }
@@ -16,8 +16,6 @@ final class JobSandboxTests: XCTestCase {
         try Data("{}".utf8).write(to: job.appendingPathComponent("job.json"))
         try Data().write(to: job.appendingPathComponent("log.jsonl"))
     }
-
-    override func tearDownWithError() throws { try? fm.removeItem(at: root) }
 
     private func walls(readable: [URL] = [], socket: URL? = nil, toolPort: UInt16? = nil, claude: URL? = nil, claudePort: UInt16? = nil, ownPorts: [UInt16] = []) -> JobSandbox {
         JobSandbox(folder: job, kept: ["job.json", "log.jsonl", "raw.jsonl", "summary.md"], readable: [recording] + readable, claude: claude, socket: socket, claudePort: claudePort, toolPort: toolPort, ownPorts: ownPorts, home: root.appendingPathComponent("home"), mark: "T" + root.lastPathComponent.suffix(36))
@@ -123,7 +121,19 @@ final class JobSandboxTests: XCTestCase {
         XCTAssertFalse(try run("ls \"$P/home\" \"$P/home/.ssh\"", w).1.contains("id_ed25519"), "or even listed")
         // The keychain, and the programs that ask it.
         XCTAssertNotEqual(try run("/usr/bin/security list-keychains", w).0, 0)
-        XCTAssertNotEqual(try run("cp /usr/bin/security s; ./s dump-keychain", w).0, 0)
+        // Its own program asks too. Outside the walls it gets an answer, or this would prove nothing. It never asks for a password itself.
+        // (A copy of /usr/bin/security is no test: macOS stops that one by itself.)
+        let asks = try made("asks", """
+            #include <Security/Security.h>
+            int main(void) {
+                const void *k[] = {kSecClass, kSecReturnAttributes}, *v[] = {kSecClassGenericPassword, kCFBooleanTrue};
+                CFTypeRef found = NULL;
+                OSStatus s = SecItemCopyMatching(CFDictionaryCreate(NULL, k, v, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks), &found);
+                return s == errSecSuccess || s == errSecItemNotFound ? 0 : 7;
+            }
+            """, "-framework", "Security", "-framework", "CoreFoundation")
+        XCTAssertEqual(try plain(asks.path), 0, "outside")
+        XCTAssertEqual(try run("cp '\(asks.path)' s && ./s", walls(readable: [root.appendingPathComponent("skills"), asks])).0, 7, "inside")
         // A whole home folder, or the disk, is never given.
         XCTAssertNil(walls(readable: [w.home]).profile())
         XCTAssertNil(walls(readable: [URL(fileURLWithPath: "/")]).profile())
@@ -156,14 +166,7 @@ final class JobSandboxTests: XCTestCase {
 
     /// Only /usr/bin/security, and only from Claude Code, reaches the keychain. A made-up Claude Code stands in: it starts what it's told.
     func testOnlyClaudeSignsIn() throws {
-        let claude = root.appendingPathComponent("claude")
-        let code = root.appendingPathComponent("claude.c"), make = Process()
-        try Data("#include <unistd.h>\nint main(int n, char **a) { execv(a[1], a + 1); return 99; }".utf8).write(to: code)
-        make.executableURL = URL(fileURLWithPath: "/usr/bin/cc")
-        make.arguments = ["-o", claude.path, code.path]
-        try make.run()
-        make.waitUntilExit()
-        XCTAssertEqual(make.terminationStatus, 0)
+        let claude = try made("claude", "#include <unistd.h>\nint main(int n, char **a) { execv(a[1], a + 1); return 99; }")
         let w = walls(claude: claude)
         func go(_ words: [String]) throws -> Int32 { try JobProcess.runAndWait(w.command(words), in: job, environment: ["PATH": "/usr/bin:/bin"], limit: 20).0 }
         XCTAssertEqual(try go([claude.path, "/usr/bin/security", "help"]), try plain("/usr/bin/security", "help"), "Claude Code can")
@@ -171,6 +174,18 @@ final class JobSandboxTests: XCTestCase {
         XCTAssertEqual(try go([claude.path, "/bin/sh", "-c", "'\(claude.path)' /usr/bin/security help >/dev/null 2>&1; [ $? = 126 ]"]), 0, "also not by starting Claude Code")
         XCTAssertEqual(try go([claude.path, "/bin/sh", "-c", "/usr/bin/env /usr/bin/security help >/dev/null 2>&1; [ $? = 126 ]"]), 0)
         XCTAssertEqual(try go([claude.path, "/bin/sh", "-c", "cp '\(claude.path)' c; ./c /usr/bin/security help >/dev/null 2>&1; [ $? = 99 ]"]), 0, "also not from a copy of it")
+    }
+
+    /// A small program, made here.
+    private func made(_ name: String, _ code: String, _ more: String...) throws -> URL {
+        let program = root.appendingPathComponent(name), source = root.appendingPathComponent(name + ".c"), make = Process()
+        try Data(code.utf8).write(to: source)
+        make.executableURL = URL(fileURLWithPath: "/usr/bin/cc")
+        make.arguments = ["-o", program.path, source.path] + more
+        try make.run()
+        make.waitUntilExit()
+        XCTAssertEqual(make.terminationStatus, 0)
+        return program
     }
 
     private func plain(_ words: String...) throws -> Int32 { try JobProcess.runAndWait(words, in: job, environment: [:], limit: 20).0 }
