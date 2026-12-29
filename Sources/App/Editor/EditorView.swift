@@ -763,7 +763,8 @@ struct EditTimeline: View {
             return drag != nil ? time(edit.note(id)?.start) : nil
         case let .layoutEnd(_, start)?, let .itemEnd(_, _, _, start)?: return start ? "Drag to change when this view starts" : "Drag to change when this view ends"
         case let .item(source, t)?: return itemHint(source, at: t)
-        case .layout?: return "Click to change the view"
+        // Its name too, for a bar too narrow to say it.
+        case let .layout(part)?: return "\(edit.layoutName(part.shown.scene)). Click to change it."
         case .layoutRow?: return "Click to pick a view from here"
         case .trim?:
             if drag == nil || abs(trimmed) < 0.005 { return "Drag to make this part shorter or longer" }
@@ -1174,7 +1175,7 @@ struct EditTimeline: View {
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
                 // Many switches between monitors make short parts: they say their monitor's number.
                 let number = monitors ? part.shown.scene.mainScreen?.screenNumber : nil, name = edit.layoutName(part.shown.scene)
-                if number == nil ? seen.width > 100 : seen.width > Double(name.count) * 6 + 12 {
+                if seen.width > Double(name.count) * 6 + 12 {
                     c.draw(Text(name).font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
                 } else if let number, seen.width > 12 {
                     c.draw(Text("\(number + 1)").font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
@@ -1183,7 +1184,8 @@ struct EditTimeline: View {
             // Where only you show, fainter, and a line under where presenter mode was on.
             for gap in edit.viewGaps { for r in spans(gap.start, gap.end, layoutTop, Self.blurRow - 2) {
                 let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
-                if seen.width > 100 { c.draw(Text(edit.layoutName(edit.layout(at: (gap.start + gap.end) / 2)?.scene ?? SceneLayout())).font(.system(size: 11)).foregroundColor(.white.opacity(0.55)), at: CGPoint(x: seen.midX, y: r.midY)) }
+                let name = edit.layoutName(edit.layout(at: (gap.start + gap.end) / 2)?.scene ?? SceneLayout())
+                if seen.width > Double(name.count) * 6 + 12 { c.draw(Text(name).font(.system(size: 11)).foregroundColor(.white.opacity(0.55)), at: CGPoint(x: seen.midX, y: r.midY)) }
             } }
             for on in edit.presented { for r in spans(on.start, on.end, layoutTop + Self.blurRow - 4, 2) { c.fill(Path(r), with: .color(.accentColor)) } }
             drawItems(&c, width) { r, y in spans(r.start, r.end, y, Self.itemHeight) }

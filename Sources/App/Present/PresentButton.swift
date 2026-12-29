@@ -126,7 +126,8 @@ struct PresenterModeButton: View {
     var body: some View {
         Group {
             if big {
-                StartButton(title: title, line: lines && !present.app.isTaking ? Self.line : nil, key: key, icon: Self.icon,
+                // Where the line has no room, the keys have none either, or the name shrinks. They are in the tooltip.
+                StartButton(title: title, line: lines && !present.app.isTaking ? Self.line : nil, key: lines ? key : "", icon: Self.icon,
                             filled: present.isOn, help: Self.name, shows: .present, action: press)
             } else {
                 ControlButton(title, key, Self.icon, help: Self.name, tip: Self.tip, filled: present.isOn, action: press)

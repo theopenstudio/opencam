@@ -425,8 +425,8 @@ struct PresentControlsList: View {
             Button { model?.popHideMenu() } label: { Image(systemName: "eye.slash") }
                 .buttonStyle(.round).focusable(false).help("Hide from Screen").accessibilityLabel("Hide from Screen")
             Spacer(minLength: 0)
-            Button { model?.back() } label: { Label("Turn Off Presenter Mode", systemImage: PresenterModeButton.icon) }
-                .labelStyle(.titleAndIcon).buttonStyle(.pill).focusable(false)
+            // Words only: with the icon they are cut off.
+            Button("Turn Off Presenter Mode") { model?.back() }.buttonStyle(.pill).focusable(false)
         }
     }
 }
