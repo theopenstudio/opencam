@@ -24,7 +24,8 @@ extension View {
     /// Marks a real part of the window, so the tour can light it up wherever it is.
     /// `when` is false while something else is in front of it.
     func tourStop(_ area: TourArea, when shows: Bool = true) -> some View {
-        anchorPreference(key: TourAnchorKey.self, value: .bounds) { shows ? [area: [$0]] : [:] }
+        // Adds to what is marked inside it. `anchorPreference` would put this one in place of those, and a button in a bar would never get its stop.
+        transformAnchorPreference(key: TourAnchorKey.self, value: .bounds) { if shows { $0[area, default: []].append($1) } }
     }
 
     /// Reads the marked parts and draws the tour over them.
@@ -212,11 +213,6 @@ enum TourPlace {
     }
 }
 
-private struct CardSize: PreferenceKey {
-    static let defaultValue = CGSize.zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
-}
-
 /// Dims the window, lights the real part and shows the card. Drawn over the window, like the How to card, so the hotkeys keep working.
 struct TourLayer: View {
     @ObservedObject var tour: TourModel
@@ -287,8 +283,7 @@ struct TourLayer: View {
         .padding(16)
         .frame(width: width, alignment: .leading)
         .floatingGlass(18)
-        .background(GeometryReader { Color.clear.preference(key: CardSize.self, value: $0.size) })
-        .onPreferenceChange(CardSize.self) { size in if size != .zero, size != cardSize { cardSize = size } }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
     }
 }
 

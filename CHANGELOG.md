@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.132.1 (2026-12-29)
+
+- The tour stops at Presenter mode, Add screen, Open a room and the View row (ARI-1327). In 1.132 they were passed over, because they sit inside a bigger part that has a stop of its own.
+- A tall card of the tour no longer touches the button it is about.
+- How to says Studio and Presenter mode where it still said Record and Present.
+
 ## 1.132 (2026-12-28)
 
 - Record and Studio are one Studio, with your active rooms under it in the sidebar (ARI-1290). Home has Record now, Enter studio and Open a room.

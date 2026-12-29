@@ -301,6 +301,46 @@ final class TourTests: XCTestCase {
         try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("\(name).png"))
     }
 
+    /// The buttons sit inside the bar, which is a part of the tour itself. Both have to be found.
+    func testAPartInsideAnotherPartIsFound() async throws {
+        _ = NSApplication.shared
+        let tour = TourModel(defaults: try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString)))
+        tour.start(.recording)
+        let bar = HStack {
+            Color.red.frame(width: 80, height: 40).tourStop(.presenter)
+            Color.red.frame(width: 80, height: 40).tourStop(.room, when: false)
+            Color.red.frame(width: 80, height: 40).tourStop(.addScreen)
+        }.padding().tourStop(.controls)
+        try await laidOut(bar.frame(width: 600, height: 400).tourLayer(tour, hidden: false) { _ in }, CGSize(width: 600, height: 400))
+        XCTAssertEqual(tour.shown, [.controls, .presenter, .addScreen])
+    }
+
+    /// What was new in 1.132 has a stop on the real Studio, small and large.
+    func testTheStudiosButtonsHaveTheirStops() async throws {
+        _ = NSApplication.shared
+        let model = AppModel.shared, was = model.room
+        defer { model.tour.cancel(); model.room = was }
+        model.edit = nil
+        model.room = .record
+        for size in [CGSize(width: 800, height: 600), CGSize(width: 1280, height: 800)] {
+            model.tour.start(.recording)
+            try await laidOut(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)), size)
+            let ids = model.tour.steps.map(\.id)
+            for id in ["add-screen", "presenter", "room"] { XCTAssertTrue(ids.contains(id), "\(id) at \(Int(size.width)): \(ids)") }
+            model.tour.cancel()
+        }
+    }
+
+    private func laidOut(_ view: some View, _ size: CGSize) async throws {
+        let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark))
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .seconds(1))
+        window.contentView = nil
+    }
+
     /// Every stop of every tour over the whole window, at two sizes, when RECORDER_SHOTS names a folder.
     func testTourShots() async throws {
         guard ProcessInfo.processInfo.environment["RECORDER_SHOTS"] != nil else { throw XCTSkip("no RECORDER_SHOTS") }
@@ -330,6 +370,8 @@ final class TourTests: XCTestCase {
                 XCTAssertGreaterThan(model.tour.count, 3, "\(kind) \(size)")
                 var n = 0
                 while model.tour.isOpen, n < 16 {
+                    // The card is measured first, then put in its place.
+                    for _ in 0..<2 { host.layoutSubtreeIfNeeded(); host.display(); try await Task.sleep(for: .seconds(0.1)) }
                     let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: rep)
                     let name = "tour-\(kind.rawValue)-\(Int(size.width))-\(n + 1)-\(model.tour.current?.id ?? "none")"
