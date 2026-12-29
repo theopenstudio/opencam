@@ -2,7 +2,7 @@ import AppKit
 import Document
 import SwiftUI
 
-// The pill by your face while you present or stream: the time, pause, stop, cancel, the chat and the rest.
+// The pill by your face in presenter mode: the time, pause, stop, cancel, the chat, turning it off, and the rest.
 // It and what opens from it are windows of OpenCam's, so they are in no recording.
 
 /// What is open from the pill. The notices are there whatever is open.
@@ -24,10 +24,10 @@ enum PillPlaces {
     /// The pen's colors, widths, undo, clear and key.
     static let strip = CGSize(width: 300, height: 34)
 
-    /// The dot and the time, five buttons, the chat in a stream, and the line before the chevron.
+    /// The dot and the time, five buttons, the chat with people there, and the line after the take's own.
     static func size(chat: Bool) -> CGSize {
-        // The pen is one of them.
-        let buttons = (chat ? 5.0 : 4.0) + 1
+        // The pen is one more.
+        let buttons = (chat ? 6.0 : 5.0) + 1
         return CGSize(width: 12 + 8 + 6 + time + 4 + buttons * button + (buttons - 1) * 2 + 9 + 4, height: height)
     }
 
@@ -138,6 +138,8 @@ struct PresentPill: View {
                 }
             }
             Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 16).padding(.horizontal, 4)
+            button(PresenterModeButton.icon, "Turn Off Presenter Mode", says: SnippetMenu.hasKey ? "Turn Off Presenter Mode (\(SnippetKey.presenter.shown))" : nil, on: true) { model?.back() }
+                .padding(.trailing, 2)
             button(open == .all ? "chevron.up" : "chevron.down", open == .all ? "Hide Controls" : "Show Controls", on: open == .all) { model?.toggleControls() }
         }
         .padding(.trailing, 4)

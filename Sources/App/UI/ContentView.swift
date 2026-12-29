@@ -788,13 +788,13 @@ enum StartWay: CaseIterable {
     var line: String {
         switch self {
         case .record: "You, on camera"
-        case .presenter: "Your face on your screen"
+        case .presenter: "Records your screen,\nwith your face on it"
         case .screen: "A window, app or monitor"
         case .room: "People join by link"
         }
     }
     /// Every button is as wide as the longest line needs, so they all show their lines, or none does.
-    static let longest = allCases.map(\.line).max { $0.count < $1.count }!
+    static let longest = allCases.flatMap { $0.line.split(separator: "\n").map(String.init) }.max { $0.count < $1.count }!
 }
 
 /// One of the big buttons of an idle Record.
@@ -876,11 +876,12 @@ private struct StartFace: View {
     }
 
     private func words(_ line: String) -> some View {
-        ZStack {
-            Text(StartWay.longest).hidden()
+        // Two lines high on all of them, so the names stay level.
+        ZStack(alignment: .top) {
+            Text(StartWay.longest + "\n ").hidden()
             Text(line).opacity(filled ? 0.9 : 0.65)
         }
-        .font(.system(size: 12 * max(fit, 0.92))).lineLimit(1)
+        .font(.system(size: 12 * max(fit, 0.92))).lineLimit(2).multilineTextAlignment(.center)
     }
 }
 

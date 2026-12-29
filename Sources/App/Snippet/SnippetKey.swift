@@ -2,9 +2,9 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-/// Keys for a quick recording that work in any app: the ones the person picked, or ours.
+/// Keys for a quick recording and presenter mode that work in any app: the ones the person picked, or ours.
 struct SnippetKey: Equatable {
-    enum Use: String, CaseIterable { case record, pause, pen }
+    enum Use: String, CaseIterable { case record, pause, presenter, pen }
 
     /// The key itself, wherever it is on this keyboard.
     var code: Int
@@ -17,12 +17,14 @@ struct SnippetKey: Equatable {
         switch use {
         case .record: .init(code: kVK_ANSI_R, flags: [.control, .option], name: "R")
         case .pause: .init(code: kVK_ANSI_P, flags: [.control, .option], name: "P")
+        case .presenter: .init(code: kVK_ANSI_F, flags: [.control, .option], name: "F")
         case .pen: .init(code: kVK_ANSI_D, flags: [.control, .option], name: "D")
         }
     }
 
     static var record: SnippetKey { saved(.record) }
     static var pause: SnippetKey { saved(.pause) }
+    static var presenter: SnippetKey { saved(.presenter) }
     static var pen: SnippetKey { saved(.pen) }
 
     static func saved(_ use: Use) -> SnippetKey {
@@ -39,6 +41,7 @@ struct SnippetKey: Equatable {
         switch use {
         case .record: "snippetRecordKeys"
         case .pause: "snippetPauseKeys"
+        case .presenter: "presenterKeys"
         case .pen: "snippetPenKeys"
         }
     }

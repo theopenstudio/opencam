@@ -64,7 +64,7 @@ extension PresentModel {
         }
         HiddenFromScreen.shared.addSubmenu(to: menu)
         menu.addItem(.separator())
-        kit.add(menu, isStreaming() ? "Copy Stream Link" : "Let Someone Join", isStreaming() ? "link" : "person.badge.plus") { [weak self] in self?.invite() }
+        kit.add(menu, isStreaming() ? "Copy Room Link" : "Let Someone Join", isStreaming() ? "link" : "person.badge.plus") { [weak self] in self?.invite() }
         if inStream() {
             let up = chatUp, new = chatNew
             kit.add(menu, up ? "Hide Chat" : new > 0 ? "Show Chat (\(new) new)" : "Show Chat", up ? "bubble.left.and.text.bubble.right" : "bubble.left.fill") { [weak self] in self?.showChat(!up) }
@@ -72,19 +72,25 @@ extension PresentModel {
         // The main window is hidden and can't ask, so the menu's second step does.
         for one in app.call.guests {
             sub(menu, app.call.name(of: one.id), "person.crop.circle") { list in
-                kit.add(list, "Take Out of the Stream", "person.crop.circle.badge.xmark") { [weak self] in self?.app.call.remove(one.id) }
+                kit.add(list, "Take Out of the Room", "person.crop.circle.badge.xmark") { [weak self] in self?.app.call.remove(one.id) }
             }
         }
         kit.add(menu, "Show Controls", "slider.horizontal.3") { [weak self] in self?.setOpen(.all) }
         menu.addItem(.separator())
-        kit.add(menu, "Back to OpenCam", "macwindow.on.rectangle") { [weak self] in self?.back() }
+        kit.add(menu, "Turn Off Presenter Mode", PresenterModeButton.icon, key: .presenter) { [weak self] in self?.back() }
     }
 
-    /// Before presenting, with several monitors: which to start on, and how they show. From a right-click on the button, the menu bar and the Dock.
+    /// With presenter mode off and several monitors: which to turn it on for, and how they show. From a right-click on the button, the menu bar and the Dock.
     func fillStart(_ menu: NSMenu, with kit: SnippetMenu) {
         let all = there()
-        guard phase == .off, all.count > 1 else { return }
-        sub(menu, "Present", "rectangle.inset.filled.and.person.filled") { list in
+        guard phase == .off else { return }
+        // With one monitor there is nothing to pick.
+        guard all.count > 1 else { return kit.add(menu, PresenterModeButton.name, PresenterModeButton.icon, key: .presenter) { [weak kit] in kit?.pressPresenter() } }
+        sub(menu, PresenterModeButton.name, PresenterModeButton.icon) { list in
+            if hasLastUsed(all) {
+                kit.add(list, "Same as Last Time", nil, key: .presenter) { [weak kit] in kit?.pressPresenter() }
+                list.addItem(.separator())
+            }
             for one in all { kit.add(list, one.name, nil) { [weak self] in self?.start(on: one) } }
             kit.add(list, "All Monitors", nil) { [weak self] in self?.start(on: all) }
             list.addItem(.separator())

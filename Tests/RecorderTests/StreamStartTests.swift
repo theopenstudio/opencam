@@ -74,8 +74,8 @@ final class StreamStartTests: XCTestCase {
         for _ in 0..<200 where model.state != .idle { try await Task.sleep(for: .milliseconds(20)) }
         model.edit = nil
         XCTAssertTrue(bar.starts)
-        XCTAssertEqual(StartWay.allCases.map(\.line), ["You, on camera", "Your face on your screen", "A window, app or monitor", "People join by link"])
-        for way in StartWay.allCases { XCTAssertLessThanOrEqual(way.line.count, StartWay.longest.count) }
+        XCTAssertEqual(StartWay.allCases.map(\.line), ["You, on camera", "Records your screen,\nwith your face on it", "A window, app or monitor", "People join by link"])
+        for line in StartWay.allCases.flatMap({ $0.line.split(separator: "\n") }) { XCTAssertLessThanOrEqual(line.count, StartWay.longest.count) }
     }
 
     /// The picture above doesn't jump when recording starts, and the bar fits the smallest window and a large one.
@@ -132,14 +132,14 @@ final class StreamStartTests: XCTestCase {
     }
 
     func testEveryButtonHasItsHelp() {
-        for name in ["Record", "Present", "Open a room", "Restart", "Mute", "Full screen", "Script: side, box, off", "Open a room, step by step", "Let someone join during a take",
-                     "Who comes in", "Views while you present", "What people in a room see", "What a take with people saves", "Version 1.120", "Set up guest calls"] {
+        for name in ["Record", "Presenter mode", "Open a room", "Restart", "Mute", "Full screen", "Script: side, box, off", "Open a room, step by step", "Let someone join during a take",
+                     "Who comes in", "Views in presenter mode", "What people in a room see", "What a take with people saves", "Version 1.120", "Set up guest calls"] {
             XCTAssertNotNil(HelpCatalog.target(name), name)
         }
         // The views are named as the menu names them.
-        let views = HelpCatalog.tip("Views while you present")
+        let views = HelpCatalog.tip("Views in presenter mode")
         for view in PresentView.allCases where view != .over { XCTAssertTrue(views.contains(view.label(guest: true)) || view.label(guest: true).hasPrefix("Faces") && views.contains("Faces"), view.rawValue) }
-        for section in HelpCatalog.sections where section.title == "Presenting with people" || section.title == "Present" {
+        for section in HelpCatalog.sections where section.title == "Presenting with people" || section.title == "Presenter mode" {
             for text in [section.note ?? ""] + section.entries.map(\.text) {
                 XCTAssertNil(text.rangeOfCharacter(from: CharacterSet(charactersIn: "\u{2013}\u{2014};")), text)
             }

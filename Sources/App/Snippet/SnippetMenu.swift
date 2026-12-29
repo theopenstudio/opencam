@@ -9,13 +9,13 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
     nonisolated static let shownKey = "snippetMenuBar", keyKey = "snippetKey"
     private unowned let model: SnippetModel
     private var item: NSStatusItem?
-    private var keys: GlobalKeys?, pauseKey: GlobalKeys?
+    private var keys: GlobalKeys?, pauseKey: GlobalKeys?, presenterKey: GlobalKeys?
     private lazy var menu: NSMenu = {
         let menu = NSMenu()
         menu.delegate = self
         return menu
     }()
-    /// While a take is presented, the item, the menu and the two keys are about that take.
+    /// While presenter mode is on, the item, the menu and the keys are about its take.
     weak var present: PresentModel? { didSet { if SnippetWindows.isOff { changed() } else { install() } } }
 
     init(_ model: SnippetModel) { self.model = model }
@@ -41,6 +41,9 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
         if Self.hasKey, keys == nil {
             keys = GlobalKeys([SnippetKey.record.code], first: 100, with: SnippetKey.record.modifiers) { [weak self] _ in self?.recordKey() }
         } else if !Self.hasKey { keys = nil }
+        if Self.hasKey, presenterKey == nil {
+            presenterKey = GlobalKeys([SnippetKey.presenter.code], first: 120, with: SnippetKey.presenter.modifiers) { [weak self] _ in self?.pressPresenter() }
+        } else if !Self.hasKey { presenterKey = nil }
         present?.pen.registerKeys()
         wire()
         changed()
@@ -48,13 +51,25 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
 
     /// Other keys were picked, or are about to be typed: the old ones must not start a recording then.
     func rest(_ resting: Bool) {
-        (keys, pauseKey) = (nil, nil)
+        (keys, pauseKey, presenterKey) = (nil, nil, nil)
         present?.pen.dropKeys()
         if !resting { install() }
     }
 
     func recordKey() { if let present { present.stop() } else { model.key() } }
     func pressPause() { if let present { present.togglePause() } else { model.togglePause() } }
+
+    /// Presenter mode, on or off, from its keys and the menus.
+    func pressPresenter() {
+        let app = model.app, present = app.present
+        let was = present.phase
+        PresentPress.shared.spot = .studio
+        present.toggle()
+        // What it asks, or why it can't be, is in OpenCam's window.
+        guard was == .off, present.phase == .off else { return }
+        if present.choosing, !app.isTaking, !app.inPodcast, app.room != .record { app.go(.record) }
+        model.windows.openMain()
+    }
 
     /// While presenting, a click goes back to OpenCam, and a right-click opens the menu. Else any click opens it.
     private func wire() {
@@ -63,7 +78,7 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
         item.button?.target = present == nil ? nil : self
         item.button?.action = present == nil ? nil : #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        item.button?.toolTip = present == nil ? "OpenCam: record your screen" : "Click to go back to OpenCam. Your take goes on. Right-click for more."
+        item.button?.toolTip = present == nil ? "OpenCam: record your screen" : "Click to turn off presenter mode. Your take goes on. Right-click for more."
     }
 
     @objc private func clicked() {

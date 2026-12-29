@@ -166,7 +166,11 @@ final class SceneModel: ObservableObject {
     /// When the size last changed, which starts a new file a moment later.
     private var resized: Double?
     private(set) var file = SceneFile()
+    /// Presenter mode is on. Noted on every change of the take from then.
+    var presenting = false { didSet { if presenting != oldValue { onMoved?() } } }
 
+    /// Presenter mode, a screen or a person changed the layout, not the person's own hand: there is no step to undo for it.
+    var onMoved: (() -> Void)?
     /// Before something changes. true: something is being dragged.
     var willChange: ((Bool) -> Void)?
 
@@ -289,6 +293,7 @@ final class SceneModel: ObservableObject {
     /// A layout nobody picked, so there is nothing to undo: the mouse went to another monitor.
     func arrange(_ new: SceneLayout) {
         guard new.mode != mode || new.arrangement != arrangement || new.cards != cards else { return }
+        onMoved?()
         lay(new)
         changed()
         if arrangement != nil { onArranged?() }
@@ -500,6 +505,7 @@ final class SceneModel: ObservableObject {
         let me = scene.shows(.me)
         var new = scene.arranged(arrangement == .staggered ? .staggered : .monitors, has: sources, main: scene.mainScreen, frame)
         if !me { new = new.hiding(.me, has: sources, frame) }
+        onMoved?()
         lay(new)
         changed()
         onArranged?()
@@ -555,6 +561,7 @@ final class SceneModel: ObservableObject {
         if size == nil, others { lay(arrangement != nil && !self.others.isEmpty ? scene.hiding(.screen(0), has: sources, frame) : SceneLayout()) }
         crop = new
         let first = screenSize == nil
+        if first != (size == nil) { onMoved?() }
         screenSize = size
         let note = size == nil || screen.monitorID != nil ? nil : HiddenFromScreen.shared.note(picked: pick.app)
         if note != toldHidden {
@@ -698,6 +705,7 @@ final class SceneModel: ObservableObject {
         let cards = scene.shownCards.filter(\.isScreen)
         var new = scene
         for one in cards { new = new.hiding(one, has: sources + cards, frame) }
+        onMoved?()
         lay(arrangement != nil && !others.isEmpty ? new : SceneLayout())
         soundAndKeysOff()
         onShared?()
@@ -712,6 +720,7 @@ final class SceneModel: ObservableObject {
             let to = preferred?().flatMap { left.contains($0) ? $0 : nil } ?? first
             if new.arrangement != nil { new = new.turned(to: to) } else if new.shows(one) { new = new.arranged(.round, has: [.me, to], main: to, frame) }
         }
+        onMoved?()
         lay(new.hiding(one, has: had, frame))
     }
 
@@ -756,7 +765,7 @@ final class SceneModel: ObservableObject {
     }
 
     private func changed() {
-        if let t = time?() { file.add(scene, at: t) }
+        if let t = time?() { file.add(scene, at: t, presenter: presenting) }
         onLayout?()
     }
 
@@ -770,7 +779,7 @@ final class SceneModel: ObservableObject {
         stopped = [:]
         nextMonitor = (monitors.keys.max() ?? 0) + 1
         file = SceneFile(frame: frame, smooth: true)
-        file.add(scene, at: 0)
+        file.add(scene, at: 0, presenter: presenting)
     }
 }
 
