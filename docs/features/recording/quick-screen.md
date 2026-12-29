@@ -86,7 +86,6 @@ A real screen was recorded through macOS's own recorder, and another area was pi
 | 2026-12-26 | Should the app count how often this is used? | No. The app sends no analytics, by an earlier decision, and this adds none. |
 | 2026-12-28 | A quick recording of a screen showed every app on it. | It goes by the [hidden list](hide-from-screen.md) (ARI-1287). |
 
-| 2026-12-28 | On a busy or virtual Mac, macOS held the frame timer back, and a still screen was written at half the pictures. | The timer is strict. A screen recording is real-time work. (ARI-1273) |
 
 ## Code
 
