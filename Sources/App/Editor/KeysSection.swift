@@ -37,7 +37,7 @@ struct KeysSection: View {
                 Button { open.toggle() } label: {
                     HStack(spacing: 4) {
                         Image(systemName: open || shownOpen ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold))
-                        Text("\(shown.count) \(shown.count == 1 ? "shows" : "show")")
+                        Text("\(shown.count) left showing")
                     }.font(.system(size: 12, weight: .semibold)).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).focusable(false).foregroundStyle(.quiet)
@@ -95,15 +95,15 @@ private struct KeyLine: View {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: covered ? "key.fill" : "eye").font(.system(size: 11)).foregroundStyle(covered ? ItemKind.blurs.color : .white.opacity(0.5))
                     .frame(width: 14).padding(.top, 2).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.key.name).font(.system(size: 13, weight: .semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    Text(EditorModel.keyWords(row, covered: covered)).font(.system(size: 12).monospacedDigit()).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(row.key.name).font(.system(size: 13, weight: .semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button(covered ? "Show it" : "Cover it") { edit.choose(covered ? .show : .cover, key: row.id) }
                     .controlSize(.small).focusable(false).fixedSize()
                     .howTo("Keys and passwords", covered ? "Takes the cover off: it can be read in the video." : "Covers it again.")
             }
+            // Under the button too, so a narrow panel doesn't break the times apart.
+            Text(EditorModel.keyWords(row, covered: covered)).font(.system(size: 12).monospacedDigit()).foregroundStyle(.quiet)
+                .fixedSize(horizontal: false, vertical: true).padding(.leading, 22)
             if picked, covered {
                 HStack(spacing: 8) {
                     Text("Size").font(.system(size: 12)).foregroundStyle(.quiet)
