@@ -4,7 +4,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## Next
 
-- Whoever opens a stream's link reads "stream" instead of "call": Join, You left, The stream has ended (ARI-1300). A Studio room's link says "call" as before. The mail with a stream's link says "the link to my stream".
+- Whoever opens a stream's link reads "stream" instead of "call": Join, You left, The stream has ended, and that the host left the stream (ARI-1300). A Studio room's link says "call" as before. The mail with a stream's link says "the link to my stream".
 - On both, the lines about the call server now just say "server", and "call settings" says "settings".
 - A web address in the chat can be clicked on the guest's page, and opens in a new tab (ARI-1300). Only http and https. The message reads as it was sent.
 - The guest page has to be put online for this; old links and old pages keep working.

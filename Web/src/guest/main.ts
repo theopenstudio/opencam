@@ -78,6 +78,8 @@ function log(...what: unknown[]): void {
 
 /** `stream` or `call`, as the link says. Only what the guest reads. */
 const word = linkWord(location.hash);
+/** Where the guest is once they are let in: a stream, or a room of the Studio. */
+const place = word === 'stream' ? 'stream' : 'room';
 
 type Screen = 'lobby' | 'call' | 'message';
 function show(screen: Screen): void {
@@ -852,8 +854,8 @@ function showWaiting(): void {
   }
   $('lobby-title').textContent = `Waiting for ${page.invite?.host || 'the host'} to let you in`;
   $('lobby-lead').textContent = page.invite?.room
-    ? `You can't see or hear the room yet, and they can't see or hear you. Only ${page.invite.host || 'the host'} sees a small picture of you and your name. Keep this page open.`
-    : `You can't see or hear the room yet. Only ${page.invite?.host || 'the host'} can see you. Keep this page open.`;
+    ? `You can't see or hear the ${place} yet, and they can't see or hear you. Only ${page.invite.host || 'the host'} sees a small picture of you and your name. Keep this page open.`
+    : `You can't see or hear the ${place} yet. Only ${page.invite?.host || 'the host'} can see you. Keep this page open.`;
   $('who').hidden = true;
   $('waiting').hidden = false;
   if (!page.meter) startMeter();
@@ -2140,8 +2142,8 @@ async function callEnded(open: boolean): Promise<void> {
   await hangUp();
   page.uploader!.rate.unlimited = true;
   const link = doored();
-  if (link && open) tell(`${page.host} left the room`, 'Your link still works. You can wait for them here.', { label: 'Wait in the room', run: () => location.reload() });
-  else if (link) tell('This room is closed', `Ask ${page.invite?.host || 'the host'} for a new link to talk again.`);
+  if (link && open) tell(`${page.host} left the ${place}`, 'Your link still works. You can wait for them here.', { label: place === 'stream' ? 'Wait here' : 'Wait in the room', run: () => location.reload() });
+  else if (link) tell(`This ${place} is closed`, `Ask ${page.invite?.host || 'the host'} for a new link to talk again.`);
   else tell(`The ${word} has ended`, '');
   if (page.progress.chunks === 0) await finish();
 }

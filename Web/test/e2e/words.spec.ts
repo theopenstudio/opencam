@@ -28,6 +28,20 @@ for (const [word, title, mark] of [['call', 'Call', ''], ['stream', 'Stream', '#
     await Promise.all([host.context, context].map((c) => c.close()));
   });
 
+  test(`the host leaves a ${word}, and the link stays`, async ({ browser }) => {
+    const place = mark ? 'stream' : 'room', link = new OneLink();
+    const host = await openHost(browser, link.room, { lets: [] });
+    const context = await visitor(browser), page = await context.newPage();
+    await askIn(page, link.url + mark, 'Sam');
+    await expect(page.locator('#lobby-lead')).toContainText(`You can't see or hear the ${place} yet`);
+    await link.letIn(host.page, await link.one((p) => p.name === 'Sam'));
+    await expect(page.locator('#call')).toBeVisible();
+    await toPage(host.page, { type: 'end', open: true });
+    await expect(page.locator('#message-title')).toHaveText(`Ariel left the ${place}`);
+    await expect(page.locator('#message-action')).toHaveText(mark ? 'Wait here' : 'Wait in the room');
+    await Promise.all([host.context, context].map((c) => c.close()));
+  });
+
   test(`a long link says ${word} while in it`, async ({ browser }) => {
     const room = roomName();
     const host = await openHost(browser, room);
