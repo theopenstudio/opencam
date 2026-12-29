@@ -97,7 +97,7 @@ struct WaitingList: View {
         let who = VStack(alignment: .leading, spacing: 1) {
             Text(name).font(.kit(.body)).lineLimit(2)
             // Typed by them, so it is what they say and no more.
-            if let says = rooms.says(one.id) { Text(says).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(2) }
+            if let says = rooms.says(one.id) { Text("Says they are \(says)").font(.kit(.small)).foregroundStyle(.quiet).lineLimit(2).truncationMode(.middle) }
             if rooms.wasHere(one.id) { Text(rooms.isBack(one.id) ? "Dropped out" : "Was here before").font(.kit(.small)).foregroundStyle(Kit.amber) }
         }
         let choice = HStack(spacing: 6) {

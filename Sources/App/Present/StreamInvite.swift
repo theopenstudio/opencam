@@ -316,7 +316,7 @@ struct StreamInviteCard: View {
     /// An emailed invite comes straight in only when your own site sends it.
     private var about: String {
         app.call.place().site.isEmpty ? "They join from a browser, and you let each one in."
-            : "They join from a browser. Who you email comes straight in while you're there, and who has the copied link waits for you."
+            : "They join from a browser. People you email come straight in while you're there. Anyone with the copied link waits for you."
     }
 
     private var buttons: some View {
@@ -349,8 +349,9 @@ struct StreamInviteCard: View {
                 Button { invite.email() } label: { Text(invite.mailButton).frame(width: 62) }
                     .buttonStyle(.pill).disabled(invite.sending || invite.address.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            if invite.asksEmail, !invite.address.isEmpty { MyEmail().focused($typing, equals: .own) }
+            // What is wrong with the addresses is said right under them.
             if let said = invite.said { warning(said) }
+            if invite.asksEmail, !invite.address.isEmpty { MyEmail().focused($typing, equals: .own) }
         }
     }
 
@@ -358,6 +359,8 @@ struct StreamInviteCard: View {
 
     @ViewBuilder private var before: some View {
         let active = rooms.active.filter { $0.id != invite.written }, closed = rooms.closed
+        // With the fields gone there is room for more rows. Half a row says the list goes on.
+        let most = invite.full || invite.missing != nil ? 6.5 : 4.5
         if !active.isEmpty || !closed.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 KitLabel("Your rooms")
@@ -369,7 +372,7 @@ struct StreamInviteCard: View {
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(height: min(Double(active.count + closed.count), 4.5) * Self.row)
+                .frame(height: min(Double(active.count + closed.count), most) * Self.row)
             }
         }
     }

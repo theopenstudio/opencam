@@ -525,7 +525,8 @@ final class StreamInviteTests: XCTestCase {
         for (name, taking) in [("leave", false), ("leave-taking", true)] {
             let text = (taking ? "The recording is stopped and saved first. The call ends for Sam, once the rest of their recording is here. " : "") + "Keep it active and its link goes on working. Close it and the link stops, nobody can come in, and everything recorded stays."
             let alert = AppModel.question("Leave Weekly show?", text, ["Leave, keep it active", "Leave and close it", "Stay"])
-            alert.window.appearance = NSAppearance(named: .darkAqua)
+            // Light, as the picture has no background of its own.
+            alert.window.appearance = NSAppearance(named: .aqua)
             alert.layout()
             let view = try XCTUnwrap(alert.window.contentView)
             let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
