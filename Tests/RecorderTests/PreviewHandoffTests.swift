@@ -8,15 +8,21 @@ import XCTest
 
 /// Home and Record share one camera view. It has to be in the window, on the screen that is showing,
 /// or the camera and the shared screen are both blank. Nothing here is shown, and no camera is used.
+/// No takes here, so Home has the picture with the camera off too. With takes: HomeTakesTests.
 @MainActor
 final class PreviewHandoffTests: XCTestCase {
     private var model: AppModel { .shared }
     private var window: NSWindow!
     private var room = AppRoom.home
+    private var root: URL!, saved: Any?
+    private let empty = FileManager.default.temporaryDirectory.appendingPathComponent("handoff-\(UUID().uuidString)")
 
     override func setUp() async throws {
         _ = NSApplication.shared
         room = model.room
+        (root, saved) = (model.library.root, UserDefaults.standard.object(forKey: "recordingsFolder"))
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        model.library.use(empty)
         let size = CGSize(width: 1280, height: 800)
         let view = MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size))
         let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
@@ -33,6 +39,9 @@ final class PreviewHandoffTests: XCTestCase {
         window.contentView = nil
         window.close()
         window = nil
+        model.library.use(root)
+        if let saved { UserDefaults.standard.set(saved, forKey: "recordingsFolder") } else { UserDefaults.standard.removeObject(forKey: "recordingsFolder") }
+        try? FileManager.default.removeItem(at: empty)
     }
 
     private func settle() async throws {

@@ -170,6 +170,9 @@ import Jobs
     var changed: AnyPublisher<Void, Never> { different.eraseToAnyPublisher() }
     var isRead: Bool { library.state == .ready || library.state == .alone }
     var newest: [HomeClip] { all }
+    var total: Int? { isRead ? library.count(.all) : nil }
+    /// How many of the new ones Home's side panel shows.
+    static let shown = 3
 
     func clip(_ id: String) -> HomeClip? { library.clip(id).flatMap { library.isOut($0) ? nil : Self.home($0) } ?? take(id).map(HomeClip.init) }
     func open(_ id: String, at: Double?) { show(id, at) }
@@ -179,7 +182,7 @@ import Jobs
         let from = now() - Self.days * 86_400
         let new = (list.clips + list.elsewhere).filter { !$0.isTake && LibraryModel.archive($0) == nil && !LibraryModel.isOut($0, plugged) && $0.filmed.map { $0 > from } ?? false }.sorted { ($0.filmed ?? from, $1.id) > ($1.filmed ?? from, $0.id) }.prefix(6)
         all = new.map(Self.home)
-        since = new.last?.filmed
+        since = new.prefix(Self.shown).last?.filmed
     }
 
     private static func home(_ c: LibraryClip) -> HomeClip { .init(id: c.id, title: c.label, seconds: c.length > 0 ? c.length : nil, picture: c.picture ?? c.plays, take: c.isTake ? c.file : nil) }

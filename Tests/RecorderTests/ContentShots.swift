@@ -1,4 +1,5 @@
 import Combine
+@testable import Capture
 @testable import Ideas
 @testable import Jobs
 @testable import Recorder
@@ -36,7 +37,60 @@ import XCTest
         func start(_ ask: JobAsk) throws {}
         var newest: [HomeClip] { (0..<6).map { .init(id: "\($0)", title: ["Pouring water", "Beans close up", "The street", "Kitchen", "Hands", "Steam"][$0], seconds: Double(8 + $0 * 7), picture: Self.picture(Double($0) / 7)) } }
         var since: Date? { now - 4 * 86_400 }
+        var total: Int? { 34 }
         func clip(_ id: String) -> HomeClip? { newest.first { $0.id == id } }
+    }
+
+    /// Home's takes and picture, in the whole window, when RECORDER_SHOTS names a folder. A pretend camera that shows black.
+    func testHomeTakeShots() async throws {
+        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
+        _ = NSApplication.shared
+        let d = UserDefaults.standard, keys = ["recordingsFolder", "project", "frame", "screenFill", ContentFolders.key(.idea)], was = keys.map { d.object(forKey: $0) }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("home-shots-" + UUID().uuidString)
+        defer {
+            for (key, value) in zip(keys, was) { if let value { d.set(value, forKey: key) } else { d.removeObject(forKey: key) } }
+            try? FileManager.default.removeItem(at: root)
+        }
+        Look.shared.pick(.dusk)
+        let now = Date(), feeds = Feeds(now)
+        let ideas = root.appendingPathComponent("ideas")
+        try FileManager.default.createDirectory(at: ideas, withIntermediateDirectories: true)
+        d.set(ideas.path, forKey: ContentFolders.key(.idea))
+        let store = try XCTUnwrap(ContentFolders.ideas(d))
+        for t in ["Why I weigh my water", "A morning without a phone", "Three mugs and what they say", "Tea people are right"] { _ = try store.add(title: t, now: now) }
+        let big = CGSize(width: 1440, height: 900), middle = CGSize(width: 1100, height: 700), small = Fit.smallest
+        let titles = ["Why I weigh my water", "The wrong first camera, and what I would buy today instead", "A morning without a phone"]
+        for count in 0...3 {
+            let engine = PretendEngine(), model = AppModel(engine: engine), dir = root.appendingPathComponent("\(count)")
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            for i in 0..<count { _ = try await DrawnTakes.make(dir, i + 1, title: titles[i], wide: true, seconds: 2) }
+            model.library.use(dir)
+            for _ in 0..<200 where model.library.takes.count < count || model.library.pictures.count < count { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertEqual(model.library.takes.count, count)
+            model.pretend((DeviceInfo(id: "camera", name: "Camera"), FormatInfo(id: "f", width: 1280, height: 720, fps: 30), DeviceInfo(id: "mic", name: "Mic")))
+            engine.turnOn()
+            engine.turnOff()
+            model.content.jobs = feeds; model.content.starter = feeds; model.content.library = feeds
+            await model.content.read()
+            model.room = .home
+            func shot(_ size: CGSize, _ name: String) async throws {
+                try await StartShots.save(StartShots.window(model, size).environment(\.colorScheme, .dark), size, name, out)
+            }
+            try await shot(big, "takes-\(count)")
+            if count == 2 {
+                try await shot(middle, "takes-2-middle")
+                try await shot(small, "takes-2-small")
+                engine.turnOn()
+                model.meter.update(peak: -14, rms: -24)
+                XCTAssertTrue(model.cameraOn)
+                try await shot(big, "on-takes-2")
+                try await shot(small, "on-takes-2-small")
+                engine.turnOff()
+                // With nothing in the side panel.
+                model.content.jobs = nil; model.content.library = nil
+                try await shot(big, "takes-2-no-panel")
+            }
+        }
     }
 
     func testShots() async throws {

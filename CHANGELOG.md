@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.126 (2026-12-28)
+
+- Home with the camera off shows your takes instead of a black box (ARI-1291): today's takes with no cuts as big pictures with a Cut button, or the latest ones, and All takes.
+- With the camera or a screen on, the picture is there with the mic level at its corner, and the takes are one row under it.
+- The camera button in Home's row says Turn on camera, and offers each camera, Both and the camera's own card. A power button beside it turns it off.
+- The right panel shows Working now and To review first, then three new clips and three ideas, each with All, and fits a 1440 by 900 window.
+- Checked with made-up takes, a pretend camera and pictures drawn off screen. Not tried with a real camera yet.
+
 ## 1.124 (2026-12-28)
 
 - Start a stream from Home (ARI-1283): above the picture, outside it and always there, are Camera, Mic, Add screen, Record and Start stream. Record starts the take in one click.
