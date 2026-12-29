@@ -1,4 +1,5 @@
 import AVFoundation
+import Render
 import SwiftUI
 
 /// Which takes Home shows, and what gives way to what. Only sums, so tests can ask.
@@ -51,6 +52,8 @@ enum HomeStills {
 
     static func kept(_ take: TakeItem) -> NSImage? { kept.object(forKey: key(take)) }
 
+    static func forget() { kept.removeAllObjects() }
+
     /// Read off the main thread, and given up when the card goes.
     @MainActor static func load(_ take: TakeItem) async -> NSImage? {
         if let image = kept(take) { return image }
@@ -61,7 +64,8 @@ enum HomeStills {
             maker.maximumSize = CGSize(width: 1600, height: 1600)
             maker.requestedTimeToleranceBefore = .positiveInfinity
             maker.requestedTimeToleranceAfter = .positiveInfinity
-            return try? await maker.image(at: CMTime(seconds: at, preferredTimescale: 600)).image
+            guard let read = try? await maker.image(at: CMTime(seconds: at, preferredTimescale: 600)) else { return nil }
+            return KeyCovers.covered(read.image, movie: movie, at: [at, read.actualTime.seconds])
         }
         guard let found = await withTaskCancellationHandler(operation: { await work.value }, onCancel: { work.cancel() }) else { return nil }
         let image = NSImage(cgImage: found, size: .zero)

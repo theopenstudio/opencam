@@ -239,6 +239,21 @@ Apps and windows that stay out of what is shared and recorded. Tested with made-
 | Say so when you pick one window or app that is on the list, which then shows | Automatic | Tested with made-up apps |
 | Ask before sharing a monitor without the Screen Recording switch: Open the List, Share Anyway or Cancel | Automatic | The answers tested, the question built |
 
+## Keys and passwords
+
+Keys, codes and passwords in a screen recording are found and covered. The recording keeps them. Tested with made-up recordings. **Not tried on a real recording by a person yet.** It can miss things, an ordinary password in plain text most of all.
+
+| What | How | Status |
+|---|---|---|
+| Read the screen's text on this Mac and cover API keys, tokens, codes, card numbers and passwords it is sure of, for as long as they show, also while the page scrolls | Automatic, after a recording with a screen | Tested: nothing planted in a made-up recording can be read in its export |
+| Keep what a key says out of every saved file, and leave the recording as it was | Automatic | Tested |
+| Ask about what only looks like a password | Items, Masking: Cover or Leave it. Before an export too | Built |
+| Take a cover off, or make it bigger or smaller | Show it, Size | Built |
+| Read the whole recording again, keeping what was chosen | Check again | Built |
+| Wait for the look before an export, or go on without it | Automatic | Built |
+| Say how many are covered on the quick recording card | Automatic | Built, the card drawn off screen |
+| Turn it off | Settings, General, Cover keys and passwords | Built |
+
 ## Present
 
 A whole monitor, or several, in your take, with OpenCam's window out of the way. Tested with a made-up camera and made-up monitors. **Real monitors with a real camera have not been tried yet.**
@@ -583,6 +598,7 @@ Everything the app does, by area. Click a row to read how.
 - **Stream to people**: Present, and people join by a link while you talk. You let each one in, they see your monitor, and everyone is recorded apart.
 - **Quick screen recording**: Record an area, a window or a whole screen from the menu bar, and drag the video into a message.
 - **Hide apps from your screen**: Keep an app or a window out of a shared or recorded screen. Password managers are hidden from the start.
+- **Keys and passwords covered**: Keys, codes and passwords in a screen recording are covered in the videos you share.
 - **Import a video you filmed separately**: Bring in a video from another camera and line it up with the mic recorded here.
 - **Editing: insert, record over, masking**: Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.
 - **Notes**: Write on the picture for whoever edits the video next. A note is never in the exported picture.
@@ -952,6 +968,13 @@ It is hidden in the videos you export. Your recording is never changed.
 - **Duplicate a mask**: Right-click the mask, on the picture or on its purple bar, and choose Duplicate.
 - **Change several masks**: Under Masking, hold Cmd and click the ones you want. How strong they are, the soft edge and squares change for all of them.
 - **Remove masking** (`Delete`): Removes the mask you clicked. Or right-click it and choose Delete.
+- **Cover keys and passwords, step by step**: 1. Record your screen, then stop.
+2. OpenCam reads the text in it on this Mac and covers the keys and codes it is sure of.
+3. Open the take and click Items, then Masking.
+4. For each thing it asks about, click Cover or Leave it.
+5. Export, drag or copy the video. The covers are in it.
+Look before you post. An ordinary password in plain text can be missed.
+- **Keys and passwords**: OpenCam reads the text in your screen recordings on this Mac and covers API keys, tokens and codes with a solid box, before you share anything. What it isn't sure of, it asks about. Open the take, click Items, then Masking. Cover or Leave it for what it asks, Show it for a cover you don't want, Size to make one bigger. Check again reads the whole recording again. An ordinary password in plain text can be missed, so look before you post. Your recording is never changed, so don't share the raw files or separate tracks. Turn it off in Settings with Cover keys and passwords.
 
 #### Notes
 
@@ -1226,6 +1249,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.131**: Keys and passwords in a screen recording are covered. OpenCam reads the screen on this Mac after you record, covers the keys and codes it is sure of, and asks about what only looks like a password. Items, Masking lists them. Your recording keeps them.
 - **Version 1.130**: Email it can send the invite for you, from your own guest page's site once it is set up for mail. Type the addresses and click: each person gets a mail with a Join button. When the site can't, your mail app has it ready as before.
 - **Version 1.129**: Home films in place. Your camera is on when you open Home, with your last edited takes under it, and Record starts right there with the buttons under the picture. While you present or stream, a small glass pill by your face has the time, pause, stop, cancel and the chat, and an arrow opens the rest. The panel at the side is gone. Chat opens right at the pill, with links you can click.
 - **Version 1.128**: How to is a library now. Features lists everything OpenCam does, with the how-tos for each. Under each how-to are its features and since which version it is there. The first film shows an app being hidden from a shared screen. Click it to play.

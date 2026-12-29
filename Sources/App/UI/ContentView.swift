@@ -382,6 +382,9 @@ private struct Notices: View {
                     }
                 }
             }
+            if let wait = model.keyWait {
+                notice(KeyWaitNotice.text, .plain, identity: wait.id) { KeyWaitNotice(model: model, finder: model.keyFinder, wait: wait) }
+            }
             if let trashed = model.trashed {
                 notice(trashed.message, .plain, identity: trashed.id) {
                     if !trashed.copies.isEmpty {

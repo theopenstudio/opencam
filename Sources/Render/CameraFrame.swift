@@ -45,7 +45,9 @@ extension EditMedia {
         generator.maximumSize = CGSize(width: maxWidth, height: maxWidth * 4)
         generator.requestedTimeToleranceBefore = CMTime(seconds: 0.2, preferredTimescale: 600)
         generator.requestedTimeToleranceAfter = CMTime(seconds: 0.2, preferredTimescale: 600)
-        guard var image = try? await generator.image(at: Self.time(max(0, time + shift))).image else { return nil }
+        // A quick screen recording's own movie is the screen: covered before it is turned or stretched.
+        let at = max(0, time + shift)
+        guard let read = try? await generator.image(at: Self.time(at)), var image = covered(read.image, file: media.movie, at: [at, read.actualTime.seconds]) else { return nil }
         // Only the recording's own frames, in its own time, as `ShapeRun` does: another camera's file is not stretched.
         if media.movie == host.movie, let ratio = t.shapeFix(file, at: time)?.ratio { image = Self.unstretched(image, to: ratio) }
         guard t.flipped == true, let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }

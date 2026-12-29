@@ -268,6 +268,10 @@ final class AppModel: ObservableObject {
     @Published var lineUp: LineUpModel?
     /// Waiting for a yes to export much less than was recorded.
     @Published var leavingOut: LeavingOut?
+    /// An export that waits for the look for keys.
+    @Published var keyWait: KeyWait?
+    /// Tests give it one with a look of their own.
+    var keyFinder = KeyFinder.shared
     /// What Claude will get, on screen until the person starts it or cancels.
     @Published var overlayBrief: OverlayBrief?
     @Published var overlayNotice: OverlayNotice?
@@ -1515,6 +1519,8 @@ final class AppModel: ObservableObject {
     func sendAfter(_ movie: URL, json: URL?) {
         let fm = FileManager.default, id = movie.deletingPathExtension().lastPathComponent, wav = movie.deletingPathExtension().appendingPathExtension("WAV")
         let sound = fm.fileExists(atPath: wav.path) ? wav : nil
+        // A screen in it is looked at for keys right away, so an export doesn't have to wait.
+        Task { await keyFinder.check(movie) }
         if Package.of(movie) != nil { Task.detached(priority: .utility) { try? TakeStore.register(movie) } }
         let words = afterTake.words(
             movie: movie, wav: sound, take: json, project: TakeLibrary.project(of: movie),
@@ -2278,7 +2284,7 @@ final class AppModel: ObservableObject {
     /// In the project's exports or beside the take, unless `elsewhere`.
     /// The voice in it is as recorded, so Clear voice makes no difference.
     func startRaw(elsewhere: Bool, then done: ((URL) -> Void)? = nil) {
-        checkLeftOut(clear: false) { [weak self] in self?.raw(elsewhere, done) }
+        checkLeftOut(clear: false, keys: false) { [weak self] in self?.raw(elsewhere, done) }
     }
 
     private func raw(_ elsewhere: Bool, _ done: ((URL) -> Void)?) {
