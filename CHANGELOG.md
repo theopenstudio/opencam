@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.133.1 (2026-12-29)
+
+- Presenter mode works with no camera connected (ARI-1345): your screen and your voice are recorded, and OpenCam says so once. Before, it waited eight seconds for a camera and then put everything back.
+- OpenCam's window goes away as soon as your monitors are shared, not only once the take runs. The pill says Starting until then. If the take can't start, the window comes back and says why.
+
 ## 1.133 (2026-12-29)
 
 - Keys and passwords are covered in the four pictures of a clip that Claude gets to describe it (ARI-1336). OpenCam finds and covers them on this Mac, at full size, before the pictures are made small and sent. Footage uses the installed app for it.

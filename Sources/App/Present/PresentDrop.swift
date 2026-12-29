@@ -36,6 +36,8 @@ struct ControlsState: Equatable {
     /// nil: no face is on the monitor, so there is no size to pick.
     var size: PresentModel.FaceSize?
     var faceShown = true
+    /// No camera, so there is no face of yours to show or hide.
+    var noFace = false
     var view: PresentView?
     var guest = false
     var screens: [Screen] = []
@@ -54,6 +56,7 @@ extension PresentModel {
         if app.scene.scene.floats, showsFace || hasGuest { s.faces = faceShape }
         if showsFace || hasGuest { s.size = faceSize }
         s.faceShown = showsFace
+        s.noFace = faceless
         s.view = shownView
         s.guest = hasGuest
         s.screens = there().map { one in
@@ -270,8 +273,11 @@ struct PresentControlsList: View {
                     ForEach(state.people) { person($0) }
                 }
             }
-            faces
-            section("View") { views }
+            // With no camera and no guest there is no face to set and every view is just the screen.
+            if !state.noFace || state.guest {
+                faces
+                section("View") { views }
+            }
             if !state.screens.isEmpty {
                 section("Screens") {
                     VStack(spacing: 0) { ForEach(state.screens) { screen($0) } }
@@ -369,12 +375,14 @@ struct PresentControlsList: View {
                     }
                     Spacer(minLength: 0)
                 }
-                let name = state.faceShown ? "Hide My Face" : "Show My Face"
-                Button { model?.showFace(!state.faceShown) } label: {
-                    if state.size == nil { Label(name, systemImage: state.faceShown ? "person.slash" : "person").labelStyle(.titleAndIcon) }
-                    else { Image(systemName: state.faceShown ? "person.slash" : "person") }
+                if !state.noFace {
+                    let name = state.faceShown ? "Hide My Face" : "Show My Face"
+                    Button { model?.showFace(!state.faceShown) } label: {
+                        if state.size == nil { Label(name, systemImage: state.faceShown ? "person.slash" : "person").labelStyle(.titleAndIcon) }
+                        else { Image(systemName: state.faceShown ? "person.slash" : "person") }
+                    }
+                    .buttonStyle(.pill).focusable(false).help(name).accessibilityLabel(name)
                 }
-                .buttonStyle(.pill).focusable(false).help(name).accessibilityLabel(name)
             }
             .controlSize(.small)
         }

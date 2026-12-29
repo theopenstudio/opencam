@@ -97,6 +97,11 @@ final class PresentModel: ObservableObject {
     private var took = false
     /// The app has no window on the screen, and must not quit because of that.
     private(set) var keepsOpen = false
+    /// OpenCam's window is out of the way and the pill and the rims are up: while presenting, and from when the monitors are shared.
+    private(set) var isAway = false
+    /// Presenter mode went off in a take with no camera, and left its monitor in it. It is given back when the take ends.
+    private var holds = false
+    private var takeEnds: AnyCancellable?
 
     unowned let app: AppModel
     private let store = UserDefaults.standard
@@ -193,6 +198,10 @@ final class PresentModel: ObservableObject {
     var seconds: Double { app.clock.time }
     /// Your face floats while it is in the picture.
     var showsFace: Bool { isOn && app.scene.scene.shows(.me) }
+    /// No camera, so your card would be black: it is in no layout.
+    var faceless: Bool { app.cameraID == nil && !app.ownCard }
+    /// You are left out of the view: there is no camera, or Hide My Face was picked.
+    private var hides: Bool { hid || faceless }
 
     // MARK: A stream
 
@@ -201,7 +210,7 @@ final class PresentModel: ObservableObject {
     /// The monitor you are on, which is what guests see. nil: not presenting.
     var liveSource: CardSource? { isOn ? monitor.map(source) : nil }
     /// The call's page is in a small window of Present's, not in OpenCam's own.
-    var holdsCall: Bool { isOn }
+    var holdsCall: Bool { isAway }
 
     // MARK: Guests and the door
 
@@ -306,7 +315,7 @@ final class PresentModel: ObservableObject {
         store.set(new.rawValue, forKey: "presentView")
         guard isOn, let monitor else { return }
         (last, hid) = (new, false)
-        app.scene.use(layout(new, on: monitor))
+        app.scene.use(shown(new, on: monitor))
         windows.sync()
     }
 
@@ -314,16 +323,23 @@ final class PresentModel: ObservableObject {
     func guestsChanged() {
         guard isOn, let monitor else { return }
         row = guestRow(on: monitor)
-        let want = hid ? view == .screen ? .over : view : last ?? view
-        var new = layout(want, on: monitor)
-        if hid { new = hidingFace(new, on: monitor) }
-        app.scene.arrange(new)
+        let want = hid ? view == .screen ? .over : view : faceless ? view : last ?? view
+        app.scene.arrange(shown(want, on: monitor))
         windows.sync()
     }
 
     /// Without you, and with whoever else is there where they were.
-    private func hidingFace(_ layout: SceneLayout, on monitor: Monitor) -> SceneLayout {
-        boxed(layout.hiding(.me, has: inTake, app.scene.frame), on: monitor)
+    private func hidingFace(_ layout: SceneLayout, on monitor: Monitor, among all: [Monitor]? = nil) -> SceneLayout {
+        let has = inTake.filter { !$0.isScreen } + (all ?? monitors).map(source)
+        return boxed(layout.hiding(.me, has: has, app.scene.frame), on: monitor, among: all)
+    }
+
+    /// The view as it is shown: without you while you are left out.
+    private func shown(_ view: PresentView, on main: Monitor, among all: [Monitor]? = nil, way: MonitorWay? = nil) -> SceneLayout {
+        guard hides else { return layout(view, on: main, among: all, way: way) }
+        // People, with nobody but you and no camera, would be a black picture.
+        let want = faceless && view == .people && !hasGuest ? .over : view
+        return hidingFace(layout(want, on: main, among: all, way: way), on: main, among: all)
     }
 
     // MARK: Starting
@@ -406,6 +422,7 @@ final class PresentModel: ObservableObject {
         var next = now.showing(new, has: inTake, scene.frame, in: camera) { scene.size(of: $0) ?? camera }
         // A layout without a monitor in it has no way of its own: it is laid out as at the start.
         if next == now { next = layout(.over, on: monitor, way: new) }
+        if hides { next = hidingFace(next, on: monitor) }
         scene.use(next)
     }
 
@@ -433,10 +450,12 @@ final class PresentModel: ObservableObject {
         store.set(chosen.map { Int($0.id) }, forKey: "presentMonitors")
         phase = .starting
         let had = app.isTaking
+        // Left in the take when it was turned off, beside `screen`: not needed once these are shared.
+        let spare = holds ? numbers.values.filter { $0 != 0 } : []
         work = Task {
             // What was there is noted once it is back from the last time.
             await returning?.value
-            before = Before(layout: app.scene.scene, screen: keep(), others: app.scene.others, sound: app.scene.wantsSound)
+            if !holds { before = Before(layout: app.scene.scene, screen: keep(), others: app.scene.others, sound: app.scene.wantsSound) }
             let main = chosen.count > 1 ? chosen.first { NSMouseInRect(mouse(), $0.frame, false) } ?? first : first
             numbers = [first.id: 0]
             mainID = main.id
@@ -447,7 +466,7 @@ final class PresentModel: ObservableObject {
             }
             circle = spot(on: main)
             row = guestRow(on: main)
-            app.scene.expect(layout(view, on: main, among: chosen))
+            app.scene.expect(shown(view, on: main, among: chosen))
             // Noted with the layout that comes with the monitor.
             app.scene.presenting = true
             took = true
@@ -457,9 +476,14 @@ final class PresentModel: ObservableObject {
             // The room is opened while the window is still there. When it can't be, why is said there, and nothing starts: a stream is what was asked for.
             let opened = wantsStream && openStream(copies)
             if wantsStream, !opened { return fail(app.problem ?? "The room could not be opened. Try again.") }
+            for n in spare { app.scene.removeMonitor(n) }
+            // With no camera to wait for, a black picture the size of the screen stands in for it, so an export is not made smaller.
+            if !had, faceless, let size = app.scene.screenSize { app.engine.goWithoutCamera(size) }
+            // The window goes now. A camera that is warming up is not waited for.
+            leave(chosen)
             if !had {
                 // Opening the room can lay out the Studio's own again.
-                if opened { app.scene.arrange(layout(view, on: main, among: chosen)) }
+                if opened { app.scene.arrange(shown(view, on: main, among: chosen)) }
                 let why = app.problem
                 app.problem = nil
                 app.recordNew()
@@ -467,10 +491,28 @@ final class PresentModel: ObservableObject {
                 if app.problem == nil { app.problem = why }
                 guard app.isTaking else { return fail(nil) }
             }
-            guard app.scene.screenSize != nil else { return fail(Self.lost(first, there())) }
-            begin(chosen)
-            if opened, copies { linkCopied() }
+            guard app.scene.screenSize != nil else { return fail(Self.lost(first, there(), faceless: faceless)) }
+            begin()
+            // Said once in a take: turning it on again changes nothing about it.
+            if faceless, !had {
+                say(.cant((opened && copies ? "The link is copied. " : "") + "No camera is connected, so only your screen and your voice are recorded."))
+            } else if opened, copies { linkCopied() }
         }
+    }
+
+    /// OpenCam's window goes, and the rims and the pill show, also before the take has begun.
+    private func leave(_ chosen: [Monitor]) {
+        monitors = chosen
+        (isAway, keepsOpen) = (true, true)
+        pillOpen = .none
+        seenLine = app.call.chat.lines.last?.id
+        windows.sync()
+        windows.hideMain()
+    }
+
+    /// The window is on its way back. Its last small window closes a moment before the big one is up.
+    private func letQuit() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if self?.isAway == false { self?.keepsOpen = false } }
     }
 
     /// The camera can take some seconds. When it doesn't come, Record says why itself.
@@ -481,13 +523,25 @@ final class PresentModel: ObservableObject {
 
     private func fail(_ why: String?) {
         app.scene.expect(nil)
+        app.engine.goWithoutCamera(nil)
         phase = .off
+        if isAway {
+            (isAway, monitors) = (false, [])
+            windows.sync()
+            letQuit()
+        }
         if let why { app.problem = why }
-        giveBack()
+        giveBack(keeping: holds && app.isTaking)
     }
 
     /// Takes the monitors of presenter mode out of the take, and puts back what was there. Screens added beside stayed in it all along.
-    private func giveBack() {
+    /// `keeping`: the take has no camera and goes on, so its first monitor stays, or the rest of it would be black.
+    /// What was shared with Add screen before comes back all the same.
+    private func giveBack(keeping: Bool = false) {
+        if keeping, let was = before, was.screen == nil, let kept = numbers.values.sorted().first(where: { app.scene.size(of: .screen($0)) != nil }) {
+            return hold(.screen(kept), was)
+        }
+        (holds, takeEnds) = (false, nil)
         let was = before, ours = numbers.values.filter { $0 != 0 }, screen = app.scene.screenSize != nil, took = took
         (before, numbers, self.took) = (nil, [:], false)
         // Something to share again: the mark stays on the monitor's picture until that has come.
@@ -514,6 +568,19 @@ final class PresentModel: ObservableObject {
         }
     }
 
+    /// Leaves one monitor in the picture, and the rest goes. The others are given back when the take ends.
+    private func hold(_ one: CardSource, _ was: Before) {
+        for n in numbers.values where n != 0 && .screen(n) != one { app.scene.removeMonitor(n) }
+        numbers = numbers.filter { .screen($0.value) == one }
+        app.scene.presenting = false
+        let has = app.scene.sources
+        app.scene.arrange(restored(was).showing(one, has: has, app.scene.frame).hiding(.me, has: has, app.scene.frame))
+        holds = true
+        takeEnds = app.$state.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { if let self, self.phase == .off, !self.app.isTaking { self.giveBack() } }
+        }
+    }
+
     private func lay(_ was: Before) { app.scene.arrange(restored(was)) }
 
     /// The layout from before, with whoever came meanwhile in it too.
@@ -523,13 +590,10 @@ final class PresentModel: ObservableObject {
         return new
     }
 
-    private func begin(_ chosen: [Monitor]) {
-        monitors = chosen
+    private func begin() {
         phase = .on
         (last, hid) = (view, false)
-        pillOpen = .none
-        seenLine = app.call.chat.lines.last?.id
-        keepsOpen = true
+        (holds, takeEnds) = (false, nil)
         menu.present = self
         // Values are sent just before they change, so each is looked at a moment later.
         func watch<T>(_ what: Published<T>.Publisher, _ act: @escaping @MainActor (PresentModel) -> Void) {
@@ -568,12 +632,12 @@ final class PresentModel: ObservableObject {
         if let monitor {
             row = guestRow(on: monitor)
             // Somebody came while it was starting.
-            if hasGuest || !app.scene.others.isEmpty { app.scene.arrange(layout(view, on: monitor)) }
+            // Also a camera that came, or one that isn't there, since the layout was made.
+            if hasGuest || !app.scene.others.isEmpty || app.scene.scene.shows(.me) == faceless { app.scene.arrange(shown(view, on: monitor)) }
         }
         app.scene.onArranged?()
         pen.start()
         windows.sync()
-        windows.hideMain()
         watchMouse()
         // One may have stopped while the camera was starting.
         screensStopped()
@@ -603,6 +667,7 @@ final class PresentModel: ObservableObject {
 
     private func end() {
         phase = .off
+        isAway = false
         // The menu bar's Present sets nothing, so it must not find the last stream's wish.
         streams = false
         watching = []
@@ -621,10 +686,9 @@ final class PresentModel: ObservableObject {
         pen.end()
         windows.sync()
         menu.present = nil
-        giveBack()
+        giveBack(keeping: faceless && app.isTaking)
         shareAgain()
-        // Its last small window closes a moment before the big one is up.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if self?.phase == .off { self?.keepsOpen = false } }
+        letQuit()
     }
 
     private func stateChanged() {
@@ -638,7 +702,7 @@ final class PresentModel: ObservableObject {
         let lost = monitors.filter { app.scene.size(of: source($0)) == nil }
         guard let first = lost.first else { return }
         let now = there()
-        guard lost.count < monitors.count else { return back(Self.lost(first, now)) }
+        guard lost.count < monitors.count else { return back(Self.lost(first, now, faceless: faceless)) }
         app.problem = lost.map { Self.dropped($0, now) }.joined(separator: " ")
         leaveOut(lost)
         laidAgain()
@@ -665,8 +729,9 @@ final class PresentModel: ObservableObject {
         shareAgain()
     }
 
-    static func lost(_ one: Monitor, _ there: [Monitor]) -> String {
-        there.contains { $0.id == one.id } ? "macOS stopped sharing your monitor. Your take goes on with just you." : "\(one.name) was unplugged. Your take goes on with just you."
+    static func lost(_ one: Monitor, _ there: [Monitor], faceless: Bool = false) -> String {
+        let with = faceless ? "only your voice" : "just you"
+        return there.contains { $0.id == one.id } ? "macOS stopped sharing your monitor. Your take goes on with \(with)." : "\(one.name) was unplugged. Your take goes on with \(with)."
     }
 
     /// One of several.
@@ -683,7 +748,7 @@ final class PresentModel: ObservableObject {
         }
         guard isOn, !moving, let first = monitors.first else { return }
         let gone = monitors.filter { one in !now.contains { $0.id == one.id } }
-        guard gone.count < monitors.count else { return back(Self.lost(monitor ?? first, now)) }
+        guard gone.count < monitors.count else { return back(Self.lost(monitor ?? first, now, faceless: faceless)) }
         for one in gone {
             if number(one) == 0 { unshare() } else { app.scene.removeMonitor(number(one)) }
         }
@@ -744,9 +809,8 @@ final class PresentModel: ObservableObject {
                 row = guestRow(on: monitor)
                 // A layout of your own stays as it is.
                 if let view = shownView {
-                    var new = layout(hid && view == .screen ? .over : view, on: monitor, way: had > 1 ? app.scene.scene.way ?? way : way)
-                    if hid { new = hidingFace(new, on: monitor) }
-                    app.scene.arrange(new)
+                    // Only the screen, because there is nothing else, is not a view that was picked.
+                    app.scene.arrange(shown(view == .screen && (hid || faceless && !hasGuest) ? .over : view, on: monitor, way: had > 1 ? app.scene.scene.way ?? way : way))
                 }
             }
             rememberMonitors()
@@ -776,17 +840,17 @@ final class PresentModel: ObservableObject {
         // The same view about the new one. A layout of your own stays as it is, unless it was about a screen that goes.
         let view = shownView, want = view == .people ? nil : view ?? (had != 0 ? .over : nil)
         var next = want.map { layout($0, on: new, among: [new], screen: 0, at: (spot, beside)) } ?? app.scene.scene
-        if hid, want != nil { next = next.hiding(.me, has: [.me] + guestCards + [.screen(0)], app.scene.frame) }
-        if hid, next.floats { next = boxed(next, on: new, among: [new], at: (spot, beside)) }
+        if hides, want != nil { next = next.hiding(.me, has: [.me] + guestCards + [.screen(0)], app.scene.frame) }
+        if hides, next.floats { next = boxed(next, on: new, among: [new], at: (spot, beside)) }
         app.scene.expect(next)
         work = Task {
             defer { moving = false }
             do { try await share(new.id) } catch {
                 app.scene.expect(nil)
-                return back("OpenCam could not record that monitor: \(error.localizedDescription) Your take goes on with just you.")
+                return back("OpenCam could not record that monitor: \(error.localizedDescription) Your take goes on with \(faceless ? "only your voice" : "just you").")
             }
             guard isOn else { return }
-            guard app.scene.screenSize != nil else { return back(Self.lost(new, there())) }
+            guard app.scene.screenSize != nil else { return back(Self.lost(new, there(), faceless: faceless)) }
             // The one that was left was recorded beside `screen`.
             if had != 0 { app.scene.removeMonitor(had) }
             monitors = [new]
@@ -1005,7 +1069,7 @@ final class PresentModel: ObservableObject {
 
     /// Hidden is a layout too: only the monitor, or the monitor and your guest. The camera is still recorded.
     func showFace(_ on: Bool) {
-        guard let monitor else { return }
+        guard let monitor, !(on && faceless) else { return }
         let scene = app.scene, now = scene.scene, way = now.way ?? self.way
         hid = !on
         if on {
@@ -1033,6 +1097,11 @@ final class PresentModel: ObservableObject {
     /// Another layout was picked with the keys.
     private func layoutChanged() {
         let now = app.scene.scene
+        // A key can pick a layout with you in it, which would be black.
+        if faceless, now.shows(.me), let monitor {
+            let without = hidingFace(now, on: monitor)
+            return app.scene.arrange(without.shows(.me) ? shown(view, on: monitor) : without)
+        }
         if now.shows(.me) { hid = false }
         if let shown = shownView { last = shown }
         if now.floats, ([.me] + guestCards).contains(where: { now.shows($0) && now.card($0)?.box == nil }) { placeFace() }

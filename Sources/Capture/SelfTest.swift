@@ -4,6 +4,7 @@ import Foundation
 /// Command-line checks: `Recorder --selftest synthetic <dir>` (no camera needed), add `hold` to record until killed
 /// and `--selftest recover <dir>` to finish what that left, as the app does when it opens,
 /// or `Recorder --selftest live <dir>` (real camera and mic: record 20, pause 5, record 20 with a 5 s mute).
+/// `Recorder --selftest nocamera <dir>` records four seconds with the real recorder, no camera and a muted mic, as presenter mode does.
 /// `Recorder --selftest monitors <dir>` records a camera and two monitors at once and counts what was lost: `MonitorCheck`.
 /// `Recorder --selftest mics` lists the mics, what each is, and the one OpenCam would record with. It opens none.
 package enum SelfTest {
@@ -18,6 +19,7 @@ package enum SelfTest {
         }
         let root = URL(fileURLWithPath: rest.count > 1 ? rest[1] : NSTemporaryDirectory())
         if mode == "live" { live(root) }
+        if mode == "nocamera" { noCamera(root) }
         if mode == "recover" { recover(root) }
         if mode == "monitors" { MonitorCheck.run(root, Array(rest.dropFirst(2))) }
         synthetic(root, hold: rest.contains("hold"))
@@ -144,6 +146,29 @@ package enum SelfTest {
                 after(20) { l.engine.pause() }
                 after(25) { l.engine.resume() }
                 after(45) { l.engine.stop() }
+            }
+        }
+        RunLoop.main.run()
+        exit(0)
+    }
+
+    /// Only with no camera connected. The mic is muted from the start, so nothing that is said is saved.
+    private static func noCamera(_ root: URL) -> Never {
+        let l = Live()
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        l.engine.root = root
+        l.engine.delegate = l
+        func after(_ s: Double, _ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: f) }
+        l.engine.prepare { _, mic in
+            guard mic else { l.note("No mic allowed"); exit(2) }
+            guard l.engine.selectedVideoID == nil else { l.note("A camera is connected"); exit(4) }
+            l.engine.setMuted(true)
+            l.engine.turnOn()
+            l.engine.goWithoutCamera(CGSize(width: 1920, height: 1080))
+            after(3) {
+                l.note("ready \(l.engine.isReady)")
+                do { try l.engine.start(codec: .hevc) } catch { l.note("FAIL \(error.localizedDescription)"); exit(3) }
+                after(4) { l.engine.stop() }
             }
         }
         RunLoop.main.run()

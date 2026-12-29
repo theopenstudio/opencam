@@ -1,15 +1,22 @@
 import AVFoundation
 
-/// A black picture, for takes whose real picture is on the camera's own card.
+/// A black picture, for takes whose real picture is on the camera's own card, and for takes with no camera.
 final class StandIn {
     static let format = FormatInfo(id: "stand-in", width: 1280, height: 720, fps: 30)
+    let format: FormatInfo
     private let timer: DispatchSourceTimer
 
+    /// The same at another size. Even numbers, for the encoder.
+    static func format(for size: CGSize) -> FormatInfo {
+        FormatInfo(id: Self.format.id, width: Int(size.width) / 2 * 2, height: Int(size.height) / 2 * 2, fps: Self.format.fps)
+    }
+
     /// `frame` is called on `queue`, 30 times a second.
-    init(on queue: DispatchQueue, time: @escaping () -> CMTime, frame: @escaping (CMSampleBuffer) -> Void) {
+    init(_ format: FormatInfo = StandIn.format, on queue: DispatchQueue, time: @escaping () -> CMTime, frame: @escaping (CMSampleBuffer) -> Void) {
         timer = DispatchSource.makeTimerSource(queue: queue)
-        let picture = Self.black()
-        timer.schedule(deadline: .now(), repeating: 1 / Self.format.fps)
+        self.format = format
+        let picture = Self.black(format)
+        timer.schedule(deadline: .now(), repeating: 1 / format.fps)
         timer.setEventHandler {
             guard let picture, let sample = Self.sample(picture, time()) else { return }
             frame(sample)
@@ -19,7 +26,7 @@ final class StandIn {
 
     deinit { timer.cancel() }
 
-    private static func black() -> CVPixelBuffer? {
+    private static func black(_ format: FormatInfo) -> CVPixelBuffer? {
         var out: CVPixelBuffer?
         CVPixelBufferCreate(nil, format.width, format.height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
                             [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &out)
