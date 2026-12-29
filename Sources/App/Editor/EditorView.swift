@@ -128,7 +128,7 @@ private struct PlayBar: View {
         Menu {
             frames
             Divider()
-            if layouts { Menu("Layout") { EditorLayoutItems(edit: edit, head: edit.head) } }
+            if layouts { Menu("View") { EditorLayoutItems(edit: edit, head: edit.head) } }
             if hasGuests { Menu("Guest") { GuestItems(model: .shared, edit: edit) } }
             Toggle("Original", isOn: Binding(get: { edit.original }, set: { _ in edit.toggleOriginal() }))
             Toggle("Show Cuts", isOn: Binding(get: { !edit.hidesCuts }, set: { _ in edit.toggleCuts() }))
@@ -761,10 +761,10 @@ struct EditTimeline: View {
             return nil
         case let .note(id)?:
             return drag != nil ? time(edit.note(id)?.start) : nil
-        case let .layoutEnd(_, start)?, let .itemEnd(_, _, _, start)?: return start ? "Drag to change when this layout starts" : "Drag to change when this layout ends"
+        case let .layoutEnd(_, start)?, let .itemEnd(_, _, _, start)?: return start ? "Drag to change when this view starts" : "Drag to change when this view ends"
         case let .item(source, t)?: return itemHint(source, at: t)
-        case .layout?: return "Click to change the layout"
-        case .layoutRow?: return "Click to pick a layout from here"
+        case .layout?: return "Click to change the view"
+        case .layoutRow?: return "Click to pick a view from here"
         case .trim?:
             if drag == nil || abs(trimmed) < 0.005 { return "Drag to make this part shorter or longer" }
             return String(format: "%@%.2f s", trimmed > 0 ? "+" : "\u{2212}", abs(trimmed))
@@ -1180,6 +1180,12 @@ struct EditTimeline: View {
                     c.draw(Text("\(number + 1)").font(.system(size: 11)).foregroundColor(.white), at: CGPoint(x: seen.midX, y: r.midY))
                 }
             } }
+            // Where only you show, fainter, and a line under where presenter mode was on.
+            for gap in edit.viewGaps { for r in spans(gap.start, gap.end, layoutTop, Self.blurRow - 2) {
+                let seen = r.intersection(CGRect(x: 0, y: 0, width: width, height: height))
+                if seen.width > 100 { c.draw(Text(edit.layoutName(edit.layout(at: (gap.start + gap.end) / 2)?.scene ?? SceneLayout())).font(.system(size: 11)).foregroundColor(.white.opacity(0.55)), at: CGPoint(x: seen.midX, y: r.midY)) }
+            } }
+            for on in edit.presented { for r in spans(on.start, on.end, layoutTop + Self.blurRow - 4, 2) { c.fill(Path(r), with: .color(.accentColor)) } }
             drawItems(&c, width) { r, y in spans(r.start, r.end, y, Self.itemHeight) }
         }
         if edit.hasAngles {

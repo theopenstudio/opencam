@@ -55,7 +55,7 @@ struct EditorLayoutMenu: View {
 
     var body: some View {
         if edit.cardStage != nil {
-            PillMenu { EditorLayoutItems(edit: edit, head: head) } face: { Text("Layout") }
+            PillMenu { EditorLayoutItems(edit: edit, head: head) } face: { Text("View") }
                 .fixedSize().focusable(false).howTo("Layout for a part or the whole take")
         }
     }

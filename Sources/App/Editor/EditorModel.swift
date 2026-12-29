@@ -434,7 +434,7 @@ final class EditorModel: ObservableObject {
             if scene.arrangement == .round { return SceneLayout.name(main) }
             if scene.arrangement == .staggered { return "Staggered, \(SceneLayout.name(main).lowercased()) big" }
         }
-        return (take.ofScreen ? LayoutChoices.ofScreenName(scene) : nil) ?? scene.label(tall: frame == .tall)
+        return (take.ofScreen ? LayoutChoices.ofScreenName(scene) : nil) ?? scene.viewName ?? scene.label(tall: frame == .tall)
     }
 
     /// A screen recording with your face on it, and nobody else.

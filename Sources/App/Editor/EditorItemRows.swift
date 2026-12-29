@@ -147,7 +147,7 @@ extension EditTimeline {
 
     // MARK: Labels
 
-    /// The Layout row's name, with the arrow that folds the rows under it away.
+    /// The View row's name, with the arrow that folds the rows under it away.
     var layoutLabel: some View {
         HStack(spacing: 4) {
             if !edit.itemRows.isEmpty {
@@ -158,7 +158,7 @@ extension EditTimeline {
                 .howTo("Timeline rows", itemsOpen ? "Hide the rows of people and screens." : "A row for each person and screen.")
                 .accessibilityLabel(itemsOpen ? "Hide the rows of people and screens" : "Show a row for each person and screen")
             }
-            Text("Layout").howTo("Layout row")
+            Text("View").howTo("View row")
         }
     }
 
@@ -188,12 +188,12 @@ extension EditTimeline {
     @ViewBuilder var itemMarks: some View {
         Group {
             if edit.itemRows.isEmpty {
-                Image(systemName: "rectangle.split.2x1").font(.system(size: 11)).foregroundStyle(.quiet).frame(width: Self.iconsWidth, height: Self.blurRow).howTo("Layout row").accessibilityLabel("Layout")
+                Image(systemName: "rectangle.split.2x1").font(.system(size: 11)).foregroundStyle(.quiet).frame(width: Self.iconsWidth, height: Self.blurRow).howTo("View row").accessibilityLabel("View")
             } else {
                 Button { itemsOpen.toggle() } label: {
                     Image(systemName: itemsOpen ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .bold)).frame(width: Self.iconsWidth, height: Self.blurRow).contentShape(Rectangle())
                 }
-                .howTo("Timeline rows", itemsOpen ? "Layout. Hide the rows of people and screens." : "Layout. A row for each person and screen.")
+                .howTo("Timeline rows", itemsOpen ? "View. Hide the rows of people and screens." : "View. A row for each person and screen.")
                 .accessibilityLabel(itemsOpen ? "Hide the rows of people and screens" : "Show a row for each person and screen")
             }
         }
