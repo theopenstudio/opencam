@@ -115,7 +115,7 @@ package extension EditMedia {
                     let turned = shot.media.size.applying(shot.media.transform), camera = CGSize(width: abs(turned.width), height: abs(turned.height))
                     let second = shot.media.isFootage || t.angles?[from.movie.lastPathComponent]?.contains { $0.file == shot.media.movie.lastPathComponent } == true
                     for scene in scenes {
-                        let screens = (0...from.monitors.count).compactMap { n in from.file(of: n, in: scene).map { (CardSource.screen(n), $0.size) } }
+                        let screens = (0...from.monitors.count).compactMap { n in from.file(of: n, in: scene).map { (CardSource.screen(n), plan.filmed(n)?.size(of: $0.size) ?? $0.size) } }
                         compare(scene, camera, Dictionary(screens) { $1 }, second: second)
                     }
                 }

@@ -183,6 +183,8 @@ final class EditorModel: ObservableObject {
     @Published var selection: Selection? { didSet { selected() } }
     /// Dragging inside the selected card changes what shows in it, not where it is.
     @Published var cropping = false
+    /// Where the playhead was when the corners of a desk or a board were opened. nil: they aren't.
+    @Published var straightening: Double?
     /// Arrow keys on a card that are still one step. See EditorModel+Cards.
     var nudging: (name: String, by: CGSize, end: Task<Void, Never>)?
     /// What the Items panel shows, and what is selected in it.
@@ -439,16 +441,18 @@ final class EditorModel: ObservableObject {
 
     /// The ways to lay out `t`: the same list as the row of pictures while recording.
     func layoutChoices(at t: Double) -> [LayoutChoice] {
-        layout(at: t).map { isScreenAndMe($0.media) ? LayoutChoices.ofScreen($0.scene, frame) : LayoutChoices.row($0.scene, has: cards($0.media), frame) } ?? []
+        layout(at: t).map { isScreenAndMe($0.media) ? LayoutChoices.ofScreen($0.scene, frame) : LayoutChoices.row($0.scene, has: cards($0.media), frame, names: names) } ?? []
     }
 
     func layoutName(_ scene: SceneLayout) -> String {
         // With several monitors the row says which one, so the switches can be told apart.
-        if hasMonitors, scene.way != nil, let main = scene.mainScreen {
-            if scene.arrangement == .round { return SceneLayout.name(main) }
-            if scene.arrangement == .staggered { return "Staggered, \(SceneLayout.name(main).lowercased()) big" }
+        if hasSeveral, scene.way != nil, let main = scene.mainScreen {
+            if scene.arrangement == .round { return SceneLayout.name(main, names) }
+            if scene.arrangement == .staggered { return "Staggered, \(SceneLayout.name(main, names).lowercased()) big" }
         }
-        return (take.ofScreen ? LayoutChoices.ofScreenName(scene) : nil) ?? scene.viewName ?? scene.label(tall: frame == .tall)
+        // A desk or a board says its own name, not that of a view of the Mac.
+        let names = names, films = scene.shownCards.contains { names[$0] != nil }
+        return (take.ofScreen ? LayoutChoices.ofScreenName(scene) : nil) ?? (films ? nil : scene.viewName) ?? scene.label(tall: frame == .tall, names: names)
     }
 
     /// A screen recording with your face on it, and nobody else.
@@ -457,9 +461,9 @@ final class EditorModel: ObservableObject {
     /// With someone else in the take: the ways that are about one of them, and who shows.
     func moreLayouts(at t: Double) -> [LayoutChoice] {
         guard let s = layout(at: t), !isScreenAndMe(s.media) else { return [] }
-        let has = cards(s.media), row = LayoutChoices.row(s.scene, has: has, frame).map(\.scene.look)
+        let has = cards(s.media), row = LayoutChoices.row(s.scene, has: has, frame, names: names).map(\.scene.look)
         guard has.contains(where: { $0 != .me && !$0.isScreen }) else { return [] }
-        return LayoutChoices.all(s.scene, has: has, frame).flatMap { $0 }.filter { !row.contains($0.scene.look) }
+        return LayoutChoices.all(s.scene, has: has, frame, names: names).flatMap { $0 }.filter { !row.contains($0.scene.look) }
     }
 
     /// The layout of the recording at `t`.

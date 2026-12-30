@@ -22,7 +22,8 @@ final class TourTests: XCTestCase {
         for kind in TourKind.allCases {
             let n = stops.filter { $0.tour == kind }.count
             switch kind {
-            case .recording: XCTAssertTrue((5...10).contains(n), "\(n)")
+            // One of them only shows with an iPhone there.
+            case .recording: XCTAssertTrue((5...11).contains(n), "\(n)")
             case .editor: XCTAssertTrue((7...12).contains(n), "\(n)")
             case .notes: XCTAssertTrue((4...6).contains(n), "\(n)")
             }
@@ -101,7 +102,14 @@ final class TourTests: XCTestCase {
         later.next()
         XCTAssertEqual([later.number, later.count], [2, 3], "The ones already passed stay, so Back works")
         later.end()  // Skip
-        XCTAssertFalse(later.startIfDue(.recording), "Skip counts for all that were there")
+        XCTAssertTrue(later.startIfDue(.recording), "One is left, for when an iPhone is there")
+        later.update(shown: [.controls, .addScreen, .presenter, .room])
+        XCTAssertFalse(later.isOpen, "Skip counts for all that were there")
+        XCTAssertTrue(later.startIfDue(.recording))
+        later.update(shown: [.controls, .addScreen, .jobs])
+        XCTAssertEqual(later.steps.map(\.id), ["jobs"])
+        later.next()
+        XCTAssertFalse(later.startIfDue(.recording))
         // A recording that starts in the middle is no skip.
         XCTAssertTrue(later.startIfDue(.editor))
         later.end()
@@ -126,7 +134,7 @@ final class TourTests: XCTestCase {
 
     func testNewStopsSayTheirVersion() {
         let new = HelpCatalog.tourStops.filter { $0.since != nil }
-        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "presenter", "room", "view", "split", "keys"])
+        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "jobs", "presenter", "room", "view", "split", "keys"])
         for stop in new { XCTAssertNotNil(stop.since?.range(of: #"^1\.\d+$"#, options: .regularExpression), stop.id) }
     }
 

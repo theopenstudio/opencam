@@ -51,6 +51,8 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Another app takes your camera](features/recording/basics.md) | The take keeps its shape, nothing is stretched, a message says so, and a note marks the spot on the timeline | Built |
 | [No picture, and camera details](features/recording/basics.md) | Says when no picture arrives, automatically retries while idle, and offers available camera choices. Copy Camera Details in the Help menu | Built |
 | [Second camera while recording](features/editing/angles.md) | Records a second camera at its own size, without sound, as camera 2, with a small live picture in the corner | Built |
+| [Desk from above](features/recording/desk.md) | A second camera, such as an iPhone with Desk View, films your desk. It fills the picture with your face over it, with the layouts and number keys of a screen, live and afterwards | Tested with made-up cameras. Not tried with a real phone |
+| [Whiteboard](features/recording/desk.md) | A second camera films a whiteboard. Its corners are found by itself and it is shown straight and easier to read. Corners, turning and reading aid can be changed later | Tested with drawn boards. Not tried with a real one |
 | [Camera records to its own card](features/recording/own-card.md) | Records your voice, script and marks here while a camera that is not plugged in films. A small reference picture is saved. Takes wait for the camera file | Built |
 | [Teleprompter](features/recording/teleprompter.md) | Your script beside the picture, in a box over it that you can move and resize, or off. Text size from 12 to 96 | Built |
 | [Follow Voice](features/recording/teleprompter.md) | The script scrolls as you read it aloud, on your Mac only | Built |

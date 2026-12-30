@@ -70,5 +70,6 @@ struct LiveLayoutRow: View {
         let frame = scene.picture?.size ?? (scene.frame == .tall ? CGSize(width: 9, height: 16) : CGSize(width: 16, height: 9))
         LayoutRow(sources: scene.sources, current: scene.rowScene, shape: scene.frame, frame: frame,
                   camera: scene.frame == .native ? frame : CGSize(width: 16, height: 9), screen: scene.mainSize ?? CGSize(width: 16, height: 9), wraps: wraps) { scene.use($0) }
+            .environment(\.filmedKinds, scene.filmedKinds)
     }
 }

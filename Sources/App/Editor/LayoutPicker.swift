@@ -111,9 +111,15 @@ struct LayoutPicker: View {
     }
 }
 
+private struct FilmedKindsKey: EnvironmentKey { static let defaultValue: [CardSource: FilmedScreen.Kind] = [:] }
 private struct ScreenShapesKey: EnvironmentKey { static let defaultValue: [CardSource: CGSize] = [:] }
 
 extension EnvironmentValues {
+    /// Which screens are a desk or a board, for the mark on their drawing.
+    var filmedKinds: [CardSource: FilmedScreen.Kind] {
+        get { self[FilmedKindsKey.self] }
+        set { self[FilmedKindsKey.self] = newValue }
+    }
     /// The shape of each monitor's picture, where a take has several.
     var screenShapes: [CardSource: CGSize] {
         get { self[ScreenShapesKey.self] }
@@ -129,6 +135,7 @@ struct LayoutSketch: View {
     /// The main picture is a screen, and camera 2 is you.
     var ofScreen = false
     @Environment(\.screenShapes) private var shapes
+    @Environment(\.filmedKinds) private var kinds
 
     private func isScreen(_ s: CardSource) -> Bool { s.isScreen || ofScreen && s == .me }
 
@@ -163,9 +170,9 @@ struct LayoutSketch: View {
                 // So one over the other can be told apart.
                 c.stroke(path, with: .color(.black.opacity(0.55)), lineWidth: 0.75)
                 // Several monitors have their numbers, so they can be told apart.
-                let number = has.filter(\.isScreen).count > 1 ? one.source.screenNumber : nil
+                let film = kinds[one.source], number = film == nil && has.filter(\.isScreen).count > 1 ? one.source.screenNumber : nil
                 if min(r.width, r.height) > (number == nil ? 9 : 6) {
-                    let mark = number.map { Text("\($0 + 1)").bold() } ?? Text(Image(systemName: isScreen(one.source) ? "display" : "person.fill"))
+                    let mark = number.map { Text("\($0 + 1)").bold() } ?? Text(Image(systemName: film?.icon ?? (isScreen(one.source) ? "display" : "person.fill")))
                     c.draw(mark.font(.system(size: min(max(min(r.width, r.height) * (number == nil ? 0.5 : 0.65), number == nil ? 0 : 8), 16))).foregroundColor(.white), at: CGPoint(x: r.midX, y: r.midY))
                 }
             }

@@ -64,9 +64,10 @@ struct HomeStart: View {
             HStack(spacing: 4) {
                 if scene.hasScreen {
                     ScreenMenu(scene: scene, compact: !names, tip: false).showsHow(.screen)
-                    let several = scene.screenCount > 1
-                    Button { scene.removeScreens() } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.round(22)).accessibilityLabel(several ? "Remove all screens" : "Remove screen").howTo("Remove screen", several ? "Remove all screens." : nil)
+                    let several = scene.screenCount > 1, desk = scene.screenCount == 0 ? scene.filmed : nil
+                    Button { if let desk { scene.remove(desk.source) } else { scene.removeScreens() } } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.round(22)).accessibilityLabel(desk.map { "Turn off \($0.kind.name.lowercased())" } ?? (several ? "Remove all screens" : "Remove screen"))
+                        .howTo("Remove screen", desk != nil ? "Turns the second camera off." : several ? "Remove all screens." : nil)
                 } else {
                     AddScreenButton(scene: scene, compact: !names, tip: false).showsHow(.screen)
                 }

@@ -135,6 +135,7 @@ package final class SecondCapture: NSObject, AVCaptureVideoDataOutputSampleBuffe
     private var _onFrame: ((CMSampleBuffer) -> Void)?
     private var _onPicture: ((CGImage) -> Void)?
     private var _fps = 30.0
+    private var _last: Double?
     private var _display: AVSampleBufferDisplayLayer?
     private var wantsFrame: ((CVPixelBuffer) -> Void)?
     private var lastPicture = Date.distantPast
@@ -162,6 +163,8 @@ package final class SecondCapture: NSObject, AVCaptureVideoDataOutputSampleBuffe
     package var onError: ((String) -> Void)?
     package var fps: Double { lock.withLock { _fps } }
     package var isRunning: Bool { deviceID != nil }
+    /// When its last picture came, on the Mac's own clock. nil: none since it started.
+    var lastFrame: Double? { lock.withLock { _last } }
     /// What its frames' times are on.
     var clock: CMClock { session.synchronizationClock ?? CMClockGetHostTimeClock() }
 
@@ -170,6 +173,7 @@ package final class SecondCapture: NSObject, AVCaptureVideoDataOutputSampleBuffe
         guard deviceID != device.uniqueID else { return }
         stop()
         deviceID = device.uniqueID
+        lock.withLock { _last = nil }
         output.alwaysDiscardsLateVideoFrames = true
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
         output.setSampleBufferDelegate(self, queue: queue)
@@ -253,7 +257,7 @@ package final class SecondCapture: NSObject, AVCaptureVideoDataOutputSampleBuffe
     }
 
     package func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
-        lock.withLock { _onFrame }?(sb)
+        lock.withLock { _last = ProcessInfo.processInfo.systemUptime; return _onFrame }?(sb)
         let (layer, once) = lock.withLock { defer { wantsFrame = nil }; return (_display, wantsFrame) }
         if let pixels = CMSampleBufferGetImageBuffer(sb) {
             once?(pixels)

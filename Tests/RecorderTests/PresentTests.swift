@@ -27,7 +27,7 @@ final class PresentTests: XCTestCase {
         model.library.use(dir)
         engine.movies = [try await DrawnTakes.make(dir, 1, title: "x", wide: true, seconds: 3)]
         engine.turnOn()
-        for key in ["presentFacePlace", "presentFaceSize", "presentMonitors"] { d.removeObject(forKey: key) }
+        for key in ["presentFacePlace", "presentFaceSize", "presentMonitors", "presentPillPlace"] { d.removeObject(forKey: key) }
         monitors = [one]
         (shared, refuses, onShare) = ([], nil, nil)
         present.there = { [unowned self] in monitors }
@@ -56,7 +56,7 @@ final class PresentTests: XCTestCase {
         SnippetModel.shared.show(nil)
         present.menu.present = nil
         for (key, value) in was { UserDefaults.standard.set(value, forKey: key) }
-        for key in ["presentFacePlace", "presentFaceSize", "presentMonitors"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["presentFacePlace", "presentFaceSize", "presentMonitors", "presentPillPlace"] { UserDefaults.standard.removeObject(forKey: key) }
         try? FileManager.default.removeItem(at: dir)
         (model, engine) = (nil, nil)
     }
@@ -103,6 +103,22 @@ final class PresentTests: XCTestCase {
         present.back()
         XCTAssertEqual(engine.currentFiles, files)
         XCTAssertEqual(engine.started, 1)
+    }
+
+    func testADeskGoesOnBeingRecordedWhileYouPresentAndIsBackAfter() async throws {
+        model.scene.film(.desk)?.film(SizedTakes.buffer(DrawnDesk.desk()), at: nil)
+        try await wait("the desk") { self.model.scene.filmSize != nil }
+        let desk = try XCTUnwrap(model.scene.filmed).source, before = model.scene.scene
+        XCTAssertTrue(before.shows(desk))
+        defer { model.scene.film(nil); UserDefaults.standard.removeObject(forKey: "filmed.desk") }
+        try await presenting()
+        XCTAssertFalse(model.scene.scene.shows(desk), "The monitor is what shows")
+        XCTAssertTrue(model.scene.scene.shows(.screen(0)))
+        XCTAssertNotNil(model.scene.size(of: desk), "It films on")
+        present.back()
+        try await wait("back") { self.model.scene.scene.shows(desk) }
+        XCTAssertEqual(model.scene.scene.look, before.look)
+        XCTAssertNotNil(model.scene.filmSize)
     }
 
     func testWithNoTakeRecordStartsOneTheNormalWay() async throws {

@@ -46,6 +46,8 @@ struct CameraSurface<Picture: View>: View {
         .clipShape(RoundedRectangle(cornerRadius: fills ? 0 : Kit.Corner.panel, style: .continuous))
         .onHover { hovering = $0 }
         .onChange(of: active) { _, visible in if !visible { hovering = false } }
+        // A phone that comes while you are here: what it can do, once.
+        .onChange(of: model.jobCamera?.id) { _, now in if active, now != nil, !model.invite.isOpen { model.offerNew(.recording) } }
         .accessibilityElement(children: .contain)
     }
 
@@ -120,7 +122,7 @@ struct CameraControls: View {
                     MicMenu(model: model, name: compact ? String((model.micName ?? "No mic").prefix(11)) : model.micName ?? "No mic")
                         .howTo("Camera, mic and format", model.held ?? model.micName ?? "No mic")
                 }
-                CameraButton(model: model, compact: compact)
+                CameraButton(model: model, compact: compact).tourStop(.jobs, when: model.jobCamera != nil && !model.inPodcast)
             }
             .tourStop(.pickers, when: !home)
             Spacer(minLength: 1)
@@ -148,6 +150,7 @@ struct CameraMenu: View {
                 Divider()
                 Text("Camera records to its own card").tag(AppModel.card)
             }.pickerStyle(.inline).labelsHidden()
+            JobItems(model: model)
         } face: {
             Image(systemName: model.ownCard ? "sdcard" : "video")
             if words { Text(model.ownCard ? "On its own card" : model.cameraName ?? "No camera").lineLimit(1) }

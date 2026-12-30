@@ -46,6 +46,7 @@ Record, pause, stop, mute, throw away.
 - Second camera: in Picture, choose another camera than the first. None is the default, it is remembered, and the same camera can't be both. It films at its own best size, with no sound, and is only for takes, not when the camera records to its own card. Both cameras go off when the first one does.
 - Its file is saved beside the take and added as camera 2. Nothing switches by itself: see [Two camera angles](../editing/angles.md). It works for new takes, for continued parts and for parts recorded over.
 - A small live picture of it shows in the corner while you record. It isn't recorded.
+- A second camera can also film your desk from above or a whiteboard, and then it is big: see [Desk and whiteboard](desk.md).
 - From Record to Stop the camera's settings are held, so another app that opens it can't change its size.
 - If another app changes the camera's size during a take anyway, the take goes on at its first size. A frame of another size is fitted into the file's size, centered with black bars, and never stretched. Frames of the usual size go in untouched. The second camera's file does the same.
 - While it lasts, a message on the recording bar says so and how big the picture is now. It says another app only when macOS says another app has the camera. It goes away when the size is back. No sound.
@@ -83,6 +84,7 @@ Record, pause, stop, mute, throw away.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | A second camera was only another angle. | It has a job: another angle, the desk from above, or a whiteboard. Desk View is back for that. See [Desk and whiteboard](desk.md). |
 | 2026-12-29 | Presenter mode sat in the middle of the bar and was easy to miss. | It is green and at the far right, past Full screen (ARI-1363). |
 | 2026-12-28 | Recording alone and with people were two pages, and what to add to a take was only over the picture. | The Studio is both. Its bar has Record, Presenter mode, Add screen and Open a room, and the middle two stay during a take (ARI-1290). |
 | 2026-12-28 | Right after Stop there was no way to say which project the take belongs to, or to start one from it. | A Project menu in the bar and in the line in Record (ARI-1264). |

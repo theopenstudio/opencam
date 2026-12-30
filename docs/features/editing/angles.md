@@ -28,6 +28,7 @@ Filmed with two cameras? Keep the second camera's file, and say which camera sho
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | A second camera can film a desk or a whiteboard. | That is a screen, not camera 2, so it has no Angle row. Another angle stays as it was. See [Desk and whiteboard](../recording/desk.md). |
 | 2026-12-08 | Two cameras filmed one take, and only one picture could show. | Camera 2 is kept as a list of times in the take. Camera 1 plays everywhere else. |
 | 2026-12-08 | Camera 2's own sound would fight the mic when switching. | Camera 2 never brings its sound. |
 | 2026-12-08 | A switch kept as one list for the whole take broke when parts were moved. | Times are kept per recording, in that recording's time, so moved parts follow. |

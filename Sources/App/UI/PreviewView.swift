@@ -426,11 +426,11 @@ final class PreviewNSView: NSView {
             menu.addItem(item)
         }
         add("Add Screen...") { scene.addScreen() }
-        add("Change Screen...") { scene.chooseScreen() }
+        if scene.screenCount > 0 { add("Change Screen...") { scene.chooseScreen() } }
         if scene.screenCount > 1 {
-            for source in scene.sources where source.isScreen { add("Remove \(scene.screenName(source))") { scene.remove(source) } }
+            for source in scene.shared { add("Remove \(scene.screenName(source))") { scene.remove(source) } }
             add("Remove All Screens") { scene.removeScreens() }
-        } else {
+        } else if scene.screenCount > 0 {
             add("Remove Screen") { scene.removeScreens() }
         }
         if scene.podcast { add("Record Its Sound", on: scene.wantsSound) { scene.toggleSound() } }
@@ -449,7 +449,13 @@ final class PreviewNSView: NSView {
         if scene.scene.canGap { add("Margins", on: scene.gaps) { scene.gaps.toggle() } }
         addFaces(to: menu)
         if scene.arrangement == nil { add("Reset Size") { scene.resetSize() } }
-        if scene.hasScreen {
+        if let one = scene.filmed, scene.filmSize != nil {
+            menu.addItem(.separator())
+            add("Rotate \(one.kind.name)") { scene.turnFilm() }
+            add("Straighten \(one.kind.name)...") { scene.straightening = true }
+            add("Easier to Read", on: one.clear == true) { scene.clearFilm(one.clear != true) }
+        }
+        if scene.screenCount > 0 {
             menu.addItem(.separator())
             HiddenFromScreen.shared.add(scene.hideScreen, to: menu)
         }
@@ -559,10 +565,10 @@ struct PreviewArea: View {
         CameraSurface(model: model, full: model.full, home: home && !films, active: home || model.recording && !films, below: clear?.bottom ?? 0) {
             ZStack {
                 // Home and Record attach the same persistent native preview, never two hosts at once.
-                if home || !model.previewAtHome { PreviewView(model: model, home: home).onReceive(model.scene.objectWillChange.receive(on: RunLoop.main)) { _ in second = model.scene.showsSecond } }
-                RemoveScreenButton(scene: model.scene, full: model.full)
+                if home || !model.previewAtHome { PreviewView(model: model, home: home).onReceive(model.scene.objectWillChange.receive(on: RunLoop.main)) { _ in second = model.scene.showsSecond || model.scene.filmed.map { model.scene.filmSize != nil && model.scene.scene.shows($0.source) } == true } }
+                RemoveScreenButton(scene: model.scene, full: model.full, taking: model.isTaking)
                 emptyMessage
-                if home, !films, model.cameraOn, let image = model.secondPicture {
+                if home, !films, model.cameraOn, !second, let image = model.secondPicture {
                     VStack { Spacer(); HStack { Spacer(); secondPreview(image) } }
                         .padding(.horizontal, 12).padding(.bottom, 62).allowsHitTesting(false)
                 }
@@ -617,7 +623,7 @@ struct PreviewArea: View {
     private func secondPreview(_ image: CGImage) -> some View {
         Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 90)
             .clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
-            .accessibilityLabel("Camera 2, live")
+            .accessibilityLabel("\(model.scene.filmed?.kind.name ?? "Camera 2"), live")
     }
 
     /// Under a full picture, never on it.

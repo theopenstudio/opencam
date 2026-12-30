@@ -35,6 +35,19 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package private(set) var currentFiles: TakeFiles?
     /// A second camera, for a picture only: the id of its device, or nil. Remembered. Never the same as the first.
     package private(set) var secondID: String? = UserDefaults.standard.string(forKey: "secondID")
+    /// What it is for. `angle` is camera 2, as always. A desk or a board is a screen, which gets every picture through `onFilm`.
+    package private(set) var secondJob = CameraJob.saved  // main
+    /// The cameras there are, and what each can do. Read again when they change.
+    package private(set) var jobCameras: [JobCamera] = []  // main
+    /// Each picture of the desk or the board, and where it goes in the take: nil when none is running, or it is paused. On the camera's queue.
+    package var onFilm: ((CVPixelBuffer, CMTime?) -> Void)? {
+        get { lock.withLock { _onFilm } }
+        set { lock.withLock { _onFilm = newValue } }
+    }
+    /// Its pictures come, or have stopped: a phone call, a cable, out of range. Main thread.
+    package var onFilming: ((Bool) -> Void)?
+    private var filmWatch = FilmWatch()  // main
+    private var filmLooked = 0.0  // main
     /// Tells people, in a few words, that the second camera has a problem. The take goes on.
     package var onSecondProblem: ((String) -> Void)?
     /// A small live picture of the second camera, on a background queue.
@@ -87,6 +100,10 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private let small = SmallPictures()
     private var liveWriter: TakeWriter?
     private var liveSecond: SecondWriter?
+    private var _onFilm: ((CVPixelBuffer, CMTime?) -> Void)?
+    private var films = CameraJob.saved.kind != nil
+    /// A moment on the second camera's clock, in the take. nil: no take.
+    private var secondTime: ((CMTime) -> CMTime?)?
     private var frameCount = 0
     private var arriving = (w: 0, h: 0)
     /// Checks in a row, about one a second, that found black bands at both ends of the picture.
@@ -268,6 +285,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         }
         let dt = Date().timeIntervalSince(lastTick)
         lastTick = Date()
+        watchFilm(at: ProcessInfo.processInfo.systemUptime)
         let (count, size) = lock.withLock { () -> (Int, (w: Int, h: Int)) in
             defer { frameCount = 0 }
             return (frameCount, arriving)
@@ -634,7 +652,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     package func selectVideo(_ id: String) {
         guard state == .idle, let d = usableCameras().first(where: { $0.uniqueID == id }) else { return }
-        if secondID == id { selectSecond(nil) }
+        // An iPhone can film you and your desk, and nothing else twice.
+        if secondID == id, jobCamera(id).map({ secondJob.works($0, first: id) }) != true { selectSecond(nil) }
         UserDefaults.standard.set(id, forKey: "videoID")
         useCamera(d)
         updateStandIn()
@@ -947,7 +966,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         let (began, codec, fps) = (startedAt, takeCodec, activeFormat?.fps ?? 30)
         // Give samples already in flight time to arrive, then close the files.
         work.asyncAfter(deadline: .now() + 0.4) { [self] in
-            lock.withLock { liveWriter = nil }
+            lock.withLock { (liveWriter, secondTime) = (nil, nil) }
             let two = lock.withLock { () -> SecondWriter? in defer { liveSecond = nil }; return liveSecond }
             take.finish { s in
                 let deliver = { (other: SecondResult?) in
@@ -1073,10 +1092,44 @@ extension CaptureEngine {
     /// Another camera than the first, to record at the same time. nil: none.
     package func selectSecond(_ id: String?) {
         guard state == .idle, id == nil || id != selectedVideoID && videoDevices.contains(where: { $0.id == id }) else { return }
+        setSecond(id, secondJob)
+    }
+
+    func setSecond(_ id: String?, _ job: CameraJob) {
         secondID = id
         UserDefaults.standard.set(id, forKey: "secondID")
-        syncSecond()
+        setJob(job)
         delegate?.engineDevicesChanged()
+    }
+
+    func setJob(_ job: CameraJob) {
+        secondJob = job
+        lock.withLock { films = job.kind != nil }
+        syncSecond()
+    }
+
+    /// The device that films: Desk View is one of its own, beside the camera it belongs to.
+    private func secondDevice() -> AVCaptureDevice? {
+        guard let id = secondID, let camera = usableCameras().first(where: { $0.uniqueID == id }), secondJob.works(JobCamera(camera), first: selectedVideoID) else { return nil }
+        return secondJob == .desk ? camera.companionDeskViewCamera ?? camera : camera
+    }
+
+    /// A picture of the second camera, on its queue.
+    func gotSecond(_ sb: CMSampleBuffer) {
+        let (two, film, time) = lock.withLock { (liveSecond, films ? _onFilm : nil, secondTime) }
+        two?.appendVideo(sb)
+        if let film, let pixels = CMSampleBufferGetImageBuffer(sb) { film(pixels, time?(CMSampleBufferGetPresentationTimeStamp(sb))) }
+    }
+
+    /// About once a second.
+    func watchFilm(at now: Double) {
+        let last = secondJob.kind != nil && second?.isRunning == true ? second?.lastFrame : nil
+        if let on = filmWatch.tick(last: last, now: now) { onFilming?(on) }
+        // A phone that is busy says nothing, also not when it is free again. So it is looked for.
+        if secondJob.kind != nil, secondID != nil, isOn, !filmWatch.on, now - filmLooked > 3 {
+            filmLooked = now
+            syncSecond()
+        }
     }
 
     /// Whether a second camera is running, and not recording the same one.
@@ -1084,13 +1137,14 @@ extension CaptureEngine {
 
     /// The second camera runs when the first does, and only for a camera of the Mac's own recording. Called whenever something changes.
     func syncSecond() {
-        let device = secondID.flatMap { id in usableCameras().first { $0.uniqueID == id } }
+        jobCameras = cameraOK ? usableCameras().map(JobCamera.init) : []
+        let device = secondDevice()
         // A take with no camera gets none in its middle.
-        let want = isOn && !ownCard && secondID != selectedVideoID && !(isTaking && withoutCamera != nil) ? device : nil
+        let want = isOn && !ownCard && !(isTaking && withoutCamera != nil) ? device : nil
         if let want {
             if second == nil {
                 let s = SecondCapture()
-                s.onFrame = { [weak self] sb in self?.lock.withLock { self?.liveSecond }?.appendVideo(sb) }
+                s.onFrame = { [weak self] sb in self?.gotSecond(sb) }
                 s.onPicture = { [weak self] image in self?.secondPicture?(image) }
                 s.onError = { [weak self] why in self?.secondFailed(why) }
                 second = s
@@ -1099,7 +1153,8 @@ extension CaptureEngine {
             syncSecondDisplay()
         } else if let second, second.isRunning {
             second.stop()
-            if isTaking, isOn, !ownCard, secondID != nil, secondID != selectedVideoID { secondFailed("The second camera was unplugged.") }
+            // A desk or a board says so itself, once its picture has stopped.
+            if isTaking, isOn, !ownCard, secondID != nil, secondID != selectedVideoID, secondJob.kind == nil { secondFailed("The second camera was unplugged.") }
         }
     }
 
@@ -1115,12 +1170,16 @@ extension CaptureEngine {
 
     /// At the start of a take. With no second camera this does nothing.
     func beginSecond(for files: TakeFiles, main take: TakeWriter) {
-        guard let second, second.isRunning, !ownCard else { return }
+        guard !ownCard else { return }
         // Each session has a clock of its own, often its mic's or camera's. The take's times are on the first one's.
         let main = session.synchronizationClock ?? CMClockGetHostTimeClock()
-        let w = SecondWriter(url: SecondResult.url(beside: files), fps: second.fps) { [weak take, weak second] t in
-            take?.map(CMSyncConvertTime(t, from: second?.clock ?? CMClockGetHostTimeClock(), to: main))
+        let time: (CMTime) -> CMTime? = { [weak take, weak self] t in
+            take?.map(CMSyncConvertTime(t, from: self?.second?.clock ?? CMClockGetHostTimeClock(), to: main))
         }
+        // Also with none there yet: a phone can come in the middle of a take.
+        if secondJob.kind != nil { return lock.withLock { secondTime = time } }
+        guard let second, second.isRunning else { return }
+        let w = SecondWriter(url: SecondResult.url(beside: files), fps: second.fps, map: time)
         w.onProblem = { [weak self] why in DispatchQueue.main.async { self?.secondFailed(why + " What it recorded is kept.") } }
         lock.withLock { liveSecond = w }
     }

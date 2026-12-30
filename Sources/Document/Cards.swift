@@ -177,7 +177,16 @@ extension SceneLayout {
     package func shows(_ source: CardSource) -> Bool { shownCards.contains(source) }
 
     /// In plain words, for the editor's row and the pictures of layouts. `tall`: the frame is, where the two can be on top of each other.
-    package func label(tall: Bool = false) -> String {
+    /// `names`: what a screen is called that isn't a screen but a desk or a board. See `SceneFile.names`.
+    package func label(tall: Bool = false, names: [CardSource: String] = [:]) -> String {
+        guard let main = mainScreen, let name = names[main], arrangement != nil else { return ownLabel(tall: tall) }
+        if arrangement == .solo { return "Only \(name.lowercased())" }
+        if arrangement == .stack, shownCards.count == 2, shows(.me) { return "\(name) above me" }
+        if arrangement == .round, shownCards.count == 2, shows(.me) { return "Me over \(name.lowercased())" }
+        return ownLabel(tall: tall).replacingOccurrences(of: "Screen", with: name).replacingOccurrences(of: "screen", with: name.lowercased())
+    }
+
+    private func ownLabel(tall: Bool) -> String {
         let shown = shownCards, justUs = shown.count == 2 && shown.contains(.me) && shown.contains(where: \.isScreen)
         switch arrangement {
         case .solo?: return "Only \(Self.name(shown.first ?? .me).lowercased())"
@@ -195,8 +204,9 @@ extension SceneLayout {
         }
     }
 
-    package static func name(_ source: CardSource) -> String {
-        switch source {
+    package static func name(_ source: CardSource, _ names: [CardSource: String] = [:]) -> String {
+        if let name = names[source] { return name }
+        return switch source {
         case .me: "Me"
         case .camera2: "Camera 2"
         case let .screen(n): n == 0 ? "Screen" : "Screen \(n + 1)"

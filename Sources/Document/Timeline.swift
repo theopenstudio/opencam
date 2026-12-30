@@ -239,6 +239,8 @@ package struct Timeline: Codable, Equatable {
     package var gradeParts: [String: [Grade.Part]]?
     /// Stretches of a recording's file whose frames were stretched to its size, for each recording, in the file's own time. New in 1.31.
     package var shapes: [String: [ShapeFix]]?
+    /// How the desk or whiteboard a camera filmed is looked at, where that was changed after the take, for each recording's file. nil: as in the take's own layouts. New in 1.138.
+    package var filmed: [String: [FilmedScreen]]?
     /// The room the take sits in. nil: none. New in 1.38.
     package var room: RoomRef?
     /// Zooms, captions, B-roll, pictures, graphics and sounds laid over the take. See `Layer`. New in 1.65.
