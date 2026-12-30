@@ -11,8 +11,6 @@ struct JobsRoom: View {
     @State private var showingUsage = false
     @State private var open: Set<String> = []
 
-    @State private var fullPage = false
-
     init(model: AppModel, expanded: Set<String> = []) {
         (self.model, jobs, library, look) = (model, model.jobs, model.library, model.jobs.look)
         _open = State(initialValue: expanded)
@@ -20,14 +18,14 @@ struct JobsRoom: View {
 
     var body: some View {
         Group {
-            if let page = jobs.page, fullPage {
+            if let page = jobs.page, !jobs.inspecting {
                 JobPageView(model: model, jobs: jobs, library: library, page: page).id(page.id)
             } else {
                 GeometryReader { geo in
                     HStack(spacing: Kit.gap) {
                         list.layoutPriority(1)
                         if let page = jobs.page {
-                            JobInspector(jobs: jobs, page: page) { fullPage = true }
+                            JobInspector(jobs: jobs, page: page) { jobs.open(page.id) }
                                 .id(page.id).frame(width: min(460, geo.size.width * 0.46))
                         }
                     }
@@ -35,7 +33,6 @@ struct JobsRoom: View {
             }
         }
         .onAppear { if jobs.page == nil && model.room == .jobs { model.offerTour(.jobHistory) } }
-        .onChange(of: jobs.page?.id) { _, id in if id == nil { fullPage = false } }
         .alert("That didn't work", isPresented: Binding(get: { jobs.problem != nil }, set: { if !$0 { jobs.problem = nil } })) { Button("OK") {} } message: { Text(jobs.problem ?? "") }
     }
 
@@ -239,7 +236,7 @@ private struct JobRowView: View {
                 StopButton(job: job, many: row.isGroup) { for f in row.jobs where !f.job.state.isOver { jobs.stop(f.id) } }
             }
             if row.isGroup {
-                Button { jobs.open(job.id) } label: { Image(systemName: "sidebar.right") }
+                Button { jobs.open(job.id, inPanel: true) } label: { Image(systemName: "sidebar.right") }
                     .buttonStyle(.plain).help("Show the log and related jobs").accessibilityLabel("Show related jobs")
             }
         }
@@ -247,10 +244,10 @@ private struct JobRowView: View {
         .background(.white.opacity(!row.isGroup && jobs.page?.id == job.id ? 0.18 : over ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .readingGlass(20)
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .onTapGesture { if row.isGroup { unfold() } else { jobs.open(job.id) } }
+        .onTapGesture { if row.isGroup { unfold() } else { jobs.open(job.id, inPanel: true) } }
         .onHover { over = $0 }
         .contextMenu { if !row.isGroup { JobMenu(model: model, jobs: jobs, found: f) } }
-        .accessibilityElement(children: .contain).accessibilityAction(named: row.isGroup ? "Show its jobs" : "Open") { if row.isGroup { unfold() } else { jobs.open(job.id) } }
+        .accessibilityElement(children: .contain).accessibilityAction(named: row.isGroup ? "Show its jobs" : "Open") { if row.isGroup { unfold() } else { jobs.open(job.id, inPanel: true) } }
     }
 
     @ViewBuilder private var pictures: some View {

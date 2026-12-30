@@ -200,7 +200,11 @@ final class JobCenter: ObservableObject, JobStarter {
 
     // MARK: The page
 
-    func open(_ id: String) {
+    /// Direct links need the full job with its review controls. The list previews logs.
+    @Published private(set) var inspecting = false
+
+    func open(_ id: String, inPanel: Bool = false) {
+        inspecting = inPanel
         guard page?.id != id else { return }
         close()
         guard let found = found(id) ?? engine?.store.find(id) else { return }

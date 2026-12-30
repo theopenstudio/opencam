@@ -207,7 +207,7 @@ extension AIJobTests {
         try await shoot(scene([video.id], "Expand a Clean up run."), "requests", 1280, 720)
         let both: Set<String> = [video.id, request.id]
         try await shoot(scene(both, "Select a job to read its log."), "parts", 1280, 720)
-        demo.jobs.open(try XCTUnwrap(request.jobs.first { $0.job.process == "Clean up" }).id)
+        demo.jobs.open(try XCTUnwrap(request.jobs.first { $0.job.process == "Clean up" }).id, inPanel: true)
         try await shoot(scene(both, "Expand related jobs to compare their logs."), "log", 1280, 720)
         try await shoot(scene(both).environment(\.fit, Fit.of(Fit.smallest)), "small", 620, 540)
         try await shoot(JobPageView(model: model, jobs: model.jobs, library: model.library, page: page).padding().background(Color.blue), "feature", 800, 600)
