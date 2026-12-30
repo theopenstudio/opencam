@@ -19,7 +19,7 @@
 {"id":"continue-recording-after-a-pause","section":"Record","entry":"Continue recording after a pause","features":["pause-resume-and-stop","edit-while-paused"],"added":"1.47","updated":"1.99.4","words":"81bd03f0"},
 {"id":"play-back-while-paused","section":"Record","entry":"Play back while paused","features":["edit-while-paused"],"added":"1.47","updated":"1.99.4","words":"a11484e2"},
 {"id":"stop","section":"Record","entry":"Stop","features":["pause-resume-and-stop","after-you-stop"],"added":"1.0","updated":"1.142","words":"2e04cd5e"},
-{"id":"keep-recording-on-another-page","section":"Record","entry":"Keep recording on another page","features":["a-recording-never-ends-by-accident","leave-a-room","opencam-in-the-menu-bar"],"added":"1.142","updated":"1.142","words":"f9bcbf8f"},
+{"id":"keep-recording-on-another-page","section":"Record","entry":"Keep recording on another page","features":["a-recording-never-ends-by-accident","leave-a-room","opencam-in-the-menu-bar"],"added":"1.142","updated":"1.142","words":"f9bcbf8f","tour":"The stops Record and Rooms say it, and the tour is at its most stops"},
 {"id":"after-you-stop","section":"Record","entry":"After you stop","features":["after-you-stop"],"added":"1.110","updated":"1.135.2","words":"67a5bde8"},
 {"id":"if-something-goes-wrong","section":"Record","entry":"If something goes wrong","features":["saved-whatever-happens","continue-an-interrupted-take"],"added":"1.60","updated":"1.142","words":"8608a444"},
 {"id":"restart","section":"Record","entry":"Restart","features":["restart-and-cancel"],"added":"1.0","updated":"1.142","words":"0ffe9770"},

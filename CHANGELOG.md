@@ -24,6 +24,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - After sleep the recording goes on in the same take, or asks, with Continue Recording first. In a room it goes on as the next recording.
 - An almost full disk warns about 15 minutes before the recording has to be saved.
 - A program connected through the agent tools can't end or cancel a recording. It can ask, and only your click does it.
+- The program started with an option it doesn't know, such as `--help`, prints one line and stops. It opened the app before.
 
 ## 1.140 (2026-12-29)
 
