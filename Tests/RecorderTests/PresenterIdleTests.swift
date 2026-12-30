@@ -182,7 +182,8 @@ final class PresenterIdleTests: XCTestCase {
         XCTAssertEqual(present.door, .cant("No camera is connected, so only your screen and your voice are recorded."))
     }
 
-    func testTurnedOffWhileTheTakeStartsNothingIsRecorded() async throws {
+    /// Record was pressed, so there is a take, with OpenCam's window back. Taking it back in silence lost what was said from then on.
+    func testTurnedOffWhileTheTakeStartsTheTakeStillBegins() async throws {
         engine.slow = true
         try await on()
         present.record()
@@ -191,10 +192,12 @@ final class PresenterIdleTests: XCTestCase {
         present.record()
         XCTAssertTrue(model.warming, "A second click takes nothing back")
         present.back()
-        XCTAssertFalse(model.warming)
+        XCTAssertFalse(present.isOn)
+        XCTAssertTrue(model.warming)
         engine.slow = false
-        try await settle()
-        XCTAssertEqual(engine.started, 0)
+        for _ in 0..<600 where !model.isTaking { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(model.isTaking)
+        XCTAssertEqual(engine.started, 1)
         XCTAssertNil(scene.screenSize)
         XCTAssertNil(model.problem)
     }

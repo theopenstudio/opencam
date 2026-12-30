@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.138.1 (2026-12-29)
+
+- In a room, a recording starts by itself when the first guest comes in, in presenter mode and in the Studio. One line says "Ana is here. Recording." with Pause. Somebody still at the door starts nothing, and neither does an empty room.
+- Once you stop or cancel a recording, only you start the next one, until you go into the room again. A paused recording never goes on by itself. The switch is in Settings, Calls: Start recording when a guest comes in.
+- With a guest there and nothing recording, the pill, the menu bar and the Studio say Not recording in orange, with a red Record. If a recording can't start, the line says why and stays.
+- Record pressed just before presenter mode is turned off is no longer lost: the recording starts all the same.
+- The guest's page says in red that it is recording, to everybody in the call, also to who comes later and in a browser that can't make a copy of its own.
+
 ## 1.138 (2026-12-29)
 
 - Your iPhone as a second camera has a job. Click Picture, or the camera menu, and choose Another angle, Desk from above or Whiteboard.

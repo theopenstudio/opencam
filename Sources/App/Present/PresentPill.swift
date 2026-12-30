@@ -5,7 +5,7 @@ import SwiftUI
 
 // The pill in presenter mode: your camera, small, the time, the take's buttons, the pen, the chat, turning it off, and the rest.
 // In a room the first is one big button: Record, then Pause, then Continue. Marker is beside it, and End is apart, after the line.
-// By yourself it is pause, marker, stop and cancel, and Record while nothing records.
+// By yourself it is pause, marker, stop and cancel, and Record while nothing records. With a guest in the room it says Not recording then, in amber.
 // It is under your face until it is dragged somewhere else. It and what opens from it are windows of OpenCam's, so they are in no recording.
 
 /// What is open from the pill. The notices are there whatever is open.
@@ -28,6 +28,8 @@ enum PillPlaces {
     static let button = 26.0, time = 50.0
     /// The big button. With Marker it takes the place of pause, marker, stop and cancel.
     static let record = 3 * button + 2 * 2.0
+    /// With a guest in the room the words are longer, and Record gives them the room: the pill keeps its size.
+    static let unrecorded = 82.0
     /// The pen's colors, widths, undo, clear and key.
     static let strip = CGSize(width: 300, height: 34)
 
@@ -217,6 +219,8 @@ struct PresentPill: View {
     var taking = true
     /// Why Record waits, as the word it says then: the take is starting, or the last one is being saved.
     var busy: String?
+    /// Somebody is in the room, so it says Not recording.
+    var unrecorded = false
     var paused = false
     /// In a room: one big button, and End apart.
     var room = false
@@ -236,6 +240,9 @@ struct PresentPill: View {
             Group {
                 if starting {
                     Text("Starting").font(.system(size: 13, weight: .semibold)).frame(width: 8 + 6 + PillPlaces.time)
+                } else if !taking, unrecorded {
+                    Text("Not recording").font(.system(size: 12, weight: .bold)).foregroundStyle(Kit.amber).lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(width: PillPlaces.unrecorded).accessibilityLabel("Not recording. A guest is in the room.")
                 } else if !taking {
                     Text("Presenting").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.presentWords).lineLimit(1).minimumScaleFactor(0.8)
                         .frame(width: 8 + 6 + PillPlaces.time).accessibilityLabel("Presenting, not recording")
@@ -276,6 +283,7 @@ struct PresentPill: View {
         .foregroundStyle(.white)
         .background { PillGrip.Host(says: (noCamera ? "No camera is connected. " : "") + "Drag to move this. Right-click for a corner.").accessibilityHidden(true) }
         .icy(PillPlaces.height / 2)
+        .overlay { if unrecorded, !taking, !starting { Capsule().strokeBorder(Kit.amber, lineWidth: 2).allowsHitTesting(false) } }
         .environment(\.colorScheme, .dark)
         // The pen's dot is for drawing: here it is the arrow.
         .onHover { if $0, pen { model?.pen.unpoint() } }
@@ -300,10 +308,11 @@ struct PresentPill: View {
         let name = busy ?? (!taking ? "Record" : paused ? "Continue" : "Pause"), red = !taking || paused
         return Button { if taking { model?.togglePause() } else { model?.pressRecord() } } label: {
             HStack(spacing: 5) {
-                Image(systemName: red ? "record.circle.fill" : "pause.fill").font(.system(size: red ? 13 : 11.5, weight: .bold))
+                if !unrecorded || taking { Image(systemName: red ? "record.circle.fill" : "pause.fill").font(.system(size: red ? 13 : 11.5, weight: .bold)) }
                 Text(name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
             }
-            .frame(width: PillPlaces.record, height: PillPlaces.button).background(red ? Kit.stop : .white.opacity(0.22), in: Capsule()).contentShape(Capsule())
+            .frame(width: PillPlaces.record - (unrecorded && !taking ? PillPlaces.unrecorded - 8 - 6 - PillPlaces.time : 0), height: PillPlaces.button)
+            .background(red ? Kit.stop : .white.opacity(0.22), in: Capsule()).contentShape(Capsule())
         }
         .buttonStyle(.plain).focusable(false).disabled(busy != nil)
         .help(name + (SnippetMenu.hasKey ? " (\(SnippetKey.record.shown))" : ""))

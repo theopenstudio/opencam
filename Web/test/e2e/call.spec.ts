@@ -492,6 +492,47 @@ test('somebody who joins later sees the screen that is already shared', async ({
   await host.context.close();
 });
 
+test('everybody sees that it is recording: who is there, who comes later, and whose browser makes no copy', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room, { lets: ['guest-sam', 'guest-lee', 'guest-kim', 'guest-pat'] });
+  const sam = await openGuest(browser, room, 'guest-sam');
+  const without = async (identity: string) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    // As in Firefox.
+    await page.addInitScript(() => { MediaRecorder.isTypeSupported = () => false; });
+    await page.goto(guestLink(room, identity));
+    await join(page);
+    return { page, context };
+  };
+  const lee = await without('guest-lee');
+  await expect.poll(async () => (await lastState(host.page))?.guests?.map((g: any) => [g.identity ?? g.id, g.canRecord]).sort()).toEqual([['guest-lee', false], ['guest-sam', true]]);
+  for (const one of [sam, lee]) {
+    await expect(one.page.locator('#rec-text')).toHaveText('Not recording');
+    await expect(one.page.locator('#banner')).toBeHidden();
+  }
+  await toPage(host.page, { type: 'record', take: 'REC_10', part: 0 });
+  await expect(sam.page.locator('#rec-text')).toHaveText('Recording');
+  await expect(lee.page.locator('#rec-text')).toHaveText('Recording the call');
+  const kim = await openGuest(browser, room, 'guest-kim'), pat = await without('guest-pat');
+  await expect(kim.page.locator('#rec-text')).toHaveText('Recording');
+  await expect(pat.page.locator('#rec-text')).toHaveText('Recording the call');
+  for (const one of [sam, lee, kim, pat]) {
+    await expect(one.page.locator('#rec')).toHaveClass(/on/);
+    await expect(one.page.locator('#rec')).toBeVisible();
+  }
+  for (const one of [kim, pat]) await expect(one.page.locator('#banner-text')).toHaveText('Ariel is recording this call.');
+  if (process.env.SHOTS) await kim.page.screenshot({ path: `${process.env.SHOTS}/guest-recording.png` });
+  // Nothing went wrong, so the host is told of no problem.
+  expect(await messages(host.page, 'error')).toEqual([]);
+  await toPage(host.page, { type: 'stop', take: 'REC_10', part: 0 });
+  for (const one of [sam, lee, kim, pat]) {
+    await expect(one.page.locator('#rec-text')).toHaveText('Not recording');
+    await expect(one.page.locator('#rec')).not.toHaveClass(/on/);
+  }
+  await Promise.all([host, sam, lee, kim, pat].map((p) => p.context.close()));
+});
+
 test('a removed guest is told, and the other one stays', async ({ browser }) => {
   const room = roomName();
   const host = await openHost(browser, room);
