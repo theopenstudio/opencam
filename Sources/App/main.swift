@@ -15,6 +15,9 @@ if CommandLine.arguments.contains("--selftest"), CommandLine.arguments.contains(
     CoverKeys.run(Array(CommandLine.arguments[(i + 1)...]))
 } else if CommandLine.arguments.contains("--room-check") {
     RoomCheck.run(CommandLine.arguments)
+} else if let line = Options.refusal(CommandLine.arguments) {
+    print(line)
+    exit(64)
 } else if Updater.takesNewName() {
     // It opens again under its new name.
 } else {

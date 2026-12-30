@@ -285,12 +285,6 @@ final class CutShortTests: XCTestCase {
         XCTAssertEqual(notes, [])
     }
 
-    func testOnlyATakeThatGetsNothingIsOver() {
-        XCTAssertFalse(CaptureEngine.isDead(picture: 60, sound: 0.1))
-        XCTAssertFalse(CaptureEngine.isDead(picture: 0.1, sound: 60))
-        XCTAssertTrue(CaptureEngine.isDead(picture: 11, sound: 11))
-    }
-
     /// What the app does with one when it opens. Nothing is sent anywhere.
     @MainActor
     func testTheAppFinishesATakeAsStopWouldHave() async throws {

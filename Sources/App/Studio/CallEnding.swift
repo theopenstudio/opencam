@@ -7,10 +7,11 @@ extension AppModel {
     func holdQuit() -> Bool {
         guard !callClosed, call.isOn || closingCall else { return false }
         guard !closingCall else { return true }
-        if call.phase == .on, isTaking || !call.guests.isEmpty {
+        // With a take running it was asked about already, call and all.
+        if call.phase == .on, !quitsAnyway, !call.guests.isEmpty {
             let alert = NSAlert()
-            alert.messageText = call.guests.isEmpty ? "You are recording in the Studio" : "You are in a call with \(call.names)"
-            alert.informativeText = isTaking ? "Quitting stops the recording, saves it, and ends the call. The room stays open for next time." : "Quitting ends the call. The room stays open for next time."
+            alert.messageText = "You are in a call with \(call.names)"
+            alert.informativeText = "Quitting ends the call. The room stays open for next time."
             alert.addButton(withTitle: "Stay")
             alert.addButton(withTitle: "End the Call and Quit")
             if alert.runModal() == .alertFirstButtonReturn { return true }
@@ -28,7 +29,7 @@ extension AppModel {
     /// Stops the take, ends the call and waits for what is still on its way, or until the person won't wait.
     func closeCall() async {
         leaving = nil
-        if isTaking { stop() }
+        end(.answered)
         await wait(10) { !mustFinish }
         rooms.leave()
         call.end()
@@ -52,6 +53,7 @@ extension AppModel {
         alert.informativeText = text
         alert.addButton(withTitle: no)
         alert.addButton(withTitle: yes)
+        showWindow(front: false)
         guard let window, window.isVisible, window.attachedSheet == nil else {
             if alert.runModal() == .alertSecondButtonReturn { go() }
             return
@@ -73,6 +75,7 @@ extension AppModel {
         // A test answers for itself. Never a question on the screen from one.
         guard NSClassFromString("XCTestCase") == nil else { return }
         let alert = Self.question(title, text, answers)
+        showWindow(front: false)
         let answer = { (response: NSApplication.ModalResponse) in go(response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue) }
         guard let window, window.isVisible, window.attachedSheet == nil else { return answer(alert.runModal()) }
         alert.beginSheetModal(for: window, completionHandler: answer)

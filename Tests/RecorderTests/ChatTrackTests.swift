@@ -165,6 +165,21 @@ final class ChatTrackTests: XCTestCase {
         XCTAssertTrue(exists)
     }
 
+    /// Noting what was recorded runs in the background, and can come after the take was thrown away.
+    func testALateNoteLeavesNothingBehindForAThrownAwayTake() throws {
+        let document = try XCTUnwrap(TakeStore.url(for: movie))
+        try Edit(title: "Mine").save(for: movie)
+        var trashed: [TakeLibrary.Moved] = []
+        try TakeLibrary.trash(movie, &trashed, cache: dir)
+        try TakeStore.register(movie)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: document.path))
+        try TakeLibrary.putBack(trashed)
+        XCTAssertEqual(try Edit.load(for: movie).title, "Mine")
+        try TakeStore.register(movie)
+        XCTAssertEqual(try TakeStore.read(movie).media?.first?.file, movie.lastPathComponent)
+        XCTAssertEqual(try Edit.load(for: movie).title, "Mine")
+    }
+
     func testCancelTakesItAlong() async throws {
         try call()
         model.record()

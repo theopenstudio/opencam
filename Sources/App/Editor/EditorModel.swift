@@ -270,7 +270,7 @@ final class EditorModel: ObservableObject {
     var finderSource = Cleaner.Source()
     /// What the person decided about the finds, kept to teach the AI their taste. Tests give it a file of their own.
     var learning = Learning.live
-    var mayFind: () -> Bool = { !AppModel.shared.recording }
+    var mayFind: () -> Bool = { !AppModel.shared.recording && !AppModel.shared.isTaking }
 
     init(_ take: TakeItem, kits: NoteKitStore = .shared, rooming: RoomJob? = nil) {
         self.take = take
@@ -1980,7 +1980,7 @@ final class EditorModel: ObservableObject {
         var words: [Word]?
         if case let .ready(all) = self.words { words = all }
         endGeneral()
-        return media?.raw(timeline, name: take.name, title: take.title, fileTitle: ExportName.title(of: take.movie), words: words, kit: kits.kit)
+        return media?.raw(timeline, name: take.name, title: take.title, fileTitle: ExportName.title(of: take.movie), words: words, kit: kits.kit, host: Speaker.host())
     }
 
     /// Hums that aren't in the words, in the time of the whole take.
@@ -2019,8 +2019,7 @@ final class EditorModel: ObservableObject {
             do {
                 for wav in Set(wavs) where again || Transcript.saved(for: wav) == nil {
                     guard !closed else { return }
-                    let found = try await Task.detached(priority: .utility) { try await Transcriber.words(of: wav, take: movie, step: step) }.value
-                    Transcript.save(found, for: wav)
+                    try await TranscriptQueue.shared.hear(wav, again: again, take: movie, step: step)
                 }
                 guard !closed else { return }
                 useSavedWords()

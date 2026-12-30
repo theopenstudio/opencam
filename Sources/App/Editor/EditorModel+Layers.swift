@@ -133,6 +133,17 @@ extension EditorModel {
         change("Delete \(name)") { $0.removeLayers([id]) }
     }
 
+    /// One piece out of the picture, or back, in one undo. It stays on the timeline.
+    func hideLayer(_ id: String, _ hidden: Bool) {
+        change("\(hidden ? "Hide" : "Show") \(Self.name(timeline.layer(id)))") { $0.hideLayers([id], hidden) }
+    }
+
+    /// A whole row of the timeline: every caption and banner, or every picture, and so on.
+    func hideRow(_ kind: Layer.Kind, _ hidden: Bool) {
+        let ids = Set(timeline.layers(kind).map(\.id))
+        change("\(hidden ? "Hide" : "Show") \(kind.row)") { $0.hideLayers(ids, hidden) }
+    }
+
     /// Everything one job added that is still there, in one undo.
     func takeBack(job: String) {
         let n = timeline.layers?.filter { $0.by == job }.count ?? 0

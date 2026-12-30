@@ -279,7 +279,8 @@ final class PresentTests: XCTestCase {
         let after = try XCTUnwrap(box)
         XCTAssertNotEqual(before, after)
         // The monitor and the video have the same shape, so it's at the same place.
-        XCTAssertEqual(after.x, 200 / 1920, accuracy: 0.001)
+        // As far to the left as leaves room for the pill under its middle.
+        XCTAssertEqual(after.x, (8 + PillPlaces.size(chat: true).width / 2) / 1920, accuracy: 0.001)
         XCTAssertEqual(after.y, 200 / 1080, accuracy: 0.001)
         XCTAssertEqual(after.width, 200 / 1920, accuracy: 0.001)
         XCTAssertEqual(model.scene.file.scene(at: 2.6).card(.me)?.box, after)
@@ -366,6 +367,9 @@ final class PresentTests: XCTestCase {
         XCTAssertTrue(present.isPaused)
         menu.pressPause()
         XCTAssertEqual(model.state, .recording)
+        menu.recordKey()
+        XCTAssertEqual(model.state, .recording, "It asks by the pill first")
+        XCTAssertEqual(present.door, model.ending.map(PresentModel.Door.ending))
         menu.recordKey()
         try await wait("saved") { !self.model.hasTake && !self.present.isOn }
         XCTAssertEqual(SnippetModel.shared.phase, .idle, "It isn't a quick recording")
@@ -466,13 +470,13 @@ final class PresentTests: XCTestCase {
         }
         XCTAssertEqual(titles().first, "Record Area...")
         try await presenting()
-        XCTAssertEqual(titles(), ["Pause", "Stop and Save", "Cancel Recording", "Turn Mic Off", "Draw on the Screen", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Move the Pill", "Show Controls", "Turn Off Presenter Mode"])
+        XCTAssertEqual(titles(), ["Pause", "Marker", "Stop and Save", "Cancel Recording...", "Turn Mic Off", "Draw on the Screen", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Move the Pill", "Show Controls", "Turn Off Presenter Mode"])
         XCTAssertEqual(present.menu.dock().items.filter { !$0.isSeparatorItem }.map(\.title), titles())
         monitors = [one, two]
         model.togglePause()
         model.toggleMute()
         present.showFace(false)
-        XCTAssertEqual(titles(), ["Go On", "Stop and Save", "Cancel Recording", "Turn Mic On", "Draw on the Screen", "Camera: Camera", "Face Size", "Show My Face", "View", "Screens", "Monitor", "Hide from Screen", "Let Someone Join", "Move the Pill", "Show Controls", "Turn Off Presenter Mode"])
+        XCTAssertEqual(titles(), ["Continue", "Marker", "Stop and Save", "Cancel Recording...", "Turn Mic On", "Draw on the Screen", "Camera: Camera", "Face Size", "Show My Face", "View", "Screens", "Monitor", "Hide from Screen", "Let Someone Join", "Move the Pill", "Show Controls", "Turn Off Presenter Mode"])
         present.back()
         XCTAssertEqual(titles().first, "Record Area...")
     }
@@ -481,8 +485,11 @@ final class PresentTests: XCTestCase {
         let movie = try XCTUnwrap(engine.movies.first), menu = NSMenu()
         try await presenting()
         present.menu.menuNeedsUpdate(menu)
-        let item = try XCTUnwrap(menu.items.first { $0.title == "Cancel Recording" })
+        let item = try XCTUnwrap(menu.items.first { $0.title == "Cancel Recording..." })
         _ = NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
+        try await wait("asked") { self.model.ending?.why == .cancel }
+        XCTAssertEqual(model.state, .recording, "It goes on while it asks")
+        model.endAnyway()
         try await wait("cancelled") { !self.model.hasTake && self.present.phase == .off }
         let thrown = try XCTUnwrap(model.trashed)
         XCTAssertTrue(thrown.message.hasPrefix("Recording cancelled."), thrown.message)

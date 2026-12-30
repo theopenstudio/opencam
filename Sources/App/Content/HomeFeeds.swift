@@ -213,6 +213,6 @@ extension AppModel {
             return
         }
         go(.all)
-        if room == .all, edit == nil { footageRoom.openClip(id, at: time) }
+        if page == .all, edit == nil || looking != nil { footageRoom.openClip(id, at: time) }
     }
 }

@@ -749,7 +749,8 @@ async function record(order: RecordOrder): Promise<void> {
 }
 
 async function orderRecord(guest: Guest, order: RecordOrder): Promise<void> {
-  if (guest.removed || (guest.hello && !guest.hello.canRecord)) return;
+  // Also to a browser that can't make a copy of its own: the call is recorded, and their page says so.
+  if (guest.removed) return;
   for (let attempt = 0; attempt < 3; attempt++) {
     const room = page.room;
     if (!room || page.recording !== order || !page.guests.has(guest.identity)) return;
@@ -770,7 +771,7 @@ async function stop(take: string, part: number): Promise<void> {
   const room = page.room;
   await Promise.all(
     [...page.guests.values()].map(async (guest) => {
-      if (room && (!guest.hello || guest.hello.canRecord)) {
+      if (room) {
         await room.localParticipant
           .performRpc({ destinationIdentity: guest.identity, method: RPC.stop, payload: JSON.stringify({ take, part }) })
           .catch(() => undefined);

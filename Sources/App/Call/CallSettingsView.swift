@@ -13,6 +13,7 @@ struct CallSettingsView: View {
     @AppStorage("call.key") private var key = ""
     @AppStorage("call.site") private var site = ""
     @AppStorage("call.replies") private var replies = ""
+    @AppStorage(NotRecording.startsKey) private var starts = true
     @State private var secret = ""
     @State private var saved = false
     @State private var problem = ""
@@ -74,6 +75,12 @@ struct CallSettingsView: View {
             }
             Text("The secret signs every way into your calls, so it stays in your keychain and is never in a link. If you put a guest page of your own online, it needs the same address, key and secret.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            Section {
+                Toggle("Start recording when a guest comes in", isOn: $starts)
+                    .howTo("Recording with a guest", "When the first guest is in your room and nothing records, a recording starts by itself. Your guest's page says so. Once you stop it, only you start the next one.")
+                Text("Off, OpenCam says that you're not recording, with a Record button.").font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            } header: { Text("Recording").font(.headline) }
+            .padding(.top, 8)
             LabeledContent("How to") {
                 HStack {
                     Button("Set up guest calls...") { model.openHowTo("Set up guest calls") }.help("What you need and where to get it, in the How to card.")

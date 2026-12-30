@@ -45,7 +45,7 @@ struct RecorderApp: App {
                 Button("Copy Camera Details") { model.copyCameraReport() }
             }
             CommandMenu("Take") {
-                Button("Stop") { model.stop() }.keyboardShortcut(".")
+                StopItem(model: model)
                 Divider()
                 // Only for the take that is open.
                 Button("Continue Recording") { model.recordMore() }.disabled(model.edit?.media == nil || model.isTaking)
@@ -86,16 +86,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Footage opens the Library when a camera's card is plugged in.
     func application(_ application: NSApplication, open urls: [URL]) { urls.forEach(AppModel.shared.openLink) }
 
-    /// With OpenCam in the menu bar it stays, for the next quick recording. A take that is recording ends with its window, as always.
+    /// A click on the Dock icon: a window that is only hidden comes back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard AppModel.shared.windowAway else { return true }
+        AppModel.shared.showWindow()
+        return false
+    }
+
+    /// With OpenCam in the menu bar it stays, for the next quick recording. A take goes on without its window.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         let model = AppModel.shared
         // The window is only hidden, and the take goes on.
-        if model.present.keepsOpen { return false }
+        if model.present.keepsOpen || model.isTaking || model.windowAway { return false }
         // A call, or a take that is about to start, isn't left running without a window.
         return model.mustFinish || model.call.isOn || model.call.isLive || model.warming || model.countdown != nil || !SnippetMenu.isShown && !SnippetModel.shared.isOn
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // A take runs: it goes on, and the window asks. After a yes this is called again. Also for a log out, a restart and an update.
+        if AppModel.shared.holdForTake() { return .terminateCancel }
+        let reply = mayQuit(sender)
+        // Something else needs you first, so the yes about the take is used up.
+        if reply == .terminateCancel, !AppModel.shared.closingCall { AppModel.shared.quitsAnyway = false }
+        return reply
+    }
+
+    private func mayQuit(_ sender: NSApplication) -> NSApplication.TerminateReply {
         AppModel.shared.endScriptEdit(keep: true)
         if AppModel.shared.prompter.draft?.changed == true {
             let alert = NSAlert()
@@ -111,7 +127,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: "Quit and Stop the Export")
             if alert.runModal() == .alertFirstButtonReturn { return .terminateCancel }
         }
-        // A quick recording is stopped and saved first. Then it quits again.
+        // A quick recording goes on, and asks by its pill. After a yes it is saved, and then it quits again.
+        if SnippetModel.shared.isRecording {
+            SnippetModel.shared.ask(.quit)
+            return .terminateCancel
+        }
         if SnippetModel.shared.isOn {
             SnippetModel.shared.finishThen { sender.terminate(nil) }
             if SnippetModel.shared.isOn { return .terminateCancel }
@@ -128,6 +148,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AddOnStore.shared.quit()
         AppModel.shared.updater.willQuit()
     }
+}
+
+/// By yourself it stops. In a room it asks.
+private struct StopItem: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View { Button(model.inRoom ? "End Recording..." : "Stop") { model.end(.menu) }.keyboardShortcut(".").disabled(!model.isTaking) }
 }
 
 private struct TimelineMenu: View {
@@ -202,7 +229,7 @@ struct SettingsView: View {
                 case .sound: SoundSettings().settingsPanel()
                 case .storage:
                     StorageSettings(recordings: library, library: model.footageRoom) {
-                        if model.room.place == nil || model.edit != nil { model.go(.all) }
+                        if model.page.place == nil || model.edit != nil && model.looking == nil { model.go(.all) }
                         if model.footageRoom.shown != nil {
                             model.footageRoom.showsDrives = true
                             model.window?.makeKeyAndOrderFront(nil)
@@ -282,10 +309,11 @@ struct SettingsView: View {
                 .padding(.top, 12)
             Toggle("Record the screen with keys, from any app", isOn: $snippetKey)
                 .onChange(of: snippetKey) { SnippetModel.shared.windows.menu.install() }
-                .howTo("Menu bar and the screen recording keys", "The same keys stop and save. Turn it off if other apps need them.")
+                .howTo("Menu bar and the screen recording keys", "The same keys again ask before they stop. Turn it off if other apps need them.")
             if snippetKey {
-                SnippetKeyField(.record, "Record, stop and save")
+                SnippetKeyField(.record, "Record. In a room also pause and go on")
                 SnippetKeyField(.pause, "Pause and go on")
+                SnippetKeyField(.marker, "Marker, while you record")
                 SnippetKeyField(.presenter, "Presenter mode, on and off")
                 SnippetKeyField(.pen, "Draw on the screen")
             }

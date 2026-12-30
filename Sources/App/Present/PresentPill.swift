@@ -3,12 +3,13 @@ import AVFoundation
 import Document
 import SwiftUI
 
-// The pill in presenter mode: your camera, small, the time, pause, stop, cancel, the chat, turning it off, and the rest.
-// While nothing records it says so, and has Record where pause, stop and cancel are.
+// The pill in presenter mode: your camera, small, the time, the take's buttons, the pen, the chat, turning it off, and the rest.
+// In a room the first is one big button: Record, then Pause, then Continue. Marker is beside it, and End is apart, after the line.
+// By yourself it is pause, marker, stop and cancel, and Record while nothing records. With a guest in the room it says Not recording then, in amber.
 // It is under your face until it is dragged somewhere else. It and what opens from it are windows of OpenCam's, so they are in no recording.
 
-/// What is open from the pill. The notices are there whatever is open.
-enum PillOpen: Equatable { case none, all, chat }
+/// What is open from the pill. The notices are there whatever is open. The chat is a window of its own.
+enum PillOpen: Equatable { case none, all }
 
 /// Where the pill and what opens from it go. Only sums, so they are tested without a screen.
 enum PillPlaces {
@@ -18,22 +19,23 @@ enum PillPlaces {
     /// Between the face and the pill, and between the pill and what opens from it.
     static let gap = 8.0, apart = 6.0
     static let all = 290.0
-    static let chat = CGSize(width: 320, height: 340)
     /// With less room than this on the far side, it opens beside the pill.
     static let least = 170.0
     /// What opens stays this far from the screen's edges.
     static let margin = 12.0
 
     static let button = 26.0, time = 50.0
-    /// Record, in the place of pause, stop and cancel.
+    /// The big button. With Marker it takes the place of pause, marker, stop and cancel.
     static let record = 3 * button + 2 * 2.0
+    /// With a guest in the room the words are longer, and Record gives them the room: the pill keeps its size.
+    static let unrecorded = 82.0
     /// The pen's colors, widths, undo, clear and key.
     static let strip = CGSize(width: 300, height: 34)
 
-    /// Your camera, the dot and the time, five buttons, the chat with people there, and the line after the take's own.
-    static func size(chat: Bool) -> CGSize {
-        // The pen is one more.
-        let buttons = (chat ? 6.0 : 5.0) + 1
+    /// Your camera, the dot and the time, the take's four, the pen, off and more, the chat with people there, and the line.
+    /// `ends`: End, in a room. Its place is there before a take too, so the pill never changes size. `hidden`: somebody is, so there is a sign for it.
+    static func size(chat: Bool, ends: Bool? = nil, hidden: Bool = false) -> CGSize {
+        let buttons = 7.0 + (chat ? 1 : 0) + (ends ?? chat ? 1 : 0) + (hidden ? 1 : 0)
         return CGSize(width: inset + camera.width + 8 + 8 + 6 + time + 4 + buttons * button + (buttons - 1) * 2 + 9 + 4, height: height)
     }
 
@@ -145,8 +147,11 @@ struct PillTime: View {
     var body: some View {
         HStack(spacing: 6) {
             Circle().fill(paused ? Color.orange : Color(hex: 0xff5d6c)).frame(width: 8, height: 8)
-            Text(SnippetPlaces.clock(Double(seconds))).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(paused ? .orange : .white)
-                .lineLimit(1).minimumScaleFactor(0.8)
+            VStack(alignment: .leading, spacing: -1) {
+                Text(SnippetPlaces.clock(Double(seconds))).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                if paused { Text("Paused").font(.system(size: 10, weight: .bold)) }
+            }
+            .foregroundStyle(paused ? .orange : .white).lineLimit(1).minimumScaleFactor(0.8)
         }
         // In the middle of the room an hour needs, so the pill never changes size and a short time leaves no hole.
         .frame(width: 8 + 6 + PillPlaces.time)
@@ -213,11 +218,19 @@ struct PresentPill: View {
     var taking = true
     /// Why Record waits, as the word it says then: the take is starting, or the last one is being saved.
     var busy: String?
+    /// Somebody is in the room, so it says Not recording.
+    var unrecorded = false
     var paused = false
+    /// In a room: one big button, and End apart.
+    var room = false
     /// There is a chat: a stream is on.
     var chat = false
     /// Messages nobody has read.
     var new = 0
+    /// The chat is open, wherever it is.
+    var chatUp = false
+    /// Who is hidden, you first.
+    var hidden: [CardSource] = []
     var open = PillOpen.none
     /// The pen is on.
     var pen = false
@@ -230,6 +243,9 @@ struct PresentPill: View {
             Group {
                 if starting {
                     Text("Starting").font(.system(size: 13, weight: .semibold)).frame(width: 8 + 6 + PillPlaces.time)
+                } else if !taking, unrecorded {
+                    Text("Not recording").font(.system(size: 12, weight: .bold)).foregroundStyle(Kit.amber).lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(width: PillPlaces.unrecorded).accessibilityLabel("Not recording. A guest is in the room.")
                 } else if !taking {
                     Text("Presenting").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.presentWords).lineLimit(1).minimumScaleFactor(0.8)
                         .frame(width: 8 + 6 + PillPlaces.time).accessibilityLabel("Presenting, not recording")
@@ -239,31 +255,39 @@ struct PresentPill: View {
             }
             .padding(.leading, 8).padding(.trailing, 4).allowsHitTesting(false)
             HStack(spacing: 2) {
-                if taking {
+                if taking, !room {
                     button(paused ? "play.fill" : "pause.fill", paused ? "Go on recording" : "Pause", tint: paused ? .orange : nil) { model?.togglePause() }
+                    marker
                     button("stop.fill", "Stop and save", tint: Color(hex: 0xff6b81)) { model?.stop() }
-                    button("trash", "Cancel Recording", says: "Cancel. The recording goes to the Trash, and you can put it back.") { model?.cancel() }
+                    button("trash", "Cancel Recording", says: "Cancel. It asks first, and the recording goes on meanwhile.") { model?.cancel() }
                 } else {
-                    record
+                    big
+                    marker.disabled(!taking).opacity(taking ? 1 : 0.4)
                 }
                 penButton
+                if !hidden.isEmpty { hiddenSign }
                 if chat {
-                    button(open == .chat ? "bubble.left.fill" : "bubble.left", open == .chat ? "Hide Chat" : "Show Chat", on: open == .chat) { model?.showChat(open != .chat) }
-                        .overlay(alignment: .topTrailing) { badge }
-                        .accessibilityValue(new == 0 ? "" : new == 1 ? "1 new message" : "\(new) new messages")
+                    button(chatUp ? "bubble.left.fill" : "bubble.left", chatUp ? "Minimize Chat" : "Open Chat", on: chatUp) { model?.showChat(!chatUp) }
+                        .overlay(alignment: .topTrailing) { ChatCount(new: new).offset(x: 3, y: -1) }
+                        .accessibilityValue(ChatCount.says(new))
                 }
             }
             Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 16).padding(.horizontal, 4).allowsHitTesting(false)
+            if room {
+                button("stop.fill", "End the recording", says: "End the recording. It asks first, and the recording goes on meanwhile.") { model?.stop() }
+                    .disabled(!taking).opacity(taking ? 1 : 0.4).padding(.trailing, 2)
+            }
             button(PresenterModeButton.icon, "Turn Off Presenter Mode", says: SnippetMenu.hasKey ? "Turn Off Presenter Mode (\(SnippetKey.presenter.shown))" : nil, on: true) { model?.back() }
                 .padding(.trailing, 2)
             button(open == .all ? "chevron.up" : "chevron.down", open == .all ? "Hide Controls" : "Show Controls", on: open == .all) { model?.toggleControls() }
         }
         .padding(.trailing, 4)
         .disabled(starting)
-        .frame(width: PillPlaces.size(chat: chat).width, height: PillPlaces.height, alignment: .leading)
+        .frame(width: PillPlaces.size(chat: chat, ends: room, hidden: !hidden.isEmpty).width, height: PillPlaces.height, alignment: .leading)
         .foregroundStyle(.white)
         .background { PillGrip.Host(says: (noCamera ? "No camera is connected. " : "") + "Drag to move this. Right-click for a corner.").accessibilityHidden(true) }
         .icy(PillPlaces.height / 2)
+        .overlay { if unrecorded, !taking, !starting { Capsule().strokeBorder(Kit.amber, lineWidth: 2).allowsHitTesting(false) } }
         .environment(\.colorScheme, .dark)
         // The pen's dot is for drawing: here it is the arrow.
         .onHover { if $0, pen { model?.pen.unpoint() } }
@@ -283,17 +307,24 @@ struct PresentPill: View {
         .accessibilityLabel(noCamera ? "No camera" : "Your camera")
     }
 
-    private var record: some View {
-        Button { model?.record() } label: {
+    /// Record, then Pause, then Continue. It never ends a recording.
+    private var big: some View {
+        let name = busy ?? (!taking ? "Record" : paused ? "Continue" : "Pause"), red = !taking || paused
+        return Button { if taking { model?.togglePause() } else { model?.pressRecord() } } label: {
             HStack(spacing: 5) {
-                Image(systemName: "record.circle.fill").font(.system(size: 13, weight: .bold))
-                Text(busy ?? "Record").font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                if !unrecorded || taking { Image(systemName: red ? "record.circle.fill" : "pause.fill").font(.system(size: red ? 13 : 11.5, weight: .bold)) }
+                Text(name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
             }
-            .frame(width: PillPlaces.record, height: PillPlaces.button).background(Kit.stop, in: Capsule()).contentShape(Capsule())
+            .frame(width: PillPlaces.record - (unrecorded && !taking ? PillPlaces.unrecorded - 8 - 6 - PillPlaces.time : 0), height: PillPlaces.button)
+            .background(red ? Kit.stop : .white.opacity(0.22), in: Capsule()).contentShape(Capsule())
         }
         .buttonStyle(.plain).focusable(false).disabled(busy != nil)
-        .help("Record" + (SnippetMenu.hasKey ? " (\(SnippetKey.record.shown))" : ""))
-        .accessibilityLabel(busy ?? "Record")
+        .help(name + (SnippetMenu.hasKey ? " (\(SnippetKey.record.shown))" : ""))
+        .accessibilityLabel(name)
+    }
+
+    private var marker: some View {
+        button("bookmark.fill", "Marker", says: "Marker" + (SnippetMenu.hasKey ? " (\(SnippetKey.marker.shown))" : "")) { model?.app.marker() }
     }
 
     /// Filled while the pen is on. Its name and tooltip say the key.
@@ -308,11 +339,26 @@ struct PresentPill: View {
         .accessibilityLabel("Draw on the screen" + (key.map { ", \($0.spoken)" } ?? "")).accessibilityValue(pen ? "On" : "Off")
     }
 
-    @ViewBuilder private var badge: some View {
-        if new > 0 {
-            Text(new > 99 ? "99+" : "\(new)").font(.system(size: 9, weight: .bold)).monospacedDigit().foregroundStyle(.white).fixedSize()
-                .padding(.horizontal, 3).frame(minWidth: 13, minHeight: 13).background(Kit.stop, in: Capsule())
-                .offset(x: 3, y: -1).allowsHitTesting(false).accessibilityHidden(true)
+    /// Who is hidden, and one click to bring them back. With several a list opens.
+    @ViewBuilder private var hiddenSign: some View {
+        let names = hidden.map { $0 == .me ? "You" : model?.app.call.personName($0) ?? "Your guest" }
+        let says = "\(names.formatted(.list(type: .and))) \(names == ["You"] || names.count > 1 ? "are" : "is") hidden, still heard and recorded."
+        let face = Image(systemName: "eye.slash.fill").font(.system(size: 11.5, weight: .bold)).foregroundStyle(Kit.amber)
+            .frame(width: PillPlaces.button, height: PillPlaces.button).contentShape(Rectangle())
+            .overlay(alignment: .topTrailing) {
+                if hidden.count > 1 {
+                    Text("\(hidden.count)").font(.system(size: 9, weight: .bold)).foregroundStyle(.black).frame(minWidth: 13, minHeight: 13).background(Kit.amber, in: Capsule()).offset(x: 3, y: -1).accessibilityHidden(true)
+                }
+            }
+        if hidden.count == 1 {
+            Button { model?.bringBack(hidden[0]) } label: { face }.buttonStyle(.plain).focusable(false)
+                .help("\(says) Click to show.").accessibilityLabel("\(says) Show")
+        } else {
+            Menu {
+                ForEach(Array(zip(hidden, names)), id: \.0) { one, name in Button("Show \(one == .me ? "My Face" : name)") { model?.bringBack(one) } }
+            } label: { face }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusable(false)
+                .help(says).accessibilityLabel("\(says) Show one of them")
         }
     }
 

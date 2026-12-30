@@ -55,7 +55,7 @@ final class KeyFinder: ObservableObject {
 
     init(look: @escaping Look = KeyFinder.look,
          isOn: @escaping @MainActor () -> Bool = { !KeyFinder.testing && UserDefaults.standard.object(forKey: "findKeys") as? Bool ?? true },
-         mayLook: @escaping @MainActor () -> Bool = { !AppModel.shared.recording && !SnippetModel.shared.isRecording && !AppModel.shared.call.isOn },
+         mayLook: @escaping @MainActor () -> Bool = { !AppModel.shared.recording && !AppModel.shared.isTaking && !SnippetModel.shared.isRecording && !AppModel.shared.call.isOn },
          editor: @escaping @MainActor (URL) -> EditorModel? = { movie in AppModel.shared.edit.flatMap { $0.take.movie == movie && !$0.closed ? $0 : nil } },
          place: @escaping @MainActor (URL) -> URL = { AppModel.shared.library.now($0) }) {
         (reads, self.isOn, self.mayLook, self.editor, self.place) = (look, isOn, mayLook, editor, place)

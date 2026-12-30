@@ -13,7 +13,9 @@ struct HomeStage: View {
 
     /// Whether the picture is in this place now.
     static func showsPicture(_ model: AppModel, takes: Bool) -> Bool {
-        HomeTakes.showsPicture(cameraOn: model.cameraOn, screen: model.scene.hasScreen, panel: model.showCamera, call: model.call.isLive, takes: takes)
+        // The camera's one view stays with the recording that goes on in the Studio.
+        guard model.looking == nil else { return false }
+        return HomeTakes.showsPicture(cameraOn: model.cameraOn, screen: model.scene.hasScreen, panel: model.showCamera, call: model.call.isLive, takes: takes)
     }
 
     var body: some View {

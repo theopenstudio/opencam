@@ -10,7 +10,7 @@ extension EditMedia {
     }
 
     /// Every recording, and how they are cut together.
-    package func raw(_ t: Timeline, name: String, title: String, fileTitle: String? = nil, words: [Word]?, kit: NoteKit = .standard) -> RawPackage {
+    package func raw(_ t: Timeline, name: String, title: String, fileTitle: String? = nil, words: [Word]?, kit: NoteKit = .standard, host: String = Speaker.you) -> RawPackage {
         // Parts that are switched off too.
         var all = [self] + more.compactMap(\.media), missing: [String] = []
         for file in Set(t.files).sorted() {
@@ -95,7 +95,7 @@ extension EditMedia {
                 }
             }
         }
-        return RawPackage(
+        var package = RawPackage(
             // The camera's frame, as without a room: the recordings go as they are, and the room is a folder beside them.
             name: name, title: title, fps: Double(base(t).fps), size: frameSize(t, room: false),
             videos: (all + theirs.filter(\.hasPicture)).map { m in
@@ -105,10 +105,12 @@ extension EditMedia {
             },
             audios: (all + theirs).compactMap { m in m.wav.map { source($0, m.ownLength) } },
             screens: all.flatMap { ($0.screens + $0.monitors.flatMap { $0 }).compactMap { $0 } }.map { source($0.url, $0.range.end.seconds, $0.size) },
-            parts: parts, edit: t, transcript: words.map { RawPackage.transcript($0, t, pieces) }, missing: missing,
+            parts: parts, edit: t, transcript: words.map { RawPackage.transcript($0, t, pieces, host: host) }, missing: missing,
             notes: t.placedNotes(in: length, files: Set(fills.keys), minimum: kit.minimumNoteLength), general: kit.exportedGeneral(t), kit: kit, fileTitle: fileTitle,
             pointers: all.filter { !$0.isFootage }.flatMap { PointerTrack.files(for: $0.movie) },
             chats: all.filter { !$0.isFootage }.compactMap { one in ChatTrack.load(for: one.movie)?.open.map { (ChatTrack.url(for: one.movie), $0) } },
             coveredKeys: !keys.isEmpty)
+        package.spoken = words.map { RawPackage.spoken($0, t, pieces, host: host) } ?? []
+        return package
     }
 }

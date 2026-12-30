@@ -175,6 +175,8 @@ const page = {
   lost: { camera: false, mic: false },
   /** How often in a row a recorder gave nothing. */
   mute: 0,
+  /** The take this guest was told is being recorded. */
+  told: '',
   /** This link was opened on another device, and the call is there now. */
   elsewhere: false,
   /** A device is being swapped. */
@@ -1512,12 +1514,14 @@ async function startRecording(order: RecordOrder): Promise<number> {
     if (now) return now.segment;
   }
   if (!page.mime) {
-    note({ t: 'failed', take: order.take, part: order.part, why: "This browser can't make MP4." });
+    // The host knows from the start that this browser can't, and records the call.
+    showRecording();
     return -1;
   }
   const tracks = [page.camera, page.mic].filter((t): t is MediaStreamTrack => !!t && t.readyState === 'live');
   if (!tracks.length) {
     note({ t: 'failed', take: order.take, part: order.part, why: 'No camera or mic.' });
+    showRecording();
     return -1;
   }
   const settings = page.camera?.getSettings() ?? {};
@@ -1599,7 +1603,7 @@ function lying(): boolean | null {
 async function stopRecording(order: StopOrder | null, why = ''): Promise<void> {
   if (order && page.due?.take === order.take && page.due.part === order.part) page.due = null;
   const current = page.recording;
-  if (!current) return;
+  if (!current) return showRecording();
   if (order && (current.order.take !== order.take || current.order.part !== order.part)) return;
   page.recording = null;
   void why;
@@ -1792,10 +1796,16 @@ function enterCall(): void {
 }
 
 function showRecording(): void {
-  // Never says so when nothing comes out of the recorder.
-  const on = !!page.recording && page.mute < 2;
+  // The host records everybody in the call, so it says so also when this browser makes no copy of its own, or nothing comes
+  // out of its recorder. Then it says that only the call is recorded.
+  const own = !!page.recording && page.mute < 2, on = own || !!page.due;
   $('rec').classList.toggle('on', on);
-  $('rec-text').textContent = on ? 'Recording' : 'Not recording';
+  $('rec-text').textContent = own ? 'Recording' : on ? 'Recording the call' : 'Not recording';
+  // Once for each take, also to whoever comes in the middle of it. Never over something that has to be read or clicked.
+  if (page.due && page.told !== page.due.take && $('banner').hidden) {
+    page.told = page.due.take;
+    banner(`${page.host} is recording this call.`);
+  }
   if (page.joined) showHeld();
 }
 

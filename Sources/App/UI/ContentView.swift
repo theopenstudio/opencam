@@ -46,6 +46,7 @@ struct MainView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
     @ObservedObject var full: FullPicture
+    @ObservedObject private var not: NotRecording
     @Environment(\.fit) private var fit
     @AppStorage(StudioPanel.hiddenKey) private var panelHidden = false
     @AppStorage(StudioPanel.widthKey) private var panelWidth = 0.0
@@ -60,6 +61,7 @@ struct MainView: View {
         self.model = model
         self.prompter = prompter
         full = model.full
+        not = model.notRecording
     }
 
     /// Nothing but the picture. Only while the recorder is on screen.
@@ -75,7 +77,7 @@ struct MainView: View {
     /// The picture is never under the bars. When they go, it is as big as the display, but not while recording: there it stays still.
     private var clear: StageLayout.Kind.Clear? {
         guard filled else { return nil }
-        let marks = model.isTaking || model.state == .finishing || model.muted || model.ownCard && model.cameraID != nil
+        let marks = model.isTaking || not.isOn || model.state == .finishing || model.muted || model.ownCard && model.cameraID != nil
         return .init(shown: full.shown, still: model.isTaking || model.state == .finishing, marks: marks, notices: noticesHeight, buttons: StageLayout.Kind.over.below + buttonsHeight + nameHeight + 2 * Kit.gap * max(fit, 0.7))
     }
 
@@ -93,6 +95,7 @@ struct MainView: View {
                     WindowStatus(model: model, library: model.footageRoom, recordings: model.library, jobs: model.jobs)
                         .zIndex(1)
                 }
+                if model.looking != nil { RecordingLine(model: model).padding(.bottom, Kit.gap) }
                 // On a full display they lie above the picture, and only what went wrong stays when the buttons go.
                 Notices(model: model)
                     .onHover { full.pointer("notices", over: $0) }
@@ -106,27 +109,13 @@ struct MainView: View {
                 if !filled { ArrivalLine(model: model, library: model.footageRoom) }
                 ZStack {
                     recorder.opacity(showsRecorder ? 1 : 0)
-                    if let edit = model.edit {
-                        EditorView(model: model, edit: edit).id(ObjectIdentifier(edit)).opacity(model.recording ? 0 : 1).allowsHitTesting(!model.recording)
-                    } else if model.showTakes {
-                        TakesList(model: model, library: model.library)
-                            .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
-                    } else if let room = model.filmsAtHome ? .home : model.recording ? nil : model.room.content {
-                        // One branch for Home with a take and without, so the camera's picture stays the same view.
-                        ContentRoomView(model: model, room: room, go: { model.go(AppRoom($0)) }, toRecord: { model.go(.record) }, toTake: { model.openEditor($0) })
-                    } else if model.room == .jobs, !model.recording {
-                        JobsRoom(model: model)
-                            .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
-                    } else if !model.recording, let place = model.room.place {
-                        LibraryRoom(model: model, library: model.footageRoom, place: place)
-                            .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
-                    }
+                    pages
                 }
             }
         }
         .padding(filled ? 0 : Kit.edge)
         .foregroundStyle(.white)
-        .background { if filled { Color.black } else { WallpaperView(quiet: model.showTakes || model.room == .jobs || model.room.place != nil) } }
+        .background { if filled { Color.black } else { WallpaperView(quiet: model.showTakes || model.page == .jobs || model.page.place != nil) } }
         .environment(\.windowSize, size)
         .coordinateSpace(name: WindowSpace.name)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
@@ -159,12 +148,37 @@ struct MainView: View {
         }
     }
 
+    /// The page over the recorder. On its own, or the body is too much for the compiler.
+    @ViewBuilder private var pages: some View {
+        if let edit = model.edit {
+            // Another page over it while a take goes on: it stays, for when you are back.
+            let hidden = model.recording || model.looking != nil
+            EditorView(model: model, edit: edit).id(ObjectIdentifier(edit)).opacity(hidden ? 0 : 1).allowsHitTesting(!hidden).accessibilityHidden(hidden)
+        }
+        if model.edit != nil, model.looking == nil {
+            EmptyView()
+        } else if model.showTakes {
+            TakesList(model: model, library: model.library)
+                .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
+        } else if let room = model.looking == nil && model.filmsAtHome ? .home : model.recording ? nil : model.page.content {
+            // One branch for Home with a take and without, so the camera's picture stays the same view.
+            ContentRoomView(model: model, room: room, go: { model.go(AppRoom($0)) }, toRecord: { model.go(.record) }, toTake: { model.openEditor($0) })
+        } else if model.page == .jobs, !model.recording {
+            JobsRoom(model: model)
+                .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
+        } else if !model.recording, let place = model.page.place {
+            LibraryRoom(model: model, library: model.footageRoom, place: place)
+                .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
+        }
+    }
+
     /// The How to card and the What's new guide. On their own, or the body is too much for the compiler.
     @ViewBuilder private var guides: some View {
         if model.showHelp { HowToOverlay(model: model).environment(\.windowSize, size) }
+        EndLayer(model: model)
         if model.closingCall { ClosingCall(model: model, call: model.call) }
         // Over the whole window: in a small one the picture has no room for corners to drag.
-        if model.recording || model.previewAtHome { LiveCorners(scene: model.scene) } else if let edit = model.edit { EditorCorners(edit: edit) }
+        if model.recording || model.previewAtHome { LiveCorners(scene: model.scene) } else if model.looking == nil, let edit = model.edit { EditorCorners(edit: edit) }
         if model.showWhatsNew { WhatsNewOverlay(model: model).environment(\.windowSize, size) }
     }
 
@@ -296,9 +310,9 @@ private struct RecordBar: View {
             } else {
                 ProjectPill(model: model, library: library, words: words)
             }
-            TopTime(state: model.state, clock: model.clock, base: model.before)
+            TopTime(state: model.state, clock: model.clock, base: model.before, not: model.notRecording)
             // Last, at the panel's own side.
-            if model.over == nil, model.inPodcast { PanelButton(call: model.call, rooms: model.rooms, words: words) }
+            if model.over == nil, model.inPodcast { PanelButton(floating: model.floating, rooms: model.rooms, words: words) }
         }
     }
 }
@@ -307,9 +321,13 @@ private struct TopTime: View {
     let state: EngineState
     @ObservedObject var clock: ClockModel
     let base: Double
+    @ObservedObject var not: NotRecording
 
     var body: some View {
-        if state == .recording || state == .paused {
+        if state == .idle, not.isOn {
+            // A guest is here, so it is said where the time will be.
+            Text("Not recording").font(.system(size: 14, weight: .bold)).foregroundStyle(Kit.amber).fixedSize()
+        } else if state == .recording || state == .paused {
             let name = state == .recording ? "REC" : "PAUSED"
             SteadyText(text: "\(name) \(clockText(base + clock.time))", widest: "\(name) \(clockText(0))")
                 .font(.system(size: 14, weight: .bold)).monospacedDigit()
@@ -366,8 +384,12 @@ private struct Notices: View {
             if let problem = model.problem {
                 notice(problem, .bad, onDismiss: { model.problem = nil }) {}
             }
+            GuestNotice(not: model.notRecording)
             SavedTakeNotice(model: model)
             LostClearVoiceNotice()
+            if let text = model.deviceNotice {
+                notice(text, .bad) { EmptyView() }
+            }
             if let text = model.pictureNotice {
                 notice(text, .careful) { EmptyView() }
             }
@@ -443,9 +465,10 @@ private struct Notices: View {
                 }
             }
             if model.state == .idle, model.room == .podcast, let movie = model.studioTake { StudioTakeNotice(model: model, library: model.library, call: model.call, movie: movie) }
-            if model.state == .paused, model.over == nil {
+            // In a room pausing is ordinary, and the button says what is next.
+            if model.state == .paused, model.over == nil, !model.inRoom, model.looking == nil {
                 notice("Paused. Space keeps recording. E lets you go back and edit, then keep recording.", .careful) {
-                    Button("Edit now (E)") { model.editNow() }.focusable(false).howTo("2. Messed up? Mark it")
+                    Button("Edit now (E)") { model.end(.editButton) }.focusable(false).howTo("2. Messed up? Mark it")
                 }
             }
             if !model.micAllowed {
@@ -466,7 +489,7 @@ private struct Notices: View {
                 }
             }
             if model.lowDisk {
-                notice("Less than 10 GB free. Recording stops at 2 GB.", .careful) { EmptyView() }
+                notice(AppModel.diskWords(model.diskLeft), .careful) { EmptyView() }
             }
             if model.codec == .proRes422HQ, !model.codecAsked {
                 notice("You record in ProRes, which makes huge files: 2 GB a minute or more. HEVC takes about a tenth of that, and looks the same for talking videos.", .careful, visible: model.state == .idle) {
@@ -474,14 +497,14 @@ private struct Notices: View {
                     Button("Keep ProRes") { model.codecAsked = true }.focusable(false).help("Doesn't ask again. You can change it in Settings.")
                 }
             }
-            if model.noSound, !model.noPicture {
-                notice("The mic stopped sending sound. What you say now is not recorded. Stop, then check the mic.", .bad) {
-                    Button("Stop and save") { model.stop() }.focusable(false).howTo("If something goes wrong")
+            if model.noSound, !model.noPicture, model.deviceNotice == nil {
+                notice("The mic stopped sending sound. What you say now is not recorded. Check the mic. The recording goes on.", .bad) {
+                    Button("Stop and save") { model.end(.warning) }.focusable(false).howTo("If something goes wrong")
                 }
             }
-            if model.noPicture, model.state == .recording {
-                notice("The camera stopped sending a picture. Your sound is still being saved, with the last picture held. Stop, then reconnect the camera.", .bad) {
-                    Button("Stop and save") { model.stop() }.focusable(false).howTo("If something goes wrong")
+            if model.noPicture, model.state == .recording, model.deviceNotice == nil {
+                notice("The camera stopped sending a picture. Your sound is still being saved, with the last picture held. Check the camera. The recording goes on.", .bad) {
+                    Button("Stop and save") { model.end(.warning) }.focusable(false).howTo("If something goes wrong")
                 }
             } else if model.noPicture, let format = model.format, model.state != .idle {
                 notice("The camera is unavailable at \(format.label).", .bad, identity: "\(model.cameraID ?? ""):\(format.id)") {
@@ -507,6 +530,20 @@ private struct Notices: View {
     }
 }
 
+/// A guest came in: a recording started by itself, or nothing is recorded. The same words as at the pill, closed in both at once.
+private struct GuestNotice: View {
+    @ObservedObject var not: NotRecording
+
+    var body: some View {
+        if let said = not.notice {
+            NoticeRow(message: said.words, kind: said.kind, stays: true, onDismiss: not.close, extra: Group {
+                if case .started = said { Button("Pause", action: not.pause).focusable(false).howTo("Recording with a guest", "Pauses the recording. It goes on when you press Resume, never by itself.") }
+                else { RecordNow(act: not.record) }
+            })
+        }
+    }
+}
+
 /// After a recording in the Studio: it is saved, and each person's files are one click away.
 struct StudioTakeNotice: View {
     @ObservedObject var model: AppModel
@@ -521,7 +558,18 @@ struct StudioTakeNotice: View {
         if let take = library.takes.first(where: { $0.movie.standardizedFileURL == movie.standardizedFileURL }) {
             NoticeRow(message: Self.words(take.title, guestComing: call.coming(take.name) != nil), kind: .plain, identity: movie, visible: true, onDismiss: { model.studioTake = nil },
                       extra: HStack(spacing: 8) {
-                          Button("Separate tracks...") { model.showTracks(take) }.focusable(false).howTo("Separate tracks", "Each person's video and sound, the screen and the words, as files of their own.")
+                          // Where the line is narrow, the two go into one menu, so no word is cut short.
+                          ViewThatFits(in: .horizontal) {
+                              HStack(spacing: 8) {
+                                  Button("Separate tracks...") { model.showTracks(take) }.focusable(false).howTo("Separate tracks", "Each person's video and sound, the screen and the words, as files of their own.").fixedSize()
+                                  Button("Copy transcript") { model.copyTranscript(take) }.focusable(false).howTo("Copy the transcript", "Who said what, and the chat, as text to paste anywhere. Made on this Mac.").fixedSize()
+                              }
+                              Menu {
+                                  Button("Separate Tracks...") { model.showTracks(take) }
+                                  TranscriptMenuItems(model: model, take: take)
+                              } label: { Image(systemName: "ellipsis") }
+                                  .menuStyle(.button).menuIndicator(.hidden).fixedSize().focusable(false).accessibilityLabel("More for this take")
+                          }
                           DeleteNowButton(model: model, library: library, movie: movie)
                       })
         }
@@ -639,7 +687,7 @@ struct ControlBar: View {
         let starting = present.phase == .starting
         return HStack(spacing: 8 * fit) {
             StartButton(title: model.placing ? "Saving" : model.count != nil ? "Starting" : "Record", line: lines ? StartWay.record.line : nil,
-                        key: stacked ? "" : "R", icon: "record.circle", filled: true, help: "Record", shows: .record, stacked: stacked) { model.record() }
+                        key: stacked ? "" : "R", icon: "record.circle", filled: true, help: "Record", shows: .record, stacked: stacked) { model.pressRecord() }
                 .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil || starting)
             StartButton(title: "Add screen", line: lines ? StartWay.screen.line : nil, icon: "plus.rectangle.on.rectangle", help: "Add screen", shows: .screen, stacked: stacked) { scene.addScreen() }
                 .disabled(present.phase != .off).tourStop(.addScreen)
@@ -671,15 +719,16 @@ struct ControlBar: View {
         // The room's row is the fullest. Add screen loses its words first, so Presenter mode keeps its own.
         let tight = fit < 0.8
         return HStack(spacing: 8 * fit) {
+            // The one that matters most: wider than the rest, and its word is never cut off.
+            if rolls { roll.frame(width: tight ? 68 : 104 * min(fit, 1)) }
             Group {
-                transport
+                if rolls { besideRoll } else { ownTransport }
             }
             .frame(maxWidth: most)
             // The people of the room come along, so there is no Open a room here. As an icon it takes no more than it needs.
             if model.over == nil, model.state != .finishing { addScreen(iconOnly: tight).frame(maxWidth: tight ? 40 : most) }
             Group {
                 Group {
-                    ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() }
                     ControlButton("Star", "K", "star.fill", help: "Star", tint: .yellow) { model.keeper() }
                     scrap
                     ControlButton("Undo", "Cmd Z", "arrow.uturn.backward", help: "Undo") { model.undo() }
@@ -689,6 +738,11 @@ struct ControlBar: View {
                 StudioMore(model: model, prompter: prompter, call: model.call)
             }
             .frame(maxWidth: most)
+            // Apart from the big one, and smaller: it asks first.
+            if model.isTaking {
+                ControlButton("End", "Cmd .", "stop.fill", help: "End a room's recording") { model.end(.stop) }
+                    .frame(width: 58 * max(fit, 0.8)).padding(.horizontal, 6 * fit)
+            }
             // Its name fits next to its picture. In a tight row it and Presenter mode have set widths, which are taken first: a range is
             // offered only an even share, and the row ran off the window.
             FullPictureButton(model: model, full: model.full).frame(minWidth: 172 * fit * fit, maxWidth: tight ? 172 * fit * fit : 190)
@@ -721,8 +775,8 @@ struct ControlBar: View {
             // The Studio has these in More.
             HStack(spacing: 8) {
                 if model.isTaking {
-                    small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.cancelTake(startOver: true) }
-                    small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.cancelTake() }
+                    small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.end(.restart) }
+                    small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.end(.cancel) }
                 }
                 if model.filmsAtHome {
                     Button { model.openInRecord() } label: {
@@ -748,17 +802,36 @@ struct ControlBar: View {
         .buttonStyle(.pill).focusable(false).howTo(help)
     }
 
+    /// In a room: one big button that records, pauses and goes on, and Marker beside it. Ending is its own small button, apart.
+    private var rolls: Bool { model.inRoom && model.over == nil && !model.canRecoverTake }
+
     @ViewBuilder private var transport: some View {
+        if rolls { roll; besideRoll } else { ownTransport }
+    }
+
+    private var roll: some View {
+        let face = RollButton.face(model.state), starting = model.warming || model.count != nil
+        return ControlButton(model.placing ? "Saving" : starting ? "Starting" : face.name, "R", face.icon, help: "Pause, Resume", tint: face.red ? .red : .yellow, filled: true) { model.roll() }
+            .disabled(model.state == .finishing || model.placing || starting || !model.isTaking && !model.prepared)
+    }
+
+    @ViewBuilder private var besideRoll: some View {
+        ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() }.disabled(!model.isTaking)
+        if model.pausedHere { PlayButton(model: model, playback: model.playback, key: "") }
+        mute
+    }
+
+    @ViewBuilder private var ownTransport: some View {
         let paused = model.state == .paused
         if model.isTaking {
-            ControlButton("Stop", "Cmd .", "stop.fill", help: "Stop", tint: .red, filled: true) { model.stop() }
+            ControlButton("Stop", "Cmd .", "stop.fill", help: "Stop", tint: .red, filled: true) { model.end(.stop) }
         } else {
             let continuing = model.over?.kind == .more || model.canRecoverTake
             ControlButton(model.state == .finishing || model.placing ? "Saving" : model.warming || model.startingContinuation || model.count != nil ? "Starting" : continuing ? "Continue Recording" : "Record",
                           "R", "record.circle", help: model.canRecoverTake ? "If something goes wrong" : continuing ? "Continue recording" : "Record",
-                          tint: .red, filled: true) { model.record() }
+                          tint: .red, filled: true) { model.pressRecord() }
             .frame(minWidth: continuing ? 152 * fit : 0)
-            .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil)
+            .disabled(!model.prepared || model.placing || model.warming || model.startingContinuation || model.count != nil)
         }
         if model.pausedHere {
             // Recording again and playing back are two buttons, never one.
@@ -768,7 +841,7 @@ struct ControlBar: View {
             PlayButton(model: model, playback: model.playback)
         } else {
             ControlButton(paused ? "Resume" : "Pause", "Space", paused ? "play.fill" : "pause.fill", help: "Pause, Resume",
-                          tint: .yellow, filled: paused) { model.togglePause() }
+                          tint: .yellow, filled: paused) { model.pressPause() }
             .disabled(!model.isTaking)
         }
         mute
@@ -780,6 +853,7 @@ struct ControlBar: View {
     }
 
     @ViewBuilder private var marks: some View {
+        ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() }
         scrap
         ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in", tint: .orange, filled: model.cutting) { model.markIn() }
             .settings(.cutIn, model.markSettings)
@@ -922,9 +996,10 @@ private extension EnvironmentValues {
 private struct PlayButton: View {
     let model: AppModel
     @ObservedObject var playback: PausedPlayback
+    var key = "Space"
 
     var body: some View {
-        ControlButton(playback.isPlaying ? "Stop playing" : "Play", "Space", playback.isPlaying ? "stop.fill" : "play.fill",
+        ControlButton(playback.isPlaying ? "Stop playing" : "Play", key, playback.isPlaying ? "stop.fill" : "play.fill",
                       help: "Play back while paused") { model.togglePlayback() }
     }
 }

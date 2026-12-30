@@ -68,16 +68,20 @@ final class PresentModel: ObservableObject {
     private var last: PresentView?
     /// Hide My Face was picked. It holds through a guest coming or going.
     private var hid = false
+    /// Guests who are hidden. They are still in the call, heard and recorded.
+    private(set) var hiddenGuests: Set<String> = []
+    /// Who is a little ball, on the monitor and in the video.
+    private(set) var balls: Set<CardSource> = []
+    /// The guest who was dragged last.
+    private(set) var dragged: String?
     /// A line that is up for a few seconds: the link is copied, or why it can't be.
     private var notice: Door?
     private var noticeEnds: Task<Void, Never>?
     var noticeFor = 5.0
-    /// What is open from the pill: nothing, everything, or the chat.
+    /// What is open from the pill.
     @Published private(set) var pillOpen = PillOpen.none
     /// The newest line of the chat that was here, so only a new one is said.
     var seenLine: UUID?
-    /// What is written in the chat's line and not sent yet.
-    var chatText = ""
     var panelCopied = false, mailSent = false, mailOpen = false
     /// Your site is sending it, it went, or it may have gone and the next click opens your mail app.
     var mailSending = false, mailDone = false, mailUnsure = false
@@ -181,8 +185,6 @@ final class PresentModel: ObservableObject {
     lazy var people: () -> [CallGuest] = { [weak self] in self?.app.call.guests ?? [] }
     lazy var removePerson: (String) -> Void = { [weak self] in self?.app.call.remove($0) }
     lazy var knockPictures: () -> [String: NSImage] = { [weak self] in self?.app.rooms.faces ?? [:] }
-    /// To everyone. false: it could not be sent.
-    lazy var say: (String) -> Bool = { [weak self] in self?.app.call.say($0, to: nil) == true }
     var still: (Monitor) async -> CGImage? = { SnippetWindows.isOff ? nil : await ScreenCapture.still(of: $0.id, width: 440) }
 
     init(_ app: AppModel) {
@@ -209,11 +211,14 @@ final class PresentModel: ObservableObject {
     var saving: Bool { app.state == .finishing || app.hasTake && !app.isTaking }
     /// Why Record on the pill waits, as the word it says then. nil: it can be clicked.
     var busy: String? { startingTake ? "Starting" : saving ? "Saving" : nil }
-    /// The menu bar item while it is on: green while nothing records, red with the time while it does, orange when paused.
+    /// The menu bar item while it is on: green while nothing records, orange when somebody is in the room and it doesn't,
+    /// red with the time while it does, orange with the time when paused.
     var mark: (tint: NSColor, title: String, says: String) {
-        guard app.isTaking else { return (.systemGreen, "Presenting", "Presenter mode, not recording") }
+        guard app.isTaking else {
+            return app.notRecording.isOn ? (.systemOrange, "Not recording", "Presenter mode with a guest, not recording") : (.systemGreen, "Presenting", "Presenter mode, not recording")
+        }
         let time = SnippetPlaces.clock(seconds)
-        return isPaused ? (.systemOrange, time, "Presenter mode, recording paused") : (.systemRed, time, "Presenter mode, recording")
+        return isPaused ? (.systemOrange, "Paused " + time, "Presenter mode, recording paused") : (.systemRed, time, "Presenter mode, recording")
     }
     var seconds: Double { app.clock.time }
     /// Your face floats while it is in the picture.
@@ -240,9 +245,11 @@ final class PresentModel: ObservableObject {
         return Array((all.isEmpty ? app.scene.linked : all).prefix(CallModel.mostCards))
     }
     var hasGuest: Bool { !guestIDs.isEmpty }
+    /// The ones who aren't hidden. `row` has a circle for each.
+    var seenGuests: [String] { hiddenGuests.isEmpty ? guestIDs : guestIDs.filter { !hiddenGuests.contains($0) } }
     /// Under the mouse.
     func guestName(_ id: String) -> String { app.call.name(of: id) }
-    private var guestCards: [CardSource] { guestIDs.map(CardSource.guest) }
+    private var guestCards: [CardSource] { seenGuests.map(CardSource.guest) }
     /// Everything there is to lay out, with everybody who has a place.
     private var inTake: [CardSource] {
         // Screens added beside are recorded, and not shown in presenter mode.
@@ -252,6 +259,8 @@ final class PresentModel: ObservableObject {
 
     /// What the small card near your face says.
     enum Door: Equatable {
+        /// May the recording end? It goes on meanwhile.
+        case ending(EndQuestion)
         case knock(CallKnock, more: Int, letting: Bool)
         case copied
         /// What became of the take that ended.
@@ -259,14 +268,22 @@ final class PresentModel: ObservableObject {
         case cant(String)
         /// Once, the first time: the pill can be moved.
         case tip
+        /// Somebody came in: a recording started by itself, or nothing is recorded, which stays until something is done about it.
+        case guest(NotRecording.Notice)
         /// What a guest wrote, while the chat is closed.
         case message(from: String, name: String, text: String)
     }
 
     var door: Door? {
         guard isOn else { return nil }
+        if let asked = app.ending { return .ending(asked) }
         let all = knocks()
         if let one = all.first { return .knock(one, more: all.count - 1, letting: app.rooms.letting[one.id] != nil) }
+        // What is up for a few seconds goes first, as this one stays. A message waits behind it: the chat's button counts it.
+        if let said = app.notRecording.notice {
+            if case .message? = notice { return .guest(said) }
+            return notice ?? .guest(said)
+        }
         return notice
     }
 
@@ -297,18 +314,19 @@ final class PresentModel: ObservableObject {
 
     /// The chevron, and the menu.
     func setOpen(_ new: PillOpen) {
-        guard isOn, new != pillOpen, new != .chat || inStream() else { return }
+        guard isOn, new != pillOpen else { return }
         if pillOpen == .all { closeMail() }
         windows.releaseKeys()
         pillOpen = new
-        // What it would say is in front of you.
-        if new == .chat, case .message? = notice { notice = nil }
         windows.sync()
     }
 
+    /// The chat is open, so its last message needn't be said by the pill.
+    func forgetMessage() { if case .message? = notice { notice = nil } }
+
     func toggleControls() { setOpen(pillOpen == .all ? .none : .all) }
 
-    /// A click somewhere else. The chat stays: only its button or its x close it.
+    /// A click somewhere else.
     func clickedAway() { if pillOpen == .all { setOpen(.none) } }
 
     /// Where it was dragged to, on whichever monitor it is. nil: by your face, and it goes along with it.
@@ -335,7 +353,7 @@ final class PresentModel: ObservableObject {
         guard let monitor else { return }
         let other = under(CGPoint(x: at.midX, y: at.midY)).flatMap { $0.id == monitor.id || !isOn || moving ? nil : $0 }
         // Near its place at your face, it is there again, right in the middle, and goes along.
-        let home = PillPlaces.pill(at.size, face: PillPlaces.over(circle, in: monitor.room, of: monitor.frame), guests: hasGuest ? row.circles : [], in: monitor.room)
+        let home = PillPlaces.pill(at.size, face: PillPlaces.over(circle, in: monitor.room, of: monitor.frame), guests: seenGuests.isEmpty ? [] : row.circles, in: monitor.room)
         if other == nil, PillPlaces.isNear(at, home) { return putPill(nil) }
         pillPlace = PillPlaces.place(of: at, in: (other ?? monitor).room)
         if let other { turn(to: other) }
@@ -356,7 +374,8 @@ final class PresentModel: ObservableObject {
     }
 
     /// While the pill is at your face, your face leaves the room for it: under it, in the middle. A pill of its own place asks for none.
-    private func roomy(_ face: CGRect, on m: Monitor) -> CGRect { pillPlace == nil ? PillPlaces.over(face, in: m.room, of: m.frame) : face }
+    /// A little ball goes anywhere, and the pill goes over or beside it.
+    private func roomy(_ face: CGRect, on m: Monitor) -> CGRect { pillPlace == nil && !isBall(.me) ? PillPlaces.over(face, in: m.room, of: m.frame) : face }
 
     static let tipKey = "presentPillTip"
     lazy var tellsTip: () -> Bool = { [weak self] in !SnippetWindows.isOff && self?.store.bool(forKey: PresentModel.tipKey) == false }
@@ -396,6 +415,8 @@ final class PresentModel: ObservableObject {
     /// A guest came or went: the view is laid out again, with their circles in place.
     func guestsChanged() {
         guard isOn, let monitor else { return }
+        // Whoever left and comes back is seen again.
+        hiddenGuests.formIntersection(guestIDs)
         row = guestRow(on: monitor)
         let want = hid ? view == .screen ? .over : view : faceless ? view : last ?? view
         app.scene.arrange(shown(want, on: monitor))
@@ -529,6 +550,10 @@ final class PresentModel: ObservableObject {
         work = Task {
             // What was there is noted once it is back from the last time.
             await returning?.value
+            // Who is hidden or a little ball in the Studio is that here too.
+            hid = app.scene.hiddenPeople.contains(.me)
+            hiddenGuests = Set(app.scene.hiddenPeople.compactMap { if case let .guest(id) = $0 { id } else { nil } })
+            balls = Set(app.scene.scene.balls.filter { $0 == .me || guestCards.contains($0) })
             if !holds { before = Before(layout: app.scene.scene, screen: keep(), others: app.scene.others, sound: app.scene.wantsSound) }
             let main = chosen.count > 1 ? chosen.first { NSMouseInRect(mouse(), $0.frame, false) } ?? first : first
             numbers = [first.id: 0]
@@ -599,6 +624,9 @@ final class PresentModel: ObservableObject {
         }
     }
 
+    /// Record, as a person presses it: not when it is the second click of a double one on End.
+    func pressRecord() { if !app.isSamePress { record() } }
+
     private func began() {
         (startingTake, starting) = (false, nil)
         guard isOn else { return }
@@ -606,21 +634,23 @@ final class PresentModel: ObservableObject {
             if faceless { say(.cant("No camera is connected, so only your screen and your voice are recorded.")) }
         } else {
             app.engine.goWithoutCamera(nil)
-            say(.cant(app.problem ?? "The recording could not start. Try again."))
+            let why = app.problem ?? "The recording could not start. Try again."
             app.problem = nil
+            // With a guest here it stays, with Record beside it.
+            if !app.notRecording.failed(why) { say(.cant(why)) }
         }
         windows.sync()
         menu.changed()
         checkRoom()
     }
 
-    /// Turned off before the take began: nothing is recorded.
-    private func stopStarting() {
+    /// The take that hasn't begun is taken back: with no camera, the black picture that stands in for it is only for presenter mode.
+    func stopStarting() {
         starting?.cancel()
         (startingTake, starting) = (false, nil)
-        // Record again, while the camera is warming up, takes it back.
-        if app.warming { app.record() }
+        if app.warming { app.stopWarming() }
         app.engine.goWithoutCamera(nil)
+        windows.sync()
     }
 
     /// The camera can take some seconds. When it doesn't come, Record says why itself.
@@ -633,6 +663,7 @@ final class PresentModel: ObservableObject {
         app.scene.expect(nil)
         app.engine.goWithoutCamera(nil)
         phase = .off
+        (hid, hiddenGuests, balls) = (false, [], [])
         if isAway {
             (isAway, monitors, pillDrag) = (false, [], nil)
             windows.sync()
@@ -700,7 +731,7 @@ final class PresentModel: ObservableObject {
 
     private func begin() {
         phase = .on
-        (last, hid) = (view, false)
+        last = view
         (holds, takeEnds) = (false, nil)
         (hadRoom, hadCall) = (app.rooms.here != nil, app.call.isLive)
         menu.present = self
@@ -736,6 +767,13 @@ final class PresentModel: ObservableObject {
         app.rooms.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
             MainActor.assumeIsolated { if let self, self.isOn { self.windows.sync() } }
         }.store(in: &watching)
+        app.notRecording.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isOn else { return }
+                self.windows.sync()
+                self.menu.changed()
+            }
+        }.store(in: &watching)
         app.scene.preferred = { [weak self] in
             guard let self, let on = under(mouse()) else { return nil }
             return source(on)
@@ -763,18 +801,19 @@ final class PresentModel: ObservableObject {
 
     // MARK: While it's on
 
-    func togglePause() { app.togglePause() }
-    /// The key for record: it begins a take, or ends the one that runs.
-    func recordKey() { if app.isTaking { stop() } else { record() } }
-    /// Ends the take. Alone, the window comes back as soon as it has.
-    func stop() { app.stop() }
-    /// Ends the take and puts it in the Trash. The window comes back and offers to put it back.
-    func cancel() { app.cancelTake() }
+    func togglePause() { app.pressPause() }
+    /// The key for record, as everywhere. In a room it records, pauses and goes on. By yourself it starts, and asks before it stops.
+    func recordKey() { if app.isTaking { app.recordKey() } else { pressRecord() } }
+    /// Alone the take ends, and the window comes back as soon as it has. In a room it asks.
+    func stop() { app.end(.stop) }
+    /// Asks. Then the take goes to the Trash, and the window comes back and offers to put it back.
+    func cancel() { app.end(.cancel) }
 
     /// OpenCam is back, and a take that runs goes on, without the monitor.
     func back(_ why: String? = nil) {
         guard isOn else { return }
-        if startingTake { stopStarting() }
+        // Record was pressed, so with a camera the take begins all the same, in OpenCam's window.
+        if startingTake, faceless || why != nil { stopStarting() }
         end()
         if let why { app.problem = why }
     }
@@ -788,11 +827,11 @@ final class PresentModel: ObservableObject {
         watching = []
         monitors = []
         noticeEnds?.cancel()
-        (notice, last, hid) = (nil, nil, false)
+        (notice, last, hid, hiddenGuests, balls, dragged) = (nil, nil, false, [], [], nil)
         closeMail()
         mailTurn += 1
         mailSending = false
-        (pillOpen, seenLine, chatText) = (.none, nil, "")
+        (pillOpen, seenLine) = (.none, nil)
         (panelCopied, mailSent, quietOpening, panelPictures) = (false, false, false, [:])
         adding = nil
         addTurn += 1
@@ -864,7 +903,7 @@ final class PresentModel: ObservableObject {
     private func laidAgain() {
         // A layout with a card less starts its places anew, so your face is put back where it is.
         let layout = app.scene.scene
-        if let monitor, layout.floats { app.scene.arrange(boxed(layout, on: monitor)) }
+        if let monitor, layout.floats || !balls.isEmpty { app.scene.arrange(boxed(layout, on: monitor)) }
         windows.sync()
         watchMouse()
         shareAgain()
@@ -983,7 +1022,7 @@ final class PresentModel: ObservableObject {
         let view = shownView, want = view == .people ? nil : view ?? (had != 0 ? .over : nil)
         var next = want.map { layout($0, on: new, among: [new], screen: 0, at: (spot, beside)) } ?? app.scene.scene
         if hides, want != nil { next = next.hiding(.me, has: [.me] + guestCards + [.screen(0)], app.scene.frame) }
-        if hides, next.floats { next = boxed(next, on: new, among: [new], at: (spot, beside)) }
+        if hides || !balls.isEmpty { next = boxed(next, on: new, among: [new], at: (spot, beside)) }
         app.scene.expect(next)
         work = Task {
             defer { moving = false }
@@ -1037,7 +1076,7 @@ final class PresentModel: ObservableObject {
         if face { circle = spot(on: one) }
         row = guestRow(on: one)
         var new = app.scene.scene.turned(to: source(one))
-        if new.floats { new = boxed(new, on: one) }
+        new = boxed(new, on: one)
         app.scene.arrange(new)
         if face { windows.sync() }
         shareAgain()
@@ -1049,47 +1088,51 @@ final class PresentModel: ObservableObject {
         let people = inTake.filter { !$0.isScreen }, has = people + (screen == nil ? all.map(source) : [one])
         let now = app.scene.scene, frame = app.scene.frame
         func make(_ a: Arrangement, _ about: CardSource?, _ there: [CardSource]) -> SceneLayout { now.arranged(a, has: there, main: about, frame) }
+        // A view that isn't over the screen has little balls on it too.
+        func small(_ l: SceneLayout) -> SceneLayout { balls.isEmpty ? l : boxed(l, on: main, among: all, at: spots) }
         switch view {
         case .over: return boxed(make(all.count > 1 ? (way ?? self.way).arrangement : .round, one, has), on: main, among: all, at: spots)
-        case .beside: return make(.beside, one, has)
-        case .above: return make(.stage, one, has)
+        case .beside: return small(make(.beside, one, has))
+        case .above: return small(make(.stage, one, has))
         case .people:
             // Side by side takes two. With more, a row without the screen gives everybody the same size.
             switch guestCards.count {
             case 0: return make(.solo, .me, has)
-            case 1: return make(.side, guestCards[0], has)
-            default: return make(.stage, nil, people)
+            case 1: return small(make(.side, guestCards[0], has))
+            default: return small(make(.stage, nil, people))
             }
         case .screen: return make(.solo, one, has)
         }
     }
 
     /// With your card and your guests' where their circles are on `monitor`, over the main screen of the layout. In a layout where nobody floats, as it was.
+    /// Little balls are where they are on the monitor in every layout.
     private func boxed(_ layout: SceneLayout, on monitor: Monitor, among all: [Monitor]? = nil, at spots: (CGRect, PresentPlaces.Row)? = nil) -> SceneLayout {
-        guard layout.floats else { return layout }
+        let floats = layout.floats
+        guard floats || !balls.isEmpty else { return layout }
         let sizes = Dictionary((all ?? monitors).map { (source($0), $0.frame.size) }) { a, _ in a }
         let frame = size, mine = spots?.0 ?? circle, theirs = spots?.1 ?? row
-        func box(_ circle: CGRect) -> SceneLayout.Box {
-            var box = PresentPlaces.box(circle, on: monitor.frame, in: layout, frame: frame, sizes: sizes)
+        func box(_ circle: CGRect, _ who: CardSource) -> SceneLayout.Box {
+            let ratio = shape(of: who).ratio
+            var box = PresentPlaces.box(circle, on: monitor.frame, in: layout, frame: frame, sizes: sizes, ball: isBall(who))
             // Side by side a monitor is small, and a face on it must still be seen.
-            if layout.arrangement != .round {
-                box.width = max(box.width, 0.08 * Double(faceShape.ratio))
-                if let seen = layout.ownPlaces(in: frame, size: { $0.isScreen ? sizes[$0] : frame }).first(where: { $0.source == layout.mainScreen })?.box { box = box.kept(in: seen, frame, ratio: faceShape.ratio) }
+            if floats, layout.arrangement != .round {
+                box.width = max(box.width, (isBall(who) ? 0.05 : 0.08) * Double(ratio))
+                if let seen = layout.ownPlaces(in: frame, size: { $0.isScreen ? sizes[$0] : frame }).first(where: { $0.source == layout.mainScreen })?.box { box = box.kept(in: seen, frame, ratio: ratio) }
             }
-            return box
+            return isBall(who) ? box.kept(in: CGRect(origin: .zero, size: frame), frame) : box
         }
-        var new = layout, taken: [SceneLayout.Box] = []
+        var new = layout, taken: [(box: SceneLayout.Box, ratio: CGFloat)] = []
         // The widths below are of faces this shape.
-        new.faces = faceShape == .circle ? nil : faceShape
-        if layout.shows(.me) {
-            let me = box(mine)
-            new = new.with(.me) { $0.box = me }
-            taken = [me]
-        }
-        for (guest, circle) in zip(guestCards, theirs.circles) where layout.shows(guest) {
-            let their = PresentPlaces.apart(box(circle), from: taken, in: frame, ratio: faceShape.ratio)
-            new = new.with(guest) { $0.box = their }
-            taken.append(their)
+        if floats { new.faces = faceShape == .circle ? nil : faceShape }
+        for (who, circle) in [(CardSource.me, mine)] + zip(guestCards, theirs.circles) where layout.shows(who) {
+            // One who has the picture to themselves is no ball, and a tile is the layout's.
+            let ball = isBall(who) && layout.canBall(who)
+            guard floats || ball else { continue }
+            var at = box(circle, who)
+            if !taken.isEmpty { at = PresentPlaces.apart(at, ratio: shape(of: who).ratio, from: taken, in: frame) }
+            new = new.with(who) { ($0.box, $0.ball) = (at, ball ? true : nil) }
+            taken.append((at, shape(of: who).ratio))
         }
         return new
     }
@@ -1125,7 +1168,7 @@ final class PresentModel: ObservableObject {
     private func reshape() {
         guard isOn, let monitor else { return }
         circle = resized(on: monitor)
-        if let kept = PresentPlaces.reshaped(row, ratio: faceShape.ratio, beside: circle, in: monitor.frame) {
+        if balls.isEmpty, own.isEmpty, let kept = PresentPlaces.reshaped(row, ratio: faceShape.ratio, beside: circle, in: monitor.frame) {
             row = kept
             if hasGuest { rememberGuests(on: monitor) }
         } else {
@@ -1136,16 +1179,19 @@ final class PresentModel: ObservableObject {
 
     /// Your face at its size and shape now, around the middle it has.
     private func resized(on m: Monitor) -> CGRect {
-        let s = faceShape.size(diameter(on: m))
+        let s = shape(of: .me).size(diameter(on: m))
         return roomy(SnippetPlaces.kept(CGRect(x: circle.midX - s.width / 2, y: circle.midY - s.height / 2, width: s.width, height: s.height), in: m.frame), on: m)
     }
 
     /// How high your face is, whatever its shape.
-    private func diameter(on m: Monitor) -> Double { min(SnippetPlaces.face(on: m.frame) * faceSize.scale, min(m.frame.width, m.frame.height) * 0.8, m.frame.width * 0.8 / faceShape.ratio) }
+    private func diameter(on m: Monitor) -> Double { isBall(.me) ? Self.ball(on: m) : faceHeight(on: m) }
+    /// A little ball is the same size for everybody, whatever the faces are.
+    static func ball(on m: Monitor) -> Double { max(56, SnippetPlaces.face(on: m.frame) * 0.42) }
+    private func faceHeight(on m: Monitor) -> Double { min(SnippetPlaces.face(on: m.frame) * faceSize.scale, min(m.frame.width, m.frame.height) * 0.8, m.frame.width * 0.8 / faceShape.ratio) }
 
     /// Where it was the last time, else at the bottom right, where the layout has it too.
     func spot(on m: Monitor) -> CGRect {
-        let d = diameter(on: m), s = faceShape.size(d), r = m.frame
+        let d = diameter(on: m), s = shape(of: .me).size(d), r = m.frame
         guard let at = store.array(forKey: "presentFacePlace") as? [Double], at.count == 2 else {
             let start = SnippetPlaces.faceStart(on: m.room, right: true, size: d)
             return roomy(SnippetPlaces.kept(CGRect(x: start.maxX - s.width, y: start.minY, width: s.width, height: s.height), in: r), on: m)
@@ -1172,21 +1218,50 @@ final class PresentModel: ObservableObject {
     // MARK: Your guests' faces
 
     /// The first one where it was the last time, else to the left of yours, and the others on from there, away from you. Never over yours.
+    /// Whoever was dragged is where they were left.
     private func guestRow(on m: Monitor, beside face: CGRect? = nil) -> PresentPlaces.Row {
-        let n = max(1, guestIDs.count), r = m.frame
-        let d = PresentPlaces.guest(n, face: diameter(on: m), in: r)
-        let kept = (store.array(forKey: "presentGuestPlace") as? [Double]).flatMap { $0.count == 2 ? CGPoint(x: r.minX + $0[0] * r.width, y: r.maxY - $0[1] * r.height) : nil }
-        return PresentPlaces.row(n, size: d, ratio: faceShape.ratio, at: kept, beside: face ?? circle, in: r)
+        let all = guestIDs, seen = seenGuests, n = max(1, seen.count), r = m.frame, face = face ?? circle
+        let height = faceHeight(on: m), d = PresentPlaces.guest(n, face: height, in: r), own = self.own
+        func at(_ slot: Int) -> CGPoint? { own[slot].map { CGPoint(x: r.minX + $0.x * r.width, y: r.maxY - $0.y * r.height) } }
+        let first = seen.first.flatMap { all.firstIndex(of: $0) } ?? 0
+        let base = PresentPlaces.row(n, size: d, ratio: faceShape.ratio, at: at(first), beside: face, in: r)
+        guard !seen.isEmpty, !balls.isEmpty || own.keys.contains(where: { $0 > 0 }) else { return base }
+        var circles: [CGRect] = []
+        for (i, id) in seen.enumerated() {
+            let who = CardSource.guest(id), s = isBall(who) ? CGSize(width: Self.ball(on: m), height: Self.ball(on: m)) : base.circles[i].size
+            let middle = all.firstIndex(of: id).flatMap(at) ?? CGPoint(x: base.circles[i].midX, y: base.circles[i].midY)
+            let want = SnippetPlaces.kept(CGRect(x: middle.x - s.width / 2, y: middle.y - s.height / 2, width: s.width, height: s.height), in: r)
+            circles.append(PresentPlaces.free(want, from: (hides ? [] : [face]) + circles, in: r))
+        }
+        return .init(circles: circles)
     }
 
-    /// They were dragged. All of them move, on the monitor and in the video, and you stay.
-    func guestMoved(to new: CGRect) {
-        guard isOn, let monitor, hasGuest, new.origin != row.rect.origin else { return }
-        let to = SnippetPlaces.kept(new, in: monitor.frame), by = CGSize(width: to.minX - row.rect.minX, height: to.minY - row.rect.minY)
-        row = row.moved(by: by)
+    /// Where each was left, by the order they are in: their middle as parts of the monitor, from its top left.
+    private var own: [Int: CGPoint] {
+        get {
+            var out: [Int: CGPoint] = [:]
+            if let one = store.array(forKey: "presentGuestPlace") as? [Double], one.count == 2 { out[0] = CGPoint(x: one[0], y: one[1]) }
+            let more = store.array(forKey: "presentGuestPlaces") as? [Double] ?? []
+            for i in 0..<more.count / 2 where more[i * 2] >= 0 { out[i + 1] = CGPoint(x: more[i * 2], y: more[i * 2 + 1]) }
+            return out
+        }
+        set {
+            store.set(newValue[0].map { [Double($0.x), Double($0.y)] }, forKey: "presentGuestPlace")
+            let last = newValue.keys.max() ?? 0
+            var more: [Double] = []
+            for i in 0..<last { more += newValue[i + 1].map { [Double($0.x), Double($0.y)] } ?? [-1, -1] }
+            store.set(more.isEmpty ? nil : more, forKey: "presentGuestPlaces")
+        }
+    }
+
+    /// One of them was dragged. On the monitor and in the video only they move.
+    func guestMoved(_ id: String, to new: CGRect) {
+        guard isOn, let monitor, let i = seenGuests.firstIndex(of: id), row.circles.indices.contains(i), new.origin != row.circles[i].origin else { return }
+        row.circles[i] = SnippetPlaces.kept(new, in: monitor.frame)
+        dragged = id
         rememberGuests(on: monitor)
-        placeGuests()
-        windows.placeControls()
+        place([.guest(id)])
+        windows.syncGuest()
     }
 
     /// The mouse let go of a face, or of the pill.
@@ -1196,20 +1271,83 @@ final class PresentModel: ObservableObject {
         windows.sync()
     }
 
-    /// The mouse let go of them. Left over your face, they go beside it.
+    /// The mouse let go of them. Left over somebody, they go beside them.
     func guestDropped() {
-        guard isOn, let monitor, hasGuest, !row.isFree(of: circle) else { return }
-        row = guestRow(on: monitor)
+        guard isOn, let monitor, let id = dragged else { return }
+        dragged = nil
+        guard let i = seenGuests.firstIndex(of: id), row.circles.indices.contains(i) else { return }
+        var others = row.circles
+        others.remove(at: i)
+        let free = PresentPlaces.free(row.circles[i], from: (hides ? [] : [circle]) + others, in: monitor.frame)
+        guard free != row.circles[i] else { return }
+        row.circles[i] = free
         rememberGuests(on: monitor)
-        placeGuests()
+        place([.guest(id)])
     }
 
+    /// With several, all of them: once one is moved by itself the others stay where they are too.
     private func rememberGuests(on m: Monitor) {
-        guard let first = row.circles.first else { return }
-        store.set([(first.midX - m.frame.minX) / m.frame.width, (m.frame.maxY - first.midY) / m.frame.height], forKey: "presentGuestPlace")
+        var new = own
+        for (id, c) in zip(seenGuests, row.circles) {
+            guard let slot = guestIDs.firstIndex(of: id) else { continue }
+            new[slot] = CGPoint(x: (c.midX - m.frame.minX) / m.frame.width, y: (m.frame.maxY - c.midY) / m.frame.height)
+        }
+        if new != own { own = new }
     }
 
-    private func placeGuests() { place(guestCards) }
+    // MARK: Little balls and who is hidden
+
+    func isBall(_ who: CardSource) -> Bool { balls.contains(who) }
+    /// A little ball is always round.
+    func shape(of who: CardSource) -> FaceShape { isBall(who) ? .circle : faceShape }
+
+    /// Small and round, or a face like the others again, around the same middle. The same in the video.
+    func ball(_ who: CardSource, _ on: Bool) {
+        guard isOn, let monitor, on != isBall(who), who == .me ? !faceless : seenGuests.contains(where: { .guest($0) == who }) else { return }
+        // The others stay where they are.
+        if who != .me, seenGuests.count > 1 { rememberGuests(on: monitor) }
+        if on { balls.insert(who) } else { balls.remove(who) }
+        if who == .me { circle = resized(on: monitor) }
+        row = guestRow(on: monitor)
+        let now = app.scene.scene
+        // A tile of the layout goes back to its place.
+        app.scene.use(boxed(now.shows(who) ? now.with(who) { ($0.ball, $0.box, $0.crop, $0.level) = (nil, nil, nil, nil) } : now, on: monitor))
+        windows.sync()
+    }
+
+    /// People who are here and not in the picture, you first.
+    var hiddenPeople: [CardSource] { (isOn && hid && !faceless ? [.me] : []) + guestIDs.filter(hiddenGuests.contains).map(CardSource.guest) }
+
+    /// Out of the picture and off the monitor. They are still in the call, heard and recorded.
+    func hide(_ who: CardSource) {
+        guard case let .guest(id) = who else { return showFace(false) }
+        guard isOn, let monitor, seenGuests.contains(id) else { return }
+        let scene = app.scene, now = scene.scene, has = inTake
+        if seenGuests.count > 1 { rememberGuests(on: monitor) }
+        hiddenGuests.insert(id)
+        row = guestRow(on: monitor)
+        if now.shows(who) {
+            // Never an empty picture: with nobody left it is the monitor.
+            let left = now.shownCards.contains { $0 != who && has.contains($0) }
+            scene.use(left ? boxed(now.hiding(who, has: has, scene.frame), on: monitor) : now.arranged(.solo, has: has, main: source(monitor), scene.frame))
+        }
+        windows.sync()
+    }
+
+    /// Back in the picture, where they were.
+    func bringBack(_ who: CardSource) {
+        guard case let .guest(id) = who else { return showFace(true) }
+        guard isOn, let monitor, hiddenGuests.remove(id) != nil else { return }
+        row = guestRow(on: monitor)
+        let scene = app.scene
+        switch shownView {
+        // With the last one hidden it was only the monitor. Picked as a view, it stays that.
+        case .screen: if view != .screen { scene.use(shown(view, on: monitor)) }
+        case let now?: scene.use(shown(now, on: monitor))
+        case nil: scene.use(boxed(scene.scene.showing(who, has: inTake, scene.frame), on: monitor))
+        }
+        windows.sync()
+    }
 
     /// Hidden is a layout too: only the monitor, or the monitor and your guest. The camera is still recorded.
     func showFace(_ on: Bool) {
@@ -1231,9 +1369,9 @@ final class PresentModel: ObservableObject {
 
     private func place(_ who: [CardSource], step: Bool = true) {
         let layout = app.scene.scene
-        guard let monitor, layout.floats else { return }
+        guard let monitor, layout.floats || !balls.isEmpty else { return }
         let new = boxed(layout, on: monitor)
-        for one in who where layout.shows(one) {
+        for one in who where layout.shows(one) && (layout.floats || layout.isBall(one)) {
             if let box = new.card(one)?.box { app.scene.place(one, at: box, step: step) }
         }
     }
@@ -1247,6 +1385,15 @@ final class PresentModel: ObservableObject {
             return app.scene.arrange(without.shows(.me) ? shown(view, on: monitor) : without)
         }
         if now.shows(.me) { hid = false }
+        // Undone, or picked in a menu of OpenCam's: who is hidden or a ball is what the layout says.
+        let seen = guestIDs.filter { hiddenGuests.contains($0) && now.shows(.guest($0)) }
+        hiddenGuests.subtract(seen)
+        let were = balls
+        for one in [CardSource.me] + guestCards where now.shows(one) { if now.isBall(one) { balls.insert(one) } else if now.shownCards.count > 1 { balls.remove(one) } }
+        if let monitor, balls != were || !seen.isEmpty {
+            if were.contains(.me) != balls.contains(.me) { circle = resized(on: monitor) }
+            row = guestRow(on: monitor)
+        }
         if let shown = shownView { last = shown }
         if now.floats, ([.me] + guestCards).contains(where: { now.shows($0) && now.card($0)?.box == nil }) { placeFace() }
         windows.sync()
@@ -1329,36 +1476,47 @@ enum PresentPlaces {
 
     /// In a vertical video the faces are made bigger than on the monitor. One that would be over another goes to a free place beside or above you.
     /// `ratio`: of all of them, their width for a height of 1.
-    static func apart(_ their: SceneLayout.Box, from taken: [SceneLayout.Box], in frame: CGSize, ratio: CGFloat = 1) -> SceneLayout.Box {
+    static func apart(_ their: SceneLayout.Box, ratio: CGFloat = 1, from taken: [(box: SceneLayout.Box, ratio: CGFloat)], in frame: CGSize) -> SceneLayout.Box {
         guard frame.width > 0, frame.height > 0, let first = taken.first else { return their }
         func free(_ b: SceneLayout.Box) -> Bool {
             taken.allSatisfy {
-                let wide = (b.width + $0.width) / 2 * frame.width
-                return abs(b.x - $0.x) * frame.width >= wide - 1 || abs(b.y - $0.y) * frame.height >= wide / ratio - 1
+                abs(b.x - $0.box.x) * frame.width >= (b.width + $0.box.width) / 2 * frame.width - 1
+                    || abs(b.y - $0.box.y) * frame.height >= (b.width / ratio + $0.box.width / $0.ratio) / 2 * frame.width - 1
             }
         }
         if free(their) { return their }
-        let step = (their.width + first.width) / 2 * 1.04
+        let step = (their.width + first.box.width) / 2 * 1.04
         for up in 0..<5 {
             for over in [0, -1, 1, -2, 2, -3, 3] {
                 var new = their
-                (new.x, new.y) = (first.x + Double(over) * step, first.y - Double(up) * step * frame.width / ratio / frame.height)
+                (new.x, new.y) = (first.box.x + Double(over) * step, first.box.y - Double(up) * step * frame.width / ratio / frame.height)
                 if new.x >= new.width / 2, new.x <= 1 - new.width / 2, new.y >= 0, free(new) { return new }
             }
         }
         return their
     }
 
+    /// The place nearest to this one that is over nobody: beside, over or under one of them, and inside the monitor. As it is when it is free already, or when nothing is.
+    static func free(_ r: CGRect, from taken: [CGRect], in monitor: CGRect) -> CGRect {
+        func clear(_ a: CGRect) -> Bool { taken.allSatisfy { !a.insetBy(dx: 0.25, dy: 0.25).intersects($0.insetBy(dx: 0.25, dy: 0.25)) } }
+        if clear(r) { return r }
+        var tries: [CGRect] = []
+        func add(_ x: Double, _ y: Double) { tries.append(SnippetPlaces.kept(CGRect(x: x, y: y, width: r.width, height: r.height), in: monitor)) }
+        let xs = [r.minX] + taken.flatMap { [$0.minX - 8 - r.width, $0.maxX + 8] }, ys = [r.minY] + taken.flatMap { [$0.minY - 8 - r.height, $0.maxY + 8] }
+        for x in xs { for y in ys { add(x, y) } }
+        return tries.filter(clear).min { hypot($0.midX - r.midX, $0.midY - r.midY) < hypot($1.midX - r.midX, $1.midY - r.midY) } ?? r
+    }
+
     /// A face on the monitor as the place of your card in the video, wherever that layout shows the monitor: with bars around it, or cut off by Fill.
     /// `sizes`: of each screen in the layout, where they differ. The circle goes over the main one.
-    static func box(_ circle: CGRect, on monitor: CGRect, in layout: SceneLayout, frame: CGSize, sizes: [CardSource: CGSize] = [:]) -> SceneLayout.Box {
+    static func box(_ circle: CGRect, on monitor: CGRect, in layout: SceneLayout, frame: CGSize, sizes: [CardSource: CGSize] = [:], ball: Bool = false) -> SceneLayout.Box {
         let at = SnippetPlaces.card(circle, on: monitor)
         var whole = layout
         whole.crop = nil
         guard frame.width > 0, frame.height > 0,
               let seen = whole.ownPlaces(in: frame, size: { $0.isScreen ? sizes[$0] ?? monitor.size : frame }).first(where: { $0.source == whole.mainScreen })?.picture else { return at }
         // In a vertical video the monitor is a narrow band, and your face would be a dot. The least is about its height.
-        let least = frame.height > frame.width && circle.height > 0 ? 0.3 * circle.width / circle.height : 0
+        let least = frame.height > frame.width && circle.height > 0 ? (ball ? 0.16 : 0.3) * circle.width / circle.height : 0
         return .init(x: (seen.minX + at.x * seen.width) / frame.width, y: (seen.minY + at.y * seen.height) / frame.height, width: max(least, at.width * seen.width / frame.width))
     }
 }

@@ -14,6 +14,7 @@ The panel at the right. Everything done to a take, one type at a time.
 - Clicking a cut plays from a second before it.
 - One type shows at a time. Each has its own buttons and settings, and nobody else's.
 - One or many can be selected: click, `Cmd` click or `Shift` click, then Delete. Changes go to all of them, as one undo.
+- Under Added by, a layer that is hidden is faded and has a crossed eye. See [Layers](layers.md).
 - Selecting something on the timeline or the picture selects it here, and the other way around.
 - A cut that is made has one button, Undo, in Already cut and in My cuts. A find that is not cut yet has a dashed edge, and Cut and Don't cut. Don't cut drops it from the list, for good. There are no switches or boxes.
 - Clean up is the main button of the panel: large and filled, with the gear for saying what to cut beside it.
@@ -71,6 +72,7 @@ The panel at the right. Everything done to a take, one type at a time.
 | 2026-12-13 | Ariel: fix the rough edges left from the AI settings. The line under Clean up said Apple's AI when the Ollama picked was closed, the result named the fillers AI when fillers and repeats were off, and both pages showed Clean up's Ollama model. | The line says the Ollama isn't open. The result names only the AIs that read. Each page shows its own model. |
 | 2026-12-15 | Ariel: Clean up left little empty pieces, 2.5 seconds of them in a row in one take (ARI-622). Pauses were found by sound alone, so faint ticks close together in a 20-second silence split it and a sliver stayed around each. Where a pause met a filler or repeat that was cut, the breath left at its end stood by itself. | The transcript is used too: a faint, short noise with no words is silence. What stays of a pause goes to the side that has a word. Checked on six real takes: what is left without words is a real sound. |
 | 2026-12-28 | Keys found in a screen recording needed a place to be checked. | They are listed under Masking, above the masks, with no new tab or button (ARI-1288). |
+| 2026-12-29 | A hidden layer looked like any other in the list of layers. | It is faded, with a crossed eye (1.142). |
 
 ## How to
 

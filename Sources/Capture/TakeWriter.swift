@@ -187,9 +187,10 @@ package final class TakeWriter {
 
     // MARK: video
 
-    func appendVideo(_ sb: CMSampleBuffer) {
+    /// `time`: when it was taken, on the take's clock. nil: as it says itself.
+    func appendVideo(_ sb: CMSampleBuffer, at time: CMTime? = nil) {
         guard problem == nil, CMSampleBufferDataIsReady(sb) else { return }
-        let pts = CMSampleBufferGetPresentationTimeStamp(sb)
+        let pts = time ?? CMSampleBufferGetPresentationTimeStamp(sb)
         if writer == nil {
             let inPause = lock.withLock { pauses.last.map { $0.end == nil } ?? false }
             if inPause { return }
@@ -209,6 +210,15 @@ package final class TakeWriter {
     private func hold(at t: CMTime) {
         guard let lastFrame, let videoIn, problem == nil, t > lastVideo, videoIn.isReadyForMoreMediaData else { return }
         put(lastFrame, at: t, in: videoIn)
+    }
+
+    /// Neither a picture nor sound comes. The take goes on all the same, with silence and its last picture, so what comes later is where it belongs.
+    /// Does nothing while anything comes, and nothing in a pause.
+    func carry(to now: CMTime) {
+        guard problem == nil, lastVideo.isValid, let t = map(now) else { return }
+        let sound = Double(framesOut) / Self.rate
+        guard t.seconds - sound > Self.quiet, (t - lastVideo).seconds > Self.quiet else { return }
+        silence(Int((t.seconds - 1 - sound) * Self.rate))
     }
 
     private func put(_ sb: CMSampleBuffer, at t: CMTime, in videoIn: AVAssetWriterInput) {

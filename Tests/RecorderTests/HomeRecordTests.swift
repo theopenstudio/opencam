@@ -190,6 +190,9 @@ final class HomeRecordTests: XCTestCase {
         try await start()
         let movie = try XCTUnwrap(model.liveMovie)
         XCTAssertTrue(key("\u{7f}", 51, .command))
+        XCTAssertEqual(model.ending?.why, .cancel, "It asks, and goes on")
+        filming("asking")
+        model.endAnyway()
         try await wait("cancelled") { !self.model.hasTake }
         backHome("after Cancel")
         XCTAssertNotNil(model.trashed)
@@ -201,6 +204,8 @@ final class HomeRecordTests: XCTestCase {
     func testRestartStaysInPlace() async throws {
         try await start()
         XCTAssertTrue(key("r", 15, .command))
+        XCTAssertEqual(engine.started, 1, "It asks, and goes on")
+        model.endAnyway()
         try await wait("the next try") { self.engine.started == 2 && self.model.isTaking }
         filming("restarted")
     }

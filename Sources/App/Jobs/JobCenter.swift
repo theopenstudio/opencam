@@ -83,7 +83,7 @@ final class JobCenter: ObservableObject, JobStarter {
         all = []
         self.training = training
         var setup = JobEngine.Setup(isOn: { defaults.now.bool(forKey: Self.isOnKey) }, claude: claude, tools: { desk, takes in
-            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips, posts: .web(), gifs: .web(), sounds: .web(), web: .live(), opened: { try await EditorModel.laidOut($0) })
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips, posts: .web(), gifs: .web(), sounds: .web(), web: .live(), opened: { try await EditorModel.laidOut($0) }, host: { Speaker.host(defaults.now) })
             return { await server.answer($0) }
         })
         setup.web = .live()
@@ -101,7 +101,7 @@ final class JobCenter: ObservableObject, JobStarter {
         quick?.stop()
         // Only to look: it can't cut, and its tools are a short list of their own.
         var asking = QuickAsk.Setup(claude: claude, tools: { show in
-            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { false }, kit: { NoteKit.load(defaults.now) }, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, answering: show)
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { false }, kit: { NoteKit.load(defaults.now) }, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, answering: show, host: { Speaker.host(defaults.now) })
             return { await server.answer($0) }
         })
         asking.renew = { ClaudeCode.renewed(claude()) }
@@ -312,6 +312,6 @@ extension AppModel {
     /// Often while it matters, seldom while nothing happens.
     func lookAtJobs() {
         jobTicks += 1
-        if room == .jobs || jobs.active > 0 || jobTicks % 10 == 0 { jobs.tick() }
+        if page == .jobs || jobs.active > 0 || jobTicks % 10 == 0 { jobs.tick() }
     }
 }

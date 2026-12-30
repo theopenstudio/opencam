@@ -2,7 +2,7 @@ import SwiftUI
 
 extension AppModel {
     /// What Record's own button waits for, so Home's waits for it too.
-    var homeRecordWaits: Bool { !prepared || placing || state == .finishing || startingContinuation || count != nil || present.phase != .off }
+    var homeRecordWaits: Bool { isTaking || looking != nil || !prepared || placing || state == .finishing || startingContinuation || count != nil || present.phase != .off }
 
     /// Record on Home: starts the take at once, and Home stays. A recording that was cut short is asked about in Record first.
     func recordFromHome() {

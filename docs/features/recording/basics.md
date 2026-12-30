@@ -33,15 +33,15 @@ Record, pause, stop, mute, throw away.
 - The [Project menu](../saving/takes.md) puts the new take in a project, or makes one from it. The take stays open, with the bar.
 - Record never shows a finished take's timeline and numbers. They are cleared when the take is done.
 - Stop doesn't pull anyone away: `R` while the take is still saving starts the next one, and a take that finishes after you went to another room doesn't open. A take from the camera's own card stays in Record, with its card, and only the line shows. A continued take, a take that ended early and the Studio have their own way on.
-- When a take ends early, it is saved up to that moment and shows in the list, and a message says why it stopped. In Record, Continue Recording carries on with the saved take after the camera and mic are ready. Go to Cut opens it for editing. New Recording starts a new take.
+- When a take does end early, it is saved up to that moment and shows in the list, and a message says why it stopped. In Record, Continue Recording carries on with the saved take after the camera and mic are ready. Go to Cut opens it for editing. New Recording starts a new take.
 - If the app or the Mac stops, the next start finishes the take: its length, mirror, sound, second camera and name are as if Stop had been pressed, and it is copied or sent like any other. The message says how long it is and where. A part that was going into an older take becomes a take of its own.
-- A frozen camera doesn't stop a take while sound arrives. The last picture is held, so the voice stays in the video. When neither arrives for 10 seconds, the take is stopped and saved.
+- A frozen camera doesn't stop a take while sound arrives. The last picture is held, so the voice stays in the video. When neither arrives for 10 seconds, the take goes on with silence too, and the camera and mic are asked again.
 - Your voice is recorded by the mic chosen in the Mic menu. With none chosen, a separate mic on a cable (USB, Thunderbolt) comes first, then a camera's own mic, then the Mac's, and Bluetooth last. A separate mic that records becomes the choice by itself. Its name is kept with it, so the same mic is found again at another plug.
-- Nobody records with a lesser mic without being told. When the chosen mic is a separate one, is not connected, and a camera's, the Mac's or a Bluetooth mic records instead, a message names both. A chosen headset or camera mic that is away is not worth a message. When one of those records while a separate mic is connected, the message offers that mic, and closing it keeps the one in use for good. The Audio line names the mic and says when it is the camera's own. A take never changes its mic: a mic plugged in during a take is used from the next one, and the message says so.
+- Nobody records with a lesser mic without being told. When the chosen mic is a separate one, is not connected, and a camera's, the Mac's or a Bluetooth mic records instead, a message names both. A chosen headset or camera mic that is away is not worth a message. When one of those records while a separate mic is connected, the message offers that mic, and closing it keeps the one in use for good. The Audio line names the mic and says when it is the camera's own. A take keeps its mic: another one plugged in during a take is used from the next one, and the message says so. Only when its own mic is unplugged does another one help out, until it is back.
 - A mic that goes quiet doesn't stop a take, but a message says your voice isn't being recorded. The video gets silence there, because a movie waits for its sound: without it, nothing more reaches the disk.
-- A Mac that goes to sleep stops and saves the take first. It never carries on by itself after waking.
+- A Mac that goes to sleep saves the take first. After waking the take goes on, or asks: see [How a recording ends](#how-a-recording-ends).
 - Mute writes silence, so sound and picture stay together.
-- Restart and Cancel sit right above the record button, and only show while recording. What they throw away goes to the Trash and can be put back.
+- Alone, Restart and Cancel sit right above the record button, and only show while recording. Both ask first. What they throw away goes to the Trash and can be put back.
 - Nobody waits for a take to be copied before recording the next one.
 - Second camera: in Picture, choose another camera than the first. None is the default, it is remembered, and the same camera can't be both. It films at its own best size, with no sound, and is only for takes, not when the camera records to its own card. Both cameras go off when the first one does.
 - Its file is saved beside the take and added as camera 2. Nothing switches by itself: see [Two camera angles](../editing/angles.md). It works for new takes, for continued parts and for parts recorded over.
@@ -53,6 +53,47 @@ Record, pause, stop, mute, throw away.
 - The app sets the chosen format again, at most 3 times in a take, about 4 seconds apart, without stopping the session, and stops when the size is back. Each try and the change are in `camera.log`. A rotated picture, pause and resume are not changes.
 - A note on the take's timeline marks where it changed and where it came back. Notes are never in an export. Recording over part of a take adds none.
 - If the second camera fails (unplugged, no picture, no room), a short message says so, the take goes on, and what it filmed is kept.
+
+## How a recording ends
+
+**A recording never ends by accident.** Only you end one, on purpose. The picture, the sound and the clock go on while a question is there, and **Keep Recording** is what Return, Esc and no answer at all give. What is saved is never shortened or written over, and what is thrown away goes to the Trash, with Put it back.
+
+Every way a recording could end:
+
+| What happens | Before | Now |
+|---|---|---|
+| Stop, alone, by the button, `Cmd+.`, or the menus | Ends and saves | The same: one click, no question |
+| End, in a room, by the button, `Cmd+.`, or the menus | Stop, one click | Asks **End this recording?** |
+| Stop and save on a warning | Ends and saves | Alone the same, in a room it asks |
+| Edit, or `E` | Ended it at once | The button is one click alone. The key asks, and `E` again is yes. In a room both ask |
+| `Control+Option+R` | Ended it from any app | Alone it asks, and the same key again is yes. In a room it pauses and continues, and never ends |
+| Cancel, or `Cmd+Delete` | To the Trash at once | Asks **Throw this recording away?** |
+| Restart, or `Cmd+R` | To the Trash at once | Asks |
+| `Esc` or Cancel in a part for an older take | The part to the Trash at once | Asks. The older take stays as it was |
+| A second click or press right after Record | Ended the new take | It is the same press for a second: nothing happens |
+| Quitting, logging out, an update that restarts | Ended and saved without a word | Asks. **Stop, Save and Quit** saves first |
+| Closing the window | Ended and saved, and quit | Only hides it. The menu bar has the time, and a click brings it back |
+| Another page of OpenCam | Refused, or ended a room's | Goes on, with the bar on top. Nothing is asked |
+| Leave, in a room | Ended and saved | Asks. Keep Recording takes you out, and the room, the call and the recording go on |
+| Close room, Delete Room, or going into another room | Ended and saved | Asks, with staying first. Saves first if you go on |
+| Presenter mode on or off | Went on | The same |
+| Guests leaving, the call dropping, no internet | Went on | The same |
+| The camera is unplugged | Ended and saved | Goes on with the last picture and your voice, says so, and takes the camera back in the same file |
+| The mic is unplugged | Ended and saved | Goes on with another mic, or with silence, says so, and takes it back in the same file |
+| A shared monitor or window goes | Went on without it | The same |
+| Neither picture nor sound for 10 seconds | Ended and saved | Goes on with the last picture and silence. The devices are asked again |
+| The Mac sleeps, as with a closed lid | Ended and saved | Saved, as nothing records on a sleeping Mac. After waking it goes on by itself, or asks |
+| The disk is almost full | Warned under 10 GB, ended and saved at 2 GB | Also warns about 15 minutes before. At 2 GB it still saves and ends, to protect what is there |
+| The file can't be written any more | Ended, saved up to there | The same, with Continue Recording |
+| A crash, a force quit, no power | Finished at the next start | The same, also for a room, and for a take paused for hours |
+| A program connected through the agent tools | Could end or cancel it | Can only ask. Your click ends it |
+
+- A question that a key opened goes away by itself after 6 seconds, others after 12, one from a program after 20. Only the one about quitting waits.
+- **Alone,** Stop is one click, as a take is short there and Continue Recording brings it back. **In a room** nothing ends a recording with one click or one key: see [One button in a room](podcast.md#one-button-in-a-room).
+- **Going on elsewhere.** While you look at another page a bar at the top has the red dot, the time, the room or the take, Pause, Marker, Stop or End, and the way back. An export, a render and Claude's background jobs wait until the recording is over, and say so. The recording never gives way.
+- **Paused is never missed.** The word Paused and the time in orange are in every place that shows the recording: the picture, the bar on top, the pill and the menu bar. It never ends by itself, however long it takes, and quitting asks as it does while recording. It is saved again every minute, so a power cut after hours loses nothing of it.
+- After waking it goes on by itself in the same take when the Mac slept less than half an hour, is unlocked, and has the same camera and mic. In a room, after a longer sleep, or when it was paused, it asks **Go on recording?** with Continue Recording first. In a room it goes on as the next recording, as everybody's own file starts again there.
+- What can't be prevented: a force quit, a power cut, macOS ending the app, and a closed lid. The recording up to there is safe.
 
 ## Rules (paused)
 
@@ -67,23 +108,28 @@ Record, pause, stop, mute, throw away.
 1. On Home, turn on a camera and pick mic and screen in the row at the top, and click Record now there, or Enter studio to set up first. In the Studio, hover over the camera preview to pick camera, mic, Picture, screen and Frame within one row. The preview waits for a camera choice and sleeps after inactivity. If the preview is off or unavailable, choose an available camera, Both, or Don't use camera. If none is there it says No camera connected, and names the one you chose. A camera you plug in, or an iPhone, shows up by itself. The top-right Camera and Mic controls show each connected device and let you turn off the preview, select a mic, or mute it. Hide a camera you never use in Settings, Cameras. A closed Mac notebook camera is treated as unavailable. A camera that stops sending is retried automatically while the preview is visible and idle. Click Picture for draggable settings inside the frame; click outside to close them. Name the next take in the bar above the video and choose a Project.
 2. Press `R`. The camera and mic turn on if they were off, and recording starts when picture and sound arrive.
 3. Press `Space` to pause and again to carry on. Press `M` to mute.
-4. Press `Cmd+.` to stop and save. The take opens: watch it, or click Continue recording, New recording or Trash in the bar at the top. The **Project** menu there files the take, or starts a project from it. Recorded it by accident? Click Delete on the saved line or next to Take 1, saved under the recording bar, and Put it back gets it out of the Trash. To stay in Record after each take, choose that in Settings, General, When you stop a take. Press `Cmd+R` to throw this try away and go again, or `Cmd+Delete` to stop and keep nothing.
+4. Press `Cmd+.` to stop and save. The take opens: watch it, or click Continue recording, New recording or Trash in the bar at the top. The **Project** menu there files the take, or starts a project from it. Recorded it by accident? Click Delete on the saved line or next to Take 1, saved under the recording bar, and Put it back gets it out of the Trash. To stay in Record after each take, choose that in Settings, General, When you stop a take. Press `Cmd+R` to throw this try away and go again, or `Cmd+Delete` to stop and keep nothing. Both ask first, and the recording goes on until you say yes.
 5. To record a second camera too, click Picture and choose a Second camera. To film to your camera's own card instead, see [Camera records to its own card](own-card.md).
 6. To save a take as vertical, change Frame before you record, or later in the editor.
 7. While a new take is paused, click the recording bar and press `Space` to watch it back. `S` splits where you are, click a cut and press `Delete` to bring it back, `H` hides the cuts. Press `Return` to continue recording.
-8. Press `E` while recording to go back and fix something. Press `E` again to open Record for that take, then `R` to keep recording as one video.
+8. Press `E` while recording to go back and fix something, and `E` once more for yes. In the editor, press `E` to open Record for that take, then `R` to keep recording as one video.
 9. If your camera is held one way and set to send its picture the other way up, it puts black bars above and below your picture, or at the sides. Before you record, OpenCam sees the bars and sets the same size turned around, so your whole picture comes through sharp. A message at the top says so.
 10. To zoom, click Picture and move Zoom, or click 1x, 1.5x, 2x or 3x. With an iPhone, 0.5x is its wider lens. Move Left and right and Up and down to look somewhere else. For a wider view from an iPhone, turn on Wider view. Video Effects opens the Mac's panel for Studio Light and portrait.
-11. If the camera was unplugged or another problem stopped the take, reconnect the camera and click Continue Recording to append from the end. If the camera or mic is still unavailable, check the picture and sound, then click Continue Recording again. Or click Go to Cut to edit it. After a restart, the take is in the Cutting room, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
+11. If the camera or mic is unplugged while you record, plug it in again: the recording went on, and it comes back by itself. If another problem did stop the take, check the camera and click Continue Recording to append from the end. If the camera or mic is still unavailable, check the picture and sound, then click Continue Recording again. Or click Go to Cut to edit it. After a restart, the take is in the Cutting room, up to where it stopped. If it was on a disk that came loose, plug the disk back in.
 
 12. Click the x at the right of a warning to dismiss it. The 4K reminder stays hidden while the same camera and picture size are selected, including when you visit another room.
 13. To see the picture as big as your display, press `F`, or click **Full screen** at the end of the big buttons. Move the mouse for the buttons. Press `F` or `Esc` to go back.
 14. To choose the mic, click Mic at the top right, or hover over the picture and click the mic's name. The Audio line under the picture names the mic that records. If a message says a camera's own mic records your voice, click Use and your mic's name, or plug your mic in.
+15. To look at something else while you record, click any page at the left. The bar at the top has the time, and **Back to it** brings you back. You can close the window too: the menu bar has the time and the buttons.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | "A recording should never end accidentally ever. By default, the recording should continue, and it should just be prompted to cancel." A key, a closed window, quitting, a loose cable, another page or leaving a room ended it. | [How a recording ends](#how-a-recording-ends): only you do. This replaces "Cancel doesn't ask, as nothing is lost" and "it never carries on by itself after waking". |
+| 2026-12-29 | Three takes began within three seconds, two of them under a second long. Record and Stop are in the same place, and Record was pressed several times. | What is pressed in the second after a start is the same press. It shows at once that it records. |
+| 2026-12-29 | A paused take stayed open for more than 20 minutes after everybody had left, and nobody saw it. | Paused, in orange, in every place that shows the recording. It is not ended by itself: that would be an accident too. |
+| 2026-12-29 | Should it go on with another camera when its own is unplugged? | No, the last picture stays. Another camera has another size and place. Another mic does help out, as a voice that is missing can't be made again. |
 | 2026-12-29 | A second camera was only another angle. | It has a job: another angle, the desk from above, or a whiteboard. Desk View is back for that. See [Desk and whiteboard](desk.md). |
 | 2026-12-29 | Presenter mode sat in the middle of the bar and was easy to miss. | It is green and at the far right, past Full screen (ARI-1363). |
 | 2026-12-28 | Recording alone and with people were two pages, and what to add to a take was only over the picture. | The Studio is both. Its bar has Record, Presenter mode, Add screen and Open a room, and the middle two stay during a take (ARI-1290). |
@@ -129,4 +175,4 @@ Record, pause, stop, mute, throw away.
 
 ## Code
 
-`Capture` records. `AppModel` decides what the keys do. Which mic records is `MicChoice.swift`: the order, what counts as a camera's own mic, and what to say about it. It has no devices in it, so `MicChoiceTests` runs it with made-up mics. `swift run Recorder --selftest mics` lists the real ones and the one it would pick, and opens none. The buttons are `ControlBar` in `ContentView.swift`. Full screen is `FullPicture.swift`: when it is on, and when its buttons show. `StageLayout` places it as `.full`. It knows nothing about recording or rooms.
+`Capture` records. `AppModel` decides what the keys do. `TakeEnding.swift` is the one gate for ending a take: whatever wants to end it calls `end(_:by:)` with its reason, and `TakeEnd.rule` says now, ask, or pause. A test reads the sources and fails on any other way. `WhileRecording.swift` is looking at other pages, the bar there and the hidden window. `TakeTrouble.swift` has unplugged devices, sleep and the disk. In `Capture`, `TakeDevices` decides what to do when a device goes or comes, and `TakeClock` keeps one time for the take when the session changes its clock. Which mic records is `MicChoice.swift`: the order, what counts as a camera's own mic, and what to say about it. It has no devices in it, so `MicChoiceTests` runs it with made-up mics. `swift run Recorder --selftest mics` lists the real ones and the one it would pick, and opens none. The buttons are `ControlBar` in `ContentView.swift`. Full screen is `FullPicture.swift`: when it is on, and when its buttons show. `StageLayout` places it as `.full`. It knows nothing about recording or rooms.

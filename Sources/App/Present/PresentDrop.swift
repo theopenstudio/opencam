@@ -4,7 +4,7 @@ import Combine
 import Document
 import SwiftUI
 
-// What opens from the pill: a notice, and under it or over it everything else, or the chat. One window of OpenCam's, in no recording.
+// What opens from the pill: a notice, and under it or over it everything else. One window of OpenCam's, in no recording.
 
 /// What the open part shows, at one moment.
 struct ControlsState: Equatable {
@@ -12,6 +12,9 @@ struct ControlsState: Equatable {
         let id: String
         var name: String
         var picture: NSImage?
+        /// They have a face on the monitor or could have one. Else there is nothing to do with it.
+        var seen = false
+        var ball = false, hidden = false
     }
     struct Screen: Equatable, Identifiable {
         var monitor: Monitor
@@ -52,7 +55,7 @@ extension PresentModel {
     var controlsState: ControlsState {
         var s = ControlsState(streaming: streaming, copied: panelCopied, mailed: mailSent, mailOpen: mailOpen, mailNote: mailNote)
         (s.sending, s.sent, s.unsure, s.mailCleared) = (mailSending, mailDone, mailUnsure, mailCleared)
-        s.people = people().map { .init(id: $0.id, name: $0.name.isEmpty ? "Your guest" : $0.name, picture: panelPictures[$0.id]) }
+        s.people = people().map { .init(id: $0.id, name: $0.name.isEmpty ? "Your guest" : $0.name, picture: panelPictures[$0.id], seen: guestIDs.contains($0.id), ball: isBall(.guest($0.id)), hidden: hiddenGuests.contains($0.id)) }
         if app.scene.scene.floats, showsFace || hasGuest { s.faces = faceShape }
         if showsFace || hasGuest { s.size = faceSize }
         s.faceShown = showsFace
@@ -202,7 +205,6 @@ struct PresentDrop: View {
         case none
         /// `height`: what is shown of it. Longer than that, it scrolls.
         case all(ControlsState, height: Double, scrolls: Bool = false)
-        case chat(CGSize)
     }
 
     var door: PresentModel.Door?
@@ -211,7 +213,6 @@ struct PresentDrop: View {
     var open = Open.none
     var above = true
     var model: PresentModel?
-    var chat: ChatModel?
 
     var body: some View {
         VStack(spacing: PillPlaces.apart) {
@@ -228,7 +229,9 @@ struct PresentDrop: View {
             PresentDoor(says: door, face: face, tint: tint,
                         letIn: { if case let .knock(one, _, _) = door { model?.app.rooms.letIn(one.id, visit: one.visit) } },
                         deny: { if case let .knock(one, _, _) = door { model?.app.rooms.deny(one.id) } },
-                        read: { model?.showChat(true) })
+                        read: { model?.showChat(true) },
+                        keep: { model?.app.keepRecording() }, end: { model?.app.endAnyway() },
+                        record: { model?.app.notRecording.record() }, pause: { model?.app.notRecording.pause() }, close: { model?.app.notRecording.close() })
         }
     }
 
@@ -248,13 +251,6 @@ struct PresentDrop: View {
                 .frame(width: PillPlaces.all, height: height)
                 .foregroundStyle(.white)
                 .icy(Kit.Corner.card + 4)
-        case let .chat(size):
-            if let chat {
-                PresentChatBox(chat: chat, model: model)
-                    .frame(width: size.width, height: size.height)
-                    .foregroundStyle(.white)
-                    .icy(Kit.Corner.card + 4)
-            }
         }
     }
 }
@@ -345,7 +341,16 @@ struct PresentControlsList: View {
             .frame(width: 22, height: 22).clipShape(Circle()).accessibilityHidden(true)
             Text(one.name).font(.system(size: 13)).lineLimit(1)
             Spacer(minLength: 4)
+            if one.hidden {
+                Button { model?.bringBack(.guest(one.id)) } label: { Label("Show", systemImage: "eye.slash").labelStyle(.titleAndIcon) }
+                    .buttonStyle(.pill).controlSize(.small).focusable(false).help("\(one.name) is hidden, still heard and recorded. Click to show.").accessibilityLabel("\(one.name) is hidden. Show")
+            }
             Menu {
+                if one.seen, !one.hidden {
+                    Button(one.ball ? "Big Again" : "Little Ball") { model?.ball(.guest(one.id), !one.ball) }
+                    Button("Hide \(one.name)") { model?.hide(.guest(one.id)) }
+                    Divider()
+                }
                 Button("Take Out of the Room", role: .destructive) { model?.removePerson(one.id) }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 12, weight: .bold)).frame(width: 28, height: 24).contentShape(Rectangle())
@@ -484,7 +489,7 @@ struct PanelMail: NSViewRepresentable {
         field.lineBreakMode = .byTruncatingHead
         field.delegate = context.coordinator
         field.onClick = { [weak field] in
-            if let field { (field.window?.contentView as? DropContent)?.takeKeys(field) }
+            if let field { (field.window?.contentView as? KeyContent)?.takeKeys(field) }
         }
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return field
@@ -522,20 +527,30 @@ struct PanelMail: NSViewRepresentable {
     }
 }
 
-/// What opens from the pill, in its window. It takes keys only after a click in a line, and gives them back on Esc, when the line goes,
-/// and with a click elsewhere. While it has them, none of them reaches the take.
-final class DropContent: NSView {
+/// What opens from the pill, in its window.
+final class DropContent: KeyContent {
     let host: SnippetHost<PresentDrop>
-    private weak var field: NSTextField?
-    private var watching: AnyCancellable?
 
     init(_ view: PresentDrop) {
         host = SnippetHost(rootView: view)
-        super.init(frame: CGRect(x: 0, y: 0, width: PillPlaces.all, height: PillPlaces.height))
         host.sizingOptions = []
-        host.frame = bounds
-        host.autoresizingMask = [.width, .height]
-        addSubview(host)
+        super.init(host)
+    }
+
+    required init?(coder: NSCoder) { nil }
+}
+
+/// The content of a small window with a line to write in. It takes keys only after a click in the line, and gives them back on Esc, when the line goes,
+/// and with a click elsewhere. While it has them, none of them reaches the take.
+class KeyContent: NSView {
+    private weak var field: NSTextField?
+    private var watching: AnyCancellable?
+
+    init(_ view: NSView) {
+        super.init(frame: CGRect(x: 0, y: 0, width: PillPlaces.all, height: PillPlaces.height))
+        view.frame = bounds
+        view.autoresizingMask = [.width, .height]
+        addSubview(view)
         watching = NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification).sink { [weak self] note in
             MainActor.assumeIsolated { if let self, note.object as? NSWindow === self.window { self.release() } }
         }
@@ -564,7 +579,11 @@ final class DropContent: NSView {
         // A window that stays up keeps the keys, so it goes and comes back.
         panel.orderOut(nil)
         panel.orderFrontRegardless()
+        gaveBack()
     }
+
+    /// The keys are free again.
+    func gaveBack() {}
 
     /// Command keys stop, pause and save in OpenCam's menus, so while you write none goes on. Writing's own are done here.
     /// Control with Option are yours from anywhere, and go on working.

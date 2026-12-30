@@ -254,6 +254,8 @@ struct EditorHeader: View {
             .howTo("Rename a take", "\(edit.take.title). Click to rename it.")
             .contextMenu {
                 Button("Rename...") { naming = edit.take.title }
+                TranscriptMenuItems(model: model, take: edit.take)
+                Divider()
                 Button("Move to Trash...") { model.trashOpenTake() }
             }
         }

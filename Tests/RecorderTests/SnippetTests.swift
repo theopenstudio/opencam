@@ -354,24 +354,40 @@ final class SnippetRecordingTests: XCTestCase {
             let files = try await record(model, seconds: 0.4)
             model.askToCancel()
             XCTAssertTrue(model.asks)
-            XCTAssertEqual(model.phase, .paused)
-            let held = model.seconds
-            try await Task.sleep(for: .milliseconds(300))
-            XCTAssertEqual(model.recorder.seconds, held, accuracy: 0.25)
-            model.neverMind()
+            XCTAssertEqual(model.phase, .recording, "A question never stops the recording")
+            let then = model.recorder.seconds
+            try await until("it goes on") { model.recorder.seconds > then }
+            model.keep()
             XCTAssertFalse(model.asks)
-            XCTAssertEqual(model.phase, .recording, "Esc goes on, as before")
-            // Paused by hand first: Esc leaves it paused, Keep recording records.
+            XCTAssertEqual(model.phase, .recording)
+            // Paused by hand first: it stays paused.
             model.togglePause()
-            model.askToCancel()
-            model.neverMind()
-            XCTAssertEqual(model.phase, .paused)
+            try await until("paused") { model.phase == .paused }
             model.askToCancel()
             model.keep()
-            XCTAssertEqual(model.phase, .recording)
+            XCTAssertEqual(model.phase, .paused)
+            // Pause's button works while it asks.
             model.askToCancel()
-            model.stop()
+            model.togglePause()
             XCTAssertFalse(model.asks)
+            try await until("on again") { model.phase == .recording }
+            // The key asks, goes away by itself, and only a second press stops.
+            model.endingFor = 0.2
+            model.key()
+            XCTAssertEqual(model.ending, .key)
+            XCTAssertEqual(model.phase, .recording)
+            try await until("the question goes") { model.ending == nil }
+            XCTAssertEqual(model.phase, .recording)
+            // Quitting asks too, and waits.
+            model.ask(.quit)
+            try await Task.sleep(for: .milliseconds(400))
+            XCTAssertEqual(model.ending, .quit)
+            model.keepGoing()
+            XCTAssertEqual(model.phase, .recording)
+            model.endingFor = 6
+            model.key()
+            model.key()
+            XCTAssertNil(model.ending)
             try await until("saved", 60) { if case .saved(let s)? = model.card { s.share != nil || s.problem != nil } else { false } }
             XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
         }

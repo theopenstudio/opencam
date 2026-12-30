@@ -73,7 +73,7 @@ final class PresenterIdleTests: XCTestCase {
 
     private func titles(_ menu: NSMenu) -> [String] { menu.items.map(\.title) }
     private func bar() -> [String] { let menu = NSMenu(); present.fill(menu, with: present.menu); return titles(menu) }
-    private func face() -> [String] { let menu = NSMenu(); present.fillFace(menu, with: present.menu); return titles(menu) }
+    private func face() -> [String] { let menu = NSMenu(); present.fillFace(menu, with: present.menu, of: .me); return titles(menu) }
 
     func testOnAndOffRecordsNothing() async throws {
         let had = model.library.takes.count
@@ -125,7 +125,11 @@ final class PresenterIdleTests: XCTestCase {
         present.menu.recordKey()
         XCTAssertTrue(model.isTaking)
         present.menu.recordKey()
-        XCTAssertFalse(model.isTaking)
+        XCTAssertTrue(model.isTaking, "It asks first, and goes on")
+        XCTAssertEqual(model.ending?.why, .recordKey)
+        XCTAssertEqual(present.door, model.ending.map(PresentModel.Door.ending), "By the pill")
+        present.menu.recordKey()
+        XCTAssertFalse(model.isTaking, "The same key again is a yes")
         // Alone, the window comes back and the take opens.
         try await wait("off") { !self.present.isOn && !self.model.hasTake }
         try await wait("opened") { self.model.edit != nil }
@@ -148,13 +152,13 @@ final class PresenterIdleTests: XCTestCase {
     func testTheMenusFollowTheTake() async throws {
         try await on()
         XCTAssertEqual(bar().first, "Start Recording")
-        XCTAssertFalse(bar().contains("Stop and Save") || bar().contains("Pause") || bar().contains("Cancel Recording"))
-        XCTAssertFalse(face().contains("Cancel Recording"))
+        XCTAssertFalse(bar().contains("Stop and Save") || bar().contains("Pause") || bar().contains("Cancel Recording..."))
+        XCTAssertFalse(face().contains("Cancel Recording..."))
         XCTAssertFalse(face().last == "", "No line with nothing under it")
         present.record()
-        XCTAssertEqual(Array(bar().prefix(3)), ["Pause", "Stop and Save", "Cancel Recording"])
+        XCTAssertEqual(Array(bar().filter { !$0.isEmpty }.prefix(4)), ["Pause", "Marker", "Stop and Save", "Cancel Recording..."])
         XCTAssertFalse(bar().contains("Start Recording"))
-        XCTAssertEqual(face().last, "Cancel Recording")
+        XCTAssertEqual(face().last, "Cancel Recording...")
     }
 
     func testTheMarkInTheMenuBarSaysWhichItIs() async throws {
@@ -182,7 +186,8 @@ final class PresenterIdleTests: XCTestCase {
         XCTAssertEqual(present.door, .cant("No camera is connected, so only your screen and your voice are recorded."))
     }
 
-    func testTurnedOffWhileTheTakeStartsNothingIsRecorded() async throws {
+    /// Record was pressed, so there is a take, with OpenCam's window back. Taking it back in silence lost what was said from then on.
+    func testTurnedOffWhileTheTakeStartsTheTakeStillBegins() async throws {
         engine.slow = true
         try await on()
         present.record()
@@ -191,10 +196,12 @@ final class PresenterIdleTests: XCTestCase {
         present.record()
         XCTAssertTrue(model.warming, "A second click takes nothing back")
         present.back()
-        XCTAssertFalse(model.warming)
+        XCTAssertFalse(present.isOn)
+        XCTAssertTrue(model.warming)
         engine.slow = false
-        try await settle()
-        XCTAssertEqual(engine.started, 0)
+        for _ in 0..<600 where !model.isTaking { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(model.isTaking)
+        XCTAssertEqual(engine.started, 1)
         XCTAssertNil(scene.screenSize)
         XCTAssertNil(model.problem)
     }

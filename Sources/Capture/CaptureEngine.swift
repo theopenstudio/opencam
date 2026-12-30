@@ -7,7 +7,7 @@ import IOKit
 /// Camera and mic capture. Public API: main thread. Samples: `work`. Session changes: `sessionQueue`.
 package final class CaptureEngine: NSObject, CaptureControlling {
     package weak var delegate: CaptureEngineDelegate?
-    package let session = AVCaptureSession()
+    package let session: AVCaptureSession
 
     package private(set) var state: EngineState = .idle {
         didSet { if state != oldValue { delegate?.engine(didChangeState: state) } }
@@ -54,6 +54,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     package var secondPicture: ((CGImage) -> Void)?
     /// Tells people, in a few words, that the camera's picture changed size in the middle of a take, and nil when it is back. No sound.
     package var onPictureChange: ((String?) -> Void)?
+    /// A camera or mic of the take was unplugged, and it goes on without: what to say until it is back. nil: everything is there again. Main thread.
+    package var onDevices: ((_ missing: String?, _ back: String?) -> Void)?
     /// The camera sent its picture inside black bands, so it was set to the same size the other way up. Says so in a few words.
     package var onTurned: ((String) -> Void)?
     /// Formats turned away from because of black bands, so a camera that bands both ways is not turned back and forth.
@@ -88,6 +90,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private var lensDue: (device: AVCaptureDevice, ultraWide: Bool)?  // main
     private var takeCodec = VideoCodecChoice.hevc
     private var endingProblem: String?
+    private var devices: TakeDevices?  // main, only in a take
+    private var startedTime = CMTime.zero, takeSize = (w: 0, h: 0), takeFormat: String?  // main
+    private var revived = 0, lastRevive = Date.distantPast  // main
     private var timer: Timer?
     private var lastTick = Date()
     private var lastDeviceCheck = Date.distantPast
@@ -153,7 +158,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         set { lock.withLock { _pictures = newValue } }
     }
 
-    private var now: CMTime { (session.synchronizationClock ?? CMClockGetHostTimeClock()).time }
+    private var now: CMTime { takeClock.now }
+    /// One timeline for a take, also when the device that keeps the session's time is unplugged.
+    private let takeClock: TakeClock
     package var fileTime: CMTime? { lock.withLock { liveWriter }?.map(now) }
     package var report: String { lock.withLock { camera }.text }
     package var currentTime: Double { writer?.seconds(at: now) ?? 0 }
@@ -161,13 +168,19 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     /// the same while a part records, so what others record of the same moments can be lined up with it. nil before the first
     /// frame and while paused. Any thread.
     package var clockPair: (host: Double, file: Double)? {
-        let main = session.synchronizationClock ?? CMClockGetHostTimeClock()
-        let t = main.time
-        guard let file = lock.withLock({ liveWriter })?.map(t), file.isValid else { return nil }
-        return (CMSyncConvertTime(t, from: main, to: CMClockGetHostTimeClock()).seconds, file.seconds)
+        let host = CMClockGetHostTimeClock(), t = host.time
+        guard let file = lock.withLock({ liveWriter })?.map(takeClock.take(t, from: host)), file.isValid else { return nil }
+        return (t.seconds, file.seconds)
     }
 
     // MARK: setup
+
+    package override init() {
+        let session = AVCaptureSession()
+        self.session = session
+        takeClock = TakeClock { .of(session.synchronizationClock ?? CMClockGetHostTimeClock()) }
+        super.init()
+    }
 
     package func prepare(completion: @escaping (Bool, Bool) -> Void) {
         AVCaptureDevice.requestAccess(for: .video) { cam in
@@ -210,8 +223,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
             let error = (n.userInfo?[AVCaptureSessionErrorKey] as? Error) ?? RecorderError("The camera stopped")
             CameraReport.note("Stopped: \(error)")
             guard self.isOn else { return }
-            if self.isTaking { self.end(problem: error.localizedDescription) }
-            self.delegate?.engine(didFail: error)
+            // A take goes on with what is left. What is missing is looked at, and the session starts again below.
+            if self.isTaking { self.devicesChanged() } else { self.delegate?.engine(didFail: error) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 guard self.isOn else { return }
                 self.sessionQueue.async { if !self.session.isRunning { self.session.startRunning() } }
@@ -299,13 +312,85 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         if state == .idle, isOn, lensWatch.tick(live: live && usedCamera?.isSuspended != true,  // paused on the iPhone
                                          now: ProcessInfo.processInfo.systemUptime) { sayLensAgain() }
         if state == .idle, live { turnIfBanded(size); keepPicture(size) }
-        if state == .recording, let w = writer, !w.hasStarted, Date().timeIntervalSince(startedAt) > 5 {
-            end(problem: "No video arrived from the camera")
+        if isTaking { keepGoing() }
+    }
+
+    /// Nothing that stops sending ends a take: the file goes on with the last picture and with silence, and the devices are asked again.
+    private func keepGoing() {
+        if Date().timeIntervalSince(lastDeviceCheck) >= 2 {
+            lastDeviceCheck = Date()
+            takeDevicesChanged()
         }
-        if state == .recording, writer?.hasStarted == true, Date().timeIntervalSince(startedAt) > Self.dead,
-           Self.isDead(picture: Date().timeIntervalSince(lastFrames), sound: Date().timeIntervalSince(lock.withLock { lastAudioAt })) {
-            end(problem: "The camera and the mic stopped sending")
+        guard state == .recording, let take = writer else { return }
+        let long = Date().timeIntervalSince(startedAt), at = now
+        if !take.hasStarted, long > 3, standIn == nil {
+            // The camera went silent in the very first moment. A black picture opens the file, so the sound is kept from the first word on.
+            let size = takeSize, began = startedTime
+            work.async { if !take.hasStarted, let black = StandIn.one(size.w, size.h, at: began) { take.appendVideo(black, at: began) } }
+            if long > 8 { return end(problem: "No video arrived from the camera") }
         }
+        work.async { take.carry(to: at) }
+        let silent = Date().timeIntervalSince(lock.withLock { lastAudioAt }), dark = Date().timeIntervalSince(lastFrames)
+        if min(silent, dark) < 1 { if silent < 1, dark < 1 { revived = 0 } }
+        guard long > Self.stuck, silent > Self.stuck, revived < Self.mostTries, Date().timeIntervalSince(lastRevive) > 10 || revived == 0 else { return }
+        // Still connected, and it sends nothing: out of the session and in again, a few times.
+        (revived, lastRevive) = (revived + 1, Date())
+        CameraReport.note("Nothing arrives in a take, asking the devices again (\(revived))")
+        if devices?.cameraAway == true {
+            // Out of the session: what is not there can keep the rest from starting.
+            sessionQueue.async { [self] in
+                guard let gone = videoInput, !gone.device.isConnected else { return }
+                session.beginConfiguration()
+                session.removeInput(gone)
+                videoInput = nil
+                session.commitConfiguration()
+            }
+        } else if dark > Self.stuck, !ownCard, standIn == nil, let id = selectedVideoID { putCameraBack(id) }
+        if let mic = Self.mics().first(where: { $0.uniqueID == selectedAudioID && $0.isConnected }) { useMic(mic) }
+        sessionQueue.async { [self] in if !session.isRunning { session.startRunning() } }
+    }
+
+    /// What is connected, against what the take began with.
+    private func takeDevicesChanged(gone: String? = nil) {
+        guard isTaking, var now = devices else { return }
+        func info(_ all: [AVCaptureDevice]) -> [DeviceInfo] { all.filter(\.isConnected).map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) } }
+        let cameras = AVCaptureDevice.DiscoverySession(deviceTypes: Self.cameraTypes, mediaType: .video, position: .unspecified).devices
+        let mics = Self.mics()
+        let steps = now.update(cameras: info(cameras), mics: info(mics), gone: gone) { left in
+            MicChoice.pick(Self.facts(mics.filter { m in left.contains { $0.id == m.uniqueID } }), chosen: Self.chosenMic())?.id
+        }
+        guard !steps.isEmpty else { return }
+        devices = now
+        var back: String?
+        func note(_ text: String) {
+            CameraReport.note(text + " in a take")
+            pictureNotes.append(PictureNote(at: writer?.seconds(at: self.now) ?? 0, text: text))
+        }
+        for step in steps {
+            switch step {
+            case .cameraAway: note("Camera unplugged")
+            case let .cameraBack(id):
+                note("Camera is back")
+                back = "The camera is back. Still recording."
+                putCameraBack(id)
+            case let .micAway(to):
+                note("Mic unplugged")
+                // With none left the session stays as it is: there is nothing to change it to.
+                if let to, let mic = mics.first(where: { $0.uniqueID == to }) { useMic(mic) }
+            case let .micBack(id):
+                note("Mic is back")
+                back = back == nil ? "The mic is back. Still recording." : "The camera and the mic are back. Still recording."
+                if let mic = mics.first(where: { $0.uniqueID == id }) { useMic(mic) }
+            }
+        }
+        onDevices?(now.words, back)
+    }
+
+    /// The take's camera, in the session again with the size it had. The file keeps its size whatever comes.
+    private func putCameraBack(_ id: String) {
+        guard let device = Self.cameras().first(where: { $0.uniqueID == id }) else { return }
+        useCamera(device, format: takeFormat)
+        sessionQueue.async { [self] in if let said = hold.take(videoInput?.device) { CameraReport.note(said) } }
     }
 
     /// Another app can change the camera's size under a take (it opens the same camera). The take keeps its shape and goes on;
@@ -605,9 +690,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         audioDevices = mics.map { DeviceInfo(id: $0.uniqueID, name: $0.localizedName) }
         micFacts = Self.facts(mics)
         if isTaking {
-            // A picture for reference isn't worth ending a take for.
-            if let gone, gone == selectedVideoID, !ownCard { end(problem: "The camera was unplugged") }
-            else if let gone, gone == selectedAudioID { end(problem: "The mic was unplugged") }
+            takeDevicesChanged(gone: gone)
         } else if state == .idle {
             let cam = pickCamera(cams), mic = pickMic(mics)
             if cam?.uniqueID != selectedVideoID { useCamera(cam) }
@@ -876,6 +959,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
             throw RecorderError("The mic is not sending sound yet. Pick another mic or replug it.")
         }
         let date = Date(), codec = small ? .hevc : wanted
+        takeClock.begin()
         let files = try Self.newFiles(root: root, date: date, folder: projectFolder)
         let take = TakeWriter(files: files, codec: codec, fps: activeFormat?.fps ?? 30, channels: ch, small: small)
         take.onProblem = { [weak self] msg in DispatchQueue.main.async { self?.end(problem: msg) } }
@@ -884,6 +968,13 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         watch = PictureWatch(native: (first.w, first.h))
         pictureNotes = []
         startedAt = date
+        startedTime = now
+        takeSize = first.w > 0 ? (first.w, first.h) : (activeFormat?.width ?? 1280, activeFormat?.height ?? 720)
+        takeFormat = activeFormat?.id
+        (revived, lastRevive) = (0, date)
+        let camera = videoDevices.first { $0.id == selectedVideoID }, mic = audioDevices.first { $0.id == selectedAudioID }
+        // A picture for reference isn't worth a word: the real one is on the camera's own card.
+        devices = TakeDevices(camera: ownCard || standIn != nil ? nil : camera, mic: mic, connected: detectedVideoDevices + audioDevices)
         takeCodec = codec
         endingProblem = nil
         writer = take
@@ -938,8 +1029,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     /// Writes someone else's voice on the timeline of the take in progress. nil: there is none.
     package func voiceWriter(to url: URL) -> VoiceWriter? {
         guard let take = lock.withLock({ liveWriter }) else { return nil }
-        let main = session.synchronizationClock ?? CMClockGetHostTimeClock()
-        return VoiceWriter(url: url, take: take) { CMSyncConvertTime($0, from: CMClockGetHostTimeClock(), to: main) }
+        return VoiceWriter(url: url, take: take) { [takeClock] in takeClock.take($0, from: CMClockGetHostTimeClock()) }
     }
 
     /// The second camera's file in the take in progress, once it has a picture.
@@ -948,9 +1038,10 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         return (two.url, offset)
     }
 
-    /// Neither a picture nor sound for this long means nothing is being recorded any more.
-    static let dead = 10.0
-    static func isDead(picture: Double, sound: Double) -> Bool { min(picture, sound) > dead }
+    /// No sound for this long, from a mic that is connected, means something is stuck. The take goes on, and the devices are asked again.
+    static let stuck = 4.0
+    /// How often devices that are there and send nothing are taken out and put in again, in a row.
+    static let mostTries = 3
 
     private func end(problem: String?) {
         guard isTaking, let take = writer, let files = currentFiles else { return }
@@ -960,9 +1051,11 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         onPictureChange?(nil)
         endingProblem = problem
         state = .finishing
+        onDevices?(nil, nil)
         let name = { (list: [DeviceInfo], id: String?) in list.first { $0.id == id }?.name }
-        let camera = name(videoDevices, selectedVideoID) ?? (standIn != nil ? "No picture" : videoInput?.device.localizedName ?? "Camera")
-        let mic = name(audioDevices, selectedAudioID) ?? audioInput?.device.localizedName ?? "Mic"
+        // As it began, also when another mic helped out for a while.
+        let camera = devices?.camera?.name ?? name(videoDevices, selectedVideoID) ?? (standIn != nil ? "No picture" : videoInput?.device.localizedName ?? "Camera")
+        let mic = devices?.mic?.name ?? name(audioDevices, selectedAudioID) ?? audioInput?.device.localizedName ?? "Mic"
         let (began, codec, fps) = (startedAt, takeCodec, activeFormat?.fps ?? 30)
         // Give samples already in flight time to arrive, then close the files.
         work.asyncAfter(deadline: .now() + 0.4) { [self] in
@@ -976,6 +1069,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
                         self.withoutCamera = nil
                         self.updateStandIn()
                         self.state = .idle
+                        self.takeClock.end()
+                        self.devices = nil
                         var result = TakeResult(
                             files: files, startedAt: began, durationSeconds: s.duration, width: s.width, height: s.height,
                             fps: fps, droppedFrames: s.dropped, codec: codec, cameraName: camera, micName: mic,
@@ -1032,12 +1127,14 @@ extension CaptureEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCapture
                 bandsInARow = bands == nil ? 0 : bandsInARow + 1
             }
         }
-        take?.appendVideo(sb)
+        // The take's own time for it, which goes on when the session gets another clock.
+        let pts = CMSampleBufferGetPresentationTimeStamp(sb), time = take == nil ? pts : takeClock.take(pts)
+        take?.appendVideo(sb, at: time)
         let shows = lock.withLock { [face, inPill].compactMap { $0 } }
         if !shows.isEmpty, let pixels = CMSampleBufferGetImageBuffer(sb) { for layer in shows { SecondCapture.show(pixels, in: layer) } }
         if let done = lock.withLock({ defer { wantsFrame = nil }; return wantsFrame }), let pixels = CMSampleBufferGetImageBuffer(sb) { done(pixels) }
         if let take, let pixels = CMSampleBufferGetImageBuffer(sb), let tap = pictureTap,
-           let t = take.map(CMSampleBufferGetPresentationTimeStamp(sb))?.seconds,
+           let t = take.map(time)?.seconds,
            t >= lastPicture + SmallPictures.every || t < lastPicture {
             lastPicture = t
             small.make(pixels) { tap($0, t) }
@@ -1074,7 +1171,8 @@ extension CaptureEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCapture
             func db(_ v: Float) -> Float { v > 0.00001 ? 20 * log10(v) : -100 }
             DispatchQueue.main.async { self.delegate?.engine(didUpdateAudioLevel: db(p), rmsDB: db(r)) }
         }
-        take?.appendAudio(samples, channels: ch, pts: CMSampleBufferGetPresentationTimeStamp(sb))
+        let pts = CMSampleBufferGetPresentationTimeStamp(sb)
+        if let take { take.appendAudio(samples, channels: ch, pts: takeClock.take(pts)) }
         tap?(sb)
     }
 }
@@ -1172,9 +1270,8 @@ extension CaptureEngine {
     func beginSecond(for files: TakeFiles, main take: TakeWriter) {
         guard !ownCard else { return }
         // Each session has a clock of its own, often its mic's or camera's. The take's times are on the first one's.
-        let main = session.synchronizationClock ?? CMClockGetHostTimeClock()
-        let time: (CMTime) -> CMTime? = { [weak take, weak self] t in
-            take?.map(CMSyncConvertTime(t, from: self?.second?.clock ?? CMClockGetHostTimeClock(), to: main))
+        let time: (CMTime) -> CMTime? = { [weak take, weak self, takeClock] t in
+            take?.map(takeClock.take(t, from: self?.second?.clock ?? CMClockGetHostTimeClock()))
         }
         // Also with none there yet: a phone can come in the middle of a take.
         if secondJob.kind != nil { return lock.withLock { secondTime = time } }

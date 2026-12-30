@@ -467,8 +467,16 @@ final class StreamInviteTests: XCTestCase {
         model.record()
         XCTAssertTrue(model.isTaking)
         let movie = try XCTUnwrap(engine.currentFiles?.movie)
+        // Keep Recording: you go out, and the room and the recording go on.
         model.askLeave()
-        XCTAssertTrue(asked.first?.text.hasPrefix("The recording is stopped and saved first.") == true, asked.first?.text ?? "not asked")
+        XCTAssertEqual(asked.last?.answers, ["Keep Recording", "Stop and Save, Then Leave", "Stay"])
+        XCTAssertTrue(model.isTaking)
+        XCTAssertEqual(rooms.here, id)
+        XCTAssertEqual(model.looking, model.outside)
+        model.backToTake()
+        asked = []
+        answer = 1
+        model.askLeave()
         try await wait("left") { self.rooms.here == nil && !self.model.hasTake }
         XCTAssertEqual(rooms.find(id)?.room.state, .active)
         XCTAssertNotNil(Take.load(for: movie), "The take is there")
@@ -522,8 +530,9 @@ final class StreamInviteTests: XCTestCase {
         try await StartShots.save(CallSettingsView(model: model, hasSecret: { true }).settingsPanel().padding(20).background(Color(red: 0.05, green: 0.2, blue: 0.35)), nil, "settings-calls", out)
 
         // The question on the way out, as macOS draws it, without showing it.
-        for (name, taking) in [("leave", false), ("leave-taking", true)] {
-            let text = (taking ? "The recording is stopped and saved first. The call ends for Sam, once the rest of their recording is here. " : "") + "Keep it active and its link goes on working. Close it and the link stops, nobody can come in, and everything recorded stays."
+        // The one while a recording runs is in TakeEndingTests.
+        for name in ["leave"] {
+            let text = "Keep it active and its link goes on working. Close it and the link stops, nobody can come in, and everything recorded stays."
             let alert = AppModel.question("Leave Weekly show?", text, ["Leave, keep it active", "Leave and close it", "Stay"])
             // Light, as the picture has no background of its own.
             alert.window.appearance = NSAppearance(named: .aqua)

@@ -18,7 +18,7 @@ final class PresentGuestTests: XCTestCase {
     private let one = Monitor(id: 91, name: "Desk", frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), room: CGRect(x: 0, y: 70, width: 1920, height: 985))
     private let two = Monitor(id: 92, name: "Wall", frame: CGRect(x: 1920, y: 0, width: 2560, height: 1440), room: CGRect(x: 1920, y: 0, width: 2560, height: 1415))
     private let small = Monitor(id: 93, name: "Laptop", frame: CGRect(x: 0, y: 0, width: 1440, height: 900), room: CGRect(x: 0, y: 60, width: 1440, height: 815))
-    private let keys = ["recordingsFolder", "project", "frame", "screenFill", AfterStop.key, "afterTake", "presentFacePlace", "presentFaceSize", "presentMonitors", "presentWay", "presentView", "presentGuestPlace", "faceShape"]
+    private let keys = ["recordingsFolder", "project", "frame", "screenFill", AfterStop.key, "afterTake", "presentFacePlace", "presentFaceSize", "presentMonitors", "presentWay", "presentView", "presentGuestPlace", "presentGuestPlaces", "faceShape", FloatingChat.placesKey, FloatingChat.lastKey]
     private let four = ["guest-a", "guest-b", "guest-c", "guest-d"]
 
     override func setUp() async throws {
@@ -289,16 +289,21 @@ final class PresentGuestTests: XCTestCase {
         XCTAssertNotEqual(present.row.circles[0], at)
     }
 
-    func testDraggingThemMovesOnlyThem() async throws {
+    func testDraggingOneMovesOnlyThem() async throws {
         try await presenting()
         try await people(["guest-a", "guest-b"])
-        let mine = try XCTUnwrap(box(.me)), face = present.circle, first = present.row.circles[0]
-        present.guestMoved(to: present.row.rect.offsetBy(dx: -300, dy: 500))
+        let mine = try XCTUnwrap(box(.me)), face = present.circle, first = present.row.circles[0], second = present.row.circles[1], other = box(.guest("guest-b"))
+        present.guestMoved("guest-a", to: first.offsetBy(dx: -300, dy: 500))
+        present.guestDropped()
         XCTAssertEqual(present.circle, face)
         XCTAssertEqual(box(.me), mine)
-        XCTAssertEqual(present.row.circles[0], first.offsetBy(dx: -300, dy: 500))
+        XCTAssertEqual(present.row.circles, [first.offsetBy(dx: -300, dy: 500), second])
         XCTAssertEqual(box(.guest("guest-a"))?.x ?? 0, present.row.circles[0].midX / 1920, accuracy: 0.001)
-        XCTAssertEqual(box(.guest("guest-b"))?.x ?? 0, present.row.circles[1].midX / 1920, accuracy: 0.001)
+        XCTAssertEqual(box(.guest("guest-b")), other)
+        // Off the monitor: at its edge.
+        present.guestMoved("guest-b", to: second.offsetBy(dx: -9000, dy: 9000))
+        present.guestDropped()
+        check(one, "dragged past the edge")
         // Remembered.
         let kept = present.row
         present.back()
@@ -309,10 +314,157 @@ final class PresentGuestTests: XCTestCase {
             XCTAssertEqual(a.midX, b.midX, accuracy: 0.01)
             XCTAssertEqual(a.midY, b.midY, accuracy: 0.01)
         }
-        // Left over your face they go beside it.
-        present.guestMoved(to: CGRect(origin: CGPoint(x: present.circle.maxX - present.row.rect.width, y: present.circle.minY), size: present.row.rect.size))
+        // Left over your face, or over each other, they go beside it.
+        present.guestMoved("guest-a", to: CGRect(origin: present.circle.origin, size: present.row.circles[0].size))
         present.guestDropped()
         check(one, "dropped on your face")
+        present.guestMoved("guest-b", to: CGRect(origin: present.row.circles[0].origin, size: present.row.circles[1].size))
+        present.guestDropped()
+        check(one, "dropped on each other")
+    }
+
+    // MARK: Little balls
+
+    func testALittleBallGoesAnywhereAndIsBigAgain() async throws {
+        try await presenting()
+        try await people(["guest-a", "guest-b"])
+        let guest = CardSource.guest("guest-a"), was = present.row, mine = present.circle
+        for who in [guest, .me] {
+            present.ball(who, true)
+            XCTAssertTrue(present.isBall(who))
+            XCTAssertEqual(scene.scene.card(who)?.ball, true, "In the video too")
+        }
+        XCTAssertLessThan(present.row.circles[0].width, was.circles[0].width * 0.6)
+        XCTAssertEqual(present.circle.width, present.row.circles[0].width, accuracy: 0.01, "The same size")
+        XCTAssertEqual(present.row.circles[0].midX, was.circles[0].midX, accuracy: 0.01)
+        XCTAssertEqual(present.row.circles[1], was.circles[1], "The other stays as they are")
+        check(one, "balls")
+        checkVideo(CGSize(width: 1920, height: 1080), "balls")
+        // Into every corner, on the monitor and in the video.
+        for (x, y) in [(0.0, 0.0), (1820, 0), (0, 980), (1820, 980)] {
+            present.guestMoved("guest-a", to: CGRect(origin: CGPoint(x: x, y: y), size: present.row.circles[0].size))
+            present.guestDropped()
+            let c = present.row.circles[0], b = try XCTUnwrap(box(guest))
+            check(one, "\(x) \(y)")
+            XCTAssertEqual(b.x, c.midX / 1920, accuracy: 0.03)
+            XCTAssertEqual(b.y, 1 - c.midY / 1080, accuracy: 0.05)
+        }
+        for who in [guest, .me] { present.ball(who, false) }
+        XCTAssertEqual(present.circle.size, mine.size)
+        XCTAssertEqual(present.row.circles[0].size, was.circles[0].size)
+        XCTAssertTrue(scene.scene.balls.isEmpty)
+        check(one, "big again")
+    }
+
+    /// A ball stays one in every view, also in those that aren't over the screen, and when you go to another monitor.
+    func testABallInEveryViewAndOnEveryMonitor() async throws {
+        monitors = [one, two]
+        try await presenting()
+        try await people(["guest-a", "guest-b"])
+        present.ball(.guest("guest-b"), true)
+        for view in PresentView.allCases where view != .screen {
+            present.setView(view)
+            XCTAssertEqual(scene.scene.balls, [.guest("guest-b")], "\(view)")
+            XCTAssertEqual(present.shownView, view)
+            for m in [two, one] {
+                stay(on: m)
+                XCTAssertEqual(present.monitor, m)
+                check(m, "\(view) on \(m.name)")
+                XCTAssertEqual(scene.scene.balls, [.guest("guest-b")], "\(view) on \(m.name)")
+            }
+        }
+        // A monitor that disappears.
+        stay(on: two)
+        monitors = [one]
+        present.screensChanged()
+        try await settle()
+        check(one, "the other one went")
+        XCTAssertTrue(present.isBall(.guest("guest-b")))
+    }
+
+    // MARK: Hiding one guest
+
+    func testHideAndBringBackWithOneTwoAndThree() async throws {
+        try await presenting()
+        for n in 1...3 {
+            try await people(Array(four.prefix(n)))
+            let who = CardSource.guest("guest-a"), before = present.row
+            present.hide(who)
+            XCTAssertEqual(present.hiddenPeople, [who])
+            XCTAssertEqual(ids.count, n, "Still in the call")
+            XCTAssertEqual(Set(shown), Set([.me, .screen(0)] + guests(n).dropFirst()), "\(n)")
+            XCTAssertEqual(present.seenGuests, Array(four.prefix(n).dropFirst()))
+            XCTAssertNil(present.windows.wanted.faces["guest-a"])
+            // Another view doesn't bring them back, and nor does somebody coming in.
+            for view in PresentView.allCases {
+                present.setView(view)
+                XCTAssertFalse(shown.contains(who), "\(view) with \(n)")
+            }
+            present.setView(.over)
+            present.bringBack(who)
+            XCTAssertEqual(Set(shown), Set([.me, .screen(0)] + guests(n)))
+            XCTAssertTrue(present.hiddenPeople.isEmpty)
+            for (a, b) in zip(present.row.circles, before.circles) {
+                XCTAssertEqual(a.midX, b.midX, accuracy: 0.01, "Where they were")
+                XCTAssertEqual(a.midY, b.midY, accuracy: 0.01)
+            }
+        }
+    }
+
+    func testEverybodyHiddenLeavesTheScreen() async throws {
+        try await presenting()
+        try await people(["guest-a"])
+        present.setView(.people)
+        present.hide(.guest("guest-a"))
+        present.hide(.me)
+        XCTAssertEqual(shown, [.screen(0)], "Never an empty picture")
+        XCTAssertEqual(present.hiddenPeople, [.me, .guest("guest-a")])
+        present.bringBack(.guest("guest-a"))
+        XCTAssertTrue(shown.contains(.guest("guest-a")))
+        XCTAssertFalse(shown.contains(.me))
+        present.bringBack(.me)
+        XCTAssertTrue(shown.contains(.me))
+        XCTAssertTrue(present.hiddenPeople.isEmpty)
+    }
+
+    /// Hidden or a ball in the Studio, the same in presenter mode, and the other way round.
+    func testItIsTheSameInTheStudioAndInPresenterMode() async throws {
+        try await people(["guest-a"])
+        try await people(["guest-a", "guest-b"])
+        scene.hide(.guest("guest-a"))
+        scene.ball(.guest("guest-b"), true)
+        present.start(on: monitors)
+        try await wait("presenting") { self.present.isOn }
+        XCTAssertEqual(present.hiddenPeople, [.guest("guest-a")])
+        XCTAssertTrue(present.isBall(.guest("guest-b")))
+        XCTAssertFalse(shown.contains(.guest("guest-a")))
+    }
+
+    func testUndoBringsThemBackOnTheMonitorToo() async throws {
+        try await presenting()
+        try await people(["guest-a", "guest-b"])
+        present.hide(.guest("guest-a"))
+        engine.currentTime += 3
+        present.ball(.guest("guest-b"), true)
+        XCTAssertEqual(scene.scene.balls, [.guest("guest-b")])
+        model.undo()
+        try await settle()
+        XCTAssertFalse(present.isBall(.guest("guest-b")))
+        XCTAssertEqual(present.hiddenPeople, [.guest("guest-a")])
+        model.undo()
+        try await settle()
+        XCTAssertTrue(present.hiddenPeople.isEmpty)
+        XCTAssertTrue(shown.contains(.guest("guest-a")))
+    }
+
+    func testThePillSaysWhoIsHidden() async throws {
+        try await presenting()
+        try await people(["guest-a"])
+        let plain = try XCTUnwrap(present.windows.wanted.pill).width
+        present.hide(.guest("guest-a"))
+        XCTAssertGreaterThan(try XCTUnwrap(present.windows.wanted.pill).width, plain, "Room for the sign")
+        present.bringBack(.guest("guest-a"))
+        XCTAssertEqual(try XCTUnwrap(present.windows.wanted.pill).width, plain)
     }
 
     func testInAVerticalVideoNobodyIsOverAnother() async throws {
@@ -357,7 +509,8 @@ final class PresentGuestTests: XCTestCase {
         XCTAssertEqual(empty.size, CGSize(width: 320, height: 180), "A window for the page, though nobody is in yet")
         XCTAssertTrue(one.frame.contains(empty))
         try await people(["guest-a", "guest-b"])
-        XCTAssertEqual(present.windows.wanted.guest, present.row.rect)
+        XCTAssertEqual(present.windows.wanted.guest, one.frame, "Two can be anywhere on it, and it takes no clicks")
+        XCTAssertEqual(present.windows.wanted.faces, ["guest-a": present.row.circles[0], "guest-b": present.row.circles[1]])
         XCTAssertEqual(present.windows.wanted.face, present.circle)
         XCTAssertNil(present.windows.wanted.door)
         present.back()
@@ -403,18 +556,36 @@ final class PresentGuestTests: XCTestCase {
         XCTAssertNil(next.superview)
     }
 
-    func testClicksFallThroughBetweenTheCircles() {
+    func testOnlyAFaceCatchesTheMouse() async throws {
+        let page = NSView()
+        present.pageView = { page }
+        try await presenting()
+        try await people(["guest-a", "guest-b"])
+        for (i, id) in ["guest-a", "guest-b"].enumerated() {
+            let panel = present.windows.makeGrip(id), grip = try XCTUnwrap(panel.contentView as? PresentGrip), at = present.row.circles[i]
+            grip.frame = CGRect(origin: .zero, size: at.size)
+            XCTAssertTrue(panel.ignoresMouseEvents, "Until the mouse is on it")
+            XCTAssertTrue(grip.has(CGPoint(x: at.width / 2, y: at.height / 2)))
+            XCTAssertFalse(grip.has(CGPoint(x: 3, y: 3)), "The corner beside the circle is your screen's")
+            XCTAssertEqual(panel.sharingType, .none)
+            XCTAssertEqual(panel.level, PresentWindows.faceLevel)
+            grip.name = "Sam"
+            XCTAssertNil(grip.shownName)
+            grip.reveal(true)
+            XCTAssertEqual(grip.shownName, "Sam")
+            grip.reveal(false)
+            XCTAssertNil(grip.shownName)
+        }
+    }
+
+    func testThePageShowsOnlyInTheFaces() {
         let view = PresentGuestView()
         view.frame = CGRect(x: 0, y: 0, width: 210, height: 100)
-        view.show([("Sam", CGRect(x: 0, y: 0, width: 100.0 / 210, height: 1)), ("Dana", CGRect(x: 110.0 / 210, y: 0, width: 100.0 / 210, height: 1))])
-        XCTAssertTrue(view.hitTest(CGPoint(x: 50, y: 50)) === view.grip)
-        XCTAssertTrue(view.hitTest(CGPoint(x: 160, y: 50)) === view.grip)
-        XCTAssertNil(view.grip.hitTest(CGPoint(x: 105, y: 50)))
-        XCTAssertNil(view.grip.hitTest(CGPoint(x: 3, y: 3)))
-        view.grip.reveal(view.grip.guest(at: CGPoint(x: 160, y: 50)))
-        XCTAssertEqual(view.grip.shownName, "Dana")
-        view.grip.reveal(nil)
-        XCTAssertNil(view.grip.shownName)
+        view.show([(CGRect(x: 0, y: 0, width: 100.0 / 210, height: 1), .circle), (CGRect(x: 110.0 / 210, y: 0, width: 100.0 / 210, height: 1), .square)])
+        XCTAssertTrue(view.path.contains(CGPoint(x: 50, y: 50)))
+        XCTAssertTrue(view.path.contains(CGPoint(x: 160, y: 50)))
+        XCTAssertFalse(view.path.contains(CGPoint(x: 105, y: 50)))
+        XCTAssertFalse(view.path.contains(CGPoint(x: 3, y: 3)))
     }
 
     func testTheWindowIsLikeTheFaces() {
@@ -521,7 +692,7 @@ final class PresentGuestTests: XCTestCase {
         var streaming = false
         present.isStreaming = { streaming }
         try await presenting()
-        XCTAssertEqual(titles(menu()), ["Pause", "Stop and Save", "Cancel Recording", "Turn Mic Off", "Draw on the Screen", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Move the Pill", "Show Controls", "Turn Off Presenter Mode"])
+        XCTAssertEqual(titles(menu()), ["Pause", "Marker", "Stop and Save", "Cancel Recording...", "Turn Mic Off", "Draw on the Screen", "Camera: Camera", "Face Size", "Face Shape", "Hide My Face", "View", "Hide from Screen", "Let Someone Join", "Move the Pill", "Show Controls", "Turn Off Presenter Mode"])
         var views = try XCTUnwrap(menu().items.first { $0.title == "View" }?.submenu)
         XCTAssertEqual(titles(views), ["Face Over the Screen", "Face Beside the Screen", "Face Above the Screen", "Just Me", "Only the Screen"])
         XCTAssertEqual(views.items.map(\.state), [.on, .off, .off, .off, .off])
@@ -550,8 +721,12 @@ final class PresentGuestTests: XCTestCase {
         let all = titles(menu())
         XCTAssertTrue(all.contains("Sam") && all.contains("Dana"), "\(all)")
         let sam = try XCTUnwrap(menu().items.first { $0.title == "Sam" }?.submenu)
-        XCTAssertEqual(titles(sam), ["Take Out of the Room"])
-        let out = sam.items[0]
+        XCTAssertEqual(titles(sam), ["Little Ball", "Hide Sam", "Take Out of the Room"])
+        present.hide(.guest("guest-a"))
+        XCTAssertEqual(present.controlsState.people.map(\.hidden), [true, false], "The controls say so too")
+        XCTAssertEqual(titles(try XCTUnwrap(menu().items.first { $0.title == "Sam" }?.submenu)), ["Show Sam", "Take Out of the Room"])
+        XCTAssertEqual(call.guests.count, 2, "Still in the call")
+        let out = try XCTUnwrap(sam.items.last)
         _ = (out.target as? NSObject)?.perform(out.action, with: out)
         try await settle()
         XCTAssertEqual(call.guests.map(\.id), ["guest-b"])

@@ -92,7 +92,7 @@ struct WindowStatus: View {
             .buttonStyle(.plain).focusable(false).modifier(StatusHover(text: aiDescription))
             if jobs.active > 0 {
                 status("clock", "\(jobs.active) active \(jobs.active == 1 ? "job" : "jobs")", title: "Jobs \(jobs.active)", tint: Kit.green) {
-                    if model.room == .jobs { jobs.close() } else { model.go(.jobs) }
+                    if model.page == .jobs { jobs.close() } else { model.go(.jobs) }
                 }
             }
             storageStatus

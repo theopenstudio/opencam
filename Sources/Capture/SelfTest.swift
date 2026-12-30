@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
 
-/// Command-line checks: `Recorder --selftest synthetic <dir>` (no camera needed), add `hold` to record until killed
+/// Command-line checks: `Recorder --selftest synthetic <dir>` (no camera needed), add `hold` to record until killed, `hold paused` to be paused after four seconds until then,
 /// and `--selftest recover <dir>` to finish what that left, as the app does when it opens,
 /// or `Recorder --selftest live <dir>` (real camera and mic: record 20, pause 5, record 20 with a 5 s mute).
 /// `Recorder --selftest nocamera <dir>` records four seconds with the real recorder, no camera and a muted mic, as presenter mode does.
@@ -22,7 +22,7 @@ package enum SelfTest {
         if mode == "nocamera" { noCamera(root) }
         if mode == "recover" { recover(root) }
         if mode == "monitors" { MonitorCheck.run(root, Array(rest.dropFirst(2))) }
-        synthetic(root, hold: rest.contains("hold"))
+        synthetic(root, hold: rest.contains("hold"), paused: rest.contains("paused"))
     }
 
     private static func say(_ s: String) { FileHandle.standardOutput.write((s + "\n").data(using: .utf8)!) }
@@ -40,7 +40,7 @@ package enum SelfTest {
         dispatchMain()
     }
 
-    private static func synthetic(_ root: URL, hold: Bool) -> Never {
+    private static func synthetic(_ root: URL, hold: Bool, paused: Bool = false) -> Never {
         let files = try! CaptureEngine.newFiles(root: root, date: Date())
         let take = TakeWriter(files: files, codec: .hevc, fps: 30, channels: 1)
         take.onProblem = { say("PROBLEM \($0)") }
@@ -69,8 +69,14 @@ package enum SelfTest {
                             codec: "hevc", droppedFrames: 0, camera: "Made up", mic: "Made up", sampleRate: 48000),
                 script: nil, line: 0, muted: false)
             let writer = TakeFileWriter(files)
+            if paused {
+                Thread.sleep(forTimeInterval: 4.3)
+                take.pause(at: clock.time)
+                session.pause(at: take.seconds(at: clock.time))
+                say("PAUSED at \(take.seconds(at: clock.time))")
+            }
             while true {
-                sleep(5)
+                sleep(paused ? 1 : 5)
                 writer.saveSoon(session.take(at: take.seconds(at: clock.time)))
                 Disk.flush([files.movie, files.wav, note.url])
             }

@@ -156,8 +156,10 @@ h1 { margin: 0; font-size: 26px; font-weight: 300; letter-spacing: -0.02em; }
 .status { background: rgba(0, 0, 0, 0.58); cursor: default; font-size: 12.5px; height: 30px; padding: 0 12px; }
 .status:hover { background: rgba(0, 0, 0, 0.58); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.45); }
-#rec.on .dot { background: var(--red); box-shadow: 0 0 0 0 rgba(255, 69, 58, 0.7); animation: beat 1.6s infinite; }
-@keyframes beat { 0% { box-shadow: 0 0 0 0 rgba(255, 69, 58, 0.6); } 70% { box-shadow: 0 0 0 8px rgba(255, 69, 58, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 69, 58, 0); } }
+/* Filled, so nobody misses it. A darker red than the buttons', for the small white words on it. */
+#rec.on { background: #d42a20; border-color: #d42a20; font-weight: 600; }
+#rec.on .dot { background: #fff; animation: beat 1.6s infinite; }
+@keyframes beat { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { #rec.on .dot { animation: none; } }
 
 .banner {

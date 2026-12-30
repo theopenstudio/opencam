@@ -19,6 +19,8 @@ package struct Guest: Codable, Equatable, Identifiable {
     /// Remove noise, and how the voice sounds. The sound needs Remove noise, as for yours.
     package var clean: Bool?
     package var sound: Sound?
+    /// Which of the chat's colors they had in the call. nil: by their place among the guests. New in 1.140.
+    package var color: Int?
 
     package static let unnamed = "Guest"
     package static let loudest = 2.0
@@ -81,6 +83,40 @@ extension Guest {
     }
 }
 
+/// What each person is called where who said what is written.
+package enum Speaker {
+    /// You, with no name set.
+    package static let you = "You"
+
+    /// Your name as Settings, Calls shows it, which is what guests see.
+    package static func host(_ settings: UserDefaults = .standard) -> String {
+        let typed = clean(settings.string(forKey: "call.name") ?? "")
+        let name = typed.isEmpty ? NSFullUserName().split(separator: " ").first.map(String.init) ?? "" : typed
+        return name.isEmpty ? you : name
+    }
+
+    /// Other people type their names: one line.
+    package static func clean(_ name: String) -> String {
+        name.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+}
+
+extension Timeline {
+    /// Each guest's name by id: the last one given to them. Two with the same name, or one with yours, are told apart: Sam, Sam 2.
+    package func speakers(host: String) -> [String: String] {
+        var out: [String: String] = [:]
+        for g in guests ?? [] {
+            let typed = Speaker.clean(g.name)
+            // "Your guest" is what the call says of somebody who gave no name.
+            let base = typed.isEmpty || typed == "Your guest" ? Guest.unnamed : typed
+            var name = base, n = 2
+            while name == host || out.values.contains(name) { (name, n) = ("\(base) \(n)", n + 1) }
+            out[g.id] = name
+        }
+        return out
+    }
+}
+
 /// Who talks when. Worked out from the voices when a take ends, for editing later. New in 1.100.
 package struct Turn: Codable, Equatable {
     /// `me`, or a guest's id.
@@ -99,13 +135,14 @@ extension Timeline {
     /// A guest who came in by link: their own recording, a file for each stretch of `movie` it covers. Files already there stay,
     /// so pieces that arrive late add to what came first. Where no layout of the recording has their card, they go beside you,
     /// as a guest added from a file does; where one has it, the layout picked while recording is kept.
-    package mutating func addLinkGuest(_ id: String, name: String, in movie: String, _ shots: [Picture], layouts: SceneFile, has: [CardSource]) {
+    package mutating func addLinkGuest(_ id: String, name: String, in movie: String, _ shots: [Picture], layouts: SceneFile, has: [CardSource], color: Int? = nil) {
         var all = guests ?? []
         let i = all.firstIndex { $0.id == id } ?? {
             all.append(Guest(id: id, name: name.isEmpty ? Guest.unnamed : name))
             return all.count - 1
         }()
         if all[i].name == Guest.unnamed, !name.isEmpty { all[i].name = name }
+        if all[i].color == nil { all[i].color = color }
         let new = shots.filter { s in !(all[i].pictures?[movie] ?? []).contains { $0.file == s.file } }
         guests = all
         guard !new.isEmpty else { return }
@@ -136,11 +173,11 @@ extension Timeline {
 
 extension Guest {
     /// On a take that isn't open in the editor: a guest's recording from a call link, as `Timeline.addLinkGuest` puts it.
-    package static func attachLink(to movie: URL, id: String, name: String, _ shots: [Timeline.Picture]) throws {
+    package static func attachLink(to movie: URL, id: String, name: String, _ shots: [Timeline.Picture], color: Int? = nil) throws {
         var edit = try Edit.load(for: movie)
         let take = Take.load(for: movie)
         var t = edit.timeline ?? Timeline(marks: take?.marks ?? [], splits: take?.splits ?? [], removed: take?.removed ?? [])
-        t.addLinkGuest(id, name: name, in: movie.lastPathComponent, shots, layouts: SceneFile.load(for: movie) ?? SceneFile(), has: t.cards(for: movie))
+        t.addLinkGuest(id, name: name, in: movie.lastPathComponent, shots, layouts: SceneFile.load(for: movie) ?? SceneFile(), has: t.cards(for: movie), color: color)
         edit.timeline = t
         try edit.save(for: movie)
     }

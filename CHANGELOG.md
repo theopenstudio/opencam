@@ -2,6 +2,59 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.142 (2026-12-29)
+
+- Hide a row under the timeline, or one piece, without deleting it: captions with the banners and names shown live, pictures, graphics, B-roll, zooms and transitions. Click the eye by the row's name, or right-click, Hide This.
+- Hidden is not in the preview or in any export. It stays on the timeline, faded, to move or show again. Undo takes it back.
+- `get_layers` and `set_layers` show and keep `hidden`. A raw package keeps what is hidden, marked.
+- A take thrown away the moment it was saved always comes back whole with Put it back. A late note could take its place before.
+
+## 1.141 (2026-12-29)
+
+- A recording never ends by accident. Only you end one, on purpose, and every question about it has Keep Recording first. The recording, the sound and the clock go on while it asks.
+- In a room there is one big button: Record, then Pause, then Continue. It is in the same order in the Studio, on the pill, in the menu bar, in the Dock and in the bar on other pages, and Control Option R does the same from any app. It never ends a recording.
+- End in a room is small, apart from it, and asks "End this recording?". Cancel moved to the menus, and asks too. Alone, Stop is still one click.
+- Marker is beside Pause everywhere, also while paused, with a key for any app: Control Option M.
+- Home, the Library, the Cutting room and Settings can be opened while you record. A bar at the top shows the time, the room, Pause, Marker, End and a way back. In a room the call goes on.
+- Leaving a room while recording asks, and Keep Recording takes you out of it with everything going on. Closing the room, deleting it and going into another one ask too.
+- Closing the window while recording hides it. Quitting, logging out and restarting for an update ask first.
+- E, and Control Option R when you are alone, ask before they end a recording. The same key again is yes. The question goes away by itself.
+- A second click or press within a second of Record is taken as the same one. It made three short takes before.
+- A paused recording says Paused with an orange time in every place that shows it. It is saved again every minute, and never ends by itself.
+- An unplugged camera or mic no longer ends a recording. It goes on with what is left, says so, and takes the device back in the same file.
+- After sleep the recording goes on in the same take, or asks, with Continue Recording first. In a room it goes on as the next recording.
+- An almost full disk warns about 15 minutes before the recording has to be saved.
+- A program connected through the agent tools can't end or cancel a recording. It can ask, and only your click does it.
+- The program started with an option it doesn't know, such as `--help`, prints one line and stops. It opened the app before.
+
+## 1.140 (2026-12-29)
+
+- Take the words with you: Copy Transcript and Save Transcript... on a take's right-click menu, in the Transcript panel's menu, and in the line after a call that says it's saved. If there is no transcript yet, it is made first.
+- The text says who spoke at each turn, with the time, and has the room's chat at the end. Private messages are marked.
+- After a call the transcript is made by itself, on this Mac, when the speech model is already here. A recording stops it and it goes on after.
+- Speakers have names everywhere: the name a guest came in with or was renamed to, yours from Settings, Calls, and Sam and Sam 2 when two share one. In the Transcript panel each name has that person's chat color.
+- An AI program you connect gets the speaker with every line and word, and the chat. It can ask for the readable text.
+- Exported packages say who said each word. A raw package now has transcript.json too.
+
+## 1.139 (2026-12-29)
+
+- The chat of a room is a small window of its own that floats over everything while the call runs: over the picture in the Studio, over every other page, and over your monitors in presenter mode. Drag it anywhere and make it any size.
+- Minimize it to a bubble that counts new messages. Rest the mouse on the bubble to peek at the last ones. A right-click hides it or puts it in a corner.
+- It stays through layouts, takes, presenter mode and pages, and is where you left it for each set of monitors. It is in no recording and no shared screen, and no shortcut fires while you write.
+- In a room, rest the mouse on anybody in the picture, you too, to make them a little ball or hide them. Drag a ball anywhere. Also while you record, with Undo, and afterwards in the editor.
+- Whoever is hidden is still in the call, heard and recorded whole. A sign with their name brings them back.
+- In presenter mode each guest's face is dragged by itself, and only the circle catches a click.
+- Gone: the Chat tab of the Side panel and the chat that hung on the pill, as there is one chat now.
+- Fixed: in presenter mode, where you put the second guest and up was forgotten.
+
+## 1.138.1 (2026-12-29)
+
+- In a room, a recording starts by itself when the first guest comes in, in presenter mode and in the Studio. One line says "Ana is here. Recording." with Pause. Somebody still at the door starts nothing, and neither does an empty room.
+- Once you stop or cancel a recording, only you start the next one, until you go into the room again. A paused recording never goes on by itself. The switch is in Settings, Calls: Start recording when a guest comes in.
+- With a guest there and nothing recording, the pill, the menu bar and the Studio say Not recording in orange, with a red Record. If a recording can't start, the line says why and stays.
+- Record pressed just before presenter mode is turned off is no longer lost: the recording starts all the same.
+- The guest's page says in red that it is recording, to everybody in the call, also to who comes later and in a browser that can't make a copy of its own.
+
 ## 1.138 (2026-12-29)
 
 - Your iPhone as a second camera has a job. Click Picture, or the camera menu, and choose Another angle, Desk from above or Whiteboard.

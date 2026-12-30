@@ -201,12 +201,15 @@ final class CallModel: ObservableObject {
     }
 
     /// Where the page draws each guest in its view, as fractions from the top left. nil: in a grid. `round`: in circles.
-    func place(_ places: [String: CGRect]?, round: Bool = false) {
+    /// `over`: back to front, for places that lie over each other, with how round each corner is.
+    func place(_ places: [String: CGRect]?, round: Bool = false, over: [CallPage.Tile] = []) {
         let new = places?.isEmpty == false ? places : nil, round = new != nil && round
-        guard new != placed.places || round != placed.round else { return }
-        placed = (new, round)
+        guard new != placed.places || round != placed.round || over != tiles else { return }
+        (placed, tiles) = ((new, round), over)
         page?.send(.places(new, round: round))
+        page?.stack(over)
     }
+    private var tiles: [CallPage.Tile] = []
 
     /// Places go by who came first. Somebody who dropped out keeps theirs, unless somebody who is here has none.
     private func seat() {
@@ -862,7 +865,10 @@ final class CallModel: ObservableObject {
         page.send(.letIn(letIn))
         page.send(.connect(server: place.server, token: token, camera: d.camera, mic: d.mic, fit: .cover, name: d.name))
         if let shared { page.send(.screen(shared)) }
-        if let places = placed.places { page.send(.places(places, round: placed.round)) }
+        if let places = placed.places {
+            page.send(.places(places, round: placed.round))
+            page.stack(tiles)
+        }
         for guest in removed { page.send(.remove(guest: guest)) }
         if phase == .ending { page.send(.end(open: staysOpen)) }
         measureClock()

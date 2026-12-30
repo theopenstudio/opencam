@@ -117,6 +117,7 @@ extension AgentServer {
             var out: [[String: Any]] = [["type": "text", "text": head]]
             for (n, l) in some.enumerated() {
                 var line = "\(from + n + 1) of \(mine.count): \(l.kind?.rawValue ?? "") \u{201C}\(l.label)\u{201D}, \(s(l.start)) to \(s(l.end)) seconds in the recording."
+                if l.isHidden { line += " It is hidden, so the pictures are without it." }
                 if let a = l.answered { line += "\nThe note it is for: \u{201C}\(a.text)\u{201D}" + (a.end.map { ", from \(s(a.start)) to \(s($0)) seconds" } ?? "") + ". Is this what that asks?" }
                 if l.kind == .sound {
                     out.append(["type": "text", "text": line + "\n" + Self.heard(try await LayerCheck.level(l.id, t, media))])

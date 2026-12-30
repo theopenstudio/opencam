@@ -157,8 +157,10 @@ struct LayersInItems: View {
                 Text(l.kind == .zoom ? "Zoom \(l.label)" : l.label).lineLimit(1)
                 Spacer(minLength: 4)
                 if edit.missing(l) != nil { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Kit.amber).help(edit.missing(l) ?? "") }
+                if l.isHidden { Image(systemName: "eye.slash").foregroundStyle(.quiet).help("Hidden: not in the video.") }
                 Text(kind.title).foregroundStyle(.quiet)
             }
+            .opacity(l.isHidden ? 0.55 : 1)
             .font(.kit(.small)).padding(.horizontal, 8).frame(height: 26).plate(Kit.Corner.small, on: on).contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusable(false)
@@ -190,6 +192,13 @@ private struct LayerSettings: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(why).font(.kit(.small)).foregroundStyle(Kit.amber).fixedSize(horizontal: false, vertical: true)
                     Button("Look again") { edit.findMissingLayers() }.focusable(false).help("Looks for its file again, such as after you connected a drive.")
+                }
+            }
+            if layer.isHidden {
+                HStack(spacing: 8) {
+                    Label("Hidden. It isn't in the video.", systemImage: "eye.slash").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Show") { edit.hideLayer(layer.id, false) }.focusable(false).help("Puts it back in the video.")
                 }
             }
             switch kind {

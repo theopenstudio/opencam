@@ -6,7 +6,7 @@ import Call
 @testable import Recorder
 import XCTest
 
-/// The chat you see while you present. A made-up camera, made-up monitors and a made-up stream.
+/// The floating chat while you present, and what the pill has of it. A made-up camera, made-up monitors and a made-up stream.
 /// Nothing is on the screen, nothing of the screen is recorded and nothing goes out.
 @MainActor
 final class PresentChatTests: XCTestCase {
@@ -18,7 +18,7 @@ final class PresentChatTests: XCTestCase {
     private var chat: ChatModel { model.call.chat }
     private let one = Monitor(id: 91, name: "Desk", frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), room: CGRect(x: 0, y: 70, width: 1920, height: 985))
     private let two = Monitor(id: 92, name: "Wall", frame: CGRect(x: 1920, y: 0, width: 2560, height: 1440), room: CGRect(x: 1920, y: 0, width: 2560, height: 1415))
-    private let keys = ["recordingsFolder", "project", "frame", "screenFill", AfterStop.key, "afterTake", "presentFacePlace", "presentFaceSize", "presentMonitors", "presentWay", "presentView", "presentGuestPlace", "presentChatPlace"]
+    private let keys = ["recordingsFolder", "project", "frame", "screenFill", AfterStop.key, "afterTake", "presentFacePlace", "presentFaceSize", "presentMonitors", "presentWay", "presentView", "presentGuestPlace", "presentGuestPlaces", FloatingChat.placesKey, FloatingChat.lastKey]
 
     override func setUp() async throws {
         _ = NSApplication.shared
@@ -50,11 +50,14 @@ final class PresentChatTests: XCTestCase {
         present.unshare = { [unowned self] in model.scene.screen.onChange?(nil, nil) }
         present.inStream = { [unowned self] in stream != nil }
         present.streamName = { [unowned self] in stream ?? "" }
-        present.say = { [unowned self] in
+        model.floating.there = { [unowned self] in monitors }
+        model.floating.isOn = { [unowned self] in stream != nil }
+        model.floating.say = { [unowned self] text, to in
             guard canSend else { return false }
-            sent.append($0)
+            sent.append(to.map { "\($0): \(text)" } ?? text)
             return true
         }
+        model.floating.minimize()
     }
 
     override func tearDown() async throws {
@@ -96,37 +99,51 @@ final class PresentChatTests: XCTestCase {
 
     // MARK: When it shows
 
-    func testAMessageIsSaidByThePillAndTheChatStaysClosed() async throws {
+    func testAMessageIsSaidByThePillAndTheSmallChatStaysSmall() async throws {
         try await presenting()
         present.noticeFor = 0.3
         XCTAssertFalse(present.chatUp)
-        XCTAssertEqual(items(), ["Show Chat"])
+        XCTAssertEqual(items(), ["Show Chat", "Hide Chat"])
         try await write("Hello")
-        XCTAssertFalse(present.chatUp, "It no longer opens by itself")
+        XCTAssertFalse(present.chatUp, "It doesn't open by itself")
         XCTAssertEqual(present.door, .message(from: "guest-a", name: "Sam", text: "Hello"))
         XCTAssertNotNil(present.windows.wanted.drop)
-        XCTAssertEqual(present.chatNew, 1)
+        XCTAssertEqual(model.floating.new, 1)
+        XCTAssertEqual(present.chatNew, 0, "The small chat counts, so the pill doesn't too")
         try await wait("gone") { self.present.door == nil }
         XCTAssertNil(present.windows.wanted.drop)
-        XCTAssertEqual(present.chatNew, 1, "The count stays")
+        XCTAssertEqual(model.floating.new, 1, "The count stays")
+    }
+
+    func testHiddenTheCountIsOnThePill() async throws {
+        try await presenting()
+        model.floating.hide()
+        try await write("one")
+        try await write("two")
+        XCTAssertEqual(present.chatNew, 2)
+        XCTAssertEqual(items(), ["Show Chat (2 new)"])
+        present.showChat(true)
+        XCTAssertEqual(present.chatNew, 0)
+        XCTAssertEqual(chat.unread, 0)
     }
 
     func testOpeningTheChatReadsItAndTakesTheNoticeAway() async throws {
         try await presenting()
         try await write("one")
-        try await write("two")
-        XCTAssertEqual(items(), ["Show Chat (2 new)"])
         present.showChat(true)
         XCTAssertNil(present.door)
         XCTAssertEqual(chat.unread, 0)
-        XCTAssertEqual(present.pillOpen, .chat)
-        XCTAssertEqual(items(), ["Hide Chat"])
-        XCTAssertEqual(present.windows.wanted.drop?.size, PillPlaces.chat)
-        try await write("three")
-        XCTAssertNil(present.door, "It is in front of you")
-        XCTAssertEqual(present.chatNew, 0)
-        present.showChat(false)
+        XCTAssertTrue(present.chatUp)
+        XCTAssertEqual(present.pillOpen, .none, "Nothing hangs on the pill")
         XCTAssertNil(present.windows.wanted.drop)
+        XCTAssertEqual(items(), ["Minimize Chat", "Hide Chat"])
+        XCTAssertEqual(model.floating.rect?.size, ChatPlaces.start)
+        try await write("two")
+        XCTAssertNil(present.door, "It is in front of you")
+        XCTAssertEqual(chat.unread, 0)
+        present.showChat(false)
+        XCTAssertEqual(model.floating.form, .small)
+        XCTAssertEqual(model.floating.rect?.size, ChatPlaces.ball)
     }
 
     func testYourOwnAndWhatWasSaidBeforeAreNotSaid() async throws {
@@ -146,130 +163,46 @@ final class PresentChatTests: XCTestCase {
         XCTAssertNil(present.door)
         XCTAssertEqual(items(), [])
         present.showChat(true)
-        XCTAssertEqual(present.pillOpen, .none)
+        XCTAssertNil(model.floating.rect)
         XCTAssertNil(present.windows.wanted.drop)
         XCTAssertEqual(present.windows.wanted.pill?.width, PillPlaces.size(chat: false).width, "No chat button")
     }
 
-    func testTheChatStaysThroughAClickElsewhereAndTheChevronTakesItsPlace() async throws {
+    func testItStaysThroughAClickElsewhereAndBesideTheControls() async throws {
         try await presenting()
         present.showChat(true)
+        let at = model.floating.rect
         present.clickedAway()
-        XCTAssertTrue(present.chatUp)
         present.toggleControls()
         XCTAssertEqual(present.pillOpen, .all)
-        present.showChat(true)
+        XCTAssertTrue(present.chatUp, "Both can be open")
+        for view in PresentView.allCases { present.setView(view) }
         XCTAssertTrue(present.chatUp)
-        present.showChat(false)
-        XCTAssertEqual(present.pillOpen, .none)
+        XCTAssertEqual(model.floating.rect, at)
     }
 
-    // MARK: Who reads
-
-    func testTheStudioAndTheBlockDoNotTurnEachOtherOff() async throws {
-        let c = ChatModel()
-        c.shows(.studio, true)
-        c.shows(.present, true)
-        c.shows(.present, false)
-        XCTAssertTrue(c.isShown)
-        c.shows(.present, true)
-        c.shows(.studio, false)
-        XCTAssertTrue(c.isShown)
-        c.shows(.present, false)
-        XCTAssertFalse(c.isShown)
-    }
-
-    func testTheHiddenMainWindowReadsNothing() async throws {
-        chat.shows(.studio, true)
+    /// The same one, in the same place, open, before, while and after.
+    func testItGoesAlongBetweenTheStudioAndPresenterMode() async throws {
+        model.floating.open()
+        let at = model.floating.rect
+        XCTAssertEqual(model.floating.level, .floating)
         try await presenting()
+        XCTAssertEqual(model.floating.level, PresentWindows.chatLevel)
+        XCTAssertTrue(present.chatUp)
+        XCTAssertEqual(model.floating.rect, at)
         try await write("are you there?")
-        XCTAssertEqual(chat.unread, 1, "The Studio's panel is in the hidden window")
-        present.back()
-        try await settle()
-        XCTAssertTrue(chat.isShown)
         XCTAssertEqual(chat.unread, 0)
-    }
-
-    func testLeavingPresentTakesItDown() async throws {
-        try await presenting()
-        present.showChat(true)
-        try await write("Hello")
         present.back()
-        XCTAssertFalse(chat.isShown)
-        XCTAssertEqual(present.pillOpen, .none)
-        XCTAssertNil(present.windows.wanted.drop)
-        try await write("still here")
-        XCTAssertEqual(chat.unread, 1)
+        XCTAssertEqual(model.floating.level, .floating)
+        XCTAssertEqual(model.floating.form, .open)
+        XCTAssertEqual(model.floating.rect, at)
+        XCTAssertTrue(chat.isShown)
     }
 
-    // MARK: Keys
-
-    private func key(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags, in window: NSWindow) throws -> NSEvent {
-        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber, context: nil,
-                                       characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-    }
-
-    /// The chat open in its window, and a line in it.
-    private func opened() throws -> (SnippetPanel, DropContent, ChatField) {
-        present.showChat(true)
-        let panel = present.windows.makeDrop(), view = try XCTUnwrap(present.windows.dropView), field = ChatField()
-        view.addSubview(field)
-        return (panel, view, field)
-    }
-
-    private func typing(_ field: ChatField, _ command: Selector, _ typed: NSTextView = NSTextView()) -> Bool {
-        PresentSay.Typing(present).control(field, textView: typed, doCommandBy: command)
-    }
-
-    func testItTakesKeysOnlyAfterAClickAndGivesThemBack() async throws {
-        try await presenting()
-        let (panel, view, field) = try opened()
-        XCTAssertFalse(panel.canBecomeKey)
-        view.takeKeys(field)
-        XCTAssertTrue(panel.takesKeys && view.takesKeys)
-        // Esc.
-        XCTAssertTrue(typing(field, #selector(NSResponder.cancelOperation(_:))))
-        XCTAssertFalse(panel.takesKeys)
-        // Closed, the chevron, and with a click elsewhere.
-        view.takeKeys(field)
-        present.showChat(false)
-        XCTAssertFalse(panel.takesKeys)
-        present.showChat(true)
-        view.takeKeys(field)
-        present.toggleControls()
-        XCTAssertFalse(panel.takesKeys)
-        present.showChat(true)
-        view.takeKeys(field)
-        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: panel)
-        XCTAssertFalse(panel.takesKeys)
-    }
-
-    func testReturnSendsToEveryoneAndStaysInTheBox() async throws {
-        try await presenting()
-        let (panel, view, field) = try opened(), typed = NSTextView()
-        view.takeKeys(field)
-        typed.string = "hello all"
-        XCTAssertTrue(typing(field, #selector(NSResponder.insertNewline(_:)), typed))
-        XCTAssertEqual(sent, ["hello all"])
-        XCTAssertEqual(typed.string, "")
-        XCTAssertTrue(panel.takesKeys)
-        canSend = false
-        typed.string = "nobody yet"
-        _ = typing(field, #selector(NSResponder.insertNewline(_:)), typed)
-        XCTAssertEqual(typed.string, "nobody yet")
-    }
-
-    func testNoKeyReachesTheTakeWhileYouWrite() async throws {
-        try await presenting()
-        let (panel, view, field) = try opened()
-        view.takeKeys(field)
-        for (characters, code) in [(" ", UInt16(49)), ("m", 46), ("b", 11), ("\r", 36)] { XCTAssertFalse(model.handleKey(try key(characters, code, [], in: panel)), characters) }
-        XCTAssertTrue(view.performKeyEquivalent(with: try key(".", 47, .command, in: panel)), "Stop is Command and full stop")
-        XCTAssertTrue(view.performKeyEquivalent(with: try key("r", 15, .command, in: panel)))
-        XCTAssertFalse(view.performKeyEquivalent(with: try key("p", 35, [.control, .option], in: panel)), "The keys for any app go on")
-        XCTAssertEqual(model.state, .recording)
-        view.release()
-        XCTAssertFalse(view.performKeyEquivalent(with: try key(".", 47, .command, in: panel)))
+    func testItIsOverTheFacesAndUnderThePill() {
+        let levels = [PresentWindows.faceLevel, PresentWindows.chatLevel, PresentWindows.dropLevel, PresentWindows.pillLevel].map(\.rawValue)
+        XCTAssertEqual(levels, levels.sorted())
+        XCTAssertEqual(Set(levels).count, 4)
     }
 
     // MARK: Links
