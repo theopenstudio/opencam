@@ -407,6 +407,25 @@ final class SceneModel: ObservableObject {
     @Published var corners: [CardSource: CGPoint] = [:]
     /// Where the whole frame is, in the preview.
     @Published var picture: CGRect?
+    /// Where each person is in the preview who can be moved, hidden or made a little ball there. See PeopleOnPicture.
+    @Published var spots: [PeopleSpots.Spot] = []
+    /// Whose buttons show: the one under the mouse.
+    @Published var hovered: CardSource?
+    /// How big everybody's picture is. The preview knows.
+    var pictureSize: ((CardSource) -> CGSize?)?
+    /// How it was before somebody was hidden, who was since, and what that looks like, so bringing them back puts everything where it was.
+    var beforeHiding: (was: SceneLayout, hidden: [CardSource], now: SceneLayout.Look)?
+    /// Where each little ball was last.
+    var lastBalls: [CardSource: SceneLayout.Box] = [:]
+
+    /// A change to who shows and how, as one step to undo.
+    func step(_ new: SceneLayout) {
+        guard new != scene else { return }
+        willChange?(false)
+        lay(new)
+        changed()
+        if arrangement != nil { onArranged?() }
+    }
 
     /// Also during a take, when it is noted at that moment.
     func setZoom(_ z: Double, panX x: Double? = nil, panY y: Double? = nil) {
@@ -541,11 +560,13 @@ final class SceneModel: ObservableObject {
     func expect(_ new: SceneLayout?) { wanted = new }
 
     /// Puts one card where it was dragged to outside the window. One drag is one step to undo.
-    /// `step`: false where it goes along with a change that is already a step of its own.
-    func place(_ source: CardSource, at box: SceneLayout.Box, step: Bool = true) {
+    /// `step`: false where it goes along with a change that is already a step of its own. `front`: over whatever it is dragged across.
+    func place(_ source: CardSource, at box: SceneLayout.Box, step: Bool = true, front: Bool = false) {
         guard arrangement != nil, scene.shows(source), scene.card(source)?.box != box else { return }
         if step { willChange?(true) }
-        cards = scene.with(source) { $0.box = box }.cards
+        let now = scene
+        let lifts = front && now.shownCards.contains { $0 != source && (now.card($0)?.level ?? 0) >= (now.card(source)?.level ?? 0) }
+        cards = (lifts ? now.putting(source, front: true) : now).with(source) { $0.box = box }.cards
         changed()
     }
 

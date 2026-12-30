@@ -86,7 +86,7 @@ final class PresenterShots: XCTestCase {
         }
         // What opens from the pill, with its way out at the foot.
         present.setOpen(.all)
-        try await save(PresentDrop(open: .all(present.controlsState, height: 372), model: present, chat: model.call.chat).padding(20).background(Color(white: 0.45)), "pill-open")
+        try await save(PresentDrop(open: .all(present.controlsState, height: 372), model: present).padding(20).background(Color(white: 0.45)), "pill-open")
         model.cancelTake()
         try await Task.sleep(for: .milliseconds(200))
         present.menu.present = nil

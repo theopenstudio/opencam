@@ -73,7 +73,7 @@ final class PresenterIdleTests: XCTestCase {
 
     private func titles(_ menu: NSMenu) -> [String] { menu.items.map(\.title) }
     private func bar() -> [String] { let menu = NSMenu(); present.fill(menu, with: present.menu); return titles(menu) }
-    private func face() -> [String] { let menu = NSMenu(); present.fillFace(menu, with: present.menu); return titles(menu) }
+    private func face() -> [String] { let menu = NSMenu(); present.fillFace(menu, with: present.menu, of: .me); return titles(menu) }
 
     func testOnAndOffRecordsNothing() async throws {
         let had = model.library.takes.count

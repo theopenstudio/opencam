@@ -211,7 +211,7 @@ final class PenModel {
         let view = SnippetHost(rootView: stripNow)
         view.sizingOptions = []
         // Level with what opens from the pill, and under the pill, so it can never be over Stop.
-        let new = SnippetPanel(view, level: PresentWindows.faceLevel)
+        let new = SnippetPanel(view, level: PresentWindows.dropLevel)
         (strip, stripView) = (new, view)
         return new
     }

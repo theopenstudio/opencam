@@ -2,6 +2,17 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.139 (2026-12-29)
+
+- The chat of a room is a small window of its own that floats over everything while the call runs: over the picture in the Studio, over every other page, and over your monitors in presenter mode. Drag it anywhere and make it any size.
+- Minimize it to a bubble that counts new messages. Rest the mouse on the bubble to peek at the last ones. A right-click hides it or puts it in a corner.
+- It stays through layouts, takes, presenter mode and pages, and is where you left it for each set of monitors. It is in no recording and no shared screen, and no shortcut fires while you write.
+- In a room, rest the mouse on anybody in the picture, you too, to make them a little ball or hide them. Drag a ball anywhere. Also while you record, with Undo, and afterwards in the editor.
+- Whoever is hidden is still in the call, heard and recorded whole. A sign with their name brings them back.
+- In presenter mode each guest's face is dragged by itself, and only the circle catches a click.
+- Gone: the Chat tab of the Side panel and the chat that hung on the pill, as there is one chat now.
+- Fixed: in presenter mode, where you put the second guest and up was forgotten.
+
 ## 1.138 (2026-12-29)
 
 - Your iPhone as a second camera has a job. Click Picture, or the camera menu, and choose Another angle, Desk from above or Whiteboard.

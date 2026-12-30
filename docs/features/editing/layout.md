@@ -59,6 +59,7 @@ Where faces float over a screen (Round me in the corner, and several monitors si
 - It changes the part it was opened on, as one undo step, and everybody in it at once.
 - All three are as high as each other. A face that was put by hand keeps its height and its middle.
 - While recording, it is in the Screen menu, on a right-click of the picture, and in the Studio's Layout menu. The video changes at that moment.
+- **Little ball**, in the bar beside somebody you clicked on the picture and with a right-click, makes only that one a small circle that goes anywhere, in any layout, for that part. **Big again** puts them back. It is the same ball as in a [room](../recording/podcast.md#move-shrink-and-hide-people), so one that was made while recording can be moved or undone here.
 - Older takes keep circles. See [FORMAT.md](../../FORMAT.md).
 
 ### How to
@@ -98,6 +99,7 @@ To start over, pick Reset Layout there, or Reset Editor Layout in the View menu.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | "They can become little balls." One person couldn't be a circle by themselves, only everybody at once over a screen | Little ball for the one you clicked, for each part, as while recording |
 | 2026-12-27 | Ariel: "In edit, for the editor, I should be able to rearrange the screen. I should always be able to place every item either as a small item on the bottom, half, or left, right, or a third item, up to three rows. It should be Bento-style." Only the widths and the timeline's height could change. | Every part is a tile that can be moved, and be full, a half, a third or small. |
 | 2026-12-27 | A tall video stands beside all three rows, which rows alone can't say. | One tile may stand beside two or all of the rows, and the menu has Full Height and Two Rows High for it. |
 | 2026-12-27 | A see-through copy of the tile under the mouse would lie over the picture. | A bar in the gap and a small map that keeps off the picture. |

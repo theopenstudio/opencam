@@ -146,8 +146,6 @@ final class RoomPanelTests: XCTestCase {
 
         call.chat.got("Can you hear me?", from: sam.guest, name: "Sam", only: false)
         _ = call.chat.say("Loud and clear", as: "You")
-        try await panel("chat", "chat-340")
-        try await panel("chat", "chat-300", width: 300, height: 560)
         try await panel("script", "script-340")
         try await panel("show", "show-340")
         try await panel("settings", "settings-340")

@@ -298,7 +298,7 @@ private struct RecordBar: View {
             }
             TopTime(state: model.state, clock: model.clock, base: model.before)
             // Last, at the panel's own side.
-            if model.over == nil, model.inPodcast { PanelButton(call: model.call, rooms: model.rooms, words: words) }
+            if model.over == nil, model.inPodcast { PanelButton(floating: model.floating, rooms: model.rooms, words: words) }
         }
     }
 }

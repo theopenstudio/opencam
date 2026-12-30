@@ -7,21 +7,8 @@ import SwiftUI
 final class ChatModel: ObservableObject {
     @Published private(set) var lines: [ChatLine] = []
     @Published private(set) var unread = 0
-    /// Where the chat can be on screen: the Studio's panel, and the block while you present.
-    enum Viewer { case studio, present }
-    private var viewers: Set<Viewer> = []
-    /// The main window is hidden, so what is in it reads nothing.
-    var studioCovered = false { didSet { read() } }
-    /// It's on screen, so what comes is read. Setting it is the Studio's.
-    var isShown: Bool {
-        get { viewers.contains(.present) || viewers.contains(.studio) && !studioCovered }
-        set { shows(.studio, newValue) }
-    }
-    func shows(_ who: Viewer, _ on: Bool) {
-        if on { viewers.insert(who) } else { viewers.remove(who) }
-        read()
-    }
-    private func read() { if isShown, unread > 0 { unread = 0 } }
+    /// The floating chat shows its lines, so what comes is read.
+    var isShown = false { didSet { if isShown, unread > 0 { unread = 0 } } }
     /// Somebody wrote since this stream opened. What was said in the room before doesn't count.
     private(set) var said = false
     /// Which color each guest has, for the whole stream.
@@ -80,7 +67,7 @@ final class ChatModel: ObservableObject {
     }
 }
 
-/// Each person's color in the chat, and the time beside their name. The Studio's panel and the block while you present use the same.
+/// Each person's color in the chat, and the time beside their name. Everywhere the chat shows uses the same.
 enum ChatTint {
     /// Clear on dark glass, and far from each other.
     static let guests: [Color] = [Color(hex: 0xff8f84), Color(hex: 0x6fd0ff), Color(hex: 0xffcf5c), Color(hex: 0x66e3a4),

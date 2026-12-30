@@ -106,7 +106,7 @@ final class PresentNoCameraTests: XCTestCase {
         XCTAssertNil(present.controlsState.faces)
         let menu = NSMenu(), face = NSMenu()
         present.fill(menu, with: present.menu)
-        present.fillFace(face, with: present.menu)
+        present.fillFace(face, with: present.menu, of: .me)
         for gone in ["Show My Face", "Hide My Face", "Face Size", "Face Shape", "View"] {
             XCTAssertFalse(titles(menu).contains(gone) || titles(face).contains(gone), gone)
         }

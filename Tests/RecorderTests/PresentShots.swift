@@ -205,13 +205,25 @@ final class PresentShots: XCTestCase {
             window.contentView = view
             keep.append(window)
             view.hold(page)
-            view.show(row.circles.enumerated().map { i, c in (Self.names[i], CGRect(x: (c.minX - all.minX) / all.width, y: (all.maxY - c.maxY) / all.height, width: c.width / all.width, height: c.height / all.height)) })
+            view.show(row.circles.map { c in (CGRect(x: (c.minX - all.minX) / all.width, y: (all.maxY - c.maxY) / all.height, width: c.width / all.width, height: c.height / all.height), .circle) })
             view.layout()
-            view.grip.reveal(hover)
             view.displayIfNeeded()
             CATransaction.flush()
             root.addSublayer(try XCTUnwrap(view.layer))
             view.layer?.frame = all
+            for (i, c) in row.circles.enumerated() {
+                let grip = PresentGrip(), window = NSWindow(contentRect: CGRect(origin: .zero, size: c.size), styleMask: .borderless, backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = grip
+                keep.append(window)
+                grip.name = Self.names[i]
+                grip.layout()
+                grip.reveal(hover == i)
+                grip.displayIfNeeded()
+                CATransaction.flush()
+                root.addSublayer(try XCTUnwrap(grip.layer))
+                grip.layer?.frame = c
+            }
         }
         let image = try draw(root, scale: 1)
         try save(image, name, folder)
@@ -332,7 +344,7 @@ final class PresentShots: XCTestCase {
     }
 
     /// A picture as Core Animation puts it on a screen. `cacheDisplay` adds thin straight lines beside capsules and circles that aren't there.
-    func screen(_ view: some View, _ size: CGSize) async throws -> CGImage {
+    func screen(_ view: some View, _ size: CGSize, wait: Double = 0.3) async throws -> CGImage {
         let host = NSHostingView(rootView: view.preferredColorScheme(.dark))
         host.frame = CGRect(origin: .zero, size: size)
         let window = Sharp(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -341,7 +353,7 @@ final class PresentShots: XCTestCase {
         window.contentView = host
         defer { window.close() }
         host.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .seconds(wait))
         CATransaction.flush()
         let layer = try XCTUnwrap(host.layer)
         window.contentView = nil
@@ -390,7 +402,7 @@ final class PresentShots: XCTestCase {
     /// The desktop with your face, the pill where it goes and what opens from it, as the windows place them.
     private func glass(_ name: String, _ kind: Desk, face d: Double = 200, high: Bool = false, shape: FaceShape = .circle,
                        chat: Bool = true, new: Int = 0, paused: Bool = false, door: PresentModel.Door? = nil, open: PresentDrop.Open = .none,
-                       lines: ChatModel? = nil, corner: PillPlaces.Place? = nil, noCamera: Bool = false, size screen: CGSize = PresentShots.room, _ folder: URL) async throws {
+                       corner: PillPlaces.Place? = nil, noCamera: Bool = false, size screen: CGSize = PresentShots.room, _ folder: URL) async throws {
         let room = CGRect(origin: .zero, size: screen), back = try desk(kind, screen)
         let start = CGRect(x: screen.width - d * shape.ratio - 90, y: high ? screen.height - d - 30 : 40, width: d * shape.ratio, height: d)
         let face = corner == nil ? PillPlaces.over(start, in: room, of: room) : start
@@ -401,7 +413,7 @@ final class PresentShots: XCTestCase {
         clock.time = 134
         let pic = try XCTUnwrap(door.map { if case .knock = $0 { try person(hue: 0.08) } else { try person(hue: 0.6) } } ?? person(hue: 0.6))
         var opened = open
-        var drop = PresentDrop(door: door, above: above, chat: lines)
+        var drop = PresentDrop(door: door, above: above)
         if case .knock? = door { drop.face = NSImage(cgImage: pic, size: CGSize(width: 160, height: 90)) }
         if case .message? = door { drop.tint = ChatTint.guests[1] }
         let notice = door == nil ? 0 : NSHostingController(rootView: drop).sizeThatFits(in: screen).height - Icy.shadow * 2 + PillPlaces.apart
@@ -413,7 +425,6 @@ final class PresentShots: XCTestCase {
             let shown = min(natural, max(120, most(PillPlaces.all, natural)))
             opened = .all(state, height: shown, scrolls: shown < natural)
         }
-        if case .chat = open { opened = .chat(CGSize(width: PillPlaces.chat.width, height: min(PillPlaces.chat.height, max(160, most(PillPlaces.chat.width, PillPlaces.chat.height))))) }
         drop.open = opened
         var dropAt = CGRect.zero
         if door != nil || opened != .none {
@@ -430,7 +441,7 @@ final class PresentShots: XCTestCase {
             put(Image(decorative: me, scale: 1).resizable().scaledToFill().frame(width: face.width, height: face.height)
                 .clipShape(RoundedRectangle(cornerRadius: shape.radius(d), style: .circular))
                 .overlay(RoundedRectangle(cornerRadius: shape.radius(d), style: .circular).strokeBorder(.white.opacity(0.7), lineWidth: 2)), face)
-            put(PresentPill(still: noCamera ? nil : me, noCamera: noCamera, paused: paused, chat: chat, new: new, open: { if case .all = open { .all } else if case .chat = open { .chat } else { .none } }(), clock: clock).padding(Icy.shadow), pill.insetBy(dx: -Icy.shadow, dy: -Icy.shadow))
+            put(PresentPill(still: noCamera ? nil : me, noCamera: noCamera, paused: paused, chat: chat, new: new, open: { if case .all = open { .all } else { .none } }(), clock: clock).padding(Icy.shadow), pill.insetBy(dx: -Icy.shadow, dy: -Icy.shadow))
             if dropAt != .zero { put(drop, dropAt.insetBy(dx: -Icy.shadow, dy: -Icy.shadow)) }
         }
         .frame(width: screen.width, height: screen.height)
@@ -474,7 +485,6 @@ final class PresentShots: XCTestCase {
             let k = kind.rawValue
             try await glass("pill-\(k)", kind, new: 3, folder)
             try await glass("whole-all-\(k)", kind, open: .all(state, height: 0), folder)
-            try await glass("chat-\(k)", kind, open: .chat(PillPlaces.chat), lines: talk(), folder)
             try await glass("notice-copied-\(k)", kind, door: .copied, folder)
             try await glass("notice-knock-\(k)", kind, door: .knock(sam, more: 2, letting: false), folder)
             try await glass("notice-message-\(k)", kind, new: 1, door: .message(from: "b", name: "Dana", text: "the numbers on this slide look different from the deck you sent yesterday, which one is right? https://example.com"), folder)
@@ -485,8 +495,6 @@ final class PresentShots: XCTestCase {
         try await glass("all-everything", .white, face: 150, open: .all(full, height: 0), size: CGSize(width: 1100, height: 1000), folder)
         try await glass("all-alone", .white, chat: false, open: .all(alone, height: 0), folder)
         try await glass("all-below", .white, high: true, open: .all(state, height: 0), folder)
-        try await glass("chat-empty", .white, open: .chat(PillPlaces.chat), lines: ChatModel(), folder)
-        try await glass("knock-over-chat", .busy, door: .knock(sam, more: 0, letting: true), open: .chat(PillPlaces.chat), lines: talk(), folder)
         try await glass("whole-under", .white, chat: false, folder)
         try await glass("whole-top-right", .white, chat: false, corner: .init(x: 1, y: 1), folder)
         try await glass("whole-bottom-left-open", .white, chat: false, open: .all(alone, height: 0), corner: .init(x: 0, y: 0), folder)

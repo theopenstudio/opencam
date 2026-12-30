@@ -146,6 +146,8 @@ final class AppModel: ObservableObject {
     let chatLog = ChatRecorder()
     /// The take goes on with a whole monitor in it, and OpenCam out of the way.
     private(set) lazy var present = PresentModel(self)
+    /// The chat in its own panel, over everything while a call runs.
+    private(set) lazy var floating = FloatingChat(self)
     /// The card that comes before a stream.
     private(set) lazy var invite = StreamInvite(self)
     /// A call with guests who came by link, in the Studio.
@@ -1662,6 +1664,7 @@ final class AppModel: ObservableObject {
         scene.onShared = { [weak self] in
             guard let self else { return }
             shareScreen(call.isOn)
+            floating.start()
             rooms.screenChanged()
         }
         callWatch = call.$phase.map { $0 != .off }.removeDuplicates().dropFirst().sink { [weak self] on in MainActor.assumeIsolated { self?.shareScreen(on) } }

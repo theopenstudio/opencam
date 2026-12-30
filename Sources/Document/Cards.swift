@@ -63,6 +63,8 @@ package struct Card: Codable, Equatable {
 
     /// All of it shows, like a shared screen, though it's a camera's card: the main picture of a screen recording. New in 1.107.
     package var whole: Bool?
+    /// A person as a little ball: a small circle on top of the layout, which is made as if they weren't in it. nil: a tile, or a face, like the others. New in 1.139.
+    package var ball: Bool?
 
     /// What is in the middle of the box, as fractions of the card's picture as filmed, from the top left, and how much closer it is than just filling the box.
     package struct Crop: Codable, Equatable {
@@ -165,8 +167,9 @@ extension SceneLayout {
         package var arrangement: Arrangement?
         package var mode: Mode
         package var cards: [CardSource]
+        package var balls: Set<CardSource> = []
     }
-    package var look: Look { .init(arrangement: arrangement, mode: arrangement == nil ? mode : .camera, cards: arrangement == nil ? [] : shownCards) }
+    package var look: Look { .init(arrangement: arrangement, mode: arrangement == nil ? mode : .camera, cards: arrangement == nil ? [] : shownCards, balls: Set(balls)) }
 
     /// The cards that aren't hidden, in order.
     package var shownCards: [CardSource] {
@@ -259,7 +262,7 @@ extension SceneLayout {
         if left == [.me] { return inMode(.camera, shape) }
         // One monitor that is left fills the picture, with you in the corner.
         let several = arrangement == .monitors || arrangement == .staggered, next = several && left.filter(\.isScreen).count == 1 ? Arrangement.round : arrangement ?? .side
-        return with(left.count == 1 ? .solo : next, left, off: Self.ordered(has).filter { !left.contains($0) }, shape)
+        return with(left.count == 1 ? .solo : next, left, off: Self.ordered(has).filter { !left.contains($0) }, shape, keeping: true)
     }
 
     /// With a card that was hidden, or wasn't there.
@@ -271,7 +274,7 @@ extension SceneLayout {
         if source.isScreen, on.contains(where: \.isScreen), next != .monitors, next != .staggered { next = .monitors }
         // Two people and a screen in equal shares would leave the screen too small to read.
         if next == .side || next == .stack, all.contains(where: \.isScreen), all.filter({ !$0.isScreen }).count > 1 { next = .beside }
-        return with(next, next == .speaker ? all : Self.ordered(all), off: Self.ordered(has).filter { !all.contains($0) }, shape)
+        return with(next, next == .speaker ? all : Self.ordered(all), off: Self.ordered(has).filter { !all.contains($0) }, shape, keeping: true)
     }
 
     /// Where the shared screen is, in a layout where it can be at either end. nil: it can't. `tall`: the frame is.
@@ -296,12 +299,13 @@ extension SceneLayout {
 
     /// Two or more tiles share the frame in rows, so there can be space between them. The other layouts have their own, and one alone has none.
     package var canGap: Bool {
-        guard let arrangement, shownCards.count > 1 else { return false }
+        let tiles = self.tiles
+        guard let arrangement, tiles.count > 1 else { return false }
         switch arrangement {
         case .side, .stack, .wider: return true
         case .solo, .speaker, .monitors, .staggered: return false
         // Without a screen, or without people, these are a row.
-        case .stage, .beside, .round, .edge: return !shownCards.contains(where: \.isScreen) || shownCards.allSatisfy(\.isScreen)
+        case .stage, .beside, .round, .edge: return !tiles.contains(where: \.isScreen) || tiles.allSatisfy(\.isScreen)
         }
     }
 
@@ -313,7 +317,8 @@ extension SceneLayout {
         return new
     }
 
-    private func with(_ arrangement: Arrangement, _ on: [CardSource], off: [CardSource], _ shape: FrameShape) -> SceneLayout {
+    /// `keeping`: one comes or goes and the others stay as they were. A little ball stays one where it is, and so does a face that floats over a screen in the same layout.
+    private func with(_ arrangement: Arrangement, _ on: [CardSource], off: [CardSource], _ shape: FrameShape, keeping: Bool = false) -> SceneLayout {
         var new = self
         new.arrangement = arrangement
         new.stack = nil
@@ -326,6 +331,8 @@ extension SceneLayout {
         for i in new.cards!.indices {
             if round.contains(new.cards![i].source) { new.cards![i].circle = true }
             if whole.contains(new.cards![i].source) { new.cards![i].whole = true }
+            guard keeping, let was = card(new.cards![i].source), !was.source.isScreen, was.ball == true || floats && arrangement == self.arrangement else { continue }
+            (new.cards![i].ball, new.cards![i].box, new.cards![i].crop, new.cards![i].level) = (was.ball, was.box, was.crop, was.level)
         }
         // What a version from before cards shows.
         new.mode = on.contains(where: \.isScreen) ? .background : .camera
@@ -376,6 +383,16 @@ extension SceneLayout {
         // Never an empty picture while the camera is there.
         if there.isEmpty { there = real(.me).map { [(.me, $0)] } ?? [] }
         guard !there.isEmpty, frame.width > 0, frame.height > 0 else { return [] }
+        // Little balls are on top of a layout that is made without them. One that is alone fills the picture, like anybody.
+        let small = there.count > 1 ? there.filter { card($0.source)?.ball == true } : []
+        if !small.isEmpty {
+            var rest = self
+            for s in small { rest = rest.with(s.source) { $0.hidden = true } }
+            let under = small.count == there.count ? [] : rest.ownPlaces(in: frame, mirrored: mirrored, size: size)
+            return under + zip(small, Self.ballPlaces(small.count, in: frame)).map { card, r in
+                .init(source: card.source, box: r, picture: covering(card.source, card.size, r, mirrored: mirrored.contains(card.source), centered: true), radius: r.width / 2)
+            }
+        }
         let W = frame.width, H = frame.height, least = min(W, H), gap = least * 0.025, tall = H > W
 
         /// One card in its place.
@@ -534,7 +551,7 @@ extension SceneLayout {
     }
 
     /// `size` grown until it covers `box`, from the middle, moved only as far as the face needs. In a narrow place the face is in the middle. The first camera's zoom counts too.
-    private func covering(_ source: CardSource, _ size: CGSize, _ box: CGRect, mirrored: Bool) -> CGRect {
+    private func covering(_ source: CardSource, _ size: CGSize, _ box: CGRect, mirrored: Bool, centered: Bool = false) -> CGRect {
         var k = max(box.width / size.width, box.height / size.height)
         let zoomed = source == .me && isZoomed
         if zoomed { k *= CGFloat(min(zoom ?? 1, Self.mostZoom)) }
@@ -543,7 +560,7 @@ extension SceneLayout {
         var x = -spareX * (1 + px) / 2, y = -spareY * (1 + py) / 2
         if !zoomed, var face = cards?.first(where: { $0.source == source })?.face {
             if mirrored { face.origin.x = 1 - face.maxX }
-            let narrow = arrangement == .wider || arrangement == .round || arrangement == .edge
+            let narrow = centered || arrangement == .wider || arrangement == .round || arrangement == .edge
             func shift(_ at: CGFloat, _ from: CGFloat, _ to: CGFloat, _ length: CGFloat, _ spare: CGFloat) -> CGFloat {
                 // Wider than the place, or a place so narrow that next to its edge looks cut off: its middle.
                 let new = to - from > length || narrow ? length / 2 - (from + to) / 2 : at + from < 0 ? -from : at + to > length ? length - to : at
