@@ -36,7 +36,7 @@ struct EditorLayoutBar: View {
                           own: edit.take.ofScreen ? edit.layoutChoices(at: head.recorded) : nil) { scene in
                     if let choice = edit.layoutChoices(at: head.recorded).first(where: { $0.scene == scene }) { edit.pickLayout(choice) }
                 }
-                .environment(\.screenShapes, edit.screenShapes(at: head.recorded))
+                .environment(\.screenShapes, edit.screenShapes(at: head.recorded)).environment(\.filmedKinds, edit.filmedKinds)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 PillMenu { LayoutPartMenu(edit: edit, time: head.recorded, scene: stage.scene) } face: { Text("This part") }
                     .fixedSize().focusable(false).howTo("Layout for a part or the whole take")
@@ -84,7 +84,7 @@ private struct LayoutPartMenu: View {
     var body: some View {
         let t = time
         MonitorItems(edit: edit, time: t)
-        if edit.hasMonitors { Divider() }
+        if edit.hasSeveral || edit.filmed(at: t) != nil { Divider() }
         Button("Use for the Whole Take") { edit.layoutForAll() }
         Button("Split View Here") { edit.splitScreen() }.disabled(!edit.canSplitScreen).howTo("Split")
         if edit.canJoinScreen(at: t) { Button("Join with the Part Before") { edit.joinScreen(at: t) } }

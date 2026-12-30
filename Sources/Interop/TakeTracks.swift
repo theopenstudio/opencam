@@ -53,6 +53,8 @@ package struct TakeTracks: Equatable, Sendable {
         /// What is written for the transcript.
         package var text: String?
 
+        /// Desk or Whiteboard, where a camera filmed the screen.
+        package var called: String?
         /// Tells two people with the same name apart.
         package var who: String?
         package var id: String { [who ?? person ?? "", kind.rawValue, origin.rawValue, "\(number)"].joined(separator: "-") }
@@ -66,7 +68,7 @@ package struct TakeTracks: Equatable, Sendable {
             switch (kind, origin) {
             case (.everyone, _): return "Everyone together"
             case (.transcript, _): return "Transcript"
-            case (.screen, _): plain = number == 1 ? "Screen" : "Screen \(number)"
+            case (.screen, _): plain = called ?? (number == 1 ? "Screen" : "Screen \(number)")
             case (.camera, .card): plain = "Camera file"
             case (.camera, .call): plain = "Call copy"
             case (.camera, _): plain = number == 1 ? "Camera" : "Camera \(number)"
@@ -229,8 +231,9 @@ package struct TakeTracks: Equatable, Sendable {
     private struct Building {
         var tracks: [Track] = []
 
-        private mutating func put(_ piece: Piece, _ kind: Kind, _ number: Int, _ origin: Origin, _ device: String?, _ guest: (id: String, name: String)? = nil) {
+        private mutating func put(_ piece: Piece, _ kind: Kind, _ number: Int, _ origin: Origin, _ device: String?, _ guest: (id: String, name: String)? = nil, called: String? = nil) {
             var track = Track(kind: kind, number: number, origin: origin)
+            track.called = called
             (track.who, track.person) = (guest?.id, guest?.name)
             let i = tracks.firstIndex { $0.id == track.id }
             guard let i else {
@@ -258,10 +261,11 @@ package struct TakeTracks: Equatable, Sendable {
             // Those that were recorded, also if one of them is gone.
             var screens = SceneFile.allScreenURLs(for: movie)
             for file in noted where file.role == .screen { screens.append(movie.deletingLastPathComponent().appendingPathComponent(file.file)) }
+            let names = SceneFile.load(for: movie)?.names ?? [:]
             for (i, url) in screens.enumerated() where !screens[..<i].contains(url) {
                 // Each monitor is a track of its own. The first screen goes by the camera's number, as it always did.
                 let monitor = SceneFile.screenNumber(ofFile: url.lastPathComponent) ?? 0
-                put(await read(url), .screen, monitor == 0 ? number : monitor + 1, origin, nil, guest)
+                put(await read(url), .screen, monitor == 0 ? number : monitor + 1, origin, nil, guest, called: names[.screen(monitor)])
             }
 
             let wav = movie.deletingPathExtension().appendingPathExtension("WAV")

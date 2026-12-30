@@ -3,6 +3,7 @@ import Carbon.HIToolbox
 import CoreMedia
 import Document
 import Editing
+import Render
 import SwiftUI
 
 /// The layout on screen right now, and the changes made during a take.
@@ -28,6 +29,20 @@ final class SceneModel: ObservableObject {
     private var monitorFiles: [Int: Int] = [:]
     private var monitorSwitches: [(at: Double, number: Int, file: Int)] = []
     private var monitorResized: [Int: Double] = [:]
+    /// The desk or the board the second camera films, and how it is looked at. Its number is one of `monitors`. nil: none. See SceneModel+Film.
+    @Published var filmed: FilmedScreen?
+    /// How big its picture is as filmed.
+    var filmRaw: CGSize?
+    let filmView = FilmedPreview()
+    /// Its picture stopped: the layout before that, and the one since. It comes back to the first.
+    var away: (was: SceneLayout, left: SceneLayout)?
+    @Published var search = BoardSearch.off
+    /// Its corners are open to be dragged.
+    @Published var straightening = false
+    var searching: Task<Void, Never>?
+    static var searches = 15, searchPause = 0.8
+    /// The X on it, with no take running: its camera goes off.
+    var onFilmOff: (() -> Void)?
     /// The screen the mouse is on, for when the main one goes away.
     var preferred: (() -> CardSource?)?
 
@@ -174,8 +189,8 @@ final class SceneModel: ObservableObject {
     /// Before something changes. true: something is being dragged.
     var willChange: ((Bool) -> Void)?
 
-    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, gaps: Bool, faces: FaceShape, ground: Ground?, screenSide: ScreenSide?, file: SceneFile }
-    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, gaps: gaps, faces: faces, ground: ground, screenSide: screenSide, file: file) }
+    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, gaps: Bool, faces: FaceShape, ground: Ground?, screenSide: ScreenSide?, file: SceneFile; var filmed: FilmedScreen? = nil }
+    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, gaps: gaps, faces: faces, ground: ground, screenSide: screenSide, file: file, filmed: filmed) }
 
     /// Back to how it was, as if it never changed.
     func restore(_ old: Saved) {
@@ -201,6 +216,9 @@ final class SceneModel: ObservableObject {
             file.add(now, at: s.at)
         }
         for s in monitorSwitches where s.at > last { file.use(s.file, crop: nil, of: s.number, from: s.at) }
+        // It can have come since, or be another one.
+        if let now = filmed, let one = old.filmed, one.screen == now.screen, one.kind == now.kind { look(one, step: false) }
+        noteFilm()
         onLayout?()
     }
 
@@ -216,6 +234,8 @@ final class SceneModel: ObservableObject {
     /// The layout for a screen that is being picked.
     private var wanted: SceneLayout?
     private var keys: GlobalKeys?
+    /// Tests have none: they would answer in every app on the Mac.
+    var makesKeys = true
     var onPauseKey: (() -> Void)?
 
     init() {
@@ -271,7 +291,7 @@ final class SceneModel: ObservableObject {
     // MARK: Layouts
 
     /// What the row of pictures shows, in its order, which is also the number keys'. Empty with only you.
-    var choices: [LayoutChoice] { LayoutChoices.row(rowScene, has: sources, frame) }
+    var choices: [LayoutChoice] { LayoutChoices.row(rowScene, has: sources, frame, names: names) }
     /// The layout now, and the side the screen would go to in the next one.
     var rowScene: SceneLayout {
         var now = scene
@@ -449,8 +469,8 @@ final class SceneModel: ObservableObject {
         ask(screen)
     }
 
-    /// The screens in the take, counted.
-    var screenCount: Int { sources.filter(\.isScreen).count }
+    /// The screens in the take, counted. A desk or a board isn't one.
+    var screenCount: Int { shared.count }
 
     /// Add screen: one more screen, window or app beside what is there, with a capture and a file of its own. Before a take and during one.
     func addScreen() {
@@ -462,7 +482,8 @@ final class SceneModel: ObservableObject {
         }
         // The first one's place is free again.
         guard screenSize != nil else {
-            wanted = nil
+            // Next to a desk that shows it joins it. Next to only you it is as the first screen always was.
+            wanted = arrangement == nil ? SceneLayout(mode: .overlay) : nil
             return ask(screen)
         }
         let n = nextMonitor, capture = monitor(n)
@@ -496,12 +517,17 @@ final class SceneModel: ObservableObject {
     /// Takes one screen out of the take. The others go on.
     func remove(_ source: CardSource) {
         guard case let .screen(n) = source else { return }
+        if source == filmed?.source {
+            // During a take it goes on being recorded, so it can be shown again, or later in the editor.
+            if time?() == nil { onFilmOff?() } else { use(scene.hiding(source, has: sources, frame)) }
+            return
+        }
         if n == 0 { screen.stop() } else { removeMonitor(n) }
     }
 
     /// One Add screen made has its first picture: all the screens side by side, your face on the main one.
     private func joined() {
-        guard screenCount > 1 else { return }
+        guard sources.filter(\.isScreen).count > 1 else { return }
         let me = scene.shows(.me)
         var new = scene.arranged(arrangement == .staggered ? .staggered : .monitors, has: sources, main: scene.mainScreen, frame)
         if !me { new = new.hiding(.me, has: sources, frame) }
@@ -576,17 +602,20 @@ final class SceneModel: ObservableObject {
             if let wanted { lay(wanted) } else if first, arrangement != nil { lay(scene.showing(.screen(0), has: sources, frame)) }
             wanted = nil
             callCame()
-            // So they work while you are in the app you are showing.
-            if keys == nil {
-                let numbers = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
-                keys = GlobalKeys(numbers + [kVK_Space]) { [weak self] i in
-                    guard let self else { return }
-                    if i < numbers.count { self.quick(i + 1) } else { self.onPauseKey?() }
-                }
-            }
+            keysOn()
         }
         changed()
         onShared?()
+    }
+
+    /// So they work while you are in the app you are showing, or at the board.
+    private func keysOn() {
+        guard keys == nil, makesKeys else { return }
+        let numbers = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
+        keys = GlobalKeys(numbers + [kVK_Space]) { [weak self] i in
+            guard let self else { return }
+            if i < numbers.count { self.quick(i + 1) } else { self.onPauseKey?() }
+        }
     }
 
     private func soundAndKeysOff() {
@@ -595,6 +624,32 @@ final class SceneModel: ObservableObject {
         laidCall = false
         wantsSound = false
         soundChanged()
+    }
+
+    // MARK: What a camera films. The rest is in SceneModel+Film.
+
+    /// A capture for it, on a number of its own.
+    func newFilm() -> (Int, ScreenCapture) { let n = nextMonitor; return (n, monitor(n)) }
+    func capture(number n: Int) -> ScreenCapture? { monitors[n] }
+    func note(_ one: FilmedScreen) { file.set(one) }
+
+    func filmCame(_ n: Int, _ size: CGSize, raw: CGSize) {
+        if let filmRaw, filmRaw != raw { monitorResized[n] = time?() }
+        filmRaw = raw
+        let first = monitorSizes[n] == nil
+        guard monitorSizes[n] != size else { return }
+        monitorSizes[n] = size
+        if first { keysOn() }
+        onLayout?()
+        onShared?()
+    }
+
+    /// Its picture stopped. Its file and its number stay, for when it is back.
+    func filmLeft(_ n: Int) {
+        let had = sources
+        monitorSizes[n] = nil
+        if hasScreen { gone(.screen(n), had: had) } else { noScreenLeft() }
+        changed()
     }
 
     // MARK: More monitors
@@ -676,8 +731,11 @@ final class SceneModel: ObservableObject {
     /// The layout is left to what happens to `screen`: it is stopped after this, or has stopped already.
     func removeMonitors(all: Bool = false) {
         var had = false
-        for (n, capture) in monitors where all || !added.contains(n) {
+        let before = sources, desk = filmed?.screen
+        var left: [CardSource] = []
+        for (n, capture) in monitors where n != desk && (all || !added.contains(n)) {
             had = had || monitorSizes[n] != nil
+            if monitorSizes[n] != nil { left.append(.screen(n)) }
             capture.onChange = nil
             capture.stop()
             if taking != nil { stopped[n] = capture }
@@ -690,6 +748,11 @@ final class SceneModel: ObservableObject {
             noScreenLeft()
             changed()
         } else if had {
+            // A desk goes on by itself, so a layout about one that went is about the desk now.
+            if filmSize != nil {
+                for one in left { gone(one, had: before) }
+                changed()
+            }
             onShared?()
         }
     }
@@ -744,7 +807,7 @@ final class SceneModel: ObservableObject {
         for (n, capture) in all.sorted(by: { $0.key < $1.key }) {
             group.enter()
             capture.finish(at: end) { problem, _ in
-                if let problem, other == nil { other = "Screen \(n + 1) was not saved: \(problem) The rest is fine." }
+                if let problem, other == nil { other = "\(self.names[.screen(n)] ?? "Screen \(n + 1)") was not saved: \(problem) The rest is fine." }
                 group.leave()
             }
         }
@@ -778,7 +841,7 @@ final class SceneModel: ObservableObject {
         monitorResized = [:]
         stopped = [:]
         nextMonitor = (monitors.keys.max() ?? 0) + 1
-        file = SceneFile(frame: frame, smooth: true)
+        file = SceneFile(frame: frame, smooth: true, filmed: filmed.map { [$0] })
         file.add(scene, at: 0, presenter: presenting)
     }
 }
@@ -796,13 +859,15 @@ struct ScreenMenu: View {
     var body: some View {
         let shared = scene.hideScreen, said = hidden.said(shared)
         let fills = LayoutChoices.canFill(scene.scene)
+        // Only a desk or a board is there: nothing of the Mac shows, so there is nothing to hide.
+        let desk = scene.screenCount == 0 ? scene.filmed?.kind : nil
         PillMenu {
             Button("Add screen...") { scene.addScreen() }
-            Button("Change screen...") { scene.chooseScreen() }
+            if scene.screenCount > 0 { Button("Change screen...") { scene.chooseScreen() } }
             if scene.screenCount > 1 {
-                ForEach(scene.sources.filter(\.isScreen), id: \.self) { source in Button("Remove \(scene.screenName(source))") { scene.remove(source) } }
+                ForEach(scene.shared, id: \.self) { source in Button("Remove \(scene.screenName(source))") { scene.remove(source) } }
                 Button("Remove all screens") { scene.removeScreens() }
-            } else {
+            } else if scene.screenCount > 0 {
                 Button("Remove screen") { scene.removeScreens() }
             }
             if scene.podcast { Toggle("Record its sound", isOn: Binding(get: { scene.wantsSound }, set: { _ in scene.toggleSound() })) }
@@ -815,19 +880,27 @@ struct ScreenMenu: View {
             if scene.scene.canGap { Toggle("Margins", isOn: $scene.gaps) }
             if floating { Menu("Faces") { FaceChoices(shape: scene.faces) { scene.faces = $0 } } }
             if let size = scene.recorded { Text("Screen \(Int(size.width))x\(Int(size.height))") }
-            Divider()
-            HideItems(items: hidden.items(shared))
+            if scene.filmed != nil { Divider(); FilmItems(scene: scene) }
+            if scene.screenCount > 0 {
+                Divider()
+                HideItems(items: hidden.items(shared))
+            }
         } face: {
-            HideIcon(recording: recording)
-            if !compact { Text("Screen") }
-            if let said {
+            if let desk {
+                Image(systemName: desk.icon)
+                if !compact { Text(desk.name) }
+            } else {
+                HideIcon(recording: recording)
+                if !compact { Text("Screen") }
+            }
+            if desk == nil, let said {
                 if !compact { Text(said).foregroundStyle(.quiet) }
                 else if said == "Nothing is hidden" { Image(systemName: "eye") } else { Text("\(hidden.count)").foregroundStyle(.quiet) }
             }
         }
         .onAppear { hidden.look() }
         .onHover { if $0 { hidden.look() } }
-        .accessibilityLabel(["Screen layout", said].compactMap { $0 }.joined(separator: ", ")).howTo("Add screen", nativeTooltip: tip)
+        .accessibilityLabel([desk.map { "\($0.name) layout" } ?? "Screen layout", desk == nil ? said : nil].compactMap { $0 }.joined(separator: ", ")).howTo("Add screen", nativeTooltip: tip)
     }
 }
 
@@ -861,17 +934,19 @@ struct FaceChoices: View {
 struct RemoveScreenButton: View {
     @ObservedObject var scene: SceneModel
     @ObservedObject var full: FullPicture
+    var taking = false
 
     var body: some View {
         let several = scene.screenCount > 1
         ForEach(scene.corners.keys.sorted { ($0.screenNumber ?? 0) < ($1.screenNumber ?? 0) }, id: \.self) { source in
-            let name = several ? "Remove \(scene.screenName(source))" : "Remove screen"
+            let film = source == scene.filmed?.source
+            let name = film ? "\(taking ? "Hide" : "Turn off") \(scene.screenName(source).lowercased())" : several ? "Remove \(scene.screenName(source))" : "Remove screen"
             Button { scene.remove(source) } label: {
                 Image(systemName: "xmark.circle.fill").font(.system(size: 22)).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.7))
             }
             .buttonStyle(.plain).focusable(false)
             .accessibilityLabel(name)
-            .howTo("Remove screen", several ? name : nil)
+            .howTo("Remove screen", film ? (taking ? "Hides it from the video. It goes on being recorded, so you can show it again." : "Turns the second camera off.") : several ? name : nil)
             .opacity(full.on && !full.shown ? 0 : 1).allowsHitTesting(!full.on || full.shown)
             .position(scene.corners[source] ?? .zero)
         }

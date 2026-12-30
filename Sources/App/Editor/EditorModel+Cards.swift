@@ -236,7 +236,7 @@ extension EditorModel {
         data.rows = items.map { source in
             let name: String = switch source {
             case let .guest(id): timeline.guest(id)?.name ?? SceneLayout.name(source)
-            case let .screen(n): screens > 1 ? "Screen \(n + 1)" : "Screen"
+            case let .screen(n): names[source] ?? (screens > 1 ? "Screen \(n + 1)" : "Screen")
             default: Self.cardName(source, ofScreen: shared)
             }
             return .init(source: source, name: name, screen: isScreenItem(source), stretches: data.stretches[source] ?? [])
@@ -435,7 +435,8 @@ extension EditorModel {
         maker.maximumSize = CGSize(width: 1600, height: 1600)
         maker.requestedTimeToleranceBefore = EditMedia.time(0.5)
         maker.requestedTimeToleranceAfter = EditMedia.time(0.5)
-        guard let read = try? await maker.image(at: EditMedia.time(t)), let image = media.covered(read.image, file: screen.url, at: [t, read.actualTime.seconds]) else { return nil }
+        guard let read = try? await maker.image(at: EditMedia.time(t)), var image = media.covered(read.image, file: screen.url, at: [t, read.actualTime.seconds]) else { return nil }
+        if let look = s.media.layouts(timeline).filmed(n) { image = FilmedPicture.image(image, look) }
         return image.cropping(to: s.scene.visible(CGSize(width: image.width, height: image.height), of: source)) ?? image
     }
 }

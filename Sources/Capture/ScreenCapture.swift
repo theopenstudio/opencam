@@ -28,6 +28,15 @@ package final class ScreenCapture: NSObject {
     private var watching = false  // main
     private var latest: CVPixelBuffer?  // queue
     private var fresh = false  // queue
+    private var urls: ((Int) -> URL)?  // queue
+    private var source = 0  // queue
+    /// A camera films it, so its pictures come through `film`, each with its own time.
+    private var filmed = false  // queue
+    private var filmSize: CGSize?  // queue
+    /// How a filmed picture is to be looked at, for `display` only. The file gets what the camera sent. On a queue of its own.
+    package var develop: ((CVPixelBuffer) -> CVPixelBuffer?)?  // showing
+    private let showing = DispatchQueue(label: "recorder.screen.show", qos: .userInteractive)
+    private var isShowing = false  // queue
     private var writer: ScreenWriter?  // queue
     private var timer: DispatchSourceTimer?  // queue
     private var timing = false  // main: a take is in progress
@@ -235,7 +244,7 @@ package final class ScreenCapture: NSObject {
         native = nil
         refit?.cancel()
         SCContentSharingPicker.shared.isActive = false
-        queue.async { self.latest = nil }
+        queue.async { (self.latest, self.filmed, self.filmSize) = (nil, false, nil) }
         display.flushAndRemoveImage()
         onChange?(nil, nil)
         tellHides(always: true)
@@ -470,31 +479,79 @@ package final class ScreenCapture: NSObject {
             finishing = DispatchGroup()
             troubles = []
             lost = 0
-            var source = 0
+            source = 0
+            urls = url
             let t = DispatchSource.makeTimerSource(queue: queue)
             t.schedule(deadline: .now(), repeating: 1.0 / 30)
             t.setEventHandler { [weak self] in
-                guard let self, let latest = self.latest, var writer = self.writer, let now = time() else { return }
-                let dims = CGSize(width: CVPixelBufferGetWidth(latest), height: CVPixelBufferGetHeight(latest))
-                if let old = writer.size, old != dims, source + 1 < Self.most {
-                    self.close(writer, at: now.seconds)
-                    source += 1
-                    writer = ScreenWriter(url: url(source))
-                    self.writer = writer
-                    self.fresh = true
-                    let n = source, crop = self.look.flatMap { $0.frame == dims ? $0.crop : nil }
-                    DispatchQueue.main.async {
-                        self.onSource?(n, now.seconds, crop)
-                        if n + 1 >= Self.most, self.timing { self.fileSize = dims; self.fitLater() }
-                    }
-                }
+                guard let self, let latest = self.latest, let now = time(), let writer = self.writer(for: latest, at: now.seconds) else { return }
                 // A still screen sends nothing. Once a second keeps the file healthy.
-                guard self.fresh || now.seconds - writer.last >= 1 else { return }
+                guard self.fresh && !self.filmed || now.seconds - writer.last >= 1 else { return }
                 self.fresh = false
                 writer.append(latest, at: now)
             }
             t.resume()
             timer = t
+        }
+    }
+
+    /// On `queue`. The file for this picture: the one being written, or the next one when the size is another.
+    private func writer(for image: CVPixelBuffer, at now: Double) -> ScreenWriter? {
+        guard let writer, let urls else { return nil }
+        let dims = CGSize(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image))
+        guard let old = writer.size, old != dims, source + 1 < Self.most else { return writer }
+        close(writer, at: now)
+        source += 1
+        let next = ScreenWriter(url: urls(source)), n = source, crop = look.flatMap { $0.frame == dims ? $0.crop : nil }
+        self.writer = next
+        fresh = true
+        DispatchQueue.main.async {
+            self.onSource?(n, now, crop)
+            if n + 1 >= Self.most, self.timing { self.fileSize = dims; self.fitLater() }
+        }
+        return next
+    }
+
+    // MARK: A camera in place of a screen
+
+    /// A picture of a desk or a board. `t`: where it goes in the take, nil while there is none or it is paused. On any queue.
+    package func film(_ image: CVPixelBuffer, at t: CMTime?) {
+        queue.async { [self] in
+            filmed = true
+            latest = image
+            // At its own time, not when a timer looks: a hand that moves stays smooth, and in step with your voice.
+            if let t, let writer = writer(for: image, at: t.seconds) { writer.append(image, at: t) }
+            let size = CGSize(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image))
+            if size != filmSize {
+                filmSize = size
+                DispatchQueue.main.async { self.onChange?(size, nil) }
+            }
+            show(image)
+        }
+    }
+
+    /// Its picture stopped. The file holds the last one until it is back, so it stays as long as the take.
+    package func filmStopped() {
+        queue.async { [self] in
+            guard filmSize != nil else { return }
+            filmSize = nil
+            DispatchQueue.main.async { self.onChange?(nil, nil) }
+        }
+    }
+
+    /// The last filmed picture again, after how it is looked at changed.
+    package func showAgain() { queue.async { [self] in if filmed, let latest { show(latest) } } }
+
+    /// The next picture as filmed, or the last one there was.
+    package func lastFilmed(_ done: @escaping (CVPixelBuffer?) -> Void) { queue.async { [self] in done(filmed ? latest : nil) } }
+
+    /// On `queue`. One at a time: when the Mac is busy the preview skips, never the file.
+    private func show(_ image: CVPixelBuffer) {
+        guard !isShowing else { return }
+        isShowing = true
+        showing.async { [self] in
+            SecondCapture.show(develop?(image) ?? image, in: display)
+            queue.async { self.isShowing = false }
         }
     }
 

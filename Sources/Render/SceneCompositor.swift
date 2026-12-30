@@ -29,6 +29,8 @@ struct CardTrack {
     let cubes: [(at: Double, cube: Data?)]
     /// A monitor's: when it has a picture. nil: whenever its track gives one.
     var has: [CMTimeRange]? = nil
+    /// A desk or a board that a camera filmed: how it is looked at, from when.
+    var films: [(at: Double, look: FilmedScreen?)] = []
 }
 
 /// The layouts a mask was drawn over.
@@ -178,7 +180,8 @@ package final class SceneCompositor: NSObject, AVVideoCompositing {
                 let went = left(card.source), now = went ?? now
                 if went == nil, !SceneInstruction.has(card.has, at: now) { continue }
                 guard let frame = image(went == nil ? card.track : plan.stills[card.source]) else { continue }
-                let up = Self.upright(frame, card.turns.last { $0.at <= now + 0.0005 }?.transform ?? card.turns.first?.transform ?? .identity)
+                var up = Self.upright(frame, card.turns.last { $0.at <= now + 0.0005 }?.transform ?? card.turns.first?.transform ?? .identity)
+                if let look = (card.films.last { $0.at <= now + 0.0005 } ?? card.films.first)?.look { up = FilmedPicture.draw(up, look) }
                 others[card.source] = card.cubes.last { $0.at <= now + 0.0005 }?.cube.map { GradeTools.apply(cube: $0, to: up) } ?? up
             }
             let screen = image(left(.screen(0)) != nil ? plan.stills[.screen(0)] : SceneInstruction.has(plan.screenHas, at: now) ? plan.screen : nil), recorded = plan.blurs.isEmpty ? 0 : Timeline.recorded(now, plan.pieces)

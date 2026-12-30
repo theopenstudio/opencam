@@ -95,6 +95,7 @@ Presenter mode is tested with a made-up camera and made-up monitors, and the pic
 | 2026-12-28 | Presenting showed every app on the monitor. | **Hide from Screen** in the menu, with the [same list](hide-from-screen.md) as everywhere (ARI-1287). |
 | 2026-12-28 | A circle was the only way a face could float over the screen. | Face Shape: Circle, Square or Wide, the same for everybody, changed at any time, and kept as part of the layout (ARI-1283). |
 | 2026-12-28 | To point at something you could only move the mouse over it. | [The pen](pen.md): draw on the monitor, with `Control+Option+D` or the pen on the pill. It is the one window of OpenCam that is in the picture. |
+| 2026-12-29 | A second camera can film your desk while you present. | Your monitor is what shows, and the desk is recorded beside it, so it can be shown later. See [Desk and whiteboard](desk.md). |
 
 ## Code
 

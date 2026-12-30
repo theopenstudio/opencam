@@ -163,6 +163,8 @@ struct MainView: View {
     @ViewBuilder private var guides: some View {
         if model.showHelp { HowToOverlay(model: model).environment(\.windowSize, size) }
         if model.closingCall { ClosingCall(model: model, call: model.call) }
+        // Over the whole window: in a small one the picture has no room for corners to drag.
+        if model.recording || model.previewAtHome { LiveCorners(scene: model.scene) } else if let edit = model.edit { EditorCorners(edit: edit) }
         if model.showWhatsNew { WhatsNewOverlay(model: model).environment(\.windowSize, size) }
     }
 

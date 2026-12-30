@@ -2,6 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.138 (2026-12-29)
+
+- Your iPhone as a second camera has a job. Click Picture, or the camera menu, and choose Another angle, Desk from above or Whiteboard.
+- A desk or a board fills the picture with your face over it, like a screen: the same layouts and number keys, also while you record, and all of it can be changed on the View row later.
+- Desk from above uses the iPhone's Desk View. One phone can film you and your desk at the same time. Line up the phone opens Apple's window for it.
+- A whiteboard is made straight by itself. Drag its corners, turn it, or turn off Easier to read, before, during or after a take. The recording stays as it was filmed.
+- A phone that drops out never stops the take. What it filmed is kept, and it comes back by itself.
+
 ## 1.137 (2026-12-29)
 
 - In a room the Side panel shows who is at the door, who is in, and who you invited and are still waiting for (ARI-1364).

@@ -196,12 +196,12 @@ package struct EditMedia {
         out[.camera2] = one(t.angles?[file], fills, t)
         for g in t.guests ?? [] { out[.guest(g.id)] = one(g.pictures?[file], guests, Timeline()) }
         if let m = recording(named: file), !m.monitors.isEmpty {
-            let scene = m.layouts(t).scene(at: start)
+            let plan = m.layouts(t), scene = plan.scene(at: start)
             for n in 1...m.monitors.count {
                 guard let screen = m.file(of: n, in: scene), screen.range.start.seconds < end else { continue }
                 let stops = screen.range.end.seconds
                 guard stops + (stops > m.ownLength - Self.held ? Self.held : 0) > start else { continue }
-                out[.screen(n)] = screen.size
+                out[.screen(n)] = plan.filmed(n)?.size(of: screen.size) ?? screen.size
             }
         }
         return out
@@ -256,6 +256,7 @@ package struct EditMedia {
     package func layouts(_ t: Timeline) -> SceneFile {
         var file = scenes ?? SceneFile()
         if let new = t.scenes?[movie.lastPathComponent] { file.changes = new }
+        if let new = t.filmed?[movie.lastPathComponent] { file.filmed = new }
         file.frame = frame(t)
         return file
     }
@@ -367,7 +368,7 @@ package struct EditMedia {
         let hasScreen = everything.contains(where: \.hasScreen)
         let screenOut = videoOut != nil && everything.contains(where: { $0.screens.contains { $0 != nil } }) ? out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
         /// Camera 2 and each guest with a picture, on a track of their own where their card shows.
-        struct Own { let source: CardSource, track: AVMutableCompositionTrack; var turns: [(at: Double, transform: CGAffineTransform)] = [], colors: [(at: Double, grade: Grade?)] = [], has: [CMTimeRange] = [] }
+        struct Own { let source: CardSource, track: AVMutableCompositionTrack; var turns: [(at: Double, transform: CGAffineTransform)] = [], colors: [(at: Double, grade: Grade?)] = [], has: [CMTimeRange] = [], films: [(at: Double, look: FilmedScreen?)] = [] }
         var owns: [Own] = []
         let people = t.guests ?? []
         /// What each picture is made of, for the stills of those that leave in a smooth move.
@@ -465,6 +466,7 @@ package struct EditMedia {
                             }
                             guard let put = try Self.put(screen, run.range, on: track, at: at + (Self.time(run.range.start) - range.start), hold: true), let i else { continue }
                             owns[i].has.append(put.filled)
+                            owns[i].films.append((total + run.range.start - r.start, plan.filmed(n)))
                             puts[.screen(n), default: []].append((put.at, screen.track, put.part, screen.url))
                             cover(owns[i].track, screen.url, at: put.at, part: put.part, filled: put.filled)
                         }
@@ -534,7 +536,7 @@ package struct EditMedia {
         let room = room(t)
         stretched = stretched.filter { r in r.fixes.contains { $0.ratio != nil } }
         let zoomed = scenes.contains { $0.scene.isZoomed }, arranged = scenes.contains { $0.scene.arrangement != nil || $0.scene.isPlaced }
-        let cards = owns.map { CardTrack(source: $0.source, track: $0.track.trackID, turns: $0.turns, cubes: $0.colors.map { ($0.at, $0.grade.flatMap { GradeTools.cube($0) }) }, has: $0.source.isScreen ? $0.has : nil) }
+        let cards = owns.map { CardTrack(source: $0.source, track: $0.track.trackID, turns: $0.turns, cubes: $0.colors.map { ($0.at, $0.grade.flatMap { GradeTools.cube($0) }) }, has: $0.source.isScreen ? $0.has : nil, films: $0.films.contains { $0.look != nil } ? $0.films : []) }
         let whole = videoSize(t, size), resized = whole != frameSize(t)
         let laid = videoOut == nil ? LaidLayers() : try layLayers(t, pieces: pieces, in: out, size: whole)
         let dark = videoOut == nil ? [] : t.blacked(pieces, in: length)

@@ -586,6 +586,10 @@ Record over and Insert stay in the editor and ask first. Continue Recording open
 | Fix a picture a camera stretched when it switched shape in the middle of a recording, from one moment on, snapped to the switch | Right-click the picture, the Picture row or a part, Fix Stretched Picture | Drawing, times with cuts and several recordings, snapping and undo tested with generated video. Real camera files not tried |
 | Save a small reference picture when the camera films on its own card | Automatic | Tested with generated video |
 | Record a second camera at the same time, no sound, added as camera 2 | Picture, Second camera | Writing both files on one clock, through pauses and failures, tested with generated video. Real cameras built, not tried |
+| Choose what a second camera is for: another angle, your desk from above, or a whiteboard | Picture or the camera menu, Second camera | Choosing, what can work and the advice tested with made-up cameras. Not tried with a real phone |
+| Show your desk or a whiteboard big with your face over it, in every layout, before, during and after a take | The row of layouts, or `1` to `9` | Live layout, files, editor and export tested with drawn pictures. Not tried with a real phone |
+| Straighten a whiteboard by itself or by its corners, turn it, make it easier to read | Picture, right-click the picture, or This part in the editor | Finding, drawing and that the export is as shown tested with drawn boards. Dragging built |
+| A phone that stops in the middle of a take costs nothing, and comes back by itself | Automatic | Tested with a made-up phone. Not with a real call or cable |
 | Add a second camera's file, lined up by sound, and switch between the two cameras for a part or from the playhead | Right-click a take or Picture, Add Second Camera. `1` and `2` in the editor | Tested with generated video |
 | Use a camera's own file as the picture, lined up by sound | Right-click a take, Replace Picture | Tested with generated video, and the sound of one real take with nine pauses |
 | Record while the camera films on its own card, then attach its file | Camera menu, Camera records to its own card | Choosing the clip and the black picture tested, recording it in the app built |
@@ -605,6 +609,7 @@ Everything the app does, by area. Click a row to read how.
 
 - **Recording and fixing as you go**: Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.
 - **Screen sharing**: Show a window or app while you talk, over you, under you or side by side. Switch any time, even while recording.
+- **Your desk or a whiteboard, with your iPhone**: Your iPhone films your desk from above, or a whiteboard, and it fills the picture with your face over it, as a screen does.
 - **Show a whole monitor**: Presenter mode: OpenCam gets out of the way, your face floats on the monitor, and both go into your take. With several monitors, take more than one.
 - **People in a room**: Open a room, and people join by a link. You see each other and talk, in presenter mode too, and everyone is recorded apart.
 - **Quick screen recording**: Record an area, a window or a whole screen from the menu bar, and drag the video into a message.
@@ -751,6 +756,20 @@ To change when one shows, open the take and use the View row of the timeline.
 - **Monitors after recording**: For a take with several monitors. Under the video, open This part, or right-click a bar on the View row. Under Monitors, Whole Take, pick Follow My Mouse, Side by Side or Staggered. Under Main Monitor, This Part, pick the monitor that part is about. The View row says which monitor each part shows.
 - **Layout Changes**: How one layout becomes the next in the finished video. Smooth moves you and your screen to their new places in under half a second, and what comes or goes fades. Cut switches at once. After recording, right-click a bar on the View row, or use This part under the video. It's one choice for the whole take. New recordings start on Smooth, and older takes stay on Cut until you change it. While you record, the picture always switches at once.
 - **What gets saved**: Two separate videos, you and your screen. Export puts them together.
+
+#### Desk and whiteboard
+
+A second camera, such as your iPhone, films what you show. It works like a screen: the same layouts and the same number keys.
+
+- **Your iPhone as a second camera, step by step**: 1. Lock your iPhone and bring it near your Mac, or plug it in.
+2. Hover over the picture and click Picture. Under Second camera are three small pictures: Another angle, Desk from above and Whiteboard. Click one. They are in the camera menu too.
+3. The desk or the board fills the picture, with your face over it. Press R to record.
+4. While you record, press 1 for only you, 2 for the desk with your face over it, and 7 for only the desk. The small pictures show the rest. With a screen shared too, or in a vertical frame, the last picture is only the desk.
+5. Stop. Both cameras are saved whole, so you can change what shows later, on the View row.
+- **Film your desk from above**: Click Picture, then Desk from above. An iPhone 11 or later, except the 16e and SE, has Desk View: put it upright on top of your screen with its back cameras toward you, and it shows the desk in front of you. Line up the phone opens Apple's window, which draws the part of the desk that is filmed. The iPhone can be your camera and film your desk at the same time, or only film the desk next to another camera. With any other camera, hang it above the desk, looking down.
+- **Film a whiteboard**: Click Picture, then Whiteboard, and point the camera at the board with all four corners in the picture. OpenCam looks for the corners and makes the board straight, and Easier to read is on. An iPhone that is already your camera can't film a board too: pick another camera for you first.
+- **Straighten a whiteboard**: For a desk or a board: click Picture, or right-click the picture. Straighten shows the whole picture with four corners. Drag them onto the corners of the board, or click Find it. Whole picture takes it away. Rotate turns it a quarter. Easier to read makes the white whiter and the ink darker, and adds nothing. All of it changes only how it shows, during a take too. The file keeps what the camera saw, so you can change it in the editor: right-click the desk or the board, or use This part.
+- **If the phone stops**: A call, a loose cable or walking away with it stops its picture. Your take goes on, you fill the picture, and what the phone filmed is kept. When it is back, so is your layout. In its own file, its last picture stays for the time it was away.
 
 #### Presenter mode
 
@@ -1228,7 +1247,7 @@ Your mic, cuts and notes stay. Undo brings the old picture back.
 - **Reference picture**: What the Mac's camera sees while your real camera films. It lets you see yourself, edit before the camera's file is attached, and have something if the camera fails. It's saved small, at 720p or less. Choose Off in the Picture panel to save only sound.
 - **Attach the camera file**: Takes filmed that way say Waiting for camera file. Put the card in your Mac, or import the clip. When OpenCam offers to attach it, click Attach, check that the two pictures match, and click Use This Picture.
 - **Replace the picture**: Recorded here while another camera filmed you too? Right-click the take, choose Replace Picture with Camera File and pick its video. It's lined up by sound, part by part if you paused. Your cuts stay, and Undo brings the old picture back.
-- **Second camera while recording**: Click Picture and choose a Second camera, a different camera from the first. It films at the same time with no sound, and is added to the take as camera 2. A small live picture of it shows in the corner while you record, and is not recorded. If it fails, your take goes on and what it filmed is kept. It isn't used when your camera records to its own card. Press 1 or 2 in the editor to switch.
+- **Second camera while recording**: Click Picture and choose a Second camera, a different camera from the first. Pick Another angle under it. It films at the same time with no sound, and is added to the take as camera 2. A small live picture of it shows in the corner while you record, and is not recorded. If it fails, your take goes on and what it filmed is kept. It isn't used when your camera records to its own card. Press 1 or 2 in the editor to switch. To show a desk or a whiteboard big while you record, see Desk and whiteboard.
 - **Second camera**: Filmed with two cameras? Right-click the take or the Picture row and choose Add Second Camera, then pick the other camera's video. It's lined up by sound and nothing changes yet. Remove Second Camera in the same menu takes it away, and Undo brings it back.
 - **Flip the picture**: Is your picture the wrong way around? Right-click the take and choose Flip Picture. In the editor, it's in the Picture menu. Screen shares aren't flipped, and Undo takes it back. A raw package keeps the picture as it was recorded.
 - **Fix a stretched picture**: Did another app switch your camera to a different shape in the middle of a take, so faces look too tall from one moment on? Move the playhead there, right-click the picture and choose Fix Stretched Picture. Pick the shape the camera had, Wide (16:9) or 4:3. It sticks to the moment the camera switched if that was close. It fixes that recording from there to its end, and the picture fills the frame. Remove the Fix and Undo take it back. The recording isn't changed.
@@ -1277,6 +1296,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.138**: Your iPhone films your desk or a whiteboard. Click Picture, then Desk from above or Whiteboard: it fills the picture with your face over it, and the number keys switch while you record. A whiteboard is made straight and easier to read by itself.
 - **Version 1.137**: In a room, the panel shows who is in, who waits and who you invited and are still waiting for. Mute and Remove are on each guest's card, and Invite again on each invite. Leave and Close room are at the bottom of the panel, and Active rooms under Studio say how many are in each.
 - **Version 1.136**: Presenter mode records nothing until you click Record. The pill says Presenting, the menu bar does too, and the green button is at the far right. In a room it stays on when a recording ends.
 - **Version 1.135.2**: Delete what you just recorded. After you stop, click Delete on the saved line or under the recording bar, and Put it back brings it back. The last take card has a trash can too.

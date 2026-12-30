@@ -8,24 +8,26 @@ import SwiftUI
 /// Every one is whole in its own file, so all of this only changes layouts.
 extension EditorModel {
     /// There is a choice about monitors to make. A take with one screen has the menus it always had.
-    var hasMonitors: Bool { !podcast && laid.contains { $0.media.screenSources.count > 1 } }
+    var hasMonitors: Bool { !podcast && laid.contains { s in s.media.screenSources.count > 1 && s.media.screenSources.filter { s.media.layouts(timeline).names[$0] == nil }.count > 1 } }
+    /// More than one screen, where a desk or a board that a camera filmed counts too.
+    var hasSeveral: Bool { !podcast && laid.contains { $0.media.screenSources.count > 1 } }
 
     /// The pictures of the monitors beside the first one at `local` of a recording. One that was unplugged has none after that.
     func monitorSizes(_ media: EditMedia, _ scene: SceneLayout, at local: Double) -> [CardSource: CGSize] {
         var out: [CardSource: CGSize] = [:]
         for n in media.monitors.indices.map({ $0 + 1 }) {
-            if let file = media.file(of: n, in: scene), file.range.containsTime(EditMedia.time(local)) { out[.screen(n)] = file.size }
+            if let file = media.file(of: n, in: scene), file.range.containsTime(EditMedia.time(local)) { out[.screen(n)] = media.layouts(timeline).filmed(n)?.size(of: file.size) ?? file.size }
         }
         return out
     }
 
-    /// The shape of each monitor's picture there, for the small drawings of the layouts. Empty with one screen.
+    /// The shape of each monitor's picture there, for the small drawings of the layouts. Empty with one screen that isn't a desk or a board.
     func screenShapes(at t: Double) -> [CardSource: CGSize] {
-        guard hasMonitors, let s = layout(at: t) else { return [:] }
+        guard !podcast, let s = layout(at: t), hasSeveral || s.media.layouts(timeline).filmed != nil else { return [:] }
         var out: [CardSource: CGSize] = [:]
         for source in s.media.screenSources {
             guard let n = source.screenNumber, let size = s.media.file(of: n, in: s.scene)?.size else { continue }
-            out[source] = s.scene.visible(size, of: source).size
+            out[source] = s.media.layouts(timeline).filmed(n)?.size(of: size) ?? s.scene.visible(size, of: source).size
         }
         return out
     }
@@ -52,7 +54,8 @@ extension EditorModel {
                 relayout(&new, s.media.movie.lastPathComponent) { file in
                     file.show(way, has: has, in: frameSize) { source in
                         guard let n = source.screenNumber else { return camera }
-                        return s.media.files(of: n).lazy.compactMap { $0 }.first?.size
+                        let size = s.media.files(of: n).lazy.compactMap { $0 }.first?.size, look = s.media.layouts(timeline).filmed(n)
+                        return size.map { look?.size(of: $0) ?? $0 }
                     }
                 }
             }
@@ -61,7 +64,7 @@ extension EditorModel {
 
     /// The monitors that can be the main one at `t`. Empty: there is no choice there.
     func monitorsToShow(at t: Double) -> [CardSource] {
-        guard hasMonitors, layoutPart(at: t) != nil, let s = layout(at: t), s.scene.arrangement != nil, s.scene.way != nil, let main = s.scene.mainScreen else { return [] }
+        guard hasSeveral, layoutPart(at: t) != nil, let s = layout(at: t), s.scene.arrangement != nil, s.scene.way != nil, let main = s.scene.mainScreen else { return [] }
         var there = Set(monitorSizes(s.media, s.scene, at: t - s.offset).keys)
         if let first = s.media.file(of: 0, in: s.scene), first.range.containsTime(EditMedia.time(t - s.offset)) { there.insert(.screen(0)) }
         let all = s.media.screenSources.filter { $0 == main || there.contains($0) }
@@ -72,7 +75,7 @@ extension EditorModel {
     func showMonitor(_ source: CardSource, at t: Double) {
         guard monitorsToShow(at: t).contains(source), let part = layoutPart(at: t), layout(at: t)?.scene.mainScreen != source else { return }
         selection = nil
-        change("Show \(SceneLayout.name(source))") { relayout(&$0, part.file) { $0.change(part.shown) { $0.turned(to: source) } } }
+        change("Show \(SceneLayout.name(source, names))") { relayout(&$0, part.file) { $0.change(part.shown) { $0.turned(to: source) } } }
     }
 }
 
@@ -82,20 +85,21 @@ struct MonitorItems: View {
     let time: Double
 
     var body: some View {
-        if edit.hasMonitors {
-            let way = edit.monitorWay, main = edit.layout(at: time)?.scene.mainScreen, there = edit.monitorsToShow(at: time)
-            Section("Monitors, Whole Take") {
+        if edit.hasSeveral {
+            let way = edit.monitorWay, main = edit.layout(at: time)?.scene.mainScreen, there = edit.monitorsToShow(at: time), monitors = edit.hasMonitors, names = edit.names
+            if monitors { Section("Monitors, Whole Take") {
                 ForEach(MonitorWay.allCases) { one in
                     Toggle(one.menuTitle, isOn: Binding(get: { way == one }, set: { _ in edit.setMonitorWay(one) })).disabled(!edit.canSetMonitorWay)
                 }
-            }
+            } }
             if !there.isEmpty {
-                Section("Main Monitor, This Part") {
+                Section(monitors ? "Main Monitor, This Part" : "Main Screen, This Part") {
                     ForEach(there, id: \.self) { one in
-                        Toggle("Show \(SceneLayout.name(one))", isOn: Binding(get: { main == one }, set: { _ in edit.showMonitor(one, at: time) }))
+                        Toggle("Show \(SceneLayout.name(one, names))", isOn: Binding(get: { main == one }, set: { _ in edit.showMonitor(one, at: time) }))
                     }
                 }
             }
         }
+        FilmedItems(edit: edit, time: time)
     }
 }

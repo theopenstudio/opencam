@@ -220,7 +220,7 @@ struct HiddenScreens: View {
     @ObservedObject var hidden = HiddenFromScreen.shared
 
     var body: some View {
-        ForEach(scene.sources.filter(\.isScreen), id: \.self) { source in
+        ForEach(scene.shared, id: \.self) { source in
             let screen = scene.hideScreen(source)
             HideLine(name: scene.screenName(source), recording: recording, said: hidden.said(screen), note: screen.whole ? nil : hidden.note(picked: screen.picked),
                      items: hidden.items(screen), hidden: hidden)
@@ -236,13 +236,14 @@ extension SceneModel {
 
     /// All that is shared, as one, for Record's pill and the menu on the picture. A monitor that shows everything decides.
     var hideScreen: HideScreen {
-        let all = sources.filter(\.isScreen).map(hideScreen)
+        let all = shared.map(hideScreen)
         let whole = all.filter(\.whole)
         return whole.isEmpty ? all.first ?? HideScreen(whole: false) : HideScreen(hidesNow: whole.allSatisfy(\.hidesNow))
     }
 
     /// What a screen in the take is called: the monitor's name, the window's title or the app's name.
     func screenName(_ source: CardSource) -> String {
+        if let name = names[source] { return name }
         let capture = capture(of: source)
         if let id = capture?.monitorID {
             return NSScreen.screens.first { $0.displayID == id }?.localizedName ?? "Monitor"

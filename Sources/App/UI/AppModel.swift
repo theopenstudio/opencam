@@ -193,6 +193,12 @@ final class AppModel: ObservableObject {
     /// The second camera, and a small live picture of it while recording.
     @Published private(set) var secondID: String?
     @Published private(set) var secondPicture: CGImage?
+    /// What the second camera is for, as picked. In a room it is another angle whatever this says.
+    @Published var secondJob = CameraJob.saved
+    @Published var jobCameras: [JobCamera] = []
+    /// Its picture was there, and stopped.
+    @Published var filmStopped = false
+    var deskSetup: DeskSetup?
     @Published private(set) var noReference = false
     /// The reminder was dismissed.
     @Published var reminded = false
@@ -337,7 +343,7 @@ final class AppModel: ObservableObject {
     /// keys, saving and all that asks whether the recorder is on work as they do there.
     @Published private(set) var filmsAtHome = false
     /// The room with the camera that was used last: Record or Podcast.
-    private(set) var studio = AppRoom.record { didSet { scene.podcast = inPodcast } }
+    private(set) var studio = AppRoom.record { didSet { scene.podcast = inPodcast; syncJob() } }
     /// What is recorded now is for two people: the Studio, or a part that goes into a podcast.
     var inPodcast: Bool { over.map { $0.take.podcast } ?? (studio == .podcast) }
     /// Where a take is recorded from here: the room you are in, or else by yourself. The Studio with nobody in it is the same page.
@@ -410,6 +416,7 @@ final class AppModel: ObservableObject {
                 }
             }
             scene.podcast = inPodcast
+            syncJob()
             // A part for a two person take is done, and there is no room to be in.
             if over == nil, oldValue != nil { followRoomSoon() }
         }
@@ -589,11 +596,12 @@ final class AppModel: ObservableObject {
             camera.secondPicture = { [weak self, weak camera] image in
                 DispatchQueue.main.async { MainActor.assumeIsolated {
                     guard let self, self.cameraOn, !self.cameraUnseen, let id = self.secondID, self.cameras.contains(where: { $0.id == id }) else { return }
-                    self.secondPicture = image
-                    if camera?.secondOn == true { self.scene.secondChanged(CGSize(width: image.width, height: image.height)) }
+                    self.secondPicture = FilmedPicture.image(image, self.scene.filmed)
+                    if camera?.secondOn == true, camera?.secondJob.kind == nil { self.scene.secondChanged(CGSize(width: image.width, height: image.height)) }
                 } }
             }
         }
+        wireFilm()
         prompter.onMove = { [weak self] from, to, how in self?.prompterMoved(from, to, how) }
         // While the paused take plays back, the mic hears it, not a line being read.
         playback.onPlaying = { [voice] playing in voice.hold(!Self.followsVoice(playing: playing)) }
@@ -928,6 +936,12 @@ final class AppModel: ObservableObject {
         (cameras, cameraID, cameraOn, noPicture, cameraAllowed) = ([made.camera], made.camera.id, true, false, true)
         (mics, micID, format, formats) = ([made.mic], made.mic.id, made.format, [made.format])
     }
+
+    /// The same for a second camera. nil: it is connected and does nothing yet.
+    func pretend(second one: JobCamera, _ job: CameraJob?, as device: DeviceInfo) {
+        if !cameras.contains(where: { $0.id == one.id }) { cameras.append(device) }
+        (jobCameras, secondID, secondJob) = ([one], job == nil ? nil : one.id, job ?? .angle)
+    }
     #endif
 
     private func refreshDevices() {
@@ -949,8 +963,9 @@ final class AppModel: ObservableObject {
         if secondID != second || !engine.isOn || !cameras.contains(where: { $0.id == second }) { secondPicture = nil }
         secondID = second
         if let camera = engine as? CaptureEngine {
-            if camera.secondID == nil { scene.secondRemoved() } else if !camera.secondOn { scene.secondChanged(nil) }
+            if camera.secondID == nil || camera.secondJob.kind != nil { scene.secondRemoved() } else if !camera.secondOn { scene.secondChanged(nil) }
         }
+        syncJob()
         micID = engine.selectedAudioID
         let advice = (engine as? CaptureEngine)?.micAdvice
         if micAdvice != advice { micAdvice = advice }
@@ -3452,6 +3467,8 @@ final class AppModel: ObservableObject {
         if footageRoom.shown != nil {
             return event.modifierFlags.isDisjoint(with: [.command, .control, .option]) && footageRoom.key(event.keyCode, event.charactersIgnoringModifiers?.lowercased() ?? "")
         }
+        if event.keyCode == 53, scene.straightening { scene.straightening = false; return true }
+        if event.keyCode == 53, let edit, edit.straightening != nil { edit.straightening = nil; return true }
         if event.keyCode == 53, showCamera { showCamera = false; return true }
         if event.keyCode == 53, over != nil {
             cancelOver()
