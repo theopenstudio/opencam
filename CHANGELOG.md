@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.144 (2026-12-30)
+
+- Jobs groups work by video. Open a Clean up request to see its parts and compare expanded logs on the right. Search gateway work by ChatGPT or Claude. Stopped cleanup attempts now leave a summary.
+
 ## 1.143 (2026-12-30)
 
 - AI settings show saved choices and disconnected providers. Apply one plan to all three pages and retry plan limits once on the other connected subscription (ARI-1400).

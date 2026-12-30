@@ -6,10 +6,14 @@ struct JobRow: Identifiable, Equatable {
     /// In the order they were asked for.
     let jobs: [JobStore.Found]
 
-    var id: String { jobs[0].job.group.map { "group " + $0 } ?? jobs[0].id }
-    var isGroup: Bool { jobs.count > 1 }
+    var video: URL?
+    var id: String { if let video { return "video " + video.path }; return jobs[0].job.group.map { "group " + $0 } ?? jobs[0].id }
+    var isGroup: Bool { video != nil || jobs.count > 1 }
     /// What the row speaks for: the one that needs the person, then the one that works.
     var face: JobStore.Found {
+        if video != nil {
+            return jobs.first { $0.job.state == .needsYou } ?? jobs.first { !$0.job.state.isOver } ?? jobs.first { $0.job.state == .toReview } ?? jobs[0]
+        }
         for state in [Job.State.needsYou, .working, .waiting, .toReview, .failed, .stopped] { if let f = jobs.first(where: { $0.job.state == state }) { return f } }
         return jobs[0]
     }
@@ -20,7 +24,7 @@ struct JobRow: Identifiable, Equatable {
 
     /// 0 to 1. nil: nobody says.
     var progress: Double? {
-        guard face.job.state == .working else { return nil }
+        guard video == nil, face.job.state == .working else { return nil }
         guard isGroup else { return face.job.progress }
         return jobs.reduce(0) { $0 + ($1.job.state.isOver ? 1 : $1.job.progress ?? 0) } / Double(jobs.count)
     }
@@ -30,6 +34,12 @@ struct JobRow: Identifiable, Equatable {
     /// `laid`: what each job has on its take now.
     func now(_ laid: [String: JobLaid]) -> String {
         let one = Self.now(face.job, laid[face.id])
+        if video != nil {
+            let states = Dictionary(grouping: jobs, by: { $0.job.state })
+            return [Job.State.working, .waiting, .needsYou, .toReview, .done, .failed, .stopped].compactMap { state in
+                states[state].map { "\($0.count) " + StatePill.name(state).lowercased() }
+            }.joined(separator: " · ")
+        }
         guard isGroup else { return one }
         let n = (jobs.firstIndex { $0.id == face.id } ?? 0) + 1, ready = jobs.filter { $0.job.state == .toReview && $0.id != face.id }.count
         return "\(n) of \(jobs.count): \(one)" + (ready == 0 ? "" : one.hasSuffix(".") || one.hasSuffix("?") ? " \(ready) ready to review" : ". \(ready) ready to review")
@@ -43,7 +53,7 @@ struct JobRow: Identifiable, Equatable {
     }
 
     static func now(_ job: Job, _ laid: JobLaid? = nil) -> String {
-        if let activity = job.activity { return [activity.tool, activity.model, job.doing].compactMap { $0 }.joined(separator: " · ") }
+        if let activity = job.activity { return [job.activityProvider, activity.tool, activity.model, job.doing].compactMap { $0 }.joined(separator: " · ") }
         switch job.state {
         case .waiting: return "Waits for its turn"
         case .working: return job.doing ?? (job.outside ? "Works in a session of your own" : "Working")
@@ -104,6 +114,7 @@ struct JobRow: Identifiable, Equatable {
             let words = text.split(whereSeparator: \.isWhitespace)
             guard !words.isEmpty else { return true }
             var fields = [job.sentence, title(job), job.skill?.name ?? "", job.process, job.activity?.model ?? ""]
+            fields += [job.activityProvider, job.activity?.location].compactMap { $0 }
             fields += job.changes.map(\.text) + job.inputs.compactMap(\.title)
             fields += job.usage.map(\.label) + job.feedback.map(\.note)
             let all = fields.joined(separator: "\n")
@@ -118,7 +129,28 @@ struct JobRow: Identifiable, Equatable {
         var id: String { title ?? "now" }
     }
 
+    /// One path per video. A request spanning several takes stays intact.
+    static func take(_ job: Job) -> URL? {
+        let paths = Set(job.inputs.filter { $0.kind == .take }.map { $0.url.standardizedFileURL })
+        return paths.count == 1 ? paths.first : nil
+    }
+
     static func rows(_ all: [JobStore.Found]) -> [JobRow] {
+        var videos: [URL: [JobStore.Found]] = [:], others: [JobRow] = []
+        for request in requests(all) {
+            let paths = Set(request.jobs.map { take($0.job) })
+            if paths.count == 1, let path = take(request.jobs[0].job) {
+                videos[path, default: []] += request.jobs
+            } else { others.append(request) }
+        }
+        for (path, children) in videos {
+            let latest = children.sorted { ($0.job.created, $0.id) > ($1.job.created, $1.id) }
+            others.append(JobRow(jobs: latest, video: path))
+        }
+        return others.sorted { ($0.created, $0.id) > ($1.created, $1.id) }
+    }
+
+    static func requests(_ all: [JobStore.Found]) -> [JobRow] {
         var groups: [String: [JobStore.Found]] = [:], order: [String] = []
         for f in all {
             let key = f.job.group.map { "g" + $0 } ?? f.id
@@ -130,7 +162,7 @@ struct JobRow: Identifiable, Equatable {
 
     /// What goes on first, what needs the person on top of that. Then the rest by day, newest first.
     static func sections(_ all: [JobStore.Found], _ filter: Filter, now: Date = Date(), calendar: Calendar = .current) -> [Section] {
-        let fits = rows(all.filter { filter.fits($0.job) }).filter { row in row.jobs.contains { filter.show.has($0.job.state) } }
+        let fits = rows(all.filter { filter.fits($0.job) && filter.show.has($0.job.state) })
         func rank(_ r: JobRow) -> Int { [.needsYou: 0, .working: 1][r.face.job.state] ?? 2 }
         let active = fits.filter(\.isActive).sorted { rank($0) != rank($1) ? rank($0) < rank($1) : $0.created > $1.created }
         var out = active.isEmpty ? [] : [Section(title: nil, rows: active)]

@@ -11,28 +11,59 @@ struct JobsRoom: View {
     @State private var showingUsage = false
     @State private var open: Set<String> = []
 
-    init(model: AppModel) { (self.model, jobs, library, look) = (model, model.jobs, model.library, model.jobs.look) }
+    @State private var fullPage = false
+
+    init(model: AppModel, expanded: Set<String> = []) {
+        (self.model, jobs, library, look) = (model, model.jobs, model.library, model.jobs.look)
+        _open = State(initialValue: expanded)
+    }
 
     var body: some View {
         Group {
-            if let page = jobs.page { JobPageView(model: model, jobs: jobs, library: library, page: page).id(page.id) } else { list }
+            if let page = jobs.page, fullPage {
+                JobPageView(model: model, jobs: jobs, library: library, page: page).id(page.id)
+            } else {
+                GeometryReader { geo in
+                    HStack(spacing: Kit.gap) {
+                        list.layoutPriority(1)
+                        if let page = jobs.page {
+                            JobInspector(jobs: jobs, page: page) { fullPage = true }
+                                .id(page.id).frame(width: min(460, geo.size.width * 0.46))
+                        }
+                    }
+                }
+            }
         }
+        .onAppear { if jobs.page == nil && model.room == .jobs { model.offerTour(.jobHistory) } }
+        .onChange(of: jobs.page?.id) { _, id in if id == nil { fullPage = false } }
         .alert("That didn't work", isPresented: Binding(get: { jobs.problem != nil }, set: { if !$0 { jobs.problem = nil } })) { Button("OK") {} } message: { Text(jobs.problem ?? "") }
     }
 
     private var list: some View {
         VStack(alignment: .leading, spacing: Kit.gap) {
-            head
+            if jobs.page == nil { head.tourStop(.jobList) }
+            else {
+                HStack {
+                    RoomTitle("Jobs")
+                    Spacer()
+                    Button("All jobs") { jobs.close() }.buttonStyle(.pill)
+                }
+            }
+            let sections = JobRow.sections(jobs.all, filter)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    let sections = JobRow.sections(jobs.all, filter)
                     if sections.isEmpty { empty }
                     ForEach(sections) { s in
                         if let title = s.title { Text(title).font(.system(size: 12.5)).foregroundStyle(.quiet).padding(.leading, 4).padding(.top, 6).accessibilityAddTraits(.isHeader) }
                         ForEach(s.rows) { row in
-                            JobRowView(model: model, jobs: jobs, library: library, look: look, row: row, isOpen: open.contains(row.id)) { open.formSymmetricDifference([row.id]) }
-                            if row.isGroup, open.contains(row.id) {
-                                ForEach(row.jobs) { f in JobRowView(model: model, jobs: jobs, library: library, look: look, row: JobRow(jobs: [f]), isOpen: false) {}.padding(.leading, 34) }
+                            line(row)
+                            if row.video != nil, open.contains(row.id) {
+                                ForEach(JobRow.requests(row.jobs)) { request in
+                                    line(request).padding(.leading, 22)
+                                    if request.isGroup, open.contains(request.id) { children(request, 44) }
+                                }
+                            } else if row.isGroup, open.contains(row.id) {
+                                children(row, 22)
                             }
                         }
                     }
@@ -41,6 +72,17 @@ struct JobsRoom: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func line(_ row: JobRow) -> some View {
+        JobRowView(model: model, jobs: jobs, library: library, look: look, row: row, isOpen: open.contains(row.id), compact: jobs.page != nil) {
+            open.formSymmetricDifference([row.id])
+        }
+        .id(row.jobs.map { $0.id + $0.job.state.rawValue })
+    }
+
+    private func children(_ row: JobRow, _ inset: CGFloat) -> some View {
+        ForEach(row.jobs) { f in line(JobRow(jobs: [f])).padding(.leading, inset) }
     }
 
     private var head: some View {
@@ -146,12 +188,13 @@ struct BlockNote: View {
 
 private struct JobRowView: View {
     let model: AppModel
-    let jobs: JobCenter
+    @ObservedObject var jobs: JobCenter
     @ObservedObject var library: TakeLibrary
     @ObservedObject var look: JobLook
     let row: JobRow
     let isOpen: Bool
     /// Shows a group's jobs, or hides them.
+    let compact: Bool
     let unfold: () -> Void
     @Environment(\.fit) private var fit
     @State private var over = false
@@ -159,22 +202,29 @@ private struct JobRowView: View {
     var body: some View {
         let f = row.face, job = f.job
         HStack(alignment: .center, spacing: 18 * max(fit, 0.6)) {
-            pictures
+            if row.isGroup {
+                Image(systemName: isOpen ? "chevron.down" : "chevron.right").frame(width: 18, height: 30)
+            }
+            if !compact { pictures }
             VStack(alignment: .leading, spacing: 5) {
-                Text(JobRow.short(JobRow.title(row.jobs[0].job, look.laid[row.jobs[0].id]), 200)).font(.system(size: 15.5, weight: .medium)).lineLimit(2)
+                Text(row.video?.lastPathComponent ?? (row.isGroup && job.activity?.requestID != nil ? "Clean up · " + row.created.formatted(date: .abbreviated, time: .standard) : JobRow.short(JobRow.title(row.jobs[0].job, look.laid[row.jobs[0].id]), 200))).font(.system(size: 15.5, weight: .medium)).lineLimit(2)
+                if !row.isGroup {
+                    Text(job.created.formatted(date: .abbreviated, time: .standard)).font(.kit(.small)).foregroundStyle(.quiet)
+                }
                 if !row.isGroup, let rating = job.feedback.first {
                     Text((rating.good ? "Good" : "Bad") + " · " + rating.stage.label).font(.kit(.small)).foregroundStyle(.quiet)
                 }
                 Text(row.now(look.laid)).font(.system(size: 12.5)).foregroundStyle(.quiet).lineLimit(job.state == .needsYou ? 4 : 2)
-                if let q = job.question, job.state == .needsYou { AnswerButtons(jobs: jobs, id: job.id, question: q).padding(.top, 3) }
+                if !row.isGroup, !compact, let q = job.question, job.state == .needsYou { AnswerButtons(jobs: jobs, id: job.id, question: q).padding(.top, 3) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 6) {
-                if let part = row.progress, fit > 0.8 { ProgressLine(part: part) } else { StatePill(state: job.state) }
-                if job.canContinue { Button("Continue") { jobs.carryOn(job.id) }.buttonStyle(.pill) }
-                if job.hasTakesToRecord { Button("See them") { model.openCards(job.id) }.buttonStyle(.pill).howTo("Takes to record", "Shows their cards, in Ideas.") }
+                if !compact, let part = row.progress, fit > 0.8 { ProgressLine(part: part) } else { StatePill(state: job.state) }
+                if !row.isGroup && !compact && job.canContinue { Button("Continue") { jobs.carryOn(job.id) }.buttonStyle(.pill) }
+                if !row.isGroup && !compact && job.hasTakesToRecord { Button("See them") { model.openCards(job.id) }.buttonStyle(.pill).howTo("Takes to record", "Shows their cards, in Ideas.") }
             }
-            .frame(width: fit > 0.8 ? 210 : nil, alignment: .leading)
+            .frame(width: !compact && fit > 0.8 ? 210 : nil, alignment: .leading)
+            if !compact {
             TimelineView(.periodic(from: .now, by: job.state == .working ? 1 : 3600)) { t in
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(job.costKnown ? JobRow.money(row.dollars) : "N/A").font(.system(size: 15, weight: .medium))
@@ -184,10 +234,17 @@ private struct JobRowView: View {
             }
             .frame(width: 84, alignment: .trailing)
             .help("Reported cost and elapsed time. N/A means no cost was reported.")
-            ZStack { if job.canStop { StopButton(job: job, many: row.isGroup) { for f in row.jobs where !f.job.state.isOver { jobs.stop(f.id) } } } else if row.isGroup { Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(.quiet) } }.frame(width: 30)
+            }
+            if row.video == nil && job.canStop {
+                StopButton(job: job, many: row.isGroup) { for f in row.jobs where !f.job.state.isOver { jobs.stop(f.id) } }
+            }
+            if row.isGroup {
+                Button { jobs.open(job.id) } label: { Image(systemName: "sidebar.right") }
+                    .buttonStyle(.plain).help("Show the log and related jobs").accessibilityLabel("Show related jobs")
+            }
         }
         .padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 12)
-        .background(.white.opacity(over ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(.white.opacity(!row.isGroup && jobs.page?.id == job.id ? 0.18 : over ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .readingGlass(20)
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onTapGesture { if row.isGroup { unfold() } else { jobs.open(job.id) } }
@@ -197,7 +254,7 @@ private struct JobRowView: View {
     }
 
     @ViewBuilder private var pictures: some View {
-        if row.isGroup {
+        if row.isGroup && row.video == nil {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(row.jobs.prefix(3).enumerated()), id: \.offset) { n, f in
                     picture(f.job, 50, 78).offset(x: Double(n) * 7, y: Double(2 - n) * 3).shadow(color: .black.opacity(0.3), radius: 4, x: -2, y: 2)

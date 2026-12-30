@@ -316,7 +316,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Jobs](features/jobs.md) | One history for AI runs across features and projects. Filter by process, type, tool, skill, take, rating, stage or state. See tool and skill counts for matching jobs. Claude background work has its own switch | Built, tested. Started from [Home, an idea, a skill or a style](features/ideas.md), by Make Overlays and by Make a clip with AI |
+| [Jobs](features/jobs.md) | AI jobs grouped by video and request. Open a log on the right and compare related jobs. Filter by process, type, tool, skill, take, rating, stage or state. See tool and skill counts for matching jobs. Claude background work has its own switch | Built, tested. Started from [Home, an idea, a skill or a style](features/ideas.md), by Make Overlays and by Make a clip with AI |
 | [Leave feedback](features/jobs.md) | Keep Good or Bad, an optional explanation and the job context. Move individual ratings between Needs training, Current and Past | Built |
 | [Limits on a job](features/jobs.md#the-limits) | macOS's sandbox: it writes only in its own folder, can't change a recording, can't send or post, can't read passwords | Built, tested, also once with the real Claude Code |
 | [Clips a job found](features/jobs.md) | Pictures on the job's page, with the moment and why. A click opens one | Built, what is kept tested |

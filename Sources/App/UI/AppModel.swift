@@ -3513,11 +3513,11 @@ final class AppModel: ObservableObject {
     }
 
     /// Show Tour in the Help menu: the one for what is on screen.
-    func showTour() { runTour(edit != nil && over == nil ? .editor : .recording) }
+    func showTour() { runTour(edit != nil && over == nil ? .editor : (room == .jobs ? .jobHistory : .recording)) }
 
     func runTour(_ kind: TourKind) {
         guard canTour else { return show(state == .idle ? "Finish what you are doing first" : "The tour is not shown while you record") }
-        if kind != .recording, edit == nil { return show("Open a take first, then the tour has something to show") }
+        if kind != .recording, kind != .jobHistory, edit == nil { return show("Open a take first, then the tour has something to show") }
         if kind == .recording, edit != nil { return show("Close the take first, to see the recording tour") }
         full.leave()
         showHelp = false

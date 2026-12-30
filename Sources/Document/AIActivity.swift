@@ -23,6 +23,7 @@ package final class AIActivity: @unchecked Sendable {
         package var stops: Bool?
         /// How many takes to record it made. They have this run's id as their set.
         package var toRecord: Int?
+        package var requestID: UUID?
     }
 
     package struct Step: Codable, Equatable, Sendable {
@@ -40,11 +41,12 @@ package final class AIActivity: @unchecked Sendable {
     private let lock = NSLock()
     private var record: Record
 
-    package init(_ process: String, title: String? = nil, take: URL? = nil, tool: String, location: String = "On this Mac", model: String? = nil, stops: Bool = false) {
+    package init(_ process: String, title: String? = nil, take: URL? = nil, tool: String, location: String = "On this Mac", model: String? = nil, stops: Bool = false, requestID: UUID? = nil) {
         file = Self.root?.appendingPathComponent(id).appendingPathComponent("run.json")
         let label = title ?? take.map { process + " · " + $0.deletingPathExtension().lastPathComponent } ?? process
         record = Record(process: process, title: LogRedaction.strip(String(label.prefix(240))), take: take?.path,
                         tool: tool, location: location, model: model.map(LogRedaction.strip), pid: getpid(), started: Date().timeIntervalSince1970)
+        record.requestID = requestID
         if stops { record.stops = true }
         write()
     }
