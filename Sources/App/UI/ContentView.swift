@@ -521,8 +521,18 @@ struct StudioTakeNotice: View {
         if let take = library.takes.first(where: { $0.movie.standardizedFileURL == movie.standardizedFileURL }) {
             NoticeRow(message: Self.words(take.title, guestComing: call.coming(take.name) != nil), kind: .plain, identity: movie, visible: true, onDismiss: { model.studioTake = nil },
                       extra: HStack(spacing: 8) {
-                          Button("Separate tracks...") { model.showTracks(take) }.focusable(false).howTo("Separate tracks", "Each person's video and sound, the screen and the words, as files of their own.")
-                          Button("Copy transcript") { model.copyTranscript(take) }.focusable(false).howTo("Copy the transcript", "Who said what, and the chat, as text to paste anywhere. Made on this Mac.")
+                          // Where the line is narrow, the two go into one menu, so no word is cut short.
+                          ViewThatFits(in: .horizontal) {
+                              HStack(spacing: 8) {
+                                  Button("Separate tracks...") { model.showTracks(take) }.focusable(false).howTo("Separate tracks", "Each person's video and sound, the screen and the words, as files of their own.").fixedSize()
+                                  Button("Copy transcript") { model.copyTranscript(take) }.focusable(false).howTo("Copy the transcript", "Who said what, and the chat, as text to paste anywhere. Made on this Mac.").fixedSize()
+                              }
+                              Menu {
+                                  Button("Separate Tracks...") { model.showTracks(take) }
+                                  TranscriptMenuItems(model: model, take: take)
+                              } label: { Image(systemName: "ellipsis") }
+                                  .menuStyle(.button).menuIndicator(.hidden).fixedSize().focusable(false).accessibilityLabel("More for this take")
+                          }
                           DeleteNowButton(model: model, library: library, movie: movie)
                       })
         }

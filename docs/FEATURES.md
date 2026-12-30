@@ -218,10 +218,9 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 |---|---|---|
 | [Transcript](features/editing/transcript.md) | Your take as text, made on your Mac. Delete words to cut them, click a crossed-out word to put it back, jump to a word or search | Built |
 | [Speech models](features/editing/transcript.md) | Bark 3 keeps your ums and repeats, and is an add-on. Apple's is built into macOS 26. Make it again to redo a transcript | Built |
-| [Who said what](features/editing/transcript.md) | After a call the transcript is made by itself, each line with the name of who said it, from the name your guest came in with. Copy it in one click, with the times and the chat. AI programs read the same text, with the speakers | Planned |
+| [Who said what](features/editing/transcript.md) | After a call the transcript is made by itself, each line with the name of who said it, from the name your guest came in with. Copy it in one click, with the times and the chat. AI programs read the same text, with the speakers | Built |
 | [Words to get right](features/editing/transcript.md) | List names the transcript gets wrong. They are fixed in every take, and your script helps too | Built |
 | [Copy or save the transcript](features/editing/transcript.md) | The whole take as readable text, with title, date, length, who was there and the room's chat, on the clipboard or in a file. Made first if it isn't there, and by itself after a call | Tested with made-up takes |
-| [Who said what](features/editing/transcript.md) | Every line says who spoke, by name, each person heard from their own recording. In the text, the Transcript panel, exported packages and for AI programs you connect | Built |
 
 ## Color
 
