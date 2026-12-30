@@ -42,6 +42,10 @@ These run on the company's servers. You pick them in Settings, AI.
 
 Rough take uses the AI picked for Scripts, in Settings, AI, Scripts. First it gets the words of the take, one numbered line for each sentence, and the lenses to choose from. Then, for each take it found, only the lines that take is made of, with your playbook, voice, ratings and trained scripts, as Generate Script does. The words come from the transcript, which is made on your Mac. The video, the sound, the take's title and file paths are never sent. Nothing is asked while you record, and the Claude API key is used only if you picked it.
 
+## Plan limits
+
+In Settings, AI, Connections, choose a default plan and click Use this plan for Clean up, Fillers and Scripts to clear individual overrides. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan. The other provider receives the same text. This is on by default and never selects a paid API key for a retry.
+
 ## Your own AI gateway
 
 Off unless you turn it on. If you run one address that asks AI for all your own apps, OpenCam can use it: Settings, AI, Connections, Use my own AI gateway. Then Clean up, fillers and repeats, scripts and footage descriptions go through it instead of Claude Code and Codex. The same words are sent, and for a clip in your footage the same four still pictures, covered the same way. Your gateway may keep a log of them. Overlays, jobs, answers on Home, an API key of your own, KIE and everything on your Mac don't go through it.

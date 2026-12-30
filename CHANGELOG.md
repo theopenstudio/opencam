@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.143 (2026-12-30)
+
+- AI settings show saved choices and disconnected providers. Apply one plan to all three pages and retry plan limits once on the other connected subscription (ARI-1400).
+
 ## 1.142 (2026-12-29)
 
 - Hide a row under the timeline, or one piece, without deleting it: captions with the banners and names shown live, pictures, graphics, B-roll, zooms and transitions. Click the eye by the row's name, or right-click, Hide This.

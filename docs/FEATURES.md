@@ -288,9 +288,9 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Connections](features/window.md) | One page to connect Claude (plan or API key), ChatGPT, Ollama and KIE, with whether each is connected, and the default AI. Apple's AI is used only when nothing else is connected | Built |
+| [Connections](features/window.md) | One page to connect Claude (plan or API key), ChatGPT, Ollama and KIE, with whether each is connected, and the default AI. Automatic plan fallback retries a limit once on the other connected plan. Apple's AI is used only when nothing else is connected | Built |
 | [Your own AI gateway](features/window.md) | Off by default. Sends Clean up, fillers and repeats, scripts and footage descriptions through an address and key of your own, instead of Claude Code and Codex. Stops and says why when it fails | Built, tested |
-| [Pick who helps](features/editing/items.md) | Clean up, Fillers and repeats, and Scripts each have a page that picks its own AI and model from what is connected, with its instructions beside it | Built |
+| [Pick who helps](features/editing/items.md) | Clean up, Fillers and repeats, and Scripts each have a page that picks its own AI and model with connection status, with its instructions beside it | Built |
 | [Learn from my scripts](features/editing/script.md) | A switch on Learning: off, past ratings and scripts trained on are not sent to the writer | Built |
 | [About you](features/editing/ai-instructions.md) | A note about your habits, what to never cut and words the transcript gets wrong, sent with every AI action | Built |
 | [Edit the AI's instructions](features/editing/ai-instructions.md) | Change what Clean up, Cut what I ask, Repeats and Fillers are told to look for, with Reset to default. The answer format can't be edited | Built |

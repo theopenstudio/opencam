@@ -40,6 +40,38 @@ package enum AIFeature: String, CaseIterable, Sendable {
 
 /// Which AI each feature uses. Everything that asks an AI asks here first.
 package enum AIRoute {
+    package static let retryKey = "ai.planFallback"
+
+    package static func followPlan(_ plan: AIEngine, _ d: UserDefaults) {
+        guard plan == .plan || plan == .chatgpt else { return }
+        d.set(plan.rawValue, forKey: defaultKey)
+        for feature in AIFeature.allCases { d.removeObject(forKey: engineKey(feature)) }
+    }
+
+    package static func limited(_ message: String) -> Bool {
+        let text = message.lowercased()
+        return ["weekly limit", "usage limit", "out of usage credits", "quota exceeded", "rate limit exceeded", "hit your limit", "session limit"].contains { text.contains($0) }
+    }
+
+    package static func withBackup(_ primary: AIEngine, _ run: @escaping ClaudeCode.Run,
+                                   _ d: UserDefaults, connected: Set<AIEngine>?,
+                                   make: (AIEngine) -> ClaudeCode.Run?) -> ClaudeCode.Run {
+        let other: AIEngine = primary == .plan ? .chatgpt : .plan
+        guard primary == .plan || primary == .chatgpt, connected?.contains(other) == true,
+              d.object(forKey: retryKey) == nil || d.bool(forKey: retryKey),
+              let backup = make(other) else { return run }
+        return { system, text, schema in
+            do { return try await run(system, text, schema) }
+            catch {
+                try Task.checkCancellation()
+                guard !(error is CancellationError), limited(error.localizedDescription) else { throw error }
+                do { return try await backup(system, text, schema) }
+                catch is CancellationError { throw CancellationError() }
+                catch { throw Trouble("The first plan reached its limit. The other plan failed. " + error.localizedDescription) }
+            }
+        }
+    }
+
     package static let defaultKey = "ai.default"
     /// Where the default was kept before there were pages.
     static let oldKey = "cleanUpWith"

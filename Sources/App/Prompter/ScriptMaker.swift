@@ -68,9 +68,15 @@ final class ScriptMaker: ObservableObject {
                 throw Trouble("Scripts need Claude or ChatGPT. Connect one in Settings, AI, Connections.")
             }
             let model = AIRoute.model(.scripts, e, d)
-            if let way = Gateway.way(e, model: model, label: label, d) { return (e, way) }
+            if e == .plan || e == .chatgpt {
+                func plan(_ engine: AIEngine) -> ClaudeCode.Run {
+                    let choice = AIRoute.model(.scripts, engine, d)
+                    return Gateway.way(engine, model: choice, label: label, d) ??
+                        (engine == .plan ? ClaudeCode.run(model: choice) : Codex.run(model: choice))
+                }
+                return (e, AIRoute.withBackup(e, plan(e), d, connected: connected) { plan($0) })
+            }
             switch e {
-            case .chatgpt: return (e, Codex.run(model: model))
             case .claude:
                 guard let key = key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, AI, Connections.") }
                 return (e, Claude.run(key: key, send: Claude.send, model: model))

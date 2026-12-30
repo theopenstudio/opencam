@@ -141,3 +141,44 @@ final class GatewayTests: XCTestCase {
         }
     }
 }
+
+extension GatewayTests {
+    @MainActor func testPlanLimitInCleanUp() async throws {
+        var s = Cleaner.Source()
+        let d = defaults(), seen = Seen()
+        s.defaults = d
+        s.connected = { [.plan, .chatgpt] }
+        s.gateway = { e, model, label in
+            Gateway.way(e, model: model, label: label, d, key: { "test" }) { request in
+                seen.requests.append(request)
+                if seen.requests.count == 2 { return (Data(#"{"output":"{}"}"#.utf8), 200) }
+                return (Data(#"{"error":"You've hit your weekly limit · resets Jan 3 · out of usage credits"}"#.utf8), 429)
+            }
+        }
+        d.set("plan", forKey: AIRoute.defaultKey)
+        _ = try await s.reader(.plan, .cleanUp)("system", "fixture", "{}")
+        XCTAssertEqual(seen.requests.count, 2)
+        let last = try XCTUnwrap(seen.requests.last?.httpBody)
+        XCTAssertEqual((try JSONSerialization.jsonObject(with: last) as? [String: Any])?["model"] as? String, "chatgpt")
+        XCTAssertEqual(AIRoute.pickedDefault(d), .plan)
+        d.set(false, forKey: AIRoute.retryKey)
+        do { _ = try await s.reader(.plan, .cleanUp)("", "", "{}"); XCTFail() } catch {}
+        XCTAssertEqual(seen.requests.count, 3)
+    }
+
+    func testPlanBoundaries() async throws {
+        let d = defaults()
+        for feature in AIFeature.allCases { d.set("plan", forKey: AIRoute.engineKey(feature)) }
+        AIRoute.followPlan(.chatgpt, d)
+        for feature in AIFeature.allCases {
+            XCTAssertNil(AIRoute.pick(feature, d))
+            XCTAssertEqual(AIRoute.resolve(feature, d, connected: [.plan, .chatgpt]), .use(.chatgpt))
+        }
+        for message in ["not signed in", "bad schema", "gateway has no key"] {
+            let run = AIRoute.withBackup(.plan, { _,_,_ in throw Trouble(message) }, d, connected: [.chatgpt]) { _ in
+                { _,_,_ in XCTFail("unexpected retry"); return Data() }
+            }
+            do { _ = try await run("", "", ""); XCTFail() } catch { XCTAssertEqual(error.localizedDescription, message) }
+        }
+    }
+}

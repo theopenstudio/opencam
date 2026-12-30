@@ -50,6 +50,7 @@ The panel at the right. Everything done to a take, one type at a time.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | A plan limit blocked Clean up and choices were hard to change. | Show live choices, offer one plan for all three pages and retry on the other plan (ARI-1400). |
 | 2026-12-07 | The panel was called Cuts, but also listed blurs and stars, all at once and with settings mixed in. | It is called Items, with a filter by type. Cut long pauses moved to Pauses, filler words to Fillers, and blur settings to Blurs. |
 | 2026-12-07 | Things could only be changed one by one. | Select many. |
 | 2026-12-07 | Retakes had to be found by ear. | Find repeats suggests them. A suggestion is a cut that is off, so nothing else had to learn about it. |
@@ -75,6 +76,8 @@ The panel at the right. Everything done to a take, one type at a time.
 | 2026-12-29 | A hidden layer looked like any other in the list of layers. | It is faded, with a crossed eye (1.142). |
 
 ## How to
+
+In Settings, AI, Connections, choose a default plan and click Use this plan for Clean up, Fillers and Scripts to clear individual overrides. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan.
 
 - Cut what was said twice: click Repeats. Each row is one line you said more than once. Click a try to hear it. Click Cut on the row, or Cut all, and the tries that are not kept are cut.
 - Keep another try: click the try, then Keep this one. It works before and after cutting, and Cmd Z undoes it after.
