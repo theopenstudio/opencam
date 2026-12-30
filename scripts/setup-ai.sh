@@ -64,6 +64,7 @@ line "yt-dlp" "$(check has yt-dlp)" "takes the sound out of a video for your ove
 line "uv" "$(check has uv)" "gets Python for Footage and Whisper" "from Homebrew"
 line "faster-whisper" "$(check whisper_python)" "runs Whisper on your Mac" "about 190 MB"
 line "Whisper $MODEL" "$(check has_model)" "writes down what is said in your footage" "about 480 MB"
+echo "Settings > AI > Connections: automatic plan fallback uses a second connected subscription at a usage limit."
 line "Claude Code" "$(check has claude)" "Claude, with your own plan: titles, clean up, scripts" "from Homebrew"
 echo
 echo "Bark, which makes the transcripts of your takes, is an add-on: add it in the app, in Settings, Add-ons. So is Clear voice."

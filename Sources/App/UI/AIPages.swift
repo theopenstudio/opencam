@@ -173,7 +173,7 @@ struct ToConnections: View {
 struct AIConnectionsPage: View {
     @ObservedObject var connections: AIConnections
     @AppStorage(AIRoute.defaultKey) private var defaultPick = ""
-    @AppStorage("cleanUpWith") private var oldPick = ""
+    @AppStorage(AIRoute.retryKey) private var retry = true
     @AppStorage(Gateway.onKey) private var gateway = false
     @AppStorage(AIPage.key) private var page = AIPage.connections
     @Environment(\.stubbed) private var stubbed
@@ -198,6 +198,8 @@ struct AIConnectionsPage: View {
         Button("Claude app and Claude Code access") { page = .overlays }.help("Manage which Claude clients can access OpenCam.")
         Divider().padding(.vertical, 6)
         defaultPicker
+        Toggle("Automatic plan fallback (recommended)", isOn: $retry)
+        note("At a plan limit, Clean up, Fillers and repeats and Scripts can send the same words to your other connected plan (Claude or ChatGPT) once. This keeps your gateway setting and never uses an API key.")
         Divider().padding(.vertical, 6)
         GatewaySettings(connections: connections)
     }
@@ -205,15 +207,15 @@ struct AIConnectionsPage: View {
     @ViewBuilder private var defaultPicker: some View {
         let connected = AIEngine.order.filter { connections.connected?.contains($0) ?? false }
         let d = stubbed ?? .standard, current = AIRoute.pickedDefault(d)
-        if connected.isEmpty {
-            LabeledContent("Default AI") { Text(connections.connected == nil ? "Checking..." : "Apple's AI (nothing else is connected)").foregroundStyle(.quiet) }
-        } else {
-            Picker("Default AI", selection: Binding(get: { current ?? AIRoute.resolve(.cleanUp, d, connected: connections.connected).engine ?? connected[0] },
-                                                    set: { defaultPick = $0.rawValue })) {
-                ForEach(connected, id: \.self) { Text($0.label).tag($0) }
-                if let current, !connected.contains(current) { Text("\(current.label) (not connected)").tag(current) }
+        LabeledContent("Default AI") {
+            AIChoice(title: "Default AI", choices: [("", "Automatic")] + AIChoice.providers(AIEngine.order, connected),
+                     selected: current?.rawValue ?? "") { defaultPick = $0 }
+        }
+        .howTo("Connect an AI", "What every feature uses unless its own page picks another.")
+        if let current, connected.contains(current), current == .chatgpt || current == .plan {
+            Button("Use this plan for Clean up, Fillers and Scripts") {
+                AIRoute.followPlan(current, d)
             }
-            .howTo("Connect an AI", "What every feature uses unless its own page picks another.")
         }
         note(current == nil && !connected.isEmpty ? "Not picked yet: Clean up uses the first one connected when you click it, and nothing is sent by itself until you pick one or use it once." : "Every feature uses this unless its own page picks another.")
     }
@@ -275,7 +277,50 @@ struct KeyRow: View {
 
 // MARK: Each feature's AI
 
-/// Uses and Model, at the top of each feature's page. Lists only what is connected and can do the job.
+/// Keep stable IDs separate from titles, which change as connection checks finish.
+private struct AIChoice: NSViewRepresentable {
+    let title: String
+    let choices: [(String, String)]
+    let selected: String
+    let select: (String) -> Void
+
+    static func providers(_ engines: [AIEngine], _ ready: [AIEngine]) -> [(String, String)] {
+        engines.map { ($0.rawValue, $0.label + (ready.contains($0) ? "" : " (not connected)")) }
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var select: ((String) -> Void)?
+        @objc func change(_ sender: NSPopUpButton) {
+            if let id = sender.selectedItem?.representedObject as? String { select?(id) }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let menu = NSPopUpButton(frame: .zero, pullsDown: false)
+        menu.target = context.coordinator
+        menu.action = #selector(Coordinator.change(_:))
+        menu.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return menu
+    }
+
+    func updateNSView(_ menu: NSPopUpButton, context: Context) {
+        context.coordinator.select = select
+        menu.setAccessibilityLabel(title)
+        if menu.itemTitles != choices.map({ $0.1 }) || menu.itemArray.compactMap({ $0.representedObject as? String }) != choices.map({ $0.0 }) {
+            menu.removeAllItems()
+            for (id, name) in choices {
+                let item = NSMenuItem(title: name, action: nil, keyEquivalent: "")
+                item.representedObject = id
+                menu.menu?.addItem(item)
+            }
+        }
+        menu.selectItem(at: choices.firstIndex { $0.0 == selected } ?? 0)
+    }
+}
+
+/// Uses and Model, at the top of each feature's page.
 struct AIUsesRow: View {
     let feature: AIFeature
     @ObservedObject var connections: AIConnections
@@ -296,14 +341,17 @@ struct AIUsesRow: View {
         let d = stubbed ?? .standard, result = AIRoute.resolve(feature, d, connected: connections.connected)
         let usable = AIEngine.order.filter { feature.engines.contains($0) && (connections.connected?.contains($0) ?? false) }
         let own = AIRoute.pick(feature, d), fallback = AIRoute.pickedDefault(d) ?? result.engine
-        Picker("Uses", selection: Binding(get: { own }, set: { pick = $0?.rawValue ?? "" })) {
-            Text("Default" + (fallback.map { " (\($0.label))" } ?? "")).tag(AIEngine?.none)
-            Divider()
-            ForEach(usable, id: \.self) { Text($0.label).tag(Optional($0)) }
-            if let own, !usable.contains(own) { Text("\(own.label) (not connected)").tag(Optional(own)) }
+        let providers = AIEngine.order.filter { feature.engines.contains($0) }
+        let label = "Default" + (fallback.map { " (\($0.label))" } ?? "")
+        LabeledContent("Uses") {
+            AIChoice(title: "Uses", choices: [("", label)] + AIChoice.providers(providers, usable),
+                     selected: own?.rawValue ?? "") { pick = $0 }
         }
         .howTo("Pick the AI for a feature", "Which AI does this. Default follows Connections.")
-        if let engine = result.engine, engine != .mac { modelPicker(engine, d) }
+        if let engine = result.engine, engine != .mac {
+            modelPicker(engine, d).id(engine)
+            if engine == .chatgpt && Gateway.isOn(d) { line("Your gateway chooses the ChatGPT model.") }
+        }
         switch result {
         case let .use(e) where own != nil && own != e:
             line("\(own!.name) isn't connected, so this uses \(e.name).")
@@ -327,24 +375,27 @@ struct AIUsesRow: View {
 
     /// The models of the AI in use. Each feature keeps its own.
     @ViewBuilder private func modelPicker(_ engine: AIEngine, _ d: UserDefaults) -> some View {
-        let names = models(engine)
+        let names = models(engine, d)
         if !names.isEmpty {
             let key = AIRoute.modelKey(feature, engine)
             let chosen = AIRoute.model(feature, engine, d) ?? names[0].id
-            Picker("Model", selection: Binding(get: { chosen }, set: { d.set($0, forKey: key); model = $0 })) {
-                ForEach(names, id: \.id) { Text($0.name).tag($0.id) }
-                if !names.contains(where: { $0.id == chosen }) { Text(chosen).tag(chosen) }
+            let extra = names.contains { $0.id == chosen } ? [] : [(chosen, chosen)]
+            LabeledContent("Model") {
+                AIChoice(title: "Model", choices: names.map { ($0.id, $0.name) } + extra, selected: chosen) {
+                    d.set($0, forKey: key)
+                    model = $0
+                }
             }
             .help("Which model this feature uses. Each feature keeps its own.")
             .task(id: engine) { if engine == .chatgpt { codexModels = await Codex.listed().map(\.slug) } }
         }
     }
 
-    private func models(_ engine: AIEngine) -> [(name: String, id: String)] {
+    private func models(_ engine: AIEngine, _ d: UserDefaults) -> [(name: String, id: String)] {
         switch engine {
         case .plan: return ClaudeCode.models.map { ($0.capitalized, $0) }
         case .claude: return Claude.keyModels
-        case .chatgpt where Gateway.isOn(.standard): return []
+        case .chatgpt where Gateway.isOn(d): return []
         case .chatgpt: return [(Codex.best, Codex.best)] + codexModels.map { ($0, $0) }
         case .ollama: return connections.ollamaModels.map { ($0, $0) }
         case .mac: return []

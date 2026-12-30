@@ -133,3 +133,32 @@ final class AIRouteTests: XCTestCase {
         XCTAssertEqual(Cleaner.Source.known(.ollama, .fillers, d).model, "llama3")
     }
 }
+
+import SwiftUI
+
+extension AIRouteTests {
+    @MainActor func testChangeProviderOnCleanUpPage() async throws {
+        let d = fresh()
+        d.set("plan", forKey: AIRoute.defaultKey)
+        let host = NSHostingView(rootView: Form {
+            AIUsesRow(feature: .cleanUp, connections: .stub)
+        }.environment(\.stubbed, d).defaultAppStorage(d))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 400),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        defer { window.contentView = nil }
+        func popups(_ view: NSView) -> [NSPopUpButton] {
+            if let button = view as? NSPopUpButton { return [button] }
+            return view.subviews.flatMap { popups($0) }
+        }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        let menu = try XCTUnwrap(popups(host).first { $0.itemTitles.contains(AIEngine.chatgpt.label) })
+        menu.selectItem(withTitle: AIEngine.chatgpt.label)
+        XCTAssertTrue(menu.sendAction(menu.action, to: menu.target))
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(AIRoute.pick(.cleanUp, d), .chatgpt)
+        XCTAssertEqual(AIRoute.resolve(.cleanUp, d, connected: [.plan, .chatgpt]), .use(.chatgpt))
+        XCTAssertEqual(AIRoute.pickedDefault(d), .plan)
+    }
+}

@@ -36,9 +36,11 @@ Everything fits, at any size. One wallpaper, with glass on it.
 - The How to card is a library. Each how-to has a quiet line under it: its features, and since which version. A feature opens in the Features tab, which lists every feature by area with its how-tos. Both come from `Resources/HowTo`, made from `docs/FEATURES.md` and the help catalog by `scripts/howto.py`. If a file is missing, the card is the words alone.
 - A how-to can have a short film: a picture with a play button, played where it is, never with sound, and stopped when it leaves the screen. A film shows the real feature with made-up apps, never somebody's screen. How to add one: the skill `add-to-how-to`.
 - What's new in OpenCam is a guide drawn over the window like the How to card: a list of pages on the left, and on each page a lead, a small picture drawn from the kit's shapes (never a screenshot, so it can't go stale) and a few short steps. Read more in How to opens the long version. It opens by itself once for each edition (`WhatsNewGuide.edition`), after the tour and in place of the How to card, and never while recording. It closes if a recording, a tour or the How to card starts. In a small window its pictures get smaller as a whole. Help, What's New in OpenCam, Settings, General and the How to card's What's new open it again. While it is open, the arrow keys and Return page through it, Esc closes it, and no other key reaches the recording commands.
-- Everything about AI is in one tab of Settings, with a list on the left: Connections, About you, Clean up, Fillers and repeats, Scripts, Transcripts, Frame expansion, Overlays, Learning. Every place that uses AI has a button to its own page. Connections is the only place to connect an AI, and shows whether Claude Code, Codex, Ollama and the keys are ready, asked once for the whole app (`AIConnections`), keeping only yes or no. Pickers elsewhere list only what is connected. Each page scrolls on its own.
+- Everything about AI is in one tab of Settings, with a list on the left: Connections, About you, Clean up, Fillers and repeats, Scripts, Transcripts, Frame expansion, Overlays, Learning. Every place that uses AI has a button to its own page. Connections is the only place to connect an AI, and shows whether Claude Code, Codex, Ollama and the keys are ready, asked once for the whole app (`AIConnections`), keeping only yes or no. Pickers label disconnected choices. Each page scrolls on its own.
 
 ## How to
+
+In Settings, AI, Connections, choose a default plan and click Use this plan for Clean up, Fillers and Scripts to clear individual overrides. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan.
 
 Rest the mouse on Record, Presenter mode, Open a room, or a button above Home's picture, to see what it does.
 
@@ -52,6 +54,7 @@ Click the x at the right of a notification banner to put it away. Its other butt
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | A plan limit blocked Clean up and choices were hard to change. | Show live choices, offer one plan for all three pages and retry on the other plan (ARI-1400). |
 | 2026-12-28 | Record and Studio were two places for one thing, and the Studio started in a lobby. | One Studio. It opens ready to record, rooms are rows under it, and Home has Record now, Enter studio and Open a room (ARI-1290). |
 | 2026-12-28 | How to was only words, with nothing that said which feature a how-to is about or when it changed. Ariel asked for recordings in it, tags by feature, and a feature library. | Metadata on every how-to, a Features tab made from the same list the makers use, films in the card, and a skill that every new feature goes through (ARI-1298). |
 | 2026-12-28 | Words under the mouse did not say what a button like Present or Start stream does to the screen. | Eight buttons show a small moving picture with one line. The app draws it, so there are no video files. Not checked yet on a real Mac. |

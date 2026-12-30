@@ -163,6 +163,9 @@ package enum Codex {
                 out = try await attempt(memory.isRefused(picked) ? nil : picked)
                 if refused(out) { out = try await attempt(nil) }
             }
+            if out.status != 0, AIRoute.limited(String(decoding: out.errors, as: UTF8.self)) {
+                throw Trouble("ChatGPT reached its usage limit.")
+            }
             return try answer(out.data, status: out.status)
         }
     }

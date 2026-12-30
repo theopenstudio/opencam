@@ -115,11 +115,15 @@ final class Cleaner: ObservableObject {
         }
 
         /// The one that was picked, with the model this feature uses. `deep` is for reading all of it for what was said twice.
-        func reader(_ with: CleanUpWith, _ f: AIFeature, deep: Bool = false) throws -> ClaudeCode.Run {
+        @MainActor func reader(_ with: CleanUpWith, _ f: AIFeature, deep: Bool = false) throws -> ClaudeCode.Run {
             let model = AIRoute.model(f, with, defaults)
-            if let way = gateway(with, model, f.title) { return way }
-            if with == .plan { return run(model) }
-            if with == .chatgpt { return chatgpt(model) }
+            if with == .plan || with == .chatgpt {
+                func plan(_ e: AIEngine) -> ClaudeCode.Run {
+                    let choice = AIRoute.model(f, e, defaults)
+                    return gateway(e, choice, f.title) ?? (e == .plan ? run(choice) : chatgpt(choice))
+                }
+                return AIRoute.withBackup(with, plan(with), defaults, connected: connected()) { plan($0) }
+            }
             if with == .ollama { return ollama(model) }
             guard let key = key(), !key.isEmpty else { throw Trouble("Add your Anthropic API key in Settings, AI, Connections, or pick something else there.") }
             return Claude.run(key: key, send: send, effort: deep ? "high" : "medium", model: model)

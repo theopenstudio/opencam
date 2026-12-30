@@ -66,6 +66,7 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 
 - **Posted videos.** Keep your current takes separate from work you finished. Mark a take as posted from the Cutting room, All footage or Finished videos, then find it in Done.
 - **Projects.** Your takes sit in project folders across the top: a series, a client, a theme. Drag takes onto one to file them, or look at All Takes.
+- **AI settings.** In Settings, AI, Connections, choose a default plan and click Use this plan for Clean up, Fillers and Scripts to clear individual overrides. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan.
 - **Clean up.** One click cuts the pauses, repeats, ums and slips. You can see each one, and put back what you want.
 - **Transcript.** Delete words to cut them from the video. Click a crossed-out word to restore it.
 - **Timeline.** Cut, split, move, trim and duplicate parts. Press C to split everything where you are, or right-click the voice, the picture, a caption or a mask to split only that. Press H to hide cuts and scrub through what stays. Undo anything, even after you quit.
