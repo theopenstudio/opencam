@@ -23,7 +23,7 @@ package enum FaceShape: String, Codable, CaseIterable, Identifiable {
 
 extension SceneLayout {
     /// Faces float over a screen here, so their shape shows.
-    package var floatsFaces: Bool { floats && shownCards.contains(where: \.isScreen) && shownCards.contains { !$0.isScreen } }
+    package var floatsFaces: Bool { floats && tiles.contains(where: \.isScreen) && tiles.contains { !$0.isScreen } }
 
     /// The same layout with the faces that float over a screen cut another way. One that was put by hand keeps its height and middle: only its width changes.
     /// Where nobody floats, the boxes are tiles and stay.
@@ -34,7 +34,8 @@ extension SceneLayout {
         guard floats, old.ratio != new.ratio, let all = cards else { return out }
         out.cards = all.map { card in
             var one = card
-            if !card.source.isScreen { one.box?.width *= Double(new.ratio / old.ratio) }
+            // A little ball is always round.
+            if !card.source.isScreen, card.ball != true { one.box?.width *= Double(new.ratio / old.ratio) }
             return one
         }
         return out

@@ -187,7 +187,7 @@ final class FaceShapeTests: XCTestCase {
 
     func testWideFacesInATallVideoAreApart() {
         let first = SceneLayout.Box(x: 0.7, y: 0.8, width: 0.5)
-        let their = PresentPlaces.apart(.init(x: 0.6, y: 0.8, width: 0.5), from: [first], in: tall, ratio: 16.0 / 9)
+        let their = PresentPlaces.apart(.init(x: 0.6, y: 0.8, width: 0.5), ratio: 16.0 / 9, from: [(first, 16.0 / 9)], in: tall)
         let h = 0.5 * tall.width * 9 / 16
         XCTAssertTrue(abs(their.x - first.x) * tall.width >= 0.5 * tall.width - 1 || abs(their.y - first.y) * tall.height >= h - 1)
     }

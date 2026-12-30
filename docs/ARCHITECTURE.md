@@ -239,6 +239,12 @@ Straight, turned and easier to read is a value, `FilmedScreen`, and one function
 
 *Instead of:* camera 2 with a big layout. Camera 2 has its place in `angles`, its own switch, and no part in a layout with one person, so all of that would have been made a second time. Or writing the straightened picture to the file, which can't be undone.
 
+### The floating chat, and people on the picture
+
+There is one `ChatModel` and one window for it, `FloatingChat`, made when a call starts and closed when it ends. It is a `SnippetPanel`, like the windows of presenter mode, so it is left out of recordings and of a shared screen in the same way, and takes keys only after a click in its line. The buttons in the Side panel and in the pill only open and close it. `ChatPlaces` holds the sums: where it is, kept as parts of a monitor and per set of monitors, and always inside one.
+
+A little ball is `ball` on a card (`Balls.swift`), so the preview, the editor, the export and the guest's page all draw it from the same `SceneLayout.places`. Moving, shrinking and hiding are one more layout at that moment in `SceneFile.changes`, never a change to anybody's recording. In presenter mode each face is also a window of its own on your monitors. It says in the layout where it is, so hiding one takes them off the monitor and out of the video together.
+
 ### Shared camera preview
 
 `PreviewArea` uses `CameraSurface` on Home and Record. The native `PreviewNSView` and its capture session stay alive; only the active host attaches the view. `PreviewHost` takes it only when `AppModel.previewAtHome` says its screen is showing, and looks again on every change of the model, because SwiftUI updates the screen being left after the new one has the view. `CameraControls` and the draggable inline `CameraPanel` belong to the frame. Record metadata and script controls live in their respective components. CaptureEngine offers every connected, non-suspended camera the person has not hidden (`CameraFacts.pick` chooses), excluding the notebook camera when its lid is closed. In the idle visible preview AppModel retries a silent camera after allowing the engine its format fallback. PreviewCameraChoices offers the available cameras directly and reuses the existing second-camera capture. Full screen (`FullPicture`) is one more `StageLayout` state with that same view in it, so it never touches the session or a recording.

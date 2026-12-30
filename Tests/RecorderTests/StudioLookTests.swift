@@ -27,11 +27,11 @@ final class StudioLookTests: XCTestCase {
     /// Tabs need no more room than there is, from all the words down to the side panel at its narrowest.
     @MainActor
     func testTabsFitAnyWidth() {
-        let tabs = [("people", "People", "person.2"), ("chat", "Chat 12", "bubble.left"), ("script", "Script", "text.alignleft"), ("show", "Show", "star.square.on.square")].map { (tag: $0.0, name: $0.1, icon: $0.2) }
+        let tabs = [("people", "People", "person.2"), ("script", "Script", "text.alignleft"), ("show", "Show", "star.square.on.square")].map { (tag: $0.0, name: $0.1, icon: $0.2) }
         var widths: [Double] = []
         // The two round buttons beside them, and the space around it all.
         for room in [EditorColumns.least - 100, 200, 260, 400] {
-            let host = NSHostingController(rootView: KitTabs(tabs: tabs, picked: .constant("chat")))
+            let host = NSHostingController(rootView: KitTabs(tabs: tabs, picked: .constant("people")))
             let size = host.sizeThatFits(in: CGSize(width: room, height: 100))
             XCTAssertLessThanOrEqual(size.width, room + 0.5, "\(room)")
             XCTAssertLessThan(size.height, 40, "One line")

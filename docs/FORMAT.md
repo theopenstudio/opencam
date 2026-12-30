@@ -198,6 +198,8 @@ A card can have what was changed by hand after recording (new in 1.99.23): `box`
 
 A card can also have `circle`, optional, new in 1.107: true draws it as a circle where it is one of the small ones in `speaker`, as your face is on a quick screen recording. Its `box` then has the circle's center and width. With no `box` it is three tenths of the frame's shorter side, in the bottom right corner. Missing or false: the shape of its picture. Other arrangements ignore it. Older versions ignore it, show the whole picture in that place with round corners, and drop it when they save.
 
+A card can also have `ball`, optional, new in 1.139: true draws that person as a small circle over the picture, in any arrangement, and the others share the room as if they weren't there. Its `box` has the circle's center and width. With no `box` it is a fifth of the frame's shorter side (28% in a vertical frame), along the bottom from the right. It counts only for a person, and only while something else is in the picture. Missing or false: a tile of the arrangement. Older versions ignore it, show the person in their place in the arrangement, and drop it when they save.
+
 A card can also have `whole`, optional, new in 1.107: true shows all of its picture, never cut to fill its place, as the screen is on a quick screen recording. Missing or false: cut to fit, as before. Older versions ignore it, cut the picture to fit, and drop it when they save.
 
 ## A quick screen recording

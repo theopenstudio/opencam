@@ -37,7 +37,7 @@ Show your screen and your face while the people of a [room](podcast.md) watch, t
 
 ## The pill by your face
 
-- One small pill of clear, icy glass, right under your face, in the middle, and it goes along when you drag your face. Your face stays just far enough from the edges of the monitor for the pill to fit there, on the monitor and in the video. Only with a guest right under your face, or no room at all, is it above. From the left: your camera, small and live, a red dot and the time (orange while paused), pause, stop, cancel (the trash), the chat in a room, and an arrow. While nothing records it says Presenting and has one Record button where pause, stop and cancel are. It is there while you present, alone or in a room, also when your face is hidden.
+- One small pill of clear, icy glass, right under your face, in the middle, and it goes along when you drag your face. Your face stays just far enough from the edges of the monitor for the pill to fit there, on the monitor and in the video. Only with a guest right under your face, or no room at all, is it above. From the left: your camera, small and live, a red dot and the time (orange while paused), pause, stop, cancel (the trash), the button for the chat in a room, a crossed-out eye when somebody is hidden, and an arrow. While nothing records it says Presenting and has one Record button where pause, stop and cancel are. It is there while you present, alone or in a room, also when your face is hidden.
 - **Drag the pill anywhere.** The camera, the time and the empty glass are what it is dragged by, so a button is never taken for a drag. It stays there when your face moves, on whichever monitor your face is, and the next time too. It keeps 12 points from the edges, and let go near one it goes to it. Let go on another recorded monitor, that one is the main one, as with your face. Let go within 24 points of its place under your face, it is there again. Nothing in the video changes with it, but a face at the very edge comes in a little when the pill goes back under it. With the pill in a place of its own, your face can go all the way into a corner.
 - **Right-click the pill** for Top Left, Top Right, Bottom Left, Bottom Right, and By My Face, which puts it back. The menu in the menu bar and the Dock has the same under **Move the Pill**.
 - **Your camera is in the pill** the whole time, as in a mirror, also with your face hidden or in a view without it, so you always see yourself. With no camera connected there is a crossed-out camera in its place.
@@ -45,7 +45,7 @@ Show your screen and your face while the people of a [room](podcast.md) watch, t
 - Nothing else is on your screen until you ask for it. There is no panel at the side.
 - **The arrow** opens everything else, on the pill's far side from your face, or toward the middle of the monitor once the pill has a place of its own: **Invite** (Copy link and Email it), **People** (who is in, with **Take Out of the Stream** behind the three dots), **Faces** (the shapes as small pictures, three sizes, and Hide My Face), **View**, **Screens**, how several monitors show, the mic, **Hide from Screen** and **Back to OpenCam**. A click on the arrow, or anywhere else, closes it. With two people and two monitors all of it fits on a small screen, beside the pill if there is no room over it. A longer list scrolls and says so, and the pill's own buttons are never covered.
 - **What OpenCam has to say** shows right at the pill, in the same glass, for a few seconds: Link copied, a new message, a monitor that can't be recorded. Somebody at the door stays there until you click **Let in** or **Not now**, and comes before the other notices. That a recording started, or that nothing is recorded, is said there too: see [Recording with a guest](podcast.md#recording-with-a-guest).
-- **Right-click a face** for simple things only: its shape, its size, hide it, and Cancel Recording. The menu in the menu bar and the Dock still has everything, with **Show Controls** to open the arrow's part.
+- **Right-click a face** for simple things only: a little ball, hide it, its shape, its size, and Cancel Recording. The menu in the menu bar and the Dock still has everything, with **Show Controls** to open the arrow's part.
 - The glass blurs what is behind it, with a crisp bright edge that doesn't fade out, and white words that can be read over a white page. With Reduce Transparency or Increase Contrast it is nearly solid.
 - It never takes the front from the app you are in, is on every desktop, and is never in the video or in what guests see.
 - **Email it** opens a line for one or more addresses, with a comma or a space between them. Return, or the arrow, [sends the invite](#email-it). The line takes keys only after a click in it, and gives them back on Esc, when it goes, or with a click elsewhere. While it has them, no key stops, pauses or marks the take.
@@ -60,12 +60,26 @@ Show your screen and your face while the people of a [room](podcast.md) watch, t
 
 ## Chat
 
-- The chat button on the pill opens it right there, in the same glass. It stays open while you click elsewhere, until you click the button again or the small x.
-- Each name has a dot in a color of its own, the same for the whole room, also after leaving and coming back. The time is beside it. A private message says **only you**.
-- A web address in a message is a link: a click opens it in your browser. Only `http` and `https` addresses are, here, in the Studio's chat and on the guest's page, and nothing opens by itself.
-- It never opens by itself. While it is closed, a new message shows at the pill for a few seconds, with who wrote it, and a number on the chat button counts the new ones. Nothing makes a sound.
-- **Message** at the bottom is where you write, to everyone. A click there takes the keys, and Esc, closing it, or a click elsewhere gives them back. The app you are in stays in front. While you write, no key stops, pauses or marks the take.
-- It is in no video. Each take keeps what was written while it ran in `<take>.chat.json`, with the clock time and the time in the take. The room keeps all of it.
+- **The chat is a window of its own that floats over everything**, in the same glass as the pill. There is one of it, for the Studio, every other page of OpenCam and your monitors. In presenter mode it is over the faces and under the pill, so Stop can always be clicked.
+- **It is there as long as the call runs.** A click elsewhere, another layout, starting or stopping a take, presenter mode on or off, and another page of OpenCam don't close, move or empty it. It goes when the call ends.
+- **Three forms.** Open. **Minimized**, with the minus in its corner: a small bubble that counts the new messages. **Peek**: rest the mouse on the bubble and the last messages show, new ones as they come, and it folds back a moment after the mouse left. A click on the bubble, or on what a peek shows, opens it. Peeking reads the messages, so the count is empty after it.
+- **Hide Chat**, with a right-click, takes it away altogether. The chat button on the pill, or the one at the top of the Side panel, brings it back, and counts the new messages meanwhile.
+- **Drag it by its top**, or the bubble by itself, to anywhere, also onto another monitor. Pull an edge or a corner for its size, not smaller than 240 by 200. A right-click has the four corners.
+- Its place, its size and its form are remembered for each set of monitors. When a monitor goes, the chat comes to one that is there, and is back where it was when the monitor is. It is always whole on a monitor.
+- The first time it is open, at the left edge.
+- Each name has a dot in a color of its own, the same for the whole room, also after leaving and coming back. The time is beside it. A private message says **only you**. With two or more guests, a menu over the line picks everyone or one of them.
+- A web address in a message is a link: a click opens it in your browser. Only `http` and `https` addresses are, here and on the guest's page, and nothing opens by itself.
+- It never opens by itself. While it isn't open in presenter mode, a new message also shows at the pill for a few seconds, with who wrote it. Nothing makes a sound.
+- **Message** at the bottom is where you write. A click there takes the keys, and Esc, minimizing it, or a click elsewhere gives them back. The app you are in stays in front. While you write, no key records, stops, pauses or marks the take, and what you wrote stays when the chat is minimized.
+- It is in no video and no shared screen, kept out the way all of OpenCam's windows are. Each take keeps what was written while it ran in `<take>.chat.json`, with the clock time and the time in the take. The room keeps all of it.
+
+## Move, shrink and hide people
+
+- **On your monitor, every face is dragged by itself**, yours and each guest's. Only that one moves, there and in the video. Left on top of somebody, it goes beside them. Only the circle catches a click, so what is beside it on your screen can be clicked.
+- A right-click on a face has **Little Ball** and **Hide**. So have the three dots beside each person under the arrow on the pill, and each guest's name in the menu bar's menu.
+- **A little ball** is a small circle, the same size for everybody, that goes anywhere on the monitor. It stays one in every view and on every monitor, also in views that aren't over the screen, where it lies over the picture.
+- **Hidden is not gone.** They are off the monitor and out of the video, and still in the call, heard, and recorded whole. A crossed-out eye on the pill says that somebody is hidden: a click brings them back, or lists them when there are more. Another view, or somebody coming in, doesn't bring them back.
+- Who is hidden or a ball in the Studio's picture is that in presenter mode too. See [In the Studio's picture](podcast.md#move-shrink-and-hide-people).
 
 ## How to
 
@@ -73,7 +87,7 @@ Show your screen and your face while the people of a [room](podcast.md) watch, t
 2. Click **Open a room**, on Home or in the Studio.
 3. Click Copy link and send it, or type email addresses and click [Email it](#email-it). Then click Open room.
 4. Click **Presenter mode**, and pick your monitor. Click Let in for whoever waits, at the pill by your face. When the first one is in, the recording starts by itself. To bring somebody in while you present alone, click the arrow on the pill, then Copy link.
-5. To write to them, click the chat button on the pill. Click it again to close the chat.
+5. To write to them, use the chat that floats on your monitor. Drag it where you want it, and click the minus to make it a bubble. Rest the mouse on the bubble to peek.
 6. The square on the pill ends the take, and the trash throws it away. Presenter mode stays on. Leave the room, or close it, to end the call.
 7. Click the arrow for the rest: the shape and size of the faces, how you all show, and your screens. Click anywhere else to close it.
 
@@ -81,7 +95,7 @@ Show your screen and your face while the people of a [room](podcast.md) watch, t
 
 **No invite mail has really been sent.** The site and the app are tested with a pretend Resend and a pretend site. Still to try: a real send, how the mail looks in Gmail, Apple Mail and Outlook, and whether it lands in spam.
 
-**One real session was held, on 28 December 2026, before rooms and their door changed in 1.132.** Still to try with real people: the link, the card at the door, several people joining at different moments, what they see, each one's recording, and the chat over a real screen: how the glass looks on a white page, and typing in it with another app in front. Also a real invite opened in a real browser, and that the second browser with it waits.
+**One real session was held, on 28 December 2026, before rooms and their door changed in 1.132.** Still to try with real people: the link, the card at the door, several people joining at different moments, what they see, each one's recording, and the floating chat over a real screen: how the glass looks on a white page, typing in it with another app in front, and dragging it to a second monitor. Also dragging one guest of several, a little ball of theirs, and the click beside a circle that goes to the app under it. Also a real invite opened in a real browser, and that the second browser with it waits.
 
 The invite and the shapes of the faces are tested in the same way: still to try are typing an address in it, Return and Esc on a real keyboard, and square and wide faces of guests in a real call.
 
@@ -91,6 +105,9 @@ The pill is tested with made-up monitors and people, and its pictures were drawn
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | "While I'm doing live recording, I need to be able to move the chat around, and also it shouldn't be a pop-up window. It should be a pop-up window that goes above our heads, and you can minimize it or just peek into it." The chat hung on the pill, at one size and place, and in the Studio it was a tab of the Side panel | One floating chat for both, to drag, resize, minimize and peek into. The block on the pill and the tab are gone, so there is one chat and not three. New messages are still said by the pill: that notice was asked for the day before, and only the chat moved out of it |
+| 2026-12-29 | "And make this chat persistent." It went with presenter mode, with the panel and with another page | It stays as long as the call, and its place, size and form are remembered for each set of monitors. Only Hide Chat puts it away |
+| 2026-12-29 | "I should be able to move the cameras of both me and the participant, or hide the participant, and they can become little balls." Guests moved only as one group, and only your own face could be hidden | Each face is dragged by itself, and each can be a little ball or hidden, with a sign on the pill that brings them back. A ball for everybody at once was the other way, and would shrink the one who talks |
 | 2026-12-29 | A guest was there for 16 minutes and nothing was recorded. | The recording starts by itself when the first guest is in, and the pill says Not recording when it isn't: see [Studio rooms](podcast.md#recording-with-a-guest). |
 | 2026-12-29 | "The little pill should be movable. I should be able to put it on the bottom right, top right. Also, it's to show a camera preview." It was always by the face. | Drag it anywhere, or right-click it for a corner. It stays, and it has your camera in it, small and live (ARI-1353). By the face is still where it starts. |
 | 2026-12-29 | The pill "should be under the photo bubble. Centered". It was above a low face, and near the side of the monitor it was pushed off the middle. | Always under the middle of your face. Where it doesn't fit, your face comes in just enough. A pill that covers the face or sticks out of the monitor was the other way. |
@@ -117,4 +134,4 @@ The pill is tested with made-up monitors and people, and its pictures were drawn
 
 ## Code
 
-`Sources/App/Present`: `PresentPill` has the pill and the sums for its place (`PillPlaces`), `PresentDrop` what opens from it (the notices, the controls and the chat, in one window), and `PresentWindows` the windows. The glass is `.icy()` in the kit. `PresentModel` puts screens in and out (`turn`). `PresentChat` has the chat, `PresentDoor` the notices and who is at the door, `ChatLinks` finds the web addresses in a message, and `StreamInvite` the invite, `InviteOutcome` what a send came to, `Sources/Call/InviteMail` the ask to the site (`Web/src/server/invite-mail.ts`), and `StreamFlow` makes a room when presenting alone needs one. The rest is as in [Present](present.md#code).
+`Sources/App/Present`: `PresentPill` has the pill and the sums for its place (`PillPlaces`), `PresentDrop` what opens from it (the notices and the controls, in one window), and `PresentWindows` the windows. The glass is `.icy()` in the kit. `PresentModel` puts screens in and out (`turn`). `PresentChat` has what the pill knows of the chat, and the chat itself is `FloatingChat` in `Sources/App/Call`, with its place in `ChatPlaces` and its looks in `FloatingChatView`. The guests' page is one window over the monitor that takes no clicks, and each guest has a small one over their face for the mouse (`PresentGrip`). `PresentDoor` has the notices and who is at the door, `ChatLinks` finds the web addresses in a message, and `StreamInvite` the invite, `InviteOutcome` what a send came to, `Sources/Call/InviteMail` the ask to the site (`Web/src/server/invite-mail.ts`), and `StreamFlow` makes a room when presenting alone needs one. The rest is as in [Present](present.md#code).

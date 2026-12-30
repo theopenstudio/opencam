@@ -6,7 +6,7 @@ import Foundation
 
 extension Card {
     /// Something was done to it by hand.
-    package var isPlaced: Bool { box != nil || crop != nil || level != nil }
+    package var isPlaced: Bool { box != nil || crop != nil || level != nil || ball == true }
 }
 
 extension SceneLayout {
@@ -32,7 +32,8 @@ extension SceneLayout {
         // One that is alone because the other has no picture now fills the frame, so there is never a hole.
         guard isPlaced, frame.width > 0, frame.height > 0, own.count > 1 || shownCards.count == 1 else { return own }
         let moved = own.map { p -> Place in
-            guard let card = card(p.source), card.box != nil || card.crop != nil, p.box.width > 0, p.box.height > 0 else { return p }
+            // A little ball that is alone fills the frame, whatever it was before.
+            guard let card = card(p.source), !(card.ball == true && own.count == 1), card.box != nil || card.crop != nil, p.box.width > 0, p.box.height > 0 else { return p }
             var new = p
             if let b = card.box {
                 let to = CardSpot.kept(CardSpot.rect(b, shape: p.box.size, in: frame), in: frame), k = to.width / p.box.width
@@ -74,11 +75,11 @@ extension SceneLayout {
 
     /// Back in the layout's own places. nil: all of them.
     package func reset(_ source: CardSource? = nil) -> SceneLayout {
-        (source.map { [$0] } ?? (cards ?? []).map(\.source)).reduce(self) { $0.with($1) { ($0.box, $0.crop, $0.level) = (nil, nil, nil) } }
+        (source.map { [$0] } ?? (cards ?? []).map(\.source)).reduce(self) { $0.with($1) { ($0.box, $0.crop, $0.level, $0.ball) = (nil, nil, nil, nil) } }
     }
 
-    /// Without what was moved by hand. What shows of each stays.
-    package var unplaced: SceneLayout { (cards ?? []).map(\.source).reduce(self) { $0.with($1) { $0.box = nil } } }
+    /// Without what was moved by hand. What shows of each stays, and so do little balls, which are nobody's place.
+    package var unplaced: SceneLayout { (cards ?? []).map(\.source).reduce(self) { $0.with($1) { if $0.ball != true { $0.box = nil } } } }
 
     /// `other`'s layout, with this one's own screen file and the part of it that has something in it.
     package func laidOut(as other: SceneLayout) -> SceneLayout {

@@ -585,7 +585,7 @@ final class NotRecordingTests: XCTestCase {
                 VStack(spacing: 18) {
                     ForEach(Array(doors.enumerated()), id: \.offset) { _, door in
                         VStack(spacing: 0) {
-                            if let door { PresentDrop(door: door, model: self.present, chat: self.model.call.chat) }
+                            if let door { PresentDrop(door: door, model: self.present) }
                             PresentPill(taking: taking, unrecorded: unrecorded, chat: true, model: self.present, clock: self.model.clock)
                         }
                     }

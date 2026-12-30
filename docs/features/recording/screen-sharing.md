@@ -56,6 +56,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | "I should be able to move the cameras of both me and the participant." Placing people by hand was only in the editor, after the take | While it is live too, with a guest there: a face that floats, or a little ball, is dragged on the picture. See [Move, shrink and hide people](podcast.md#move-shrink-and-hide-people) |
 | 2026-12-28 | Only one screen could be added, and more only by presenting. | Every click of Add screen adds one more, up to four, each with its own file and X. The button is in the Studio's bar too (ARI-1290). |
 | 2026-12-17 | The separate camera and screen rows reduced the picture area. | Screen and Frame live in the single camera hover bar. |
 | 2026-12-06 | There was no way to show a screen. | Screen over me, and Me over screen, on keys 1 to 3. |
