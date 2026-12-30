@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum NoticeKind {
-    case plain, careful, bad, success, activity
+    case plain, careful, bad, success, activity, recording
 
     var icon: String {
         switch self {
@@ -10,6 +10,7 @@ enum NoticeKind {
         case .bad: "exclamationmark.triangle.fill"
         case .success: "checkmark.circle.fill"
         case .activity: "sparkles"
+        case .recording: "record.circle.fill"
         }
     }
 
@@ -19,6 +20,7 @@ enum NoticeKind {
         case .careful: Kit.amber
         case .bad: Color(hex: 0xff9aa3)
         case .success: Kit.green
+        case .recording: Kit.red
         }
     }
 }
@@ -26,7 +28,7 @@ enum NoticeKind {
 private struct OnlyProblemsKey: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {
-    /// Over a full picture with its buttons gone: only what went wrong shows.
+    /// Over a full picture with its buttons gone: only what went wrong shows, and what must not be missed.
     var onlyProblems: Bool {
         get { self[OnlyProblemsKey.self] }
         set { self[OnlyProblemsKey.self] = newValue }
@@ -41,11 +43,13 @@ struct NoticeRow<Extra: View>: View {
     var identity: AnyHashable? = nil
     var visible = true
     var compact = false
+    /// Also over a full picture with its buttons gone.
+    var stays = false
     var onDismiss: () -> Void = {}
     let extra: Extra
 
     var body: some View {
-        DismissibleNotice(message: message, kind: kind, visible: visible, compact: compact, onDismiss: onDismiss, extra: extra)
+        DismissibleNotice(message: message, kind: kind, visible: visible, compact: compact, stays: stays, onDismiss: onDismiss, extra: extra)
             .id(identity ?? AnyHashable(message))
     }
 }
@@ -55,13 +59,14 @@ private struct DismissibleNotice<Extra: View>: View {
     let kind: NoticeKind
     let visible: Bool
     let compact: Bool
+    let stays: Bool
     let onDismiss: () -> Void
     let extra: Extra
     @State private var dismissed = false
     @Environment(\.onlyProblems) private var onlyProblems
 
     var body: some View {
-        if visible, !dismissed, kind == .bad || !onlyProblems {
+        if visible, !dismissed, kind == .bad || stays || !onlyProblems {
             Group {
                 if compact {
                     ViewThatFits(in: .horizontal) {

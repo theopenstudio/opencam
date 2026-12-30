@@ -4,7 +4,7 @@ import Document
 import SwiftUI
 
 // The pill in presenter mode: your camera, small, the time, pause, stop, cancel, the chat, turning it off, and the rest.
-// While nothing records it says so, and has Record where pause, stop and cancel are.
+// While nothing records it says so, and has Record where pause, stop and cancel are. With a guest in the room it says Not recording, in amber.
 // It is under your face until it is dragged somewhere else. It and what opens from it are windows of OpenCam's, so they are in no recording.
 
 /// What is open from the pill. The notices are there whatever is open.
@@ -27,6 +27,8 @@ enum PillPlaces {
     static let button = 26.0, time = 50.0
     /// Record, in the place of pause, stop and cancel.
     static let record = 3 * button + 2 * 2.0
+    /// With a guest in the room the words are longer, and Record gives them the room: the pill keeps its size.
+    static let unrecorded = 82.0
     /// The pen's colors, widths, undo, clear and key.
     static let strip = CGSize(width: 300, height: 34)
 
@@ -213,6 +215,8 @@ struct PresentPill: View {
     var taking = true
     /// Why Record waits, as the word it says then: the take is starting, or the last one is being saved.
     var busy: String?
+    /// Somebody is in the room, so it says Not recording.
+    var unrecorded = false
     var paused = false
     /// There is a chat: a stream is on.
     var chat = false
@@ -230,6 +234,9 @@ struct PresentPill: View {
             Group {
                 if starting {
                     Text("Starting").font(.system(size: 13, weight: .semibold)).frame(width: 8 + 6 + PillPlaces.time)
+                } else if !taking, unrecorded {
+                    Text("Not recording").font(.system(size: 12, weight: .bold)).foregroundStyle(Kit.amber).lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(width: PillPlaces.unrecorded).accessibilityLabel("Not recording. A guest is in the room.")
                 } else if !taking {
                     Text("Presenting").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.presentWords).lineLimit(1).minimumScaleFactor(0.8)
                         .frame(width: 8 + 6 + PillPlaces.time).accessibilityLabel("Presenting, not recording")
@@ -264,6 +271,7 @@ struct PresentPill: View {
         .foregroundStyle(.white)
         .background { PillGrip.Host(says: (noCamera ? "No camera is connected. " : "") + "Drag to move this. Right-click for a corner.").accessibilityHidden(true) }
         .icy(PillPlaces.height / 2)
+        .overlay { if unrecorded, !taking, !starting { Capsule().strokeBorder(Kit.amber, lineWidth: 2).allowsHitTesting(false) } }
         .environment(\.colorScheme, .dark)
         // The pen's dot is for drawing: here it is the arrow.
         .onHover { if $0, pen { model?.pen.unpoint() } }
@@ -286,10 +294,10 @@ struct PresentPill: View {
     private var record: some View {
         Button { model?.record() } label: {
             HStack(spacing: 5) {
-                Image(systemName: "record.circle.fill").font(.system(size: 13, weight: .bold))
+                if !unrecorded { Image(systemName: "record.circle.fill").font(.system(size: 13, weight: .bold)) }
                 Text(busy ?? "Record").font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
             }
-            .frame(width: PillPlaces.record, height: PillPlaces.button).background(Kit.stop, in: Capsule()).contentShape(Capsule())
+            .frame(width: PillPlaces.record - (unrecorded ? PillPlaces.unrecorded - 8 - 6 - PillPlaces.time : 0), height: PillPlaces.button).background(Kit.stop, in: Capsule()).contentShape(Capsule())
         }
         .buttonStyle(.plain).focusable(false).disabled(busy != nil)
         .help("Record" + (SnippetMenu.hasKey ? " (\(SnippetKey.record.shown))" : ""))

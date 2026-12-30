@@ -44,7 +44,7 @@ Show your screen and your face while the people of a [room](podcast.md) watch, t
 - The first time, one line at the pill says that it can be dragged. Once it was moved, or said, never again.
 - Nothing else is on your screen until you ask for it. There is no panel at the side.
 - **The arrow** opens everything else, on the pill's far side from your face, or toward the middle of the monitor once the pill has a place of its own: **Invite** (Copy link and Email it), **People** (who is in, with **Take Out of the Stream** behind the three dots), **Faces** (the shapes as small pictures, three sizes, and Hide My Face), **View**, **Screens**, how several monitors show, the mic, **Hide from Screen** and **Back to OpenCam**. A click on the arrow, or anywhere else, closes it. With two people and two monitors all of it fits on a small screen, beside the pill if there is no room over it. A longer list scrolls and says so, and the pill's own buttons are never covered.
-- **What OpenCam has to say** shows right at the pill, in the same glass, for a few seconds: Link copied, a new message, a monitor that can't be recorded. Somebody at the door stays there until you click **Let in** or **Not now**, and comes before the other notices.
+- **What OpenCam has to say** shows right at the pill, in the same glass, for a few seconds: Link copied, a new message, a monitor that can't be recorded. Somebody at the door stays there until you click **Let in** or **Not now**, and comes before the other notices. That a recording started, or that nothing is recorded, is said there too: see [Recording with a guest](podcast.md#recording-with-a-guest).
 - **Right-click a face** for simple things only: its shape, its size, hide it, and Cancel Recording. The menu in the menu bar and the Dock still has everything, with **Show Controls** to open the arrow's part.
 - The glass blurs what is behind it, with a crisp bright edge that doesn't fade out, and white words that can be read over a white page. With Reduce Transparency or Increase Contrast it is nearly solid.
 - It never takes the front from the app you are in, is on every desktop, and is never in the video or in what guests see.
@@ -72,7 +72,7 @@ Show your screen and your face while the people of a [room](podcast.md) watch, t
 1. Set up guest calls once, in Settings, Calls. See [Studio rooms](podcast.md).
 2. Click **Open a room**, on Home or in the Studio.
 3. Click Copy link and send it, or type email addresses and click [Email it](#email-it). Then click Open room.
-4. Click **Presenter mode**, and pick your monitor. Click Let in for whoever waits, at the pill by your face. Nothing is recorded until you click Record on the pill. To bring somebody in while you present alone, click the arrow on the pill, then Copy link.
+4. Click **Presenter mode**, and pick your monitor. Click Let in for whoever waits, at the pill by your face. When the first one is in, the recording starts by itself. To bring somebody in while you present alone, click the arrow on the pill, then Copy link.
 5. To write to them, click the chat button on the pill. Click it again to close the chat.
 6. The square on the pill ends the take, and the trash throws it away. Presenter mode stays on. Leave the room, or close it, to end the call.
 7. Click the arrow for the rest: the shape and size of the faces, how you all show, and your screens. Click anywhere else to close it.
@@ -91,6 +91,7 @@ The pill is tested with made-up monitors and people, and its pictures were drawn
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | A guest was there for 16 minutes and nothing was recorded. | The recording starts by itself when the first guest is in, and the pill says Not recording when it isn't: see [Studio rooms](podcast.md#recording-with-a-guest). |
 | 2026-12-29 | "The little pill should be movable. I should be able to put it on the bottom right, top right. Also, it's to show a camera preview." It was always by the face. | Drag it anywhere, or right-click it for a corner. It stays, and it has your camera in it, small and live (ARI-1353). By the face is still where it starts. |
 | 2026-12-29 | The pill "should be under the photo bubble. Centered". It was above a low face, and near the side of the monitor it was pushed off the middle. | Always under the middle of your face. Where it doesn't fit, your face comes in just enough. A pill that covers the face or sticks out of the monitor was the other way. |
 | 2026-12-28 | The first real stream. "The side panel should be hidden. Clear, less fringed edges, it's too wide. A small little UI, maybe a pill, at the top or the bottom of my face. The black thing shouldn't be there the whole time." | A pill by the face in place of the side panel (ARI-1302). What was in the panel opens from its arrow and closes with a click elsewhere. |

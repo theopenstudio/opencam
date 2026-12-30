@@ -136,10 +136,27 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 10. For a watermark or a background, click Show in the Side panel and look under Brand. Click Watermark or Background to open its strip, and the plus to add a picture. Click one to use it, and again to take it off. The small drawing of the frame moves the watermark. It works while recording.
 11. After recording, open the take and click a stretch on the Layout row to pick another layout, or another background. Drag an end to change when it starts or stops.
 
+## Recording with a guest
+
+- When the first guest is in the room and nothing records, a recording starts, the same way as with Record, in the Studio and in presenter mode. There is no countdown. Somebody at the door starts nothing, and an empty room never records.
+- One line says **Ana is here. Recording.** with **Pause**, for about ten seconds. The red dot and the time stay.
+- A recording that runs goes on when somebody else comes in. A paused one stays paused until you go on.
+- Once a recording was stopped or cancelled, or its start was taken back, none starts by itself any more in this visit to the room. Not when a guest reloads or comes back, and not for a second guest. The next time you go into the room it counts afresh.
+- A camera that is warming up is waited for. If a recording can't start, the line says why, with **Record**, and it isn't tried over and over.
+- With a guest there and nothing recording, **Not recording** shows in orange where the time is: on the picture and in the Take bar in the Studio, on the pill, and in the menu bar. Alone it doesn't.
+- The line **Ana is here. You're not recording.** stays until Record, the x, or the last guest leaves. No sound.
+- When the last guest leaves, the recording goes on until you end it. Leaving or closing the room saves it.
+- Every guest's page says that it is recording, in red, from that moment, also for one who comes later. In a browser that can't make a copy of its own it says **Recording the call**.
+- The switch is in Settings, Calls: **Start recording when a guest comes in**. It is on at first. Off, OpenCam only says that nothing is recorded.
+
+Not checked yet: a real call.
+
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | "I don't see the current recording. I thought I was recording in the app." A guest was in the room for 16 minutes and nothing was recorded. | A recording starts by itself when the first guest is in, and Not recording shows whenever a guest is there and nothing records. Only a notice was the other way: it can be missed, and what was said is gone. |
+| 2026-12-29 | Ending a recording in a room is rare, and pausing is normal. | The line that says it started has Pause, not Stop. |
 | 2026-12-24 | Everyone had guest calls, also those who only record themselves. | They are an add-on, off where OpenCam is new. Invite stays where it is and offers to turn them on. |
 | 2026-12-16 | Two cameras could only take turns, and the screen could only float or fill. Calls and guests need both people in one picture. | Cards and arrangements, made so a guest is one more card. |
 | 2026-12-16 | Cutting a wide camera to half the picture could cut off the face. | The face is looked for once, when the layout is picked, and kept with the layout. |
