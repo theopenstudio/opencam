@@ -719,8 +719,10 @@ struct ControlBar: View {
         // The room's row is the fullest. Add screen loses its words first, so Presenter mode keeps its own.
         let tight = fit < 0.8
         return HStack(spacing: 8 * fit) {
+            // The one that matters most: wider than the rest, and its word is never cut off.
+            if rolls { roll.frame(width: tight ? 68 : 104 * min(fit, 1)) }
             Group {
-                transport
+                if rolls { besideRoll } else { ownTransport }
             }
             .frame(maxWidth: most)
             // The people of the room come along, so there is no Open a room here. As an icon it takes no more than it needs.
@@ -739,7 +741,7 @@ struct ControlBar: View {
             // Apart from the big one, and smaller: it asks first.
             if model.isTaking {
                 ControlButton("End", "Cmd .", "stop.fill", help: "End a room's recording") { model.end(.stop) }
-                    .frame(width: 58 * max(fit, 0.8)).environment(\.stackedControls, true).padding(.horizontal, 6 * fit)
+                    .frame(width: 58 * max(fit, 0.8)).padding(.horizontal, 6 * fit)
             }
             // Its name fits next to its picture. In a tight row it and Presenter mode have set widths, which are taken first: a range is
             // offered only an even share, and the row ran off the window.
@@ -800,15 +802,20 @@ struct ControlBar: View {
         .buttonStyle(.pill).focusable(false).howTo(help)
     }
 
+    /// In a room: one big button that records, pauses and goes on, and Marker beside it. Ending is its own small button, apart.
+    private var rolls: Bool { model.inRoom && model.over == nil && !model.canRecoverTake }
+
     @ViewBuilder private var transport: some View {
-        if model.inRoom, model.over == nil, !model.canRecoverTake { roomTransport } else { ownTransport }
+        if rolls { roll; besideRoll } else { ownTransport }
     }
 
-    /// In a room: one big button that records, pauses and goes on, and Marker beside it. Ending is its own small button, apart.
-    @ViewBuilder private var roomTransport: some View {
+    private var roll: some View {
         let face = RollButton.face(model.state), starting = model.warming || model.count != nil
-        ControlButton(model.placing ? "Saving" : starting ? "Starting" : face.name, "R", face.icon, help: "Pause, Resume", tint: face.red ? .red : .yellow, filled: true) { model.roll() }
+        return ControlButton(model.placing ? "Saving" : starting ? "Starting" : face.name, "R", face.icon, help: "Pause, Resume", tint: face.red ? .red : .yellow, filled: true) { model.roll() }
             .disabled(model.state == .finishing || model.placing || starting || !model.isTaking && !model.prepared)
+    }
+
+    @ViewBuilder private var besideRoll: some View {
         ControlButton("Marker", "D", "bookmark.fill", help: "Marker", tint: .teal) { model.marker() }.disabled(!model.isTaking)
         if model.pausedHere { PlayButton(model: model, playback: model.playback, key: "") }
         mute
