@@ -119,9 +119,11 @@ package enum TakeStore {
         return try JSONDecoder().decode(TakeDocument.self, from: data)
     }
 
-    package static func update(_ movie: URL, _ body: (inout TakeDocument) -> Void) throws {
+    /// `ifThere`: only while the video is still there, so a late write leaves nothing behind for a take that was thrown away.
+    package static func update(_ movie: URL, ifThere: Bool = false, _ body: (inout TakeDocument) -> Void) throws {
         guard let url = url(for: movie) else { throw CocoaError(.fileNoSuchFile) }
         try lock.withLock {
+            if ifThere, !FileManager.default.fileExists(atPath: movie.path) { return }
             let old = try read(movie)
             var new = old
             body(&new)
@@ -140,7 +142,7 @@ package enum TakeStore {
             let (bytes, print) = try fingerprint(url)
             return .init(role: role, file: url.lastPathComponent, bytes: bytes, fingerprint: print)
         }
-        try update(movie) { $0.media = media }
+        try update(movie, ifThere: true) { $0.media = media }
     }
 
     package static func fingerprint(_ url: URL) throws -> (Int64, String) {

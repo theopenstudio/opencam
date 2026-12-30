@@ -7,6 +7,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - Hide a row under the timeline, or one piece, without deleting it: captions with the banners and names shown live, pictures, graphics, B-roll, zooms and transitions. Click the eye by the row's name, or right-click, Hide This.
 - Hidden is not in the preview or in any export. It stays on the timeline, faded, to move or show again. Undo takes it back.
 - `get_layers` and `set_layers` show and keep `hidden`. A raw package keeps what is hidden, marked.
+- A take thrown away the moment it was saved always comes back whole with Put it back. A late note could take its place before.
 
 ## 1.141 (2026-12-29)
 
