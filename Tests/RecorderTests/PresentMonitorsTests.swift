@@ -214,12 +214,12 @@ final class PresentMonitorsTests: XCTestCase {
 
     func testTheFaceMovesOver() async throws {
         try await presenting()
-        present.faceMoved(to: CGRect(x: 100, y: 780, width: 200, height: 200))
-        XCTAssertEqual(box?.x ?? 0, 200 / 1920, accuracy: 0.001)
+        present.faceMoved(to: CGRect(x: 200, y: 780, width: 200, height: 200))
+        XCTAssertEqual(box?.x ?? 0, 300 / 1920, accuracy: 0.001)
         stay(on: two)
         XCTAssertTrue(two.frame.contains(present.circle))
-        XCTAssertEqual((present.circle.midX - two.frame.minX) / two.frame.width, 200 / 1920, accuracy: 0.001, "The same spot")
-        XCTAssertEqual(box?.x ?? 0, 200 / 1920, accuracy: 0.001)
+        XCTAssertEqual((present.circle.midX - two.frame.minX) / two.frame.width, 300 / 1920, accuracy: 0.001, "The same spot")
+        XCTAssertEqual(box?.x ?? 0, 300 / 1920, accuracy: 0.001)
         XCTAssertEqual(box?.y ?? 0, 200 / 1080, accuracy: 0.001)
         XCTAssertEqual(present.windows.wanted.face, present.circle)
     }

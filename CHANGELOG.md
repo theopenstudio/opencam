@@ -2,6 +2,23 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.141 (2026-12-29)
+
+- A recording never ends by accident. Only you end one, on purpose, and every question about it has Keep Recording first. The recording, the sound and the clock go on while it asks.
+- In a room there is one big button: Record, then Pause, then Continue. It is in the same order in the Studio, on the pill, in the menu bar, in the Dock and in the bar on other pages, and Control Option R does the same from any app. It never ends a recording.
+- End in a room is small, apart from it, and asks "End this recording?". Cancel moved to the menus, and asks too. Alone, Stop is still one click.
+- Marker is beside Pause everywhere, also while paused, with a key for any app: Control Option M.
+- Home, the Library, the Cutting room and Settings can be opened while you record. A bar at the top shows the time, the room, Pause, Marker, End and a way back. In a room the call goes on.
+- Leaving a room while recording asks, and Keep Recording takes you out of it with everything going on. Closing the room, deleting it and going into another one ask too.
+- Closing the window while recording hides it. Quitting, logging out and restarting for an update ask first.
+- E, and Control Option R when you are alone, ask before they end a recording. The same key again is yes. The question goes away by itself.
+- A second click or press within a second of Record is taken as the same one. It made three short takes before.
+- A paused recording says Paused with an orange time in every place that shows it. It is saved again every minute, and never ends by itself.
+- An unplugged camera or mic no longer ends a recording. It goes on with what is left, says so, and takes the device back in the same file.
+- After sleep the recording goes on in the same take, or asks, with Continue Recording first. In a room it goes on as the next recording.
+- An almost full disk warns about 15 minutes before the recording has to be saved.
+- A program connected through the agent tools can't end or cancel a recording. It can ask, and only your click does it.
+
 ## 1.138.1 (2026-12-29)
 
 - In a room, a recording starts by itself when the first guest comes in, in presenter mode and in the Studio. One line says "Ana is here. Recording." with Pause. Somebody still at the door starts nothing, and neither does an empty room.

@@ -229,8 +229,11 @@ final class NotRecordingTests: XCTestCase {
         XCTAssertTrue(model.warming)
         XCTAssertNil(not.notice, "It is starting")
         XCTAssertTrue(not.isOn, "And isn't recording yet")
-        // Record again takes it back.
+        // Record again is the same, impatient press.
         model.recordNew()
+        XCTAssertTrue(model.warming)
+        // The camera doesn't come.
+        model.stopWarming()
         XCTAssertFalse(model.warming)
         XCTAssertEqual(not.notice, .not("Ana is here. You're not recording."))
         engine.slow = false
@@ -469,7 +472,8 @@ final class NotRecordingTests: XCTestCase {
         try await arrive(["Ana"])
         XCTAssertTrue(model.warming)
         model.record()
-        XCTAssertFalse(model.warming)
+        XCTAssertTrue(model.warming, "Pressed again it still starts")
+        model.stopWarming()
         engine.slow = false
         try await Task.sleep(for: .milliseconds(200))
         try await arrive(["Ana", "Ben"])

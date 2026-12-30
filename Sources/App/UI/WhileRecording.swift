@@ -135,7 +135,7 @@ struct RecordingLine: View {
 
     private func row(words: Bool) -> some View {
         HStack(spacing: 8) {
-            LineTime(clock: clock, state: model.state, before: model.before)
+            LineTime(clock: clock, state: model.state, before: model.before, unrecorded: model.notRecording.isOn)
             Text(title).font(.kit(.row)).lineLimit(1).frame(minWidth: words ? 60 : 24, maxWidth: 220, alignment: .leading).fixedSize(horizontal: words, vertical: false)
             Spacer(minLength: 4)
             RollButton(model: model, words: words)
@@ -160,17 +160,18 @@ struct RecordingLine: View {
     private func key(_ use: SnippetKey.Use) -> String { SnippetMenu.hasKey ? " Or press \(SnippetKey.saved(use).shown), from any app." : "" }
 }
 
-/// The dot and the time, red, or orange while paused.
+/// The dot and the time, red, or orange while paused. With a guest in the room, Not recording is orange too.
 private struct LineTime: View {
     @ObservedObject var clock: ClockModel
     let state: EngineState, before: Double
+    var unrecorded = false
 
     var body: some View {
-        let on = state == .recording, paused = state == .paused
+        let on = state == .recording, paused = state == .paused, tint = on ? Kit.red : paused || unrecorded && state == .idle ? Kit.amber : Kit.quiet
         HStack(spacing: 7) {
-            Circle().fill(on ? Kit.red : paused ? Kit.amber : Kit.quiet.opacity(0.5)).frame(width: 9, height: 9)
+            Circle().fill(tint).frame(width: 9, height: 9)
             Text(on || paused ? SnippetPlaces.clock(before + clock.time) : state == .finishing ? "Saving" : "Not recording")
-                .font(.system(size: 14, weight: .bold)).monospacedDigit().foregroundStyle(on ? Kit.red : paused ? Kit.amber : Kit.quiet)
+                .font(.system(size: 14, weight: .bold)).monospacedDigit().foregroundStyle(tint)
             if paused { Text("Paused").font(.kit(.small)).foregroundStyle(Kit.amber) }
         }
         .fixedSize()

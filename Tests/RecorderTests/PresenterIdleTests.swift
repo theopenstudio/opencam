@@ -125,7 +125,11 @@ final class PresenterIdleTests: XCTestCase {
         present.menu.recordKey()
         XCTAssertTrue(model.isTaking)
         present.menu.recordKey()
-        XCTAssertFalse(model.isTaking)
+        XCTAssertTrue(model.isTaking, "It asks first, and goes on")
+        XCTAssertEqual(model.ending?.why, .recordKey)
+        XCTAssertEqual(present.door, model.ending.map(PresentModel.Door.ending), "By the pill")
+        present.menu.recordKey()
+        XCTAssertFalse(model.isTaking, "The same key again is a yes")
         // Alone, the window comes back and the take opens.
         try await wait("off") { !self.present.isOn && !self.model.hasTake }
         try await wait("opened") { self.model.edit != nil }
@@ -148,13 +152,13 @@ final class PresenterIdleTests: XCTestCase {
     func testTheMenusFollowTheTake() async throws {
         try await on()
         XCTAssertEqual(bar().first, "Start Recording")
-        XCTAssertFalse(bar().contains("Stop and Save") || bar().contains("Pause") || bar().contains("Cancel Recording"))
-        XCTAssertFalse(face().contains("Cancel Recording"))
+        XCTAssertFalse(bar().contains("Stop and Save") || bar().contains("Pause") || bar().contains("Cancel Recording..."))
+        XCTAssertFalse(face().contains("Cancel Recording..."))
         XCTAssertFalse(face().last == "", "No line with nothing under it")
         present.record()
-        XCTAssertEqual(Array(bar().prefix(3)), ["Pause", "Stop and Save", "Cancel Recording"])
+        XCTAssertEqual(Array(bar().filter { !$0.isEmpty }.prefix(4)), ["Pause", "Marker", "Stop and Save", "Cancel Recording..."])
         XCTAssertFalse(bar().contains("Start Recording"))
-        XCTAssertEqual(face().last, "Cancel Recording")
+        XCTAssertEqual(face().last, "Cancel Recording...")
     }
 
     func testTheMarkInTheMenuBarSaysWhichItIs() async throws {

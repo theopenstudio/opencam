@@ -51,7 +51,7 @@ struct PresentDoor: View {
                 }
                 HStack {
                     Spacer()
-                    if case .started = said { Button("Pause", action: pause).buttonStyle(.pill).focusable(false).help("Pauses the recording. It goes on when you press Go on.") } else { RecordNow(act: record) }
+                    if case .started = said { Button("Pause", action: pause).buttonStyle(.pill).focusable(false).help("Pauses the recording. It goes on when you press Continue.") } else { RecordNow(act: record) }
                 }
             }
             .frame(width: 262)

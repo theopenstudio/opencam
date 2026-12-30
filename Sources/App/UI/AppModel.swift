@@ -2808,7 +2808,12 @@ final class AppModel: ObservableObject {
     }
     /// In the Studio: a moment to come back to when it's edited.
     func marker() {
-        mark { s, t in s.marker(at: t) ? "Marker" : nil }
+        mark { s, t in
+            guard s.marker(at: t) else { return nil }
+            // The window that says it is away: the pill does.
+            if present.isAway { present.say(.done("Marker added")) }
+            return "Marker"
+        }
     }
     /// Everybody sees it for a moment. While recording it is saved with the take too.
     func react(_ emoji: String, from: String? = nil) {
