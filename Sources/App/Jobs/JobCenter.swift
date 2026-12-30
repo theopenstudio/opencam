@@ -312,6 +312,6 @@ extension AppModel {
     /// Often while it matters, seldom while nothing happens.
     func lookAtJobs() {
         jobTicks += 1
-        if room == .jobs || jobs.active > 0 || jobTicks % 10 == 0 { jobs.tick() }
+        if page == .jobs || jobs.active > 0 || jobTicks % 10 == 0 { jobs.tick() }
     }
 }

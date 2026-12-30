@@ -14,6 +14,8 @@ enum AfterStop: String, CaseIterable, Identifiable {
 /// The new take that was just saved, until it's put away, edited, or something else is opened or recorded.
 struct SavedTake: Equatable {
     let movie: URL, title: String, length: Double
+    /// It ended while you looked at another page, so it is said there.
+    var anywhere = false
 
     static func words(_ title: String, _ length: Double) -> String { "\(title) is saved. \(Home.time(length))" }
 
@@ -25,19 +27,19 @@ extension AppModel {
     /// After a new take is closed: opens it at `openAt`, or stays, and says that it's saved.
     /// Whatever was started or opened while the take was being read comes first.
     func saved(_ movie: URL, openAt: Double?, says: Bool = true) {
-        let atHome = previewAtHome
+        let atHome = previewAtHome, away = looking != nil
         Task {
             // Opened or not, Home is done with a take it started.
             defer { if !hasTake, !warming { endHomeTake() } }
             let item = await TakeLibrary.item(movie)
-            guard state == .idle, !hasTake, !warming, !placing, asked == nil, over == nil, edit == nil, room == studio || atHome && room == .home else { return }
+            guard state == .idle, !hasTake, !warming, !placing, asked == nil, over == nil, edit == nil, away || room == studio || atHome && room == .home else { return }
             // A script that is being changed is saved first, as when you go to another room.
             if let openAt, endScriptEdit(keep: true) {
                 openEditor(item)
                 guard let edit else { return }
                 edit.start(at: openAt)
             }
-            if says { savedTake = SavedTake(movie: movie, title: item.title, length: item.length) }
+            if says { savedTake = SavedTake(movie: movie, title: item.title, length: item.length, anywhere: away) }
         }
     }
 
@@ -87,7 +89,7 @@ struct SavedTakeNotice: View {
         if let saved = model.savedTake, model.over == nil {
             if let edit = model.edit {
                 if edit.take.movie == saved.movie { SavedTakeBar(model: model, edit: edit, saved: saved) { ask(saved.movie, edit.take.title) } }
-            } else if model.recording || model.previewAtHome, model.state == .idle {
+            } else if model.recording || model.previewAtHome || saved.anywhere, model.state == .idle {
                 SavedTakeRow(model: model, title: saved.title, saved: saved) {
                     HStack(spacing: 8) {
                         Button("Open it") { model.openSaved() }.focusable(false).howTo("After you stop", "Opens this take in the editor.")

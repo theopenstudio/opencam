@@ -164,7 +164,7 @@ extension JobRow {
 extension AppModel {
     func openJob(_ id: String) {
         go(.jobs)
-        if room == .jobs { jobs.open(id) }
+        if page == .jobs { jobs.open(id) }
     }
 
     /// The first take it works from, if it's still here.

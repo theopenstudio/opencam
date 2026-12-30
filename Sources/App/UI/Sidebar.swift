@@ -235,7 +235,7 @@ struct Sidebar: View {
         private func waiting(_ id: String) -> Int { id == rooms.here ? rooms.waiting.count : rooms.others[id]?.waiting.count ?? 0 }
 
         @ViewBuilder private func menu(_ one: RoomsModel.Listed) -> some View {
-            Button("Go in") { model.openRoom(one.id) }.disabled(rooms.here == one.id)
+            Button("Go in") { model.openRoom(one.id) }.disabled(rooms.here == one.id && model.looking == nil)
             Button("Copy link") { link(one, mail: false) }
             Button("Invite by email") { link(one, mail: true) }
             Divider()
@@ -453,6 +453,8 @@ struct WindowDress: NSViewRepresentable {
 
         /// 14 in from the sidebar's corner.
         func place() {
+            // SwiftUI may have put its own delegate back.
+            if let window, AppModel.shared.window === window { AppModel.shared.windowKeeper.keep(window) }
             guard let window, !window.styleMask.contains(.fullScreen) else { return }
             let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
             guard buttons.count == 3, let bar = buttons[0].superview, let box = bar.superview, let frame = box.superview else { return }

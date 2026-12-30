@@ -37,7 +37,7 @@ extension AppModel {
         }
         switch r.what {
         case .start: return await start(r)
-        case .stop: return await end()
+        case .stop: return await end(String(r.from.prefix(40)))
         default:
             let pause = r.what == .pause
             guard isTaking else { return .no("Nothing is being recorded.") }
@@ -133,14 +133,17 @@ extension AppModel {
         return status(true, ownCard ? "Recording. The camera records to its own card, so the person has to press record on it too." : "Recording.")
     }
 
-    private func end() async -> AgentAnswer {
+    /// A program never ends a recording by itself: the person is asked, and it is told what they said.
+    private func end(_ by: String) async -> AgentAnswer {
         if asked != nil {
             asked = nil
             return .init("Cancelled. Nothing was recorded.")
         }
         guard isTaking, let movie = over?.take.movie ?? liveMovie else { return .no("Nothing is being recorded.") }
-        let length = engine.currentTime
-        stop()
+        end(.agent, by: by)
+        while ending?.why == .agent, isTaking { try? await Task.sleep(for: .milliseconds(100)) }
+        guard !isTaking else { return .no("The person kept the recording going. Only they can end it, in OpenCam.") }
+        let length = max(engine.currentTime, clock.time)
         for _ in 0..<300 where liveMovie != nil || placing || state != .idle { try? await Task.sleep(for: .milliseconds(100)) }
         guard liveMovie == nil else { return .no("It stopped, and is still being saved. Use list_takes in a moment.") }
         var out = AgentAnswer("Stopped and saved.")

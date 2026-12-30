@@ -13,6 +13,9 @@ struct PresentDoor: View {
     var deny: () -> Void = {}
     /// A click on a message.
     var read: () -> Void = {}
+    /// The two answers about the recording.
+    var keep: () -> Void = {}
+    var end: () -> Void = {}
 
     var body: some View {
         card
@@ -24,6 +27,8 @@ struct PresentDoor: View {
 
     @ViewBuilder private var card: some View {
         switch says {
+        case let .ending(question):
+            EndCard(question: question, keep: keep, yes: end)
         case .copied:
             Label("Link copied. Send it to who should join.", systemImage: "link").font(.kit(.row))
         case let .done(words):

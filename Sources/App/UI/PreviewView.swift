@@ -773,7 +773,7 @@ struct RecBadge: View {
                 Text(clockText(base + clock.time)).monospacedDigit()
             }
             .font(.system(size: 17, weight: .bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(state == .recording ? .white : Kit.amber)
             .padding(.horizontal, 14).padding(.vertical, 7)
             .background(.black.opacity(0.7), in: Capsule())
         }

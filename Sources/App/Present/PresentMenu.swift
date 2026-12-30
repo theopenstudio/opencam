@@ -11,7 +11,7 @@ extension PresentModel {
         faceItems(menu, kit)
         guard app.isTaking else { return }
         menu.addItem(.separator())
-        kit.add(menu, "Cancel Recording", "trash") { [weak self] in self?.cancel() }
+        kit.add(menu, "Cancel Recording...", "trash") { [weak self] in self?.cancel() }
     }
 
     /// A right-click on the pill: where it goes.
@@ -47,13 +47,7 @@ extension PresentModel {
     /// The menu in the menu bar and on the Dock icon: everything.
     func fill(_ menu: NSMenu, with kit: SnippetMenu) {
         menu.autoenablesItems = false
-        if app.isTaking {
-            kit.add(menu, isPaused ? "Go On" : "Pause", isPaused ? "play.fill" : "pause.fill", key: .pause) { [weak self] in self?.togglePause() }
-            kit.add(menu, "Stop and Save", "stop.fill", key: .record) { [weak self] in self?.stop() }
-            kit.add(menu, "Cancel Recording", "trash") { [weak self] in self?.cancel() }
-        } else {
-            kit.add(menu, "Start Recording", "record.circle", key: .record, on: busy == nil) { [weak self] in self?.record() }
-        }
+        kit.takeItems(menu, app)
         kit.add(menu, app.muted ? "Turn Mic On" : "Turn Mic Off", app.muted ? "mic" : "mic.slash") { [weak self] in self?.app.toggleMute() }
         kit.add(menu, "Draw on the Screen", "pencil", key: .pen, checked: pen.isOn) { [weak self] in self?.pen.toggle() }
         menu.addItem(.separator())

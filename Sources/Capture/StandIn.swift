@@ -26,6 +26,11 @@ final class StandIn {
 
     deinit { timer.cancel() }
 
+    /// One black picture of this size.
+    static func one(_ width: Int, _ height: Int, at time: CMTime) -> CMSampleBuffer? {
+        black(FormatInfo(id: format.id, width: max(2, width / 2 * 2), height: max(2, height / 2 * 2), fps: format.fps)).flatMap { sample($0, time) }
+    }
+
     private static func black(_ format: FormatInfo) -> CVPixelBuffer? {
         var out: CVPixelBuffer?
         CVPixelBufferCreate(nil, format.width, format.height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,

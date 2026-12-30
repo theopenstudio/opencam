@@ -117,22 +117,22 @@ struct SnippetPill: View {
                 } else {
                     stop
                     pause
-                    Text(SnippetPlaces.clock(model.seconds)).font(.system(size: 15, weight: .semibold)).monospacedDigit().opacity(paused ? 0.6 : 1)
+                    Text(SnippetPlaces.clock(model.seconds)).font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundStyle(paused ? Kit.amber : .white)
                         .frame(minWidth: 40, alignment: .leading).accessibilityLabel("Recorded \(SnippetPlaces.clock(model.seconds))")
                     HStack(spacing: 5) {
                         Image(systemName: model.pick?.icon ?? "display").font(.system(size: 11, weight: .semibold))
                         Text(paused ? "Paused" : SnippetPlaces.short(model.pick?.label ?? "Screen", 26)).font(.system(size: 12, weight: .medium)).fixedSize()
                     }
-                    .foregroundStyle(.quiet).fixedSize()
+                    .foregroundStyle(paused ? AnyShapeStyle(Kit.amber) : AnyShapeStyle(.quiet)).fixedSize()
                     if !model.asks {
                         Kit.line.frame(width: 1, height: 20)
                         if model.hasMic { mic }
                         button("viewfinder", "Record something else", "Pauses, and lets you pick another area, window or screen. It goes on in the same video as soon as you have.") { model.changeWhat() }
-                        button("xmark", "Cancel", "Pauses, and asks what to do with what you have.") { model.askToCancel() }
+                        button("xmark", "Cancel", "Asks what to do with what you have. It goes on recording meanwhile.") { model.askToCancel() }
                     }
                 }
             }
-            if model.asks { question }
+            if model.asks { question } else if let ending = model.ending { mayEnd(ending) }
             if let trouble = model.trouble, model.phase != .saving {
                 Text(trouble).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Kit.warn).multilineTextAlignment(.center).frame(maxWidth: 340).fixedSize(horizontal: false, vertical: true)
             }
@@ -148,15 +148,27 @@ struct SnippetPill: View {
     /// After X. The safe answer is first, and nothing is thrown away by a key.
     private var question: some View {
         HStack(spacing: 7) {
-            Button("Save it") { model.stop() }.buttonStyle(.pillMain).help("Stops and saves what you have. Or press Return.")
-            Button("Keep recording") { model.keep() }.buttonStyle(.pill).help("Goes on where it was.")
+            Button(EndQuestion.keep) { model.keep() }.buttonStyle(.pillMain).help("The recording goes on. Or press Return or Esc.")
+            Button("Save it") { model.stop() }.buttonStyle(.pill).help("Stops and saves what you have.")
             Button("Start over") { model.startOver() }.buttonStyle(.pill).help("Throws this one in the Trash and records the same again.")
             Button("Throw away") { model.cancel() }.buttonStyle(.pill).foregroundStyle(Kit.warn).help("Stops, and puts it in the Trash. You can still put it back.")
         }
         .focusable(false).padding(.top, 2)
     }
 
-    private var stop: some View { RecordStop(tip: "Stop and save. Or press \(SnippetKey.record.shown).") { model.stop() } }
+    /// After the key, or while quitting. It records on.
+    private func mayEnd(_ why: SnippetModel.Ending) -> some View {
+        VStack(spacing: 6) {
+            Text(why == .quit ? "Quit and end this recording? It is saved first." : "Stop this recording? Press \(SnippetKey.record.shown) again for yes.").font(.system(size: 12, weight: .medium)).fixedSize()
+            HStack(spacing: 7) {
+                Button(EndQuestion.keep) { model.keepGoing() }.buttonStyle(.pillMain).help("The recording goes on.")
+                Button(why == .quit ? "Stop, Save and Quit" : "Stop and Save") { model.endAnyway() }.buttonStyle(.pill)
+            }
+        }
+        .focusable(false).padding(.top, 2)
+    }
+
+    private var stop: some View { RecordStop(tip: "Stop and save. Or press \(SnippetKey.record.shown) twice.") { model.stop() } }
     private var pause: some View { RecordPause(paused: paused) { model.togglePause() } }
 
     /// Fills with your voice, so you see that it's heard.

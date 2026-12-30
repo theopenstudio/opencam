@@ -54,7 +54,7 @@ struct ArrivalLine: View {
 
     @ViewBuilder private var actions: some View {
         if library.now.importing { ProgressView().controlSize(.small) }
-        if model.room.place == nil { Button("Show Library") { model.go(.all) } }
+        if model.page.place == nil { Button("Show Library") { model.go(.all) } }
     }
 }
 

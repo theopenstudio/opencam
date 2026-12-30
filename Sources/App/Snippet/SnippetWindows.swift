@@ -131,17 +131,17 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
 
     /// While it asks, Return and Esc answer it. Before and after that the keys stay with the app you are in.
     private func answers(_ pill: SnippetPanel) {
-        guard pill.takesKeys != model.asks else { return }
-        pill.takesKeys = model.asks
+        // Not after a key that may have been a slip: what you type then goes where it went.
+        let asks = model.asks || model.ending == .quit
+        guard pill.takesKeys != asks else { return }
+        pill.takesKeys = asks
         pill.onKey = { [weak model] key in
-            switch key {
-            case 53: model?.neverMind()
-            case 36, 76: model?.stop()
-            default: return false
-            }
+            guard [53, 36, 76].contains(key) else { return false }
+            model?.keep()
+            model?.keepGoing()
             return true
         }
-        if model.asks { pill.makeKeyAndOrderFront(nil) } else {
+        if asks { pill.makeKeyAndOrderFront(nil) } else {
             pill.orderOut(nil)
             pill.orderFrontRegardless()
         }
@@ -239,6 +239,7 @@ final class SnippetWindows: NSObject, NSWindowDelegate {
     /// Brings the main window up, also when it was closed.
     func openMain() {
         guard !Self.isOff else { return }
+        model.app.showWindow(front: false)
         if NSApp.isHidden { NSApp.unhide(nil) }
         NSApp.activate(ignoringOtherApps: true)
         if let window = model.app.window, window.isVisible || window.isMiniaturized {

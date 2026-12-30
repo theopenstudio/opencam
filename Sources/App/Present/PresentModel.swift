@@ -213,7 +213,7 @@ final class PresentModel: ObservableObject {
     var mark: (tint: NSColor, title: String, says: String) {
         guard app.isTaking else { return (.systemGreen, "Presenting", "Presenter mode, not recording") }
         let time = SnippetPlaces.clock(seconds)
-        return isPaused ? (.systemOrange, time, "Presenter mode, recording paused") : (.systemRed, time, "Presenter mode, recording")
+        return isPaused ? (.systemOrange, "Paused " + time, "Presenter mode, recording paused") : (.systemRed, time, "Presenter mode, recording")
     }
     var seconds: Double { app.clock.time }
     /// Your face floats while it is in the picture.
@@ -252,6 +252,8 @@ final class PresentModel: ObservableObject {
 
     /// What the small card near your face says.
     enum Door: Equatable {
+        /// May the recording end? It goes on meanwhile.
+        case ending(EndQuestion)
         case knock(CallKnock, more: Int, letting: Bool)
         case copied
         /// What became of the take that ended.
@@ -265,6 +267,7 @@ final class PresentModel: ObservableObject {
 
     var door: Door? {
         guard isOn else { return nil }
+        if let asked = app.ending { return .ending(asked) }
         let all = knocks()
         if let one = all.first { return .knock(one, more: all.count - 1, letting: app.rooms.letting[one.id] != nil) }
         return notice
@@ -599,6 +602,9 @@ final class PresentModel: ObservableObject {
         }
     }
 
+    /// Record, as a person presses it: not when it is the second click of a double one on End.
+    func pressRecord() { if !app.isSamePress { record() } }
+
     private func began() {
         (startingTake, starting) = (false, nil)
         guard isOn else { return }
@@ -618,8 +624,7 @@ final class PresentModel: ObservableObject {
     private func stopStarting() {
         starting?.cancel()
         (startingTake, starting) = (false, nil)
-        // Record again, while the camera is warming up, takes it back.
-        if app.warming { app.record() }
+        if app.warming { app.stopWarming() }
         app.engine.goWithoutCamera(nil)
     }
 
@@ -763,13 +768,13 @@ final class PresentModel: ObservableObject {
 
     // MARK: While it's on
 
-    func togglePause() { app.togglePause() }
-    /// The key for record: it begins a take, or ends the one that runs.
-    func recordKey() { if app.isTaking { stop() } else { record() } }
-    /// Ends the take. Alone, the window comes back as soon as it has.
-    func stop() { app.stop() }
-    /// Ends the take and puts it in the Trash. The window comes back and offers to put it back.
-    func cancel() { app.cancelTake() }
+    func togglePause() { app.pressPause() }
+    /// The key for record, as everywhere. In a room it records, pauses and goes on. By yourself it starts, and asks before it stops.
+    func recordKey() { if app.isTaking { app.recordKey() } else { pressRecord() } }
+    /// Alone the take ends, and the window comes back as soon as it has. In a room it asks.
+    func stop() { app.end(.stop) }
+    /// Asks. Then the take goes to the Trash, and the window comes back and offers to put it back.
+    func cancel() { app.end(.cancel) }
 
     /// OpenCam is back, and a take that runs goes on, without the monitor.
     func back(_ why: String? = nil) {

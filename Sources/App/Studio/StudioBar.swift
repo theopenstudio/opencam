@@ -24,8 +24,8 @@ struct StudioMore: View {
             Button("Script: Beside, Over or Off  (T)") { model.nextLayout() }
             if model.isTaking, model.over == nil {
                 Divider()
-                Button("Restart  (Cmd R)") { model.cancelTake(startOver: true) }
-                Button("Cancel Recording  (Cmd Delete)", role: .destructive) { model.cancelTake() }
+                Button("Restart...  (Cmd R)") { model.end(.restart) }
+                Button("Cancel Recording...  (Cmd Delete)", role: .destructive) { model.end(.cancel) }
             }
             if model.rooms.here != nil {
                 Divider()

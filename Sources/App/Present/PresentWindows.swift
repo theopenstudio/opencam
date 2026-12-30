@@ -51,7 +51,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     var pillRect: CGRect? {
         guard model.isAway, let monitor = model.monitor else { return nil }
         if let now = model.pillDrag { return now }
-        let size = PillPlaces.size(chat: model.inStream())
+        let size = PillPlaces.size(chat: model.inStream(), ends: model.app.inRoom)
         if let place = model.pillPlace { return PillPlaces.placed(place, size, in: monitor.room) }
         return PillPlaces.pill(size, face: model.circle, guests: model.hasGuest ? model.row.circles : [], in: monitor.room)
     }
@@ -117,7 +117,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         readChat()
         watchElsewhere()
         model.pen.sync()
-        if model.pillOpen != .chat, !(model.pillOpen == .all && model.mailOpen) { releaseKeys() }
+        if model.pillOpen != .chat, !(model.pillOpen == .all && model.mailOpen), drop?.onKey == nil { releaseKeys() }
         guard !SnippetWindows.isOff else { return }
         guard model.isAway else { return close() }
         let wanted = wanted
@@ -168,17 +168,38 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         }
         front.orderFrontRegardless()
         model.pen.placeStrip()
-        guard let (view, rect) = dropped else { drop?.orderOut(nil); return }
+        guard let (view, rect) = dropped else {
+            if let drop { answers(drop) }
+            drop?.orderOut(nil)
+            return
+        }
         let panel = drop ?? makeDrop()
         dropView?.host.rootView = view
         panel.setFrame(rect.insetBy(dx: -Icy.shadow, dy: -Icy.shadow), display: true)
         panel.orderFrontRegardless()
+        answers(panel)
         // Its strip stays over what opened.
         model.pen.strip?.orderFrontRegardless()
     }
 
+    /// After a click on End or Cancel, Return and Esc keep the recording, and then the keys are the app's again. Asked by a key that
+    /// may have been a slip, or by a program, it leaves them alone: what you type goes where it went.
+    private func answers(_ panel: SnippetPanel) {
+        let asks = model.app.ending.map { $0.again == nil && $0.why != .agent } ?? false
+        guard asks != (panel.onKey != nil) else { return }
+        panel.onKey = asks ? { [weak model] key in
+            guard [53, 36, 76].contains(key) else { return false }
+            model?.app.keepRecording()
+            return true
+        } : nil
+        if asks {
+            panel.takesKeys = true
+            panel.makeKeyAndOrderFront(nil)
+        } else { releaseKeys() }
+    }
+
     var pillNow: PresentPill {
-        PresentPill(picture: camera?.pillDisplay, noCamera: model.faceless, starting: model.phase == .starting, taking: model.app.isTaking, busy: model.busy, paused: model.isPaused, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, pen: model.pen.isOn, model: model, clock: model.app.clock)
+        PresentPill(picture: camera?.pillDisplay, noCamera: model.faceless, starting: model.phase == .starting, taking: model.app.isTaking, busy: model.busy, paused: model.isPaused, room: model.app.inRoom, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, pen: model.pen.isOn, model: model, clock: model.app.clock)
     }
 
     func makePill() -> SnippetPanel {

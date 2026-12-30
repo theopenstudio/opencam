@@ -22,12 +22,16 @@ final class LibraryPlayer: ObservableObject {
 
     init() {
         // Tests never make a sound.
-        player.isMuted = NSClassFromString("XCTestCase") != nil
+        setSound()
         player.actionAtItemEnd = .pause
         state = player.publisher(for: \.timeControlStatus).receive(on: DispatchQueue.main).sink { [weak self] s in
             MainActor.assumeIsolated { self?.playing = s != .paused }
         }
     }
+
+    /// A take is being recorded, or people are in the room: clips play without sound, or it would be in the recording.
+    @Published var quiet = false { didSet { setSound() } }
+    private func setSound() { player.isMuted = quiet || NSClassFromString("XCTestCase") != nil }
 
     /// A camera's small copy is an MP4 with a name macOS doesn't know.
     nonisolated static func asset(_ url: URL) -> AVURLAsset {
@@ -146,6 +150,10 @@ struct LibraryTransport: View {
             .accessibilityElement().accessibilityLabel("Position").accessibilityValue(clockText(player.time))
             .accessibilityAdjustableAction { player.seek(player.time + ($0 == .increment ? 5 : -5)) }
             Text("\(clockText(player.time)) / \(clockText(player.length))").font(.kit(.small)).monospacedDigit().fixedSize()
+            if player.quiet {
+                Image(systemName: "speaker.slash.fill").font(.kit(.small)).foregroundStyle(Kit.amber)
+                    .help("Clips play without sound while you record, so they are never in your recording.").accessibilityLabel("No sound while you record")
+            }
         }
         .disabled(player.file == nil)
     }

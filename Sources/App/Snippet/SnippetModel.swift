@@ -73,8 +73,14 @@ final class SnippetModel: ObservableObject {
     /// Who else asked for the Screen Recording switch.
     private(set) var waiting: (() -> Void)?
     @Published private(set) var copied = false
-    /// X was pressed. It's paused, and asks what to do with what there is. Nothing is thrown away without a yes.
+    /// X was pressed. It asks what to do with what there is, and goes on recording meanwhile. Nothing is thrown away without a yes.
     @Published private(set) var asks = false
+    /// The key that also starts a recording was pressed, or OpenCam is quitting: it asks whether to stop, and goes on meanwhile.
+    enum Ending { case key, quit }
+    @Published private(set) var ending: Ending?
+    private var endingGoes: Task<Void, Never>?
+    /// For tests, so the question goes away sooner.
+    var endingFor = 6.0
     /// Something else is being picked for the recording that is going on. It's paused meanwhile.
     @Published private(set) var changing = false
     /// The recording this one goes into.
@@ -295,8 +301,11 @@ final class SnippetModel: ObservableObject {
         return into == nil ? nil : lastArea?.rect
     }
 
-    /// The key: picks, or stops and saves what is being recorded.
-    func key() { isRecording ? stop() : phase == .picking ? cancelPicking() : choose(mode) }
+    /// The key: picks. While it records it asks, and a second press is a yes, so a slip never ends a recording.
+    func key() {
+        if isRecording, app.isSamePress { return }
+        isRecording ? ending == .key ? stop() : ask(.key) : phase == .picking ? cancelPicking() : choose(mode)
+    }
 
     func cancelPicking() {
         if changing { return stayHere() }
@@ -541,10 +550,14 @@ final class SnippetModel: ObservableObject {
     private func changed(_ state: SnippetRecorder.State) {
         switch state {
         case .recording:
+            // A second press of the key right after the first is the same press.
+            app.pressed(for: phase == .paused ? AppModel.shortly : AppModel.afterStart)
             phase = .recording
             if clock == nil { tick() }
         case .paused: phase = .paused
-        case .finishing: (phase, asks, changing) = (.saving, false, false)
+        case .finishing:
+            (phase, asks, changing) = (.saving, false, false)
+            keepGoing()
         case .starting: phase = .starting
         // Nothing had begun yet, so nothing will be handed over.
         case .idle:
@@ -599,7 +612,7 @@ final class SnippetModel: ObservableObject {
 
     func togglePause() {
         if changing { return }
-        if asks { return keep() }
+        if asks { keep() }
         phase == .paused ? recorder.resume() : recorder.pause()
     }
 
@@ -617,29 +630,50 @@ final class SnippetModel: ObservableObject {
         recorder.stop()
     }
 
-    /// X. A slip of the hand never costs a recording: it's paused, and you say what to do with it.
+    /// Asks by the pill whether to stop. It records on, and without an answer it simply goes on.
+    func ask(_ why: Ending) {
+        guard isRecording else { return }
+        if changing { stayHere() }
+        keep()
+        ending = why
+        if why == .key { app.pressed(for: AppModel.shortly) }
+        endingGoes?.cancel()
+        windows.sync()
+        guard why == .key else { return }
+        endingGoes = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(self?.endingFor ?? 0))
+            if !Task.isCancelled { self?.keepGoing() }
+        }
+    }
+
+    /// The answer Return and Esc give, and no answer.
+    func keepGoing() {
+        endingGoes?.cancel()
+        guard ending != nil else { return }
+        ending = nil
+        windows.sync()
+    }
+
+    /// The other answer.
+    func endAnyway() {
+        guard let ending else { return }
+        if ending == .quit { finishThen { NSApp.terminate(nil) } } else { stop() }
+    }
+
+    /// X. A slip of the hand never costs a recording: it goes on, and you say what to do with it.
     func askToCancel() {
         guard isRecording else { return cancel() }
         guard !asks else { return }
-        if !changing { goesOn = phase == .recording }
-        changing = false
-        recorder.pause()
+        keepGoing()
+        // Picking something else had paused it.
+        if changing { stayHere() }
         asks = true
         windows.sync()
     }
 
-    /// Goes on recording.
+    /// As it was before X: recording, or paused.
     func keep() {
         guard asks else { return }
-        asks = false
-        windows.sync()
-        recorder.resume()
-    }
-
-    /// Esc: as it was before X.
-    func neverMind() {
-        guard asks else { return }
-        if goesOn { return keep() }
         asks = false
         windows.sync()
     }

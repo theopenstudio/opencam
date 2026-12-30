@@ -270,7 +270,7 @@ final class EditorModel: ObservableObject {
     var finderSource = Cleaner.Source()
     /// What the person decided about the finds, kept to teach the AI their taste. Tests give it a file of their own.
     var learning = Learning.live
-    var mayFind: () -> Bool = { !AppModel.shared.recording }
+    var mayFind: () -> Bool = { !AppModel.shared.recording && !AppModel.shared.isTaking }
 
     init(_ take: TakeItem, kits: NoteKitStore = .shared, rooming: RoomJob? = nil) {
         self.take = take

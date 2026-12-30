@@ -9,7 +9,7 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
     nonisolated static let shownKey = "snippetMenuBar", keyKey = "snippetKey"
     private unowned let model: SnippetModel
     private var item: NSStatusItem?
-    private var keys: GlobalKeys?, pauseKey: GlobalKeys?, presenterKey: GlobalKeys?
+    private var keys: GlobalKeys?, pauseKey: GlobalKeys?, markerKey: GlobalKeys?, presenterKey: GlobalKeys?
     private lazy var menu: NSMenu = {
         let menu = NSMenu()
         menu.delegate = self
@@ -24,10 +24,19 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
     static var isShown: Bool { UserDefaults.standard.object(forKey: shownKey) as? Bool ?? true }
     static var hasKey: Bool { UserDefaults.standard.object(forKey: keyKey) as? Bool ?? true }
 
+    /// A take in the window, or a room you are in: the item, the menu and the keys are about that then.
+    private var app: AppModel { present?.app ?? model.app }
+    private var hasTake: Bool { !model.isOn && (app.isTaking || app.inRoom) }
+    /// The window is out of sight, so a click on the item brings it back.
+    private var bringsBack: Bool { present != nil || model.app.windowAway }
+
+    /// A take began, paused or ended, or the window went out of sight or came back.
+    func follow() { if SnippetWindows.isOff { changed() } else { install() } }
+
     /// When the app opens, and after a change in Settings.
     func install() {
-        // Without it there would be no way back while the face is hidden.
-        let shown = Self.isShown || present != nil
+        // Without it there would be no way back while the face or the window is hidden.
+        let shown = Self.isShown || bringsBack
         if shown, item == nil {
             let new = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
             new.autosaveName = "OpenCam"
@@ -51,13 +60,15 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
 
     /// Other keys were picked, or are about to be typed: the old ones must not start a recording then.
     func rest(_ resting: Bool) {
-        (keys, pauseKey, presenterKey) = (nil, nil, nil)
+        (keys, pauseKey, markerKey, presenterKey) = (nil, nil, nil, nil)
         present?.pen.dropKeys()
         if !resting { install() }
     }
 
-    func recordKey() { if let present { present.recordKey() } else { model.key() } }
-    func pressPause() { if let present { present.togglePause() } else { model.togglePause() } }
+    /// In a room it records, pauses and goes on. By yourself it starts, and asks before it stops.
+    func recordKey() { if let present { present.recordKey() } else if hasTake { app.recordKey() } else { model.key() } }
+    func pressPause() { if let present { present.togglePause() } else if hasTake { app.pressPause() } else { model.togglePause() } }
+    func pressMarker() { app.marker() }
 
     /// Presenter mode, on or off, from its keys and the menus.
     func pressPresenter() {
@@ -73,17 +84,18 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
     /// While presenting, a click goes back to OpenCam, and a right-click opens the menu. Else any click opens it.
     private func wire() {
         guard let item else { return }
-        item.menu = present == nil ? menu : nil
-        item.button?.target = present == nil ? nil : self
-        item.button?.action = present == nil ? nil : #selector(clicked)
+        item.menu = bringsBack ? nil : menu
+        item.button?.target = bringsBack ? self : nil
+        item.button?.action = bringsBack ? #selector(clicked) : nil
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         says()
     }
 
     private func says() {
         let tip = present.map { "\($0.mark.says). Click to turn off presenter mode. \($0.app.isTaking ? "Your take goes on. " : "")Right-click for more." }
-        item?.button?.toolTip = tip ?? "OpenCam: record your screen"
-        item?.button?.setAccessibilityLabel(present.map { "OpenCam: \($0.mark.says)" } ?? "OpenCam")
+        let take = present == nil && hasTake && app.isTaking ? app.state == .paused ? "Recording paused" : "Recording" : nil
+        item?.button?.toolTip = tip ?? take.map { $0 + "." + (bringsBack ? " Click for OpenCam's window. Right-click for more." : "") } ?? "OpenCam: record your screen"
+        item?.button?.setAccessibilityLabel((present?.mark.says ?? take).map { "OpenCam: \($0)" } ?? "OpenCam")
     }
 
     @objc private func clicked() {
@@ -92,7 +104,10 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
     }
 
     func press(right: Bool) {
-        guard right else { present?.back(); return }
+        guard right else {
+            if let present { present.back() } else { model.app.showWindow() }
+            return
+        }
         guard let item else { return }
         item.menu = menu
         item.button?.performClick(nil)
@@ -100,7 +115,11 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
     }
 
     func changed() {
-        let on = model.isRecording || present != nil, paused = present?.isPaused ?? (model.phase == .paused)
+        let taking = hasTake && app.isTaking
+        let on = model.isRecording || present != nil || taking, paused = taking ? app.state == .paused : present?.isPaused ?? (model.phase == .paused)
+        if Self.hasKey, taking, !SnippetWindows.isOff, markerKey == nil {
+            markerKey = GlobalKeys([SnippetKey.marker.code], first: 115, with: SnippetKey.marker.modifiers) { [weak self] _ in self?.pressMarker() }
+        } else if !taking || !Self.hasKey { markerKey = nil }
         if on, keys != nil, pauseKey == nil {
             pauseKey = GlobalKeys([SnippetKey.pause.code], first: 110, with: SnippetKey.pause.modifiers) { [weak self] _ in self?.pressPause() }
         } else if !on { pauseKey = nil }
@@ -109,16 +128,20 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
         let image = NSImage(systemSymbolName: icon, accessibilityDescription: present?.mark.says ?? "OpenCam")
         image?.isTemplate = true
         button.image = image
-        button.contentTintColor = present.map { $0.mark.tint } ?? (on && !paused ? .systemRed : nil)
+        button.contentTintColor = present.map { $0.mark.tint } ?? (on ? paused ? .systemOrange : .systemRed : nil)
         button.imagePosition = .imageLeading
         button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         says()
         tick()
     }
 
+    /// A pause that was forgotten is still a recording that is open, so it says so in words.
+    static func time(_ seconds: Double, _ paused: Bool) -> String { (paused ? " Paused " : " ") + SnippetPlaces.clock(seconds) }
+
     func tick() {
         guard let button = item?.button else { return }
-        let title = present.map { " " + $0.mark.title } ?? (model.isRecording ? " " + SnippetPlaces.clock(model.seconds) : "")
+        let title = present.map { " " + $0.mark.title } ?? (hasTake && app.isTaking ? Self.time(app.before + app.clock.time, app.state == .paused)
+            : model.isRecording ? Self.time(model.seconds, model.phase == .paused) : "")
         if button.title != title { button.title = title }
     }
 
@@ -139,7 +162,11 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
     private func fill(_ menu: NSMenu, dock: Bool) {
         menu.autoenablesItems = false
         if let present { return present.fill(menu, with: self) }
-        if model.isRecording {
+        if hasTake {
+            takeItems(menu, app)
+            add(menu, app.muted ? "Turn Mic On" : "Turn Mic Off", app.muted ? "mic" : "mic.slash") { [weak app] in app?.toggleMute() }
+            model.app.present.fillStart(menu, with: self)
+        } else if model.isRecording {
             add(menu, "Stop and Save", "stop.fill", key: .record) { [model] in model.stop() }
             add(menu, model.phase == .paused ? "Go On" : "Pause", model.phase == .paused ? "play.fill" : "pause.fill", key: .pause) { [model] in model.togglePause() }
             if model.hasMic { add(menu, model.muted ? "Turn Mic On" : "Turn Mic Off", model.muted ? "mic" : "mic.slash") { [model] in model.toggleMute() } }
@@ -179,6 +206,27 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         add(menu, "Open OpenCam", "macwindow.on.rectangle") { [model] in model.windows.openMain() }
         add(menu, "Quit OpenCam", nil) { NSApp.terminate(nil) }
+    }
+
+    /// A take's buttons, in the order they have everywhere: the big one, Marker, and further down what ends it. While presenting too.
+    func takeItems(_ menu: NSMenu, _ app: AppModel) {
+        let taking = app.isTaking, room = app.inRoom, face = RollButton.face(app.state), presents = app.present.isOn
+        if room {
+            let can = taking || app.state == .idle && (presents ? app.present.busy == nil : app.prepared && !app.warming && !app.placing)
+            add(menu, face.name, face.icon, key: .record, on: can) { [weak app] in app?.roll() }
+        } else if taking {
+            add(menu, face.name, face.icon, key: .pause) { [weak app] in app?.pressPause() }
+        } else {
+            return add(menu, "Start Recording", "record.circle", key: .record, on: app.present.busy == nil) { [weak app] in app?.roll() }
+        }
+        add(menu, "Marker", "bookmark.fill", key: .marker, on: taking) { [weak app] in app?.marker() }
+        guard taking else { return }
+        menu.addItem(.separator())
+        if room { add(menu, "End Recording...", "stop.fill") { [weak app] in app?.end(.menu) } } else {
+            add(menu, "Stop and Save", "stop.fill", key: .record) { [weak app] in app?.end(.menu) }
+        }
+        add(menu, "Cancel Recording...", "trash") { [weak app] in app?.end(.cancel) }
+        menu.addItem(.separator())
     }
 
     private func devices(_ menu: NSMenu, _ name: String, _ icon: String, missing: String?, on: Bool, all: [DeviceInfo], chosen: String?, pick: @escaping (String?) -> Void) {
