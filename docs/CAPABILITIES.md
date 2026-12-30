@@ -50,7 +50,12 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | What | How | Status |
 |---|---|---|
 | Record the camera at its own size, never scaled | `R` | Tested with generated 4K video, and used for a real take |
-| Stop and save | `Cmd+.` | Used for a real take |
+| Stop and save. In a room it is End, and asks first | `Cmd+.` | Used for a real take. The question tested |
+| Ask before a recording is thrown away, started over, or ended by a key, by quitting or by an update. It goes on while it asks, and Return, Esc and no answer keep it | Automatic | Tested with a made-up camera, pictures looked at. A real log out not tried |
+| Take a click or a key within a second of Record as the same press | Automatic | Tested with fast clicks and keys |
+| Go on recording while you look at another page, with the time, Pause, Marker, End and the way back in a bar at the top | Any page at the left | Tested with a made-up camera, pictures looked at. Not tried in a real call |
+| Go on recording with the window closed, with the time in the menu bar | The red button. Click OpenCam in the menu bar or the Dock to have it back | Tested with a made-up camera. Not tried by hand |
+| Say Paused, with the time in orange, wherever the recording shows, and save a paused take again every minute | Automatic | Tested, pictures looked at. Forced quits during a pause with a made-up camera lost under 0.2 seconds |
 | Open the new take in the editor after Stop, at its start | Automatic, or Settings, When you stop a take | Tested with made-up takes. Not tried with a real camera |
 | Say that the take is saved, with Continue recording, New recording and Trash, or with Open it when you stay in Record | A bar at the top, after Stop | Tested with made-up takes, buttons built |
 | Clear the timeline and the numbers in Record once a take is done | Automatic | Tested with made-up takes |
@@ -61,16 +66,17 @@ Each has a row in the sidebar once there is something to show. Tested with made-
 | Keep a take when its disk is pulled out, and finish it when the disk is back | Automatic | Tested with a made-up camera and a disk image |
 | Keep your sound in the video when the camera freezes, with the last picture held | Automatic | Tested with made-up picture and sound |
 | Keep saving the video when the mic goes quiet, and say so | Automatic | Saving tested with made-up picture and sound, the message built |
-| Stop and save when the Mac goes to sleep, or nothing arrives for 10 seconds | Automatic | Built |
+| Save when the Mac goes to sleep, and after waking go on in the same take, or ask with Continue Recording first | Automatic | When it goes on and when it asks tested. A real sleep not tried |
+| Go on when neither picture nor sound arrives, with the last picture and silence, and ask the devices again | Automatic | The file tested with made-up picture and sound. Asking real devices not tried |
 | Pick the camera, mic and picture size | Menus at the top | Built |
 | A camera that sends its picture the other way up, between black bands, is set to the same size turned around before a take, with a message | Automatic | Band finding tested with generated frames and a real frame from an Osmo held sideways at 1080x1920. The turn itself not yet tried with a live camera |
 | Pick the landscape picture when the same size comes both ways up | Format set to Auto | Tested |
 | Record with the mic you chose. With none chosen, a separate mic on a cable comes before a camera's own mic, then the Mac's, and Bluetooth only when nothing else is there | Automatic | The order tested with made-up mics, and the pick checked with a real RØDE and Osmo |
 | Say which mic records when your separate mic is not connected and a lesser one records, or a lesser one records while a separate mic is connected | A message at the top, with a button to use the separate mic | The words tested with made-up mics, the message built |
 | Save as HEVC or ProRes 422 HQ | Settings | HEVC tested, ProRes used for a real take |
-| Stop and save if the camera or mic is unplugged | Automatic | Built |
-| Finish the take before quitting | Automatic | Built |
-| Warn under 10 GB free, stop under 2 GB | Automatic | Built |
+| Go on when the camera or mic is unplugged, say so, and take it back in the same file. Another mic helps out meanwhile | Automatic | What it decides, the clock and the file tested with made-up devices. A real cable not tried |
+| Ask before quitting while recording, and save first | Automatic | Tested with a made-up camera |
+| Warn under 10 GB free, and about 15 minutes before the disk is full. Save and stop under 2 GB | Automatic | The minutes and the words tested, a full disk not tried |
 | Pick size, frames a second and type, reconnect, see the USB speed | Camera settings | Choosing tested, panel and reconnecting built |
 | Zoom in on any camera, 1x to 4x, and move the zoomed picture left, right, up and down. Kept for each camera. The recording keeps the whole picture; only the finished video is zoomed, in the preview, the editor and every export | Picture, Zoom | Placement, the picture drawn, and a whole export checked by pixels with generated video. Real camera not tried by hand |
 | Set an iPhone with two lenses to 0.5x, its wider lens, or back to 1x. Not during a take | Picture, Zoom | Names and lens choice tested with made-up cameras. The lens switch checked on an iPhone 15 Pro. Uses a macOS call that is not public |
@@ -274,12 +280,12 @@ A whole monitor, or several, shown with your face on it, with OpenCam's window o
 | Your face in a circle on the monitor the mouse is on, in the video where it is on the monitor. Dragged to another monitor, that one is the main one | Drag it | Its place in the layout tested, dragging built |
 | Three shapes and three sizes of your face, and hiding it | Right-click your face, or the arrow on the pill by it | Tested |
 | Go over to another monitor while one is recorded | The menu bar or the Dock | Tested |
-| The time, pause, stop and cancel in a small pill by your face, and everything else behind its arrow | The pill, `Control+Option+P`, `Control+Option+R`, or the menu bar | Tested with made-up monitors, pictures looked at. The real blur and clicks in other apps not tried |
+| The time and the recording's buttons in a small pill by your face, and everything else behind its arrow. In a room one big Record, Pause and Continue, Marker, and End, which asks | The pill, `Control+Option+R`, `Control+Option+P`, `Control+Option+M`, or the menu bar | Tested with made-up monitors, pictures looked at. The real blur and clicks in other apps not tried |
 | Move the pill anywhere on the monitor, or onto another one. It is there the next time too | Drag it by the camera or the time, or right-click it for a corner or By My Face | Where it goes, the menu and what it is dragged by tested with made-up monitors. Not dragged by hand yet |
 | The pill sits right under your face, in the middle. Your face stays just far enough from the edges for it | Automatic, until the pill is dragged somewhere else. Let go near your face, it is back | Tested on six sizes of made-up monitors. Not tried on a real one |
 | Your camera in the pill, small and live, also while your face is hidden | Automatic | Pictures looked at, not tried with a real camera |
 | A soft moving line around each recorded monitor. It takes no clicks, and stands still with Reduce Motion | Automatic | Tested |
-| The presenter symbol in the menu bar: green with Presenting, red with the time while recording, orange when paused | Automatic | Words and colors tested, not looked at in the menu bar |
+| The presenter symbol in the menu bar: green with Presenting, red with the time while recording, orange with Paused and the time while paused | Automatic | Words and colors tested, not looked at in the menu bar |
 | Go back to the Studio, with a running take still going and only you in it | A click on OpenCam in the menu bar | Tested, the window coming back built |
 | With several, go on with the others when one is unplugged or macOS stops sharing it, and say which. It is not added again by itself | Automatic | Tested with made-up monitors |
 | Go on with camera and mic when the last monitor is unplugged or macOS stops sharing it, and say why | Automatic | Tested |
@@ -364,7 +370,10 @@ A room of its own for two people. The Record room has none of this.
 | Let guests in: whoever opens the room's link waits in a waiting room, where they see, hear and learn nothing. Nobody comes in or comes back without your click, also not with a pass their page kept | The waiting list in the Side panel, Let in or Deny | Tested with OpenCam's own rooms code, a call server on this Mac and made-up guests in Chrome: waiting, Let in, Deny, a reload, a full waiting room and a replaced link. Not tried on LiveKit Cloud or a real phone |
 | Invite guests with the room's one link, with no name or email: each of you recorded on your own computer, picture and voice apart, theirs sent here during the call and put in the take, lined up by the Mac's clock | Copy Link, in the lobby or in a room. New Link in the room's menu. Settings, Calls | Tested the same way: two guests with the same name on one link, each recorded apart, one of them through a reload. The call's own copy of a guest who comes back in the same part is tested in two halves: in Chrome, and with made-up pieces in the app. Not tried on LiveKit Cloud |
 | Send the link while recording: they are recorded from the moment you let them in, also after a pause | The same, during a take | Which part starts when, and the lining up through a pause, tested with made-up clocks. Not tried with a real call |
-| Leave a room at any time, also while recording, on leaving the Studio and on quitting. Take out one guest | The bottom of the Side panel, the menu on the room's name, Remove on a guest's card. More, Leave Room | Telling the guest, sending the rest, and closing the call tested, with a host and guests in Chrome and a call server on this Mac. The questions and quitting not tried by hand |
+| In a room, one button to record, pause and continue, in the same place in the Studio, on the pill, in the menus and on other pages. End is apart and asks | The first button, `R`, or `Control+Option+R` | Tested with a made-up camera and made-up people, pictures looked at. The menus not looked at on screen |
+| Leave a room and keep recording in it: the room, the call and the recording go on | Leave, then Keep Recording | Tested with a made-up camera and made-up people. Not tried in a real call |
+| Keep everybody's own recording lined up through a long pause, with guests coming and going | Automatic | Tested with made-up clocks and sound |
+| Leave a room at any time, on leaving the Studio and on quitting. Take out one guest | The bottom of the Side panel, the menu on the room's name, Remove on a guest's card. More, Leave Room | Telling the guest, sending the rest, and closing the call tested, with a host and guests in Chrome and a call server on this Mac. The questions and quitting not tried by hand |
 | Who is at the door, in the room and invited, Mute and Remove on a guest's card, Invite again, and how many are in each active room | The People tab, the sidebar | Which list each is in, the counts and the words tested with made-up people, and drawn pictures. Not tried in a live call |
 | A take whose files are gone leaves the list when you come back to OpenCam, and clicking it says so | By itself | Tested with a made-up take |
 | Your guest sees the screen you share, and places it their own way | By itself, once you share | Size, colours, layouts and a guest who joins later tested with a call server on this Mac and a made-up screen. Not tried with a real shared screen |
@@ -441,7 +450,7 @@ Edits are saved in a small file, apart from the recording. The recording itself 
 | Keep your decisions on the AI's finds on this Mac and, after 20 for an action, add a few as examples. A switch, Show and Clear | AI settings, under Make it fit you | Tested, including undo, the switch, the size limit and the editor's actions. Not tried against a real model |
 | The Clean up log says whether default or edited instructions, About you and examples were used | Show log | Tested |
 | Let an AI program on this Mac read transcripts, cut, put back, star and rename | Connect, in the AI settings | Tested without an AI program. Settings changes and distinct backups tested, the buttons built |
-| Let an AI program start, pause and stop a recording, after a countdown you can cancel | Let agents start recordings, in the AI settings. Off at first | Everything but the recording itself tested. Not tried with a real camera yet |
+| Let an AI program start a recording, after a countdown you can cancel, and pause it. To end one it can only ask you | Let agents start recordings, in the AI settings. Off at first | Everything but the recording itself tested. Not tried with a real camera yet |
 | Let an AI program import a video, or attach a camera file to a take | Connect, in the AI settings | Tested with generated video, without an AI program |
 | Review AI work from OpenCam and Footage, including Frame expansion, with tool and skill locations | Jobs, Any process and Filters | Built. Tested with simulated expansion and tool events |
 | Rate any job Good or Bad, add a note and track training stages | Jobs, Leave feedback | Storage and filters tested with temporary data |
@@ -567,7 +576,7 @@ Record over and Insert stay in the editor and ask first. Continue Recording open
 | Put a take and its parts in the Trash, and back | The trash can in the Cutting room, right-click an original take in All footage, or `Delete`. Asks first | Files, text and routing to the take question tested, dialog built |
 | Trash Footage's copies of takes too, and put them back | Delete Everywhere, when Footage has copies | Talking to Footage tested with a stand-in, question built. Needs a Footage with `footage trash` |
 | Select several takes and trash them together | `Cmd`-click, `Shift`-click, `Cmd+A` | Selecting tested, clicks built |
-| Cancel a recording, or start it over, with the script back at the top | `Cmd+Delete`, `Cmd+R` | Built |
+| Cancel a recording, or start it over, with the script back at the top. Both ask first | `Cmd+Delete`, `Cmd+R` | Tested with a made-up camera |
 | Record or trash while takes are still being copied or sent | `R`, or the trash can | Stopping a copy tested, the rest built |
 
 ## Storage

@@ -751,6 +751,8 @@ enum HelpCatalog {
               text: "Your whole monitor with your face on it, on or off with the green button or Control Option F. It records nothing until you click Record on the pill. The pen, Control Option D, draws.", learn: "Presenter mode, step by step", since: "1.132"),
         .init(id: "room", tour: .recording, areas: [.room], title: "Rooms",
               text: "Open a room, send its link, and let people in: it records from the first one. Active rooms are under Studio at the left. Leave and Close room are at the bottom of the Side panel: Leave keeps a room active, so you can come back, and Close room ends it.", learn: "Open a room, step by step", since: "1.132"),
+        .init(id: "goes-on", tour: .recording, areas: [.controls], title: "A recording never ends by accident",
+              text: "Look at any other page and it goes on: a bar at the top has the time, Pause and the way back. In a room the big button only pauses and continues. End is apart, and asks first.", learn: "Keep recording on another page", since: "1.141"),
         .init(id: "chat", tour: .recording, areas: [.chat], title: "The chat floats",
               text: "While people are in your room, the chat is a small window over everything. Drag it anywhere, or shrink it to a bubble that counts new messages. It is never in the recording.", learn: "Move, shrink and peek into the chat", since: "1.139"),
         .init(id: "people", tour: .recording, areas: [.people], title: "Little balls",

@@ -239,6 +239,16 @@ Straight, turned and easier to read is a value, `FilmedScreen`, and one function
 
 *Instead of:* camera 2 with a big layout. Camera 2 has its place in `angles`, its own switch, and no part in a layout with one person, so all of that would have been made a second time. Or writing the straightened picture to the file, which can't be undone.
 
+### 24. One gate ends a take
+
+Whatever wants to end the take that runs, a button, a key, quitting, sleep or a program, calls `AppModel.end(_:by:)` in `TakeEnding.swift` with its reason. `TakeEnd.rule(inRoom:)` says whether that ends it, asks first, or only pauses. The functions that really end it are called from that file only, and `TakeEndingTests` reads the sources and fails on any other caller, so a new button can't skip the question. The list of reasons is in [Basic controls](features/recording/basics.md#how-a-recording-ends).
+
+Going to another page while a take runs changes `looking`, not `room`: the take's page stays in the window, out of sight, with the call's web page in it, so nothing of the take or the call is taken apart. A closed window is hidden the same way.
+
+A device that goes doesn't end the session. `TakeDevices` decides what to do, and `TakeClock` goes on counting on the Mac's clock when the session loses the device that kept its time, so a take stays one file with one timeline.
+
+*Instead of:* a check at each button. There were more than twenty places that could end a take, and each had its own idea of when to ask.
+
 ### The floating chat, and people on the picture
 
 There is one `ChatModel` and one window for it, `FloatingChat`, made when a call starts and closed when it ends. It is a `SnippetPanel`, like the windows of presenter mode, so it is left out of recordings and of a shared screen in the same way, and takes keys only after a click in its line. The buttons in the Side panel and in the pill only open and close it. `ChatPlaces` holds the sums: where it is, kept as parts of a monitor and per set of monitors, and always inside one.

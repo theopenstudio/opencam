@@ -324,7 +324,7 @@ struct PresentPill: View {
     }
 
     private var marker: some View {
-        button("bookmark.fill", "Marker", says: "Marker" + (SnippetMenu.hasKey ? " (\(SnippetKey.marker.shown))" : ""), tint: Kit.on) { model?.app.marker() }
+        button("bookmark.fill", "Marker", says: "Marker" + (SnippetMenu.hasKey ? " (\(SnippetKey.marker.shown))" : "")) { model?.app.marker() }
     }
 
     /// Filled while the pen is on. Its name and tooltip say the key.
