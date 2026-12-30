@@ -587,7 +587,7 @@ struct PreviewArea: View {
                                 .background(.black.opacity(0.75), in: Capsule())
                         }
                         HStack(spacing: 12) {
-                            if clear == nil { RecBadge(state: model.state, clock: model.clock, base: model.before) }
+                            if clear == nil { RecBadge(state: model.state, clock: model.clock, base: model.before, not: model.notRecording) }
                             if clear == nil, model.cutting { Badge("Cutting...", color: .orange) }
                             Spacer()
                             if clear == nil, model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
@@ -629,7 +629,7 @@ struct PreviewArea: View {
     /// Under a full picture, never on it.
     private var marks: some View {
         HStack(spacing: 12) {
-            RecBadge(state: model.state, clock: model.clock, base: model.before)
+            RecBadge(state: model.state, clock: model.clock, base: model.before, not: model.notRecording)
             if model.cutting { Badge("Cutting...", color: .orange) }
             if model.muted { Badge("MUTED", color: Kit.red) }
             Spacer()
@@ -761,10 +761,11 @@ struct RecBadge: View {
     @ObservedObject var clock: ClockModel
     /// How much of the take there already was.
     var base = 0.0
+    @ObservedObject var not: NotRecording
 
     var body: some View {
         switch state {
-        case .idle: EmptyView()
+        case .idle: if not.isOn { Badge("Not recording", color: Kit.amber) }
         case .finishing: Badge("Saving...", color: .white)
         case .recording, .paused:
             HStack(spacing: 10) {

@@ -46,6 +46,7 @@ struct MainView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
     @ObservedObject var full: FullPicture
+    @ObservedObject private var not: NotRecording
     @Environment(\.fit) private var fit
     @AppStorage(StudioPanel.hiddenKey) private var panelHidden = false
     @AppStorage(StudioPanel.widthKey) private var panelWidth = 0.0
@@ -60,6 +61,7 @@ struct MainView: View {
         self.model = model
         self.prompter = prompter
         full = model.full
+        not = model.notRecording
     }
 
     /// Nothing but the picture. Only while the recorder is on screen.
@@ -75,7 +77,7 @@ struct MainView: View {
     /// The picture is never under the bars. When they go, it is as big as the display, but not while recording: there it stays still.
     private var clear: StageLayout.Kind.Clear? {
         guard filled else { return nil }
-        let marks = model.isTaking || model.state == .finishing || model.muted || model.ownCard && model.cameraID != nil
+        let marks = model.isTaking || not.isOn || model.state == .finishing || model.muted || model.ownCard && model.cameraID != nil
         return .init(shown: full.shown, still: model.isTaking || model.state == .finishing, marks: marks, notices: noticesHeight, buttons: StageLayout.Kind.over.below + buttonsHeight + nameHeight + 2 * Kit.gap * max(fit, 0.7))
     }
 
@@ -296,7 +298,7 @@ private struct RecordBar: View {
             } else {
                 ProjectPill(model: model, library: library, words: words)
             }
-            TopTime(state: model.state, clock: model.clock, base: model.before)
+            TopTime(state: model.state, clock: model.clock, base: model.before, not: model.notRecording)
             // Last, at the panel's own side.
             if model.over == nil, model.inPodcast { PanelButton(call: model.call, rooms: model.rooms, words: words) }
         }
@@ -307,9 +309,13 @@ private struct TopTime: View {
     let state: EngineState
     @ObservedObject var clock: ClockModel
     let base: Double
+    @ObservedObject var not: NotRecording
 
     var body: some View {
-        if state == .recording || state == .paused {
+        if state == .idle, not.isOn {
+            // A guest is here, so it is said where the time will be.
+            Text("Not recording").font(.system(size: 14, weight: .bold)).foregroundStyle(Kit.amber).fixedSize()
+        } else if state == .recording || state == .paused {
             let name = state == .recording ? "REC" : "PAUSED"
             SteadyText(text: "\(name) \(clockText(base + clock.time))", widest: "\(name) \(clockText(0))")
                 .font(.system(size: 14, weight: .bold)).monospacedDigit()
@@ -366,6 +372,7 @@ private struct Notices: View {
             if let problem = model.problem {
                 notice(problem, .bad, onDismiss: { model.problem = nil }) {}
             }
+            GuestNotice(not: model.notRecording)
             SavedTakeNotice(model: model)
             LostClearVoiceNotice()
             if let text = model.pictureNotice {
@@ -504,6 +511,20 @@ private struct Notices: View {
     private func notice<Extra: View>(_ message: String, _ kind: NoticeKind, identity: AnyHashable? = nil,
                                      visible: Bool = true, onDismiss: @escaping () -> Void = {}, @ViewBuilder extra: () -> Extra) -> some View {
         NoticeRow(message: message, kind: kind, identity: identity, visible: visible, onDismiss: onDismiss, extra: extra())
+    }
+}
+
+/// A guest came in: a recording started by itself, or nothing is recorded. The same words as at the pill, closed in both at once.
+private struct GuestNotice: View {
+    @ObservedObject var not: NotRecording
+
+    var body: some View {
+        if let said = not.notice {
+            NoticeRow(message: said.words, kind: said.kind, stays: true, onDismiss: not.close, extra: Group {
+                if case .started = said { Button("Pause", action: not.pause).focusable(false).howTo("Recording with a guest", "Pauses the recording. It goes on when you press Resume, never by itself.") }
+                else { RecordNow(act: not.record) }
+            })
+        }
     }
 }
 

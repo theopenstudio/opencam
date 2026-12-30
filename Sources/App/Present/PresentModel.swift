@@ -209,9 +209,12 @@ final class PresentModel: ObservableObject {
     var saving: Bool { app.state == .finishing || app.hasTake && !app.isTaking }
     /// Why Record on the pill waits, as the word it says then. nil: it can be clicked.
     var busy: String? { startingTake ? "Starting" : saving ? "Saving" : nil }
-    /// The menu bar item while it is on: green while nothing records, red with the time while it does, orange when paused.
+    /// The menu bar item while it is on: green while nothing records, orange when somebody is in the room and it doesn't,
+    /// red with the time while it does, orange with the time when paused.
     var mark: (tint: NSColor, title: String, says: String) {
-        guard app.isTaking else { return (.systemGreen, "Presenting", "Presenter mode, not recording") }
+        guard app.isTaking else {
+            return app.notRecording.isOn ? (.systemOrange, "Not recording", "Presenter mode with a guest, not recording") : (.systemGreen, "Presenting", "Presenter mode, not recording")
+        }
         let time = SnippetPlaces.clock(seconds)
         return isPaused ? (.systemOrange, time, "Presenter mode, recording paused") : (.systemRed, time, "Presenter mode, recording")
     }
@@ -259,6 +262,8 @@ final class PresentModel: ObservableObject {
         case cant(String)
         /// Once, the first time: the pill can be moved.
         case tip
+        /// Somebody came in: a recording started by itself, or nothing is recorded, which stays until something is done about it.
+        case guest(NotRecording.Notice)
         /// What a guest wrote, while the chat is closed.
         case message(from: String, name: String, text: String)
     }
@@ -267,6 +272,11 @@ final class PresentModel: ObservableObject {
         guard isOn else { return nil }
         let all = knocks()
         if let one = all.first { return .knock(one, more: all.count - 1, letting: app.rooms.letting[one.id] != nil) }
+        // What is up for a few seconds goes first, as this one stays. A message waits behind it: the chat's button counts it.
+        if let said = app.notRecording.notice {
+            if case .message? = notice { return .guest(said) }
+            return notice ?? .guest(said)
+        }
         return notice
     }
 
@@ -606,21 +616,24 @@ final class PresentModel: ObservableObject {
             if faceless { say(.cant("No camera is connected, so only your screen and your voice are recorded.")) }
         } else {
             app.engine.goWithoutCamera(nil)
-            say(.cant(app.problem ?? "The recording could not start. Try again."))
+            let why = app.problem ?? "The recording could not start. Try again."
             app.problem = nil
+            // With a guest here it stays, with Record beside it.
+            if !app.notRecording.failed(why) { say(.cant(why)) }
         }
         windows.sync()
         menu.changed()
         checkRoom()
     }
 
-    /// Turned off before the take began: nothing is recorded.
-    private func stopStarting() {
+    /// The take that hasn't begun is taken back: with no camera, the black picture that stands in for it is only for presenter mode.
+    func stopStarting() {
         starting?.cancel()
         (startingTake, starting) = (false, nil)
         // Record again, while the camera is warming up, takes it back.
         if app.warming { app.record() }
         app.engine.goWithoutCamera(nil)
+        windows.sync()
     }
 
     /// The camera can take some seconds. When it doesn't come, Record says why itself.
@@ -736,6 +749,13 @@ final class PresentModel: ObservableObject {
         app.rooms.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
             MainActor.assumeIsolated { if let self, self.isOn { self.windows.sync() } }
         }.store(in: &watching)
+        app.notRecording.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isOn else { return }
+                self.windows.sync()
+                self.menu.changed()
+            }
+        }.store(in: &watching)
         app.scene.preferred = { [weak self] in
             guard let self, let on = under(mouse()) else { return nil }
             return source(on)
@@ -774,7 +794,8 @@ final class PresentModel: ObservableObject {
     /// OpenCam is back, and a take that runs goes on, without the monitor.
     func back(_ why: String? = nil) {
         guard isOn else { return }
-        if startingTake { stopStarting() }
+        // Record was pressed, so with a camera the take begins all the same, in OpenCam's window.
+        if startingTake, faceless || why != nil { stopStarting() }
         end()
         if let why { app.problem = why }
     }

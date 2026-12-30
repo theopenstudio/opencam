@@ -146,6 +146,8 @@ final class AppModel: ObservableObject {
     let chatLog = ChatRecorder()
     /// The take goes on with a whole monitor in it, and OpenCam out of the way.
     private(set) lazy var present = PresentModel(self)
+    /// Somebody is in the room and nothing is recorded.
+    private(set) lazy var notRecording = NotRecording(self)
     /// The card that comes before a stream.
     private(set) lazy var invite = StreamInvite(self)
     /// A call with guests who came by link, in the Studio.
@@ -1667,6 +1669,7 @@ final class AppModel: ObservableObject {
             return Self.movie(of: take, first: Package.url(name, in: library.root), in: library.root)
         }
         // Presenting began, ended or lost a monitor: the guests see another one, and the call's page may be back.
+        _ = notRecording
         presentWatch = present.$phase.map { _ in () }.dropFirst().merge(with: present.$monitors.map { _ in () }.dropFirst())
             .receive(on: DispatchQueue.main).sink { [weak self] in MainActor.assumeIsolated {
                 self?.shareAgain()
@@ -3796,6 +3799,8 @@ extension AppModel: CaptureEngineDelegate {
                     if let unheard { problem = unheard + " Your own voice and video are fine." }
                     if let why { problem = "The screen was not saved: \(why) The camera video is fine." }
                     present.takeSaved(thrown ? "The recording is in the Trash" : result.durationSeconds > 0 ? "Saved" : "No video was recorded")
+                    // Whoever came while it was being saved.
+                    notRecording.look()
                 }
             }
         }

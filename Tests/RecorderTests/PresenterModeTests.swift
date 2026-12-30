@@ -32,6 +32,8 @@ final class PresenterModeTests: XCTestCase {
         engine.movies = [try await DrawnTakes.make(dir, 1, title: "x", wide: true, seconds: 3)]
         engine.turnOn()
         monitors = [one]
+        // Never the real mouse: over the second made-up monitor, that is the one in the picture.
+        present.mouse = { CGPoint(x: 640, y: 360) }
         present.there = { [unowned self] in monitors }
         present.isAllowed = { true }
         present.still = { _ in nil }

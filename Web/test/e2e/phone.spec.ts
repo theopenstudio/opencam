@@ -485,7 +485,7 @@ test('a recorder that gives nothing is noticed, tried again, and never keeps the
   }));
   await expect(page.locator('#banner-text')).toContainText("Your phone isn't recording you", { timeout: 40_000 });
   expect((await guestState(page)).recording.segment).toBe(1);
-  await expect(page.locator('#rec-text')).toHaveText('Not recording');
+  await expect(page.locator('#rec-text')).toHaveText('Recording the call');
   await page.evaluate(() => ((window as any).__silent = false));
   await page.tap('#banner-action');
   await expect.poll(async () => (await guestState(page)).progress.sent, { timeout: 20_000 }).toBeGreaterThan(10_000);

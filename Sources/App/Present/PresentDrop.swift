@@ -228,7 +228,8 @@ struct PresentDrop: View {
             PresentDoor(says: door, face: face, tint: tint,
                         letIn: { if case let .knock(one, _, _) = door { model?.app.rooms.letIn(one.id, visit: one.visit) } },
                         deny: { if case let .knock(one, _, _) = door { model?.app.rooms.deny(one.id) } },
-                        read: { model?.showChat(true) })
+                        read: { model?.showChat(true) },
+                        record: { model?.app.notRecording.record() }, pause: { model?.app.notRecording.pause() }, close: { model?.app.notRecording.close() })
         }
     }
 
