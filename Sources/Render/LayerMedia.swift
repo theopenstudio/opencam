@@ -187,7 +187,8 @@ package extension EditMedia {
         var seen = Set<String>()
         return t.layerRuns(pieces(t)).compactMap { run in
             let l = run.layer
-            guard seen.insert(l.id).inserted, let key = LayerMedia.key(l) else { return nil }
+            // One that is hidden and silent gives the video nothing, so its file isn't needed.
+            guard seen.insert(l.id).inserted, !l.isHidden || l.volume > 0, let key = LayerMedia.key(l) else { return nil }
             guard let media = layers[key] else { return .init(label: l.label, why: "Its file was not opened.") }
             if let why = media.missing { return .init(label: l.label, why: why) }
             return media.isSmall ? .init(label: l.label, why: "Only a small copy of it is here. Connect the drive its original is on.") : nil

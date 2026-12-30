@@ -28,7 +28,7 @@ package extension Timeline {
     func paintOrder(at t: Double) -> [Layer] {
         let shown = (layers ?? []).enumerated().filter { item in
             let l = item.element
-            return l.isUsable && t >= l.start && t < l.end && (l.kind?.isPlaced == true || l.kind == .zoom)
+            return l.isUsable && !l.isHidden && t >= l.start && t < l.end && (l.kind?.isPlaced == true || l.kind == .zoom)
         }
         return shown.sorted { a, b in (a.element.depth, a.offset) < (b.element.depth, b.offset) }.map(\.element)
     }
@@ -49,10 +49,10 @@ package extension Timeline {
         let to: Int
         switch move {
         case .forward:
-            guard let j = all[(i + 1)...].firstIndex(where: { $0.overlaps(one) }) else { return false }
+            guard let j = all[(i + 1)...].firstIndex(where: { $0.overlaps(one) && !$0.isHidden }) else { return false }
             to = j
         case .backward:
-            guard let j = all[..<i].lastIndex(where: { $0.overlaps(one) }) else { return false }
+            guard let j = all[..<i].lastIndex(where: { $0.overlaps(one) && !$0.isHidden }) else { return false }
             to = j
         case .front:
             guard i < all.count - 1 else { return false }

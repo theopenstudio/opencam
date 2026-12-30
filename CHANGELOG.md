@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.142 (2026-12-29)
+
+- Hide a row under the timeline, or one piece, without deleting it: captions with the banners and names shown live, pictures, graphics, B-roll, zooms and transitions. Click the eye by the row's name, or right-click, Hide This.
+- Hidden is not in the preview or in any export. It stays on the timeline, faded, to move or show again. Undo takes it back.
+- `get_layers` and `set_layers` show and keep `hidden`. A raw package keeps what is hidden, marked.
+
 ## 1.138 (2026-12-29)
 
 - Your iPhone as a second camera has a job. Click Picture, or the camera menu, and choose Another angle, Desk from above or Whiteboard.

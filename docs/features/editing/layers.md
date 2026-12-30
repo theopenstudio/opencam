@@ -6,6 +6,11 @@ Everything laid over a take: zooms, captions, B-roll, pictures, graphics, transi
 
 - There are seven kinds, each with its own row under the timeline and its own color. A row with nothing in it doesn't show. It isn't a free multitrack: no rows to add, name or stack.
 - A layer shows in four places: a chip in the words, a bar under the timeline, an outline on the picture, and its panel. Selecting it in one selects it in all, solid in its color.
+- A row or one piece can be hidden, and nothing is deleted. Each row's name has an eye: it is there under the mouse, and stays, crossed out, while the row is hidden. Hide Captions and Show Captions, and the same for each kind, are in the right-click menu of the name and of the row's empty space. Right-click one piece, its bar, chip or the picture, for Hide This and Show This. One piece can be selected at a time.
+- Captions, and the banners and names that were shown live, are one row and one eye. A logo, watermark, overlay or picture that was shown is under Pictures.
+- Hidden is not on the editor's picture and not in any export, reel or finished package, which are all drawn by the same code. It stays on the timeline, faded, where it can be clicked, moved, trimmed, split and shown again. A raw package keeps it, marked `hidden` in `cuts.json`.
+- Hiding is about the picture. The Sounds row has no eye, and a clip's own sound goes by its volume, as before. A hidden one whose file is missing and gives no sound doesn't stop an export.
+- A hidden piece is not counted when captions are placed around pictures, and Bring Forward and Send Backward pass over it.
 - Chips never make the words hard to read. When there are many, they are dots, and only the selected one is written out. The words it covers are underlined.
 - Dragging a bar moves it, and dragging an end trims it. One drag is one Undo. Trimming the start of B-roll keeps the same moment showing.
 - `C` splits every layer under the playhead with the take, and Split Here in the menu of its bar splits that one. Both halves keep everything, the second goes on where the first was, and while they touch they play as one: nothing fades, pops or starts again at the split.
@@ -70,6 +75,7 @@ They have a page of their own: [Captions](captions.md).
 10. If nothing fits, click the sparkles beside the search, say what it should show, and check the cost.
 11. For captions, see [Captions](captions.md): adding them, every option, splitting one and taking a word out.
 12. To put a picture over a caption, right-click the picture and pick Order, then Bring Forward or Bring to Front. Send Backward puts it under again.
+13. To leave something out of the video but keep it, point at the row's name under the timeline and click the eye, or right-click one bar and click Hide This. Click the crossed eye, or Show This, to bring it back.
 
 ## Decisions
 
@@ -90,6 +96,7 @@ They have a page of their own: [Captions](captions.md).
 | 2026-12-17 | Ariel: "Where is room expansion...." The handles were there and too faint to find, and in a small window the Footage panel lay over its own. | One clear handle everywhere, and the panel is never narrower than what is in it (ARI-718). |
 | 2026-12-17 | Each caption searched the transcript from the first word on every redraw. | Match layers to words in one pass and reuse the result while the words, layers and selection stay the same. |
 | 2026-12-29 | Only a caption could be split. | Every layer can be: with everything else (`C`), or alone (right-click). See [Editing basics](basics.md) (ARI-1346). |
+| 2026-12-29 | Ariel: "after a video conference, there should be a way to, in the timeline, you should be able to hide the caption underneath if it's a live thing". The only way to take a banner or a name off was to delete it. | An eye on each row, and Hide This on each piece. It stays on the timeline, faded (1.142). |
 
 ## Not yet
 

@@ -86,7 +86,7 @@ struct LayerOnPicture: View {
     /// Where the picture without its zoom would be, so what is drawn on it is in its place while it's zoomed.
     static func zoomed(_ v: CGRect, _ t: Timeline, at time: Double) -> CGRect {
         var v = v
-        for l in t.layers(.zoom) where time >= l.start && time < l.end && l.amount > 1 {
+        for l in t.layers(.zoom) where !l.isHidden && time >= l.start && time < l.end && l.amount > 1 {
             let half = 0.5 / l.amount, x = min(max(l.x, half), 1 - half) - half, y = min(max(l.y, half), 1 - half) - half
             v = CGRect(x: v.minX - x * l.amount * v.width, y: v.minY - y * l.amount * v.height, width: v.width * l.amount, height: v.height * l.amount)
         }

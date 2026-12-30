@@ -221,6 +221,8 @@
 {"id":"change-a-caption","section":"Layers","entry":"Change a caption","features":["captions"],"added":"1.69","updated":"1.98","words":"c68007ca"},
 {"id":"split-a-caption","section":"Layers","entry":"Split a caption","features":["captions"],"added":"1.99","updated":"1.134","words":"3dc722bd"},
 {"id":"order-layers","section":"Layers","entry":"Order layers","features":["layers"],"added":"1.99","updated":"1.99","words":"bd5c0d5d"},
+{"id":"hide-on-the-timeline","section":"Layers","entry":"Hide on the timeline","features":["hide-a-row-in-the-timeline","layers"],"added":"1.142","updated":"1.142","words":"1f525888","tour":"The editor tour is full at 12 stops, and its timeline stop names the eye."},
+{"id":"hide-on-the-timeline-step-by-step","section":"Layers","entry":"Hide on the timeline, step by step","features":["hide-a-row-in-the-timeline","layers"],"added":"1.142","updated":"1.142","words":"a2b4c1e4"},
 {"id":"change-a-graphic","section":"Layers","entry":"Change a graphic","features":["layers"],"added":"1.69","updated":"1.69","words":"036f9dd6"},
 {"id":"footage-beside-the-editor","section":"Layers","entry":"Footage beside the editor","features":["footage-beside-the-editor"],"added":"1.79","updated":"1.83","words":"962840b1"},
 {"id":"chat-about-a-take-s-script","section":"Layers","entry":"Chat about a take's script","features":["chat-about-a-take-s-script"],"added":"1.116","updated":"1.116","words":"28505045"},
