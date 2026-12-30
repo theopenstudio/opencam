@@ -39,6 +39,7 @@ Change the order of a take, copy a part of it, or make a part shorter.
 | 2026-12-07 | Zooming was two small buttons. | A slider, `Cmd +`, `Cmd -` and `Cmd 0`. The handle above the timeline changes its height. |
 | 2026-12-17 | Footage dropped on the timeline always lay on top, also when it was dropped exactly where the take was split. | On a split it goes in between. Anywhere else it lies on top. What is drawn while dragging says which (ARI-720). |
 | 2026-12-17 | Every pixel of the waveform had to count all the hidden cuts and inserted parts. | Index the seams and inserted parts once so a drag can jump straight to the right recording time. |
+| 2026-12-29 | A row under the timeline could not be left out of the video without deleting what was on it. | Each row has an eye. Hidden bars stay, faded, and still move and trim ([Layers](layers.md), 1.142). |
 
 ## Code
 

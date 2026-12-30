@@ -17,12 +17,14 @@ package extension AgentNote {
         func put(in t: inout Timeline, length: Double) -> Int {
             guard Self.isJob(job) else { return 0 }
             let others = (t.layers ?? []).filter { $0.by != job }
+            let hidden = Set((t.layers ?? []).filter { $0.by == job && $0.isHidden }.map(\.id))
             var taken = Set(others.map(\.id)), new: [Layer] = []
             for var l in layers.prefix(Self.most) where l.isUsable && l.start >= 0 && l.start < length {
                 l.end = min(l.end, length)
                 guard l.length > 0 else { continue }
                 l.by = job
                 if let file = l.asset?.file { l.asset = .init(job: job, file: file) }
+                l.keepHidden(hidden.contains(l.id))
                 if !taken.insert(l.id).inserted { l.id = UUID().uuidString; taken.insert(l.id) }
                 new.append(l)
             }
@@ -60,6 +62,7 @@ enum LayerReader {
     Over full-screen B-roll, captions keep running, centered in the lower middle. For 2 or 3 lines that should land alone, a text-only card is fine. \
     Visuals back the words: when a company, number, article or event is named, prefer its real logo or a screenshot of the real source, never a rebuilt fake. \
     broll: clip, the id that search_footage gives, with its title as name, or an asset that was made for this job; from, seconds into the clip. sound: volume 0 to 1. enter: cut, fade, pop or slide. \
+    hidden: true keeps a layer on the timeline and leaves it out of the picture, in the editor and in exports, for the person to show again. Not for a sound. A layer sent again with the same id stays hidden unless you say false. \
     note: the id of the person's note it was made for, as given to you or by get_notes. That note then leaves the picture, since the layer takes its place. Say it on every layer made for a note, and only when the note is fully done.
     """
 
@@ -107,6 +110,10 @@ enum LayerReader {
             }
             if raw["note"] != nil, l.note == nil { throw wrong("note is the id of the note it was made for, from get_notes.") }
             if let clip = l.clip, clip.contains("/") { throw wrong("clip is the library's id, not a path.") }
+            if let h = raw["hidden"] {
+                guard CFGetTypeID(h as CFTypeRef) == CFBooleanGetTypeID() else { throw wrong("hidden is true or false.") }
+                guard kind != .sound || (h as? Bool) == false else { throw wrong("a sound has no picture to hide. Set its volume to 0 to silence it.") }
+            }
             l.by = job
             return l
         }

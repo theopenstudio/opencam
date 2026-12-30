@@ -6,6 +6,7 @@ Get the video out.
 
 - What you see in the editor is what is exported.
 - A finished video has the [keys and passwords](../editing/keys.md) in its screen covered. It waits for that look, and asks about what is left. The raw package and the separate tracks show everything.
+- What is [hidden on the timeline](../editing/layers.md) is in no finished video. A raw package keeps it, marked as hidden.
 - An export never replaces an earlier one.
 - Size: Same as camera (the default), 1080p or 4K. The frame keeps its shape: 1080p fits in 1920 x 1080 and 4K in 3840 x 2160, lying or standing, so a square is 1080 x 1080 or 2160 x 2160. The menu shows the real pixels of this take.
 - A chosen size is drawn from the original recordings, never made larger from a smaller picture. Everything on the picture is placed by its share of the frame, so it looks the same at every size. Same as camera is made exactly as it was before there was a choice.
@@ -63,6 +64,7 @@ Click the x on the Save to progress or result notification to hide it. Saving co
 | 2026-12-23 | The camera, the screen and the mic were always recorded separately, but the only way to get one was a whole raw package, made for editing software. | Separate Tracks lists them, each with its own Save. The list is one value in `Interop` that does not know which room a take came from, so a guest can be one more track and a backup can read the same list. |
 | 2026-12-15 | Ariel exported a vertical take and got a "square" video that looked worse. It was a raw package, and the app said Exported, as for a finished video. Its edit files also never told the other program to fill the vertical frame. | The edit files fill the frame. The app, the menu and the README say a raw package is not the finished video. |
 | 2026-12-29 | A package of a call didn't say in its data who spoke. | `transcript.json` has a speaker for each word, a raw package has one too, and the readable text names each line when two or more spoke. |
+| 2026-12-29 | Something hidden in the editor had to be left out of every export, without being lost. | Exports leave hidden layers out, and the raw package keeps them, marked (1.142). |
 
 ## Code
 

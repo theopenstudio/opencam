@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.142 (2026-12-29)
+
+- Hide a row under the timeline, or one piece, without deleting it: captions with the banners and names shown live, pictures, graphics, B-roll, zooms and transitions. Click the eye by the row's name, or right-click, Hide This.
+- Hidden is not in the preview or in any export. It stays on the timeline, faded, to move or show again. Undo takes it back.
+- `get_layers` and `set_layers` show and keep `hidden`. A raw package keeps what is hidden, marked.
+
 ## 1.140 (2026-12-29)
 
 - Take the words with you: Copy Transcript and Save Transcript... on a take's right-click menu, in the Transcript panel's menu, and in the line after a call that says it's saved. If there is no transcript yet, it is made first.

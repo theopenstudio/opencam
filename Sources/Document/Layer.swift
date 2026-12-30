@@ -108,6 +108,15 @@ package struct Layer: Codable, Equatable, Identifiable, Sendable {
     package var start: Double { get { fields["start"]?.number ?? 0 } set { set("start", newValue) } }
     package var end: Double { get { fields["end"]?.number ?? 0 } set { set("end", newValue) } }
     package var length: Double { end - start }
+    /// Not in the picture, of the editor or the video. It stays on the timeline, to show again, and a sound it brings is left as its volume says.
+    /// A sound has no picture, so it is never hidden. New in 1.142.
+    package var isHidden: Bool {
+        get { kind != .sound && fields["hidden"] == .bool(true) }
+        set { fields["hidden"] = newValue ? .bool(true) : nil }
+    }
+    package var canHide: Bool { isUsable && kind != .sound }
+    /// For one a job sends again: what was hidden stays hidden, unless it says.
+    package mutating func keepHidden(_ was: Bool) { isHidden = fields["hidden"] == nil ? was && kind != .sound : isHidden }
     /// What it is called in the lists.
     package var name: String? { get { text("name") } set { set("name", newValue) } }
     /// The words of a caption.
