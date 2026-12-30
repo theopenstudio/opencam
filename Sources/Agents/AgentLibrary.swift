@@ -71,17 +71,22 @@ package struct AgentLibrary {
         }
         var at = 0.0, out: [Word] = [], any = false
         for (movie, length) in files {
-            if let wav = EditMedia.wav(of: movie), let saved = Transcript.saved(for: wav) {
+            if let wav = EditMedia.wav(of: movie), let heard = await said(wav, script: script) {
                 any = true
-                // With the person's words to get right, as in the editor.
-                let words = WordsToGetRight.apply(saved, script: script)
-                // Onto the sound, as in the editor.
-                let peaks = try? await BlockingRead.run { _ in try EditMedia.peaks(of: wav) }
-                let heard = WordTimes.settled(words, peaks: peaks ?? [], rate: EditMedia.peakRate)
                 out += heard.filter { $0.start < length }.map { Word(text: $0.text, start: $0.start + at, end: min($0.end, length) + at) }
             }
             at += length
         }
         return any ? out : nil
+    }
+
+    /// What is saved for one voice file, in its own time, as the editor reads it. nil: it hasn't been listened to.
+    package static func said(_ wav: URL, script: [String]?) async -> [Word]? {
+        guard let saved = Transcript.saved(for: wav) else { return nil }
+        // With the person's words to get right, as in the editor.
+        let words = WordsToGetRight.apply(saved, script: script)
+        // Onto the sound, as in the editor.
+        let peaks = try? await BlockingRead.run { _ in try EditMedia.peaks(of: wav) }
+        return WordTimes.settled(words, peaks: peaks ?? [], rate: EditMedia.peakRate)
     }
 }

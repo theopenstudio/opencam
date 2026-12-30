@@ -610,6 +610,7 @@ final class TakeEndingTests: XCTestCase {
     func testPictures() async throws {
         guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
         let large = CGSize(width: 1440, height: 900)
+        model.afterStop = .stay
         model.pretend((DeviceInfo(id: "camera", name: "Camera"), FormatInfo(id: "f", width: 1280, height: 720, fps: 30), DeviceInfo(id: "mic", name: "Mic")))
         func window(_ name: String, _ size: CGSize? = nil) async throws {
             let size = size ?? large
@@ -684,7 +685,7 @@ final class TakeEndingTests: XCTestCase {
         // On the pill.
         func pill(_ taking: Bool, paused: Bool = false, unrecorded: Bool = false, room: Bool = true, _ door: PresentModel.Door? = nil) -> some View {
             VStack(spacing: 0) {
-                if let door { PresentDrop(door: door, model: present, chat: model.call.chat) }
+                if let door { PresentDrop(door: door, model: present) }
                 PresentPill(taking: taking, unrecorded: unrecorded, paused: paused, room: room, chat: room, model: present, clock: model.clock)
             }
         }

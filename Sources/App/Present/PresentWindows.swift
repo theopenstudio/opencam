@@ -12,8 +12,10 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     private(set) var rims: [CGDirectDisplayID: SnippetPanel] = [:]
     private(set) var face: SnippetPanel?
     /// Holds the call's page while presenting: a page in a hidden window is slowed down and stops drawing.
+    /// It takes no clicks: each guest has a window of their own over it for that, the size of their face, so each can be dragged.
     private(set) var guest: SnippetPanel?
     private(set) lazy var guestView = PresentGuestView()
+    private(set) var grips: [String: SnippetPanel] = [:]
     private var held: NSView?
     /// Where the page was last told to draw each guest.
     private var placed: [String: CGRect]?, placedRound = false
@@ -41,19 +43,19 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     init(_ model: PresentModel) { self.model = model }
 
     /// What there should be: a rim around each recorded monitor, one face, the guest's window while there is a call, the pill and what opens from it.
-    var wanted: (rims: [CGDirectDisplayID: CGRect], face: CGRect?, guest: CGRect?, pill: CGRect?, drop: CGRect?, door: PresentModel.Door?) {
-        guard model.isAway else { return ([:], nil, nil, nil, nil, nil) }
+    var wanted: (rims: [CGDirectDisplayID: CGRect], face: CGRect?, guest: CGRect?, faces: [String: CGRect], pill: CGRect?, drop: CGRect?, door: PresentModel.Door?) {
+        guard model.isAway else { return ([:], nil, nil, [:], nil, nil, nil) }
         let guest = model.hasGuest || model.pageView() != nil ? guestFrame : nil
-        return (Dictionary(model.monitors.map { ($0.id, $0.frame) }) { a, _ in a }, model.showsFace ? model.circle : nil, guest, pillRect, dropped?.rect, model.door)
+        return (Dictionary(model.monitors.map { ($0.id, $0.frame) }) { a, _ in a }, model.showsFace ? model.circle : nil, guest, guest == nil ? [:] : guestFaces, pillRect, dropped?.rect, model.door)
     }
 
     /// Where the pill is: where it was dragged to, else by your face, also while that is hidden.
     var pillRect: CGRect? {
         guard model.isAway, let monitor = model.monitor else { return nil }
         if let now = model.pillDrag { return now }
-        let size = PillPlaces.size(chat: model.inStream(), ends: model.app.inRoom)
+        let size = PillPlaces.size(chat: model.inStream(), ends: model.app.inRoom, hidden: !model.hiddenPeople.isEmpty)
         if let place = model.pillPlace { return PillPlaces.placed(place, size, in: monitor.room) }
-        return PillPlaces.pill(size, face: model.circle, guests: model.hasGuest ? model.row.circles : [], in: monitor.room)
+        return PillPlaces.pill(size, face: model.circle, guests: model.seenGuests.isEmpty ? [] : model.row.circles, in: monitor.room)
     }
 
     /// Where what opens from the pill goes: away from your face. A pill of its own place opens toward the middle, and only itself is kept free.
@@ -67,18 +69,15 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         // With the pen on, what opens goes past its strip.
         guard let only = pillRect, let monitor = model.monitor else { return nil }
         let pill = model.pen.stripRect?.union(only) ?? only, door = model.door, (above, face) = side(of: only, on: monitor)
-        guard door != nil || model.pillOpen == .all || model.chatUp else { return nil }
-        var view = PresentDrop(door: door, above: above, model: model, chat: model.app.call.chat)
+        guard door != nil || model.pillOpen == .all else { return nil }
+        var view = PresentDrop(door: door, above: above, model: model)
         if case let .knock(one, _, _)? = door { view.face = model.app.rooms.faces[one.id] }
         if case let .message(from, _, _)? = door { view.tint = model.app.call.chat.tint(from) }
         let notice = door == nil ? 0 : Self.measure(view).height + PillPlaces.apart
         func most(_ width: Double, _ height: Double) -> Double {
             PillPlaces.most(CGSize(width: width, height: height + notice), pill: pill, above: above, face: face, in: monitor.room) - notice
         }
-        if model.chatUp {
-            let chat = PillPlaces.chat
-            view.open = .chat(CGSize(width: chat.width, height: min(chat.height, max(160, most(chat.width, chat.height)))))
-        } else if model.pillOpen == .all {
+        if model.pillOpen == .all {
             let state = model.controlsState
             let whole = Self.measure(PresentControlsList(state: state, model: model)).height, shown = min(whole, max(120, most(PillPlaces.all, whole)))
             view.open = .all(state, height: shown, scrolls: shown < whole)
@@ -97,12 +96,15 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: PillPlaces.all, height: 20000))
     }
 
-    /// With nobody in yet the page still has a window, the size of a small picture, where nobody sees it.
+    /// One guest: their face. Several: the whole monitor, so each can be anywhere on it. With nobody to see the page still has a window,
+    /// the size of a small picture, where nobody sees it.
     private var guestFrame: CGRect {
-        let at = model.row.rect
-        guard !model.hasGuest, let monitor = model.monitor else { return at }
-        return SnippetPlaces.kept(CGRect(x: at.midX - 160, y: at.midY - 90, width: 320, height: 180), in: monitor.frame)
+        let at = model.row.rect, seen = model.seenGuests.count
+        guard seen != 1, let monitor = model.monitor else { return at }
+        return seen > 1 ? monitor.frame : SnippetPlaces.kept(CGRect(x: at.midX - 160, y: at.midY - 90, width: 320, height: 180), in: monitor.frame)
     }
+
+    private var guestFaces: [String: CGRect] { Dictionary(zip(model.seenGuests, model.row.circles)) { a, _ in a } }
 
     /// It is being dragged, or was a moment ago.
     var isDragging: Bool { settling?.isValid == true }
@@ -114,10 +116,10 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         hold()
         arrangeGuests()
         model.keepPictures()
-        readChat()
+        model.app.floating.sync()
         watchElsewhere()
         model.pen.sync()
-        if model.pillOpen != .chat, !(model.pillOpen == .all && model.mailOpen), drop?.onKey == nil { releaseKeys() }
+        if !(model.pillOpen == .all && model.mailOpen), drop?.onKey == nil { releaseKeys() }
         guard !SnippetWindows.isOff else { return }
         guard model.isAway else { return close() }
         let wanted = wanted
@@ -143,7 +145,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
             face?.orderOut(nil)
         }
         showGuests()
-        (face?.contentView as? SnippetFaceView).map { $0.shape = model.faceShape; $0.needsLayout = true }
+        (face?.contentView as? SnippetFaceView).map { $0.shape = model.shape(of: .me); $0.needsLayout = true }
         // Over the faces.
         placeControls()
     }
@@ -199,7 +201,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     }
 
     var pillNow: PresentPill {
-        PresentPill(picture: camera?.pillDisplay, noCamera: model.faceless, starting: model.phase == .starting, taking: model.app.isTaking, busy: model.busy, unrecorded: model.app.notRecording.isOn, paused: model.isPaused, room: model.app.inRoom, chat: model.inStream(), new: model.chatNew, open: model.pillOpen, pen: model.pen.isOn, model: model, clock: model.app.clock)
+        PresentPill(picture: camera?.pillDisplay, noCamera: model.faceless, starting: model.phase == .starting, taking: model.app.isTaking, busy: model.busy, unrecorded: model.app.notRecording.isOn, paused: model.isPaused, room: model.app.inRoom, chat: model.inStream(), new: model.chatNew, chatUp: model.chatUp, hidden: model.hiddenPeople, open: model.pillOpen, pen: model.pen.isOn, model: model, clock: model.app.clock)
     }
 
     func makePill() -> SnippetPanel {
@@ -211,15 +213,15 @@ final class PresentWindows: NSObject, NSWindowDelegate {
             return menu
         }
         // Over what opens from it, so Stop and Cancel are never covered.
-        let new = SnippetPanel(view, level: NSWindow.Level(Self.faceLevel.rawValue + 1))
+        let new = SnippetPanel(view, level: Self.pillLevel)
         new.delegate = self
         (pill, pillView) = (new, view)
         return new
     }
 
     func makeDrop() -> SnippetPanel {
-        let view = DropContent(dropped?.view ?? PresentDrop(model: model, chat: model.app.call.chat))
-        let new = SnippetPanel(view, level: Self.faceLevel)
+        let view = DropContent(dropped?.view ?? PresentDrop(model: model))
+        let new = SnippetPanel(view, level: Self.dropLevel)
         (drop, dropView) = (new, view)
         return new
     }
@@ -253,13 +255,6 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         return [here, away].compactMap { $0 }
     }
 
-    /// What is on screen is read. The main window is hidden while presenting, so its chat reads nothing.
-    private func readChat() {
-        let chat = model.app.call.chat
-        chat.studioCovered = model.isAway
-        chat.shows(.present, model.chatUp)
-    }
-
     /// The page goes into the guest's window while presenting, and back to the main window after.
     private func hold() {
         let page = model.isAway ? model.pageView() : nil
@@ -287,45 +282,105 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     private func showGuests() {
         guard !SnippetWindows.isOff else { return }
-        guard let at = wanted.guest else { guest?.orderOut(nil); return }
+        guard let at = wanted.guest else {
+            guest?.orderOut(nil)
+            for grip in grips.values { grip.orderOut(nil) }
+            grips = [:]
+            return watchMoves()
+        }
         let panel = guest ?? makeGuest()
         guest = panel
-        panel.delegate = self
-        let nobody = !model.hasGuest
-        panel.ignoresMouseEvents = nobody
-        panel.alphaValue = nobody ? 0 : 1
+        panel.alphaValue = model.seenGuests.isEmpty ? 0 : 1
         placing = true
         panel.setFrame(at, display: true)
-        placing = false
         panel.orderFrontRegardless()
+        let faces = guestFaces
+        for (id, grip) in grips where faces[id] == nil {
+            grip.orderOut(nil)
+            grips[id] = nil
+        }
+        for (id, at) in faces {
+            let grip = grips[id] ?? makeGrip(id)
+            grips[id] = grip
+            grip.delegate = self
+            (grip.contentView as? PresentGrip)?.shape = model.shape(of: .guest(id))
+            (grip.contentView as? PresentGrip)?.name = model.guestName(id)
+            // Under the mouse it is where the mouse has it.
+            if model.dragged != id { grip.setFrame(at, display: true) }
+            grip.orderFrontRegardless()
+        }
+        placing = false
+        watchMoves()
+        aim(at: NSEvent.mouseLocation)
     }
 
-    /// The circles in the window, and where the page draws each guest.
+    /// Only a face catches the mouse, not the corners around it, so what is beside it on your screen can be clicked.
+    func aim(at p: CGPoint, pressed: Bool = NSEvent.pressedMouseButtons != 0) {
+        guard !pressed else { return }
+        for panel in grips.values {
+            guard let grip = panel.contentView as? PresentGrip else { continue }
+            let on = grip.has(CGPoint(x: p.x - panel.frame.minX, y: p.y - panel.frame.minY))
+            if panel.ignoresMouseEvents == on { panel.ignoresMouseEvents = !on }
+            grip.reveal(on)
+        }
+    }
+
+    /// Where the page draws each guest in its window, and what of it shows.
     private func arrangeGuests() {
-        let all = model.row.rect, there = model.hasGuest && all.width > 0 && all.height > 0
-        let circles = there ? Array(zip(model.guestIDs, model.row.circles)) : []
+        let all = guestFrame, there = !model.seenGuests.isEmpty && all.width > 0 && all.height > 0
+        let circles = there ? Array(zip(model.seenGuests, model.row.circles)) : []
         /// As fractions of the window from the top left.
         func part(_ c: CGRect) -> CGRect { CGRect(x: (c.minX - all.minX) / all.width, y: (all.maxY - c.maxY) / all.height, width: c.width / all.width, height: c.height / all.height) }
-        guestView.grip.shape = model.faceShape
-        guestView.show(circles.map { (name: model.guestName($0.0), part: part($0.1)) })
+        guestView.show(circles.map { (part: part($0.1), shape: model.shape(of: .guest($0.0))) })
         let places = circles.isEmpty ? nil : Dictionary(circles.map { ($0.0, part($0.1)) }) { a, _ in a }
         // The page only knows circles. For the other shapes its tiles are square and the mask here cuts them.
-        let round = places != nil && model.faceShape == .circle
+        let round = places != nil && circles.allSatisfy { model.shape(of: .guest($0.0)) == .circle }
         guard held != nil, places != placed || round != placedRound else { return }
         (placed, placedRound) = (places, round)
         model.placePage(places, round)
     }
 
-    /// The same level as your face, and every desktop.
+    /// The same level as your face, and every desktop. Every click goes through it.
     func makeGuest() -> SnippetPanel {
-        guestView.grip.makeMenu = { [weak model] in
-            let menu = NSMenu()
-            if let model { model.fillFace(menu, with: model.menu) }
-            return menu
-        }
-        return SnippetPanel(guestView, level: Self.faceLevel, moves: true)
+        let new = SnippetPanel(guestView, level: Self.faceLevel)
+        new.ignoresMouseEvents = true
+        return new
     }
 
+    /// What the mouse has of one guest: drag it, right-click it, and their name comes up.
+    func makeGrip(_ id: String) -> SnippetPanel {
+        let view = PresentGrip()
+        view.makeMenu = { [weak model] in
+            let menu = NSMenu()
+            if let model { model.fillFace(menu, with: model.menu, of: .guest(id)) }
+            return menu
+        }
+        let new = SnippetPanel(view, level: Self.faceLevel, moves: true)
+        new.ignoresMouseEvents = true
+        return new
+    }
+
+    static func moveMonitors(_ act: @escaping @MainActor () -> Void) -> [Any] {
+        let here = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { event in
+            MainActor.assumeIsolated { act() }
+            return event
+        }
+        let away = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { _ in MainActor.assumeIsolated { act() } }
+        return [here, away].compactMap { $0 }
+    }
+
+    private var movers: [Any] = []
+    private func watchMoves() {
+        if grips.isEmpty {
+            movers.forEach(unwatchClicks)
+            movers = []
+        } else if movers.isEmpty {
+            movers = Self.moveMonitors { [weak self] in self?.aim(at: NSEvent.mouseLocation) }
+        }
+    }
+
+    /// Over the faces: the chat, then what opens from the pill, then the pill.
+    static let chatLevel = NSWindow.Level(faceLevel.rawValue + 1), dropLevel = NSWindow.Level(faceLevel.rawValue + 2), pillLevel = NSWindow.Level(faceLevel.rawValue + 3)
     static let faceLevel = NSWindow.Level(NSWindow.Level.screenSaver.rawValue + 1)
 
     private func remove(_ rim: SnippetPanel) {
@@ -339,7 +394,9 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         if isHidden || back != nil { showMain() }
         for edge in rims.values { remove(edge) }
         releaseKeys()
-        for panel in [face, guest, pill, drop] { panel?.orderOut(nil) }
+        for panel in [face, guest, pill, drop] + grips.values.map(Optional.some) { panel?.orderOut(nil) }
+        grips = [:]
+        watchMoves()
         (pill, pillView, drop, dropView) = (nil, nil, nil, nil)
         (rims, face, guest) = ([:], nil, nil)
     }
@@ -353,11 +410,11 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     func makeFace(_ picture: AVSampleBufferDisplayLayer) -> SnippetPanel {
         let view = SnippetFaceView(picture)
-        view.shape = model.faceShape
+        view.shape = model.shape(of: .me)
         view.toolTip = "Drag your face to where you want it in the video. Right-click for more."
         view.makeMenu = { [weak model] in
             let menu = NSMenu()
-            if let model { model.fillFace(menu, with: model.menu) }
+            if let model { model.fillFace(menu, with: model.menu, of: .me) }
             return menu
         }
         return SnippetPanel(view, level: Self.faceLevel, moves: true)
@@ -371,7 +428,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
             // macOS moves windows too, when a monitor changes. Only the mouse gives it a place.
             guard model.pillDrag != nil || NSEvent.pressedMouseButtons & 1 != 0 else { return }
             model.pillMoved(to: window.frame.insetBy(dx: Icy.shadow, dy: Icy.shadow))
-        } else if window === face { model.faceMoved(to: window.frame) } else if window === guest { model.guestMoved(to: window.frame) } else { return }
+        } else if window === face { model.faceMoved(to: window.frame) } else if let id = grips.first(where: { $0.value === window })?.key { model.guestMoved(id, to: window.frame) } else { return }
         settle()
     }
 
@@ -420,22 +477,21 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     }
 }
 
-/// The guests' window: the call's page, cut to the shape of a face for each of them. The page takes no clicks,
-/// so a view over it takes the dragging and the right-click, and says who is who. Between the faces there is nothing.
+/// The guests' window: the call's page, cut to the shape of a face for each of them. Between the faces there is nothing.
 final class PresentGuestView: NSView {
-    let grip = PresentGrip()
+    /// `part`: as fractions of this view from the top left.
+    private(set) var faces: [(part: CGRect, shape: FaceShape)] = []
     private weak var page: NSView?
 
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 180))
         wantsLayer = true
-        addSubview(grip)
     }
 
     required init?(coder: NSCoder) { nil }
 
     func hold(_ view: NSView) {
-        addSubview(view, positioned: .below, relativeTo: grip)
+        addSubview(view)
         page = view
         view.layer?.cornerRadius = 0
         arrange()
@@ -450,9 +506,8 @@ final class PresentGuestView: NSView {
         return true
     }
 
-    /// `part`: as fractions of this view from the top left.
-    func show(_ guests: [(name: String, part: CGRect)]) {
-        grip.guests = guests
+    func show(_ guests: [(part: CGRect, shape: FaceShape)]) {
+        faces = guests
         arrange()
     }
 
@@ -461,48 +516,55 @@ final class PresentGuestView: NSView {
         arrange()
     }
 
+    /// What of the page shows, counted from the bottom left as views are.
+    var path: CGPath {
+        let path = CGMutablePath()
+        for f in faces { path.addPath(f.shape.outline(CGRect(x: f.part.minX * bounds.width, y: (1 - f.part.maxY) * bounds.height, width: f.part.width * bounds.width, height: f.part.height * bounds.height))) }
+        return path
+    }
+
     private func arrange() {
+        guard let page, page.superview === self else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        grip.frame = bounds
-        grip.draw()
-        if let page, page.superview === self {
-            page.frame = bounds
-            if grip.guests.isEmpty { page.layer?.mask = nil } else {
-                let mask = CAShapeLayer()
-                mask.frame = bounds
-                mask.path = grip.path(inset: 0)
-                page.layer?.mask = mask
-            }
+        page.frame = bounds
+        if faces.isEmpty { page.layer?.mask = nil } else {
+            let mask = CAShapeLayer()
+            mask.frame = bounds
+            mask.path = path
+            page.layer?.mask = mask
         }
         CATransaction.commit()
     }
 }
 
-/// Over the page: drag it, right-click it, and a name comes up under the mouse.
+private extension FaceShape {
+    func outline(_ whole: CGRect, inset: Double = 0) -> CGPath {
+        let r = whole.insetBy(dx: inset, dy: inset)
+        guard self != .circle, r.width > 0, r.height > 0 else { return CGPath(ellipseIn: r, transform: nil) }
+        let corner = max(0, min(radius(whole.height) - inset, r.width / 2, r.height / 2))
+        return CGPath(roundedRect: r, cornerWidth: corner, cornerHeight: corner, transform: nil)
+    }
+}
+
+/// Over one guest's face: drag it, right-click it, and their name comes up under the mouse.
 final class PresentGrip: NSView {
     var makeMenu: (() -> NSMenu)?
-    var shape = FaceShape.circle
-    var guests: [(name: String, part: CGRect)] = [] {
-        didSet {
-            setAccessibilityLabel(guests.isEmpty ? "Your guest" : "\(guests.map(\.name).formatted(.list(type: .and))). Drag them to where you want them in the video.")
-            if let over, over >= guests.count { reveal(nil) }
-        }
-    }
-    private let rings = CAShapeLayer()
+    var shape = FaceShape.circle { didSet { if shape != oldValue { needsLayout = true } } }
+    var name = "" { didSet { setAccessibilityLabel("\(name). Drag them to where you want them in the video.") } }
+    private let ring = CAShapeLayer()
     private let label = NSTextField(labelWithString: "")
     private let plate = NSView()
-    private var over: Int?
 
     init() {
-        super.init(frame: .zero)
+        super.init(frame: CGRect(x: 0, y: 0, width: 160, height: 160))
         wantsLayer = true
-        rings.fillColor = nil
-        rings.strokeColor = NSColor.white.withAlphaComponent(0.7).cgColor
-        rings.lineWidth = 2
-        layer?.addSublayer(rings)
+        ring.fillColor = nil
+        ring.strokeColor = NSColor.white.withAlphaComponent(0.7).cgColor
+        ring.lineWidth = 2
+        layer?.addSublayer(ring)
         plate.wantsLayer = true
-        plate.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.62).cgColor
+        plate.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.72).cgColor
         plate.layer?.cornerRadius = 10
         label.font = .systemFont(ofSize: 11.5, weight: .medium)
         label.textColor = .white
@@ -518,51 +580,33 @@ final class PresentGrip: NSView {
     override var mouseDownCanMoveWindow: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func menu(for event: NSEvent) -> NSMenu? { makeMenu?() }
-
-    /// A guest's place, counted from the bottom left as views are.
-    func circle(_ i: Int) -> CGRect {
-        let p = guests[i].part
-        return CGRect(x: p.minX * bounds.width, y: (1 - p.maxY) * bounds.height, width: p.width * bounds.width, height: p.height * bounds.height)
-    }
-    func guest(at p: CGPoint) -> Int? {
-        guests.indices.first { outline($0, inset: 0).contains(p) }
-    }
-    func path(inset: Double) -> CGPath {
-        let path = CGMutablePath()
-        for i in guests.indices { path.addPath(outline(i, inset: inset)) }
-        return path
-    }
-    private func outline(_ i: Int, inset: Double) -> CGPath {
-        let whole = circle(i), r = whole.insetBy(dx: inset, dy: inset)
-        guard shape != .circle, r.width > 0, r.height > 0 else { return CGPath(ellipseIn: r, transform: nil) }
-        let corner = max(0, min(shape.radius(whole.height) - inset, r.width / 2, r.height / 2))
-        return CGPath(roundedRect: r, cornerWidth: corner, cornerHeight: corner, transform: nil)
-    }
-    func draw() {
-        rings.frame = bounds
-        rings.path = path(inset: 1)
+    override func accessibilityPerformShowMenu() -> Bool {
+        guard let menu = makeMenu?() else { return false }
+        menu.popUp(positioning: nil, at: CGPoint(x: bounds.midX, y: bounds.midY), in: self)
+        return true
     }
 
-    // Only the faces catch a click. The name never catches one of its own.
-    override func hitTest(_ point: NSPoint) -> NSView? { guest(at: convert(point, from: superview)) == nil ? nil : self }
+    func has(_ p: CGPoint) -> Bool { shape.outline(bounds).contains(p) }
+    override func hitTest(_ point: NSPoint) -> NSView? { has(convert(point, from: superview)) ? self : nil }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.frame = bounds
+        ring.path = shape.outline(bounds, inset: 1)
+        CATransaction.commit()
+        if !plate.isHidden { reveal(true) }
     }
-    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
-    override func mouseMoved(with event: NSEvent) { reveal(guest(at: convert(event.locationInWindow, from: nil))) }
-    override func mouseExited(with event: NSEvent) { reveal(nil) }
 
-    /// The name of one of them, low in its circle.
-    func reveal(_ i: Int?) {
-        over = i
-        plate.isHidden = i == nil
-        guard let i, guests.indices.contains(i) else { return }
-        label.stringValue = guests[i].name
-        let c = circle(i), text = label.intrinsicContentSize, width = min(text.width + 18, c.width * 0.8)
-        plate.frame = CGRect(x: c.midX - width / 2, y: c.minY + c.height * 0.1, width: width, height: 20)
+    /// The name, low in the face.
+    func reveal(_ on: Bool) {
+        guard on || !plate.isHidden else { return }
+        plate.isHidden = !on
+        guard on else { return }
+        label.stringValue = name
+        let text = label.intrinsicContentSize, width = min(text.width + 18, bounds.width * 0.9)
+        plate.frame = CGRect(x: bounds.midX - width / 2, y: bounds.height * 0.1, width: width, height: 20)
         label.frame = CGRect(x: 6, y: (20 - text.height) / 2, width: width - 12, height: text.height)
     }
     /// What is shown, for tests.

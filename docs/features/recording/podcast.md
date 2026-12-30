@@ -4,9 +4,9 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 
 ## Rules
 
-- Everything for more than one person is in a room: the Side panel's People and Chat, and a menu on each picture. The layouts, their row, the Screen menu and the number keys are the same with and without one: see [Screen sharing](screen-sharing.md).
+- Everything for more than one person is in a room: the Side panel's People, the chat, and a menu on each picture. The layouts, their row, the Screen menu and the number keys are the same with and without one: see [Screen sharing](screen-sharing.md).
 - A room has the same stage as recording alone: camera, mic, script, screen and every recording key. What is different: the people in the Side panel, a menu on each picture, and a shorter bottom row.
-- The parts have one name each, everywhere: the Stage is the picture with everyone in it, and each person's picture on it is a tile. Beside it is the Side panel (People, Chat, Script, Show), and under it the Bottom panel with your words and the numbers. The Control bar has the big buttons, and the Take bar is the row on top.
+- The parts have one name each, everywhere: the Stage is the picture with everyone in it, and each person's picture on it is a tile. Beside it is the Side panel (People, Script, Show), and under it the Bottom panel with your words and the numbers. The Control bar has the big buttons, and the Take bar is the row on top.
 - In a room, [Present](present.md) is in the Control bar, before and during a take: your monitor, with your face on it, and the room's people come along. See [A room while you present](stream.md).
 - The Bottom panel folds in steps when its top edge is dragged down: the numbers go first, then the words, and a thin handle stays. A click on the handle or a drag up brings it back, and it stays as it was left. It has no audio meter, as each person's is on their card. Record keeps its own.
 - The small icons under the words open the Side panel at Mic and sound, People or Script.
@@ -55,14 +55,14 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 - What you share goes to the guests as a picture of its own, sharp before smooth. How they see it is theirs: it changes nothing here and nothing that is recorded.
 - In a call, guests see the camera you see and hear the mic you use, also when you change them. Your camera stays on between takes. Turn it off, or press Mute, and they don't see or hear you.
 - After Stop, a line says the take is saved, with Separate tracks: each person's own files. It goes with the next recording, or when it is closed.
-- Show is a tab of the panel, with banners, your watermark, an overlay and pictures. What shows is only drawn over the live picture, where it will be in the video, and is on no recording. The take saves each as a layer with when it came and went, and after Stop it is an ordinary caption or picture. One of each kind shows at a time. Changing one that shows makes a second layer from that moment. The list is one for all projects, and its files are copied into the project they are shown in. In a recording that goes on or over an older one they only show.
+- Show is a tab of the panel, with banners, your watermark, an overlay and pictures. What shows is only drawn over the live picture, where it will be in the video, and is on no recording. The take saves each as a layer with when it came and went, and after Stop it is an ordinary caption or picture. One of each kind shows at a time. Changing one that shows makes a second layer from that moment. The list is one for all projects, and its files are copied into the project they are shown in. In a recording that goes on or over an older one they only show. After the call, any of them can be left out of the video without deleting it: see [Layers](../editing/layers.md).
 - Music and sounds are in the same list. A sound plays on this Mac only: guests don't hear it, and it is in nobody's recording. The take saves when it played, how loud, and from where in the file, also after a pause, when it has gone on playing. Sounds can play together.
 - Banners use the caption styles that show a whole line at once: Clean, Big and Glow serif.
 - The gear beside the tabs is the Studio's settings. Every control in it is the same value as in the camera's panel or in Settings, never a second copy. Picture and sound are held while recording, and it says so. Go full screen when recording starts is off at first.
 - Each guest's card has a sound meter and how loud you hear them, for this call only. Neither touches a recording. Mute, for one guest or all, turns their mic off as if they had pressed it: they are told, can turn it on again, and their recording is silent meanwhile. The host can never turn a guest's mic on.
 - **Invite by Email**, in the room's menu and the sidebar, opens the card for that room. See [An invite by email](#an-invite-by-email).
 - React is in the bottom row with a call, and on the guest's page. A reaction shows to everyone for a moment, at the bottom left. It is on no recording: the take saves which one and when, and after Stop each is a Picture layer in the same place, to move or delete. It isn't a step to undo while recording, as guests send them too. In a recording that goes on or over an older one they only show.
-- Chat is a tab of the Side panel, and is there with a call. It goes through OpenCam: a guest's private line reaches only the host. It makes no sound and is in no recording. Each name has its own color, and each message its time. It is saved with the room, and is there again the next time. What was written during a take is also beside that take, in a file of its own. While you present, it is on your monitor: see [Chat](stream.md#chat).
+- The chat is a window of its own that floats over everything while the call runs. The bubble at the top of the Side panel opens it and makes it small again. It goes through OpenCam: a guest's private line reaches only the host. It makes no sound and is in no recording. It is saved with the room, and is there again the next time. What was written during a take is also beside that take, in a file of its own. All of it is under [Chat](stream.md#chat).
 - A guest picks camera, mic and speaker on their own page, before and during the call. Camera and mic are held during a take, as yours are.
 - A guest on a phone has the same page with a layout of its own. Sideways, the shared screen has the whole display and the buttons leave after 4 seconds, but whether they are recorded always shows. Zooming, moving and hiding change only what that guest sees: never the recording, the host, or what is sent.
 - A phone takes the camera away when it is locked or another app is in front, and no page can stop that. The page asks the phone to stay awake, says plainly what happened, and goes on in a new piece. A mic or camera the guest turned off stays off. It asks the host first, and records only what the host still records.
@@ -91,6 +91,15 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 - Where camera 2 has a card, you are always camera 1, and the Angle lane has no say.
 - A room (Frame expansion) is only around you alone or with the screen over you. It isn't drawn around cards.
 - Parts that were moved or copied keep their layout, as it belongs to the recording's own time.
+
+## Move, shrink and hide people
+
+- Rest the mouse on anybody in the picture, you too, and two small buttons show on them: a **little ball**, and **hide**. A right-click has both in words, and so have the three dots on each card in the Side panel. The buttons go when the mouse does and are never in the video.
+- **A little ball** is a small circle over the picture that can be dragged anywhere on it. The others share the room that is left. Big again puts them back in their place in the layout. One who has the picture to themselves is no ball. Anybody who doesn't fill the picture can be dragged as they are too, and pulled by a corner to be bigger or smaller.
+- **Hidden is not gone.** They are out of the picture, and still in the call, heard, and recorded whole at their own size. Their name with a crossed-out eye stays at the top left of the picture, and a click brings them back where they were. The last one in the picture can't be hidden.
+- It works before, during and between takes. Each change is one step in Undo. It is layout and nothing else: no recording is touched.
+- The video shows everybody where they were at each moment. Afterwards, click somebody on the picture in the editor for the same: move, resize, little ball, hide.
+- It is only there with a guest. Alone, the layouts do it.
 
 ## Who may come in
 
@@ -155,6 +164,7 @@ Not checked yet: a real call.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-29 | "I should be able to move the cameras of both me and the participant, or hide the participant, and they can become little balls." In the Studio's picture nobody could be dragged while it was live, a circle was only for faces over a screen, and Hide didn't say who was hidden | A ball and a crossed-out eye on each person under the mouse, dragging on the picture itself, and a sign with the name of who is hidden. Saved in the layout as a mark on the card, so preview, editor and export draw the same |
 | 2026-12-29 | "I don't see the current recording. I thought I was recording in the app." A guest was in the room for 16 minutes and nothing was recorded. | A recording starts by itself when the first guest is in, and Not recording shows whenever a guest is there and nothing records. Only a notice was the other way: it can be missed, and what was said is gone. |
 | 2026-12-29 | Ending a recording in a room is rare, and pausing is normal. | The line that says it started has Pause, not Stop. |
 | 2026-12-24 | Everyone had guest calls, also those who only record themselves. | They are an add-on, off where OpenCam is new. Invite stays where it is and offers to turn them on. |
@@ -219,6 +229,8 @@ Not checked yet: a real call.
 | 2026-12-28 | Letting in the same person by hand every week, and an emailed guest at a door they were invited to. | A browser you let in before, and the first browser that opens an emailed invite, come in by themselves while you are there. A typed email never does: it is only shown as what they say. Instead of a code by email or a Google sign-in, which each need a service every person would have to set up. |
 | 2026-12-28 | An email typed at a shared door could be read by others at it. | The site seals it for the host with a key made from the call secret both have. |
 | 2026-12-29 | The owner: the invited people must be easy to see, leave and close belong in the right-hand panel, and two other rooms listed under Studio read as parts of the open one. | The People tab lists At the door, In the room and Invited, with Mute, Remove and Invite again in plain sight. Leave and Close room moved from the Take bar to the bottom of the panel. The sidebar says Active rooms, and how many are in each. |
+| 2026-12-29 | After a call the words had to be asked for take by take, inside the editor. | The [transcript](../editing/transcript.md) is made by itself once each guest's own recording is in, and the line that says the take is saved can copy it. A guest's chat color is kept with them. |
+| 2026-12-29 | What was shown live, banners and names, stayed in the video unless it was deleted. | The editor can hide it, a row or one piece (1.142). |
 
 ## Code
 

@@ -8,8 +8,8 @@ import SwiftUI
 // By yourself it is pause, marker, stop and cancel, and Record while nothing records. With a guest in the room it says Not recording then, in amber.
 // It is under your face until it is dragged somewhere else. It and what opens from it are windows of OpenCam's, so they are in no recording.
 
-/// What is open from the pill. The notices are there whatever is open.
-enum PillOpen: Equatable { case none, all, chat }
+/// What is open from the pill. The notices are there whatever is open. The chat is a window of its own.
+enum PillOpen: Equatable { case none, all }
 
 /// Where the pill and what opens from it go. Only sums, so they are tested without a screen.
 enum PillPlaces {
@@ -19,7 +19,6 @@ enum PillPlaces {
     /// Between the face and the pill, and between the pill and what opens from it.
     static let gap = 8.0, apart = 6.0
     static let all = 290.0
-    static let chat = CGSize(width: 320, height: 340)
     /// With less room than this on the far side, it opens beside the pill.
     static let least = 170.0
     /// What opens stays this far from the screen's edges.
@@ -34,9 +33,9 @@ enum PillPlaces {
     static let strip = CGSize(width: 300, height: 34)
 
     /// Your camera, the dot and the time, the take's four, the pen, off and more, the chat with people there, and the line.
-    /// `ends`: End, in a room. Its place is there before a take too, so the pill never changes size.
-    static func size(chat: Bool, ends: Bool? = nil) -> CGSize {
-        let buttons = 7.0 + (chat ? 1 : 0) + (ends ?? chat ? 1 : 0)
+    /// `ends`: End, in a room. Its place is there before a take too, so the pill never changes size. `hidden`: somebody is, so there is a sign for it.
+    static func size(chat: Bool, ends: Bool? = nil, hidden: Bool = false) -> CGSize {
+        let buttons = 7.0 + (chat ? 1 : 0) + (ends ?? chat ? 1 : 0) + (hidden ? 1 : 0)
         return CGSize(width: inset + camera.width + 8 + 8 + 6 + time + 4 + buttons * button + (buttons - 1) * 2 + 9 + 4, height: height)
     }
 
@@ -228,6 +227,10 @@ struct PresentPill: View {
     var chat = false
     /// Messages nobody has read.
     var new = 0
+    /// The chat is open, wherever it is.
+    var chatUp = false
+    /// Who is hidden, you first.
+    var hidden: [CardSource] = []
     var open = PillOpen.none
     /// The pen is on.
     var pen = false
@@ -262,10 +265,11 @@ struct PresentPill: View {
                     marker.disabled(!taking).opacity(taking ? 1 : 0.4)
                 }
                 penButton
+                if !hidden.isEmpty { hiddenSign }
                 if chat {
-                    button(open == .chat ? "bubble.left.fill" : "bubble.left", open == .chat ? "Hide Chat" : "Show Chat", on: open == .chat) { model?.showChat(open != .chat) }
-                        .overlay(alignment: .topTrailing) { badge }
-                        .accessibilityValue(new == 0 ? "" : new == 1 ? "1 new message" : "\(new) new messages")
+                    button(chatUp ? "bubble.left.fill" : "bubble.left", chatUp ? "Minimize Chat" : "Open Chat", on: chatUp) { model?.showChat(!chatUp) }
+                        .overlay(alignment: .topTrailing) { ChatCount(new: new).offset(x: 3, y: -1) }
+                        .accessibilityValue(ChatCount.says(new))
                 }
             }
             Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 16).padding(.horizontal, 4).allowsHitTesting(false)
@@ -279,7 +283,7 @@ struct PresentPill: View {
         }
         .padding(.trailing, 4)
         .disabled(starting)
-        .frame(width: PillPlaces.size(chat: chat, ends: room).width, height: PillPlaces.height, alignment: .leading)
+        .frame(width: PillPlaces.size(chat: chat, ends: room, hidden: !hidden.isEmpty).width, height: PillPlaces.height, alignment: .leading)
         .foregroundStyle(.white)
         .background { PillGrip.Host(says: (noCamera ? "No camera is connected. " : "") + "Drag to move this. Right-click for a corner.").accessibilityHidden(true) }
         .icy(PillPlaces.height / 2)
@@ -335,11 +339,26 @@ struct PresentPill: View {
         .accessibilityLabel("Draw on the screen" + (key.map { ", \($0.spoken)" } ?? "")).accessibilityValue(pen ? "On" : "Off")
     }
 
-    @ViewBuilder private var badge: some View {
-        if new > 0 {
-            Text(new > 99 ? "99+" : "\(new)").font(.system(size: 9, weight: .bold)).monospacedDigit().foregroundStyle(.white).fixedSize()
-                .padding(.horizontal, 3).frame(minWidth: 13, minHeight: 13).background(Kit.stop, in: Capsule())
-                .offset(x: 3, y: -1).allowsHitTesting(false).accessibilityHidden(true)
+    /// Who is hidden, and one click to bring them back. With several a list opens.
+    @ViewBuilder private var hiddenSign: some View {
+        let names = hidden.map { $0 == .me ? "You" : model?.app.call.personName($0) ?? "Your guest" }
+        let says = "\(names.formatted(.list(type: .and))) \(names == ["You"] || names.count > 1 ? "are" : "is") hidden, still heard and recorded."
+        let face = Image(systemName: "eye.slash.fill").font(.system(size: 11.5, weight: .bold)).foregroundStyle(Kit.amber)
+            .frame(width: PillPlaces.button, height: PillPlaces.button).contentShape(Rectangle())
+            .overlay(alignment: .topTrailing) {
+                if hidden.count > 1 {
+                    Text("\(hidden.count)").font(.system(size: 9, weight: .bold)).foregroundStyle(.black).frame(minWidth: 13, minHeight: 13).background(Kit.amber, in: Capsule()).offset(x: 3, y: -1).accessibilityHidden(true)
+                }
+            }
+        if hidden.count == 1 {
+            Button { model?.bringBack(hidden[0]) } label: { face }.buttonStyle(.plain).focusable(false)
+                .help("\(says) Click to show.").accessibilityLabel("\(says) Show")
+        } else {
+            Menu {
+                ForEach(Array(zip(hidden, names)), id: \.0) { one, name in Button("Show \(one == .me ? "My Face" : name)") { model?.bringBack(one) } }
+            } label: { face }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusable(false)
+                .help(says).accessibilityLabel("\(says) Show one of them")
         }
     }
 

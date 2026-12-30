@@ -33,10 +33,7 @@ struct LayerStrip: View {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: Self.gap) {
                         ForEach(kinds, id: \.self) { kind in
-                            Group {
-                                if tile.slim { Circle().fill(kind.color).frame(width: 9, height: 9).help(kind.row).accessibilityLabel(kind.row) } else { Text(kind.row).font(.system(size: fit < 0.8 ? 11 : 12)).lineLimit(1) }
-                            }
-                            .frame(height: row).id(kind)
+                            LayerRowName(edit: edit, kind: kind, slim: tile.slim, size: fit < 0.8 ? 11 : 12, height: row).id(kind)
                         }
                     }
                     .frame(width: tile.slim ? EditTimeline.iconsWidth : max(116, 140 * fit), alignment: tile.slim ? .center : .leading)
@@ -66,6 +63,43 @@ struct LayerStrip: View {
     }
 }
 
+/// The name of a row, with its eye: there under the mouse, and for as long as the row is hidden.
+struct LayerRowName: View {
+    @ObservedObject var edit: EditorModel
+    let kind: Layer.Kind
+    let slim: Bool, size: Double, height: Double
+    @State var hovered = false
+
+    var body: some View {
+        let all = edit.timeline.layers(kind), can = all.contains(where: \.canHide), off = can && all.allSatisfy(\.isHidden)
+        let eye = can && (hovered || off)
+        let tip = "\(off ? "Show" : "Hide") \(kind.row)"
+        HStack(spacing: 4) {
+            if !slim {
+                Text(kind.row).font(.system(size: size)).lineLimit(1).foregroundStyle(off ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
+                Spacer(minLength: 0)
+            } else if !eye {
+                Circle().fill(kind.color).frame(width: 9, height: 9)
+            }
+            if eye {
+                Button { edit.hideRow(kind, !off) } label: {
+                    Image(systemName: off ? "eye.slash" : "eye").font(.system(size: size)).frame(width: 20, height: height).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).focusable(false).help(off ? "\(tip). They are not in the video now." : "\(tip). They stay on the timeline.")
+                .howTo("Hide on the timeline")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: slim ? .center : .leading)
+        .frame(height: height)
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .contextMenu { LayerRowMenu(edit: edit, kind: kind) }
+        .help(slim ? kind.row : "")
+        .accessibilityElement().accessibilityLabel(off ? "\(kind.row), hidden" : kind.row)
+        .accessibilityAction(named: tip) { if can { edit.hideRow(kind, !off) } }
+    }
+}
+
 private struct LayerRow: View {
     @ObservedObject var edit: EditorModel
     let kind: Layer.Kind
@@ -80,6 +114,7 @@ private struct LayerRow: View {
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 5).fill(.white.opacity(0.05)).contentShape(Rectangle())
                 .onTapGesture(coordinateSpace: .local) { p in edit.clearSelection(); edit.seek(edit.recorded(at: edit.left + p.x * per)) }
+                .contextMenu { LayerRowMenu(edit: edit, kind: kind) }
             ForEach(edit.timeline.layers(kind), id: \.id) { l in
                 // Also where the part it's on was copied to.
                 ForEach(Array(edit.views(.init(start: l.start, end: l.end), axis).enumerated()), id: \.offset) { _, r in
@@ -93,8 +128,9 @@ private struct LayerRow: View {
     }
 
     private func bar(_ l: Layer, _ w: Double, _ axis: Timeline.Axis, from: Double) -> some View {
-        let on = edit.selection == .layer(l.id), shape = RoundedRectangle(cornerRadius: 5, style: .continuous), lost = edit.missing(l) != nil
+        let on = edit.selection == .layer(l.id), shape = RoundedRectangle(cornerRadius: 5, style: .continuous), lost = edit.missing(l) != nil, off = l.isHidden
         return HStack(spacing: 3) {
+            if off, w > 16 { Image(systemName: "eye.slash").font(.system(size: 9)).foregroundStyle(on ? Color(Layer.Kind.ink) : .white) }
             if lost { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(on ? Color(Layer.Kind.ink) : Kit.amber) }
             if w > 24 { Text(l.label).font(.system(size: 11, weight: .semibold)).lineLimit(1).foregroundStyle(on ? Color(Layer.Kind.ink) : .white) }
         }
@@ -103,6 +139,8 @@ private struct LayerRow: View {
         .background(kind.color.opacity(on ? 0.95 : 0.38), in: shape)
         .overlay(shape.strokeBorder(on ? .white : kind.color.opacity(0.75), lineWidth: on ? 2 : 1))
         .overlay { if on, w > 20 { HStack { grip; Spacer(minLength: 0); grip }.padding(.horizontal, 3) } }
+        // Hidden: faded, and still there to click, move and show again.
+        .opacity(off ? (on ? 0.6 : 0.4) : 1)
         .contentShape(shape)
         .pointer(.move)
         .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
@@ -111,10 +149,10 @@ private struct LayerRow: View {
         .onTapGesture { edit.selectLayer(l.id) }
         .overlay(alignment: .leading) { edge(l, true, w, axis) }
         .overlay(alignment: .trailing) { edge(l, false, w, axis) }
-        .help(lost ? edit.missing(l) ?? "" : "\(l.label), \(l.when). Drag to move, drag an end to trim.")
+        .help(lost ? edit.missing(l) ?? "" : off ? "\(l.label), \(l.when). Hidden: not in the video. Right-click to show it." : "\(l.label), \(l.when). Drag to move, drag an end to trim.")
         .onContinuousHover(coordinateSpace: .local) { if case let .active(p) = $0 { pointed = from + p.x * per } }
         .contextMenu { LayerMenu(edit: edit, id: l.id, at: pointed) }
-        .accessibilityElement().accessibilityLabel("\(kind.title), \(l.label), \(l.when)").accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityElement().accessibilityLabel("\(kind.title), \(l.label), \(l.when)\(off ? ", hidden" : "")").accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { edit.selectLayer(l.id) }
     }
 

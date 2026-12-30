@@ -12,13 +12,13 @@ Each one is a Swift package target, in a folder of `Sources/`. `Package.swift` s
 | `Editing` | Every way to change an edit: cuts, words, blurs | `Document` |
 | `Capture` | Camera, mic and screen, written as files on one timeline, and the marks made meanwhile | `Document` |
 | `Call` | A call with guests who join from a link: the short links and the call's passes, what the call page and OpenCam tell each other (checked here, since guests' names become folders), each guest's own recording kept piece by piece as it arrives and joined when whole, and lining it up with the take by the Mac's clock | `Document` |
-| `Transcription` | Speech to words | `Document`, and FluidAudio, the only outside code |
+| `Transcription` | Speech to words, one voice file at a time (`TranscriptQueue`) | `Document`, and FluidAudio, the only outside code |
 | `Render` | Turns an edit into something that plays or exports, color, the voice's sound and rooms included (the room picture, its lining up and light, the saved rooms, and what was said is off with a room, kept in the Training folder). It also reads a screen file for keys and passwords with Apple's Vision, and draws the covers over them | `Document` |
 | `Interop` | Files for other editing programs, the list of a take's separate tracks (`TakeTracks`) and saving them (`TrackSaver`), what happens after a take, and everything asked of Footage | `Document`, `Editing`, `Render` |
 | `Assist` | Asks a language model which parts to cut and what was said twice: Apple's or Ollama's on this Mac, Claude or ChatGPT, keeps the Clean up run log, writes the person's Clean up decisions in the Training folder, and builds each prompt from the app's instructions, the person's own, and what they decided before. It also writes a script from the person's content library, their ratings and a style, and keeps the generation log of every script it wrote and their ratings, in the Training folder, and reads the scripts the person trained on back into the next prompt, on this Mac. The chat about the open script is here too: what it reads and sends, finding a suggestion's lines, and the kept chats; the app does the changing, through the same save as a line edit. Also the KIE client that makes rooms, and the words it is told. `AIRoute` decides which AI each feature uses | `Document`, `Editing` |
 | `Ideas` | The person's ideas, skills and styles, which are Markdown files in folders they picked, and the studio folder around them. The only code that reads or writes an idea | Nothing |
 | `Jobs` | AI history, usage summaries and job feedback. Work Claude does in the background: the job's folder and log, the sandbox around it, its two ways out, the queue, the runs, and whose turn it is to render | `Document`, and `JobsC`, three calls to macOS that Swift can't make |
-| `Agents` | What an AI program on this Mac may read, the notes it leaves, the ideas it adds, and the tools for jobs | `Document`, `Editing`, `Ideas`, `Jobs`, `Render`, `Transcription` |
+| `Agents` | What an AI program on this Mac may read (also `TakeTranscript`, the one readable text of a take, which Copy Transcript uses too), the notes it leaves, the ideas it adds, and the tools for jobs | `Document`, `Editing`, `Ideas`, `Jobs`, `Render`, `Transcription` |
 | `MCP` | `opencam-mcp`, the program an AI program starts. It is inside the app | `Agents`, `Document`, `Ideas`, `Interop`, `Jobs` |
 | `App` | Windows, the models behind them, and the prompter | All of them |
 
@@ -238,6 +238,12 @@ A second camera that films a desk or a whiteboard is one more screen (see [Desk 
 Straight, turned and easier to read is a value, `FilmedScreen`, and one function draws it, `FilmedPicture.draw`: on the live picture, in the editor and in the export. The covers over keys are drawn on the file's picture first.
 
 *Instead of:* camera 2 with a big layout. Camera 2 has its place in `angles`, its own switch, and no part in a layout with one person, so all of that would have been made a second time. Or writing the straightened picture to the file, which can't be undone.
+
+### The floating chat, and people on the picture
+
+There is one `ChatModel` and one window for it, `FloatingChat`, made when a call starts and closed when it ends. It is a `SnippetPanel`, like the windows of presenter mode, so it is left out of recordings and of a shared screen in the same way, and takes keys only after a click in its line. The buttons in the Side panel and in the pill only open and close it. `ChatPlaces` holds the sums: where it is, kept as parts of a monitor and per set of monitors, and always inside one.
+
+A little ball is `ball` on a card (`Balls.swift`), so the preview, the editor, the export and the guest's page all draw it from the same `SceneLayout.places`. Moving, shrinking and hiding are one more layout at that moment in `SceneFile.changes`, never a change to anybody's recording. In presenter mode each face is also a window of its own on your monitors. It says in the layout where it is, so hiding one takes them off the monitor and out of the video together.
 
 ### Shared camera preview
 

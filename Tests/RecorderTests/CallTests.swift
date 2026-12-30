@@ -216,27 +216,6 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(ToApp.read(json: Data(#"{"type":"react","guest":"guest-a","emoji":"👍"}"#.utf8)), .react(guest: "guest-a", emoji: "👍"))
     }
 
-    /// A picture of the chat, when RECORDER_SHOTS names a folder.
-    @MainActor func testChatPicture() async throws {
-        guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
-        let call = CallModel(), chat = call.chat, size = CGSize(width: 420, height: 520)
-        chat.got("Can you hear the fan?", from: "guest-a", name: "Sam", only: true)
-        _ = chat.say("No, you sound great. Two more questions, then we stop for a break.", as: "Ariel")
-        chat.got("Perfect", from: "guest-a", name: "Sam", only: false)
-        _ = chat.say("Look at the camera", to: "guest-a", as: "Ariel")
-        let host = NSHostingView(rootView: ChatView(call: call, chat: chat).glass().padding(10).frame(width: size.width, height: size.height).background(Color(red: 0.05, green: 0.37, blue: 0.58)).environment(\.colorScheme, .dark).foregroundStyle(.white))
-        host.frame = CGRect(origin: .zero, size: size)
-        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        defer { window.contentView = nil; window.close() }
-        host.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(400))
-        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: rep)
-        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: out).appendingPathComponent("chat.png"))
-    }
-
     @MainActor func testPeoplePicture() async throws {
         guard let out = ProcessInfo.processInfo.environment["RECORDER_SHOTS"] else { throw XCTSkip("no RECORDER_SHOTS") }
         let model = AppModel.shared, call = model.call, page = try quietPage(), size = CGSize(width: 340, height: 760), before = (call.place, call.secret, call.ask, call.devices)

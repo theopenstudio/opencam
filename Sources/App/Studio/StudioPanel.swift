@@ -1,18 +1,18 @@
 import AppKit
 import Call
+import Document
 import Editing
 import SwiftUI
 
-/// The Side panel, beside the Stage in the Studio: People, Chat, Script and Show. It can be made narrow, or hidden for a bigger picture.
+/// The Side panel, beside the Stage in the Studio: People, Script and Show. The chat is a panel of its own (`FloatingChat`), with a button here. It can be made narrow, or hidden for a bigger picture.
 struct StudioPanel: View {
-    enum Tab: String { case people, chat, script, show, settings }
+    enum Tab: String { case people, script, show, settings }
 
     static let hiddenKey = "studioPanelHidden", widthKey = "studioPanelWidth", tabKey = "studioTab"
 
     @ObservedObject var model: AppModel
     @ObservedObject var prompter: PrompterModel
     @ObservedObject var call: CallModel
-    @ObservedObject var chat: ChatModel
     @ObservedObject var rooms: RoomsModel
     @AppStorage(StudioPanel.tabKey) private var picked = Tab.people
     @AppStorage(StudioPanel.hiddenKey) private var hidden = false
@@ -20,14 +20,12 @@ struct StudioPanel: View {
     private let filled: Bool
 
     init(model: AppModel, prompter: PrompterModel, filled: Bool = false) {
-        (self.model, self.prompter, call, chat, rooms, self.filled) = (model, prompter, model.call, model.call.chat, model.rooms, filled)
+        (self.model, self.prompter, call, rooms, self.filled) = (model, prompter, model.call, model.rooms, filled)
     }
 
-    /// Chat is there with a call, and stays for what was written.
-    private var talks: Bool { call.isOn || !chat.lines.isEmpty }
-    private var tab: Tab { picked == .chat && !talks ? .people : picked }
+    private var tab: Tab { picked }
     private var tabs: [(tag: Tab, name: String, icon: String)] {
-        [people(waiting: rooms.waiting.count)] + (talks ? [(.chat, chat.unread > 0 ? "Chat \(chat.unread)" : "Chat", chat.unread > 0 ? "bubble.left.fill" : "bubble.left")] : []) + [(.script, "Script", "text.alignleft"), (.show, "Show", "star.square.on.square")]
+        [people(waiting: rooms.waiting.count), (.script, "Script", "text.alignleft"), (.show, "Show", "star.square.on.square")]
     }
 
     /// Says so when somebody is at the door, as their card can't be seen from another tab.
@@ -40,6 +38,7 @@ struct StudioPanel: View {
             HStack(spacing: 8) {
                 KitTabs(tabs: tabs, picked: Binding(get: { tab }, set: pick)).howTo("Side panel")
                 Spacer(minLength: 0)
+                if call.isOn { ChatButton(model.floating).tourStop(.chat) }
                 Button { pick(tab == .settings ? .people : .settings) } label: { Image(systemName: "gearshape") }
                     .buttonStyle(.round).overlay { if tab == .settings { Circle().strokeBorder(.white.opacity(0.7)).allowsHitTesting(false) } }.accessibilityAddTraits(tab == .settings ? .isSelected : []).focusable(false).howTo("Studio settings").accessibilityLabel("Studio settings")
                 if filled {
@@ -51,8 +50,6 @@ struct StudioPanel: View {
             if tab == .script {
                 PrompterHeader(model: model)
                 PrompterView(model: prompter, overlay: false)
-            } else if tab == .chat {
-                ChatView(call: call, chat: chat)
             } else if tab == .show {
                 OnScreenPanel(model: model.onScreen, scene: model.scene)
             } else if tab == .settings {
@@ -96,26 +93,28 @@ struct StudioPanel: View {
 struct PanelButton: View {
     @ObservedObject var call: CallModel
     @ObservedObject var chat: ChatModel
+    @ObservedObject var floating: FloatingChat
     @ObservedObject var rooms: RoomsModel
     @AppStorage(StudioPanel.hiddenKey) private var hidden = false
     @AppStorage(StudioPanel.tabKey) private var tab = StudioPanel.Tab.people
     /// Off where there is no room for them.
     let words: Bool
 
-    init(call: CallModel, rooms: RoomsModel, words: Bool = true) { (self.call, chat, self.rooms, self.words) = (call, call.chat, rooms, words) }
+    init(floating: FloatingChat, rooms: RoomsModel, words: Bool = true) { (call, chat, self.floating, self.rooms, self.words) = (floating.app.call, floating.chat, floating, rooms, words) }
 
     var body: some View {
         let knocking = hidden && !rooms.waiting.isEmpty
-        let said = hidden ? RoomWords.atButton(waiting: rooms.waiting.map(\.name), unread: call.isOn ? chat.unread : 0) : nil
+        let said = hidden ? RoomWords.atButton(waiting: rooms.waiting.map(\.name), unread: floating.form == .away ? floating.new : 0) : nil
         let name = hidden ? "Show the Side panel" : "Hide the Side panel"
         Group {
             if let said {
                 Button {
-                    if knocking { tab = .people } else if tab != .script { tab = .chat }
+                    guard knocking else { return floating.open() }
+                    tab = .people
                     hidden = false
                 } label: { ShortLabel(name: said, icon: knocking ? "hand.raised" : "bubble.left", words: words) }
                     .buttonStyle(.pill(on: knocking))
-                    .accessibilityLabel("\(said). \(name)")
+                    .accessibilityLabel("\(said). \(knocking ? name : "Open Chat")")
             } else {
                 Button { hidden.toggle() } label: { Image(systemName: "sidebar.right") }
                     .buttonStyle(RoundStyle(size: 28, on: !hidden))
@@ -253,7 +252,7 @@ private struct PeopleView: View {
                 HStack(spacing: 8) { heading; Spacer(minLength: 8); status }
                 VStack(alignment: .leading, spacing: 3) { heading; status }
             }
-            YouCard(model: model, call: call)
+            YouCard(model: model, call: call, scene: model.scene)
             ForEach(call.guests) { guest($0) }
             if scene.recordsSound { callWindow }
         }
@@ -297,12 +296,17 @@ private struct PeopleView: View {
                     VStack(alignment: .leading, spacing: 6) { camera(g, "Camera on", "Camera off"); mic(g) }
                 }
                 Spacer(minLength: 0)
-                if let member, let now = rooms.now {
+                let who = CardSource.guest(g.id), seen = scene.sources.contains(who)
+                if seen || member != nil {
                     PillMenu(arrow: false) {
-                        Button("Take Off the List...") { askTakeOff(member, from: now.id) }
+                        if seen { PersonItems(scene: scene, who: who, name: name) }
+                        if let member, let now = rooms.now {
+                            if seen { Divider() }
+                            Button("Take Off the List...") { askTakeOff(member, from: now.id) }
+                        }
                     } face: { Image(systemName: "ellipsis") }
                         .buttonStyle(.pill).controlSize(.small).focusable(false).fixedSize()
-                        .howTo("Leave a room", "Take them off the room's list.").accessibilityLabel("More for \(name)")
+                        .howTo("Move, shrink and hide people", "A little ball, hide them, and more.").accessibilityLabel("More for \(name)")
                 }
             }
             personLine(g.canRecord ? "desktopcomputer" : "exclamationmark.triangle", CallModel.place(g, taking: taking), g.canRecord ? Kit.quiet : Kit.amber)
@@ -488,11 +492,13 @@ private struct RoomFooter: View {
     private var busy: Bool { model.leaving != nil || model.state == .finishing }
 }
 
-private func personCard<Content: View>(_ name: String, _ icon: String, @ViewBuilder content: () -> Content) -> some View {
+private func personCard<Content: View, Menu: View>(_ name: String, _ icon: String, @ViewBuilder content: () -> Content, @ViewBuilder menu: () -> Menu = { EmptyView() }) -> some View {
     VStack(alignment: .leading, spacing: 6) {
         HStack(spacing: 8) {
             Image(systemName: icon).font(.system(size: 13, weight: .medium)).frame(width: 18)
             Text(name).font(.kit(.title)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            menu()
         }
         content()
     }
@@ -510,10 +516,22 @@ private func personLine(_ icon: String, _ text: String, _ color: Color = Kit.qui
     .foregroundStyle(color)
 }
 
+/// In a menu for one person: a little ball or big again, and hidden or back.
+struct PersonItems: View {
+    @ObservedObject var scene: SceneModel
+    let who: CardSource, name: String
+
+    var body: some View {
+        if scene.canBall(who) { Button(scene.isBall(who) ? "Big Again" : "Little Ball") { scene.ball(who, !scene.isBall(who)) } }
+        if scene.hiddenPeople.contains(who) { Button("Show \(name)") { scene.bringBack(who) } } else { Button("Hide \(name)") { scene.hide(who) }.disabled(!scene.canHide(who)) }
+    }
+}
+
 /// You, as you are recorded.
 struct YouCard: View {
     @ObservedObject var model: AppModel
     @ObservedObject var call: CallModel
+    @ObservedObject var scene: SceneModel
 
     var body: some View {
         personCard("You", "person.fill") {
@@ -525,6 +543,12 @@ struct YouCard: View {
             StudioMeter(meter: model.meter).apart().frame(height: 6).padding(.leading, 26)
             personLine("internaldrive", model.state == .recording ? "Recording on this Mac" : "Records on this Mac")
             if call.sharing { personLine("rectangle.on.rectangle", call.guests.isEmpty ? "Your guest will see the screen you share" : "\(call.names) can see the screen you share") }
+        } menu: {
+            if !call.guests.isEmpty, scene.sources.contains(.me) || scene.hiddenPeople.contains(.me) {
+                PillMenu(arrow: false) { PersonItems(scene: scene, who: .me, name: "Me") } face: { Image(systemName: "ellipsis") }
+                    .buttonStyle(.pill).controlSize(.small).focusable(false).fixedSize()
+                    .help("Little ball, or hide me").accessibilityLabel("Me on the picture")
+            }
         }
         .howTo("Side panel", "You, as you are recorded: your camera's own size, and your mic.")
     }

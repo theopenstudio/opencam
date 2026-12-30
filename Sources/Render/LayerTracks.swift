@@ -52,6 +52,11 @@ extension EditMedia {
         for r in runs {
             let l = r.layer
             func add(_ source: LayerDraw.Source) { laid.draws.append(.init(layer: l, source: source, start: r.start, end: r.end, played: r.played)) }
+            // Hidden: nothing of it is drawn, here or in an export. A clip's sound goes on as its volume says.
+            if l.isHidden {
+                if case let .video(_, _, _, sound?, soundRange)? = layerMedia(l)?.content { try hear(r, sound, soundRange) }
+                continue
+            }
             if l.kind == .zoom { add(.zoom); continue }
             if l.kind == .transition {
                 let total = runs.filter { $0.layer.id == l.id }.map { $0.played + $0.length }.max() ?? r.length

@@ -325,13 +325,14 @@ final class StreamTests: XCTestCase {
         present.record()
         try await arrive(["a"])
         let movie = try XCTUnwrap(engine.currentFiles?.movie)
-        XCTAssertFalse(present.chatUp, "Nothing yet, so nothing in the way")
+        model.floating.minimize()
+        XCTAssertFalse(present.chatUp)
         engine.currentTime = 5
         page.onMessage?(.chat(guest: "guest-a", text: "Can you zoom in?", only: false))
         try await wait("said by the pill") { self.present.door == .message(from: "guest-a", name: self.model.call.name(of: "guest-a"), text: "Can you zoom in?") }
         XCTAssertFalse(present.chatUp)
         engine.currentTime = 7
-        XCTAssertTrue(present.say("Sure"))
+        XCTAssertTrue(model.floating.send("Sure"))
         model.stop()
         try await wait("saved") { !self.model.hasTake }
         let lines = try XCTUnwrap(ChatTrack.load(for: movie)?.lines)

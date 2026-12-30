@@ -75,7 +75,7 @@ struct TranscriptPanel: View {
                 .onExitCommand { search = ""; searching = false; finding = false }
                 .onAppear { if finding { searching = true } }
                 .kitField("magnifyingglass")
-            if low { if !flat { more } } else if tight { more } else { sizes }
+            if low { if !flat { more } } else if tight { more } else { sizes; more }
         } }
         if !search.isEmpty { hint(matches.isEmpty ? "Not found" : "\(match + 1) of \(matches.count). Return for the next one.") }
         if !low { Group {
@@ -119,6 +119,8 @@ struct TranscriptPanel: View {
                 Button("Smaller Text") { resize(-1) }
                 Divider()
             }
+            TranscriptMenuItems(model: model, take: edit.take)
+            Divider()
             Button("Make it again") { edit.transcribe(again: true) }
             AISettingsButton(page: .transcripts) { Text("Transcript settings...") }
         } label: { Image(systemName: "ellipsis") }
@@ -224,6 +226,8 @@ struct TranscriptText: NSViewRepresentable {
         private var words: [Word] = []
         private var names: [String: String] = [:]
         private var places: [NSRange] = []
+        /// The speakers' names in the text, which are no words: they are never picked or cut.
+        private var heads: [(range: NSRange, who: String?)] = []
         private var timeline: Timeline?
         /// The layers' chips, where each is in the text, and which is selected.
         private var chips: [Int: [LayerChips.Chip]] = [:]
@@ -251,17 +255,23 @@ struct TranscriptText: NSViewRepresentable {
             let selected = edit.selectedLayer?.id
             let layersChanged = timeline == nil || timeline?.layers != edit.timeline.layers || chosen != selected
             let plan = wordsChanged || layersChanged ? LayerChips.plan(edit.timeline.layers ?? [], words, selected: selected) : chips
-            // With a guest, who says it is written before it.
-            let people = edit.guests.reduce(into: [String: String]()) { $0[$1.id] = $1.name }
+            // With a guest, who says it is written at each turn. Yours is under "".
+            let host = Speaker.host()
+            let people = edit.guests.isEmpty ? [:] : edit.timeline.speakers(host: host).merging(["": host]) { $1 }
             if wordsChanged || chips != plan || names != people {
                 names = people
                 self.words = words
                 chips = plan
                 spots = []
+                heads = []
                 let all = NSMutableString()
                 places = words.enumerated().map { i, word in
                     if i > 0 { all.append(word.start - words[i - 1].end > 0.8 || word.cut != words[i - 1].cut || word.who != words[i - 1].who ? "\n\n" : " ") }
-                    if !people.isEmpty, i == 0 || word.who != words[i - 1].who { all.append((word.who.map { people[$0] ?? Guest.unnamed } ?? "You") + ":  ") }
+                    if !people.isEmpty, i == 0 || word.who != words[i - 1].who {
+                        let name = (people[word.who ?? ""] ?? Guest.unnamed) + ":"
+                        heads.append((NSRange(location: all.length, length: name.utf16.count), word.who))
+                        all.append(name + "  ")
+                    }
                     chip(i, all)
                     let at = all.length
                     all.append(word.text)
@@ -309,6 +319,12 @@ struct TranscriptText: NSViewRepresentable {
             let lines = NSMutableParagraphStyle()
             lines.lineHeightMultiple = 1.35
             storage.setAttributes([.font: NSFont.systemFont(ofSize: size), .foregroundColor: NSColor.white, .paragraphStyle: lines], range: NSRange(location: 0, length: storage.length))
+            // Each name in the color that person had in the chat.
+            let guests = timeline.guests ?? []
+            let tints = ChatTint.give(guests.map(\.id), to: guests.reduce(into: [:]) { $0[$1.id] = $1.color })
+            for head in heads {
+                storage.addAttributes([.font: NSFont.systemFont(ofSize: size, weight: .semibold), .foregroundColor: NSColor(ChatTint.color(head.who.flatMap { tints[$0] }))], range: head.range)
+            }
             let isCut = timeline.wordCuts()
             for (word, place) in zip(words, places) where isCut(word) {
                 storage.addAttributes([.foregroundColor: NSColor.white.withAlphaComponent(0.5), .strikethroughStyle: NSUnderlineStyle.single.rawValue], range: place)

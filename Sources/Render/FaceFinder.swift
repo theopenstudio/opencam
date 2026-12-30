@@ -61,7 +61,7 @@ package final class FaceFinder: @unchecked Sendable {
         all.layers = captions
         let runs = all.layerRuns(pieces), most = max(1, min(3, 900 / max(runs.count, 1)))
         var hidden = t
-        hidden.layers = (t.layers ?? []).filter { $0.isUsable && [.broll, .picture].contains($0.kind) && $0.box.width >= 0.95 && $0.box.height >= 0.95 }
+        hidden.layers = (t.layers ?? []).filter { $0.isUsable && !$0.isHidden && [.broll, .picture].contains($0.kind) && $0.box.width >= 0.95 && $0.box.height >= 0.95 }
         let covered = hidden.layerRuns(pieces)
         var out: [String: [Int]] = [:]
         for r in runs {

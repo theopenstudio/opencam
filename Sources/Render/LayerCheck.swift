@@ -49,7 +49,7 @@ package struct LayerCheck {
     package static func problems(_ ids: Set<String>, _ t: Timeline, _ media: EditMedia) -> [String] {
         let frame = media.frameSize(t), runs = t.layerRuns(media.pieces(t))
         var out: [String] = []
-        for l in (t.layers ?? []) where ids.contains(l.id) && l.isUsable {
+        for l in (t.layers ?? []) where ids.contains(l.id) && l.isUsable && !l.isHidden {
             let name = "\u{201C}\(l.label)\u{201D}"
             guard runs.contains(where: { $0.layer.id == l.id }) else { out.append("\(name) never shows: that part of the take is cut."); continue }
             let file = media.layerMedia(l)

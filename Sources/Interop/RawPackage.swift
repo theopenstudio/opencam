@@ -103,6 +103,8 @@ package struct RawPackage {
     var edit: Timeline
     /// With cut words in brackets. nil: not made yet.
     var transcript: String?
+    /// The same words as data, each with its speaker.
+    var spoken: [FinishedPackage.WordList.Item] = []
     var missing: [String] = []
     /// Written on the picture for whoever edits it, in the edited video's time. Never in a render.
     var notes: [(note: Note, start: Double, end: Double)] = []
@@ -175,6 +177,7 @@ package struct RawPackage {
             // A sound needs Remove noise: without Clean the voice was as recorded, so there is nothing to say.
             if let sound = edit.clean ? edit.sound : nil { try writeSound(sound, in: work, encoder) }
             if let transcript { try Data(transcript.utf8).write(to: work.appendingPathComponent("transcript.txt")) }
+            if !spoken.isEmpty { try encoder.encode(FinishedPackage.WordList(take: name, words: spoken)).write(to: work.appendingPathComponent("transcript.json")) }
             try fm.moveItem(at: work, to: target)  // refuses a name that is taken
             return target
         } catch {
@@ -567,7 +570,7 @@ package struct RawPackage {
             "If it asks where the files are, point it at this folder.", "",
             "cuts.json has the same cuts for other software. Times are in seconds.",
         ]
-        if transcript != nil { lines.append("transcript.txt is what was said. Words in [brackets] were cut.") }
+        if transcript != nil { lines.append("transcript.txt is what was said. Words in [brackets] were cut." + (spoken.isEmpty ? "" : " transcript.json has each word with its speaker.")) }
         if parts.contains(where: { $0.monitors != nil }) {
             lines.append("Each monitor was recorded whole. Each is on a track of its own, at full size. How they shared the picture is in cuts.json.")
         } else if !screens.isEmpty { lines.append("The screen is on its own track, above the camera, at full size.") }
@@ -591,8 +594,17 @@ package struct RawPackage {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    static func transcript(_ words: [Word], _ t: Timeline, _ pieces: [Timeline.Piece]) -> String {
-        let wordCut = t.wordCuts()
+    static func spoken(_ words: [Word], _ t: Timeline, _ pieces: [Timeline.Piece], host: String) -> [FinishedPackage.WordList.Item] {
+        func r(_ x: Double) -> Double { (x * 1000).rounded() / 1000 }
+        let isCut = t.wordCuts(), names = t.speakers(host: host)
+        return words.map { w in
+            let start = t.output(of: w, pieces)
+            return .init(text: w.text, start: r(start), end: r(start + max(0, w.end - w.start)), speaker: w.who.map { names[$0] ?? Guest.unnamed } ?? host, cut: isCut(w) ? true : nil)
+        }
+    }
+
+    static func transcript(_ words: [Word], _ t: Timeline, _ pieces: [Timeline.Piece], host: String = Speaker.you) -> String {
+        let wordCut = t.wordCuts(), names = t.speakers(host: host)
         var out = "", cut = false, last: Word?
         for w in words {
             let isCut = wordCut(w)
@@ -604,7 +616,7 @@ package struct RawPackage {
                 let s = Int(t.output(of: w, pieces))
                 if cut, isCut { out.insert("]", at: out.index(out.endIndex, offsetBy: -2)); cut = false }
                 out += String(format: "%02d:%02d  ", s / 60, s % 60)
-                if t.guests?.isEmpty == false { out += (w.who.map { t.guest($0)?.name ?? Guest.unnamed } ?? "Me") + ": " }
+                if t.guests?.isEmpty == false { out += (w.who.map { names[$0] ?? Guest.unnamed } ?? host) + ": " }
             }
             if isCut, !cut { out += "[" }
             out += w.text

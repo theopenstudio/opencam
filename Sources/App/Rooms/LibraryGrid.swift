@@ -396,6 +396,7 @@ struct ClipMenu: View {
             Divider()
             MoveMenu(library: library, clips: clips)
         }
+        if clips.count == 1, takes.count == 1 { TranscriptMenuItems(take: takes[0]) }
         if clips.count == 1, let file = clips[0].plays { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) } }
         if can || clips.allSatisfy(\.isTake) {
             Divider()

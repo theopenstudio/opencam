@@ -84,7 +84,8 @@ extension SceneLayout {
         let me = shows(.me)
         var new = arranged(me ? way.arrangement : way == .follow ? .solo : way.arrangement, has: has, main: main, shape)
         if !me { new = new.hiding(.me, has: has, shape) }
-        for card in cards ?? [] where !card.source.isScreen && card.box != nil && new.shows(card.source) {
+        for card in cards ?? [] where card.ball == true && new.shows(card.source) { new = new.with(card.source) { ($0.ball, $0.box, $0.crop, $0.level) = (true, card.box, card.crop, card.level) } }
+        for card in cards ?? [] where !card.source.isScreen && card.ball != true && card.box != nil && new.shows(card.source) {
             guard floats, let box = moved(card.source, onto: new, in: frame, size: size) else { continue }
             new = new.with(card.source) { $0.box = box }
         }

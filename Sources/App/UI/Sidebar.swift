@@ -407,6 +407,7 @@ struct LastTake: View {
             .contextMenu {
                 Button("Open") { model.openEditor(take) }
                 Button("Reveal in Finder") { model.reveal([take]) }
+                TranscriptMenuItems(model: model, take: take)
                 Divider()
                 Button("Move to Trash...") { model.askTrash([take]) }
             }

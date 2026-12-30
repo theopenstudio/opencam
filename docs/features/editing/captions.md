@@ -211,6 +211,7 @@ Before it starts, the take needs a transcript, and step 9 needs a picture over a
 - On a pill, the second color is the pill's. Its words stay dark, and are white only on a pill too dark to read them on.
 - The older styles have no accents, until the words that matter are given a color.
 - A caption can be cut in two at a word, or have one word taken out. A part is a caption of its own: it keeps the look, the place and who added it, and can be moved, trimmed, ordered or deleted. A cut is only two layers where there was one: no recording is touched, and Undo joins them again. The second part comes in at once, as a continuation.
+- All captions, the banners and names shown live included, can be hidden with the eye on the Captions row, or one with Hide This. See [Layers](layers.md).
 - Where a word is said comes from the transcript, or from the length of the words when there is none. Split at Playhead cuts between the words on each side of the playhead, and Split Before cuts at the word picked. A starred word that is cut in two stays starred in both parts. Taking out a word never changes the time.
 
 Which layer is over which is on the [Layers](layers.md#order) page.
@@ -228,6 +229,7 @@ Which layer is over which is on the [Layers](layers.md#order) page.
 | 2026-12-17 | A caption could only be deleted whole, so one wrong word meant making it again, and a picture always lay under the captions. | Captions split at a word or the playhead and lose a word without the rest, and B-roll, pictures, graphics and captions share one order, set with Order. Both are only layers: nothing is cut from a recording. |
 | 2026-12-18 | Ariel: "We could have all the documentation ready on how each individual item works." Captions were spread over the Layers and Overlays pages. | This page, with each control by itself and a first lesson, ready for a tour or a tutorial. |
 | 2026-12-29 | A caption could only be split by itself. | `C` splits it with everything else at the playhead, between two words. While the two halves touch, they show as the one caption did (ARI-1346). |
+| 2026-12-29 | A caption that shouldn't be in the video could only be deleted. | Captions can be hidden, the row or one, and shown again (1.142). |
 
 ## Not yet
 

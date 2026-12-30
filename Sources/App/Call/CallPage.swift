@@ -92,6 +92,27 @@ final class CallPage: NSObject, WKUIDelegate, WKNavigationDelegate {
         }
     }
 
+    /// One guest's place, as `.places` has it, and the size of its round corners in points.
+    struct Tile: Equatable {
+        var part: CGRect
+        var radius: Double
+    }
+
+    /// The page draws its guests in the order they came. Where one lies over another, this says who is in front, by the places they were just given.
+    func stack(_ tiles: [Tile]) {
+        let all = tiles.map { ["x": Double($0.part.minX) * 100, "y": Double($0.part.minY) * 100, "w": Double($0.part.width) * 100, "r": $0.radius] }
+        web.callAsyncJavaScript(Self.stacking, arguments: ["all": all], in: nil, in: .page) { _ in }
+    }
+
+    static let stacking = """
+    for (const tile of document.querySelectorAll('#guests > .tile')) {
+      const near = (a, b) => Math.abs(parseFloat(a) - b) < 0.001, s = tile.style;
+      const i = all.findIndex((t) => near(s.left, t.x) && near(s.top, t.y) && near(s.width, t.w));
+      s.zIndex = i < 0 ? '' : String(i + 1);
+      s.borderRadius = i < 0 || !all[i].r ? '' : all[i].r + 'px';
+    }
+    """
+
     /// The page's clock minus the Mac's (`CMClockGetHostTimeClock`), in milliseconds: the quickest of five asks, read halfway.
     func clockOffset() async -> Double? {
         var best: (offset: Double, took: Double)?

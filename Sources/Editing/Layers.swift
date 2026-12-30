@@ -86,6 +86,11 @@ package extension Timeline {
         return copy.id
     }
 
+    /// Out of the picture, or back. A sound stays as it is.
+    mutating func hideLayers(_ ids: Set<String>, _ hidden: Bool) {
+        for i in (layers ?? []).indices where ids.contains(layers![i].id) && layers![i].canHide { layers![i].isHidden = hidden }
+    }
+
     mutating func removeLayers(_ ids: Set<String>) { layers?.removeAll { ids.contains($0.id) } }
 
     /// Everything one job added that is still there. The notes its layers took the place of come back.

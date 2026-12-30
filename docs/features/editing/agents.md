@@ -66,6 +66,7 @@ With log_step, give the tool or skill name and its location, such as a provider 
 | 2026-12-17 | Claude guessed where a face was and wrote each caption's box by hand. | `place_captions`. The app finds the face and does the math, so it comes out the same each time (ARI-732). |
 | 2026-12-17 | Two settings changes could happen in the same millisecond and collide at the backup file. | Every backup gets its own unique name. |
 | 2026-12-17 | Reported tool names could be lost. | Keep tool, skill and location on the step. |
+| 2026-12-29 | An AI reading a call's transcript had to guess who spoke, and never saw the chat. | `get_transcript` gives each line and word its speaker, the chat, and with `as_text` the same text as Copy Transcript. |
 
 ## Code
 

@@ -148,10 +148,32 @@ final class AppModel: ObservableObject {
     private(set) lazy var present = PresentModel(self)
     /// Somebody is in the room and nothing is recorded.
     private(set) lazy var notRecording = NotRecording(self)
+    /// The chat in its own panel, over everything while a call runs.
+    private(set) lazy var floating = FloatingChat(self)
     /// The card that comes before a stream.
     private(set) lazy var invite = StreamInvite(self)
     /// A call with guests who came by link, in the Studio.
     let call = CallModel()
+    /// Writes down what was said, for Copy Transcript and after a call with people.
+    private(set) lazy var transcripts: TranscriptMaker = {
+        let maker = TranscriptMaker()
+        maker.busy = { [weak self] in self.map { $0.state != .idle || $0.warming || $0.placing } ?? false }
+        maker.coming = { [weak self] in self?.call.coming($0) != nil }
+        maker.now = { [weak self] in self?.library.now($0) ?? $0 }
+        maker.host = { Speaker.host() }
+        return maker
+    }()
+    /// Takes whose transcript was asked for and isn't there yet.
+    var transcribing: Set<String> = []
+    /// Tests copy to a board of their own, and pick the file themselves.
+    var transcriptBoard = NSPasteboard.general
+    lazy var pickTranscriptFile: (String) -> URL? = { AppModel.savePanelForTranscript($0) }
+    /// Before the speech model is downloaded: what, and how much. Tests answer it themselves.
+    lazy var askForSpeechModel: (@escaping () -> Void) -> Void = { [weak self] go in
+        guard let self else { return }
+        if Transcriber.Ear.picked == .bark { return askForTranscripts(go) }
+        leavingOut = .init(title: "Get Apple's speech model?", details: "Transcripts are made on this Mac by Apple's speech model, which macOS downloads once. Nothing you say is sent.", yes: "Download", go: go)
+    }
     /// The Studio's rooms, and the one you are in.
     private(set) lazy var rooms = RoomsModel(call: call, library: library)
     private var callWatch: AnyCancellable?
@@ -192,6 +214,8 @@ final class AppModel: ObservableObject {
                 // No script is written during a take. A cancelled one makes no file.
                 scriptMaker.cancel()
             }
+            // A transcript being made waits too.
+            if state != .idle { transcripts.stop() }
             // A run on a rough take waits, and goes on after it.
             rough.taking(state != .idle)
         }
@@ -1396,6 +1420,7 @@ final class AppModel: ObservableObject {
         let missing = problem
         takeProblems[one.name] = "Cut short. Saved up to here."
         hearTurns(one.movie)
+        if take.podcast { transcripts.later(one.movie) }
         sendAfter(one.movie, json: one.json)
         one.note.done()
         return missing
@@ -1508,6 +1533,8 @@ final class AppModel: ObservableObject {
         } else if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             sendAfter(result.files.movie, json: json)
             if over == nil, inPodcast { (studioTake, barTake) = (result.files.movie, result.files.movie) }
+            // With people in it: its transcript is made once their recordings are in.
+            if over == nil, inStudio { transcripts.later(result.files.movie) }
         } else {
             handoffChanged(id, .failed("No video was recorded."))
         }
@@ -1535,6 +1562,7 @@ final class AppModel: ObservableObject {
                     guard self.over == over else { return }
                     if let edit, edit.take.id == over.take.id { await edit.landed(movie.lastPathComponent, after: length) { if self.over == over { self.over = nil } } }
                     if self.over == over { self.over = nil }
+                    if inStudio { transcripts.later(over.take.movie) }
                     if over.kind == .more {
                         takeProblems[over.take.name] = result.problem
                         if result.problem != nil || cutShort != nil { showInterruptedTake(over.take.movie) }
@@ -1693,6 +1721,7 @@ final class AppModel: ObservableObject {
         scene.onShared = { [weak self] in
             guard let self else { return }
             shareScreen(call.isOn)
+            floating.start()
             rooms.screenChanged()
         }
         callWatch = call.$phase.map { $0 != .off }.removeDuplicates().dropFirst().sink { [weak self] on in MainActor.assumeIsolated { self?.shareScreen(on) } }
@@ -1777,16 +1806,18 @@ final class AppModel: ObservableObject {
     /// A guest's own recording from a call link goes into their take: through the editor when it's open, so its next save keeps it.
     private func addLinkGuest(_ movie: URL, _ id: String, _ name: String, _ shots: [Timeline.Picture]) -> Bool {
         if let edit, edit.take.movie.standardizedFileURL == movie.standardizedFileURL {
-            edit.addLinkGuest(id, name: name, in: movie, shots)
+            edit.addLinkGuest(id, name: name, in: movie, shots, color: call.chat.tints[id])
+            transcripts.later(movie)
             return true
         }
         do {
-            try Guest.attachLink(to: movie, id: id, name: name, shots)
+            try Guest.attachLink(to: movie, id: id, name: name, shots, color: call.chat.tints[id])
         } catch {
             problem = "\(name)'s own recording could not go into the take: \(error.localizedDescription)"
             return false
         }
         hearTurns(movie)
+        transcripts.later(movie)
         return true
     }
 

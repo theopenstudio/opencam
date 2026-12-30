@@ -178,7 +178,7 @@ struct CardsOnPicture: View {
     private var beside: Bool { tiny && seen.minX > tools.width + 12 }
 
     private func bar(_ p: SceneLayout.Place, count: Int) -> some View {
-        let small = seen.width < 400
+        let small = seen.width < 520
         return HStack(spacing: 5) {
             if cropping {
                 if !tiny { Image(systemName: "minus.magnifyingglass").accessibilityHidden(true) }
@@ -189,6 +189,10 @@ struct CardsOnPicture: View {
             } else {
                 tool("Crop", "crop", small) { cropping = true }
                 if count > 1 {
+                    if !ofScreen, scene.canBall(p.source) {
+                        let on = scene.isBall(p.source)
+                        tool(on ? "Big again" : "Little ball", on ? "arrow.up.left.and.arrow.down.right" : "circle.circle", small) { ball(p.source, !on) }
+                    }
                     let front = isFront(p.source)
                     tool(front ? "To back" : "To front", front ? "square.3.layers.3d.bottom.filled" : "square.3.layers.3d.top.filled", small) { change(order(front)) { $0.putting(p.source, front: !front) } }
                     tool("Hide", "eye.slash", small) { hide(p.source) }
@@ -205,6 +209,11 @@ struct CardsOnPicture: View {
             .buttonStyle(.pill).focusable(false).howTo("Move your face and the screen", small ? "\(title)." : nil).accessibilityLabel(title)
     }
 
+    private func ball(_ source: CardSource, _ on: Bool) {
+        cropping = false
+        change(on ? "Little Ball" : "Big Again") { $0.balling(source, on, in: frame) { sizes[$0] } }
+    }
+
     private func isFront(_ source: CardSource) -> Bool { places().last?.source == source }
     private func order(_ front: Bool) -> String { front ? "Send to Back" : "Bring to Front" }
 
@@ -216,6 +225,10 @@ struct CardsOnPicture: View {
     @ViewBuilder private func menu(_ p: SceneLayout.Place, count: Int) -> some View {
         Button("Crop \(name(p.source))") { pick(p.source); cropping = true }
         if count > 1 {
+            if !ofScreen, scene.canBall(p.source) {
+                let on = scene.isBall(p.source)
+                Button("\(on ? "Big Again" : "Little Ball"): \(name(p.source))") { ball(p.source, !on) }
+            }
             let front = isFront(p.source)
             Button(order(front)) { change(order(front)) { $0.putting(p.source, front: !front) } }
             Button("Hide \(name(p.source))") { hide(p.source) }

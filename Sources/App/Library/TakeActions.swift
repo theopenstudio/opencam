@@ -515,7 +515,7 @@ extension AppModel {
     private func finished(_ edit: EditorModel) -> FinishedPackage? {
         guard edit.ready else { return nil }
         edit.endGeneral()
-        return edit.media?.finished(edit.timeline, name: edit.take.name, title: edit.take.title, fileTitle: ExportName.title(of: edit.take.movie), words: edit.said.isEmpty ? nil : edit.said, kit: edit.kits.kit)
+        return edit.media?.finished(edit.timeline, name: edit.take.name, title: edit.take.title, fileTitle: ExportName.title(of: edit.take.movie), words: edit.said.isEmpty ? nil : edit.said, kit: edit.kits.kit, host: Speaker.host())
     }
 
     private func makeFinished(in place: URL) {

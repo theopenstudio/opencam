@@ -75,10 +75,25 @@ struct LayerMenu: View {
             CaptionCutMenus(edit: edit, id: id)
             Divider()
         }
+        if let l = edit.timeline.layer(id), l.canHide {
+            Button(l.isHidden ? "Show This" : "Hide This") { edit.hideLayer(id, !l.isHidden) }.howTo("Hide on the timeline")
+        }
         if edit.timeline.layer(id)?.kind?.isPlaced == true { LayerOrderMenu(edit: edit, id: id) }
         SplitItem(edit: edit, view: at, can: { edit.canSplitLayer(id, at: $0) }, split: { edit.splitLayer(id, at: $0) })
         Button("Duplicate") { edit.duplicateLayer(id) }
         Button("Delete") { edit.deleteLayer(id) }
+    }
+}
+
+/// The menu of a row under the timeline: all of it out of the picture, or back.
+struct LayerRowMenu: View {
+    let edit: EditorModel
+    let kind: Layer.Kind
+
+    var body: some View {
+        let all = edit.timeline.layers(kind)
+        if all.contains(where: { $0.canHide && !$0.isHidden }) { Button("Hide \(kind.row)") { edit.hideRow(kind, true) }.howTo("Hide on the timeline") }
+        if all.contains(where: \.isHidden) { Button("Show \(kind.row)") { edit.hideRow(kind, false) }.howTo("Hide on the timeline") }
     }
 }
 

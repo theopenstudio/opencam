@@ -42,6 +42,9 @@ final class PresentPillTests: XCTestCase {
         }
         present.unshare = { [unowned self] in model.scene.screen.onChange?(nil, nil) }
         present.inStream = { [unowned self] in stream != nil }
+        model.floating.there = { [unowned self] in [one] }
+        model.floating.isOn = { [unowned self] in stream != nil }
+        model.floating.minimize()
         present.isStreaming = { [unowned self] in stream != nil }
         present.streamName = { [unowned self] in stream ?? "" }
         present.shareAgain = {}
@@ -216,6 +219,11 @@ final class PresentPillTests: XCTestCase {
         let at = present.windows.wanted.pill
         present.showFace(false)
         XCTAssertNil(present.windows.wanted.face)
+        // Only wider, for the sign that says so.
+        let now = try XCTUnwrap(present.windows.wanted.pill), was = try XCTUnwrap(at)
+        XCTAssertEqual([now.midX, now.minY], [was.midX, was.minY])
+        XCTAssertGreaterThan(now.width, was.width)
+        present.showFace(true)
         XCTAssertEqual(present.windows.wanted.pill, at)
         present.back()
         XCTAssertNil(present.windows.wanted.pill)
@@ -400,7 +408,7 @@ final class PresentPillTests: XCTestCase {
             for x in [0, 0.5, 1.0] {
                 for y in [0, 0.5, 1.0] {
                     present.putPill(.init(x: x, y: y))
-                    for open in [PillOpen.all, .chat] {
+                    for open in [PillOpen.all] {
                         present.setOpen(open)
                         let pill = try XCTUnwrap(present.windows.wanted.pill), drop = try XCTUnwrap(present.windows.wanted.drop)
                         XCTAssertTrue(one.room.contains(drop), "\(x) \(y) \(open) \(pen)")
@@ -465,7 +473,8 @@ final class PresentPillTests: XCTestCase {
     func testTheChatIsNotClosedByAClickElsewhereAndNeedsNoMonitor() async throws {
         try await presenting()
         present.showChat(true)
-        XCTAssertTrue(watching.isEmpty)
+        XCTAssertTrue(watching.isEmpty, "Nothing is looked for")
+        XCTAssertEqual(present.pillOpen, .none, "It is no part of the pill")
         present.clickedAway()
         XCTAssertTrue(present.chatUp)
     }
@@ -510,12 +519,12 @@ final class PresentPillTests: XCTestCase {
         try await presenting()
         func titles() -> [String] {
             let menu = NSMenu()
-            present.fillFace(menu, with: present.menu)
+            present.fillFace(menu, with: present.menu, of: .me)
             return menu.items.map { $0.isSeparatorItem ? "-" : $0.title }
         }
-        XCTAssertEqual(titles(), ["Circle", "Square", "Wide", "Face Size", "Hide My Face", "-", "Cancel Recording..."])
+        XCTAssertEqual(titles(), ["Little Ball", "Hide My Face", "-", "Circle", "Square", "Wide", "Face Size", "-", "Cancel Recording..."])
         present.setView(.beside)
-        XCTAssertEqual(titles(), ["Face Size", "Hide My Face", "-", "Cancel Recording..."])
+        XCTAssertEqual(titles(), ["Little Ball", "Hide My Face", "-", "Face Size", "-", "Cancel Recording..."])
     }
 
     func testTheMenuOpensTheControlsAndTheChat() async throws {

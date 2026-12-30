@@ -282,6 +282,7 @@ struct TakesList: View {
         Divider()
         SaveToMenu(model: model, takes: takes, title: many ? "Save \(takes.count) Videos To" : "Save To")
         if let take = takes.first, !many { Button("Separate Tracks...") { model.showTracks(take) }.help(HelpCatalog.tip("Separate tracks")) }
+        if let take = takes.first, !many { TranscriptMenuItems(model: model, take: take) }
         Menu("Move to Project") {
             Button(TakeLibrary.unsorted) { model.move(takes, to: nil) }.disabled(takes.allSatisfy { $0.project == nil })
             ForEach(library.projects, id: \.self) { name in

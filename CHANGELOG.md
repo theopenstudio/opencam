@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.142 (2026-12-29)
+
+- Hide a row under the timeline, or one piece, without deleting it: captions with the banners and names shown live, pictures, graphics, B-roll, zooms and transitions. Click the eye by the row's name, or right-click, Hide This.
+- Hidden is not in the preview or in any export. It stays on the timeline, faded, to move or show again. Undo takes it back.
+- `get_layers` and `set_layers` show and keep `hidden`. A raw package keeps what is hidden, marked.
+
 ## 1.141 (2026-12-29)
 
 - A recording never ends by accident. Only you end one, on purpose, and every question about it has Keep Recording first. The recording, the sound and the clock go on while it asks.
@@ -18,6 +24,26 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - After sleep the recording goes on in the same take, or asks, with Continue Recording first. In a room it goes on as the next recording.
 - An almost full disk warns about 15 minutes before the recording has to be saved.
 - A program connected through the agent tools can't end or cancel a recording. It can ask, and only your click does it.
+
+## 1.140 (2026-12-29)
+
+- Take the words with you: Copy Transcript and Save Transcript... on a take's right-click menu, in the Transcript panel's menu, and in the line after a call that says it's saved. If there is no transcript yet, it is made first.
+- The text says who spoke at each turn, with the time, and has the room's chat at the end. Private messages are marked.
+- After a call the transcript is made by itself, on this Mac, when the speech model is already here. A recording stops it and it goes on after.
+- Speakers have names everywhere: the name a guest came in with or was renamed to, yours from Settings, Calls, and Sam and Sam 2 when two share one. In the Transcript panel each name has that person's chat color.
+- An AI program you connect gets the speaker with every line and word, and the chat. It can ask for the readable text.
+- Exported packages say who said each word. A raw package now has transcript.json too.
+
+## 1.139 (2026-12-29)
+
+- The chat of a room is a small window of its own that floats over everything while the call runs: over the picture in the Studio, over every other page, and over your monitors in presenter mode. Drag it anywhere and make it any size.
+- Minimize it to a bubble that counts new messages. Rest the mouse on the bubble to peek at the last ones. A right-click hides it or puts it in a corner.
+- It stays through layouts, takes, presenter mode and pages, and is where you left it for each set of monitors. It is in no recording and no shared screen, and no shortcut fires while you write.
+- In a room, rest the mouse on anybody in the picture, you too, to make them a little ball or hide them. Drag a ball anywhere. Also while you record, with Undo, and afterwards in the editor.
+- Whoever is hidden is still in the call, heard and recorded whole. A sign with their name brings them back.
+- In presenter mode each guest's face is dragged by itself, and only the circle catches a click.
+- Gone: the Chat tab of the Side panel and the chat that hung on the pill, as there is one chat now.
+- Fixed: in presenter mode, where you put the second guest and up was forgotten.
 
 ## 1.138.1 (2026-12-29)
 
