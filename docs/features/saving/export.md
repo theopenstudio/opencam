@@ -62,6 +62,7 @@ Click the x on the Save to progress or result notification to hide it. Saving co
 | 2026-12-13 | Exports had a menu inside a menu for each export, Copy Caption was two levels down, and Save to Media named nothing anyone knew. | Exports is one level, click to play, Copy Caption under its export. Save To keeps go-to folders, like Open Recent. |
 | 2026-12-23 | The camera, the screen and the mic were always recorded separately, but the only way to get one was a whole raw package, made for editing software. | Separate Tracks lists them, each with its own Save. The list is one value in `Interop` that does not know which room a take came from, so a guest can be one more track and a backup can read the same list. |
 | 2026-12-15 | Ariel exported a vertical take and got a "square" video that looked worse. It was a raw package, and the app said Exported, as for a finished video. Its edit files also never told the other program to fill the vertical frame. | The edit files fill the frame. The app, the menu and the README say a raw package is not the finished video. |
+| 2026-12-29 | A package of a call didn't say in its data who spoke. | `transcript.json` has a speaker for each word, a raw package has one too, and the readable text names each line when two or more spoke. |
 
 ## Code
 

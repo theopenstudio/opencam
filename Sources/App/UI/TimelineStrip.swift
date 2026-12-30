@@ -502,6 +502,7 @@ private struct BarTakeMenu: ViewModifier {
             if let take = model.barItem {
                 Button("Open") { model.openEditor(take) }
                 Button("Separate Tracks...") { model.showTracks(take) }
+                TranscriptMenuItems(model: model, take: take)
                 Divider()
                 Button("Delete") { model.deleteNow(take) }
             }

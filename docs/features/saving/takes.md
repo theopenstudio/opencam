@@ -76,6 +76,7 @@ In Record, edit the suggested next take name before recording. Click the folder 
 | 2026-12-17 | Deleting an original take from All footage was refused even though its menu had Delete. | All footage opens the usual OpenCam Trash question for one or several original takes. |
 | 2026-12-12 | A reel Claude left in a take's exports stayed behind when the take moved or went to the Trash. | Any export of the take, by its name, goes with it. |
 | 2026-12-29 | A take recorded by accident had no easy way out. | Delete where the take says it is saved, and on the last take card. The first doesn't ask: the take is a moment old and Put it back follows. |
+| 2026-12-29 | Getting a take's words out took an export. | Copy Transcript and Save Transcript... on the take's menu. |
 
 ## Code
 

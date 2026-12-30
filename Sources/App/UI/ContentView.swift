@@ -522,6 +522,7 @@ struct StudioTakeNotice: View {
             NoticeRow(message: Self.words(take.title, guestComing: call.coming(take.name) != nil), kind: .plain, identity: movie, visible: true, onDismiss: { model.studioTake = nil },
                       extra: HStack(spacing: 8) {
                           Button("Separate tracks...") { model.showTracks(take) }.focusable(false).howTo("Separate tracks", "Each person's video and sound, the screen and the words, as files of their own.")
+                          Button("Copy transcript") { model.copyTranscript(take) }.focusable(false).howTo("Copy the transcript", "Who said what, and the chat, as text to paste anywhere. Made on this Mac.")
                           DeleteNowButton(model: model, library: library, movie: movie)
                       })
         }

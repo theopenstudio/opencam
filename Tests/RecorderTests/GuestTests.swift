@@ -284,7 +284,7 @@ final class GuestTests: XCTestCase {
         let premiere = try XMLDocument(xmlString: raw.premiere(in: dir))
         XCTAssertEqual(try premiere.nodes(forXPath: "//sequence/media/audio/track").count, 2)
         let text = RawPackage.transcript(words, t, media.pieces(t))
-        XCTAssertTrue(text.contains("Me: Hello there"), text)
+        XCTAssertTrue(text.contains("You: Hello there"), text)
         XCTAssertTrue(text.contains("Dana & Co.: Hi"), text)
         let out = try raw.write(in: dir)
         for f in ["REC_1.WAV", "REC_1.guest-1.WAV"] { XCTAssertTrue(FileManager.default.fileExists(atPath: out.appendingPathComponent("Audio/\(f)").path), f) }

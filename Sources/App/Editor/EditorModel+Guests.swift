@@ -99,15 +99,7 @@ extension EditorModel {
     /// What the guests said in `host`, in its time, from what is saved beside each of their files.
     func guestWords(_ host: EditMedia, length: Double, _ saved: (URL) -> [Word]?) -> [Word] {
         guard let media else { return [] }
-        return guests.filter { $0.muted != true }.flatMap { g in
-            media.guestVoice(g, of: host, in: .init(start: 0, end: length)).flatMap { shot -> [Word] in
-                (EditMedia.wav(of: shot.media.movie).flatMap(saved) ?? []).compactMap { w in
-                    let start = w.start - shot.shift, end = w.end - shot.shift
-                    guard start >= shot.range.start, start < shot.range.end else { return nil }
-                    return Word(text: w.text, start: start, end: min(end, shot.range.end), who: g.id)
-                }
-            }
-        }
+        return guests.filter { $0.muted != true }.flatMap { media.words(of: $0, in: host, length: length, saved) }
     }
 
     /// The files to listen to for what they said.
@@ -183,11 +175,11 @@ extension EditorModel {
 
     /// A guest who came in by a call link: their own recording, a stretch at a time as it arrives after the take ended.
     /// One undo step each time. The same as `Guest.attachLink` does for a take that isn't open.
-    func addLinkGuest(_ id: String, name: String, in movie: URL, _ shots: [Timeline.Picture]) {
+    func addLinkGuest(_ id: String, name: String, in movie: URL, _ shots: [Timeline.Picture], color: Int? = nil) {
         let file = movie.lastPathComponent, m = recordings.first { $0.movie.lastPathComponent == file }
         change("Add Guest") { t in
             t.addLinkGuest(id, name: name, in: file, shots, layouts: m.map { $0.layouts(t) } ?? SceneFile.load(for: movie) ?? SceneFile(),
-                           has: m.map { cards($0, t) } ?? t.cards(for: movie))
+                           has: m.map { cards($0, t) } ?? t.cards(for: movie), color: color)
         }
     }
 

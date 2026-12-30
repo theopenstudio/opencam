@@ -141,7 +141,7 @@ final class RawPackageTests: XCTestCase {
         XCTAssertEqual(one.lastPathComponent, "\(take.name)_raw_v1")
         XCTAssertEqual(two.lastPathComponent, "\(take.name)_raw_v2")
         let files = FileManager.default.enumerator(atPath: one.path)!.compactMap { $0 as? String }
-        XCTAssertEqual(Set(files), ["Video", "Video/\(take.name).mov", "Audio", "Audio/\(take.name).WAV", "cuts.json", "edit.fcpxml", "edit-premiere.xml", "edit.edl", "transcript.txt", "README.txt"])
+        XCTAssertEqual(Set(files), ["Video", "Video/\(take.name).mov", "Audio", "Audio/\(take.name).WAV", "cuts.json", "edit.fcpxml", "edit-premiere.xml", "edit.edl", "transcript.txt", "transcript.json", "README.txt"])
         XCTAssertTrue(FileManager.default.contentsEqual(atPath: take.movie.path, andPath: one.appendingPathComponent("Video/\(take.name).mov").path))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 2)
         _ = try JSONDecoder().decode(RawPackage.CutList.self, from: Data(contentsOf: one.appendingPathComponent("cuts.json")))

@@ -195,6 +195,8 @@
 {"id":"put-words-back","section":"Transcript","entry":"Put words back","features":["transcript"],"added":"1.0","updated":"1.0","words":"32dd9f9f"},
 {"id":"go-to-a-word","section":"Transcript","entry":"Go to a word","features":["transcript"],"added":"1.0","updated":"1.0","words":"29c7d447"},
 {"id":"search","section":"Transcript","entry":"Search","features":["transcript"],"added":"1.0","updated":"1.0","words":"f6800439"},
+{"id":"copy-the-transcript","section":"Transcript","entry":"Copy the transcript","features":["copy-or-save-the-transcript","transcript"],"added":"1.140","updated":"1.140","words":"71edb489","tour":"A line in a menu that is already there"},
+{"id":"who-said-what","section":"Transcript","entry":"Who said what","features":["who-said-what","transcript"],"added":"1.140","updated":"1.140","words":"132c456e","tour":"Nothing to press: it is how the transcript reads"},
 {"id":"transcript-text-size","section":"Transcript","entry":"Transcript text size","features":["transcript"],"added":"1.4.2","updated":"1.4.2","words":"061acf02"},
 {"id":"make-it-again","section":"Transcript","entry":"Make it again","features":["speech-models","transcript"],"added":"1.18","updated":"1.18","words":"34fb3ddc"},
 {"id":"words-to-get-right","section":"Transcript","entry":"Words to get right","features":["words-to-get-right"],"added":"1.33","updated":"1.51","words":"9accc8da"},

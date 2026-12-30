@@ -378,6 +378,9 @@ A room of its own for two people. The Record room has none of this.
 | Keep the camera's settings when a call uses the same camera | By itself, from Record to Stop | Holding and letting go tested with a made-up camera. Not tried with a real call |
 | Add the video a guest recorded, lined up by sound or by a clap | Guest, Add Guest | Adding, removing and undo tested with made-up video. The panel not tried by hand |
 | Change the guest's name, volume, silence and voice by themselves | Guest, under the editor's picture | Volume, silence, voice off and cuts tested in exported sound. Remove Noise and Sound built |
+| Copy or save a take's whole transcript as text, with names, times and the chat. Made first if it isn't there | A take's right-click menu, the Transcript panel's menu, the line after a call | Tested with made-up takes and a stand-in for the speech model. Menus not clicked in the app, no real speech |
+| The transcript of a call is made by itself when the speech model is already here, and a recording stops it | By itself after a take with guests | Tested with made-up takes and a stand-in for the speech model. Not after a real call |
+| Who said what, by name, for AI programs you connect and in exported packages | get_transcript, Export | Tested with made-up takes |
 | See who said what in the transcript, and each voice as its own file, track and role in a raw package | Transcript, Export Raw Package | The package tested. Two people's real speech not tried |
 | Save who talks when, for editing later | By itself when a podcast take ends | Tested with made-up sound |
 | You, camera 2 and the screen together: Side by side, Stacked, Speaker, Screen beside, Screen stage, or one alone | The row of layouts, or right-click a picture | Every layout exported in every frame and its pixels checked. Not tried with live cameras |
@@ -621,6 +624,7 @@ Everything the app does, by area. Click a row to read how.
 - **Tags**: Mark what each note should become, such as a photo, a logo or b-roll, and where it goes.
 - **Cleaning up (Items)**: Items lists every cut and everything left to check. Clean up finds repeats, long pauses and fillers for you.
 - **Editing with the transcript**: Make a transcript, then cut your video by deleting words.
+- **A call as text**: Copy who said what, and the chat, to paste into an AI or a note.
 - **Color and palettes**: Pick a palette, or make one from a photo. Fix light and color in one click.
 - **Sound for your voice**: Pick a sound for your voice, or make one from a recording you like.
 - **Two cameras**: Film with a second camera, then switch between them on the timeline.
@@ -946,6 +950,8 @@ Cut your video by deleting words. Open a take: the words are beside the picture,
 - **Put words back**: Click a crossed-out word, or select several and press Delete.
 - **Go to a word**: Click it. The word being said is green.
 - **Search**: Type in the box and press Return for the next match. Esc goes back.
+- **Copy the transcript**: Copy Transcript puts the whole take on the clipboard as text: title, date, length, who was there, then each turn as [time] name: words, and the room's chat at the end. It is on a take's right-click menu, in the line after a call that says it's saved, and in the Transcript panel's menu (the three dots). Save Transcript... writes the same text to a file. If there is no transcript yet, it is made first, on this Mac. After a call it is made by itself when the speech model is already here. It is the whole recording, not your cut video, and nothing is sent anywhere.
+- **Who said what**: In a take with guests, each person's voice is heard by itself, so the transcript never guesses who spoke. Guests have the name they came in with, or the one you gave them since (click Guest under the picture, then Rename). Two with one name are told apart, such as Sam and Sam 2, and with no name it says Guest. Your words have your name from Settings, Calls. The Transcript panel shows each name in that person's chat color, and an AI program you connect gets the name with every line and word.
 - **Transcript text size**: The two letter buttons beside Search make the words smaller or larger. Your size is kept.
 - **Make it again**: Listens to this take again and replaces the transcript. Your cuts stay. Use it for takes you made a transcript of before version 1.18.
 - **Words to get right**: In Settings, AI, Transcripts. For names the speech model mishears, like Claude written as cloth. Type the right word, and in Also heard as what it writes instead, with commas between. Everything in Also heard as is replaced wherever it is heard, so leave out words you really use. The ones that came with the app are only replaced when the take's script has the right word. It changes the words you see and export, never the times or your cuts, and takes you already made are fixed too.
@@ -1296,6 +1302,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.140**: Take a call's words with you: right-click a take, then Copy Transcript or Save Transcript. Each line says who spoke, by name, with the chat at the end.
 - **Version 1.138**: Your iPhone films your desk or a whiteboard. Click Picture, then Desk from above or Whiteboard: it fills the picture with your face over it, and the number keys switch while you record. A whiteboard is made straight and easier to read by itself.
 - **Version 1.137**: In a room, the panel shows who is in, who waits and who you invited and are still waiting for. Mute and Remove are on each guest's card, and Invite again on each invite. Leave and Close room are at the bottom of the panel, and Active rooms under Studio say how many are in each.
 - **Version 1.136**: Presenter mode records nothing until you click Record. The pill says Presenting, the menu bar does too, and the green button is at the far right. In a room it stays on when a recording ends.

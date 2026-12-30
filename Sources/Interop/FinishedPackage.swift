@@ -7,11 +7,15 @@ import Render
 
 /// A folder with the finished video, and what an agent needs to add to it: the notes and what is said, in the finished video's time.
 package struct FinishedPackage {
-    /// transcript.json. Only the words that still play.
+    /// transcript.json: in a finished video's folder, only the words that still play. In a raw package, every word.
     package struct WordList: Codable, Equatable {
         package struct Item: Codable, Equatable {
             var text: String
             var start: Double, end: Double
+            /// Who said it, by name.
+            var speaker: String? = nil
+            /// Raw packages only: it was cut.
+            var cut: Bool? = nil
         }
 
         var schema = "freethecam.transcript/1"
@@ -31,6 +35,8 @@ package struct FinishedPackage {
     package var general: String
     /// The tags' names and meanings now.
     package var kit: NoteKit
+    /// Your name, the speaker of your own words.
+    package var host = Speaker.you
 
     package init(name: String, title: String, timeline: Timeline, pieces: [Timeline.Piece], words: [Word]?, notes: [(note: Note, start: Double, end: Double)], general: String = "", kit: NoteKit = .standard, fileTitle: String? = nil) {
         self.general = general
@@ -50,9 +56,10 @@ package struct FinishedPackage {
     package var spoken: [WordList.Item] {
         func r(_ x: Double) -> Double { (x * 1000).rounded() / 1000 }
         let isCut = timeline.wordCuts()
+        let names = timeline.speakers(host: host)
         let played = (words ?? []).filter { !isCut($0) }.map { w -> (at: Double, item: WordList.Item) in
             let start = timeline.output(of: w, pieces)
-            return (start, .init(text: w.text, start: r(start), end: r(start + max(0, w.end - w.start))))
+            return (start, .init(text: w.text, start: r(start), end: r(start + max(0, w.end - w.start)), speaker: w.who.map { names[$0] ?? Guest.unnamed } ?? host))
         }
         return played.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element.item)
     }
@@ -60,15 +67,17 @@ package struct FinishedPackage {
     /// A time on each line, at the end of a sentence, a pause, or a long run of words.
     package static func readable(_ words: [WordList.Item]) -> String {
         var lines: [String] = [], line = "", from = 0.0, count = 0, last: WordList.Item?
+        // With more than one person, each line says who.
+        let many = Set(words.compactMap(\.speaker)).count > 1
         func flush() {
             guard !line.isEmpty else { return }
             let s = Int(from)
-            lines.append(String(format: "%02d:%02d  ", s / 60, s % 60) + line)
+            lines.append(String(format: "%02d:%02d  ", s / 60, s % 60) + (many ? (last?.speaker).map { "\($0): " } ?? "" : "") + line)
             line = ""
             count = 0
         }
         for w in words {
-            if let l = last, w.start - l.end > 0.8 || count >= 30 || ".?!".contains(l.text.last ?? " ") { flush() }
+            if let l = last, w.start - l.end > 0.8 || l.speaker != w.speaker || count >= 30 || ".?!".contains(l.text.last ?? " ") { flush() }
             if line.isEmpty { from = w.start } else { line += " " }
             line += w.text
             count += 1
@@ -233,7 +242,9 @@ package struct FinishedPackage {
 
 extension EditMedia {
     /// The finished video's notes and words, to go with it.
-    package func finished(_ t: Timeline, name: String, title: String, fileTitle: String? = nil, words: [Word]?, kit: NoteKit = .standard) -> FinishedPackage {
-        FinishedPackage(name: name, title: title, timeline: t, pieces: pieces(t), words: words, notes: t.placedNotes(in: length, files: Set(fills.keys), minimum: kit.minimumNoteLength), general: kit.exportedGeneral(t), kit: kit, fileTitle: fileTitle)
+    package func finished(_ t: Timeline, name: String, title: String, fileTitle: String? = nil, words: [Word]?, kit: NoteKit = .standard, host: String = Speaker.you) -> FinishedPackage {
+        var out = FinishedPackage(name: name, title: title, timeline: t, pieces: pieces(t), words: words, notes: t.placedNotes(in: length, files: Set(fills.keys), minimum: kit.minimumNoteLength), general: kit.exportedGeneral(t), kit: kit, fileTitle: fileTitle)
+        out.host = host
+        return out
     }
 }

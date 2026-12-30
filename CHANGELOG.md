@@ -2,6 +2,15 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.140 (2026-12-29)
+
+- Take the words with you: Copy Transcript and Save Transcript... on a take's right-click menu, in the Transcript panel's menu, and in the line after a call that says it's saved. If there is no transcript yet, it is made first.
+- The text says who spoke at each turn, with the time, and has the room's chat at the end. Private messages are marked.
+- After a call the transcript is made by itself, on this Mac, when the speech model is already here. A recording stops it and it goes on after.
+- Speakers have names everywhere: the name a guest came in with or was renamed to, yours from Settings, Calls, and Sam and Sam 2 when two share one. In the Transcript panel each name has that person's chat color.
+- An AI program you connect gets the speaker with every line and word, and the chat. It can ask for the readable text.
+- Exported packages say who said each word. A raw package now has transcript.json too.
+
 ## 1.138 (2026-12-29)
 
 - Your iPhone as a second camera has a job. Click Picture, or the camera menu, and choose Another angle, Desk from above or Whiteboard.

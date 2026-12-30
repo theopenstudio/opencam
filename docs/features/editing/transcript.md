@@ -21,6 +21,10 @@ Cut the video by deleting words.
 - The words on the recording bar get the person's typed values too, and no script.
 - Apple's speech model is given the list as hints (`contextualStrings`), when it listens. Bark has none: FluidAudio's word boosting needs a second model that is not on the Mac, and nothing is downloaded for it.
 
+- The whole take can be taken out as one text: Copy Transcript and Save Transcript (a take's menu, the Transcript panel's menu, and the line after a call). It is made in one place, `TakeTranscript`, which AI programs read too: title, date, length, who was there, turns as `[00:12] Name: words` in order of time, then the chat written during the take, private lines marked. It is the whole recording, not the cut video. Words to get right apply. Nothing leaves the Mac.
+- Every voice file is listened to by itself, so who spoke is never guessed from a mix. A speaker is the name a guest came in with or was last renamed to, yours from Settings, Calls (the Mac user's first name until one is typed, You with neither), Guest with no name, and a number after a name two people share.
+- After a take with guests the transcript is made by itself, once the guests' own recordings are in, and only when the speech model is already here. It never downloads by itself. It stops for a recording and goes on after it.
+
 ## How to
 
 Choose Transcript in Jobs to see the speech tool and rate the pass. Live words has its own session record.
@@ -28,6 +32,7 @@ Choose Transcript in Jobs to see the speech tool and rate the pass. Live words h
 1. Open a take and click Transcript, then Make transcript. The first time, it asks to download a speech model. Or add Transcripts ahead of time in Settings, Add-ons.
 2. Drag over words and press `Delete` to cut them. Click a crossed-out word to put it back, or select several crossed-out words and press `Delete` to restore them together.
 3. To fix a name it gets wrong, open Settings, AI, Transcripts, and add it under Words to get right. The gear beside Make transcript opens that page.
+4. To take the words with you, right-click a take and choose Copy Transcript, or Save Transcript... for a file. Paste it into an AI or a note.
 
 ## Decisions
 
@@ -42,6 +47,8 @@ Choose Transcript in Jobs to see the speech tool and rate the pass. Live words h
 | 2026-12-17 | Speech runs were missing from Jobs. | Track runs without logging spoken words. |
 | 2026-12-17 | On long takes the editor checked every word against every cut after each edit. | Look up cuts by time and added parts by ID. Keep pause cuts out of the words as before. |
 | 2026-12-24 | Make transcript started a big download by itself. | It asks first, with the size, and can be cancelled. The speech model is an [add-on](../add-ons.md). |
+| 2026-12-29 | The owner: "the transcript afterwards should be easily accessible to for like analysis." It was made by hand in the editor and only left in a package or a finished export. | Copy and Save Transcript, made first if need be, and by itself after a call. |
+| 2026-12-29 | The owner: "AI should be able to see the transcript annotated by who said what, especially when a guest comes with a name." | Names at every turn, in the text, the panel, the packages and as a field of their own for AI programs. |
 
 ## Code
 

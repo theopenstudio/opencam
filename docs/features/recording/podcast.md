@@ -202,6 +202,7 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 | 2026-12-28 | Letting in the same person by hand every week, and an emailed guest at a door they were invited to. | A browser you let in before, and the first browser that opens an emailed invite, come in by themselves while you are there. A typed email never does: it is only shown as what they say. Instead of a code by email or a Google sign-in, which each need a service every person would have to set up. |
 | 2026-12-28 | An email typed at a shared door could be read by others at it. | The site seals it for the host with a key made from the call secret both have. |
 | 2026-12-29 | The owner: the invited people must be easy to see, leave and close belong in the right-hand panel, and two other rooms listed under Studio read as parts of the open one. | The People tab lists At the door, In the room and Invited, with Mute, Remove and Invite again in plain sight. Leave and Close room moved from the Take bar to the bottom of the panel. The sidebar says Active rooms, and how many are in each. |
+| 2026-12-29 | After a call the words had to be asked for take by take, inside the editor. | The [transcript](../editing/transcript.md) is made by itself once each guest's own recording is in, and the line that says the take is saved can copy it. A guest's chat color is kept with them. |
 
 ## Code
 
