@@ -40,7 +40,7 @@ Live edit with Claude takes a direct request instead of a note list. It requires
 
 ## How to
 
-Under Live edit with Claude, describe timing and content, check the take and click Start live edit. Start enables background work if needed. Keep that take and version open. Watch the reported steps and editable layers. Stop halts the job. Undo reverses the most recent editor action. Send change after Stop or completion to revise that same job. Answer ordinary questions here and handle approvals in Jobs.
+Under Live edit with Claude, describe timing and content, check the take and click Start live edit. Start enables background work if needed. Keep that take and version open. Watch the reported steps and editable layers. Stop halts the job. Undo names the most recent editor action, including your manual edits. Live edits use the selected take only. To search your footage library for B-roll, use Make Overlays with Claude. Send change after Stop or completion to revise that same job. Answer ordinary questions here and handle approvals in Jobs.
 
 Review the model beside **Make with** before starting. Choose **Claude** for graphics, logos, B-roll and sound. **ChatGPT** handles captions and zooms and receives preview frames. Its optional Claude retry applies only to a limit on the first request.
 
@@ -73,6 +73,8 @@ Review the model beside **Make with** before starting. Choose **Claude** for gra
 Caption rules Claude follows (they are in `LayerReader.about`, which it reads with `set_layers`): Editorial unless you picked a style; one word at a time, or rows for a hook or the key claim, and at most five words in one caption; sentence case, stars only on the power word or the main idea; one thought per caption, held until the next, no gaps; `place_captions` with smart after laying them, so the app puts the text just under the chin, on the chest, and off the face; fixed for the phrase, clear of gestures; no on-screen text that repeats a caption; captions keep running over B-roll; real logos and screenshots, never rebuilt fakes.
 
 ## Decisions
+
+- Live jobs can read the supplied take and its instructions. They cannot browse other takes or publish an export. Each revision of a file gets its own protected copy so Undo brings back the same picture. OpenCam checks that it saved a live edit before it marks the layer as added.
 
 - 1.153. A separate live request works without approving suggestions. Apply batches on the editor thread and compare each ID with its last accepted layer to protect manual changes and deletions. Show only public step titles and user replies.
 

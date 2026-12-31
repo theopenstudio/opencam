@@ -257,7 +257,8 @@ package final class AgentServer {
                     ($0["id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
                 }) else { throw Wrong(text: "Every live layer needs an explicit stable id. Reuse the same id on retries.") }
                 guard let liveEdit, desk.isOn() else { throw Wrong(text: "Live editing is unavailable.") }
-                let count = try await liveEdit(take.movie, folder, change.layers)
+                let frozen = try LiveAssets.snapshot(change.layers, in: folder)
+                let count = try await liveEdit(take.movie, folder, frozen)
                 return "Now on the timeline: \(count) layers from this job. Check get_layers for protected edits, then check_layers."
             }
             let sent = try await send(note)

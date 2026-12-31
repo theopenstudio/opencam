@@ -1,5 +1,5 @@
 import AppKit
-import Agents
+@testable import Agents
 @testable import Jobs
 import Editing
 @testable import Capture
@@ -13,6 +13,26 @@ import XCTest
 @MainActor
 final class LiveOverlayTests: XCTestCase {
     private final class Sharp: NSWindow { override var backingScaleFactor: CGFloat { 2 } }
+
+    func testAssetRevisionsKeepTheOldBytes() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let assets = folder.appendingPathComponent("assets")
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        let file = assets.appendingPathComponent("logo.png")
+        var logo = Layer(.picture, start: 0, end: 1)
+        logo.asset = .init(job: folder.lastPathComponent, file: "logo.png")
+        try Data("original".utf8).write(to: file)
+        let original = try LiveAssets.snapshot([logo], in: folder)
+        XCTAssertEqual(try LiveAssets.snapshot([logo], in: folder), original)
+        try Data("replacement".utf8).write(to: file)
+        let replacement = try LiveAssets.snapshot([logo], in: folder)
+        XCTAssertNotEqual(original, replacement)
+        XCTAssertEqual(try LiveAssets.snapshot(original, in: folder), original)
+        let saved = try XCTUnwrap(original.first?.asset?.file)
+        XCTAssertEqual(try Data(contentsOf: assets.appendingPathComponent(saved)), Data("original".utf8))
+        XCTAssertTrue(JobStore.kept.contains("assets/live-revisions"))
+    }
 
     func testProgressiveEdits() async throws {
         let output = ProcessInfo.processInfo.environment["LIVE_FRAMES"]
@@ -39,6 +59,11 @@ final class LiveOverlayTests: XCTestCase {
         let found = try store.make(job, in: store.project(of: movie))
         let message = JobPrompt.text(job, folder: found.folder, lessons: [], ports: [])
         XCTAssertTrue(message.contains("Publish each ready moment"))
+        XCTAssertFalse(message.contains("Put only what is finished in result/"))
+        let result = found.folder.appendingPathComponent("result")
+        try FileManager.default.createDirectory(at: result, withIntermediateDirectories: true)
+        try Data("ignore".utf8).write(to: result.appendingPathComponent("unasked.mp4"))
+        XCTAssertNil(try JobStore.publish(found, kind: "overlays", title: nil))
         var followUp = job
         followUp.session = "synthetic"
         followUp.next = .init(.change, "Shorten the title")
@@ -98,10 +123,28 @@ final class LiveOverlayTests: XCTestCase {
         let tools = await server.answer(#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#)
         XCTAssertTrue(tools?.contains("set_layers") == true)
         XCTAssertFalse(tools?.contains("apply_cuts") == true)
+        for name in ["list_projects", "list_takes", "get_idea", "get_notes", "list_versions", "get_color", "search_footage"] {
+            XCTAssertFalse(server.tools(.standard).contains { $0["name"] as? String == name })
+            XCTAssertThrowsError(try server.jobs(name, ["take": take]), name)
+        }
+        for name in ["get_layers", "get_transcript", "check_layers"] {
+            XCTAssertThrowsError(try server.jobs(name, ["take": "Other/take"]), name)
+            XCTAssertNoThrow(try server.jobs(name, ["take": take]), name)
+        }
         var unnamed = title
         unnamed.id = ""
         try await send([unnamed], denied: true)
         try await send([title], denied: true, target: "Other/take")
+        let sidecar = LayersFile.url(for: movie)
+        let invalid = Data("unreadable".utf8)
+        try invalid.write(to: sidecar)
+        let history = edit.history
+        try await send([title], denied: true)
+        XCTAssertEqual(try Data(contentsOf: sidecar), invalid)
+        XCTAssertEqual(edit.history, history)
+        XCTAssertNil(edit.timeline.layer("light"))
+        XCTAssertNil(JobStore.read(found.folder)?.job.overlays?.liveBaseline)
+        try FileManager.default.removeItem(at: sidecar)
         try await send([title])
         XCTAssertEqual(edit.timeline.layers?.map(\.id), ["light"])
         _ = try desk.log(nil, .init(.note, "Added a short title to introduce the lighting tip."), tool: nil, progress: nil)
@@ -129,6 +172,7 @@ final class LiveOverlayTests: XCTestCase {
         XCTAssertEqual(edit.timeline.layer("tip")?.amount, 1.1)
         let manual = Layer(.zoom, start: 3, end: 5, id: "mine")
         edit.change("Manual zoom") { $0.addLayers([manual]) }
+        XCTAssertEqual(edit.undoName, "Manual zoom")
         try await send([manual], denied: true)
         XCTAssertEqual(edit.timeline.layer("mine")?.by, Layer.you)
         edit.undo()

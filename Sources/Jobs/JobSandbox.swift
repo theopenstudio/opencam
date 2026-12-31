@@ -139,7 +139,7 @@ package struct JobSandbox {
         ; Writing: only in the job's folder, and not the files the app keeps there.
         (allow file-read* file-write* (subpath \(q(folder))))
         (allow file-write-data (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (literal "/dev/dtracehelper"))
-        (deny file-write* (literal \(q(folder))))
+        (deny file-write* (literal \(q(folder))) (literal \(q(folder + "/assets"))))
 
         """
         for name in kept {

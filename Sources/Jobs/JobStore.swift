@@ -9,7 +9,7 @@ package struct JobStore {
 
     package static let file = "job.json", log = "log.jsonl", raw = "raw.jsonl", summary = "summary.md"
     /// Only the app writes these. `results` has the rounds of a job without a take, `.app` what it starts Claude Code with.
-    package static let kept = [file, file + ".journal", log, raw, summary, "results", ".app"]
+    package static let kept = [file, file + ".journal", log, raw, summary, "results", ".app", "assets/live-revisions"]
 
     /// A job and where it is.
     package struct Found: Equatable, Identifiable {
@@ -178,6 +178,7 @@ package struct JobStore {
     /// Moves what is in the job's `result` folder to the take's exports, as one new folder named like every other: `<take>_<kind>_vN`. Nothing there is replaced.
     /// Only after the job's processes are gone, so nothing can be swapped meanwhile. nil: there is nothing.
     package static func publish(_ found: Found, kind: String, title: String?) throws -> Job.Result? {
+        guard found.job.overlays?.liveRequest == nil else { return nil }
         let fm = FileManager.default, from = found.folder.appendingPathComponent("result"), note = found.job.changes.last?.text
         func type(_ u: URL) -> FileAttributeType? { (try? fm.attributesOfItem(atPath: u.path))?[.type] as? FileAttributeType }
         guard let there = type(from) else { return nil }

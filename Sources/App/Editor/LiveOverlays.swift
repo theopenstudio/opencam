@@ -10,38 +10,47 @@ extension EditorModel {
         guard !closed, isSettled, !original, notReady == nil else { throw JobTrouble("The editor is busy. Try again when ready.") }
         var merged = timeline.layers ?? []
         let takeID = AgentLibrary.id(take.movie)
-        let found = try JobStore.change(folder) { job in
-            guard job.state == .working, job.inputs.contains(where: { $0.kind == .take && $0.url == take.movie }),
-                  var plan = job.overlays, plan.liveRequest != nil, plan.liveVersion == versions.current else {
-                throw JobTrouble("Live editing stopped or the take version changed.")
-            }
-            var baseline = plan.liveBaseline ?? [:]
-            for layer in incoming {
-                guard layer.by == job.id, !layer.id.isEmpty, layer.note == nil, layer.answered == nil else {
-                    throw JobTrouble("Use stable layer IDs without note references.")
+        var finish: ((Bool) throws -> Void)?
+        let found: JobStore.Found
+        do {
+            found = try JobStore.change(folder) { job in
+                guard job.state == .working, job.inputs.contains(where: { $0.kind == .take && $0.url == take.movie }),
+                      var plan = job.overlays, plan.liveRequest != nil, plan.liveVersion == versions.current else {
+                    throw JobTrouble("Live editing stopped or the take version changed.")
                 }
-                if let index = merged.firstIndex(where: { $0.id == layer.id }) {
-                    guard merged[index].by == job.id else { throw JobTrouble("That ID belongs to another layer. Choose a unique ID.") }
-                    // Any difference since our last write belongs to the editor.
-                    guard merged[index] == baseline[layer.id] else { continue }
-                    merged[index] = layer
-                } else {
-                    guard baseline[layer.id] == nil else { continue }
-                    merged.append(layer)
+                var baseline = plan.liveBaseline ?? [:]
+                for layer in incoming {
+                    guard layer.by == job.id, !layer.id.isEmpty, layer.note == nil, layer.answered == nil else {
+                        throw JobTrouble("Use stable layer IDs without note references.")
+                    }
+                    if let index = merged.firstIndex(where: { $0.id == layer.id }) {
+                        guard merged[index].by == job.id else { throw JobTrouble("That ID belongs to another layer. Choose a unique ID.") }
+                        // Any difference since our last write belongs to the editor.
+                        guard merged[index] == baseline[layer.id] else { continue }
+                        merged[index] = layer
+                    } else {
+                        guard baseline[layer.id] == nil else { continue }
+                        merged.append(layer)
+                    }
+                    baseline[layer.id] = layer
                 }
-                baseline[layer.id] = layer
+                guard baseline.count <= AgentNote.LayerChange.most else { throw JobTrouble("Too many live layers.") }
+                let ids = merged.filter { $0.by == job.id }.map(\.id)
+                plan.liveBaseline = baseline
+                plan.laid[takeID] = ids.isEmpty ? nil : ids
+                plan.unseen[takeID] = plan.laid[takeID]
+                plan.problems[takeID] = nil
+                if merged != (timeline.layers ?? []) { finish = try stageLiveLayers(merged) }
+                job.overlays = plan
             }
-            guard baseline.count <= AgentNote.LayerChange.most else { throw JobTrouble("Too many live layers.") }
-            let ids = merged.filter { $0.by == job.id }.map(\.id)
-            plan.liveBaseline = baseline
-            plan.laid[takeID] = ids.isEmpty ? nil : ids
-            plan.unseen[takeID] = plan.laid[takeID]
-            plan.problems[takeID] = nil
-            job.overlays = plan
+        } catch {
+            do { try finish?(false) } catch {
+                problem = "Could not restore the previous edit: \(error.localizedDescription)"
+                throw error
+            }
+            throw error
         }
-        if merged != (timeline.layers ?? []) {
-            change("Live overlays") { $0.layers = merged }
-        }
+        try finish?(true)
         return found.job.overlays?.count ?? 0
     }
 }
@@ -133,7 +142,7 @@ struct LiveOverlayCard: View {
                 if let question = job.question { Text(verbatim: question.text) }
                 HStack {
                     if !job.state.isOver { Button("Stop", action: stop) }
-                    Button("Undo") { edit.undo() }.disabled(!edit.canUndo || !edit.isSettled)
+                    Button(edit.undoName.map { "Undo " + $0 } ?? "Undo") { edit.undo() }.disabled(!edit.canUndo || !edit.isSettled)
                         .help("Undo the last editor action: " + (edit.undoName ?? "None"))
                     Button("Jobs", action: open)
                 }.controlSize(.small)
@@ -144,7 +153,7 @@ struct LiveOverlayCard: View {
                 TextField(job == nil ? "Describe what to add and when" : "What should Claude change?", text: $draft, axis: .vertical)
                     .lineLimit(2...5).kitField()
                 if job == nil {
-                    Text("Anthropic receives your instructions and material Claude reads. Keep this take open.")
+                    Text("Anthropic receives your instructions and material Claude reads. Keep this take open. For library B-roll, use Make Overlays with Claude.")
                     if turnsOn { Text("Start enables background Claude jobs for all takes.") }
                 }
                 if let blocked { AISettingsButton(page: .overlays) { Text(blocked) } }

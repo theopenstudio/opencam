@@ -1382,7 +1382,7 @@ final class EditorModel: ObservableObject {
         return a == b
     }
 
-    private func changed(onlyNotes: Bool = false, onlyVoice: Bool = false) {
+    private func changed(onlyNotes: Bool = false, onlyVoice: Bool = false, alreadySaved: Bool = false) {
         // Undo, No Sound, Clean off or Voice off took the sound away: the peek ends with it, key-up or not.
         if soundPeeking, !timeline.voiceOn || timeline.voiceChoice.sound == nil { soundPeeking = false }
         if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }), finds?.cuts?.contains(where: { $0.id == id }) != true { selection = nil }
@@ -1411,22 +1411,54 @@ final class EditorModel: ObservableObject {
             if left != picked { choose(left) }
         }
         refreshWords()
-        save()
+        if alreadySaved { onSaved?() } else { save() }
         rebuild()
         scroll(to: left)
+    }
+
+    private func editForSaving() throws -> Edit {
+        var edit = try Edit.load(for: take.movie)  // the title may have changed
+        edit.timeline = timeline
+        edit.more = more.isEmpty ? nil : more
+        edit.history = history
+        edit.finds = finds
+        edit.turns = turns
+        edit.keys = keys
+        return edit
+    }
+
+    /// Persist the edit before advancing the job's baseline. Commit the UI only
+    /// after the job store releases its lock, or restore the old edit on failure.
+    func stageLiveLayers(_ layers: [Layer]) throws -> (Bool) throws -> Void {
+        if FileManager.default.fileExists(atPath: LayersFile.url(for: take.movie).path),
+           LayersFile.read(for: take.movie) == nil { throw CocoaError(.fileReadCorruptFile) }
+        let previous = try editForSaving()
+        var next = previous
+        next.step("Live overlays")
+        next.timeline?.layers = layers
+        do {
+            try next.save(for: take.movie)
+            guard LayersFile.read(for: take.movie)?.layers == layers else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+        } catch {
+            // Layers are a sidecar written before the edit and history.
+            try previous.save(for: take.movie)
+            throw error
+        }
+        return { [self] commit in
+            guard commit else { return try previous.save(for: take.movie) }
+            endPreview()
+            history = next.history ?? history
+            timeline = next.timeline ?? timeline
+            changed(alreadySaved: true)
+        }
     }
 
     @discardableResult private func save() -> Bool {
         guard canSave else { return false }
         do {
-            var edit = try Edit.load(for: take.movie)  // the title may have changed
-            edit.timeline = timeline
-            edit.more = more.isEmpty ? nil : more
-            edit.history = history
-            edit.finds = finds
-            edit.turns = turns
-            edit.keys = keys
-            try edit.save(for: take.movie)
+            try editForSaving().save(for: take.movie)
             onSaved?()
             return true
         } catch {

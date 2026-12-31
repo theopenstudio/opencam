@@ -464,6 +464,7 @@ package final class JobEngine: @unchecked Sendable {
         var out = setup.readable() + [setup.config()].compactMap { $0 }
         for i in job.inputs {
             if i.kind == .take {
+                if job.overlays?.liveRequest != nil { out.append(i.url); continue }
                 guard Package.of(i.url) != nil else { continue }
                 out.append(i.url.deletingLastPathComponent())
                 out.append(JobStore.exports(of: i.url))
@@ -532,7 +533,7 @@ package final class JobEngine: @unchecked Sendable {
         defer { front.close(); back.close() }
         let ports = JobDoor.free(4), port = setup.instead?.port ?? front.port
 
-        let box = JobSandbox(folder: folder, kept: JobStore.kept, readable: readable(job), takes: job.inputs.filter { $0.kind == .take && Package.of($0.url) == nil }.map(\.url), claude: claude, socket: phone.socket, claudePort: port, toolPort: back.port, ownPorts: ports, browsers: JobSandbox.browsers(home: setup.home), home: setup.home, mark: job.id)
+        let box = JobSandbox(folder: folder, kept: JobStore.kept, readable: readable(job), takes: job.inputs.filter { job.overlays?.liveRequest == nil && $0.kind == .take && Package.of($0.url) == nil }.map(\.url), claude: claude, socket: phone.socket, claudePort: port, toolPort: back.port, ownPorts: ports, browsers: JobSandbox.browsers(home: setup.home), home: setup.home, mark: job.id)
         // First they're tried, then they're trusted.
         try box.prove(beside: phones.deletingLastPathComponent())
 
