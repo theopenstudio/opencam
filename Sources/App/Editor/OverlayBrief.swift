@@ -41,21 +41,26 @@ struct OverlayBrief: Equatable, Identifiable {
 
     let id = UUID()
     let take: URL
+    let suggestionSession: UUID?
     /// Every note, in order, also the ones that are skipped.
     let items: [Item]
     /// For the whole video. Empty if the person wrote none.
     let whole: String
 
-    init(_ t: Timeline, take: URL, kit: NoteKit = .standard, length: Double, files: Set<String> = []) {
+    init(_ timeline: Timeline, take: URL, kit: NoteKit = .standard, length: Double, files: Set<String> = [],
+         suggestions: (session: UUID, notes: [Note])? = nil) {
+        suggestionSession = suggestions?.session
+        var t = timeline
+        if let suggestions { t.notes = suggestions.notes }
         self.take = take
         // As exports say it: an untouched template is nobody's words.
-        whole = kit.exportedGeneral(t)
+        whole = suggestions == nil ? kit.exportedGeneral(t) : ""
         let kept = Set(t.placedNotes(in: length, files: files).map(\.note.id))
         items = (t.notes ?? []).sorted { $0.start < $1.start }.map { n in
             let text = n.text.trimmingCharacters(in: .whitespacesAndNewlines)
             let start = max(0, n.start), until = n.isTransition ? n.transitionLayer(in: length)?.end ?? length : n.end ?? length
             return Item(id: n.id, tag: n.tag, tagName: n.tag.map { kit.name($0.rawValue) }, meaning: n.tag.map { kit.meaning($0.rawValue) } ?? "",
-                        text: text, link: n.link, placement: n.placement, start: start, end: max(min(until, length), start), place: FinishedPackage.place(n),
+                        text: text, link: n.link, placement: n.placement, start: start, end: max(min(until, length), start), place: suggestions == nil ? FinishedPackage.place(n) : "Use the placement in the text or choose a clear spot",
                         skip: text.isEmpty && n.tag == nil && n.link == nil ? .empty : kept.contains(n.id) ? nil : .cut, look: n.isTransition ? n.look : nil)
         }
     }
@@ -72,11 +77,14 @@ struct OverlayBrief: Equatable, Identifiable {
     /// What the job is asked.
     var sentence: String {
         var out = "\(Job.overlaysStart)\(sent.isEmpty ? "" : ", as my notes ask")."
+        if suggestionSession != nil { out = Job.approvedOverlaysStart + ". These note IDs exist only in this brief. Do not look up other notes." }
         out += "\n\nMake only what is asked for below, and nothing else. Lay each caption, zoom, picture, graphic, clip and sound on the take with set_layers, so I can move and change each one. Don't make a finished video. My cuts and timing stay as they are."
         out += " If there are files with my instructions and lessons, read them first: they say how things should look and sound, not what else to add. Where they say to make a video or to save somewhere else, lay it on the take instead."
         if !sent.isEmpty {
             out += "\n\nMy notes, with when each one shows in the recording:\n" + sent.map(\.line).joined(separator: "\n")
-            out += "\n\nOn every layer, put the id of the note it is for, as note. OpenCam then takes that note off the picture. If you can't do all a note asks, lay nothing for it, so the note stays, and tell me what is missing under could_not."
+            out += "\n\nOn every layer, put the id of the note it is for, as note."
+            if suggestionSession == nil { out += " OpenCam then takes that note off the picture." }
+            out += " If you can't do all a note asks, lay nothing for it and tell me what is missing under could_not."
             out += "\n\nDo what each note says, and not something like it. A note about how the footage looks, such as a reveal, a shake or a color, is an effect on the whole picture, never a title or a card. Use no words, people or quotes I didn't ask for."
             if sent.count + own.count < items.count { out += "\nget_notes may list more. Leave those: they are empty, or in a part I cut." }
         }

@@ -226,7 +226,7 @@ package final class AgentServer {
         case "get_color": return try color(given)
         case "get_layers":
             let (_, take) = try find(given)
-            return text(try LayerReader.list(take.timeline, length: take.length).merging(["take": take.id]) { $1 }, pretty: true)
+            return text(try LayerReader.list(visibleNotes(in: take.timeline), length: take.length).merging(["take": take.id]) { $1 }, pretty: true)
         case "set_layers", "apply_cuts", "restore", "add_stars", "rename_take", "add_note", "set_color":
             guard mayCut() else { throw Wrong(text: "Editing without asking is off. The person can turn on Let agents edit directly in OpenCam's Settings. Use suggest_cuts instead.") }
             if name == "apply_cuts" { return try await leave(given, apply: true) }
@@ -405,12 +405,28 @@ package final class AgentServer {
         return text(out)
     }
 
+    /// Suggestion jobs have their own brief. Don't expose picture notes, including those stored on earlier layers.
+    func visibleNotes(in timeline: Timeline) throws -> Timeline {
+        guard let desk, desk.mine != nil, try desk.find(nil).job.approvedOnly else { return timeline }
+        var copy = timeline
+        copy.notes = nil
+        copy.generalNotes = ""
+        copy.layers = copy.layers?.map { layer in
+            var layer = layer
+            layer.answered = nil
+            layer.note = nil
+            return layer
+        }
+        return copy
+    }
+
     private func notes(_ given: [String: Any]) throws -> String {
         let (_, take) = try find(given)
         func r(_ x: Double) -> NSDecimalNumber { .init(string: String(format: "%.3f", x)) }
-        let words = kit(), placed = (take.timeline.notes ?? []).sorted { $0.start < $1.start }
+        let timeline = try visibleNotes(in: take.timeline)
+        let words = kit(), placed = (timeline.notes ?? []).sorted { $0.start < $1.start }
         let used = words.used(by: placed.compactMap { $0.tag?.rawValue }).map { ["id": $0.id, "name": words.name($0.id), "meaning": $0.meaning] }
-        return text(["take": take.id, "general": words.exportedGeneral(take.timeline), "tags": used, "notes": placed.map { n -> [String: Any] in
+        return text(["take": take.id, "general": words.exportedGeneral(timeline), "tags": used, "notes": placed.map { n -> [String: Any] in
             var out: [String: Any] = ["id": n.id.uuidString, "text": n.text, "start": r(n.start), "x": r(n.x), "y": r(n.y), "w": r(n.width), "h": r(n.height)]
             if let end = n.end { out["end"] = r(end) }
             if let tag = n.tag { out["tag"] = tag.rawValue }
