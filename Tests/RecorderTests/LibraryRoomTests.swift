@@ -650,13 +650,29 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(m.driveLine?.text, "Not plugged in. Plug it in to see its clips.")
     }
 
+    func testDisconnectedDriveClearsMissingSectionWithoutRestoringHiddenPicks() async {
+        let f = FakeFootage.made(), m = await room(f)
+        m.pick("c", range: false)
+        m.filter.section = "Talking"
+        XCTAssertTrue(m.picked.isEmpty, "The filter hid the local B-roll clip")
+        m.pick("a", range: false)
+        XCTAssertEqual(m.picked, ["a"])
+        f.answer("drives", FakeFootage.drives(cards: []))
+        await m.checkNow()
+        await m.settle()
+        XCTAssertNil(m.filter.section, "Nothing that is here has that section")
+        XCTAssertTrue(m.rows(.all).contains { $0.clip.id == "c" })
+        XCTAssertTrue(m.picked.isEmpty, "Removing a filter must not silently reselect clips")
+        XCTAssertTrue(m.pickedClips.isEmpty)
+    }
+
     /// A drive that isn't plugged in shows itself, and nothing that is on it.
     func testADriveThatIsOutShowsItselfAndNotItsClips() async throws {
         let f = FakeFootage.made(), m = await room(f)
         XCTAssertEqual(m.apart(.all), [])
         m.pick("a", range: false)
         m.pick("c", range: false)
-        m.filter.section = "Talking"
+        XCTAssertEqual(m.picked, ["a", "c"])
         // Pulled out. The clips go before the list is read again, also those with a small copy here.
         f.answer("drives", FakeFootage.drives(cards: []))
         f.wait = 0.2
@@ -664,7 +680,6 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(m.rows(.broll).map(\.clip.id), ["c"])
         await m.settle()
         f.wait = 0
-        XCTAssertNil(m.filter.section, "Nothing that is here has that section")
         XCTAssertEqual(m.rows(.all).map(\.clip.id), ["t", "c"])
         XCTAssertEqual(m.sections(.all).map { "\($0.name) \($0.count)" }, ["B-roll 1"])
         XCTAssertEqual(m.apart(.all), [.init(name: "CARD01", kind: "Camera card", count: nil), .init(name: "Films", kind: "Library drive", count: nil)])
