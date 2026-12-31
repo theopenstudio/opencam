@@ -8,6 +8,8 @@ In [Overlays](features/editing/overlays.md), Suggest Notes asks your connected A
 
 In Make with, choose Claude for assets and skills or ChatGPT for captions and zooms. Codex receives the brief and preview frames directly through your plan. The optional Claude retry shares the brief with Anthropic only if the first request hits a limit before any edits. It needs separate permission on that job.
 
+Live edit with Claude is a separate Claude Code session. It sends your request and the material Claude reads to Anthropic. Keep the take and version open while it works. The editor reports tool activity and accepted layer changes. Live editing does not publish an export. Stop prevents future batches and Undo reverses the last editor action.
+
 ## Set it up
 
 ```bash

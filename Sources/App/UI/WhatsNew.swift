@@ -70,6 +70,13 @@ enum WhatsNewGuide {
                   "Check Make Approved Overlays before Start. Choose Claude for graphics, or ChatGPT for captions and zooms.",
                   "Open Jobs for progress and the result."
               ], picture: .overlays, more: "Suggest Notes, step by step"),
+        .init(title: "Watch a live edit", symbol: "play.rectangle",
+              lead: "Live edit with Claude is a separate option that uses your Claude plan.",
+              steps: [
+                  "Open Overlays and describe the change. Try “Add a small title when I introduce the demo.”",
+                  "Check the take and version, then click Start live edit. Watch the timeline as each batch arrives.",
+                  "Use Stop to halt new changes. Check the Undo label before undoing the last action."
+              ], picture: .overlays, more: "Live overlays, step by step"),
         .init(title: "Save your take", symbol: "folder",
               lead: "Give a finished recording a name and a project.",
               steps: [
