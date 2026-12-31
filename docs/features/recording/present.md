@@ -51,6 +51,10 @@ Not in it: several monitors in a quick screen recording, adding a monitor to sev
 
 ## How to
 
+Click **End Session**, then **End and Save** in the same pill. **Keep Recording** or **Stay Paused** returns to the take.
+
+Check the glowing edge around a shared display. Click a thumbnail to feature a face, desk or screen. A new share comes forward automatically unless you pin a view. Choose Follow me to follow shared displays. On macOS 15.2 or later, click a shared window or app to feature that source. Pin a camera or screen to stay on it. Expand the stack or choose Active speaker and screen. Check Recording for each local source. A paused or waiting input is not writing new frames. Show all restores the group.
+
 Choose New session or an active room. A running or paused take keeps its session. Use Just me to stop all screen shares, or tick current sources to keep. Add screen opens the display, app and window picker even before the first share. Use selected keeps those captures live when you return to Studio.
 
 1. In the Studio or a room, click the green **Presenter mode**, or press `Control+Option+F` from any app. Nothing is recorded.
@@ -71,6 +75,10 @@ The size of your face and where it was are remembered. The keys and the menu bar
 Presenter mode is tested with a made-up camera and made-up monitors, and the pictures were drawn in memory. **Two real monitors with a real camera have not been tried yet.** On a real Mac, still to try: that the recorded monitors have none of OpenCam in them, the window going away and coming back, also from full screen, `Control+Option+F` from another app, a window picked in macOS's picker coming back after presenter mode, your face over an app that fills the display, dragging it, also to another monitor, the video following the mouse, unplugging a monitor, and what the lines and several recordings at once cost.
 
 ## Decisions
+
+- 2026-12-31. The pill itself asks for confirmation so the answers stay next to the timer.
+
+- 2026-12-31. Separate preview focus from recording status. Use successful file writes for local badges and include displays that came from Studio in the illuminated borders.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

@@ -334,6 +334,7 @@ final class EditorModel: ObservableObject {
     }
 
     func close() {
+        layoutRequest?.cancel()
         overlaySuggestions.close()
         endNudge()
         endGeneral()
@@ -391,6 +392,8 @@ final class EditorModel: ObservableObject {
     }
     /// When in the recording the selected item was picked, so its bar stays the picked one while the playhead moves on.
     @Published var pickedAt = 0.0
+    var sourceFocus: [SourceFocus] = []
+    var layoutRequest: Task<Void, Never>?
 
     var editedLength: Double {
         if let length = layout.editedLength { return length }
@@ -437,7 +440,11 @@ final class EditorModel: ObservableObject {
     func cards(_ m: EditMedia, _ t: Timeline? = nil) -> [CardSource] {
         let t = t ?? timeline, file = m.movie.lastPathComponent
         let people: [CardSource] = podcast ? (t.guests ?? []).filter { $0.pictures?[file]?.isEmpty == false }.map { .guest($0.id) } : []
-        return [.me] + people + (podcast && t.angles?[file]?.isEmpty == false ? [.camera2] : []) + m.screenSources
+        // An ordinary alternate angle stays on the Angle row. A second camera explicitly
+        // included in a layout has its own source row, even on a solo recording.
+        let hasSecondCard = t.angles?[file]?.isEmpty == false &&
+            (podcast || m.layouts(t).changes.contains { $0.scene.arrangement != nil && $0.scene.card(.camera2) != nil })
+        return [.me] + people + (hasSecondCard ? [.camera2] : []) + m.screenSources
     }
 
     private func laid(at t: Double) -> (media: EditMedia, offset: Double, length: Double)? { laid.first { t >= $0.offset && t < $0.offset + $0.length } }
@@ -505,6 +512,7 @@ final class EditorModel: ObservableObject {
             let shape = (was.arrangement == nil ? scene.faces : was.faces) ?? .circle
             (new.mode, new.box, new.arrangement, new.cards, new.stack, new.gaps) = (scene.mode, scene.box, scene.arrangement, scene.shaped(shape).cards, scene.stack, scene.gaps)
             new.faces = new.arrangement == nil || shape == .circle ? nil : shape
+            new.monitorSplit = scene.monitorSplit
             if new.arrangement == nil { new.screenSide = nil }
             if new.arrangement == nil, new.mode != .background { new.fill = nil }
             for (source, face) in faces { new = new.knowing(face, in: source) }
@@ -524,11 +532,12 @@ final class EditorModel: ObservableObject {
 
     /// The same, after looking where the faces are, so none is cut off.
     func lay(_ choice: LayoutChoice, at t: Double, all: Bool = false) {
+        layoutRequest?.cancel()
         guard choice.scene.arrangement != nil, let media, let s = laid(at: t) else { return lay(choice.scene, at: t, all: all) }
         let file = s.media.movie.lastPathComponent, start = layoutPart(at: t)?.range.start ?? t, before = timeline
-        Task {
+        layoutRequest = Task {
             let faces = await media.faces(before, file: file, at: max(0, start - s.offset) + 0.1)
-            guard !closed, timeline == before else { return }
+            guard !Task.isCancelled, !closed, timeline == before else { return }
             lay(choice.scene, at: t, faces: faces, all: all)
         }
     }

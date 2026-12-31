@@ -21,6 +21,39 @@ struct Monitor: Identifiable, Equatable {
     }
 }
 
+struct PresenterSource: Identifiable {
+    enum Status {
+        case waiting, live, recording, paused, offline, remote
+
+        init(_ value: String) {
+            switch value {
+            case "REC": self = .recording
+            case "Paused": self = .paused
+            case "Waiting": self = .waiting
+            case "Offline": self = .offline
+            case "Remote": self = .remote
+            default: self = .live
+            }
+        }
+
+        var isAvailable: Bool { self != .waiting && self != .offline }
+
+        var label: String {
+            switch self {
+            case .waiting: "Waiting"
+            case .live: "Preview"
+            case .recording: "Recording"
+            case .paused: "Paused"
+            case .offline: "Offline"
+            case .remote: "Remote"
+            }
+        }
+    }
+
+    let source: CardSource, name: String, status: Status, icon: String, shown: Bool
+    var id: CardSource { source }
+}
+
 /// Presenter mode: a whole monitor is shown with your face floating on it, and OpenCam's window is out of the way.
 /// It is on with or without a take. A take that runs goes on with the monitor in it.
 ///
@@ -206,7 +239,7 @@ final class PresentModel: ObservableObject {
     // A place for the controls is independent of permission to capture a display.
     private var controlDisplay: Monitor?
     var usesStudioSources: Bool { controlDisplay != nil }
-    var monitor: Monitor? { controlDisplay ?? monitors.first { $0.id == mainID } ?? monitors.first }
+    var monitor: Monitor? { followDisplay ?? controlDisplay ?? monitors.first { $0.id == mainID } ?? monitors.first }
     var isWatchingMouse: Bool { timer != nil }
     private func number(_ one: Monitor) -> Int { numbers[one.id] ?? 0 }
     private func source(_ one: Monitor) -> CardSource { .screen(number(one)) }
@@ -240,6 +273,9 @@ final class PresentModel: ObservableObject {
     /// The monitor you are on, which is what guests see. nil: not presenting.
     var liveSource: CardSource? {
         guard isOn else { return nil }
+        if sourceMode != nil {
+            return app.scene.scene.shownCards.first(where: \.isScreen)
+        }
         if usesStudioSources { return app.scene.shared.first { app.scene.scene.shows($0) } }
         return monitor.map(source)
     }
@@ -255,7 +291,10 @@ final class PresentModel: ObservableObject {
     }
     var hasGuest: Bool { !guestIDs.isEmpty }
     /// The ones who aren't hidden. `row` has a circle for each.
-    var seenGuests: [String] { hiddenGuests.isEmpty ? guestIDs : guestIDs.filter { !hiddenGuests.contains($0) } }
+    var seenGuests: [String] {
+        if sourceMode != nil { return guestIDs.filter { app.scene.scene.shows(.guest($0)) } }
+        return hiddenGuests.isEmpty ? guestIDs : guestIDs.filter { !hiddenGuests.contains($0) }
+    }
     /// Under the mouse.
     func guestName(_ id: String) -> String { app.call.name(of: id) }
     private var guestCards: [CardSource] { seenGuests.map(CardSource.guest) }
@@ -264,6 +303,347 @@ final class PresentModel: ObservableObject {
         // Screens added beside are recorded, and not shown in presenter mode.
         let screens = usesStudioSources ? app.scene.shared : monitors.map(source), rest = app.scene.others.filter { if case .guest = $0 { false } else { true } }
         return [.me] + guestCards + rest + screens
+    }
+
+    // MARK: Source rail
+
+    private enum SourceMode {
+        case focused(CardSource)
+        case pinned(CardSource)
+        case following(CardSource?)
+        case activeSpeaker(screen: CardSource)
+    }
+
+    @Published private var sourceMode: SourceMode?
+    private var sourceLook: SceneLayout.Look?
+    private var beforeRail: SceneLayout?
+    private var speakerTimer: Timer?
+    private var speaker = PresenterSpeaker()
+    private var knownRailScreens: Set<CardSource> = []
+    private var followDisplay: Monitor?
+    private var followClickMonitor: Any?
+    var windowForFollowClick: @MainActor (CGPoint) -> (CGWindowID, pid_t)? = { PresentModel.window(at: $0) }
+    lazy var sourceForFollowWindow: @MainActor (CGWindowID, pid_t) -> CardSource? = { [weak self] id, pid in
+        guard let self else { return nil }
+        let captures = app.scene.shared.compactMap { source in self.app.scene.capture(of: source).map { (source, $0) } }
+        return captures.first { $0.1.sharedWindowIDs.contains(id) }?.0
+            ?? captures.first { $0.1.sharedProcessIDs.contains(pid) }?.0
+    }
+    private var peopleOnRail: [CardSource] { guestIDs.map(CardSource.guest) }
+    private var configuredRailSources: [CardSource] {
+        var all: [CardSource] = [.me]
+        if app.scene.secondSize != nil || (app.secondID != nil && app.jobNow == .angle) { all.append(.camera2) }
+        all += peopleOnRail + app.scene.shared
+        if let desk = app.scene.filmed?.source { all.append(desk) }
+        return all
+    }
+
+    private func ready(_ source: CardSource) -> Bool {
+        switch source {
+        case .me: return !faceless && (app.cameraOn || app.ownCard)
+        case .camera2: return app.scene.secondSize != nil
+        case let .guest(id): return people().first { $0.id == id }?.camera ?? guestIDs.contains(id)
+        case .screen: return app.scene.size(of: source) != nil
+        }
+    }
+
+    private var railReady: [CardSource] { configuredRailSources.filter(ready) }
+
+    var sourceRail: [PresenterSource] {
+        configuredRailSources.map { item in
+            let name: String, icon: String
+            switch item {
+            case .me: (name, icon) = ("Camera", "video")
+            case .camera2: (name, icon) = ("Camera 2", "video")
+            case let .guest(id): (name, icon) = (guestName(id), "person")
+            case .screen:
+                name = monitors.first { source($0) == item }?.name ?? app.scene.screenName(item)
+                icon = app.scene.filmedKinds[item]?.icon ?? "display"
+            }
+            let capture = PresenterSource.Status(app.sourceRecordingStatus(item))
+            let status: PresenterSource.Status = ready(item) || capture == .offline ? capture : .waiting
+            return PresenterSource(source: item, name: name, status: status, icon: icon, shown: app.scene.scene.shows(item))
+        }
+    }
+
+    var focusedSource: CardSource? {
+        switch sourceMode {
+        case let .focused(source)?, let .pinned(source)?: source
+        default: nil
+        }
+    }
+
+    var pinnedSource: CardSource? {
+        guard case let .pinned(source)? = sourceMode else { return nil }
+        return source
+    }
+
+    var followingMe: Bool {
+        if case .following? = sourceMode { return true }
+        return false
+    }
+
+    var followedSource: CardSource? {
+        guard case let .following(source)? = sourceMode else { return nil }
+        return source
+    }
+
+    func pin(_ source: CardSource) {
+        guard isOn, ready(source), configuredRailSources.contains(source) else { return }
+        if beforeRail == nil { beforeRail = app.scene.scene }
+        stopSpeaker()
+        stopFollowing()
+        sourceMode = pinnedSource == source ? .focused(source) : .pinned(source)
+        applyRail(undoable: true)
+        watchMouse()
+        windows.sync()
+    }
+
+    func followMe() {
+        guard isOn, !followingMe else { return }
+        if beforeRail == nil { beforeRail = app.scene.scene }
+        stopSpeaker()
+        pending = nil
+        let here = displayAt(mouse())
+        let screen = here.flatMap(displaySource) ?? railScreen
+        if let screen, let here, displaySource(here) == screen { putFollowControls(on: here) }
+        sourceMode = .following(screen)
+        applyRail(undoable: true)
+        watchMouse()
+        if !SnippetWindows.isOff {
+            followClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
+                MainActor.assumeIsolated { self?.followClick() }
+            }
+        }
+        windows.sync()
+    }
+
+    private func stopFollowing() {
+        if let followClickMonitor { NSEvent.removeMonitor(followClickMonitor) }
+        followClickMonitor = nil
+        let moved = followDisplay
+        followDisplay = nil
+        if let moved, let monitor, moved.id != monitor.id {
+            circle = spot(on: monitor)
+            row = guestRow(on: monitor)
+        }
+        pending = nil
+    }
+
+    private func displayAt(_ point: CGPoint) -> Monitor? {
+        there().first { NSMouseInRect(point, $0.frame, false) } ?? under(point)
+    }
+
+    private func displaySource(_ display: Monitor) -> CardSource? {
+        if let one = monitors.first(where: { $0.id == display.id }), ready(source(one)) { return source(one) }
+        return app.scene.shared.first { app.scene.capture(of: $0)?.monitorID == display.id }
+    }
+
+    static func window(at point: CGPoint) -> (CGWindowID, pid_t)? {
+        guard let first = NSScreen.screens.first?.frame,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] else { return nil }
+        for window in windows {
+            guard window[kCGWindowLayer] as? Int == 0, (window[kCGWindowAlpha] as? Double ?? 1) > 0.05,
+                  let id = window[kCGWindowNumber] as? CGWindowID,
+                  let pid = window[kCGWindowOwnerPID] as? pid_t, pid != getpid(),
+                  let bounds = window[kCGWindowBounds] as? NSDictionary,
+                  let rect = CGRect(dictionaryRepresentation: bounds),
+                  SnippetPlaces.flipped(rect, first: first).contains(point) else { continue }
+            return (id, pid)
+        }
+        return nil
+    }
+
+    func followClick() {
+        guard followingMe, !moving, !windows.isDragging else { return }
+        let at = mouse()
+        guard let display = displayAt(at) else { return }
+        let target = windowForFollowClick(at).flatMap { id, pid in sourceForFollowWindow(id, pid) } ?? displaySource(display)
+        if let target { follow(target, on: display) }
+    }
+
+    private func putFollowControls(on display: Monitor) {
+        guard monitor?.id != display.id else { return }
+        followDisplay = display
+        if monitors.contains(where: { $0.id == display.id }) { mainID = display.id }
+        circle = spot(on: display)
+        row = guestRow(on: display)
+    }
+
+    private func follow(_ source: CardSource, on display: Monitor) {
+        pending = nil
+        let moved = monitor?.id != display.id
+        putFollowControls(on: display)
+        if followedSource != source {
+            sourceMode = .following(source)
+            applyRail(undoable: false)
+        } else if moved {
+            placeFace(step: false)
+        }
+        windows.sync()
+    }
+
+    var showingActiveSpeakerWithScreen: Bool {
+        if case .activeSpeaker? = sourceMode { return true }
+        return false
+    }
+
+    private var railScreen: CardSource? {
+        let screens = railReady.filter { app.scene.shared.contains($0) }
+        return focusedSource.flatMap { screens.contains($0) ? $0 : nil }
+            ?? app.scene.scene.mainScreen.flatMap { screens.contains($0) ? $0 : nil }
+            ?? screens.first
+    }
+
+    var canShowActiveSpeakerWithScreen: Bool {
+        railScreen != nil && railReady.contains { $0 == .me || peopleOnRail.contains($0) }
+    }
+
+    func focus(_ source: CardSource) {
+        guard isOn, ready(source), configuredRailSources.contains(source), focusedSource != source else { return }
+        if beforeRail == nil { beforeRail = app.scene.scene }
+        stopSpeaker()
+        stopFollowing()
+        sourceMode = .focused(source)
+        applyRail(undoable: true)
+        watchMouse()
+    }
+
+    func showAllSources() {
+        guard isOn else { return }
+        let old = beforeRail
+        leaveRail()
+        (hid, hiddenGuests) = (false, [])
+        let there = railReady
+        guard let first = there.first else { return }
+        let screen = there.first(where: \.isScreen), scene = app.scene.scene, shape = app.scene.frame
+        let next: SceneLayout
+        if let old, Set(old.shownCards) == Set(there) { next = old }
+        else {
+            let layout: Arrangement
+            switch there.filter(\.isScreen).count {
+            case 0: layout = there.count > 2 ? .stage : .side
+            case 1: layout = .stage
+            default: layout = .monitors
+            }
+            next = railScene(scene, layout, there, main: screen ?? first, shape)
+        }
+        app.scene.step(next)
+        if let monitor { row = guestRow(on: monitor) }
+        shareAgain()
+        windows.sync()
+    }
+
+    func showActiveSpeakerWithScreen() {
+        guard isOn, canShowActiveSpeakerWithScreen, let screen = railScreen else { return }
+        if beforeRail == nil { beforeRail = app.scene.scene }
+        stopSpeaker()
+        stopFollowing()
+        sourceMode = .activeSpeaker(screen: screen)
+        applyRail(undoable: true)
+        watchMouse()
+        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyRail(undoable: false) }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        speakerTimer = timer
+    }
+
+    private func stopSpeaker() {
+        speakerTimer?.invalidate()
+        speakerTimer = nil
+        speaker = PresenterSpeaker()
+    }
+
+    private func leaveRail() {
+        stopSpeaker()
+        stopFollowing()
+        sourceMode = nil
+        sourceLook = nil
+        beforeRail = nil
+        watchMouse()
+    }
+
+    /// Keep the named source first and visible even when other camera/screen cards arrive later.
+    private func railScene(_ scene: SceneLayout, _ arrangement: Arrangement, _ there: [CardSource], main: CardSource, _ shape: FrameShape) -> SceneLayout {
+        let has = [.me] + there.filter { $0 != .me }
+        var new = scene.arranged(there.count == 1 ? .solo : arrangement, has: has, main: main, shape)
+        if new.arrangement != nil {
+            for source in has { new = new.with(source) { $0.hidden = there.contains(source) ? nil : true } }
+        }
+        return new
+    }
+
+    private func onlyPinnedOrFollowed(_ source: CardSource, in scene: SceneLayout, shape: FrameShape, withHost: Bool) -> SceneLayout {
+        let floats = source.isScreen && withHost
+        let has: [CardSource] = source == .me ? [.me] : [.me, source]
+        let view = scene.arranged(floats ? .round : .solo, has: has, main: source, shape)
+        return floats ? monitor.map { boxed(view, on: $0) } ?? view : view
+    }
+
+    private func applyRail(undoable: Bool) {
+        guard isOn, let sourceMode else { return }
+        let scene = app.scene.scene, shape = app.scene.frame, there = railReady
+        let next: SceneLayout
+        switch sourceMode {
+        case let .focused(main):
+            guard there.contains(main) else { return showAllSources() }
+            let visible = there.filter { $0 == main || !hiddenPeople.contains($0) }
+            next = railScene(scene, .speaker, visible, main: main, shape)
+        case let .pinned(main):
+            guard there.contains(main) else { return showAllSources() }
+            next = onlyPinnedOrFollowed(main, in: scene, shape: shape, withHost: there.contains(.me))
+        case let .following(screen):
+            let target = screen.flatMap { there.contains($0) ? $0 : nil } ?? railScreen
+            if target != screen { self.sourceMode = .following(target) }
+            guard let target else {
+                useRail(scene.inMode(.camera, shape), undoable: undoable)
+                return
+            }
+            next = onlyPinnedOrFollowed(target, in: scene, shape: shape, withHost: there.contains(.me))
+        case let .activeSpeaker(screen):
+            guard there.contains(screen) else { return showAllSources() }
+            let guests = people()
+            let eligible = there.filter { $0 == .me || peopleOnRail.contains($0) }
+            let levels: [(CardSource, Float)] = eligible.map { one in
+                if case let .guest(id) = one {
+                    return (one, guests.first { $0.id == id }?.mic == true ? app.call.meter(of: id).rms : -100)
+                }
+                return (one, app.muted ? -100 : app.meter.rms)
+            }
+            let face = speaker.pick(from: levels, at: now())
+            let available = [.me, screen] + eligible.filter { $0 != .me }
+            let new = scene.arranged(face == nil ? .solo : .round, has: available, main: screen, shape)
+            next = available.filter { $0 != screen }.reduce(new) { scene, source in
+                scene.with(source) { $0.hidden = source == face ? nil : true }
+            }
+        }
+        useRail(next, undoable: undoable)
+    }
+
+    private func useRail(_ next: SceneLayout, undoable: Bool) {
+        let current = app.scene.scene
+        sourceLook = next.look
+        guard next.look != current.look else { return }
+        if undoable { app.scene.step(next) } else { app.scene.arrange(next) }
+        if let monitor { row = guestRow(on: monitor) }
+        shareAgain()
+        windows.sync()
+    }
+
+    private func railSourcesChanged(screens: Bool = false) {
+        guard isOn else { return }
+        if screens {
+            let shared = app.scene.shared
+            let added = shared.last { !knownRailScreens.contains($0) }
+            knownRailScreens = Set(shared)
+            if let added, !moving, adding == nil, (usesStudioSources || !monitors.map(source).contains(added)), pinnedSource == nil, !followingMe {
+                focus(added)
+                return
+            }
+        }
+        if sourceMode != nil { applyRail(undoable: false) }
+        windows.sync()
     }
 
     /// What the small card near your face says.
@@ -285,7 +665,7 @@ final class PresentModel: ObservableObject {
 
     var door: Door? {
         guard isOn else { return nil }
-        if let asked = app.ending { return .ending(asked) }
+        if let asked = app.ending { return asked.why == .session ? nil : .ending(asked) }
         let all = knocks()
         if let one = all.first { return .knock(one, more: all.count - 1, letting: app.rooms.letting[one.id] != nil) }
         // What is up for a few seconds goes first, as this one stays. A message waits behind it: the chat's button counts it.
@@ -414,6 +794,7 @@ final class PresentModel: ObservableObject {
     /// Also in the middle of a take.
     func setView(_ new: PresentView) {
         guard !usesStudioSources else { return }
+        leaveRail()
         objectWillChange.send()
         store.set(new.rawValue, forKey: "presentView")
         guard isOn, let monitor else { return }
@@ -443,6 +824,11 @@ final class PresentModel: ObservableObject {
         // Whoever left and comes back is seen again.
         if usesStudioSources { readStudioFaces() } else { hiddenGuests.formIntersection(guestIDs) }
         row = guestRow(on: monitor)
+        if sourceMode != nil {
+            applyRail(undoable: false)
+            windows.sync()
+            return
+        }
         if usesStudioSources { windows.sync(); return }
         let want = hid ? view == .screen ? .over : view : faceless ? view : last ?? view
         app.scene.arrange(shown(want, on: monitor))
@@ -562,6 +948,7 @@ final class PresentModel: ObservableObject {
 
     /// Also in the middle of a take.
     func setWay(_ new: MonitorWay) {
+        leaveRail()
         objectWillChange.send()
         store.set(new.rawValue, forKey: "presentWay")
         guard isOn, monitors.count > 1, let monitor else { return }
@@ -784,6 +1171,7 @@ final class PresentModel: ObservableObject {
     }
 
     private func begin() {
+        knownRailScreens = Set(app.scene.shared)
         phase = .on
         last = view
         (holds, takeEnds) = (false, nil)
@@ -797,9 +1185,11 @@ final class PresentModel: ObservableObject {
         }
         watch(app.$state) { $0.stateChanged() }
         watch(app.$muted) { $0.windows.sync() }
+        watch(app.$cameraOn) { $0.railSourcesChanged() }
+        watch(app.scene.$secondSize) { $0.railSourcesChanged() }
         watch(app.clock.$time) { $0.menu.tick() }
-        watch(app.scene.$screenSize) { $0.screensStopped() }
-        watch(app.scene.$monitorSizes) { $0.screensStopped() }
+        watch(app.scene.$screenSize) { $0.screensStopped(); $0.railSourcesChanged(screens: true) }
+        watch(app.scene.$monitorSizes) { $0.screensStopped(); $0.railSourcesChanged(screens: true) }
         watch(app.scene.$cards) { $0.layoutChanged() }
         // Picked in a menu of OpenCam's, or undone.
         watch(app.scene.$faces) { $0.reshape() }
@@ -849,6 +1239,7 @@ final class PresentModel: ObservableObject {
 
     /// The call opened, closed, or somebody is in it: the guest's window follows.
     private func callChanged() {
+        if sourceMode != nil { applyRail(undoable: false) }
         if let monitor { row = guestRow(on: monitor) }
         windows.sync()
     }
@@ -874,6 +1265,7 @@ final class PresentModel: ObservableObject {
 
     private func end() {
         phase = .off
+        leaveRail()
         app.scene.closePicker()
         isAway = false
         pillDropped()
@@ -984,11 +1376,14 @@ final class PresentModel: ObservableObject {
             choices = now
             ticked.formIntersection(now.map(\.id))
         }
+        let previousFollowDisplay = followDisplay
+        if let previousFollowDisplay { followDisplay = now.first { $0.id == previousFollowDisplay.id } }
         if isOn, let host = controlDisplay {
             guard let next = now.first(where: { $0.id == host.id }) ?? now.first else { return back() }
             controlDisplay = next
-            circle = spot(on: next)
-            row = guestRow(on: next)
+            let display = followDisplay ?? next
+            circle = spot(on: display)
+            row = guestRow(on: display)
             windows.sync()
             return
         }
@@ -999,7 +1394,7 @@ final class PresentModel: ObservableObject {
             if number(one) == 0 { unshare() } else { app.scene.removeMonitor(number(one)) }
         }
         if !gone.isEmpty { screensStopped() }
-        var changed = false
+        var changed = previousFollowDisplay != followDisplay
         for i in monitors.indices {
             guard let same = now.first(where: { $0.id == monitors[i].id }), same != monitors[i] else { continue }
             monitors[i] = same
@@ -1048,17 +1443,18 @@ final class PresentModel: ObservableObject {
             }
             if let failed { return say(.cant("OpenCam could not record \(one.name): \(failed) \(app.isTaking ? "Your take goes on" : "Presenter mode goes on") without it.")) }
             guard let number else { return }
-            let had = monitors.count
             monitors.append(one)
             numbers[one.id] = number
-            if let monitor {
-                row = guestRow(on: monitor)
-                // A layout of your own stays as it is.
-                if let view = shownView {
-                    // Only the screen, because there is nothing else, is not a view that was picked.
-                    app.scene.arrange(shown(view == .screen && (hid || faceless && !hasGuest) ? .over : view, on: monitor, way: had > 1 ? app.scene.scene.way ?? way : way))
+            if pinnedSource == nil, !followingMe {
+                if sourceMode == nil, way != .follow, let monitor, let view = shownView {
+                    // Adding a display must respect a deliberately chosen multi-monitor layout.
+                    let choice = view == .screen && (hid || faceless && !hasGuest) ? .over : view
+                    app.scene.arrange(shown(choice, on: monitor, way: way))
+                } else {
+                    focus(.screen(number))
                 }
             }
+            if let monitor { row = guestRow(on: monitor) }
             rememberMonitors()
             windows.sync()
             watchMouse()
@@ -1111,9 +1507,9 @@ final class PresentModel: ObservableObject {
 
     // MARK: Following the mouse
 
-    /// A few times a second, only with several monitors.
+    /// A few times a second while following or while several presenter monitors are shared.
     private func watchMouse() {
-        guard isOn, monitors.count > 1 else {
+        guard isOn, followingMe || monitors.count > 1 else {
             timer?.invalidate()
             (timer, pending) = (nil, nil)
             return
@@ -1127,6 +1523,14 @@ final class PresentModel: ObservableObject {
     /// The video goes to another monitor only after the mouse has stayed there: passing over one changes nothing.
     func look() {
         guard isOn, !moving, !windows.isDragging else { return }
+        if followingMe {
+            guard let display = displayAt(mouse()), display.id != monitor?.id, let target = displaySource(display) else { pending = nil; return }
+            guard let waiting = pending, waiting.id == display.id else { pending = (display.id, now()); return }
+            guard now() - waiting.since >= Self.dwell else { return }
+            follow(target, on: display)
+            return
+        }
+        guard sourceMode == nil else { return }
         guard let over = under(mouse()), over.id != monitor?.id else { pending = nil; return }
         guard let waiting = pending, waiting.id == over.id else { pending = (over.id, now()); return }
         guard now() - waiting.since >= Self.dwell else { return }
@@ -1140,9 +1544,10 @@ final class PresentModel: ObservableObject {
         mainID = one.id
         if face { circle = spot(on: one) }
         row = guestRow(on: one)
-        var new = app.scene.scene.turned(to: source(one))
-        new = boxed(new, on: one)
-        app.scene.arrange(new)
+        if sourceMode == nil {
+            let new = app.scene.scene.turned(to: source(one))
+            app.scene.arrange(boxed(new, on: one))
+        }
         if face { windows.sync() }
         shareAgain()
     }
@@ -1175,7 +1580,10 @@ final class PresentModel: ObservableObject {
     private func boxed(_ layout: SceneLayout, on monitor: Monitor, among all: [Monitor]? = nil, at spots: (CGRect, PresentPlaces.Row)? = nil) -> SceneLayout {
         let floats = layout.floats
         guard floats || !balls.isEmpty else { return layout }
-        let sizes = Dictionary((all ?? monitors).map { (source($0), $0.frame.size) }) { a, _ in a }
+        let displays = Dictionary((all ?? monitors).map { (source($0), $0.frame.size) }) { a, _ in a }
+        let sizes = app.scene.shared.reduce(into: displays) { all, source in
+            if all[source] == nil { all[source] = app.scene.size(of: source) }
+        }
         let frame = size, mine = spots?.0 ?? circle, theirs = spots?.1 ?? row
         func box(_ circle: CGRect, _ who: CardSource) -> SceneLayout.Box {
             let ratio = shape(of: who).ratio
@@ -1481,6 +1889,17 @@ final class PresentModel: ObservableObject {
     /// Another layout was picked with the keys.
     private func layoutChanged() {
         let now = app.scene.scene
+        if sourceMode != nil {
+            if now.look == sourceLook {
+                windows.sync()
+                return
+            }
+            if pinnedSource != nil || followingMe {
+                applyRail(undoable: false)
+                return
+            }
+            leaveRail()
+        }
         if let controlDisplay {
             readStudioFaces()
             row = guestRow(on: controlDisplay)
@@ -1511,6 +1930,33 @@ final class PresentModel: ObservableObject {
     private var size: CGSize {
         let c = app.clock, w = c.width > 0 ? c.width : app.format?.width ?? 16, h = c.height > 0 ? c.height : app.format?.height ?? 9
         return app.scene.frame.size(camera: CGSize(width: w, height: h))
+    }
+}
+
+/// A sustained, clearly louder voice wins. Silence holds the last speaker until somebody else talks.
+struct PresenterSpeaker {
+    private var current: CardSource?
+    private var candidate: (source: CardSource, since: Double)?
+
+    mutating func pick(from levels: [(source: CardSource, db: Float)], at time: Double) -> CardSource? {
+        let strongest = levels.max { $0.db < $1.db }
+        guard let current, let level = levels.first(where: { $0.source == current }) else {
+            self.current = strongest.flatMap { $0.db > -42 ? $0.source : nil } ?? levels.first?.source
+            candidate = nil
+            return self.current
+        }
+        guard let strongest, strongest.source != current, strongest.db > -42, strongest.db >= level.db + 5 else {
+            candidate = nil
+            return current
+        }
+        guard let candidate, candidate.source == strongest.source else {
+            self.candidate = (strongest.source, time)
+            return current
+        }
+        guard time - candidate.since >= 0.65 else { return current }
+        self.current = strongest.source
+        self.candidate = nil
+        return strongest.source
     }
 }
 

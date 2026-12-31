@@ -101,6 +101,72 @@ import XCTest
     }
 
     /// The Picture panel by itself: a phone is there, each job, and what can't be done.
+    func testSourcesGuide() async throws {
+        let scene = model.scene
+        let area = CGSize(width: 800, height: 450)
+        let first = DrawnDesk.desk(), second = DrawnDesk.filmedBoard()
+        let face = SizedTakes.picture(CGSize(width: 1280, height: 720)) { c, s in
+            DrawnTakes.face(c, s, chin: CGPoint(x: 0.5, y: 0.72), tall: 0.42)
+        }
+        let images: [CardSource: CGImage] = [.me: face, .screen(0): first, .screen(1): second]
+        scene.ask = { $0.onChange?(area, nil) }
+        scene.addScreen()
+        scene.addScreen()
+        defer { scene.removeScreens() }
+        for (i, title) in [
+            "Choose Sources to see the cameras and screens in this take.",
+            "Choose a screen to feature it. The others keep recording.",
+            "Click Show all to return to both screens.",
+            "Drag the divider to give one more room. Double-click to reset."
+        ].enumerated() {
+            if i == 1 { scene.focus(.screen(1)) }
+            if i == 2 { scene.showAllSources() }
+            if i == 3 { scene.resizeMonitors(0.68) }
+            let places = scene.scene.places(in: area) { _ in area }
+            let view = VStack(spacing: 12) {
+                Text(title).font(.system(size: 21, weight: .medium))
+                LiveSourceControls(model: model, scene: scene)
+                ZStack(alignment: .topLeading) {
+                    Color.black
+                    ForEach(places, id: \.source) { place in
+                        if let image = images[place.source] {
+                            Image(decorative: image, scale: 1).resizable().scaledToFill()
+                                .frame(width: place.box.width, height: place.box.height)
+                                .clipShape(RoundedRectangle(cornerRadius: place.radius))
+                                .position(x: place.box.midX, y: place.box.midY)
+                        }
+                    }
+                    if i != 1 {
+                        Capsule().fill(.white).frame(width: 5, height: 34)
+                            .position(x: area.width * scene.monitorSplit, y: area.height / 2)
+                    }
+                }.frame(width: area.width, height: area.height)
+            }.frame(width: 1088, height: 612).background(Color(white: 0.14)).foregroundStyle(.white)
+            try await save(view, CGSize(width: 1088, height: 612), "sources-\(i)", wait: 0.3)
+        }
+        let thumbs = PresenterRailThumbnails()
+        for (source, image) in images { thumbs.put(image, for: source) }
+        let items = [
+            PresenterSource(source: .me, name: "Camera", status: .recording, icon: "video", shown: true),
+            PresenterSource(source: .screen(0), name: "Desk", status: .recording, icon: "deskview", shown: true),
+            PresenterSource(source: .screen(1), name: "Display", status: .recording, icon: "display", shown: true)
+        ]
+        for expanded in [false, true] {
+            let railSize = CGSize(width: PresenterSourceRail.width(expanded: expanded), height: PresenterSourceRail.height(for: 3, expanded: expanded))
+            let view = VStack(spacing: 10) {
+                Text(expanded ? "Expand the stack. Check Recording under every source." : "In Presenter, click a thumbnail to switch views.")
+                    .font(.system(size: 21, weight: .medium))
+                HStack {
+                    Image(decorative: expanded ? first : second, scale: 1).resizable().scaledToFit().frame(width: 720, height: 405)
+                    PresenterSourceRail(sources: items, focused: expanded ? .screen(0) : .screen(1), activeSpeaker: false,
+                        canUseActiveSpeaker: true, expanded: expanded, size: railSize, focus: { _ in }, showAll: {},
+                        showSpeaker: {}, toggleExpanded: {}, hover: {}, thumbnails: thumbs)
+                }
+            }.frame(width: 1088, height: 612).background(Color(white: 0.14)).foregroundStyle(.white)
+            try await save(view, CGSize(width: 1088, height: 612), expanded ? "sources-5" : "sources-4", wait: 0.3)
+        }
+    }
+
     func testAngleGuide() async throws {
         let canvas = CGSize(width: 1088, height: 612)
         model.clock.width = 1280

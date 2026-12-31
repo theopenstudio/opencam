@@ -59,7 +59,7 @@ final class PresentRim: NSView {
                 let across = min(Double(x), Double(side - 1 - x)) / 2 + 0.25, up = min(Double(y), Double(side - 1 - y)) / 2 + 0.25
                 let cx = corner - across, cy = corner - up
                 let inside = cx > 0 && cy > 0 ? corner - (cx * cx + cy * cy).squareRoot() : min(across, up)
-                let line = min(1, max(0, (4 - inside) / 2.5)), left = max(0, 1 - max(0, inside) / depth)
+                let line = min(1, max(0, (6.5 - inside) / 3)), left = max(0, 1 - max(0, inside) / depth)
                 alphas[y * side + x] = UInt8(255 * max(0.95 * line, 0.5 * left * left * left))
             }
         }

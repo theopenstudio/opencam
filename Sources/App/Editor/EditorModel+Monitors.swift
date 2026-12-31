@@ -100,6 +100,9 @@ struct MonitorItems: View {
                 }
             }
         }
+        if edit.hasRecordedMouse {
+            Button("Follow Recorded Mouse") { edit.followRecordedMouse() }
+        }
         FilmedItems(edit: edit, time: time)
     }
 }

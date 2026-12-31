@@ -148,6 +148,95 @@ final class PresentMonitorsTests: XCTestCase {
         XCTAssertTrue(scene.file.scene(at: 0.5).isJustMe)
     }
 
+    func testNewShareTakesFocusAndKeepsThePreviousCapture() async throws {
+        try await presenting([one])
+        present.focus(.screen(0))
+        present.turn(two, on: true)
+        try await wait("new share is focused") { self.present.focusedSource == .screen(1) && self.present.monitors.count == 2 }
+        XCTAssertEqual(shown.first, .screen(1))
+        XCTAssertTrue(shown.contains(.screen(0)))
+        XCTAssertTrue(scene.capture(of: .screen(0)) === scene.screen)
+        XCTAssertTrue(scene.capture(of: .screen(1)) === captures[92])
+        XCTAssertTrue(model.isTaking)
+        present.showAllSources()
+        XCTAssertNil(present.focusedSource)
+        XCTAssertTrue(shown.contains(.screen(0)))
+        XCTAssertTrue(shown.contains(.screen(1)))
+    }
+
+    func testPinnedScreenStaysOnTheRecordingWhenAnotherScreenIsAdded() async throws {
+        try await presenting([one])
+        present.pin(.screen(0))
+        present.turn(two, on: true)
+        try await wait("second capture is ready") { self.present.monitors.count == 2 }
+        XCTAssertEqual(present.pinnedSource, .screen(0))
+        XCTAssertEqual(shown.filter(\.isScreen), [.screen(0)])
+        XCTAssertNotNil(scene.capture(of: .screen(1)))
+        stay(on: two)
+        XCTAssertEqual(shown.filter(\.isScreen), [.screen(0)])
+        present.pin(.screen(0))
+        XCTAssertNil(present.pinnedSource)
+        XCTAssertEqual(present.focusedSource, .screen(0))
+    }
+
+    func testFollowMeUsesClickedShareUntilAnotherClickOrDisplayTransition() async throws {
+        try await presenting()
+        present.followMe()
+        XCTAssertTrue(present.followingMe)
+        XCTAssertEqual(present.followedSource, .screen(0))
+
+        // Treat the second capture as a shared window clicked on the first display.
+        present.windowForFollowClick = { _ in (123, 456) }
+        present.sourceForFollowWindow = { id, _ in id == 123 ? .screen(1) : nil }
+        present.followClick()
+        XCTAssertEqual(present.followedSource, .screen(1))
+        XCTAssertEqual(shown.filter(\.isScreen), [.screen(1)])
+        XCTAssertEqual(present.monitor, one)
+
+        present.windowForFollowClick = { _ in (999, 456) }
+        mouse = CGPoint(x: 300, y: 300)
+        clock += 2
+        present.look()
+        XCTAssertEqual(present.followedSource, .screen(1))
+        present.followClick()
+        XCTAssertEqual(present.followedSource, .screen(0))
+
+        mouse = CGPoint(x: two.frame.midX, y: two.frame.midY)
+        present.look()
+        XCTAssertEqual(present.followedSource, .screen(0))
+        clock += 1
+        present.look()
+        XCTAssertEqual(present.followedSource, .screen(1))
+        XCTAssertEqual(present.monitor, two)
+    }
+
+    func testActiveSpeakerHoldsThroughNoiseAndSwitchesAfterDwell() {
+        let guest = CardSource.guest("guest")
+        var speaker = PresenterSpeaker()
+        XCTAssertEqual(speaker.pick(from: [(.me, -20), (guest, -37)], at: 0), .me)
+        XCTAssertEqual(speaker.pick(from: [(.me, -20), (guest, -17)], at: 0.2), .me)
+        XCTAssertEqual(speaker.pick(from: [(.me, -30), (guest, -17)], at: 0.4), .me)
+        XCTAssertEqual(speaker.pick(from: [(.me, -30), (guest, -17)], at: 1.1), guest)
+        XCTAssertEqual(speaker.pick(from: [(.me, -80), (guest, -80)], at: 1.3), guest)
+        XCTAssertEqual(speaker.pick(from: [(.me, -80)], at: 1.5), .me)
+    }
+
+    func testSoloPresenterCanFocusTheSecondAngleAndKeepTheScreen() async throws {
+        try await presenting([one])
+        XCTAssertFalse(scene.podcast)
+        scene.secondChanged(CGSize(width: 1920, height: 1080))
+        XCTAssertTrue(present.sourceRail.contains { $0.source == .camera2 })
+        present.focus(.camera2)
+        XCTAssertEqual(present.focusedSource, .camera2)
+        XCTAssertEqual(shown.first, .camera2)
+        XCTAssertTrue(shown.contains(.screen(0)))
+        XCTAssertTrue(scene.capture(of: .screen(0)) === scene.screen)
+        present.pin(.camera2)
+        XCTAssertEqual(present.pinnedSource, .camera2)
+        XCTAssertEqual(shown, [.camera2])
+        XCTAssertTrue(scene.capture(of: .screen(0)) === scene.screen)
+    }
+
     func testWithNoTakeAllAreThereFromTheStart() async throws {
         engine.turnOff()
         mouse = CGPoint(x: two.frame.midX, y: two.frame.midY)

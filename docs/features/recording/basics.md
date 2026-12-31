@@ -107,6 +107,8 @@ Every way a recording could end:
 
 ## How to
 
+In Presenter or the floating controls, click **End Session**. The same bar now offers **End and Save** and **Keep Recording**. If paused, **Stay Paused** leaves it paused. A solo recording also offers a trash button that asks again before discarding. If you do nothing, the controls return after twelve seconds and your take stays open.
+
 Use the top bar to start a new recording or pause and resume one. Choose End, then save or cancel with X. Trash requires confirmation. When another camera is available, choose **Add camera** beside the mic. In **Picture**, expand Camera 1 for zoom and format, or Camera 2 for preview and removal.
 
 Cmd Delete asks beside the recording controls. Return or Esc keeps recording. Choose **Close room** in a room or **End Session** alone. Choose Discard Recording and Close Room or Discard Recording and Close Studio and confirm. Use **Put it back** on Home to recover the take. Earlier takes and existing backup copies stay intact.
@@ -131,6 +133,8 @@ Switch apps, minimize OpenCam or visit another page during a take, even while pa
 15. To look at something else while you record, click any page at the left. The floating controls show the time. Click the return arrow to go back. You can close the window too: the menu bar has the time and the buttons.
 
 ## Decisions
+
+- 2026-12-31. Keep the End Session answers in the same panel so another window cannot cover them or receive the first click. Put Save away from End Session and ignore answers from a different take.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

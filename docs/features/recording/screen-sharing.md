@@ -29,6 +29,16 @@ Show your screen while you talk. Everything about the shared screen is here, als
 
 ## How to
 
+In the editor, move the playhead to the part you want to change. Hover over a picture under the preview for its name. Click it or press the number shown. With three or more screens in a horizontal take, try 3 for all side by side, 4 for a large view with a stack beside it, or 5 for you beside the main screen. A desk camera counts as a screen here.
+
+Right-click a bar in the editor’s View row and select **Follow Recorded Mouse**. For a new take with mouse history, this switches screens over kept footage. Spans without a shared source keep their layout. Use Cmd Z to undo the entire pass.
+
+Click a picture to focus it. Click a small preview above the frame to bring back a screen or second angle. Open Screen for named choices. Privacy counts excluded apps and windows.
+
+In Studio, click **Sources** to choose a camera, desk or screen. **Show all** brings the inputs back together. While recording this changes the layout and leaves each input running. In the editor, pause on a View section, choose **Sources**, then pick a recorded input. This changes the exported view for that section. **Restore Layout** returns to its previous arrangement while that unchanged section is still open in this editing session. Undo also works.
+
+With two screens in **Side by side**, drag the divider to trade space. Each side keeps at least 25% of the available room. Double-click the divider to reset. For free placement, drag a card or its corner in the paused editor.
+
 Tick displays and click Add selected, or choose App or window. Add screen works during a take.
 
 1. Click Add screen: in the Studio's bar, on Home above the picture, or over the picture. Tick displays and click Add selected. When a screen is selected, the Screen menu holds the layout, change, remove and Fill controls. Frame stays at the right of the shared hover bar.
@@ -55,6 +65,14 @@ Tick displays and click Add selected, or choose App or window. Add screen works 
 7. The row under the video changes the layout at the playhead. In This part: Use for the Whole Take, Split View Here to change only what comes after, Join with the Part Before, Swap Sides, Fill, Margins, Reset Places, and Layout Changes for the whole take. In a small window, all of it is in the Layout menu next to Original.
 
 ## Decisions
+
+- 2026-12-31. The row passes the displayed choice directly to the editor. Rebuilding a different list for a desk camera dropped clicks. The latest choice wins if face detection is still running.
+
+- 2026-12-31. Remember shared source changes independently of the live pin. Offer one reversible editing pass on takes with matching video.
+
+- 2026-12-31. Put source selection before removal. Keep offscreen sources accessible from the header.
+
+**1.157** Named source choices let people go directly to a picture. A bounded divider keeps the neighboring screen reachable.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

@@ -18,6 +18,14 @@ package final class ScreenCapture: NSObject {
             if let body, let latest { body(latest, cropNow(latest)) }
         }
     }
+    /// The last frame from this capture, cropped like the preview. Leaves the call's picture observer alone.
+    package func thumbnail(_ done: @escaping (CGImage) -> Void) {
+        queue.async { [self] in
+            guard let latest else { return }
+            thumbnails.make(latest, crop: cropNow(latest), limit: 320, done)
+        }
+    }
+    private lazy var thumbnails = SmallPictures()  // queue
     private var onPicture: ((CVPixelBuffer, CGRect?) -> Void)?  // queue
     private func cropNow(_ image: CVPixelBuffer) -> CGRect? {
         look.flatMap { $0.frame == CGSize(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image)) ? $0.crop : nil }
@@ -37,6 +45,9 @@ package final class ScreenCapture: NSObject {
     package var develop: ((CVPixelBuffer) -> CVPixelBuffer?)?  // showing
     private let showing = DispatchQueue(label: "recorder.screen.show", qos: .userInteractive)
     private var isShowing = false  // queue
+    private let activity = VideoActivity()
+    package var writingScreen: Bool { timing && activity.recent }
+
     private var writer: ScreenWriter?  // queue
     private var timer: DispatchSourceTimer?  // queue
     private var timing = false  // main: a take is in progress
@@ -353,6 +364,18 @@ package final class ScreenCapture: NSObject {
     /// The monitor that is shared whole. nil: none, or a window or an app. Main thread.
     package private(set) var monitorID: CGDirectDisplayID?
 
+    /// Match only the scope the user picked. An entire display never implicitly
+    /// registers every window on it, and a single window never registers its app.
+    package var sharedWindowIDs: Set<CGWindowID> {
+        guard #available(macOS 15.2, *), let picked, picked.style == .window else { return [] }
+        return Set(picked.includedWindows.map(\.windowID))
+    }
+
+    package var sharedProcessIDs: Set<pid_t> {
+        guard #available(macOS 15.2, *), let picked, picked.style == .application else { return [] }
+        return Set(picked.includedApplications.map(\.processID))
+    }
+
     static func monitor(_ filter: SCContentFilter) -> CGDirectDisplayID? {
         guard filter.style == .display else { return nil }
         if #available(macOS 15.2, *), let id = filter.includedDisplays.first?.displayID { return id }
@@ -475,7 +498,8 @@ package final class ScreenCapture: NSObject {
         timing = true
         queue.async { [self] in
             self.voice = voice
-            writer = ScreenWriter(url: url(0))
+            activity.reset()
+            writer = ScreenWriter(url: url(0), activity: activity)
             finishing = DispatchGroup()
             troubles = []
             lost = 0
@@ -502,7 +526,7 @@ package final class ScreenCapture: NSObject {
         guard let old = writer.size, old != dims, source + 1 < Self.most else { return writer }
         close(writer, at: now)
         source += 1
-        let next = ScreenWriter(url: urls(source)), n = source, crop = look.flatMap { $0.frame == dims ? $0.crop : nil }
+        let next = ScreenWriter(url: urls(source), activity: activity), n = source, crop = look.flatMap { $0.frame == dims ? $0.crop : nil }
         self.writer = next
         fresh = true
         DispatchQueue.main.async {
@@ -671,7 +695,11 @@ package final class ScreenWriter {
     private var held: CVPixelBuffer?
     private var problem: String?
 
-    init(url: URL) { self.url = url }
+    private let activity: VideoActivity
+    init(url: URL, activity: VideoActivity = VideoActivity()) {
+        self.url = url
+        self.activity = activity
+    }
 
     func append(_ image: CVPixelBuffer, at t: CMTime) {
         guard problem == nil else { return }
@@ -690,6 +718,7 @@ package final class ScreenWriter {
         guard input.isReadyForMoreMediaData else { lost += 1; return }
         if adaptor.append(image, withPresentationTime: t) {
             last = t.seconds
+            activity.accept()
             held = image
             count += 1
         } else {

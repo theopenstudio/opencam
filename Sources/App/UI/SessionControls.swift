@@ -77,7 +77,10 @@ struct SessionEnd: View {
 
     // Keep the other app active while confirming End Session. Neither panel takes keys.
     func updateQuestion() {
-        guard let panel, let end = app.ending, end.byControls else {
+        // The session question takes the place of the controls in the same window.
+        // Disable window dragging while either answer is under the pointer.
+        (panel?.contentView as? SnippetHost<MiniTransport>)?.drags = app.ending?.why != .session
+        guard let panel, let end = app.ending, end.byControls, end.why != .session else {
             question?.close()
             question = nil
             return
@@ -124,7 +127,9 @@ struct MiniTransport: View {
             item("camera", "Copy screenshot") { app.copyDisplay() }
             item("arrow.uturn.backward", "Back to Studio") { app.showWindow(); app.backToTake() }
         }
-        .padding(.horizontal, 12).frame(height: 44).foregroundStyle(.white).icy(22)
+        .padding(.horizontal, 12).frame(height: 44)
+        .sessionAnswers(app)
+        .foregroundStyle(.white).icy(22)
         .environment(\.colorScheme, .dark)
     }
 
@@ -148,5 +153,61 @@ extension AppModel {
             let message = copied ? "Screenshot copied" : "Could not copy this screen"
             if present.isOn { present.say(copied ? .done(message) : .cant(message)) } else { show(message) }
         }
+    }
+}
+
+/// Keep the same panel and hit area, even when another app has keyboard focus.
+/// Save sits at the far right, away from the original End Session click.
+extension View {
+    @MainActor func sessionAnswers(_ app: AppModel?) -> some View {
+        let asked = app?.ending?.why == .session
+        return self.opacity(asked ? 0 : 1)
+            .allowsHitTesting(!asked)
+            .accessibilityHidden(asked)
+            .overlay {
+                if asked, let app, let question = app.ending {
+                    SessionAnswers(app: app, question: question, movie: app.liveMovie)
+                }
+            }
+    }
+}
+
+struct SessionAnswers: View {
+    let app: AppModel
+    let question: EndQuestion
+    let movie: URL?
+
+    enum Choice { case keep, save, discard }
+
+    func answer(_ choice: Choice) {
+        guard app.isTaking, app.liveMovie == movie, app.ending == question, question.why == .session else { return }
+        switch choice {
+        case .keep: app.keepRecording()
+        case .save: app.endAnyway()
+        case .discard: app.discardSession()
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("End session?").font(.kit(.small)).fontWeight(.semibold).lineLimit(1)
+            Spacer(minLength: 0)
+            Button(app.state == .paused ? "Stay Paused" : EndQuestion.keep) { answer(.keep) }
+                .buttonStyle(.pill)
+            if question.soloSession {
+                Button { answer(.discard) } label: { Image(systemName: "trash") }
+                    .buttonStyle(.pill).foregroundStyle(Kit.warn)
+                    .accessibilityLabel("Discard recording and close Studio")
+                    .help("Ask before moving this recording to Trash.")
+            }
+            Button("End and Save") {
+                if let event = NSApp.currentEvent, event.type == .leftMouseUp, event.clickCount > 1 { return }
+                answer(.save)
+            }
+            .buttonStyle(.pillMain)
+        }
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .focusable(false)
     }
 }

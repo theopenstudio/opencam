@@ -40,6 +40,7 @@ package final class SecondWriter {
     /// Called once, on whatever queue broke it.
     package var onProblem: ((String) -> Void)?
     package var problem: String? { lock.withLock { _problem } }
+    let videoActivity = VideoActivity()
     package var hasFrames: Bool { lock.withLock { last.isValid } }
     var isDetached: Bool { lock.withLock { detached } }
     private var _offset: Double?
@@ -78,6 +79,7 @@ package final class SecondWriter {
             return fail(writer?.error?.localizedDescription ?? "The second camera's file stopped accepting frames")
         }
         lock.withLock { last = at }
+        videoActivity.accept()
     }
 
     private func open(first sb: CMSampleBuffer) throws {

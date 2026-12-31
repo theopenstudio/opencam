@@ -223,6 +223,7 @@ extension SceneLayout {
     package func inMode(_ mode: Mode, _ shape: FrameShape) -> SceneLayout {
         var new = self
         new.arrangement = nil
+        new.monitorSplit = nil
         new.cards = nil
         new.screenSide = nil
         new.gaps = nil
@@ -321,6 +322,7 @@ extension SceneLayout {
     private func with(_ arrangement: Arrangement, _ on: [CardSource], off: [CardSource], _ shape: FrameShape, keeping: Bool = false) -> SceneLayout {
         var new = self
         new.arrangement = arrangement
+        if arrangement != .monitors { new.monitorSplit = nil }
         new.stack = nil
         // On, unless somebody turned it off.
         new.gaps = gaps ?? true

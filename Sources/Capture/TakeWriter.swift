@@ -155,6 +155,7 @@ package final class TakeWriter {
 
     func countDrop() { lock.withLock { if pauses.last.map({ $0.end != nil }) ?? true { _dropped += 1 } } }
     var dropped: Int { lock.withLock { _dropped } }
+    let videoActivity = VideoActivity()
     var hasStarted: Bool { lock.withLock { _t0 != nil } }
 
     /// File time for a capture time, or nil when it falls inside a pause or before the start.
@@ -231,6 +232,7 @@ package final class TakeWriter {
         guard let copy, videoIn.append(copy) else {
             return fail(writer?.error?.localizedDescription ?? "The video file stopped accepting frames")
         }
+        if sb !== lastFrame { videoActivity.accept() }
         lastVideo = t
         lastFrame = sb
         let sound = Double(framesOut) / Self.rate

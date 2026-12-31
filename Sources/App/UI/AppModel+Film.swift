@@ -7,6 +7,27 @@ import SwiftUI
 
 /// The second camera's job: another angle, the desk from above, or a whiteboard.
 extension AppModel {
+    /// A layout change alone never starts or stops a writer.
+    func sourceRecordingStatus(_ source: CardSource) -> String {
+        let writing: Bool
+        switch source {
+        case .guest: return "Remote"
+        case .me:
+            guard cameraOn else { return "Offline" }
+            writing = (engine as? CaptureEngine)?.writingCamera(second: false) == true
+        case .camera2:
+            guard secondID != nil else { return "Offline" }
+            writing = (engine as? CaptureEngine)?.writingCamera(second: true) == true
+        case .screen:
+            guard let capture = scene.capture(of: source) else { return "Offline" }
+            if source == scene.filmed?.source && filmStopped { return "Offline" }
+            writing = capture.writingScreen
+        }
+        guard isTaking else { return "Preview" }
+        if state == .paused { return "Paused" }
+        return writing ? "REC" : "Waiting"
+    }
+
     /// What it does here and now.
     var jobNow: CameraJob { inPodcast ? .angle : secondJob }
     /// The camera the jobs are about. nil: they are not shown.

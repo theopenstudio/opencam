@@ -4,7 +4,7 @@ import SwiftUI
 /// It opens by itself once for each edition, after the tour, and again from Help, Settings and the How to card.
 enum WhatsNewGuide {
     /// Change this when the guide gets new pages, and it opens by itself once more.
-    static let edition = "1.156"
+    static let edition = "1.157"
     static let seenKey = "whatsNewSeen"
 
     struct Page: Identifiable {
@@ -27,7 +27,23 @@ enum WhatsNewGuide {
     static func markSeen(_ defaults: UserDefaults = .standard) { defaults.set(edition, forKey: seenKey) }
 
     static let pages: [Page] = [
-        .init(title: "New in 1.156", symbol: "video.badge.plus",
+        .init(title: "New in 1.157", symbol: "rectangle.on.rectangle",
+              lead: "Choose what to show, then fine-tune the cut.",
+              steps: [
+                  "Add a camera beside the mic. Click End Session, then End and Save in the same bar.",
+                  "Click a thumbnail in Studio or Presenter to feature a camera or screen.",
+                  "Save to a new project or use Screen recordings. Only live rooms appear.",
+                  "Choose Edit for skills or AI Overlays to review suggestions beside the video."
+              ], picture: .editor, more: "Focus a source"),
+        .init(title: "Switch views while recording", symbol: "rectangle.stack",
+              lead: "Choose what fills the frame and see which sources are recording.",
+              steps: [
+                  "Click a picture in Studio. Look above the preview for screens outside the frame.",
+                  "In Presenter, use Follow me to switch as you work. Pin a view to keep it on screen.",
+                  "Check Recording under the desk camera. Paused or Waiting means it is not writing new frames.",
+                  "In the editor, right-click View and pick Follow Recorded Mouse. Cmd Z undoes it."
+              ], picture: .editor, more: "Presenter mode, step by step"),
+        .init(title: "Record and organize", symbol: "video.badge.plus",
               lead: "Start a recording at the top and add an angle as you go.",
               steps: [
                   "Click Add camera beside the mic. Open Picture to manage each camera.",

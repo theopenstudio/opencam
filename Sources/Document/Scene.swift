@@ -90,6 +90,11 @@ package struct SceneLayout: Codable, Equatable {
     package var faces: FaceShape?
     /// The picture behind the tiles: its file's name in the project's assets. nil: the plain color, as in every take from before it was there. It is drawn by who draws the layout, never recorded.
     package var behind: String?
+    /// Share of the available space allocated to the first of two monitor tiles.
+    package var monitorSplit: Double?
+    package static func boundedSplit(_ value: Double) -> Double {
+        value.isFinite ? min(0.75, max(0.25, value)) : 0.5
+    }
 
     /// The camera's picture is zoomed in.
     package var isZoomed: Bool { (zoom ?? 1) > 1.0001 }
@@ -139,6 +144,9 @@ package struct SceneLayout: Codable, Equatable {
         (arrangement, cards, stack) = (known, all, nil)
         screenSide = try? c.decodeIfPresent(ScreenSide.self, forKey: .screenSide)
         gaps = try? c.decodeIfPresent(Bool.self, forKey: .gaps)
+        if let value = try? c.decode(Double.self, forKey: .monitorSplit) {
+            monitorSplit = Self.boundedSplit(value)
+        }
         // A shape from a newer version: circles.
         faces = try? c.decodeIfPresent(FaceShape.self, forKey: .faces)
     }
@@ -250,6 +258,17 @@ package struct SceneFile: Codable, Equatable {
         }
     }
 
+    /// A change in the shared source under the pointer, in seconds within this recording file.
+    package struct PointerChange: Codable, Equatable {
+        package let at: Double
+        package let screen: Int?
+
+        package init(at: Double, screen: Int?) {
+            self.at = at
+            self.screen = screen
+        }
+    }
+
     package static let plain = "recorder.scene/1", withCards = "recorder.scene/2"
     package var schema = plain
     package var frame = FrameShape.native
@@ -258,6 +277,8 @@ package struct SceneFile: Codable, Equatable {
     package var smooth: Bool?
     /// The screens a camera filmed: a desk, a whiteboard. nil: none. See `FilmedScreen`. New in 1.138.
     package var filmed: [FilmedScreen]?
+    /// Only changes of shared source. A nil screen marks a transition off the recorded sources.
+    package var pointerHistory: [PointerChange]?
 
     package static func url(for movie: URL) -> URL { movie.deletingPathExtension().appendingPathExtension("scene.json") }
     /// A take has one for each size of screen it recorded.
@@ -491,7 +512,7 @@ package struct SceneFile: Codable, Equatable {
         self.changes = changes
     }
 
-    private enum CodingKeys: String, CodingKey { case schema, frame, changes, smooth, filmed }
+    private enum CodingKeys: String, CodingKey { case schema, frame, changes, smooth, filmed, pointerHistory }
 
     /// The new number only where there are cards, so nothing else in a folder looks new to an older version.
     package func encode(to encoder: Encoder) throws {
@@ -501,5 +522,6 @@ package struct SceneFile: Codable, Equatable {
         try c.encode(changes, forKey: .changes)
         try c.encodeIfPresent(smooth, forKey: .smooth)
         try c.encodeIfPresent(filmed, forKey: .filmed)
+        try c.encodeIfPresent(pointerHistory, forKey: .pointerHistory)
     }
 }

@@ -12,12 +12,14 @@ struct LayoutRow: View {
     var keys = true
     /// On as many lines as it takes, for a place that is narrow and tall.
     var wraps = false
-    /// For a screen recording: its own ways, drawn with the screen as the main picture. nil: the ones that fit `sources`.
-    var own: [LayoutChoice]?
-    let pick: (SceneLayout) -> Void
+    /// Draw screen recordings with the display as the main picture.
+    var ofScreen = false
+    // Use the exact choices that the keyboard and menus use. A desk changes the row.
+    var offered: [LayoutChoice]?
+    let pick: (LayoutChoice) -> Void
 
     var body: some View {
-        let choices = own ?? LayoutChoices.row(current, has: sources, shape)
+        let choices = offered ?? LayoutChoices.row(current, has: sources, shape)
         if wraps, !choices.isEmpty {
             Flow(spacing: 5, line: 5) { pictures(choices, 24, 5) }
                 .accessibilityElement(children: .contain).accessibilityLabel("Layout")
@@ -43,9 +45,9 @@ struct LayoutRow: View {
     private func pictures(_ choices: [LayoutChoice], _ height: Double, _ side: Double) -> some View {
         let ratio = frame.width > 0 && frame.height > 0 ? frame.width / frame.height : 16.0 / 9
         return ForEach(Array(choices.enumerated()), id: \.element.id) { i, choice in
-                Button { pick(choice.scene) } label: {
+                Button { pick(choice) } label: {
                     HStack(spacing: 5) {
-                        LayoutSketch(scene: choice.scene, has: sources, frame: CGSize(width: ratio, height: 1), camera: camera, screen: screen, ofScreen: own != nil)
+                        LayoutSketch(scene: choice.scene, has: sources, frame: CGSize(width: ratio, height: 1), camera: camera, screen: screen, ofScreen: ofScreen)
                             .frame(width: height * ratio, height: height)
                         if keys { Text("\(i + 1)").font(.kit(.tag)).monospacedDigit() }
                     }
@@ -69,7 +71,7 @@ struct LiveLayoutRow: View {
     var body: some View {
         let frame = scene.picture?.size ?? (scene.frame == .tall ? CGSize(width: 9, height: 16) : CGSize(width: 16, height: 9))
         LayoutRow(sources: scene.sources, current: scene.rowScene, shape: scene.frame, frame: frame,
-                  camera: scene.frame == .native ? frame : CGSize(width: 16, height: 9), screen: scene.mainSize ?? CGSize(width: 16, height: 9), wraps: wraps) { scene.use($0) }
+                  camera: scene.frame == .native ? frame : CGSize(width: 16, height: 9), screen: scene.mainSize ?? CGSize(width: 16, height: 9), wraps: wraps, offered: scene.choices) { scene.use($0.scene) }
             .environment(\.filmedKinds, scene.filmedKinds)
     }
 }

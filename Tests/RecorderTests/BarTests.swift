@@ -6,6 +6,28 @@ import XCTest
 
 /// Looking back on the recording bar.
 final class BarTests: XCTestCase {
+    func testSelectionGripPicksNearestVisibleEdge() {
+        XCTAssertEqual(BarSelectionEdge.hit(101, left: 100, right: 106, width: 300), .left)
+        XCTAssertEqual(BarSelectionEdge.hit(104, left: 100, right: 106, width: 300), .right)
+        XCTAssertNil(BarSelectionEdge.hit(0, left: -4, right: 100, width: 300))
+        XCTAssertNil(BarSelectionEdge.hit(130, left: 100, right: 106, width: 300))
+    }
+
+    func testSelectionEdgesStayInsideTakeAndKeepOppositeEdgeFixed() {
+        XCTAssertEqual(BarSelectionEdge.left.resized(to: -30, anchor: 20, duration: 50), 0...20)
+        XCTAssertEqual(BarSelectionEdge.right.resized(to: 80, anchor: 20, duration: 50), 20...50)
+        XCTAssertEqual(BarSelectionEdge.left.resized(to: 30, anchor: 20, duration: 50), 19.99...20)
+        XCTAssertEqual(BarSelectionEdge.right.resized(to: 10, anchor: 20, duration: 50), 20...20.01)
+    }
+
+    func testSelectionCanAutoscrollInEitherDirection() {
+        XCTAssertEqual(BarSelectionEdge.scrollSpeed(at: 200, width: 400), 0)
+        XCTAssertEqual(BarSelectionEdge.scrollSpeed(at: 20, width: 400), -270)
+        XCTAssertEqual(BarSelectionEdge.scrollSpeed(at: 380, width: 400), 270)
+        XCTAssertEqual(BarSelectionEdge.scrollSpeed(at: -100, width: 400), -540)
+        XCTAssertEqual(BarSelectionEdge.scrollSpeed(at: 500, width: 400), 540)
+    }
+
     func testAxisClosesUpCuts() {
         let a = BarAxis(cuts: [2...4, 6...7], length: 10, closed: true)
         XCTAssertEqual(a.length, 7)

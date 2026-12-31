@@ -72,6 +72,28 @@ final class SecondCameraTests: XCTestCase {
         main.pause(at: at(8))
     }
 
+    func testRecordingRequiresRecentAcceptedFrames() {
+        let activity = VideoActivity()
+        XCTAssertFalse(activity.recent(at: 1))
+        activity.accept(at: 2)
+        XCTAssertTrue(activity.recent(at: 3))
+        XCTAssertFalse(activity.recent(at: 5))
+        activity.accept(at: 6)
+        activity.reset()
+        XCTAssertFalse(activity.recent(at: 6))
+    }
+
+    @MainActor func testSoloAngleCanBeFocusedWithoutRemovingFirstCamera() {
+        let scene = SceneModel()
+        scene.soloAngle = true
+        scene.secondChanged(CGSize(width: 1920, height: 1080))
+        scene.focus(.camera2)
+        XCTAssertEqual(scene.scene.shownCards, [.camera2])
+        XCTAssertEqual(scene.sources, [.me, .camera2])
+        scene.showAllSources()
+        XCTAssertEqual(Set(scene.scene.shownCards), [.me, .camera2])
+    }
+
     func testOffsetThroughPauses() async throws {
         let files = try CaptureEngine.newFiles(root: dir, date: Date())
         let main = TakeWriter(files: files, codec: .hevc, fps: 30, channels: 1)

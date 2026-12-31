@@ -68,10 +68,10 @@ package enum LayoutChoices {
         if let first = screens.first, screens.count > 1 || first != .screen(0) {
             // Monitors recorded at the same time, or what is left of them. Each layout is about the main one.
             let main = now.mainScreen.flatMap { has.contains($0) ? $0 : nil } ?? first
-            if screens.count > 1, screens.contains(where: { names[$0] != nil }) {
+            if screens.count == 2, screens.contains(where: { names[$0] != nil }) {
                 // Your screen and your desk are different things to show, so each has a number of its own, which stays the same whichever is big.
                 out += screens.map { one(make(.round, $0), "Me over \(SceneLayout.name($0, names).lowercased())") }
-                if screens.count == 2 { out.append(one(make(.monitors), "All side by side")) }
+                out.append(one(make(.monitors), "All side by side"))
                 if !tall { out += [.beside, .side].map { one(make($0)) } }
                 return out + screens.map { one(make(.solo, $0), "Only \(SceneLayout.name($0, names).lowercased())") }
             }

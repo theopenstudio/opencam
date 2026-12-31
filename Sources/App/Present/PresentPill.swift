@@ -290,6 +290,7 @@ struct PresentPill: View {
         .padding(.trailing, 4)
         .disabled(starting)
         .frame(width: PillPlaces.size(chat: chat, ends: room, hidden: !hidden.isEmpty).width, height: PillPlaces.height, alignment: .leading)
+        .sessionAnswers(model?.app)
         .foregroundStyle(.white)
         .background { PillGrip.Host(says: (noCamera ? "No camera is connected. " : "") + "Drag to move this. Right-click for a corner.").accessibilityHidden(true) }
         .icy(PillPlaces.height / 2)

@@ -2,6 +2,17 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.157 (2026-12-31)
+
+- Fixed layout buttons that ignored clicks on takes with a desk camera and multiple displays. Rapid clicks keep the last choice.
+- End Session now replaces the Presenter and floating controls with explicit choices. Keep Recording and Stay Paused return to the same take.
+
+- Follow Recorded Mouse in the editor uses shared source history from new takes, independently of the live presentation. Undo reverses the pass.
+- Presenter shows compact or expanded previews, per-source recording status, Follow me, pinned views, automatic focus on new screens and a wider glow around shared displays. Choose a speaker with a screen or switch manually.
+- Click a Studio tile or a thumbnail above the picture to bring it forward. Drag selection handles against the edge to scroll the recording bar.
+- Choose a named source in Studio or the editor. Focus one, return to the layout, or drag the divider between two screens. Each keeps at least a quarter of the available space.
+- The first page of What's new summarizes recording, folders, sources and AI editing.
+
 ## 1.156 (2026-12-31)
 
 - Add an angle between camera and mic, even in a paused solo take. Picture groups controls by camera. Removing Camera 2 keeps its recorded frames.
