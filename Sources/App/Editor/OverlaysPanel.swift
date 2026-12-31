@@ -104,7 +104,7 @@ private struct SuggestionReview: View {
                         if review.drafts.isEmpty { begin() } else { replacing = true }
                     }
                     .disabled(edit.said.isEmpty || edit.notReady != nil)
-                    .howTo("Suggest Notes")
+                    .howTo("Suggest Notes, step by step")
                     .confirmationDialog("Replace these suggestions, including edits and approvals?", isPresented: $replacing) {
                         Button("Replace Suggestions", role: .destructive) { begin() }
                     }
@@ -125,7 +125,7 @@ private struct SuggestionReview: View {
                 Text("\(review.approved.count) approved of \(review.drafts.count)").font(.caption).foregroundStyle(.quiet)
                 Button("Make Approved Overlays") { model.makeOverlays(approvedOnly: true) }
                     .buttonStyle(.pillMain).disabled(review.approved.isEmpty || model.exporting)
-                    .howTo("Suggest Notes")
+                    .howTo("Suggest Notes, step by step")
                 ForEach(review.drafts) { draft in
                     KitLine()
                     Button { edit.seek(draft.note.start) } label: {
