@@ -8,6 +8,33 @@ final class AIJobTests: XCTestCase {
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     override func tearDown() { try? FileManager.default.removeItem(at: root) }
 
+    func testVideoRequestsAndGatewayNames() throws {
+        try AIActivity.$root.withValue(root) {
+            let history = JobHistory(), store = JobStore(root: root)
+            let clip = root.appendingPathComponent("A/take.mov"), request = UUID()
+            func start(_ name: String, _ url: URL, _ batch: UUID?) -> AIActivity {
+                AIActivity(name, take: url, tool: "AI gateway", location: "Third party · OpenAI", requestID: batch)
+            }
+            let work = start("Clean up", clip, request)
+            start("Fillers", clip, request).finish()
+            start("Clean up", clip, nil).finish("Stopped", stopped: true)
+            start("Clean up", root.appendingPathComponent("B/take.mov"), nil).finish()
+            let live = history.read(store)
+            let rows = JobRow.rows(live)
+            XCTAssertEqual(rows.count, 2)
+            let video = try XCTUnwrap(rows.first { $0.video == clip })
+            XCTAssertEqual(video.face.id, work.id)
+            XCTAssertEqual(JobRow.requests(video.jobs).map { $0.jobs.count }.sorted(), [1, 2])
+            XCTAssertTrue(JobRow.Filter(text: "ChatGPT").fits(video.face.job))
+            XCTAssertTrue(video.face.job.activitySteps.first?.title.contains("ChatGPT") == true)
+            work.finish()
+            let finished = history.read(store)
+            XCTAssertEqual(JobRow.counts(finished), "Nothing is running")
+            let matches = JobRow.sections(finished, .init(show: .stopped)).flatMap(\.rows).flatMap(\.jobs)
+            XCTAssertEqual(matches.map(\.job.state), [.stopped])
+        }
+    }
+
     func testFeatureRunsAreVisibleWithoutEnablingClaude() throws {
         try AIActivity.$root.withValue(root) {
             let history = JobHistory(), store = JobStore(root: root)
@@ -152,6 +179,37 @@ extension AIJobTests {
             host.cacheDisplay(in: host.bounds, to: rep)
             try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path).appendingPathComponent(name + ".png"))
         }
+        let demo = AIActivity.$root.withValue(root) {
+            let clip = root.appendingPathComponent("Desk tour.mov"), batch = UUID()
+            for process in ["Fillers", "Repeats", "Clean up"] {
+                let run = AIActivity(process, take: clip, tool: "AI gateway", location: "Third party · OpenAI", requestID: batch)
+                run.step("Reading the transcript")
+                run.finish("Completed")
+            }
+            return AppModel(engine: PretendEngine())
+        }
+        demo.jobs.use(root, training: training, notes: root.appendingPathComponent("notes"))
+        defer { demo.jobs.quit() }
+        for _ in 0..<100 where demo.jobs.all.count < 4 { try await Task.sleep(for: .milliseconds(50)) }
+        let video = try XCTUnwrap(JobRow.rows(demo.jobs.all).first { $0.video != nil })
+        let request = try XCTUnwrap(JobRow.requests(video.jobs).first)
+        XCTAssertEqual(request.jobs.count, 3)
+        func scene(_ ids: Set<String>, _ caption: String = "") -> some View {
+            JobsRoom(model: demo, expanded: ids).padding(24).background(LinearGradient(colors: [Color(hex: 0x224c77), Color(hex: 0x483c57)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(alignment: .bottom) {
+                    if !caption.isEmpty {
+                        Text(caption).font(.system(size: 22, weight: .semibold)).foregroundStyle(.white)
+                            .padding(10).background(.black.opacity(0.85), in: Capsule()).padding(.bottom, 18)
+                    }
+                }
+        }
+        try await shoot(scene([], "Open a video to see its jobs."), "videos", 1280, 720)
+        try await shoot(scene([video.id], "Expand a Clean up run."), "requests", 1280, 720)
+        let both: Set<String> = [video.id, request.id]
+        try await shoot(scene(both, "Select a job to read its log."), "parts", 1280, 720)
+        demo.jobs.open(try XCTUnwrap(request.jobs.first { $0.job.process == "Clean up" }).id, inPanel: true)
+        try await shoot(scene(both, "Expand related jobs to compare their logs."), "log", 1280, 720)
+        try await shoot(scene(both).environment(\.fit, Fit.of(Fit.smallest)), "small", 620, 540)
         try await shoot(JobPageView(model: model, jobs: model.jobs, library: model.library, page: page).padding().background(Color.blue), "feature", 800, 600)
         try await shoot(JobUsageSummary(jobs: [f.job]).background(Color.black), "usage", 390, 430)
         try await shoot(Form { TrainingSettings(folder: training) }.formStyle(.grouped), "training", 610, 300)

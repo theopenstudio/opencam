@@ -110,8 +110,10 @@ final class Cleaner: ObservableObject {
         /// Something to tell the person once, like a model that was swapped.
         var notice: () -> String? = { Codex.Memory.shared.notice() }
 
+        var requestID: UUID?
+
         func activity(_ process: String, _ with: AIEngine, _ feature: AIFeature, _ movie: URL) -> AIActivity {
-            AIActivity(process, take: movie, tool: with.jobTool, location: with.location, model: AIRoute.model(feature, with, defaults))
+            AIActivity(process, take: movie, tool: with.jobTool, location: with.location, model: AIRoute.model(feature, with, defaults), requestID: requestID)
         }
 
         /// The one that was picked, with the model this feature uses. `deep` is for reading all of it for what was said twice.
@@ -248,6 +250,9 @@ final class Cleaner: ObservableObject {
     /// `uses` nil: each page's AI, as Settings says.
     func start(_ request: String, uses picked: Uses? = nil, for edit: EditorModel, _ source: Source = .init()) {
         guard done == nil else { return }
+        var batch = source
+        batch.requestID = UUID()
+        let source = batch
         let request = request.trimmingCharacters(in: .whitespacesAndNewlines), wish = Tidy.Wish(request)
         let isCut = edit.timeline.wordCuts()
         let words = edit.said.filter { $0.cut == nil && !isCut($0) }, lines = Tidy.lines(words)
@@ -307,7 +312,12 @@ final class Cleaner: ObservableObject {
                 self.record("Clean Up", read, edit, source, words: words, began: began, parts: out.parts, fillers: out.fillers, notes: notes, actions: actions)
                 self.finish((said.isEmpty ? "Nothing to cut was found." : "Cut \(said.formatted(.list(type: .and).locale(.init(identifier: "en_US")))). Cmd Z brings it all back.") + self.readBy(general: ranGeneral ? uses.general : nil, fillers: ranFillers ? uses.fillers : nil, source) + aside)
             } catch {
-                guard !Task.isCancelled else { return }
+                if Task.isCancelled {
+                    if let self, let edit {
+                        self.record("Clean Up", read, edit, source, words: words, began: began, error: "Stopped before applying cuts.", actions: actions)
+                    }
+                    return
+                }
                 let why = (error as? Trouble)?.errorDescription ?? "That didn't work: \(error.localizedDescription)"
                 if let self, let edit { self.record("Clean Up", read, edit, source, words: words, began: began, error: why, actions: actions) }
                 self?.finish(why)

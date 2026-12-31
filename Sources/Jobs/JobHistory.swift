@@ -37,6 +37,7 @@ package final class JobHistory {
             var job = Job(sentence: run.title, inputs: inputs, by: "OpenCam", now: Date(timeIntervalSince1970: run.started))
             job.id = id
             job.activity = run
+            job.group = run.requestID.map { "cleanup-" + $0.uuidString }
             job.next = nil
             job.state = state
             job.started = job.created
@@ -58,9 +59,18 @@ package final class JobHistory {
 }
 
 package extension Job {
+    var activityProvider: String? {
+        guard let a = activity, a.tool == "AI gateway" else { return nil }
+        switch a.location {
+        case "Third party · OpenAI": return "ChatGPT"
+        case "Third party · Anthropic": return "Claude"
+        default: return nil
+        }
+    }
+
     var activitySteps: [JobStep] {
         guard let a = activity else { return [] }
-        let label = [a.tool, a.model].compactMap { $0 }.joined(separator: " · ")
+        let label = [activityProvider, a.tool, a.model].compactMap { $0 }.joined(separator: " · ")
         var steps = [JobStep(.tool, label, step: "start", open: state == .working && a.steps == nil, at: created)]
         for (i, s) in (a.steps ?? []).enumerated() {
             let next = i + 1 < a.steps!.count ? a.steps![i + 1].at : a.ended

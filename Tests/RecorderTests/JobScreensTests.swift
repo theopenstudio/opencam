@@ -112,8 +112,12 @@ final class JobScreensTests: XCTestCase {
         try await until("listed") { box.all.count == 1 }
         XCTAssertEqual(box.of(URL(fileURLWithPath: "/elsewhere/REC_1.mov")).map(\.id), [j.id], "also after the take was moved")
         XCTAssertEqual(box.active, 1)
-        box.open(j.id)
+        box.open(j.id, inPanel: true)
+        XCTAssertTrue(box.inspecting)
         let page = try XCTUnwrap(box.page)
+        box.open(j.id)
+        XCTAssertFalse(box.inspecting)
+        XCTAssertTrue(box.page === page, "Full job keeps the log already loaded")
         try await until("read") { page.steps.map(\.title) == ["First"] }
         try JobLog.add(.init(.tool, "A sound", dollars: 0.02, source: .reported), to: found.log)
         try Data("x".utf8).write(to: found.folder.appendingPathComponent("assets/a.txt"))

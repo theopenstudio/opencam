@@ -164,6 +164,9 @@ final class HowToLibraryTests: XCTestCase {
             HowToOverlay(model: model, library: library, tab: tab, area: area).defaultAppStorage(help)
         }
         try await shot(card(), size, "howto-section", out)
+        help.set("Jobs", forKey: "helpSection")
+        try await shot(card(), size, "howto-jobs", out)
+        help.set("Hide apps and windows", forKey: "helpSection")
         try await shot(card(.features, "Recording"), size, "howto-features", out)
         model.helpSearch.query = "hide"
         try await shot(card(), size, "howto-search", out)

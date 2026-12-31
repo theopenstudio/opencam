@@ -622,6 +622,18 @@ final class ImportTests: XCTestCase {
             XCTAssertNil(cleaner.done)
         }
         let clean = edit.timeline
+        var interrupted = answers
+        interrupted.log = dir.appendingPathComponent("interrupted.log")
+        interrupted.gateway = { _, _, _ in nil }
+        interrupted.chatgpt = { _ in { _, _, _ in try await Task.sleep(for: .seconds(10)); return Data() } }
+        cleaner.start("", uses: .both(.chatgpt), for: edit, interrupted)
+        try await Task.sleep(for: .milliseconds(80))
+        cleaner.stop()
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: interrupted.log.path) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertTrue(try String(contentsOf: interrupted.log, encoding: .utf8).contains("Stopped before applying cuts."))
+        XCTAssertEqual(edit.timeline, clean)
         try await run("")
         XCTAssertEqual(edit.count(.repeats), 1)
         XCTAssertEqual(edit.items(.slips).count, 1, "the filming")

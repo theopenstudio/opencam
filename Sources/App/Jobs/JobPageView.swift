@@ -144,6 +144,7 @@ struct JobPageView: View {
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    RelatedLogs(jobs: jobs, selected: job)
                     ForEach(Array(page.steps.enumerated()), id: \.element.step) { n, step in
                         StepRow(step: step, folder: page.found.folder, live: step.open == true && job.state == .working, isLast: n == page.steps.count - 1, isOpen: page.opened.contains(step.step)) { page.opened.formSymmetricDifference([step.step]) }
                     }
@@ -334,7 +335,7 @@ private struct StepRow: View {
                 }
                 .padding(.top, 4)
                 if let small { Text(small).font(.system(size: 12)).foregroundStyle(.quiet).lineLimit(1) }
-                if isOpen { details }
+                if isOpen && canOpen { details }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 2) {
@@ -403,6 +404,98 @@ private struct StepRow: View {
         case .answer, .note: return "text.bubble"
         case .said: return "text.alignleft"
         case .state: return "flag"
+        }
+    }
+}
+
+/// Keep the list in place while comparing attempts. Only a request to open
+/// the full page needs the result, feedback and editing controls.
+struct JobInspector: View {
+    @ObservedObject var jobs: JobCenter
+    @ObservedObject var page: JobPage
+    let expand: () -> Void
+    @State private var folded: Set<String> = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(page.job.process).font(.kit(.title))
+                Spacer()
+                Button("Full job", action: expand).buttonStyle(.pill)
+                Button { jobs.close() } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.round).accessibilityLabel("Close log")
+            }
+            Text(page.job.sentence).lineLimit(2).font(.kit(.body))
+            HStack {
+                StatePill(state: page.job.state)
+                Text(page.job.created.formatted(date: .abbreviated, time: .standard)).font(.kit(.small))
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    if page.steps.isEmpty { Text(JobRow.now(page.job)).textSelection(.enabled) }
+                    ForEach(Array(page.steps.enumerated()), id: \.element.step) { n, step in
+                        StepRow(step: step, folder: page.found.folder, live: step.open == true && page.job.state == .working, isLast: n == page.steps.count - 1, isOpen: !folded.contains(step.step)) {
+                            folded.formSymmetricDifference([step.step])
+                        }
+                    }
+                    RelatedLogs(jobs: jobs, selected: page.job)
+                }
+            }
+        }.padding(16).frame(maxHeight: .infinity, alignment: .topLeading).readingGlass()
+    }
+}
+
+private struct RelatedLogs: View {
+    @ObservedObject var jobs: JobCenter
+    let selected: Job
+    @State private var showing = true
+    @State private var opened: Set<String> = []
+
+    var body: some View {
+        let video = JobRow.take(selected)
+        let related = jobs.all.filter { f in
+            f.id != selected.id && ((video != nil && JobRow.take(f.job) == video) ||
+                (selected.group != nil && f.job.group == selected.group))
+        }
+        if !related.isEmpty {
+            DisclosureGroup("Related jobs (\(related.count))", isExpanded: $showing) {
+                ForEach(related) { f in
+                    DisclosureGroup(isExpanded: Binding(get: { opened.contains(f.id) }, set: { show in
+                        if show { opened.insert(f.id) } else { opened.remove(f.id) }
+                    })) {
+                        if opened.contains(f.id) { RelatedSteps(found: f) }
+                    } label: {
+                        Text(f.job.process + " · " + f.job.created.formatted(date: .abbreviated, time: .standard) + " · " + StatePill.name(f.job.state))
+                            .font(.kit(.small)).fixedSize(horizontal: false, vertical: true)
+                    }.padding(.vertical, 5)
+                }
+            }.padding(.vertical, 10)
+        }
+    }
+}
+
+private struct RelatedSteps: View {
+    let found: JobStore.Found
+    @State private var steps: [JobStep] = []
+    @State private var folded: Set<String> = []
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(found.job.sentence).font(.kit(.small)).textSelection(.enabled)
+            ForEach(Array(steps.enumerated()), id: \.element.step) { n, step in
+                StepRow(step: step, folder: found.folder, live: step.open == true && found.job.state == .working, isLast: n == steps.count - 1, isOpen: !folded.contains(step.step)) {
+                    folded.formSymmetricDifference([step.step])
+                }
+            }
+        }.task(id: found) {
+            if found.job.activity != nil { steps = found.job.activitySteps; return }
+            let url = found.log
+            repeat {
+                let snapshot = await Task.detached(priority: .utility) { JobLog.merged(JobLog.read(url).steps) }.value
+                guard !Task.isCancelled else { return }
+                steps = snapshot
+                if found.job.state.isOver { return }
+                try? await Task.sleep(for: .seconds(2))
+            } while !Task.isCancelled
         }
     }
 }

@@ -58,9 +58,9 @@ What stays possible:
 ## How to
 
 1. Open Jobs on the left. Pick a process and a state. Open Filters to choose type, tool, skill, take, latest rating or training stage. Choose Tools and skills summary in Filters for counts by location across matching jobs. Search matches locations and notes. The X clears everything.
-2. Open a job and choose Good or Bad under Leave feedback. Add an optional explanation and click Save. Use the stage menu beside any rating to change its folder or show the file in Finder. The gear opens Learning. For background Claude work, turn on Let Claude work in the background in Settings, AI, Overlays.
+2. Open a video, then a Clean up request to see each part. Older runs have no request ID and appear directly under the video. Select a job to read its log on the right. Expand Related jobs to compare steps. Search ChatGPT or Claude to find gateway work. Click Full job and choose Good or Bad under Leave feedback. Add an optional explanation and click Save. Use the stage menu beside any rating to change its folder or show the file in Finder. The gear opens Learning. For background Claude work, turn on Let Claude work in the background in Settings, AI, Overlays.
 3. If one needs you, answer it in its row.
-4. Click a job to play what it made and see every step. Say what to change at the bottom.
+4. Choose Full job to play what it made and see every step. Say what to change at the bottom.
 5. Click Looks good when you're happy with it.
 
 If Claude is unavailable, click Open Settings on the banner to fix it, or click the x to dismiss the banner.
