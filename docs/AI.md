@@ -4,7 +4,9 @@ Every AI the app can use, what it does, where it runs and how to get it. You can
 
 [Meetings](features/meetings.md) reuses the installed transcript model and the Clean up choice for summaries (Ollama, Claude or ChatGPT). Online summaries require separate permission for the destination, including a configured gateway. Only timestamped speaker turns are sent. There is no automatic retry through another provider. Summaries of long recordings are written in sections.
 
-In [Overlays](features/editing/overlays.md), Suggest Notes asks your connected AI for ideas using the transcript of the parts you kept and any direction you give. You can review suggestions as they arrive. Making overlays is a separate job that starts when you click Start.
+In [Overlays](features/editing/overlays.md), Suggest Notes asks your connected AI for ideas using the transcript of the parts you kept and any direction you give. You can review suggestions as they arrive. Edit with AI sends the selected draft text, style and recent conversation to the Scripts provider. Making overlays is a separate job that starts when you click Start.
+
+In Make with, choose Claude for assets and skills or ChatGPT for captions and zooms. Codex receives the brief and preview frames directly through your plan. The optional Claude retry shares the brief with Anthropic only if the first request hits a limit before any edits. It needs separate permission on that job.
 
 ## Set it up
 

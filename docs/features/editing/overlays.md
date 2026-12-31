@@ -37,6 +37,8 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 
 ## How to
 
+Review the model beside **Make with** before starting. Choose **Claude** for graphics, logos, B-roll and sound. **ChatGPT** handles captions and zooms and receives preview frames. Its optional Claude retry applies only to a limit on the first request.
+
 ### Review suggestions as they arrive
 
 1. In the Cutting room, open Overlays. Optionally give a direction, such as “Show a logo when I name a company.”

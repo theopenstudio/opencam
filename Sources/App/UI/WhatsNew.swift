@@ -59,7 +59,7 @@ enum WhatsNewGuide {
               lead: "A suggestion is a draft. You decide what goes into the job.",
               steps: [
                   "Click a time to see the moment. Edit, approve or reject the idea.",
-                  "Make Approved Overlays shows the brief. Check it before clicking Start.",
+                  "Check Make Approved Overlays before Start. Choose Claude for graphics, or ChatGPT for captions and zooms.",
                   "Open Jobs for progress and the result."
               ], picture: .overlays, more: "Suggest Notes, step by step"),
         .init(title: "Save your take", symbol: "folder",
@@ -163,6 +163,7 @@ struct WhatsNewOverlay: View {
 }
 
 private struct WhatsNewPageView: View {
+    @Environment(\.fit) private var fit
     let page: WhatsNewGuide.Page
     /// The narrowest a picture is laid out.
     private static let drawn = 590.0
@@ -178,8 +179,8 @@ private struct WhatsNewPageView: View {
                     .scaleEffect(min(1, g.size.width / Self.drawn))
                     .position(x: g.size.width / 2, y: g.size.height / 2)
             }
-            .frame(height: 190)
-                .padding(14)
+            .frame(height: 190 * fit)
+                .padding(14 * fit)
                 .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Kit.line).allowsHitTesting(false))
             VStack(alignment: .leading, spacing: 9) {
