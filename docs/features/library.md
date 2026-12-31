@@ -76,6 +76,8 @@ In Jobs, choose Footage transcript, Footage description or Footage sections to r
 
 ## Decisions
 
+- 1.153. Hide source pictures and hover playback on protected or unverified linked takes. Clear selection on filter changes and follow day sections with the arrow keys. Prefer a saved meeting summary, otherwise extract sentences locally from up to 60,000 transcript characters and 500 sentences. Refresh after saves.
+
 - 1.153. Stacks are named sections of separate recordings. Membership never combines media or replaces an edit or a saved version. Project moves and Trash continue through the existing checks.
 
 - 1.153. Keep edit plans, ratings and local tags separate from posted status and the media. Use one delayed, silent source preview across both grids and read only existing words on demand.
