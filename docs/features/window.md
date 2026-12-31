@@ -41,6 +41,7 @@ Everything fits, at any size. One wallpaper, with glass on it.
 ## How to
 
 Choose **Open a room** to reuse Studio, enter a separate name, or find saved and closed rooms. Leave keeps a link working for returning guests. Close room ends that link.
+Click the trash can beside the last take above How to. Check its name, then click Move to Trash or Cancel. If the take is busy, wait for the work shown there to finish and click Try Again. A separate folder copy stays. Put it back restores the original.
 
 In Settings, AI, Connections, choose a default plan and click Use this plan for Clean up, Fillers and Scripts to clear individual overrides. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan.
 
@@ -57,6 +58,7 @@ Click the x at the right of a notification banner to put it away. Its other butt
 | Date | What was wrong or missing | What changed |
 |---|---|---|
 | 2026-12-30 | Closing a throwaway take required saving it and old project numbers looked like live calls. | Studio reuses its own project. Only the current room and confirmed occupants count as live. |
+| 2026-12-30 | Clicking the last take’s trash can could appear to do nothing during a copy check. | Use the saved movie while the library refreshes. Give it a separate target and ask beside it. Show busy reasons there and check again before moving anything (ARI-1412). |
 | 2026-12-30 | A plan limit blocked Clean up and choices were hard to change. | Show live choices, offer one plan for all three pages and retry on the other plan (ARI-1400). |
 | 2026-12-28 | Record and Studio were two places for one thing, and the Studio started in a lobby. | One Studio. It opens ready to record, rooms are rows under it, and Home has Record now, Enter studio and Open a room (ARI-1290). |
 | 2026-12-28 | How to was only words, with nothing that said which feature a how-to is about or when it changed. Ariel asked for recordings in it, tags by feature, and a feature library. | Metadata on every how-to, a Features tab made from the same list the makers use, films in the card, and a skill that every new feature goes through (ARI-1298). |

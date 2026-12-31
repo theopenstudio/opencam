@@ -7,6 +7,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - ARI-1411. Confirm discard beside the recording controls when closing a room or solo Studio. Recover the recording from Trash. Studio reuses its room and lists only live rooms in the sidebar.
 - Recording controls float automatically outside Studio, even while paused. Confirm End Session without switching apps.
 - Presenter keeps selected Studio shares and hidden faces in place. Add screen opens after Studio hides, even with no current share.
+- The sidebar follows the take you just saved and gives it a separate trash button. Confirm beside it or see what needs to finish before trying again (ARI-1412).
 
 ## 1.148 (2026-12-30)
 

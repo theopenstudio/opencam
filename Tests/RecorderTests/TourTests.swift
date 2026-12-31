@@ -23,7 +23,7 @@ final class TourTests: XCTestCase {
             let n = stops.filter { $0.tour == kind }.count
             switch kind {
             // One of them only shows with an iPhone there, and three only with people in the room.
-            case .recording: XCTAssertTrue((5...15).contains(n), "\(n)")
+            case .recording: XCTAssertTrue((5...16).contains(n), "\(n)")
             case .editor: XCTAssertTrue((7...12).contains(n), "\(n)")
             case .jobHistory, .storage, .meetings: XCTAssertEqual(n, 1)
             case .notes: XCTAssertTrue((4...6).contains(n), "\(n)")
@@ -119,6 +119,10 @@ final class TourTests: XCTestCase {
         later.update(shown: [.controls, .picture, .room, .chat, .people])
         XCTAssertEqual(later.steps.map(\.id), ["chat", "room-faces", "people"])
         later.end()
+        XCTAssertTrue(later.startIfDue(.recording))
+        later.update(shown: [.takes, .lastTake])
+        XCTAssertEqual(later.steps.map(\.id), ["last-take"])
+        later.end()
         XCTAssertFalse(later.startIfDue(.recording))
         // A recording that starts in the middle is no skip.
         XCTAssertTrue(later.startIfDue(.editor))
@@ -144,7 +148,7 @@ final class TourTests: XCTestCase {
 
     func testNewStopsSayTheirVersion() {
         let new = HelpCatalog.tourStops.filter { $0.since != nil }
-        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "view", "split", "keys"])
+        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "last-take", "view", "split", "keys"])
         for stop in new { XCTAssertNotNil(stop.since?.range(of: #"^1\.\d+$"#, options: .regularExpression), stop.id) }
     }
 
