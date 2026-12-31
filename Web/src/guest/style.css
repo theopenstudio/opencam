@@ -182,6 +182,11 @@ h1 { margin: 0; font-size: 26px; font-weight: 300; letter-spacing: -0.02em; }
 .round[aria-pressed="true"] .on { display: none; }
 .round[aria-pressed="true"] .off { display: block; }
 .bar .pill { height: 44px; padding: 0 20px; }
+#share-display { white-space: nowrap; }
+@media (max-width: 620px) {
+  #share-display { position: absolute; right: 0; bottom: calc(100% + 8px); background-color: #253040; }
+  #share-display.danger { background-color: #ac2940; }
+}
 
 .sheet {
   position: absolute; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 74px); transform: translateX(-50%); z-index: 5;

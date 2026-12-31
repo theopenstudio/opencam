@@ -146,6 +146,10 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 
 End Session by the timer asks before saving. Leave Room is separate. Back to Studio keeps the same session. A guest leaving never resumes or stops your take.
 
+In People or under the Presenter arrow, choose **Faces** and **Stack vertically**. Drag one face, choose **Only** with a name, **Show both** or **Show all**. Use each person’s menu to hide or restore just them.
+
+A guest clicks **Share screen** in a supported desktop browser, reads the recording notice and picks a source. **Stop sharing** or the browser’s stop button ends the share. Hover over **Screens** to compare their screen and yours. During recording the Mac keeps the incoming picture without screen audio. In the editor add the named screen from its own row, then drag or resize it.
+
 1. Click **Open a room**, on Home or in the Studio. Give it a name if you like, then **Open room**. Bring somebody in with Copy link or an email, or record a call you are already on with Share a call's window in the Side panel. To share your own screen, pick it with the same tile.
 2. Click a small picture under Layout in the Side panel, or press its number, 1 to 9. The dots beside it have Swap sides, Fill and Margins. Right-click a picture for the rest. It works while recording.
 3. While recording, press D, or click Marker, to mark a moment. It shows on the bar, and later above the editor's timeline.
@@ -178,6 +182,7 @@ Not checked yet: a real call.
 | Date | What was wrong or missing | What changed |
 |---|---|---|
 | 2026-12-30 | End was hard to find and easy to confuse with Leave. | End Session by the timer asks before saving. Leave Room is separate. Back to Studio keeps the same session. A guest leaving never resumes or stops your take. |
+| 2026-12-30 | Moving one face could displace others and only the host could share. | Stack six faces and keep each guest share as an independent picture after browser consent. |
 | 2026-12-29 | "Even if you leave a room that's active, you should continue to be recording in that room." Leaving a room stopped and saved the recording. | Leave asks, and Keep Recording takes you out with the room, the call and the recording going on. |
 | 2026-12-29 | "Ending a recording should be actually a hard thing to do. Playing and pausing should be the generic, and ending it should be the one. Always, being able to add a marker." Record and Stop were one button, with Cancel beside Pause. | [One button in a room](#one-button-in-a-room), End apart and with a question, Marker beside it everywhere, Cancel in the menus. Alone, Stop stays one click. |
 | 2026-12-29 | "I should be able to move the cameras of both me and the participant, or hide the participant, and they can become little balls." In the Studio's picture nobody could be dragged while it was live, a circle was only for faces over a screen, and Hide didn't say who was hidden | A ball and a crossed-out eye on each person under the mouse, dragging on the picture itself, and a sign with the name of who is hidden. Saved in the layout as a mark on the card, so preview, editor and export draw the same |

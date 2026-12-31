@@ -45,12 +45,13 @@ enum PillPlaces {
         let tries = [at(false), at(true)]
         if let one = tries.first(where: { $0.minY >= room.minY && $0.maxY <= room.maxY && free($0) }) { return one }
         let kept = tries.map { SnippetPlaces.kept($0, in: room) }
-        return kept.first(where: free) ?? kept[0]
+        // A tall stack can block both sides. Move the controls, leaving the people where they are.
+        return PresentPlaces.free(kept[0], from: [face] + guests, in: room)
     }
 
     /// The face, moved no more than it takes for the pill to fit under its middle. For the widest pill, so nothing moves when the chat's button comes.
     static func over(_ face: CGRect, in room: CGRect, of frame: CGRect) -> CGRect {
-        let inner = room.insetBy(dx: gap, dy: gap), half = size(chat: true).width / 2
+        let inner = room.insetBy(dx: gap, dy: gap), half = size(chat: true, hidden: true).width / 2
         var at = face
         if inner.width >= half * 2 { at.origin.x = min(max(face.midX, inner.minX + half), inner.maxX - half) - face.width / 2 }
         at.origin.y = max(face.minY, inner.minY + height + gap)

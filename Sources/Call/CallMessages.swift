@@ -128,6 +128,8 @@ package enum ToApp: Equatable {
     case guestRecording(SegmentStart)
     case guestStopped(guest: String, take: String, part: Int, segment: Int, chunks: Int, bytes: Int, why: String)
     case piece(Piece)
+    case screenPiece(Piece)
+    case screenPreview(guest: String, picture: Data)
     /// What a guest still has to send.
     case upload(guest: String, chunks: Int, bytes: Int, sent: Int)
     /// A guest wrote something. `only`: just for the host.
@@ -315,7 +317,7 @@ private struct Wire: Decodable {
             guard let guest = guest(), let take = take(), let part = count(.part, most: 100_000), let segment = count(.segment, most: 10_000) else { message = nil; return }
             message = .guestStopped(guest: guest, take: take, part: part, segment: segment, chunks: count(.chunks, most: 10_000_000) ?? 0,
                                     bytes: count(.bytes, most: Int.max / 2) ?? 0, why: text(.why) ?? "")
-        case "full", "backup":
+        case "full", "backup", "screenPiece":
             let kind: Piece.Kind = text(.type) == "full" ? .full : .backup
             guard let guest = guest(), let take = take(), let part = count(.part, most: 100_000), let segment = count(.segment, most: 10_000),
                   let seq = count(.seq, most: 10_000_000), let final = try? c.decode(Bool.self, forKey: .final), let at = number(.at),
@@ -325,7 +327,7 @@ private struct Wire: Decodable {
             let piece = Piece(kind: kind, guest: guest, take: take, part: part, segment: segment, seq: seq, final: final, mime: mime, at: at, data: data)
             // A full piece names itself, and the name has to be what its fields say.
             if kind == .full, text(.key, most: 200) != piece.key { message = nil; return }
-            message = .piece(piece)
+            message = text(.type) == "screenPiece" ? .screenPiece(piece) : .piece(piece)
         case "upload":
             guard let guest = guest() else { message = nil; return }
             message = .upload(guest: guest, chunks: count(.chunks, most: 10_000_000) ?? 0, bytes: count(.bytes, most: Int.max / 2) ?? 0,
@@ -340,9 +342,9 @@ private struct Wire: Decodable {
         case "react":
             guard let guest = guest(), let emoji = text(.emoji, most: 8) else { message = nil; return }
             message = .react(guest: guest, emoji: emoji)
-        case "knock":
+        case "knock", "screenPreview":
             guard let guest = guest(), let base64 = try? c.decode(String.self, forKey: .picture), base64.utf8.count < 400_000, let picture = Data(base64Encoded: base64) else { message = nil; return }
-            message = .knock(guest: guest, picture: picture)
+            message = text(.type) == "screenPreview" ? .screenPreview(guest: guest, picture: picture) : .knock(guest: guest, picture: picture)
         case "error":
             message = .error(code: text(.code, most: 40) ?? "", message: text(.message) ?? "", guest: guest())
         case "log":

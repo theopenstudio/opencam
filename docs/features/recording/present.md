@@ -51,7 +51,7 @@ Not in it: several monitors in a quick screen recording, adding a monitor to sev
 
 ## How to
 
-Choose New session or an active room. A running or paused take keeps its session. Use Just me to stop all screen shares, or tick current sources to keep. Add screen lets you share more.
+Choose New session or an active room. A running or paused take keeps its session. Use Just me to stop all screen shares, or tick current sources to keep. Add screen opens the display, app and window picker even before the first share. Use selected keeps those captures live when you return to Studio.
 
 1. In the Studio or a room, click the green **Presenter mode**, or press `Control+Option+F` from any app. Nothing is recorded.
 2. Select your monitors and click Turn On, or choose Just me.
@@ -74,6 +74,7 @@ Presenter mode is tested with a made-up camera and made-up monitors, and the pic
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | The screen picker could open before Studio hid and face controls assumed a monitor was shared. | Open the picker after hiding Studio. Keep the same captures and use Studio face controls even without a shared screen. |
 | 2026-12-30 | Presenter used to share a display automatically. | Choose New session or an active room. A running or paused take keeps its session. Use Just me to stop all screen shares, or tick current sources to keep. Add screen lets you share more. |
 | 2026-12-29 | "Presenter mode is just an automatic mode to go full screen." The pill had other buttons than the Studio, and Stop and the trash ended a call's recording with one click. | The same buttons in the same order. In a room End asks, and Cancel is in the menus. Cancel asks everywhere now, which replaces "it doesn't ask first" of 2026-12-28. |
 | 2026-12-29 | "They can become little balls." Your face had three sizes, all of them large on a full screen | Little Ball in its menu, under half the size, and it can go into any corner. See [the other decisions](stream.md#decisions) |

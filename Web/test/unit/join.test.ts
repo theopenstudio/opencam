@@ -34,7 +34,7 @@ test('a good code gets the call and a guest token signed with the secret', () =>
     canSubscribe: true,
     canPublishData: true,
     canUpdateOwnMetadata: true,
-    canPublishSources: ['camera', 'microphone'],
+    canPublishSources: ['camera', 'microphone', 'screen_share'],
   });
   // The guest page reads it as it reads a long link's token.
   assert.deepEqual(readToken(reply.token), { identity: 'guest-abcdEFGH', room: 'oc-00112233445566ff', name: undefined, expires: 1_790_086_400_000 });

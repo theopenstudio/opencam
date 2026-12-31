@@ -11,12 +11,12 @@ package enum CallToken {
                            video: .init(room: room)), secret: secret)
     }
 
-    /// A guest's, for a long link: they set their own name, and send only their camera and mic.
+    /// A guest's, for a long link: they set their own name, and can share video without system audio.
     /// It lasts two weeks, so a guest can come back later to send what is left.
     package static func guest(key: String, secret: String, room: String, identity: String, now: Date = Date(), expires: Date? = nil) -> String {
         let at = Int(now.timeIntervalSince1970), until = expires.map { Int($0.timeIntervalSince1970) } ?? at + guestDays * 86_400
         return sign(Claims(iss: key, sub: identity, nbf: at - 10, exp: until,
-                           video: .init(room: room, canUpdateOwnMetadata: true, canPublishSources: ["camera", "microphone"])), secret: secret)
+                           video: .init(room: room, canUpdateOwnMetadata: true, canPublishSources: ["camera", "microphone", "screen_share"])), secret: secret)
     }
 
     /// For an invite to a room: until you let them in, they can only show their camera, and see and hear nothing. OpenCam gives the rest (`CallServer.admit`).
@@ -37,7 +37,7 @@ package enum CallToken {
     package static func letIn(key: String, secret: String, room: String, identity: String, name: String, now: Date = Date()) -> String {
         let at = Int(now.timeIntervalSince1970)
         return sign(Claims(iss: key, sub: identity, name: name, nbf: at - 10, exp: at + Int(letInLasts),
-                           video: .init(room: room, canUpdateOwnMetadata: true, canPublishSources: ["camera", "microphone"])), secret: secret)
+                           video: .init(room: room, canUpdateOwnMetadata: true, canPublishSources: ["camera", "microphone", "screen_share"])), secret: secret)
     }
 
     package static let letInLasts: TimeInterval = 120

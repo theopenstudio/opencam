@@ -280,7 +280,7 @@ final class PresentTests: XCTestCase {
         XCTAssertNotEqual(before, after)
         // The monitor and the video have the same shape, so it's at the same place.
         // As far to the left as leaves room for the pill under its middle.
-        XCTAssertEqual(after.x, (8 + PillPlaces.size(chat: true).width / 2) / 1920, accuracy: 0.001)
+        XCTAssertEqual(after.x, (8 + PillPlaces.size(chat: true, hidden: true).width / 2) / 1920, accuracy: 0.001)
         XCTAssertEqual(after.y, 200 / 1080, accuracy: 0.001)
         XCTAssertEqual(after.width, 200 / 1920, accuracy: 0.001)
         XCTAssertEqual(model.scene.file.scene(at: 2.6).card(.me)?.box, after)
@@ -289,7 +289,7 @@ final class PresentTests: XCTestCase {
         XCTAssertEqual(SceneFile.load(for: engine.currentFiles!.movie)?.scene(at: 2.6).card(.me)?.box, after, "The editor gets it")
         // Dragged to another monitor it stays at the edge of this one, with room for the pill under its middle.
         present.faceMoved(to: CGRect(x: 2500, y: 780, width: 200, height: 200))
-        XCTAssertEqual(present.circle.midX, 1920 - 8 - PillPlaces.size(chat: true).width / 2, accuracy: 0.01)
+        XCTAssertEqual(present.circle.midX, 1920 - 8 - PillPlaces.size(chat: true, hidden: true).width / 2, accuracy: 0.01)
         // With the pill in a corner of its own, all the way.
         present.putPill(.init(x: 0, y: 1))
         present.faceMoved(to: CGRect(x: 2500, y: 780, width: 200, height: 200))

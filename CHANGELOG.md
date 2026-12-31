@@ -4,7 +4,12 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.148 (2026-12-30)
 
+- Presenter keeps selected Studio shares and hidden faces in place. Add screen opens after Studio hides, even with no current share.
 - Settings, Storage makes separate, verified copies of the full recording library on demand or after saving a recording. The backup log and restore guide explain how to check and reopen a copy (ARI-1406).
+
+## 1.147 (2026-12-30)
+
+- ARI-1405. Stack six faces in Studio or Presenter, choose who shows, and preview and edit opt-in guest screen recordings separately.
 
 ## 1.146 (2026-12-30)
 

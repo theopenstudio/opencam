@@ -29,7 +29,7 @@ export function guestToken(o: GuestTokenOptions): string {
       canSubscribe: !o.waits,
       canPublishData: !o.waits,
       canUpdateOwnMetadata: true,
-      canPublishSources: o.waits ? ['camera'] : ['camera', 'microphone'],
+      canPublishSources: o.waits ? ['camera'] : ['camera', 'microphone', 'screen_share'],
     },
   }, o.secret);
 }

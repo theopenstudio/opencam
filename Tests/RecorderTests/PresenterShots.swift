@@ -63,6 +63,8 @@ final class PresenterShots: XCTestCase {
                 PresenterModeButton(present: present)
             }.padding(24).background(Color(white: 0.12)), name)
         }
+        present.offer()
+        try await save(PresentChoices(present: present).background(Color(white: 0.12)), "presenter-entry")
         try await buttons("button-before-a-take")
         // In the bar of the room, as wide as it gets there, at a usual window and the smallest.
         model.pretend((DeviceInfo(id: "camera", name: "Camera"), FormatInfo(id: "f", width: 1280, height: 720, fps: 30), DeviceInfo(id: "mic", name: "Mic")))

@@ -127,6 +127,40 @@ final class TakeEndingTests: XCTestCase {
 
     // MARK: The gate
 
+    func testStudioFacesWithoutACapturedMonitor() async throws {
+        try await room(["A", "B", "C", "D"])
+        let files = try take()
+        let scene = model.scene
+        var shown: [CardSource] { scene.scene.shownCards }
+        XCTAssertTrue(scene.podcast)
+        scene.stackFaces()
+        XCTAssertTrue(scene.canHide(.guest("guest-b")))
+        scene.hide(.guest("guest-b"))
+        present.useStudioSources([])
+        try await wait("camera only") { self.present.isOn }
+        XCTAssertFalse(present.seenGuests.contains("guest-b"))
+        present.stackFaces()
+        let places = present.row.circles
+        XCTAssertEqual(places.count, 4)
+        present.showFaces(only: .guest("guest-c"))
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(shown, [.guest("guest-c")])
+        XCTAssertEqual(present.seenGuests, ["guest-c"])
+        present.showFaces(only: nil)
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(Set(shown), Set(scene.roomFaces))
+        XCTAssertEqual(present.row.circles, places)
+        present.hide(.guest("guest-a"))
+        present.showFace(false)
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertFalse(shown.contains(.me))
+        XCTAssertFalse(shown.contains(.guest("guest-a")))
+        XCTAssertFalse(shown.contains(where: \.isScreen))
+        XCTAssertNil(present.liveSource)
+        present.back()
+        goesOn(files)
+    }
+
     func testSessionQuestionAndGuestDeparturePreserveTake() async throws {
         try await room(["Ana"])
         let files = try take()
@@ -163,10 +197,20 @@ final class TakeEndingTests: XCTestCase {
         XCTAssertEqual(seen, [91, 92])
         XCTAssertEqual(model.scene.screenCount, 2)
         let sources = Set(model.scene.shared)
-        present.useStudioSources(sources)
-        try await wait("reuse screens") { self.present.isOn }
-        XCTAssertEqual(Set(model.scene.shared), sources)
-        present.back()
+        let captures = try sources.map { ($0, try XCTUnwrap(model.scene.capture(of: $0))) }
+        for _ in 0..<3 {
+            present.toggle()
+            XCTAssertTrue(present.choosing)
+            present.useStudioSources(sources)
+            try await wait("reuse screens") { self.present.isOn }
+            XCTAssertEqual(Set(model.scene.shared), sources)
+            XCTAssertNotNil(present.liveSource)
+            present.back()
+            for (source, capture) in captures {
+                XCTAssertTrue(model.scene.capture(of: source) === capture)
+                XCTAssertNotNil(model.scene.size(of: source))
+            }
+        }
         goesOn(files)
         model.end(.session)
         XCTAssertEqual(model.ending?.why, .session)

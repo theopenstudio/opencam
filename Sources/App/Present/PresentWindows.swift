@@ -428,7 +428,13 @@ final class PresentWindows: NSObject, NSWindowDelegate {
             // macOS moves windows too, when a monitor changes. Only the mouse gives it a place.
             guard model.pillDrag != nil || NSEvent.pressedMouseButtons & 1 != 0 else { return }
             model.pillMoved(to: window.frame.insetBy(dx: Icy.shadow, dy: Icy.shadow))
-        } else if window === face { model.faceMoved(to: window.frame) } else if let id = grips.first(where: { $0.value === window })?.key { model.guestMoved(id, to: window.frame) } else { return }
+        } else {
+            // Repositioning a panel during monitor changes is not a drag.
+            guard NSEvent.pressedMouseButtons & 1 != 0 else { return }
+            if window === face { model.faceMoved(to: window.frame) }
+            else if let id = grips.first(where: { $0.value === window })?.key { model.guestMoved(id, to: window.frame) }
+            else { return }
+        }
         settle()
     }
 
@@ -449,7 +455,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     // MARK: OpenCam's own window
 
     /// Hidden, never closed: closing it ends a take. A window that fills the display has to leave that first, or macOS doesn't hide it.
-    func hideMain() {
+    func hideMain(addScreen: Bool = false) {
         willHide?()
         guard !SnippetWindows.isOff else { return }
         back = NotificationCenter.default.addObserver(forName: NSApplication.didUnhideNotification, object: NSApp, queue: .main) { [weak self] _ in
@@ -466,6 +472,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
             guard model.isAway else { return }
             isHidden = true
             NSApp.hide(nil)
+            if addScreen { model.app.scene.pickScreens() }
         }
     }
 

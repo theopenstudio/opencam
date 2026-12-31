@@ -29,8 +29,15 @@ final class CallModel: ObservableObject {
     @Published private(set) var shown: String?
     /// The guests with a card in the picture, in the order they came. People can come at any time, also in the middle of a take.
     @Published private(set) var cards: [String] = []
-    /// The most that fit in the picture. Everybody else is seen by nobody but you, and is heard and recorded all the same.
-    static let mostCards = 4
+    /// Five visitors plus the host. Reserve a seat while a door pass is in flight.
+    static let mostCards = 5
+    func hasSeat(for id: String) -> Bool {
+        var seats = Set(guests.map(\.id))
+        seats.formUnion(expected.filter { $0.value.until > Date() }.keys)
+        seats.formUnion(state.waiting.map(\.id).filter { letIn[$0] != nil })
+        return seats.contains(id) || seats.count < Self.mostCards
+    }
+    @Published private(set) var screenPreviews: [String: NSImage] = [:]
     /// Everybody who was in the call, in the order they came.
     private var came: [String] = []
     /// What the page was told last about where to draw them. Told again when it loads again.
@@ -318,7 +325,7 @@ final class CallModel: ObservableObject {
     /// Lets in the one who waits there now: they get a pass into the call that works once, for two minutes.
     /// `visit`: which time they came to the door. false: it couldn't be made.
     func pass(_ guest: String, visit: String, name: String, door: String) -> Bool {
-        guard phase == .on, let room, CallNames.isVisitor(guest), !removed.contains(guest), let secret = secret() else { return false }
+        guard hasSeat(for: guest), phase == .on, let room, CallNames.isVisitor(guest), !removed.contains(guest), let secret = secret() else { return false }
         let pass = CallToken.letIn(key: place().key, secret: secret, room: room, identity: guest, name: name)
         expected[guest] = Expected(name: name, until: Date().addingTimeInterval(passLasts), not: present[guest] ?? [], door: visit)
         atDoor(guest, door) { CallServer.tell(guest, ["visit": visit, "pass": pass], door: door, server: $0.server, key: $0.key, secret: $1) }
@@ -363,6 +370,7 @@ final class CallModel: ObservableObject {
 
     /// Gives somebody who waits the call.
     func admit(_ guest: String, visit: String = "") {
+        guard hasSeat(for: guest) else { return }
         // The page first, so it knows them when they come.
         letIn[guest] = visit
         wereIn.insert(guest)
@@ -509,6 +517,7 @@ final class CallModel: ObservableObject {
     func remove(_ guest: String) {
         guard isOn, CallNames.isGuest(guest), !removed.contains(guest) else { return }
         page?.send(.remove(guest: guest))
+        screenPreviews[guest] = nil
         removed.insert(guest)
         expected[guest] = nil
         onRemoved(guest)
@@ -643,6 +652,7 @@ final class CallModel: ObservableObject {
         }
         page = nil
         phase = .off
+        screenPreviews = [:]
         state = CallState(room: .idle)
         room = nil
         left = [:]
@@ -787,7 +797,7 @@ final class CallModel: ObservableObject {
     func coming(_ take: String) -> String? {
         guard let t = takes[take], !t.thrown, !gone(t) else { return nil }
         return due.first { s in
-            s.take == take && (phase == .off || bringing.contains(s) || left[s.guest] != nil || state.guests.contains { $0.id == s.guest })
+            s.take == take && (s.guest.hasPrefix(Guest.screenPrefix) || phase == .off || bringing.contains(s) || left[s.guest] != nil || state.guests.contains { $0.id == s.guest })
         }.map { name(of: $0.guest) }
     }
 
@@ -808,6 +818,7 @@ final class CallModel: ObservableObject {
         case let .state(all):
             let new = atTheDoor(all)
             state = new
+            screenPreviews = screenPreviews.filter { id, _ in guests.contains { $0.id == id } }
             for g in new.guests where !g.name.isEmpty { known[g.id] = g.name }
             seat()
             left = left.filter { $0.value > 0 }
@@ -823,6 +834,19 @@ final class CallModel: ObservableObject {
             started(s)
         case .guestStopped:
             break
+        case let .screenPreview(guest, picture):
+            guard phase == .on, letIn[guest] != nil, !removed.contains(guest) else { return }
+            screenPreviews[guest] = picture.isEmpty ? nil : NSImage(data: picture)
+        case var .screenPiece(p):
+            // Only our host page generates these. Finish queued pieces after departure.
+            guard wereIn.contains(p.guest), let take = takes[p.take], !take.thrown,
+                  take.parts.contains(where: { $0.part == p.part }) else { return }
+            let owner = p.guest
+            p.guest = Guest.screenPrefix + owner.dropFirst(6)
+            guard CallNames.isGuest(p.guest) else { return }
+            known[p.guest] = name(of: owner) + "'s screen"
+            p.kind = .full
+            keep(p, screen: true)
         case let .piece(p):
             guard letIn[p.guest] != nil || (p.kind == .backup && wereIn.contains(p.guest)) else { return }
             keep(p)
@@ -936,7 +960,7 @@ final class CallModel: ObservableObject {
     }
 
     /// A piece of a guest's recording. Saved, then answered, so the guest lets it go only once it's on this Mac.
-    private func keep(_ p: Piece) {
+    private func keep(_ p: Piece, screen: Bool = false) {
         // Not from a take of this call: the guest keeps it.
         // Nor for a take that was deleted: put it back, and it comes.
         guard var t = takes[p.take] ?? earlier(p.take), !gone(t) else { return }
@@ -950,7 +974,8 @@ final class CallModel: ObservableObject {
         saving[p.guest] = (waits.pieces + 1, waits.bytes + size)
         let movie = t.movie, store = storage(for: movie), id = GuestStore.SegmentID(kind: p.kind, take: p.take, guest: p.guest, part: p.part, segment: p.segment)
         // The call's copy is timed by the host page itself.
-        let started = p.seq != 0 ? nil : p.kind == .backup ? p.at : guestClocks[p.guest].map { p.at + $0 }
+        let onHost = screen || p.kind == .backup
+        let started = p.seq != 0 ? nil : onHost ? p.at : guestClocks[p.guest].map { p.at + $0 }
         Task { [weak self] in
             defer { if let now = self?.saving[p.guest] { self?.saving[p.guest] = now.pieces > 1 ? (now.pieces - 1, now.bytes - size) : nil } }
             do {
@@ -959,7 +984,7 @@ final class CallModel: ObservableObject {
                 if p.kind == .full, saved == .new, !p.final { self.due.insert(id) }
                 if p.kind == .full, saved == .new { self.cameAt[p.guest] = ProcessInfo.processInfo.systemUptime }
                 if p.kind == .full, self.counted.insert(p.guest + "/" + p.key).inserted { self.here[p.guest, default: 0] += p.data.count }
-                if p.kind == .full { self.page?.send(.ack(guest: p.guest, key: p.key)) }
+                if !screen, p.kind == .full { self.page?.send(.ack(guest: p.guest, key: p.key)) }
                 if let started { self.noteStart(id, hostPage: started, of: movie) }
                 if p.final { self.ended(id) }
             } catch let full as GuestStore.Full {
@@ -972,6 +997,12 @@ final class CallModel: ObservableObject {
 
     /// It wasn't saved, and their page isn't told that it was. So it stays with them, and comes again while there is a call.
     private func isFull(_ why: GuestStore.Full, _ p: Piece) {
+        if p.guest.hasPrefix(Guest.screenPrefix) {
+            if saidFull.insert("screen/\(p.take)/\(p.guest)").inserted {
+                onProblem("Could not save more of \(name(of: p.guest)). Check available disk space. The guest has no local screen copy.")
+            }
+            return
+        }
         guard saidFull.insert(why == .disk ? "disk" : "\(p.take)/\(p.guest)").inserted else { return }
         func size(_ n: Int64) -> String { ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
         onProblem(why == .disk
@@ -986,6 +1017,7 @@ final class CallModel: ObservableObject {
             guard let self, let offset = await self.offset() else { return }
             let parts = self.takes[id.take]?.parts ?? []
             _ = try? await store.change(take: id.take, guest: id.guest, name: name, room: room) { r in
+                r.movie = r.movie ?? movie.lastPathComponent
                 if r.parts.isEmpty { r.parts = parts }
                 r.segment(id.part, id.segment) { g in
                     let at = (at - offset) / 1000
@@ -1035,7 +1067,7 @@ final class CallModel: ObservableObject {
     private func checkArrived(_ take: String, room: String?, unsent: Set<String>, over: Bool) async {
         guard let t = takes[take], t.finished, !t.thrown else { return }
         let store = storage(for: t.movie)
-        for guest in t.guests.sorted() {
+        for guest in t.guests.sorted() where !guest.hasPrefix(Guest.screenPrefix) {
             guard let record = await store.record(take: take, guest: guest) else { continue }
             var all = Set(await store.segments(take: take, guest: guest, kind: .full))
             // One with only the call's copy isn't a recording of theirs: the two are counted apart.

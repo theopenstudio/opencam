@@ -115,7 +115,7 @@ final class PresentPillTests: XCTestCase {
                         XCTAssertTrue(screen.contains(kept), "\(size) \(face)")
                         XCTAssertEqual(PillPlaces.over(kept, in: room, of: screen), kept, "Once is enough")
                         for chat in [false, true] {
-                            let at = PillPlaces.pill(PillPlaces.size(chat: chat), face: kept, guests: [], in: room)
+                            let at = PillPlaces.pill(PillPlaces.size(chat: chat, hidden: true), face: kept, guests: [], in: room)
                             XCTAssertEqual(at.midX, kept.midX, accuracy: 0.01, "\(size) \(face)")
                             XCTAssertEqual(at.maxY, kept.minY - 8, accuracy: 0.01, "\(size) \(face)")
                         }

@@ -252,6 +252,7 @@ private struct PeopleView: View {
                 HStack(spacing: 8) { heading; Spacer(minLength: 8); status }
                 VStack(alignment: .leading, spacing: 3) { heading; status }
             }
+            if !call.guests.isEmpty { RoomPictures(call: call, scene: scene) }
             YouCard(model: model, call: call, scene: model.scene)
             ForEach(call.guests) { guest($0) }
             if scene.recordsSound { callWindow }

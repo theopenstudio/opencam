@@ -311,6 +311,13 @@ extension EditorModel {
             // Your face over a screen recording starts in the corner, as the first of its layouts does.
             if shared, source == .camera2, scene.shownCards == [.me], let corner = LayoutChoices.ofScreen(scene, shape).first(where: { $0.title == "Me in the corner" }) { return corner.scene }
             var new = scene.showing(source, has: has, shape)
+            if case let .guest(id) = source, id.hasPrefix(Guest.screenPrefix) {
+                // Leave existing faces where the host placed them. Start with the entire share visible.
+                for other in scene.shownCards where scene.card(other)?.box != nil {
+                    new = new.with(other) { $0.box = scene.card(other)?.box }
+                }
+                new = new.with(source) { $0.whole = true }
+            }
             // The screen is never cut to fit.
             if shared, let i = new.cards?.firstIndex(where: { $0.source == .me }) { new.cards![i].whole = true }
             return new

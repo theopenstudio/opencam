@@ -135,6 +135,12 @@ struct PresentChoices: View {
         action()
     }
 
+    private var addScreen: some View {
+        Button("Add screen…") {
+            enter(keeping: selected) { present.useStudioSources(selected, addScreen: true) }
+        }.buttonStyle(.pill)
+    }
+
     @ViewBuilder private var session: some View {
         let app = present.app
         if app.inRoom || app.isTaking {
@@ -165,10 +171,7 @@ struct PresentChoices: View {
                 Text("Unchecked screens stop sharing.").font(.kit(.small))
                 HStack {
                     Button("Use selected") { enter(keeping: selected) { present.useStudioSources(selected) } }.buttonStyle(.pillMain).disabled(selected.isEmpty)
-                    Button("Add screen…") { enter(keeping: selected) {
-                        present.useStudioSources(selected)
-                        present.app.scene.pickScreens()
-                    } }.buttonStyle(.pill)
+                    addScreen
                 }
             } else {
                 Text("Which monitors?").font(.kit(.title))
@@ -189,6 +192,7 @@ struct PresentChoices: View {
                 }
                 HStack(spacing: 8) {
                     Button("All monitors") { present.tickAll() }.buttonStyle(.pill(on: present.allTicked)).accessibilityAddTraits(present.allTicked ? .isSelected : [])
+                    addScreen
                     Spacer(minLength: 12)
                     Button("Turn On") { enter { present.startTicked() } }.buttonStyle(.pillMain).keyboardShortcut(.defaultAction)
                         .disabled(present.ticked.isEmpty)
