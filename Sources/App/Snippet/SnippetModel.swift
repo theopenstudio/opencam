@@ -782,7 +782,7 @@ final class SnippetModel: ObservableObject {
         (saved.problem, saved.canGoOn) = (wrong, isSaved)
         show(.saved(saved))
         remake(movie)
-        if isSaved { app.sendAfter(movie, json: TakeStore.url(for: movie)) }
+        if isSaved { app.meetings.start(movie); app.sendAfter(movie, json: TakeStore.url(for: movie)) }
     }
 
     /// The new part goes into the recording it was made for. It's saved by itself already, so whatever goes wrong here, it isn't lost.
@@ -799,6 +799,7 @@ final class SnippetModel: ObservableObject {
         let host = await TakeLibrary.item(isIn ? over.take.movie : movie)
         if isIn { app.sendAfter(movie, json: TakeStore.url(for: movie)) }
         guard editor else { return isIn ? finish(host.movie, host.title, host.length, wrong, saved: true) : finish(movie, title, r.duration, wrong, saved: true) }
+        app.meetings.start(host.movie)
         windows.openMain()
         app.openEditor(host)
         if let wrong { app.problem = wrong }

@@ -261,6 +261,10 @@ struct TakesList: View {
     /// For one take, or for all that are selected.
     @ViewBuilder private func takeMenu(_ takes: [TakeItem]) -> some View {
         let many = takes.count > 1
+        Button(many ? "Make Meetings" : "Make Meeting") {
+            for take in takes { model.meetings.start(take.movie) }
+            model.go(.meetings)
+        }.help(HelpCatalog.tip("Meetings, step by step"))
         if let take = takes.first, !many {
             Button("Edit") { model.openEditor(take) }
             Button("Rename...") { ask(.rename(take), take.title) }

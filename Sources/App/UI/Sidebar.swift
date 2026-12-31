@@ -3,7 +3,7 @@ import SwiftUI
 /// A place in the app, with a row in the sidebar. Only rooms that work have one: nothing says "coming soon".
 /// A new room is a case here, its words and icon below, and a view in `MainView`.
 enum AppRoom: String, CaseIterable, Identifiable {
-    case home, ideas, record, podcast, cutting, jobs, all, broll, finished, photos, skills, styles
+    case home, ideas, record, podcast, cutting, meetings, jobs, all, broll, finished, photos, skills, styles
 
     var id: String { rawValue }
     /// Home and the rooms that come from the person's own folders. They are only there with something in them.
@@ -22,6 +22,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
         case .record: return ("Studio", "record.circle")
         case .podcast: return ("Studio", "record.circle")
         case .cutting: return ("Cutting room", "scissors")
+        case .meetings: return ("Meetings", "person.2")
         case .jobs: return ("Jobs", "list.bullet.indent")
         default: return (rawValue, "film")
         }
@@ -34,6 +35,7 @@ enum AppRoom: String, CaseIterable, Identifiable {
         case .styles: return ("Styles folder", "Looks for a finished video.")
         case .record, .podcast: return ("Studio", "Your camera, your script and the record button, by yourself or in a room with people.")
         case .cutting: return ("Open a take", "Everything you recorded. Click a take to cut it.")
+        case .meetings: return ("Meetings, step by step", "Recordings, transcripts, summaries and your notes.")
         case .jobs: return ("Jobs", "All AI work, its steps, tools and feedback.")
         case .all: return ("The Library", "Everything you filmed. Click a clip to play it.")
         case .broll: return ("B-roll room", "Your B-roll clips, and which ones you haven't used.")

@@ -20,6 +20,10 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 - End Session asks before saving in Studio and Presenter. Float the controls over another app, choose Just me or current screens, and add several displays during a take (ARI-1404).
 
+## 1.145 (2026-12-30)
+
+- Meetings keeps solo and guest recordings with their files, speaker transcripts, optional AI summaries and editable notes. Add older takes and read meetings through MCP (ARI-1403).
+
 ## 1.144 (2026-12-30)
 
 - Jobs groups work by video. Open a Clean up request to see its parts and compare expanded logs on the right. Search gateway work by ChatGPT or Claude. Stopped cleanup attempts now leave a summary.

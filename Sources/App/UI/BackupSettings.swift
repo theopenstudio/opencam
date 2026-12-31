@@ -12,7 +12,7 @@ final class BackupModel: ObservableObject {
     @Published private(set) var status: String?
     @Published var automatic: Bool { didSet { defaults.set(automatic, forKey: "libraryBackupAfterSave") } }
     private var batch: Task<Void, Never>?
-    private var pending: Task<Void, Never>?
+    private(set) var pending: Task<Void, Never>?
     var busy: () -> Bool = { false }
 
     init(defaults: UserDefaults) {

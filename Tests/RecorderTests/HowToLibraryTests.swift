@@ -179,6 +179,8 @@ final class HowToLibraryTests: XCTestCase {
         try await shot(storage(), storageSize, "storage-tour", out)
         help.set(["storage-backups"], forKey: "tour.new.seen")
         try await shot(storage(), storageSize, "storage-backups", out)
+        help.set("Meetings", forKey: "helpSection")
+        try await shot(card(), size, "howto-meetings", out)
         help.set("Jobs", forKey: "helpSection")
         try await shot(card(), size, "howto-jobs", out)
         help.set("Hide apps and windows", forKey: "helpSection")

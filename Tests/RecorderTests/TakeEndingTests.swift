@@ -122,6 +122,7 @@ final class TakeEndingTests: XCTestCase {
     private func saved(_ files: TakeFiles, line: UInt = #line) async throws {
         try await wait("saved", line) { !self.model.hasTake && self.model.state == .idle }
         XCTAssertNotNil(Take.load(for: files.movie), "The take is there", line: line)
+        XCTAssertNotNil(try Meeting.read(files.movie), "A saved take is a meeting", line: line)
         XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path), line: line)
     }
 
@@ -223,12 +224,12 @@ final class TakeEndingTests: XCTestCase {
         let files = try take()
         func frame(_ number: Int, _ words: String) throws {
             let backdrop = try XCTUnwrap(ImageRenderer(content: Color(white: 0.24).frame(width: 1280, height: 720)).cgImage)
-            let view = VStack(spacing: 32) {
+            let view = VStack(spacing: 12) {
                 Text("Floating controls").font(.system(size: 25, weight: .semibold))
                 Spacer()
                 MiniTransport(app: model)
                 if let question = model.ending {
-                    EndCard(question: question, keep: model.keepRecording, yes: model.endAnyway)
+                    EndCard(question: question, keep: model.keepRecording, yes: model.endAnyway, discard: model.discardSession)
                 }
                 Spacer()
                 Text(words).font(.system(size: 17, weight: .medium)).foregroundStyle(.yellow)
@@ -253,10 +254,13 @@ final class TakeEndingTests: XCTestCase {
         model.toggleMute()
         model.end(.session)
         XCTAssertEqual(model.ending?.why, .session)
-        try frame(3, "End Session asks first. Choose Keep Recording to continue.")
+        try frame(3, "End Session asks first. Choose Discard to leave without saving.")
+        model.discardSession()
+        XCTAssertEqual(model.ending?.closeMovie, files.movie)
+        try frame(4, "Confirm to move it to Trash, or choose Keep Recording.")
         model.keepRecording()
         goesOn(files)
-        try frame(4, "Use the return arrow to go back to Studio.")
+        try frame(5, "Use the return arrow to go back to Studio.")
     }
 
     func testEveryReasonHasItsRule() {
@@ -345,6 +349,7 @@ final class TakeEndingTests: XCTestCase {
         try await wait("thrown away") { !self.model.hasTake }
         XCTAssertFalse(FileManager.default.fileExists(atPath: files.movie.path))
         XCTAssertNotNil(model.trashed)
+        XCTAssertNil(model.meetings[files.movie])
         model.putBack()
         XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
     }
@@ -458,6 +463,11 @@ final class TakeEndingTests: XCTestCase {
         model.end(.session)
         XCTAssertEqual(model.ending?.why, .session)
         XCTAssertEqual(panels.count, 2, "Confirm beside the controls")
+        model.keepRecording()
+        model.end(.cancel)
+        XCTAssertEqual(panels.count, 3, "Discard stays with the floating controls")
+        model.keepRecording()
+        model.end(.session)
         for panel in panels {
             XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
             XCTAssertFalse(panel.canBecomeKey)
@@ -624,6 +634,12 @@ final class TakeEndingTests: XCTestCase {
     func testDiscardClosePausedRoomKeepsProjectAndOtherLink() async throws {
         try await room()
         let files = try take(), current = try XCTUnwrap(rooms.now), other = try rooms.create("Other")
+        let destination = URL(fileURLWithPath: "/private/tmp", isDirectory: true).appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        defer { model.backups.cancel(); try? FileManager.default.removeItem(at: destination) }
+        model.backups.set(.custom, destination)
+        model.backups.automatic = true
+        XCTAssertNotNil(model.backups.targets[.custom])
         let link = try XCTUnwrap(rooms.roomLink(other))
         model.roll()
         picks = 2
@@ -637,6 +653,9 @@ final class TakeEndingTests: XCTestCase {
         try await wait("closed") { self.rooms.here == nil && self.model.page == self.model.outside }
         XCTAssertEqual(rooms.find(current.id)?.room.state, .closed)
         XCTAssertEqual(rooms.roomLink(other), link)
+        XCTAssertNil(model.meetings[files.movie])
+        XCTAssertFalse(model.meetings.running(files.movie))
+        XCTAssertNil(model.backups.pending)
         XCTAssertFalse(FileManager.default.fileExists(atPath: files.movie.path))
         XCTAssertNotNil(model.trashed)
         model.putBack()

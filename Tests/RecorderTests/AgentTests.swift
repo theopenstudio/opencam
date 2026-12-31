@@ -67,7 +67,7 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual((odd["error"] as? [String: Any])?["code"] as? Int, -32601)
         let tools = try await ask(s, "tools/list")
         let names = ((tools["result"] as? [String: Any])?["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
-        XCTAssertEqual(names, ["list_projects", "list_takes", "get_transcript", "suggest_cuts", "apply_cuts", "restore", "add_stars", "rename_take", "get_notes", "add_note", "get_color", "set_color",
+        XCTAssertEqual(names, ["list_projects", "list_takes", "list_meetings", "get_meeting_notes", "get_transcript", "suggest_cuts", "apply_cuts", "restore", "add_stars", "rename_take", "get_notes", "add_note", "get_color", "set_color",
                                "get_layers", "set_layers", "place_captions", "list_versions", "save_version", "switch_version", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file",
                                "list_ideas", "get_idea", "add_idea", "update_idea"])
     }
@@ -161,6 +161,24 @@ final class AgentTests: XCTestCase {
             host.cacheDisplay(in: host.bounds, to: rep)
             try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out).appendingPathComponent("asked-\(Int(size.width)).png"))
         }
+    }
+
+    @MainActor func testMeetingToolsOnlyReadExistingTakes() async throws {
+        let s = server()
+        let absent = try await call(s, "get_meeting_notes", ["take": id])
+        XCTAssertTrue(absent.wrong)
+        XCTAssertNil(try Meeting.read(movie))
+        try Meeting.change(movie) { $0.notes = "Private draft"; $0.transcript = "Sam: Hello"; $0.summary = "A greeting" }
+        let list = try await call(s, "list_meetings")
+        XCTAssertTrue(list.text.contains(id))
+        XCTAssertFalse(list.text.contains("Private draft"))
+        let read = try await call(s, "get_meeting_notes", ["take": id])
+        for value in ["Private draft", "Sam: Hello", "A greeting", movie.lastPathComponent, wav.lastPathComponent] {
+            XCTAssertTrue(read.text.contains(value), read.text)
+        }
+        let bad = try await call(s, "get_meeting_notes", ["take": movie.path])
+        XCTAssertTrue(bad.wrong)
+        XCTAssertFalse(fm.fileExists(atPath: notes.path))
     }
 
     func testReading() async throws {

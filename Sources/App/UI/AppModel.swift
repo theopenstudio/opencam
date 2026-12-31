@@ -171,8 +171,10 @@ final class AppModel: ObservableObject {
         maker.coming = { [weak self] in self?.call.coming($0) != nil }
         maker.now = { [weak self] in self?.library.now($0) ?? $0 }
         maker.host = { Speaker.host() }
+        if NSClassFromString("XCTestCase") != nil { maker.ready = { .no } }
         return maker
     }()
+    lazy var meetings = MeetingBook(transcripts)
     /// Takes whose transcript was asked for and isn't there yet.
     var transcribing: Set<String> = []
     /// Tests copy to a board of their own, and pick the file themselves.
@@ -743,7 +745,15 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkCameraFiles(); self?.finishCutShort() }
         }
-        watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkCameraFiles(); self?.listTakes(); if let self { self.footageRoom.use(self.library.takes) } } }
+        watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.checkCameraFiles()
+                self.listTakes()
+                self.footageRoom.use(self.library.takes)
+                self.meetings.load(self.library.everyTake.filter(\.hasMeeting).map(\.movie))
+            }
+        }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
@@ -1441,7 +1451,7 @@ final class AppModel: ObservableObject {
         let missing = problem
         takeProblems[one.name] = "Cut short. Saved up to here."
         hearTurns(one.movie)
-        if take.podcast { transcripts.later(one.movie) }
+        meetings.start(one.movie)
         sendAfter(one.movie, json: one.json)
         one.note.done()
         return missing
@@ -1556,8 +1566,7 @@ final class AppModel: ObservableObject {
         } else if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             sendAfter(result.files.movie, json: json)
             if over == nil, inPodcast { (studioTake, barTake) = (result.files.movie, result.files.movie) }
-            // With people in it: its transcript is made once their recordings are in.
-            if over == nil, inStudio { transcripts.later(result.files.movie) }
+            if over == nil { meetings.start(result.files.movie) }
         } else {
             handoffChanged(id, .failed("No video was recorded."))
         }
@@ -1585,13 +1594,14 @@ final class AppModel: ObservableObject {
                     guard self.over == over else { return }
                     if let edit, edit.take.id == over.take.id { await edit.landed(movie.lastPathComponent, after: length) { if self.over == over { self.over = nil } } }
                     if self.over == over { self.over = nil }
-                    if inStudio { transcripts.later(over.take.movie) }
+                    meetings.start(over.take.movie)
                     if over.kind == .more {
                         takeProblems[over.take.name] = result.problem
                         if result.problem != nil || cutShort != nil { showInterruptedTake(over.take.movie) }
                     }
                 } catch {
                     self.over = nil
+                    meetings.start(movie)
                     problem = "Could not add the new part: \(error.localizedDescription) Your new recording is in the Takes list."
                     attempt { try Edit.keep(notes, in: movie, of: take); try Guest.attach(to: movie, length: length, marks: marks) }
                     if let second { attempt { try second.keep(partOf: id, startedAt: result.startedAt, camera: "Second camera"); try second.attach(to: movie, marks: marks) } }
@@ -1833,7 +1843,7 @@ final class AppModel: ObservableObject {
     private func addLinkGuest(_ movie: URL, _ id: String, _ name: String, _ shots: [Timeline.Picture]) -> Bool {
         if let edit, edit.take.movie.standardizedFileURL == movie.standardizedFileURL {
             edit.addLinkGuest(id, name: name, in: movie, shots, color: call.chat.tints[id])
-            transcripts.later(movie)
+            meetings.start(movie)
             return true
         }
         do {
@@ -1843,7 +1853,7 @@ final class AppModel: ObservableObject {
             return false
         }
         hearTurns(movie)
-        transcripts.later(movie)
+        meetings.start(movie)
         return true
     }
 
@@ -2089,7 +2099,7 @@ final class AppModel: ObservableObject {
         if new == .podcast { wakeForStudio() }
         if new != .cutting { pickNone() }
         if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
-        if new == .cutting || new == .all || new == .finished { library.reload() }
+        if new == .meetings || new == .cutting || new == .all || new == .finished { library.reload() }
     }
 
     func showAround() {
@@ -3539,11 +3549,11 @@ final class AppModel: ObservableObject {
     }
 
     /// Show Tour in the Help menu: the one for what is on screen.
-    func showTour() { runTour(edit != nil && over == nil ? .editor : (room == .jobs ? .jobHistory : .recording)) }
+    func showTour() { runTour(edit != nil && over == nil ? .editor : (room == .meetings ? .meetings : room == .jobs ? .jobHistory : .recording)) }
 
     func runTour(_ kind: TourKind) {
         guard canTour else { return show(state == .idle ? "Finish what you are doing first" : "The tour is not shown while you record") }
-        if kind != .recording, kind != .jobHistory, edit == nil { return show("Open a take first, then the tour has something to show") }
+        if kind != .recording, kind != .jobHistory, kind != .meetings, edit == nil { return show("Open a take first, then the tour has something to show") }
         if kind == .recording, edit != nil { return show("Close the take first, to see the recording tour") }
         full.leave()
         showHelp = false

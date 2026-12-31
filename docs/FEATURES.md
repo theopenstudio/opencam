@@ -33,6 +33,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
+| [Meetings](features/meetings.md) | Keep recordings with named transcripts, optional summaries and editable notes. Add older takes and let connected agents read meeting notes | Built |
 | [Record with your camera](features/recording/basics.md) | Records your camera at its own size, never scaled, with your mic in a separate 48 kHz WAV | Built, checked by hand |
 | [Floating controls](features/recording/basics.md) | Controls float when you switch apps, minimize OpenCam or visit another page, even while paused. Drag the timer, pause, resume, mute, mark, present, add screens, copy a screenshot or return | Built |
 | [Pause, resume and stop](features/recording/basics.md) | Pause and continue in one video with no gap. End Session by the timer asks before saving or discarding a solo take. A paused take says Paused in orange everywhere, and is safe on disk for hours | Built |
