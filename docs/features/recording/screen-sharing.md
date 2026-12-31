@@ -29,7 +29,9 @@ Show your screen while you talk. Everything about the shared screen is here, als
 
 ## How to
 
-1. Click Add screen: in the Studio's bar, on Home above the picture, or over the picture. Click it again for one more. When a screen is selected, the Screen menu holds the layout, change, remove and Fill controls. Frame stays at the right of the shared hover bar.
+Tick displays and click Add selected, or choose App or window. Add screen works during a take.
+
+1. Click Add screen: in the Studio's bar, on Home above the picture, or over the picture. Tick displays and click Add selected. When a screen is selected, the Screen menu holds the layout, change, remove and Fill controls. Frame stays at the right of the shared hover bar.
 2. Click a layout in the row above the recording buttons, or press its number. From another app, hold Control and Option with the number.
    - `1` Just me.
    - `2` Screen over me, `3` Me over screen.
@@ -56,6 +58,7 @@ Show your screen while you talk. Everything about the shared screen is here, als
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | The system picker offered only one source at a time. | Tick displays and click Add selected, or choose App or window. Add screen works during a take. |
 | 2026-12-29 | "I should be able to move the cameras of both me and the participant." Placing people by hand was only in the editor, after the take | While it is live too, with a guest there: a face that floats, or a little ball, is dragged on the picture. See [Move, shrink and hide people](podcast.md#move-shrink-and-hide-people) |
 | 2026-12-28 | Only one screen could be added, and more only by presenting. | Every click of Add screen adds one more, up to four, each with its own file and X. The button is in the Studio's bar too (ARI-1290). |
 | 2026-12-17 | The separate camera and screen rows reduced the picture area. | Screen and Frame live in the single camera hover bar. |

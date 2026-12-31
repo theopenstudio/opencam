@@ -492,9 +492,17 @@ final class SceneModel: ObservableObject {
     var screenCount: Int { shared.count }
 
     /// Add screen: one more screen, window or app beside what is there, with a capture and a file of its own. Before a take and during one.
-    func addScreen() {
+    var displayPicker: SnippetPanel?
+    var addingDisplays = false
+
+    func addScreen() { addScreen(using: ask) }
+
+    func addScreen(using pick: (ScreenCapture) -> Void) {
         dropUnpicked()
-        guard hasScreen else { return chooseScreen() }
+        guard hasScreen else {
+            wanted = arrangement != nil ? others.isEmpty ? scene : nil : SceneLayout(mode: mode == .camera ? .overlay : mode)
+            return pick(screen)
+        }
         guard screenCount < Self.most else {
             onProblem?("\(Self.most) screens is the most a take can have. Remove one to add another.")
             return
@@ -503,7 +511,7 @@ final class SceneModel: ObservableObject {
         guard screenSize != nil else {
             // Next to a desk that shows it joins it. Next to only you it is as the first screen always was.
             wanted = arrangement == nil ? SceneLayout(mode: .overlay) : nil
-            return ask(screen)
+            return pick(screen)
         }
         let n = nextMonitor, capture = monitor(n)
         added.insert(n)
@@ -516,7 +524,7 @@ final class SceneModel: ObservableObject {
                 if !there { self.dropUnpicked() }
             }
         }
-        ask(capture)
+        pick(capture)
     }
 
     /// One that was asked for and never picked goes, and its number is free again.
@@ -883,7 +891,7 @@ struct ScreenMenu: View {
         // Only a desk or a board is there: nothing of the Mac shows, so there is nothing to hide.
         let desk = scene.screenCount == 0 ? scene.filmed?.kind : nil
         PillMenu {
-            Button("Add screen...") { scene.addScreen() }
+            Button("Add screen...") { scene.pickScreens() }
             if scene.screenCount > 0 { Button("Change screen...") { scene.chooseScreen() } }
             if scene.screenCount > 1 {
                 ForEach(scene.shared, id: \.self) { source in Button("Remove \(scene.screenName(source))") { scene.remove(source) } }
@@ -932,7 +940,7 @@ struct AddScreenButton: View {
     var tip = true
 
     var body: some View {
-        Button { scene.addScreen() } label: {
+        Button { scene.pickScreens() } label: {
             HStack(spacing: 5) {
                 Image(systemName: "plus.rectangle.on.rectangle")
                 if !compact { Text("Add screen") }

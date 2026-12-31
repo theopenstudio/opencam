@@ -486,7 +486,7 @@ final class PreviewNSView: NSView {
             item.state = on ? .on : .off
             menu.addItem(item)
         }
-        add("Add Screen...") { scene.addScreen() }
+        add("Add Screen...") { scene.pickScreens() }
         if scene.screenCount > 0 { add("Change Screen...") { scene.chooseScreen() } }
         if scene.screenCount > 1 {
             for source in scene.shared { add("Remove \(scene.screenName(source))") { scene.remove(source) } }
@@ -536,7 +536,7 @@ final class PreviewNSView: NSView {
             menu.addItem(item)
         }
         if card.isScreen {
-            add("Add Screen...") { scene.addScreen() }
+            add("Add Screen...") { scene.pickScreens() }
             if card == .screen(0) { add("Change Screen...") { scene.chooseScreen() } }
             add(scene.screenCount > 1 ? "Remove \(scene.screenName(card))" : "Remove Screen") { scene.remove(card) }
             add("Record Its Sound", on: scene.wantsSound) { scene.toggleSound() }

@@ -145,6 +145,7 @@ final class AppModel: ObservableObject {
     let pointer = PointerRecorder()
     let chatLog = ChatRecorder()
     /// The take goes on with a whole monitor in it, and OpenCam out of the way.
+    private(set) lazy var floatingControls = FloatingControls(self)
     private(set) lazy var present = PresentModel(self)
     /// Somebody is in the room and nothing is recorded.
     private(set) lazy var notRecording = NotRecording(self)

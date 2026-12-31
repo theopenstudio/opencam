@@ -72,7 +72,7 @@ final class PresenterShots: XCTestCase {
         }
         model.record()
         try await buttons("button-in-a-take")
-        present.toggle()
+        present.toggle(); present.startTicked()
         try await buttons("button-starting")
         go = true
         for _ in 0..<400 where !present.isOn { try await Task.sleep(for: .milliseconds(10)) }

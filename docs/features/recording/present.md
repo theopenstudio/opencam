@@ -9,7 +9,7 @@ Show a whole monitor, or several, while you talk, without OpenCam's window on th
 - **The take knows when it was on.** Each change of view made while it is on is marked, and the editor shows where ([FORMAT.md](../../FORMAT.md)).
 - **One button, green.** It is at the far right of the Studio's bar, past Full screen, before a take, during one and in a room. In a tight row the others lose their words first. It is solid while on, and says Starting while the monitors come. Before a take, the line under it says **Your screen, with your face on it**. What works only during a take (Pause, Scrap, Cut in, Cut out, Star, Undo) is not there before one. The bar is as high as during a take, so the picture doesn't jump when recording starts.
 - **One key.** `Control+Option+F` turns it on and off, from any app. It is changed in Settings, General, with the keys for record and pause, and is off when those are.
-- The first time, with several monitors, it asks **Which monitors?** with a picture and the name of each. Tick one or more, or click All monitors, then Turn on. Return does the same. The monitor OpenCam's window is on is ticked, and it comes first. After that a click goes on at once with the same ones. If one of them isn't connected, it asks again. With one monitor it never asks.
+- Choose screens each time. The last connected monitors are ticked for convenience.
 - With two or more monitors connected, a right-click on the button has **Choose Monitors**, each monitor by itself, all of them, and how they show. So has a right-click on the menu bar icon or the Dock icon.
 - With no take running, the monitors are shared, the window goes away, and nothing is recorded. The camera comes on for your face. People in a room see the monitor at once. A paused take stays paused.
 - **Record** on the pill starts a take the normal way, in presenter mode from its first moment. It says Starting until the take runs. If it can't start, presenter mode stays on and the reason is said at the pill.
@@ -32,7 +32,7 @@ Show a whole monitor, or several, while you talk, without OpenCam's window on th
 - In a vertical video the monitor is a narrow band, so there your face is never smaller than 30% of the width.
 - `Control+Option` with a number changes the layout, as always. In a layout where your face isn't over a monitor, such as Side by side or Screen beside me, the layout says where you are in the video, and dragging your face only moves it on the monitor.
 - Hide My Face is the layout Only screen. With several monitors shown side by side or staggered, they stay as they are, without you. The camera is still recorded.
-- A small pill by your face, or where you dragged it, has your camera, the time, the buttons of the recording, the Presenter mode button, which turns it off, and an arrow, which opens everything else. In a room those buttons are the Studio's, in the same order: one big Record, Pause and Continue, Marker, and End apart from them, which asks: see [One button in a room](podcast.md#one-button-in-a-room). Alone they are pause, Marker, stop, and the trash, which asks. While nothing records, it says **Presenting** in green where the time is, and has one red **Record** button. With a guest in the room it says **Not recording** in orange instead, with an orange edge: see [Recording with a guest](podcast.md#recording-with-a-guest). It keeps its size. See [The pill by your face](stream.md#the-pill-by-your-face). A right-click on a face has Little Ball, Hide, its shape, its size and Cancel Recording. The menu bar and the Dock have a menu with everything, also Monitor (go over to another one, while one is recorded) or Show (while several are).
+- Drag the pill by its camera or clock. End Session asks for confirmation. Back to Studio leaves a running or paused recording alone. The chevron opens more controls. Cancel Recording is in the menu bar.
 - **Presenter mode is another way to look at the same recording.** Turned on or off, a recording that runs goes on, and a paused one stays paused.
 - A question about the recording shows at the pill, with Keep Recording first. The recording goes on while it asks.
 - A take keeps its camera, so the menu only says which one it is.
@@ -51,14 +51,16 @@ Not in it: several monitors in a quick screen recording, adding a monitor to sev
 
 ## How to
 
+Choose New session or an active room. A running or paused take keeps its session. Use Just me to stop all screen shares, or tick current sources to keep. Add screen lets you share more.
+
 1. In the Studio or a room, click the green **Presenter mode**, or press `Control+Option+F` from any app. Nothing is recorded.
-2. The first time, with more than one monitor, tick the ones you want, or click All monitors. With two or more, pick Show: Follow my mouse, Side by side or Staggered. Click Turn on, or press Return. For others later, right-click the button and pick Choose Monitors.
+2. Select your monitors and click Turn On, or choose Just me.
 3. The first time, macOS wants its Screen Recording switch turned on. Click Open the list, switch on OpenCam, and click Presenter mode again.
 4. To record, click **Record** on the pill by your face, or press `Control+Option+R`.
 5. Drag your face to where you want it in the video. For another size, right-click it and choose Face Size. For a square or a wide face, choose Face Shape.
 6. Pause and continue with the button on the pill by your face, or with `Control+Option+P`. The bookmark beside it, or `Control+Option+M`, sets a marker.
-7. To turn it off, and go on with a running take, click the Presenter mode button on the pill, press `Control+Option+F`, or click OpenCam in the menu bar.
-8. To end the take, click the square on the pill. In a room it asks, and End and Save ends it. To throw it away, click the trash, or in a room right-click your face and choose Cancel Recording. It asks first.
+7. To turn it off, and go on with a running take, click Back to Studio, press `Control+Option+F`, or click OpenCam in the menu bar.
+8. Click End Session and confirm End and Save. To cancel a recording use the menu bar.
 9. To change where you and the monitors are, open the take and use the View row, or the row of each screen under it. See [Rearrange the editor](../editing/layout.md#the-view-row).
 10. With several monitors, the layout menus there also have **Monitors, Whole Take** and **Main Monitor, This Part**. See [Rearrange the editor](../editing/layout.md#several-monitors).
 
@@ -72,6 +74,7 @@ Presenter mode is tested with a made-up camera and made-up monitors, and the pic
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | Presenter used to share a display automatically. | Choose New session or an active room. A running or paused take keeps its session. Use Just me to stop all screen shares, or tick current sources to keep. Add screen lets you share more. |
 | 2026-12-29 | "Presenter mode is just an automatic mode to go full screen." The pill had other buttons than the Studio, and Stop and the trash ended a call's recording with one click. | The same buttons in the same order. In a room End asks, and Cancel is in the menus. Cancel asks everywhere now, which replaces "it doesn't ask first" of 2026-12-28. |
 | 2026-12-29 | "They can become little balls." Your face had three sizes, all of them large on a full screen | Little Ball in its menu, under half the size, and it can go into any corner. See [the other decisions](stream.md#decisions) |
 | 2026-12-29 | "It shouldn't stop the recording if I go from presenter mode to regular mode." A call of 16 minutes was not recorded: the pill said only Presenting. No path was found that stops a running take, but Record pressed just before presenter mode was turned off was lost. | That recording starts now. With a guest there and nothing recording it says Not recording, and a recording starts by itself: see [Recording with a guest](podcast.md#recording-with-a-guest). |

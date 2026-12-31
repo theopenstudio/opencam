@@ -356,8 +356,9 @@ final class PresentPillTests: XCTestCase {
             let buttons = PillPlaces.inset + PillPlaces.camera.width + 8 + 14 + PillPlaces.time + 4
             for x in [10, 34, 60, 70, 90, buttons - 6] { XCTAssertTrue(hit(x) is PillGrip, "\(x): \(String(describing: hit(x)))") }
             XCTAssertTrue(hit(buttons + 13, 3) is PillGrip, "Above a button")
-            let count = chat ? 6 : 5
-            for n in 0..<count { XCTAssertFalse(hit(buttons + 13 + Double(n) * 28) is PillGrip, "Button \(n)") }
+            XCTAssertFalse(hit(buttons + 46) is PillGrip, "End Session")
+            let count = chat ? 7 : 6
+            for n in 0..<count { XCTAssertFalse(hit(buttons + 98 + 13 + Double(n) * 28) is PillGrip, "Button \(n)") }
             for x in [size.width - 4 - 13, size.width - 4 - 26 - 2 - 13] { XCTAssertFalse(hit(x) is PillGrip, "\(x)") }
             // A press there starts macOS's own dragging of the window.
             let grip = try XCTUnwrap(hit(34) as? PillGrip)
