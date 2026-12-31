@@ -20,13 +20,14 @@ Keep the film as it is now, try something else, and go back and forth.
 
 1. Open a take and click Save version, or press `Cmd+S`. Type a name, or leave it for Version 1, 2, 3.
 2. Go on editing.
-3. Click 3 versions at the top and pick one to open it. The one you opened or saved last has a check.
+3. Click the current name. Changed means the working edit differs from that version. Choose Version history, pick a version and drag the slider to compare playback time side by side. Open version switches. Close leaves the working edit alone.
 4. Rename and Delete are in the same menu.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-31 | The version count did not identify the open edit. | Show its saved name and Changed. Render both edits independently before switching. |
 | 2026-12-17 | Ariel: "we should definitely have a way to version a film." Trying another cut meant undoing, at most 10 steps, or giving up the first one. | Save version and the Versions menu, with the count on the take (ARI-717). |
 
 ## Not covered

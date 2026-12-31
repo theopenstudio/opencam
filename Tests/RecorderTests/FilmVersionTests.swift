@@ -193,11 +193,24 @@ final class FilmVersionTests: XCTestCase {
         e.change("Star") { $0.stars = [1] }
         e.typeGeneral("Typed just now")
         let first = try model.saveVersion(item)
+        XCTAssertFalse(e.versionChanged)
         XCTAssertEqual(e.versions.versions.map(\.name), ["Version 1"])
         XCTAssertEqual(try FilmVersions.edit(first.id, for: url).timeline?.generalNotes, "Typed just now", "Also what was still being typed")
 
         e.change("Cut") { $0.cuts = [.init(start: 2, end: 3, why: "Cut")] }
         e.change("Stars") { $0.stars = [1, 4] }
+        XCTAssertTrue(e.versionChanged)
+        let original = try Data(contentsOf: url)
+        let working = try model.versionSnapshot(item)
+        let saved = try FilmVersions.edit(first.id, for: url)
+        let left = try await VersionFrame.read(url, working, at: 1)
+        let right = try await VersionFrame.read(url, saved, at: 1)
+        XCTAssertEqual(right.length - left.length, 1, accuracy: 0.1)
+        XCTAssertEqual(try Data(contentsOf: url), original)
+        // The editor can finish indexing joins while the two frames render.
+        var afterPreview = try back(url)
+        afterPreview.finds = working.finds
+        XCTAssertEqual(afterPreview, working)
         e.seek(1.5)
         let kept = try model.openVersion(first.id, of: item)
         XCTAssertEqual(kept?.name, FilmVersions.beforeSwitching)
@@ -211,6 +224,7 @@ final class FilmVersionTests: XCTestCase {
         XCTAssertEqual(e.head.time, 1.5, accuracy: 0.2)
         XCTAssertEqual(e.versions.versions.count, 2)
         XCTAssertEqual(e.versions.current, first.id)
+        XCTAssertFalse(e.versionChanged)
         XCTAssertEqual(e.undoName, "General Notes", "Its own undo steps")
 
         _ = try model.openVersion(XCTUnwrap(kept).id, of: item)

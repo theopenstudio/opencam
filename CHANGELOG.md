@@ -8,6 +8,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 - In Settings → AI → Connections, choose the Claude and ChatGPT models, see which tasks use each, and override individual choices.
 - Overlays saves drafts and chat by version. Set your style, ask for revisions and approve each change. Choose Claude for full overlay work or ChatGPT for captions and zooms.
 - Edit with skill in the Cutting room attaches the open take. Choose a skill, review your instructions and start the edit, then follow it in Jobs.
+- Name a saved take, choose or create a project and optionally save a version. Done follows the Studio preference. The editor shows which version is open, marks changes and compares frames in Version history.
 
 ## 1.150 (2026-12-30)
 

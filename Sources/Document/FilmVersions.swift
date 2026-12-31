@@ -160,6 +160,8 @@ package struct FilmVersions: Codable, Equatable {
         return (current + all.versions.reversed().filter { $0.id != all.current }).contains { (try? what(Self.edit($0.id, for: movie))) == mine }
     }
 
+    package static func sameEdit(_ a: Edit, _ b: Edit) -> Bool { what(a) == what(b) }
+
     private static func what(_ edit: Edit) -> History.State {
         // No layers and an empty list of them are the same.
         var s = edit.filling([]).state

@@ -23,8 +23,8 @@ final class TourTests: XCTestCase {
             let n = stops.filter { $0.tour == kind }.count
             switch kind {
             // One of them only shows with an iPhone there, and three only with people in the room.
-            case .recording: XCTAssertTrue((5...16).contains(n), "\(n)")
-            case .editor: XCTAssertTrue((7...14).contains(n), "\(n)")
+            case .recording: XCTAssertTrue((5...17).contains(n), "\(n)")
+            case .editor: XCTAssertTrue((7...15).contains(n), "\(n)")
             case .jobHistory, .storage, .meetings: XCTAssertEqual(n, 1)
             case .notes: XCTAssertTrue((4...6).contains(n), "\(n)")
             }
@@ -99,9 +99,9 @@ final class TourTests: XCTestCase {
         let later = TourModel(defaults: defaults)
         XCTAssertTrue(later.startIfDue(.recording))
         later.update(shown: [.controls, .addScreen, .presenter, .room])
-        XCTAssertEqual(later.steps.map(\.id), ["add-screen", "presenter", "studio-room"])
+        XCTAssertEqual(later.steps.map(\.id), ["add-screen", "presenter", "studio-room", "finish-take"])
         later.next()
-        XCTAssertEqual([later.number, later.count], [2, 3], "The ones already passed stay, so Back works")
+        XCTAssertEqual([later.number, later.count], [2, 4], "The ones already passed stay, so Back works")
         later.end()  // Skip
         XCTAssertTrue(later.startIfDue(.recording), "Some are left, for when an iPhone or a guest is there")
         later.update(shown: [.controls, .addScreen, .presenter, .room])
@@ -150,7 +150,7 @@ final class TourTests: XCTestCase {
 
     func testNewStopsSayTheirVersion() {
         let new = HelpCatalog.tourStops.filter { $0.since != nil }
-        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "last-take", "view", "split", "keys", "suggest-notes", "take-skill"])
+        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "finish-take", "last-take", "version-history", "view", "split", "keys", "suggest-notes", "take-skill"])
         for stop in new { XCTAssertNotNil(stop.since?.range(of: #"^1\.\d+$"#, options: .regularExpression), stop.id) }
     }
 
@@ -160,16 +160,18 @@ final class TourTests: XCTestCase {
         t.start(.recording)
         XCTAssertEqual(t.steps.count, 0, "Nothing until the window has said what is on screen")
         t.update(shown: [.pickers, .controls, .takes])
-        XCTAssertEqual(t.steps.map(\.id), ["pickers", "record", "takes"])
-        XCTAssertEqual([t.number, t.count], [1, 3])
-        t.next(); t.next()
+        XCTAssertEqual(t.steps.map(\.id), ["pickers", "record", "finish-take", "takes"])
+        XCTAssertEqual([t.number, t.count], [1, 4])
+        t.next(); t.next(); t.next()
         XCTAssertEqual(t.current?.id, "takes")
         XCTAssertTrue(t.isLast)
+        t.back()
+        XCTAssertEqual(t.current?.id, "finish-take")
         t.back()
         XCTAssertEqual(t.current?.id, "record")
         // The takes list is hidden while it is open: that stop goes, and the tour carries on.
         t.update(shown: [.pickers, .controls])
-        XCTAssertEqual(t.steps.map(\.id), ["pickers", "record"])
+        XCTAssertEqual(t.steps.map(\.id), ["pickers", "record", "finish-take"])
         t.next()
         XCTAssertTrue(t.isLast)
         t.next()
@@ -350,7 +352,7 @@ final class TourTests: XCTestCase {
             model.tour.start(.recording)
             try await laidOut(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)), size)
             let ids = model.tour.steps.map(\.id)
-            for id in ["add-screen", "presenter", "studio-room"] { XCTAssertTrue(ids.contains(id), "\(id) at \(Int(size.width)): \(ids)") }
+            for id in ["add-screen", "presenter", "studio-room", "finish-take"] { XCTAssertTrue(ids.contains(id), "\(id) at \(Int(size.width)): \(ids)") }
             model.tour.cancel()
         }
     }

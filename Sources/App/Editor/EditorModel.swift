@@ -240,7 +240,17 @@ final class EditorModel: ObservableObject {
     @Published private(set) var history = History()
     /// The versions of this take the person saved.
     @Published var versions = FilmVersions() {
-        didSet { if !closed && oldValue.current != versions.current { overlaySuggestions.newVersion(movie: take.movie, id: versions.current) } }
+        didSet {
+            baseline = versions.current.flatMap { try? FilmVersions.edit($0, for: take.movie) }
+            if !closed && oldValue.current != versions.current {
+                overlaySuggestions.newVersion(movie: take.movie, id: versions.current)
+            }
+        }
+    }
+    private var baseline: Edit?
+    var versionChanged: Bool {
+        guard let baseline else { return false }
+        return !FilmVersions.sameEdit(baseline, Edit(timeline: timeline, more: more))
     }
     private var dragStart: Timeline?
     private var onPicture = false
@@ -283,6 +293,7 @@ final class EditorModel: ObservableObject {
         self.kits = kits
         self.rooming = rooming ?? RoomJob()
         versions = (try? FilmVersions.load(for: take.movie)) ?? FilmVersions()
+        baseline = versions.current.flatMap { try? FilmVersions.edit($0, for: take.movie) }
         do {
             let edit = try Edit.load(for: take.movie)
             timeline = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
@@ -692,8 +703,8 @@ final class EditorModel: ObservableObject {
     }
 
     /// The same, only to look at: with light copies if that is what is here, and the voice as recorded.
-    nonisolated static func laidOut(_ movie: URL) async throws -> (EditMedia, Timeline) {
-        let take = await TakeLibrary.item(movie), edit = try Edit.load(for: movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
+    nonisolated static func laidOut(_ movie: URL, snapshot: Edit? = nil) async throws -> (EditMedia, Timeline) {
+        let take = await TakeLibrary.item(movie), edit = try snapshot ?? Edit.load(for: movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
         var media = try await EditMedia.open(movie: movie, wav: take.wav)
         media.said = take.wav.flatMap(Transcript.saved) ?? []
         let plain = VoiceChoice(clean: false, sound: nil)
