@@ -815,7 +815,7 @@ enum HelpCatalog {
         .init(id: "sound", tour: .editor, areas: [.panel], title: "Sound",
               text: "Pick a sound and you are done. Make your own from a recording of a voice you like.", learn: "Sound", panel: "sound"),
         .init(id: "suggest-notes", tour: .editor, areas: [.panel], title: "Suggest Notes",
-              text: "In Overlays, click Suggest Notes to get ideas from the words you kept. Review them as they arrive, then click Make Approved Overlays to check your choices before you click Start.", learn: "Suggest Notes, step by step", panel: "overlays", since: "1.150"),
+              text: "Choose My overlay style and Suggest Notes. Refine picks in Edit with AI, then review the approved list before Start.", learn: "Suggest Notes, step by step", panel: "overlays", since: "1.150"),
         .init(id: "export", tour: .editor, areas: [.export], title: "Export",
               text: "Final video is ready to post. Raw package is the uncropped camera files, for editing software. You can also copy your video to Claude from here.", learn: "Export"),
 

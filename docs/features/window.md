@@ -45,7 +45,7 @@ Open Help → What's New in OpenCam to replay the 1.151 guide. Choose any topic 
 Choose **Open a room** to reuse Studio, enter a separate name, or find saved and closed rooms. Leave keeps a link working for returning guests. Close room ends that link.
 Click the trash can beside the last take above How to. Check its name, then click Move to Trash or Cancel. If the take is busy, wait for the work shown there to finish and click Try Again. A separate folder copy stays. Put it back restores the original.
 
-In Settings, AI, Connections, choose a default plan and click Use this plan for Clean up, Fillers and Scripts to clear individual overrides. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan.
+In Settings, AI, Connections, choose Default AI and set a model for each plan. Expand **Which model does each task use?** to check the result. Click **Use this plan and model for all text features** to reset individual choices for Clean up, Fillers and Scripts. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan.
 
 Rest the mouse on Record, Presenter mode, Open a room, or a button above Home's picture, to see what it does.
 
