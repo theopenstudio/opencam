@@ -149,7 +149,7 @@ struct PresentChoices: View {
         } else {
             Picker("Session", selection: $existing) {
                 Text("New session").tag(String?.none)
-                ForEach(app.rooms.active) { room in Text(room.name).tag(Optional(room.id)) }
+                ForEach(app.rooms.active) { room in Text(app.rooms.isLive(room) ? room.name : "\(room.name) (saved)").tag(Optional(room.id)) }
             }
             if app.rooms.active.isEmpty { Text("New session here. Open a room to invite people.").foregroundStyle(.quiet) }
         }

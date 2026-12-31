@@ -146,7 +146,33 @@ extension AppModel {
     }
 
     func askClose(_ one: RoomsModel.Listed) {
+        if rooms.here == one.id, isTaking, let movie = liveMovie {
+            choose("Close \(one.name)?", "This ends the room link. Earlier recordings stay in the project." + callEnds,
+                   [EndQuestion.keep, "Stop, Save and Close Room", "Discard Recording and Close Room"]) { [weak self] answer in
+                guard let self, rooms.here == one.id, liveMovie == movie, isTaking, leaving == nil, closingDiscard == nil else { return }
+                if answer == 1 { getOut(.close) }
+                if answer == 2 { confirmDiscardClose() }
+            }
+            return
+        }
         askEnd(one, "Close \(one.name)?", "Its link stops, nobody can come in, and everything recorded stays, in the project \(one.name).", "Close Room", .close)
+    }
+
+    func discardSession() {
+        guard ending?.why == .session, !inRoom else { return }
+        keepRecording()
+        confirmDiscardClose()
+    }
+
+    func finishDiscardClose(_ id: String?) {
+        guard rooms.here == id, state == .idle, !hasTake else { return }
+        if let id { rooms.close(id) }
+        guard rooms.here == nil else { return }
+        rooms.form = nil
+        present.back()
+        full.leave()
+        backToTake()
+        go(outside)
     }
 
     func askDelete(_ one: RoomsModel.Listed) {
@@ -159,7 +185,7 @@ extension AppModel {
         confirm(title, text + (taking ? " It is recording: that is stopped and saved first." : "") + (here ? callEnds : ""), taking ? EndQuestion.keep : "Cancel", taking ? "Stop, Save and \(yes)" : yes) { [weak self] in
             guard let self else { return }
             // A recording began while this was asked.
-            if !taking, rooms.here == one.id, isTaking { return askEnd(one, title, text, yes, way) }
+            if !taking, rooms.here == one.id, isTaking { return way == .close ? askClose(one) : askDelete(one) }
             if rooms.here == one.id { getOut(way) } else if way == .delete { rooms.delete(one.id) } else { rooms.close(one.id) }
         }
     }

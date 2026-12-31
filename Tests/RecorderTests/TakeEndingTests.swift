@@ -608,6 +608,73 @@ final class TakeEndingTests: XCTestCase {
         try await wait("left") { self.rooms.here == nil }
     }
 
+    func testDiscardCardStaysBesideItsButtonAndInsideWindow() {
+        let window = CGSize(width: 640, height: 480), card = CGSize(width: 332, height: 150)
+        for x in [0.0, 300, 600] {
+            for y in [4.0, 410] {
+                let button = CGRect(x: x, y: y, width: 40, height: 32)
+                let rect = CGRect(origin: EndPlacement.origin(button: button, card: card, window: window), size: card)
+                XCTAssertTrue(CGRect(origin: .zero, size: window).contains(rect))
+                XCTAssertEqual(y > 100 ? button.minY - rect.maxY : rect.minY - button.maxY, 8)
+                XCTAssertTrue(rect.minX <= button.midX && rect.maxX >= button.midX)
+            }
+        }
+    }
+
+    func testDiscardClosePausedRoomKeepsProjectAndOtherLink() async throws {
+        try await room()
+        let files = try take(), current = try XCTUnwrap(rooms.now), other = try rooms.create("Other")
+        let link = try XCTUnwrap(rooms.roomLink(other))
+        model.roll()
+        picks = 2
+        model.askClose(current)
+        XCTAssertEqual(asked.first?.answers, ["Keep Recording", "Stop, Save and Close Room", "Discard Recording and Close Room"])
+        XCTAssertEqual(model.ending?.closeMovie, files.movie)
+        model.keepRecording()
+        goesOn(files, .paused)
+        model.askClose(current)
+        model.endAnyway()
+        try await wait("closed") { self.rooms.here == nil && self.model.page == self.model.outside }
+        XCTAssertEqual(rooms.find(current.id)?.room.state, .closed)
+        XCTAssertEqual(rooms.roomLink(other), link)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: files.movie.path))
+        XCTAssertNotNil(model.trashed)
+        model.putBack()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
+    }
+
+    func testSoloDiscardCloseRequiresConfirmation() async throws {
+        let files = try take()
+        model.end(.session)
+        XCTAssertEqual(model.ending?.soloSession, true)
+        model.discardSession()
+        XCTAssertEqual(model.ending?.closeMovie, files.movie)
+        model.keepRecording()
+        goesOn(files)
+        model.end(.session)
+        model.discardSession()
+        model.endAnyway()
+        try await wait("home") { !self.model.hasTake && self.model.page == self.model.outside }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: files.movie.path))
+        model.putBack()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
+    }
+
+    func testStaleDiscardCannotEndTheNextTake() async throws {
+        let files = try take()
+        model.end(.session)
+        model.discardSession()
+        let stale = try XCTUnwrap(model.ending)
+        model.end(.stop)
+        try await saved(files)
+        let next = try take()
+        model.ending = stale
+        model.endAnyway()
+        XCTAssertEqual(model.liveMovie, next.movie)
+        XCTAssertTrue(model.isTaking)
+        XCTAssertNil(model.closingDiscard)
+    }
+
     func testAnotherRoomClosingAndDeletingAskAndKeepingIsFirst() async throws {
         try await room(["Ana"])
         let files = try take(), id = try XCTUnwrap(rooms.here), other = try rooms.create("Weekly show")
@@ -615,7 +682,7 @@ final class TakeEndingTests: XCTestCase {
         model.askClose(try XCTUnwrap(rooms.now))
         model.askDelete(try XCTUnwrap(rooms.now))
         XCTAssertEqual(asked.map { $0.answers.first }, ["Keep Recording", "Keep Recording", "Keep Recording"])
-        XCTAssertEqual(asked.map { $0.answers.last }, ["Stop, Save and Go", "Stop, Save and Close Room", "Stop, Save and Delete Room"])
+        XCTAssertEqual(asked.map { $0.answers[1] }, ["Stop, Save and Go", "Stop, Save and Close Room", "Stop, Save and Delete Room"])
         XCTAssertEqual(rooms.here, id)
         goesOn(files)
         // Yes: saved first, and never two rooms at once.
@@ -850,6 +917,9 @@ final class TakeEndingTests: XCTestCase {
         engine.currentTime = 754
         try await window("08-room-recording")
         try await window("09-room-recording-smallest", Fit.smallest)
+        model.end(.cancel)
+        try await window("room-discard", Fit.smallest)
+        model.keepRecording()
         model.end(.stop)
         try await window("10-room-end-question")
         model.keepRecording()

@@ -76,7 +76,8 @@ Every way a recording could end:
 | Closing the window | Ended and saved, and quit | Only hides it. The menu bar has the time, and a click brings it back |
 | Another page of OpenCam | Refused, or ended a room's | Goes on, with floating controls. Nothing is asked |
 | Leave, in a room | Ended and saved | Asks. Keep Recording takes you out, and the room, the call and the recording go on |
-| Close room, Delete Room, or going into another room | Ended and saved | Asks, with staying first. Saves first if you go on |
+| Close room or solo End Session | Keep Recording | Save or explicitly confirm discard to Trash. Only the new part goes when adding to a take |
+| Delete Room or going into another room | Ended and saved | Asks, with staying first. Saves first if you go on |
 | Presenter mode on or off | Went on | The same |
 | Guests leaving, the call dropping, no internet | Went on | The same |
 | The camera is unplugged | Ended and saved | Goes on with the last picture and your voice, says so, and takes the camera back in the same file |
@@ -106,6 +107,8 @@ Every way a recording could end:
 
 ## How to
 
+Cmd Delete asks beside the recording controls. Return or Esc keeps recording. Choose **Close room** in a room or **End Session** alone. Choose Discard Recording and Close Room or Discard Recording and Close Studio and confirm. Use **Put it back** on Home to recover the take. Earlier takes and existing backup copies stay intact.
+
 Switch apps, minimize OpenCam or visit another page during a take, even while paused. The controls float until you return or start Presenter. Studio stays where you left it. Click the small window beside the timer to hide Studio yourself. Drag the grip, pause or resume, mute, mark, add a screen or open Presenter. The camera copies a screenshot of the display under the pointer. The return arrow restores Studio. End Session asks before saving.
 
 1. On Home, turn on a camera and pick mic and screen in the row at the top, and click Record now there, or Enter studio to set up first. In the Studio, hover over the camera preview to pick camera, mic, Picture, screen and Frame within one row. The preview waits for a camera choice and sleeps after inactivity. If the preview is off or unavailable, choose an available camera, Both, or Don't use camera. If none is there it says No camera connected, and names the one you chose. A camera you plug in, or an iPhone, shows up by itself. The top-right Camera and Mic controls show each connected device and let you turn off the preview, select a mic, or mute it. Hide a camera you never use in Settings, Cameras. A closed Mac notebook camera is treated as unavailable. A camera that stops sending is retried automatically while the preview is visible and idle. Click Picture for draggable settings inside the frame; click outside to close them. Name the next take in the bar above the video and choose a Project.
@@ -129,6 +132,7 @@ Switch apps, minimize OpenCam or visit another page during a take, even while pa
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | Closing a throwaway take required saving it and old project numbers looked like live calls. | Keep Recording stays first. Discard requires confirmation and uses the existing Trash and recovery flow. |
 | 2026-12-30 | Floating controls required a click and hid Studio. | Float automatically outside Studio during recording and pause. Confirm End Session beside the controls without switching apps. Keep the window button for hiding Studio by hand. |
 | 2026-12-30 | The recording controls disappeared behind other apps. | Click the small window beside the timer for floating controls. Drag the grip, pause or resume, mute, mark, add a screen or open Presenter. The camera copies a screenshot of the display under the pointer. The return arrow restores Studio. End Session asks before saving. |
 | 2026-12-29 | "A recording should never end accidentally ever. By default, the recording should continue, and it should just be prompted to cancel." A key, a closed window, quitting, a loose cable, another page or leaving a room ended it. | [How a recording ends](#how-a-recording-ends): only you do. This replaces "Cancel doesn't ask, as nothing is lost" and "it never carries on by itself after waking". |

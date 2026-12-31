@@ -458,7 +458,7 @@ private struct RoomFooter: View {
                 if let now = rooms.now {
                     HStack(spacing: 8) {
                         Button("Leave") { model.askLeave() }.buttonStyle(.pill).howTo("Leave a room", "Leave. It asks whether the room stays active or is closed.")
-                        Button("Close room") { model.askClose(now) }.buttonStyle(.pill(tint: Kit.stop)).howTo("Leave a room", "Close room. Its link stops and nobody can come in. Everything recorded stays.")
+                        Button("Close room") { model.askClose(now) }.buttonStyle(.pill(tint: Kit.stop)).howTo("Leave a room", "Close room. Its link stops and nobody can come in. Choose whether to save or discard the current recording.")
                     }
                     .disabled(busy)
                     .tourStop(.room)

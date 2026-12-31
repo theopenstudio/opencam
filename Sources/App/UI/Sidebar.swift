@@ -184,7 +184,7 @@ struct Sidebar: View {
         @State private var name = ""
 
         var body: some View {
-            let active = rooms.active, waiting = active.reduce(0) { $0 + self.waiting($1.id) }
+            let active = rooms.live, waiting = rooms.waitingElsewhere + rooms.waiting.count
             let people = active.reduce(0) { $0 + (rooms.inside($1) ?? 0) }
             // On Home, while it records there, Home is the page.
             let on = model.sidebarRoom.films
@@ -196,7 +196,7 @@ struct Sidebar: View {
                             Text(AppRoom.record.label).font(.kit(.row)).lineLimit(1)
                             Spacer(minLength: 0)
                             // With the rooms put away, whoever waits still shows.
-                            if shut, waiting > 0 { WaitingBadge(count: waiting) }
+                            if waiting > 0, shut || rooms.waitingElsewhere > 0 { WaitingBadge(count: waiting) }
                             if people > 0 { PeopleCount(people) }
                         }
                     }
@@ -217,7 +217,7 @@ struct Sidebar: View {
                     }
                 }
                 if !small, !shut, !active.isEmpty {
-                    KitLabel("Active rooms").padding(.leading, 16).padding(.top, 8).padding(.bottom, 2)
+                    KitLabel("Live rooms").padding(.leading, 16).padding(.top, 8).padding(.bottom, 2)
                     ForEach(active) { one in
                         RoomRow(name: one.name, here: rooms.here == one.id, waiting: self.waiting(one.id), inside: rooms.inside(one),
                                 go: { model.openRoom(one.id) }, close: { model.askClose(one) })

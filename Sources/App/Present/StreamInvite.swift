@@ -12,7 +12,7 @@ final class StreamInvite: ObservableObject {
     /// The room there is that the card invites to. nil: the card opens a new one.
     @Published private(set) var of: String?
     /// The new room's name.
-    @Published var name = ""
+    @Published var name = "" { didSet { if isOpen, name != oldValue { refresh() } } }
     /// The new room, once its link was copied or mailed: it is there from then on, whatever the card does next.
     @Published private(set) var written: String?
     /// The room's link. nil: not yet, and the card says why.
@@ -58,12 +58,16 @@ final class StreamInvite: ObservableObject {
     /// The room the card is about, when there is one yet.
     var room: String? { of ?? written }
     /// A new room can't be made: five are open.
-    var full: Bool { room == nil && rooms.isFull }
+    private var usesStudio: Bool {
+        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return room == nil && (typed.isEmpty || typed == rooms.nextName)
+    }
+    var full: Bool { room == nil && rooms.isFull && !(usesStudio && rooms.studioRoom?.room.state == .active) }
 
     /// A new room.
     func open() {
         guard !isOpen, app.present.phase == .off else { return }
-        show(nil)
+        show(rooms.here)
     }
 
     /// Invite by email, for a room there is.
@@ -100,7 +104,14 @@ final class StreamInvite: ObservableObject {
         if let id = room, rooms.find(id)?.room.state != .active { return cancel() }
         missing = app.streamMissing
         blocked = missing == nil ? app.streamBlocked : nil
-        let new = missing == nil && !full ? room.map(rooms.roomLink) ?? rooms.link(of: draft) : nil
+        let new: String?
+        if missing != nil || full { new = nil }
+        else if let room { new = rooms.roomLink(room) }
+        else if usesStudio, let studio = rooms.studioRoom {
+            // Preview a closed room's next link without reopening it on Cancel.
+            if studio.room.state == .active { new = rooms.roomLink(studio.id) }
+            else { new = draft.link.flatMap { app.call.link($0, in: studio.id) } }
+        } else { new = rooms.link(of: draft) }
         if link != new { link = new }
     }
 
@@ -120,7 +131,8 @@ final class StreamInvite: ObservableObject {
                 if !typed.isEmpty { try rooms.rename(written, to: typed) }
                 return written
             }
-            written = try rooms.create(typed, draft: draft)
+            written = try usesStudio ? rooms.openStudioRoom(draft: draft) : rooms.create(typed, draft: draft)
+            if let written { name = rooms.find(written)?.name ?? typed }
             return written
         } catch {
             said = error.localizedDescription
@@ -315,7 +327,10 @@ struct StreamInviteCard: View {
 
     /// An emailed invite comes straight in only when your own site sends it.
     private var about: String {
-        app.call.place().site.isEmpty ? "They join from a browser, and you let each one in."
+        if invite.of == nil, let studio = rooms.studioRoom, studio.name == invite.name, studio.room.state == .active {
+            return "Reuses this link. Previously admitted guests can return. Type another name for a separate room."
+        }
+        return app.call.place().site.isEmpty ? "They join from a browser, and you let each one in."
             : "They join from a browser. People you email come straight in while you're there. Anyone with the copied link waits for you."
     }
 
@@ -379,17 +394,17 @@ struct StreamInviteCard: View {
 
     private func line(_ one: RoomsModel.Listed) -> some View {
         let open = one.room.state == .active, here = rooms.here == one.id, waiting = rooms.others[one.id]?.waiting.count ?? 0
+        let live = open && rooms.isLive(one)
         return HStack(spacing: 8) {
-            Circle().fill(open ? Color.green : .clear).overlay(Circle().strokeBorder(open ? .clear : Kit.quiet)).frame(width: 7, height: 7).accessibilityHidden(true)
+            Circle().fill(live ? Color.green : .clear).overlay(Circle().strokeBorder(live ? .clear : Kit.quiet)).frame(width: 7, height: 7).accessibilityHidden(true)
             Text(one.name).font(.kit(.body)).lineLimit(1).truncationMode(.middle)
-            Text(!open ? "Closed" : here ? "You're in it" : waiting > 0 ? "\(waiting) waiting" : "Active").font(.kit(.small)).foregroundStyle(waiting > 0 && !here ? Kit.amber : Kit.quiet).lineLimit(1).fixedSize()
+            Text(!open ? "Closed" : here ? "You're in it" : waiting > 0 ? "\(waiting) waiting" : live ? "Live" : "Saved").font(.kit(.small)).foregroundStyle(waiting > 0 && !here ? Kit.amber : Kit.quiet).lineLimit(1).fixedSize()
             Spacer(minLength: 8)
             Group {
                 if !open {
                     Button("Open again") { invite.reopen(one.id) }.disabled(rooms.isFull || invite.blocked != nil || invite.missing != nil)
-                } else if invite.full {
-                    Button("Close room") { app.askClose(one) }
                 } else if !here {
+                    if invite.full { Button("Close room") { app.askClose(one) } }
                     Button("Go in") { invite.go(to: one.id) }.disabled(invite.blocked != nil)
                 }
             }

@@ -99,7 +99,7 @@ final class TourTests: XCTestCase {
         let later = TourModel(defaults: defaults)
         XCTAssertTrue(later.startIfDue(.recording))
         later.update(shown: [.controls, .addScreen, .presenter, .room])
-        XCTAssertEqual(later.steps.map(\.id), ["add-screen", "presenter", "room"])
+        XCTAssertEqual(later.steps.map(\.id), ["add-screen", "presenter", "studio-room"])
         later.next()
         XCTAssertEqual([later.number, later.count], [2, 3], "The ones already passed stay, so Back works")
         later.end()  // Skip
@@ -108,7 +108,7 @@ final class TourTests: XCTestCase {
         XCTAssertFalse(later.isOpen, "Skip counts for all that were there")
         XCTAssertTrue(later.startIfDue(.recording))
         later.update(shown: [.controls, .addScreen, .jobs, .sessionHeader])
-        XCTAssertEqual(later.steps.map(\.id), ["jobs", "floating-controls"])
+        XCTAssertEqual(later.steps.map(\.id), ["jobs", "session-close"])
         later.next()
         later.next()
         // Alone, nothing says how to move people. With a guest there it does.
@@ -144,7 +144,7 @@ final class TourTests: XCTestCase {
 
     func testNewStopsSayTheirVersion() {
         let new = HelpCatalog.tourStops.filter { $0.since != nil }
-        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "job-history", "jobs", "floating-controls", "presenter", "room", "chat", "room-faces", "people", "view", "split", "keys"])
+        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "view", "split", "keys"])
         for stop in new { XCTAssertNotNil(stop.since?.range(of: #"^1\.\d+$"#, options: .regularExpression), stop.id) }
     }
 
@@ -344,7 +344,7 @@ final class TourTests: XCTestCase {
             model.tour.start(.recording)
             try await laidOut(MainView(model: model, prompter: model.prompter).environment(\.fit, Fit.of(size)), size)
             let ids = model.tour.steps.map(\.id)
-            for id in ["add-screen", "presenter", "room"] { XCTAssertTrue(ids.contains(id), "\(id) at \(Int(size.width)): \(ids)") }
+            for id in ["add-screen", "presenter", "studio-room"] { XCTAssertTrue(ids.contains(id), "\(id) at \(Int(size.width)): \(ids)") }
             model.tour.cancel()
         }
     }

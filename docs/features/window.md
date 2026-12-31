@@ -5,9 +5,9 @@ Everything fits, at any size. One wallpaper, with glass on it.
 ## Rules
 
 - The sidebar on the left has the places: Home, Ideas, Studio, Cutting room and [Jobs](jobs.md), then the [Library](library.md)'s, then Skills and Styles under Know-how. Only rooms that work are listed. [When Home, Ideas, Skills and Styles are there](ideas.md). No dimmed rows, nothing says "coming soon". Below them are the last take, How to and Settings. In a window under about 1180 points wide, or 720 high, it shows only icons.
-- Studio is one row, for recording alone and with people. With active rooms it has the number of people in them and an arrow, and under it a small heading, Active rooms, and a row for each: a green dot on the one you are in and a hollow ring on the others, in amber how many wait, and how many are inside, or Empty. The row you are in is filled, and the one under the mouse has an x that closes it. Folded or open is remembered. A click goes into a room, and a right-click has Go in, Copy link, Invite by email, Rename, Close room and Delete. With no active room there is only Studio. Other rooms are asked who waits only while there is one with a link and calls are set up, and with none nothing runs.
+- **Live rooms** under Studio shows the current room and other rooms with confirmed occupants. Open a room lists saved and closed rooms. Right-click a live row for more actions.
 - A button beside the app's name folds the sidebar to icons, for more room, and the app remembers it. It never opens by itself when the mouse is on it. The name of the icon under the mouse shows beside it at once, without macOS's wait.
-- A new room is a row in the sidebar. Inside a room the old rule holds: no new top-level button unless it is essential.
+- An occupied room is a row in the sidebar. Inside a room the old rule holds: no new top-level button unless it is essential.
 - The wallpaper is behind the whole window, up to its edges, with macOS's three buttons in the sidebar. Dusk is the standard one, then Dune, Night, or a picture of the person's, picked in Settings, Look. Their picture is copied, and the original is never changed.
 - Glass never blurs live: each wallpaper is blurred once, when it is picked. Nothing about the look costs time while recording.
 - White words on glass are at least 4.5 to 1 on every wallpaper, also a white photo: the glass is darkened until they are. With Reduce Transparency panels are solid, and with Increase Contrast they are darker, with a clearer edge.
@@ -40,6 +40,8 @@ Everything fits, at any size. One wallpaper, with glass on it.
 
 ## How to
 
+Choose **Open a room** to reuse Studio, enter a separate name, or find saved and closed rooms. Leave keeps a link working for returning guests. Close room ends that link.
+
 In Settings, AI, Connections, choose a default plan and click Use this plan for Clean up, Fillers and Scripts to clear individual overrides. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan.
 
 Rest the mouse on Record, Presenter mode, Open a room, or a button above Home's picture, to see what it does.
@@ -54,6 +56,7 @@ Click the x at the right of a notification banner to put it away. Its other butt
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | Closing a throwaway take required saving it and old project numbers looked like live calls. | Studio reuses its own project. Only the current room and confirmed occupants count as live. |
 | 2026-12-30 | A plan limit blocked Clean up and choices were hard to change. | Show live choices, offer one plan for all three pages and retry on the other plan (ARI-1400). |
 | 2026-12-28 | Record and Studio were two places for one thing, and the Studio started in a lobby. | One Studio. It opens ready to record, rooms are rows under it, and Home has Record now, Enter studio and Open a room (ARI-1290). |
 | 2026-12-28 | How to was only words, with nothing that said which feature a how-to is about or when it changed. Ariel asked for recordings in it, tags by feature, and a feature library. | Metadata on every how-to, a Features tab made from the same list the makers use, films in the card, and a skill that every new feature goes through (ARI-1298). |

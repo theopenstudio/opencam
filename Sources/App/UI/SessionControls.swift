@@ -11,6 +11,7 @@ struct SessionEnd: View {
             Text("End Session").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 92, height: 28).background(Kit.stop, in: Capsule()).contentShape(Capsule())
         }
+        .endTarget(.session)
         .buttonStyle(.plain).focusable(false).howTo("End a room's recording", "Ask before saving this session. The room stays open.")
     }
 }
@@ -19,6 +20,7 @@ struct SessionEnd: View {
     unowned let app: AppModel
     private var panel: SnippetPanel?
     private var question: SnippetPanel?
+    private var displayed: EndQuestion?
     private var origin: CGPoint?
     private var watching = Set<AnyCancellable>()
     // Tests can inspect the real panels without putting them on the desktop.
@@ -75,19 +77,21 @@ struct SessionEnd: View {
 
     // Keep the other app active while confirming End Session. Neither panel takes keys.
     func updateQuestion() {
-        guard let panel, let end = app.ending, end.why == .session else {
+        guard let panel, let end = app.ending, end.byControls else {
             question?.close()
             question = nil
             return
         }
-        guard question == nil else { return }
-        let card = EndCard(question: end, keep: app.keepRecording, yes: app.endAnyway)
+        guard question == nil || displayed != end else { return }
+        question?.close()
+        displayed = end
+        let card = EndCard(question: end, keep: app.keepRecording, yes: app.endAnyway, discard: app.discardSession)
             .padding(16).icy(18).environment(\.colorScheme, .dark)
         let prompt = SnippetPanel(SnippetHost(rootView: card), level: .floating)
         let room = panel.screen?.visibleFrame ?? panel.frame
-        let below = panel.frame.minY - prompt.frame.height
+        let above = panel.frame.maxY + 8
         let point = CGPoint(x: panel.frame.midX - prompt.frame.width / 2,
-                            y: below >= room.minY ? below : panel.frame.maxY)
+                            y: above + prompt.frame.height <= room.maxY ? above : panel.frame.minY - prompt.frame.height - 8)
         prompt.setFrameOrigin(SnippetPlaces.kept(CGRect(origin: point, size: prompt.frame.size), in: room).origin)
         question = prompt
         orderFront?(prompt)

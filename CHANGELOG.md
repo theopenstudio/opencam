@@ -2,10 +2,14 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
-## 1.148 (2026-12-30)
+## 1.149 (2026-12-30)
 
+- ARI-1411. Confirm discard beside the recording controls when closing a room or solo Studio. Recover the recording from Trash. Studio reuses its room and lists only live rooms in the sidebar.
 - Recording controls float automatically outside Studio, even while paused. Confirm End Session without switching apps.
 - Presenter keeps selected Studio shares and hidden faces in place. Add screen opens after Studio hides, even with no current share.
+
+## 1.148 (2026-12-30)
+
 - Settings, Storage makes separate, verified copies of the full recording library on demand or after saving a recording. The backup log and restore guide explain how to check and reopen a copy (ARI-1406).
 
 ## 1.147 (2026-12-30)

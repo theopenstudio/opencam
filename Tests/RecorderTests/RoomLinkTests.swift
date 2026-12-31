@@ -79,7 +79,7 @@ import XCTest
 
     func testANewRoomNeedsNoName() throws {
         let (rooms, _, _, _) = try made(), one = try rooms.create()
-        XCTAssertEqual(rooms.find(one)?.name, "Room 1")
+        XCTAssertEqual(rooms.find(one)?.name, "Studio")
         rooms.copyLink(in: one)
         XCTAssertEqual(copied.count, 1)
         try rooms.rename(one, to: "Dana Levi")
@@ -152,7 +152,7 @@ import XCTest
         let into = try claims(CallToken.letIn(key: "k", secret: "s", room: "oc-0123456789abcdef", identity: a, name: "Guest 2", now: now))
         XCTAssertEqual(into["name"] as? String, "Guest 2")
         XCTAssertEqual(into["exp"] as? Int, 1_800_000_120)
-        XCTAssertEqual(into["video"] as? NSDictionary, ["room": "oc-0123456789abcdef", "roomJoin": true, "canPublish": true, "canSubscribe": true, "canPublishData": true, "canUpdateOwnMetadata": true, "canPublishSources": ["camera", "microphone"]])
+        XCTAssertEqual(into["video"] as? NSDictionary, ["room": "oc-0123456789abcdef", "roomJoin": true, "canPublish": true, "canSubscribe": true, "canPublishData": true, "canUpdateOwnMetadata": true, "canPublishSources": ["camera", "microphone", "screen_share"]])
         XCTAssertNil(into["roomConfig"])
         // The passes from before have nothing new in them.
         let old = try claims(CallToken.host(key: "k", secret: "s", room: "oc-0123456789abcdef", name: "Ariel"))

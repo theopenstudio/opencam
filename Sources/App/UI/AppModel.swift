@@ -191,6 +191,8 @@ final class AppModel: ObservableObject {
     private var callMute: AnyCancellable?
     /// The take is stopping, and the call ends when it's closed.
     var leaving: Leaving?
+    // Set only after confirming discard for this take. nil room means solo Studio.
+    var closingDiscard: (movie: URL, room: String?)?
     /// The question about ending the take that runs. The take goes on meanwhile.
     @Published var ending: EndQuestion? { didSet { if ending != oldValue { present.windows.sync(); floatingControls.updateQuestion() } } }
     var endingGoes: Task<Void, Never>?
@@ -1525,6 +1527,8 @@ final class AppModel: ObservableObject {
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
         call.takeFinished(result.files.baseName, length: result.durationSeconds, thrown: thrown || result.durationSeconds <= 0)
+        let discard = closingDiscard
+        closingDiscard = nil
         let out = leaving
         leaving = nil
         throwAway = false
@@ -1615,7 +1619,9 @@ final class AppModel: ObservableObject {
         if !placing { tellFinished() }
         // The engine is still telling everyone it is done.
         DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated {
-            if let out { self?.carryOut(out) }
+            if thrown, let discard, discard.movie == result.files.movie {
+                self?.finishDiscardClose(discard.room)
+            } else if let out { self?.carryOut(out) }
             if !again { self?.stayHere() }
             // On Home the camera stays on, as it was.
             if again, out == nil { self?.record() } else if self?.previewAtHome != true { self?.restCamera() }

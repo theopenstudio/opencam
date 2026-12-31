@@ -16,6 +16,7 @@ struct PresentDoor: View {
     /// The two answers about the recording.
     var keep: () -> Void = {}
     var end: () -> Void = {}
+    var discard: (() -> Void)?
     var record: () -> Void = {}
     var pause: () -> Void = {}
     var close: () -> Void = {}
@@ -31,7 +32,7 @@ struct PresentDoor: View {
     @ViewBuilder private var card: some View {
         switch says {
         case let .ending(question):
-            EndCard(question: question, keep: keep, yes: end)
+            EndCard(question: question, keep: keep, yes: end, discard: discard)
         case .copied:
             Label("Link copied. Send it to who should join.", systemImage: "link").font(.kit(.row))
         case let .done(words):

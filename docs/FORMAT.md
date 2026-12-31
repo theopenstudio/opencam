@@ -87,6 +87,7 @@ A project with this file is a room in the Studio. `schema` is `freethecam.room/1
 | `id` | The call server's name for the room, `oc-` and 16 hex digits |
 | `made`, `last`, `closed` | When it was made, when you were last in it, and when you closed it |
 | `state` | `active`, `closed`, or `deleted`: off the list, with its recordings still in the project |
+| `studioName` | Optional since 1.149. Reuse this Studio room while its project still has this name. Older and explicitly named rooms have no marker. |
 | `stream` | `true` on the room OpenCam made for Stream, before 1.132. It is an ordinary room now and counts toward the five. Nothing writes it any more |
 | `link` | The room's one link: `id` (8 letters, a part of the link), `made` and `until`. The link itself isn't saved: it is made again from this and the secret in the keychain. Missing until the first Copy Link |
 | `oldLinks` | The `id` of each link that New Link replaced, so whoever still comes with one is told |

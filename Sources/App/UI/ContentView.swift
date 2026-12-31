@@ -120,6 +120,9 @@ struct MainView: View {
         .coordinateSpace(name: WindowSpace.name)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .overlay { guides }
+        .overlayPreferenceValue(EndTargets.self) { targets in
+            EndLayer(model: model, controls: model.floatingControls, targets: targets)
+        }
         .tourLayer(model.tour, hidden: model.showHelp || model.showWhatsNew) { model.explain($0) }
         .onChange(of: model.edit?.take.id) { _, now in if now != nil { model.offerTour(.editor) } }
         // What is new in the Studio, the first time you come in. A room that is opening shows its card first.
@@ -175,7 +178,6 @@ struct MainView: View {
     /// The How to card and the What's new guide. On their own, or the body is too much for the compiler.
     @ViewBuilder private var guides: some View {
         if model.showHelp { HowToOverlay(model: model).environment(\.windowSize, size) }
-        EndLayer(model: model)
         if model.closingCall { ClosingCall(model: model, call: model.call) }
         // Over the whole window: in a small one the picture has no room for corners to drag.
         if model.recording || model.previewAtHome { LiveCorners(scene: model.scene) } else if model.looking == nil, let edit = model.edit { EditorCorners(edit: edit) }
@@ -765,7 +767,7 @@ struct ControlBar: View {
     @ViewBuilder private var extras: some View {
         if model.over != nil {
             small(model.over?.kind == .more && !model.isTaking ? "Go to Cut" : "Cancel", "Esc", model.over?.kind == .more && !model.isTaking ? "scissors" : "xmark",
-                  help: model.over?.kind == .more ? "Continue recording" : "Record over") { model.cancelOver() }.disabled(model.placing || model.state == .finishing)
+                  help: model.over?.kind == .more ? "Continue recording" : "Record over") { model.cancelOver() }.endTarget(.part).disabled(model.placing || model.state == .finishing)
         } else if model.canRecoverTake {
             HStack(spacing: 8) {
                 small("Go to Cut", "", "scissors", help: "If something goes wrong") { model.recoverTake(continueRecording: false) }
@@ -775,8 +777,8 @@ struct ControlBar: View {
             // The Studio has these in More.
             HStack(spacing: 8) {
                 if model.isTaking {
-                    small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.end(.restart) }
-                    small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.end(.cancel) }
+                    small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.end(.restart) }.endTarget(.restart)
+                    small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.end(.cancel) }.endTarget(.cancel)
                 }
                 if model.filmsAtHome {
                     Button { model.openInRecord() } label: {
