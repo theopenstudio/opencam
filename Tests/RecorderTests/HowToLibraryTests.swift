@@ -168,6 +168,8 @@ final class HowToLibraryTests: XCTestCase {
         try await shot(card(), size, "howto-jobs", out)
         help.set("Hide apps and windows", forKey: "helpSection")
         try await shot(card(.features, "Recording"), size, "howto-features", out)
+        model.helpSearch.query = "Arrange faces and screens"
+        try await shot(card(), size, "howto-room-faces", out)
         model.helpSearch.query = "hide"
         try await shot(card(), size, "howto-search", out)
     }

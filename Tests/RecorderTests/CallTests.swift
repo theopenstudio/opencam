@@ -123,7 +123,7 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(CallToken.read(guest), .init(identity: "guest-AbCd-_12", room: "oc-0123456789abcdef", name: nil, expires: now.addingTimeInterval(14 * 86_400)))
         let gv = (try! JSONSerialization.jsonObject(with: Base64URL.decode(String(guest.split(separator: ".")[1]))!) as! [String: Any])["video"] as! [String: Any]
         XCTAssertEqual(gv["canUpdateOwnMetadata"] as? Bool, true)
-        XCTAssertEqual(gv["canPublishSources"] as? [String], ["camera", "microphone"])
+        XCTAssertEqual(gv["canPublishSources"] as? [String], ["camera", "microphone", "screen_share"])
         XCTAssertNil(CallToken.read("not.a.token"))
     }
 
@@ -686,6 +686,22 @@ final class CallTests: XCTestCase {
         }
     }
 
+    @MainActor func testShareHasItsOwnClockAndStorage() async throws {
+        let c = try await RecordedCall(try madeUpCall(html: Self.clockPage), in: try temp())
+        defer { c.call.leave() }
+        for id in ["guest-dana", "guest-outsider"] {
+            c.page.onMessage?(.screenPiece(.init(kind: .backup, guest: id, take: "REC_1", part: 0, segment: 0,
+                seq: 0, final: false, at: c.offset + 1_002_000, data: Data("screen".utf8))))
+        }
+        let screen = Guest.screenPrefix + "dana"
+        for _ in 0..<100 where c.note(screen)?.segments.first?.at == nil { try await Task.sleep(for: .milliseconds(20)) }
+        let note = try XCTUnwrap(c.note(screen))
+        XCTAssertEqual(try XCTUnwrap(note.segments.first?.at), 1002, accuracy: 0.1)
+        XCTAssertEqual(note.movie, "REC_1.mov")
+        XCTAssertNil(c.note("guest-dana"))
+        XCTAssertNil(c.note(Guest.screenPrefix + "outsider"))
+    }
+
     private static let clockPage = "<!doctype html><script>window.opencam = { now: () => performance.timeOrigin + performance.now(), receive() {} }</script>"
 
     /// Dana's browser records nothing, so the call's copy is all there is. They drop out twice, once for long, and each visit is kept at its own time.
@@ -943,6 +959,11 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(read(last), .piece(.init(kind: .full, guest: "guest-a", take: "REC_1", part: 0, segment: 0, seq: 9, final: true, at: 5, data: Data())))
         let backup = #"{"type":"backup","guest":"guest-a","take":"REC_1","part":1,"segment":0,"seq":0,"final":false,"mime":"video/mp4","at":7,"width":640,"height":360,"data":"\#(data)"}"#
         XCTAssertEqual(read(backup), .piece(.init(kind: .backup, guest: "guest-a", take: "REC_1", part: 1, segment: 0, seq: 0, final: false, at: 7, data: Data("piece".utf8))))
+        let screen = backup.replacingOccurrences(of: "backup", with: "screenPiece")
+        guard case .screenPiece(let part) = read(screen) else { return XCTFail("Screen lost its channel") }
+        XCTAssertEqual(part.guest, "guest-a")
+        XCTAssertNil(read(screen.replacingOccurrences(of: "guest-a", with: "../a")))
+        XCTAssertNil(read(screen.replacingOccurrences(of: "video/mp4", with: "text/html")))
         // As WebKit hands it over.
         XCTAssertEqual(ToApp.read(["type": "ready", "version": 1] as [String: Any]), .ready(version: 1))
         XCTAssertNil(ToApp.read("text"))

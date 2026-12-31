@@ -266,6 +266,7 @@ struct PresentControlsList: View {
             invite
             if !state.people.isEmpty {
                 section("People") {
+                    if let model { RoomPictures(call: model.app.call, scene: model.app.scene, presenter: model) }
                     ForEach(state.people) { person($0) }
                 }
             }

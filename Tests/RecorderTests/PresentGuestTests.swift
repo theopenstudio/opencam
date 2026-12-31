@@ -223,7 +223,7 @@ final class PresentGuestTests: XCTestCase {
         let first = present.row.circles[0]
         try await people(["guest-a", "guest-b"])
         XCTAssertEqual(present.row.circles[0], first)
-        XCTAssertLessThan(present.row.circles[1].midX, first.midX, "On from your face")
+        XCTAssertEqual(present.row.circles[1].midX, first.midX, accuracy: 0.1)
         XCTAssertEqual(first.width, present.circle.width, accuracy: 0.5)
         try await people(four)
         XCTAssertLessThan(present.row.circles[0].width, present.circle.width, "A bit smaller with four")
@@ -237,7 +237,7 @@ final class PresentGuestTests: XCTestCase {
                 for x in stride(from: 0.0, through: 1, by: 0.25) {
                     for y in stride(from: 0.0, through: 1, by: 0.25) {
                         let mine = CGRect(x: monitor.frame.minX + x * (monitor.frame.width - face), y: y * (monitor.frame.height - face), width: face, height: face)
-                        for n in 1...4 {
+                        for n in 1...5 {
                             for at in [nil, CGPoint(x: mine.midX, y: mine.midY), CGPoint(x: monitor.frame.minX, y: monitor.frame.midY)] {
                                 let row = PresentPlaces.row(n, size: PresentPlaces.guest(n, face: face, in: monitor.frame), at: at, beside: mine, in: monitor.frame)
                                 let say = "\(monitor.name) face \(face) at \(x),\(y) with \(n)"
@@ -280,13 +280,28 @@ final class PresentGuestTests: XCTestCase {
         XCTAssertGreaterThan(row.circles[1].midY, row.circles[0].midY, "Away from your face")
     }
 
+    func testSixIndependentFaces() async throws {
+        try await presenting()
+        try await people(four + ["guest-e"])
+        present.stackFaces()
+        let saved = present.row.circles
+        XCTAssertEqual(saved.count, 5)
+        check(one, "six")
+        present.showFaces(only: .guest("guest-b"))
+        XCTAssertEqual(present.seenGuests, ["guest-b"])
+        present.showFaces(only: nil)
+        for (a, b) in zip(present.row.circles, saved) {
+            XCTAssertEqual(a.midY, b.midY, accuracy: 0.01)
+        }
+    }
+
     func testTheyMakeRoomForYourFace() async throws {
         try await presenting()
         try await people(["guest-a", "guest-b"])
         let at = present.row.circles[0]
         present.faceMoved(to: at)
         check(one, "dragged onto a guest")
-        XCTAssertNotEqual(present.row.circles[0], at)
+        XCTAssertEqual(present.row.circles[0], at)
     }
 
     func testDraggingOneMovesOnlyThem() async throws {

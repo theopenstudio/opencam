@@ -27,6 +27,8 @@ Now click **Open a room**, on Home or in the Studio. Give it a name if you like.
 
 ## During the call
 
+A room fits the host and five guests. Guests on supported browsers can click **Share screen** and choose a tab, window or display. The room can see it and the host can record it separately, without screen audio. **Stop sharing** ends it. Self-hosted guest pages need the 1.147 web build and permission for display capture on their own origin.
+
 - **Your guest's side**: they pick their camera, mic and speaker before joining, and again with the settings button in the call. While you record, camera and mic are held. When you share a screen they see it too, and pick how it's laid out on their page.
 - **Leaving**: click **Leave** at any time, at the top or at the bottom of the People panel, or quit OpenCam. It asks whether the room stays active or is closed. Your guest's page says the call has ended. If some of their recording is still on its way, it says how much, and asks them to keep the page open until it's done. An active room keeps its link, so the same link works next time. **Close room** stops the link and lets nobody in, and keeps everything recorded. **Open again** gives it a new link.
 - **One guest out**: the three dots on their card, then **Remove**. To take somebody off the room's list for good, use the x beside them under **Can come in**.

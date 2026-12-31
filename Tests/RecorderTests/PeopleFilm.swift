@@ -13,7 +13,8 @@ import XCTest
 final class PeopleFilm: XCTestCase {
     private static let size = CGSize(width: 1280, height: 720), fps = 24
     private var dir: URL!, model: AppModel!, page: CallPage!, kit = PresentShots(), monitor: Monitor!
-    private var scene: SceneModel { model.scene }
+    private var demo: SceneModel?
+    private var scene: SceneModel { demo ?? model.scene }
     private var chat: FloatingChat { model.floating }
     private let sam = CardSource.guest("guest-a"), dana = CardSource.guest("guest-b")
     private let keys = ["recordingsFolder", "project", "frame", "screenFill", "faceShape", FloatingChat.placesKey, FloatingChat.lastKey]
@@ -40,7 +41,9 @@ final class PeopleFilm: XCTestCase {
         scene.podcast = true
         model.engine(didUpdateVideoStats: 30, dropped: 0, width: 1920, height: 1080)
         call.open(page)
-        let all = Array([CallGuest(id: "guest-a", name: "Sam"), CallGuest(id: "guest-b", name: "Dana")].prefix(guests))
+        let all = Array([CallGuest(id: "guest-a", name: "Sam"), CallGuest(id: "guest-b", name: "Dana"),
+                         CallGuest(id: "guest-c", name: "Pat"), CallGuest(id: "guest-d", name: "Lee"),
+                         CallGuest(id: "guest-e", name: "Max")].prefix(guests))
         for n in 1...guests {
             call.admit(all[n - 1].id, visit: "")
             page.onMessage?(.state(.init(room: .connected, guests: Array(all.prefix(n)))))
@@ -204,16 +207,17 @@ final class PeopleFilm: XCTestCase {
     // MARK: The film
 
     func testFilm() async throws {
-        guard ProcessInfo.processInfo.environment["CHAT_FILM"] == "1" else { throw XCTSkip("no CHAT_FILM") }
+        let stack = ProcessInfo.processInfo.environment["STACK_FILM"] == "1"
+        guard stack || ProcessInfo.processInfo.environment["CHAT_FILM"] == "1" else { throw XCTSkip("no CHAT_FILM") }
         let look = ProcessInfo.processInfo.environment["FILM_LOOK"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
-        try begin()
+        try begin(guests: stack ? 5 : 2)
         defer { end() }
         let size = Self.size, stage = CGRect(x: 28, y: 150, width: 960, height: 540)
         say("Can you see my slides?"); say("Yes, all of it", -1); say("Great. Page 4 is the one", 1)
         chat.resize(try XCTUnwrap(chat.rect), 1, 1, by: CGSize(width: -30, height: -90)); chat.dropped()
         chat.move(to: CGRect(x: 80, y: 190, width: 290, height: 290)); chat.dropped()
 
-        let out = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources/HowTo/Films/floating-chat.mp4")
+        let out = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(stack ? "Resources/HowTo/Films/room-faces.mp4" : "Resources/HowTo/Films/floating-chat.mp4")
         try? FileManager.default.removeItem(at: out)
         let writer = try AVAssetWriter(outputURL: out, fileType: .mp4)
         writer.shouldOptimizeForNetworkUse = true
@@ -234,6 +238,10 @@ final class PeopleFilm: XCTestCase {
             parts += 1
             for i in 0..<count {
                 step(Double(i) / Double(max(count - 1, 1)))
+                if stack {
+                    let expected = parts == 3 ? 1 : 6
+                    XCTAssertEqual(places(stage).filter { !$0.source.isScreen }.count, expected)
+                }
                 let back = try back(size) { c in
                     flat(c, size.height) {
                         KeysFilm.fill(c, CGRect(origin: .zero, size: size), 0x14161b)
@@ -244,7 +252,8 @@ final class PeopleFilm: XCTestCase {
                     }
                     people(c, stage, size.height, Double(at) / Double(Self.fps))
                 }
-                let image = try await shot(size, back: back, mouse: mouse)
+                let controls = stack ? AnyView(RoomPictures(call: model.call, scene: scene).foregroundStyle(.white).offset(x: 1010, y: 160)) : AnyView(EmptyView())
+                let image = try await shot(size, back: back, mouse: mouse, extra: controls)
                 let buffer = KeysFilm.buffer(size) { c in c.interpolationQuality = .high; c.draw(image, in: CGRect(origin: .zero, size: size)) }
                 while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
                 XCTAssertTrue(adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(at), timescale: CMTimeScale(Self.fps))))
@@ -260,6 +269,34 @@ final class PeopleFilm: XCTestCase {
         func go(_ to: CGPoint) -> (Double) -> Void { let from = mouse; return { t in mouse = CGPoint(x: from.x + (to.x - from.x) * ease(t), y: from.y + (to.y - from.y) * ease(t)) } }
         func top(_ r: CGRect) -> CGPoint { CGPoint(x: r.midX - 30, y: size.height - r.maxY + 20) }
 
+        if stack {
+            chat.hide()
+            // Keep the synthetic room independent of any app navigation during a frame.
+            demo = SceneModel()
+            defer { demo = nil }
+            scene.makesKeys = false
+            scene.podcast = true
+            scene.linkedChanged(["guest-a", "guest-b", "guest-c", "guest-d", "guest-e"])
+            scene.screen.onChange?(CGSize(width: 1920, height: 1080), nil)
+            scene.step(scene.scene.arranged(.round, has: scene.sources, .wide))
+            scene.stackFaces()
+            XCTAssertEqual(scene.roomFaces.count, 6)
+            let other = try XCTUnwrap(scene.scene.card(dana)?.box)
+            let box = try XCTUnwrap(scene.scene.card(sam)?.box)
+            mouse = CGPoint(x: stage.minX + stage.width * box.x, y: stage.minY + stage.height * box.y)
+            try await film("Six faces in a room", "In People, choose Faces and Stack vertically.", 2)
+            try await film("Move one face", "Drag it away from the others.", 2) { t in
+                let x = box.x - ease(t) * 0.65
+                mouse.x = stage.minX + stage.width * x
+                scene.place(sam, at: .init(x: x, y: box.y, width: box.width), front: true)
+            }
+            XCTAssertEqual(scene.scene.card(dana)?.box, other)
+            scene.showFaces(only: sam)
+            try await film("Show one person", "In Faces, choose Only Sam.", 2)
+            scene.showFaces(only: nil)
+            try await film("Bring everyone back", "Choose Show all. Each face has its own place.", 2.5)
+            XCTAssertEqual(scene.scene.card(dana)?.box, other)
+        } else {
         // The chat, by its own grip.
         let grip = ChatGrip()
         grip.chat = chat
@@ -321,6 +358,7 @@ final class PeopleFilm: XCTestCase {
         XCTAssertTrue(scene.hiddenPeople.isEmpty)
         try await film(hide, "One click brings them back.", 1.2)
 
+        }
         input.markAsFinished()
         await writer.finishWriting()
         XCTAssertEqual(writer.status, .completed)

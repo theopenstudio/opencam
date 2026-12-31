@@ -72,6 +72,8 @@ final class PresentModel: ObservableObject {
     private(set) var hiddenGuests: Set<String> = []
     /// Who is a little ball, on the monitor and in the video.
     private(set) var balls: Set<CardSource> = []
+    /// Current session positions belong to identities, even when an earlier guest leaves.
+    private var guestCenters: [String: CGPoint] = [:]
     /// The guest who was dragged last.
     private(set) var dragged: String?
     /// A line that is up for a few seconds: the link is copied, or why it can't be.
@@ -827,6 +829,7 @@ final class PresentModel: ObservableObject {
         watching = []
         monitors = []
         noticeEnds?.cancel()
+        guestCenters.removeAll()
         (notice, last, hid, hiddenGuests, balls, dragged) = (nil, nil, false, [], [], nil)
         closeMail()
         mailTurn += 1
@@ -1204,11 +1207,14 @@ final class PresentModel: ObservableObject {
         guard var monitor, new != circle else { return }
         let other = under(CGPoint(x: new.midX, y: new.midY)).flatMap { $0.id == monitor.id ? nil : $0 }
         monitor = other ?? monitor
-        circle = roomy(SnippetPlaces.kept(new, in: monitor.frame), on: monitor)
+        let target = roomy(SnippetPlaces.kept(new, in: monitor.frame), on: monitor)
+        if other == nil && !seenGuests.isEmpty {
+            rememberGuests(on: monitor)
+            circle = PresentPlaces.free(target, from: row.circles, in: monitor.frame)
+        } else { circle = target }
         let at = SnippetPlaces.card(circle, on: monitor.frame)
         store.set([at.x, at.y], forKey: "presentFacePlace")
-        // The guests get out of the way.
-        row = guestRow(on: monitor)
+        if other != nil { row = guestRow(on: monitor) }
         // The window is where it was dragged to already.
         if let other { turn(to: other, moving: false) } else { placeFace() }
         windows.syncGuest()
@@ -1217,21 +1223,26 @@ final class PresentModel: ObservableObject {
 
     // MARK: Your guests' faces
 
-    /// The first one where it was the last time, else to the left of yours, and the others on from there, away from you. Never over yours.
+    /// The first one where it was the last time, else a column beside yours.
     /// Whoever was dragged is where they were left.
     private func guestRow(on m: Monitor, beside face: CGRect? = nil) -> PresentPlaces.Row {
-        let all = guestIDs, seen = seenGuests, n = max(1, seen.count), r = m.frame, face = face ?? circle
+        let all = guestIDs, seen = seenGuests, n = max(1, all.count), r = m.frame, face = face ?? circle
         let height = faceHeight(on: m), d = PresentPlaces.guest(n, face: height, in: r), own = self.own
-        func at(_ slot: Int) -> CGPoint? { own[slot].map { CGPoint(x: r.minX + $0.x * r.width, y: r.maxY - $0.y * r.height) } }
+        func at(_ slot: Int) -> CGPoint? { (all.indices.contains(slot) ? guestCenters[all[slot]] ?? own[slot] : nil).map { CGPoint(x: r.minX + $0.x * r.width, y: r.maxY - $0.y * r.height) } }
         let first = seen.first.flatMap { all.firstIndex(of: $0) } ?? 0
-        let base = PresentPlaces.row(n, size: d, ratio: faceShape.ratio, at: at(first), beside: face, in: r)
-        guard !seen.isEmpty, !balls.isEmpty || own.keys.contains(where: { $0 > 0 }) else { return base }
+        let anchor = pillPlace == nil ? face : windows.pillRect ?? face
+        let base = PresentPlaces.row(n, size: d, ratio: faceShape.ratio, at: at(first), beside: anchor, in: r)
+        // The call page keeps a placeholder while nobody is visible.
+        guard !seen.isEmpty else { return PresentPlaces.Row(circles: Array(base.circles.prefix(1))) }
+        guard anchor != face || !balls.isEmpty || !guestCenters.isEmpty || !own.isEmpty || seen != all else { return base }
         var circles: [CGRect] = []
-        for (i, id) in seen.enumerated() {
+        for id in seen {
+            let i = all.firstIndex(of: id) ?? 0
             let who = CardSource.guest(id), s = isBall(who) ? CGSize(width: Self.ball(on: m), height: Self.ball(on: m)) : base.circles[i].size
-            let middle = all.firstIndex(of: id).flatMap(at) ?? CGPoint(x: base.circles[i].midX, y: base.circles[i].midY)
+            let middle = at(i) ?? CGPoint(x: base.circles[i].midX, y: base.circles[i].midY)
             let want = SnippetPlaces.kept(CGRect(x: middle.x - s.width / 2, y: middle.y - s.height / 2, width: s.width, height: s.height), in: r)
-            circles.append(PresentPlaces.free(want, from: (hides ? [] : [face]) + circles, in: r))
+            let avoid = (hides ? [] : [face]) + (anchor == face ? [] : [anchor])
+            circles.append(PresentPlaces.free(want, from: avoid + circles, in: r))
         }
         return .init(circles: circles)
     }
@@ -1291,8 +1302,28 @@ final class PresentModel: ObservableObject {
         for (id, c) in zip(seenGuests, row.circles) {
             guard let slot = guestIDs.firstIndex(of: id) else { continue }
             new[slot] = CGPoint(x: (c.midX - m.frame.minX) / m.frame.width, y: (m.frame.maxY - c.midY) / m.frame.height)
+            guestCenters[id] = new[slot]
         }
         if new != own { own = new }
+    }
+
+    func stackFaces() {
+        guard let monitor, isOn else { return }
+        guestCenters.removeAll()
+        own = [:]
+        balls = []
+        circle = resized(on: monitor)
+        showFaces(only: nil)
+    }
+
+    func showFaces(only: CardSource?) {
+        guard isOn, let monitor else { return }
+        if only != nil { rememberGuests(on: monitor) }
+        hid = only != nil && only != .me
+        hiddenGuests = Set(guestIDs.filter { only != nil && only != .guest($0) })
+        row = guestRow(on: monitor)
+        app.scene.step(shown(view == .screen ? .over : view, on: monitor))
+        windows.sync()
     }
 
     // MARK: Little balls and who is hidden
@@ -1423,15 +1454,15 @@ enum PresentPlaces {
     }
 
     /// `count` faces, `size` high and `ratio` times as wide. The first is at `middle` when that is free, else beside your face, left of it first.
-    /// The others go on from it, away from your face: in a row, or in a column near a side of the monitor. When nothing fits they are made smaller.
+    /// Stack towards the longer edge. When nothing fits, shrink the column.
     static func row(_ count: Int, size: Double, ratio: CGFloat = 1, at middle: CGPoint?, beside face: CGRect, in monitor: CGRect) -> Row {
         var d = size
         while true {
             let w = d * ratio, gap = max(6, d * 0.06), space = max(8, face.height * 0.08)
             let away = (face.width + w) / 2 + space, over = (face.height + d) / 2 + space
-            func laid(_ first: CGPoint, upright: Bool) -> Row? {
-                let step = ((upright ? d : w) + gap) * ((upright ? first.y < face.midY : first.x <= face.midX) ? -1 : 1)
-                let row = Row(circles: (0..<count).map { CGRect(x: first.x + (upright ? 0 : step * Double($0)) - w / 2, y: first.y + (upright ? step * Double($0) : 0) - d / 2, width: w, height: d) })
+            func laid(_ first: CGPoint) -> Row? {
+                let step = (d + gap) * (first.y > monitor.midY ? -1 : 1)
+                let row = Row(circles: (0..<count).map { CGRect(x: first.x - w / 2, y: first.y + step * Double($0) - d / 2, width: w, height: d) })
                 let all = row.rect
                 guard all.width <= monitor.width + 0.5, all.height <= monitor.height + 0.5 else { return nil }
                 let inside = SnippetPlaces.kept(all, in: monitor)
@@ -1441,10 +1472,7 @@ enum PresentPlaces {
             let beside = [CGPoint(x: face.midX - away, y: face.midY), CGPoint(x: face.midX + away, y: face.midY),
                           CGPoint(x: face.midX, y: face.midY + over), CGPoint(x: face.midX, y: face.midY - over)]
             for first in (middle.map { [$0] } ?? []) + beside {
-                let atSide = first.x - monitor.minX < w || monitor.maxX - first.x < w
-                for upright in atSide ? [true, false] : [false, true] {
-                    if let row = laid(first, upright: upright) { return row }
-                }
+                if let row = laid(first) { return row }
             }
             // Smaller than this nobody is anybody.
             guard d > 40 else { return Row(circles: (0..<count).map { CGRect(x: monitor.minX + Double($0) * (w + gap), y: monitor.maxY - d, width: w, height: d) }) }

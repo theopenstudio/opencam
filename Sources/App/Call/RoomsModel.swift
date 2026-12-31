@@ -590,6 +590,7 @@ final class RoomsModel: ObservableObject {
 
     /// Lets in the one who is asking now. `visit`: which time they came. A click that comes late never lets in a newer one, who has to be asked about again.
     func letIn(_ guest: String, visit: String) {
+        guard call.hasSeat(for: guest) else { return onProblem("Six people are in the room. Wait for someone to leave.") }
         if CallNames.isVisitor(guest) { return letInByLink(guest, visit) }
         guard let id = here, let room = now?.room, let one = call.state.waiting.first(where: { $0.id == guest && $0.visit == visit }), room.knows(guest, proof: one.proof) else { return }
         if letting[guest] != visit { note(.letIn, who: guest, name: one.name) }
@@ -607,7 +608,7 @@ final class RoomsModel: ObservableObject {
 
     /// `clicked`: you did. Without a click only an invite says whose address it is, and it is written down before they get a pass.
     private func letInByLink(_ guest: String, _ visit: String, clicked: Bool = true) {
-        guard let id = here, let link = now?.room.link, !turned.contains(guest), !out.contains(guest),
+        guard call.hasSeat(for: guest), let id = here, let link = now?.room.link, !turned.contains(guest), !out.contains(guest),
               let one = door.first(where: { $0.id == guest && $0.visit == visit }) else { return }
         let name = label(one), mail = mails[visit], invited = invitedName(one)
         do {

@@ -55,6 +55,14 @@ final class LiveScreen: @unchecked Sendable {
         DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.onPicture?() } }
     }
 
+    /// A peek must never consume the frame destined for the guests.
+    func preview(_ done: @escaping @MainActor (Data?) -> Void) {
+        queue.async { [self] in
+            let data = picture.flatMap { Self.jpeg($0, crop: crop, in: context) }
+            DispatchQueue.main.async { done(data) }
+        }
+    }
+
     /// The picture as a JPEG, or nil when it is the one asked for last. `done` is on the main thread.
     func next(_ done: @escaping @MainActor (Data?) -> Void) {
         queue.async { [self] in

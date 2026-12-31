@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.147 (2026-12-30)
+
+- ARI-1405. Stack six faces in Studio or Presenter, choose who shows, and preview and edit opt-in guest screen recordings separately.
+
 ## 1.144 (2026-12-30)
 
 - Jobs groups work by video. Open a Clean up request to see its parts and compare expanded logs on the right. Search gateway work by ChatGPT or Claude. Stopped cleanup attempts now leave a summary.
