@@ -640,3 +640,20 @@ final class StopOpensTakeTests: XCTestCase {
         try await shot(SettingsView(model: model, library: model.library, scripts: model.scripts).general, CGSize(width: 640, height: 900), "settings")
     }
 }
+
+final class FinishProjectTests: XCTestCase {
+    func testEmptyFoldersAndHiddenRoomDestinations() {
+        let names = ["Client", "Room 1", "Old interview", "Room 2", "Stream"]
+        XCTAssertEqual(TakeLibrary.destinations(names, excluding: ["Room 1", "Old interview"]),
+                       ["Client", "Room 2", "Stream", "Screen recordings"])
+        XCTAssertEqual(TakeLibrary.destinations([], excluding: []), ["Screen recordings", "Stream"])
+    }
+
+    func testProjectNameRequiredOnlyForCreation() {
+        XCTAssertFalse(FinishProject.create.canSave(title: "Intro", folder: "  "))
+        XCTAssertTrue(FinishProject.create.canSave(title: "Intro", folder: "Interviews"))
+        XCTAssertTrue(FinishProject.existing(nil).canSave(title: "Intro", folder: ""))
+        XCTAssertFalse(FinishProject.existing("Interviews").canSave(title: " ", folder: "Folder"))
+        XCTAssertNotEqual(FinishProject.existing("New Project…"), .create)
+    }
+}

@@ -18,12 +18,12 @@ struct ProjectPill: View {
         PillMenu {
             Picker("Project", selection: Binding(get: { library.current }, set: { go($0) })) {
                 Text(TakeLibrary.unsorted).tag(String?.none)
-                ForEach(library.projects, id: \.self) { Text($0).tag(String?.some($0)) }
+                ForEach(model.filingProjects, id: \.self) { Text($0).tag(String?.some($0)) }
             }
             .pickerStyle(.inline).labelsHidden()
             Divider()
             Button("New Project...") { text = ""; asking = .new }
-            if let name = library.current { Button("Rename Project...") { text = name; asking = .rename(name) } }
+            if let name = library.current, library.projects.contains(name) { Button("Rename Project...") { text = name; asking = .rename(name) } }
         } face: {
             Image(systemName: "folder")
             let name = library.current ?? "Project"

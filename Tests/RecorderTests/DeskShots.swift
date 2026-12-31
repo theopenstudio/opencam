@@ -101,6 +101,32 @@ import XCTest
     }
 
     /// The Picture panel by itself: a phone is there, each job, and what can't be done.
+    func testAngleGuide() async throws {
+        let canvas = CGSize(width: 1088, height: 612)
+        model.clock.width = 1280
+        model.clock.height = 720
+        model.clock.fps = 30
+        for (i, text) in [
+            "Click Add camera between the camera and mic.",
+            "Choose the second device. Open Picture and expand Camera 2.",
+            "Remove camera keeps the angle you filmed. Switch with 1 and 2 in the editor."
+        ].enumerated() {
+            pretend(Self.phone, i == 1 ? .angle : nil)
+            let view = VStack(spacing: 14) {
+                Text(text).font(.system(size: 20, weight: .semibold))
+                CameraControls(model: model, scene: model.scene)
+                HStack(alignment: .top) {
+                    PreviewView(model: model, home: false)
+                        .frame(width: 620, height: 349).clipShape(RoundedRectangle(cornerRadius: 14))
+                    CameraPanel(model: model, clock: model.clock, scene: model.scene)
+                        .frame(width: 350).glass()
+                }
+                Spacer(minLength: 0)
+            }.padding(22).frame(width: canvas.width, height: canvas.height).background(Color(white: 0.16)).foregroundStyle(.white)
+            try await save(view, canvas, "angle-\(i)", wait: 0.45)
+        }
+    }
+
     func testPanel() async throws {
         func panel(_ name: String, _ height: Double = 760) async throws {
             try await save(CameraPanel(model: model, clock: model.clock, scene: model.scene).frame(maxHeight: .infinity, alignment: .top).background(Color(white: 0.16)).foregroundStyle(.white), CGSize(width: 350, height: height), name, wait: 0.3)

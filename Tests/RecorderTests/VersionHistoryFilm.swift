@@ -52,7 +52,7 @@ final class VersionHistoryFilm: XCTestCase {
         }
 
         let original = try Data(contentsOf: movie)
-        try await shot(0, "Name the saved take, choose a project and click Done.", FinishTake(model: model, take: edit.take))
+        try await shot(0, "Choose Project, then New Project… or an existing folder. Click Done.", FinishTake(model: model, take: edit.take))
         model.use(edit)
         defer { model.closeEditor() }
         let first = try model.saveVersion(edit.take, name: "First cut")

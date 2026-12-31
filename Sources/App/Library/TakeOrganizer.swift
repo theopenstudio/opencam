@@ -109,7 +109,7 @@ struct TakeDropTray: View {
                 ScrollView(.vertical) {
                     Flow {
                         target(TakeLibrary.unsorted, "tray") { model.move($0, to: nil) }
-                        ForEach(library.projects, id: \.self) { project in
+                        ForEach(model.filingProjects, id: \.self) { project in
                             target(project, "folder") { model.move($0, to: project) }
                         }
                     }
@@ -154,7 +154,7 @@ struct GridProjectMenu: View {
 
     var body: some View {
         Button(TakeLibrary.unsorted) { model.move(takes, to: nil); model.footageRoom.pickNone() }
-        ForEach(model.library.projects, id: \.self) { project in
+        ForEach(model.filingProjects, id: \.self) { project in
             Button(project) { model.move(takes, to: project); model.footageRoom.pickNone() }
         }
         Divider()

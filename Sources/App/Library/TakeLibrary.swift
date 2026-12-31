@@ -81,6 +81,18 @@ final class TakeLibrary: ObservableObject {
 
     @Published private(set) var takes: [TakeItem] = []
     @Published private(set) var projects: [String] = []
+    nonisolated static let streamFolder = "Stream", screenFolder = "Screen recordings"
+    nonisolated static let standardFolders = [screenFolder, streamFolder]
+
+    /// Offer the built-ins even when empty. Only materialize packages when filing a take.
+    nonisolated static func destinations(_ names: [String], excluding hidden: Set<String>) -> [String] {
+        var result = names
+        for name in standardFolders where !result.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+            result.append(name)
+        }
+        return result.filter { !hidden.contains($0) }
+    }
+
     /// Where new takes go, and which takes are listed. nil is the Inbox.
     @Published var current: String? = UserDefaults.standard.string(forKey: "project") {
         didSet { UserDefaults.standard.set(current, forKey: "project") }
@@ -181,7 +193,7 @@ final class TakeLibrary: ObservableObject {
             self.takes = takes
             if self.footage != footage { self.footage = footage }
             self.projects = projects
-            if let current, !projects.contains(current) { self.current = nil }
+            if let current, !projects.contains(current), !Self.standardFolders.contains(current) { self.current = nil }
             loadPictures()
         }
     }
@@ -644,5 +656,13 @@ final class TakeLibrary: ObservableObject {
                 throw Problem("Could not put \(file.from.lastPathComponent) back: \(error.localizedDescription) It is here: \(file.to.path)")
             }
         }
+    }
+}
+
+extension AppModel {
+    /// Keep historical room packages in All Takes. Only occupied rooms are filing targets.
+    var filingProjects: [String] {
+        let hidden = Set(rooms.all.map(\.name)).subtracting(rooms.live.map(\.name))
+        return TakeLibrary.destinations(library.projects, excluding: hidden)
     }
 }

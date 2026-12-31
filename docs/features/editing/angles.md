@@ -19,7 +19,7 @@ Filmed with two cameras? Keep the second camera's file, and say which camera sho
 
 ## How to
 
-1. Right-click the take and choose Add Second Camera, then pick the other camera's video. Or record two cameras at once.
+1. Right-click the take and choose Add Second Camera, then pick the other camera's video. Or choose **Add camera** beside the mic before or during a solo take. In **Picture > Camera 2**, toggle the preview or choose **Remove camera**. The recorded section stays on the take. You can add one second angle per take.
 2. Click a part of the timeline and press `1` or `2` to choose its camera.
 3. With nothing selected, `1` or `2` switches from the playhead until the next switch.
 4. Check the Angle lane under the timeline to see where camera 2 plays.
@@ -28,6 +28,7 @@ Filmed with two cameras? Keep the second camera's file, and say which camera sho
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-31 | A second angle had to be chosen before recording. | Allow one synchronized section per solo take and keep it after removal. |
 | 2026-12-29 | A second camera can film a desk or a whiteboard. | That is a screen, not camera 2, so it has no Angle row. Another angle stays as it was. See [Desk and whiteboard](../recording/desk.md). |
 | 2026-12-08 | Two cameras filmed one take, and only one picture could show. | Camera 2 is kept as a list of times in the take. Camera 1 plays everywhere else. |
 | 2026-12-08 | Camera 2's own sound would fight the mic when switching. | Camera 2 never brings its sound. |

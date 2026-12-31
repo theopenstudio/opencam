@@ -27,51 +27,62 @@ struct CameraPanel: View {
     @ObservedObject var scene: SceneModel
     var deviceCheck = false
 
+    @State private var cameraExpanded = true
+    @State private var secondExpanded = true
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(model.ownCard ? "Camera records to its own card" : model.cameraName ?? "No camera").font(.system(size: 17, weight: .semibold))
-            // Zoom is only a change to the finished picture, so it works during a take, and is noted at that moment.
-            if !deviceCheck, !model.ownCard, model.cameraID != nil { zoom }
-            if model.state != .idle { Text("Stop recording to change the rest.").font(.system(size: 13)).foregroundStyle(.quiet) }
-            Group {
-                if model.ownCard { reference } else { arriving }
-                if !model.ownCard, model.cameraID != nil {
-                    Toggle("Mirror: flip new takes left to right", isOn: Binding(get: { model.isMirrored(model.cameraID) }, set: { model.setMirrored($0) }))
-                        .howTo("Mirror")
+        VStack(alignment: .leading, spacing: 14) {
+            DisclosureGroup(isExpanded: $cameraExpanded) {
+                primary.padding(.top, 10)
+            } label: {
+                cameraHeading(model.ownCard ? "Own card" : "Camera 1", name: model.cameraName ?? "No camera")
+            }
+            if SecondCameraMenu.isAvailable(model) {
+                Divider()
+                DisclosureGroup(isExpanded: $secondExpanded) {
+                    SecondCameraRows(model: model, scene: scene).padding(.top, 10)
+                } label: {
+                    cameraHeading("Camera 2", name: secondName)
                 }
             }
-            .disabled(model.state != .idle)
-            // How a desk or a board is looked at can change during a take, as Zoom can.
-            if !model.ownCard, model.cameraID != nil { SecondCameraRows(model: model, scene: scene) }
-            Group { if !model.ownCard || model.cameraID != nil { settings } }
-            .disabled(model.state != .idle)
         }
         .focusable(false)
-        .padding(18)
+        .padding(14)
         .frame(maxWidth: 350)
         .onAppear { model.refreshLook() }
     }
 
-    /// Only what this camera can do, besides Zoom: Center Stage and Video Effects.
-    @ViewBuilder private var looks: some View {
-        let look = model.look
-        if !look.isEmpty {
-            Divider()
-            if look.centerStage {
-                Toggle("Wider view: Center Stage keeps you in the picture", isOn: Binding(get: { look.centerStageOn }, set: { model.setCenterStage($0) }))
-                    .howTo("Camera look", "Uses the wide lens and keeps you in the picture. It is a setting of your Mac, also in Control Center.")
-            }
-            if look.effects {
-                lookRow("Studio Light, portrait and reactions", button: "Video Effects") { model.openVideoEffects() }
-            }
+    private var secondName: String? {
+        guard let id = model.secondID else { return nil }
+        return model.cameras.first { $0.id == id }?.name ?? "Disconnected"
+    }
+
+    private func cameraHeading(_ title: String, name: String?) -> some View {
+        HStack(spacing: 8) {
+            Text(title).font(.kit(.body)).fontWeight(.semibold)
+            if let name { Text(name).font(.kit(.small)).foregroundStyle(.quiet).lineLimit(1) }
         }
     }
 
-    private func lookRow(_ text: String, button: String, _ action: @escaping () -> Void) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(text).fixedSize(horizontal: false, vertical: true)
-            Spacer()
-            Button(button, action: action).howTo("Camera look")
+    private var primary: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if model.ownCard {
+                if model.state == .idle { reference }
+            } else if model.cameraID != nil {
+                if !deviceCheck { zoom }
+                if model.state == .idle {
+                    Toggle("Mirror new takes", isOn: Binding(get: { model.isMirrored(model.cameraID) }, set: { model.setMirrored($0) }))
+                        .howTo("Mirror")
+                }
+            }
+            if model.cameraID != nil {
+                if model.state == .idle {
+                    settings
+                } else {
+                    Text("Format is held until you stop.")
+                        .font(.kit(.small)).foregroundStyle(.quiet)
+                }
+            }
         }
     }
 
@@ -133,26 +144,40 @@ struct CameraPanel: View {
         SettingRow.row("Reference picture", [("", "Off")] + model.cameras.map { ($0.id, $0.name) }, model.cameraID ?? "") { model.selectReference($0) }
         if model.cameraID != nil {
             Text("It's saved small, so it takes little space.").font(.system(size: 13)).foregroundStyle(.quiet)
-            arriving
         }
     }
 
     @ViewBuilder private var settings: some View {
         Group {
             Divider()
-            PictureFormat(model: model)
-            if isOsmo, !model.ownCard { osmoSizes }
-            if let speed = model.cameraSpeed {
-                Text(speed > 480 ? "USB: \(speed / 1000) Gb/s" : "USB: \(speed) Mb/s. Fine for 1080p. 4K may need a faster cable (5 Gb/s or more).")
-                    .font(.system(size: 13)).foregroundStyle(speed > 480 ? Kit.quiet : Kit.amber)
-                    .fixedSize(horizontal: false, vertical: true)
+            arriving
+            DisclosureGroup("Format") {
+                VStack(alignment: .leading, spacing: 8) {
+                    PictureFormat(model: model)
+                    if isOsmo, !model.ownCard { osmoSizes }
+                    if let speed = model.cameraSpeed {
+                        Text(speed > 480 ? "USB: \(speed / 1000) Gb/s" : "USB: \(speed) Mb/s. Fine for 1080p. 4K may need a faster cable (5 Gb/s or more).")
+                            .font(.kit(.small)).foregroundStyle(speed > 480 ? Kit.quiet : Kit.amber)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.top, 8)
             }
-            Divider()
-            HStack {
+            PillMenu {
+                if !model.ownCard, model.look.centerStage {
+                    Toggle("Wider view (Center Stage)", isOn: Binding(get: { model.look.centerStageOn }, set: { model.setCenterStage($0) }))
+                        .howTo("Camera look")
+                }
+                if !model.ownCard, model.look.effects {
+                    Button("Video Effects") { model.openVideoEffects() }.howTo("Camera look")
+                }
+                if !model.ownCard, !model.look.isEmpty { Divider() }
                 Button("Reconnect camera") { model.reconnectCamera() }
                     .howTo("Camera settings", "Turns the camera's picture off and on again.")
                 Button("Copy details") { model.copyCameraReport() }
                     .howTo("No picture", "Copies what the camera was asked for and what it sends.")
+            } face: {
+                Text("Camera actions")
             }
         }
     }
@@ -160,11 +185,9 @@ struct CameraPanel: View {
     @ViewBuilder private var arriving: some View {
         let ok = clock.width > 0
         if model.cameraOn {
-            HStack(spacing: 7) {
-                Circle().fill(ok ? Color.green : .red).frame(width: 9, height: 9)
-                Text(ok ? "Arriving: \(String(clock.width)) x \(String(clock.height)), \(Int(clock.fps.rounded())) frames a second" : "Nothing is arriving from the camera")
-                    .font(.system(size: 13)).monospacedDigit()
-            }
+            Label(ok ? "\(clock.width) × \(clock.height) · \(Int(clock.fps.rounded())) fps" : "Waiting for picture",
+                  systemImage: ok ? "checkmark.circle" : "video.slash")
+                .font(.kit(.small)).monospacedDigit().foregroundStyle(ok ? Kit.quiet : Kit.amber)
         } else {
             Button("Turn the camera on") { model.turnOn() }.howTo("Camera on and off")
         }
@@ -190,10 +213,14 @@ enum SettingRow {
         HStack {
             Text(title).fixedSize()
             Spacer(minLength: 8)
-            Picker(title, selection: Binding(get: { now }, set: pick)) {
-                ForEach(all, id: \.0) { Text($0.1).tag($0.0) }
+            if all.count > 1 {
+                Picker(title, selection: Binding(get: { now }, set: pick)) {
+                    ForEach(all, id: \.0) { Text($0.1).tag($0.0) }
+                }
+                .labelsHidden().frame(maxWidth: 170)
+            } else if let value = all.first?.1 {
+                Text(value).foregroundStyle(.quiet).lineLimit(1)
             }
-            .labelsHidden().frame(maxWidth: 190).disabled(all.count < 2)
         }
         .howTo("Camera settings", "Only what your camera offers is listed.")
     }

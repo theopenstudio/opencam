@@ -20,14 +20,20 @@ extension AppModel {
         scene.onFilmOff = { [weak self] in self?.selectSecond(nil) }
     }
 
+    func canPick(_ job: CameraJob) -> Bool {
+        guard let camera = jobCamera, job.works(camera, first: cameraID) else { return false }
+        if state == .idle { return true }
+        return !inPodcast && job == .angle && (engine as? CaptureEngine)?.canSelectSecond(camera.id, for: job) == true
+    }
+
     /// One click: this camera, for this.
     func pick(_ job: CameraJob) {
-        guard state == .idle, let camera = jobCamera, job.works(camera, first: cameraID) else { return }
+        guard canPick(job), let camera = jobCamera else { return }
         secondJob = job
         CameraJob.saved = job
         (engine as? CaptureEngine)?.selectSecond(camera.id, for: inPodcast ? .angle : job)
         syncJob()
-        turnOn()
+        if state == .idle { turnOn() }
     }
 
     /// The camera, the room or the job changed: the engine and the layouts follow. A take keeps what it started with.

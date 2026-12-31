@@ -315,7 +315,7 @@ struct TakesList: View {
         if let take = takes.first, !many { TranscriptMenuItems(model: model, take: take) }
         Menu("Move to Project") {
             Button(TakeLibrary.unsorted) { model.move(takes, to: nil) }.disabled(takes.allSatisfy { $0.project == nil })
-            ForEach(library.projects, id: \.self) { name in
+            ForEach(model.filingProjects, id: \.self) { name in
                 Button(name) { model.move(takes, to: name) }.disabled(takes.allSatisfy { $0.project == name })
             }
             Divider()
@@ -338,7 +338,7 @@ struct TakesList: View {
         SaveToMenu(model: model, takes: library.projectTakes, title: "Save All Videos To").disabled(library.projectTakes.isEmpty)
         Menu("Move All Takes to") {
             Button(TakeLibrary.unsorted) { model.move(library.projectTakes, to: nil) }.disabled(!library.all && name == nil)
-            ForEach(library.projects, id: \.self) { other in Button(other) { model.move(library.projectTakes, to: other) }.disabled(!library.all && other == name) }
+            ForEach(model.filingProjects, id: \.self) { other in Button(other) { model.move(library.projectTakes, to: other) }.disabled(!library.all && other == name) }
             Divider()
             Button("New Project...") { ask(.projectFor(library.projectTakes), "") }
         }

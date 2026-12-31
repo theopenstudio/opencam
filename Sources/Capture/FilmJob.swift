@@ -72,10 +72,7 @@ extension CaptureEngine {
 
     /// Picks the second camera and what it is for, in one go. nil: no second camera.
     package func selectSecond(_ id: String?, for job: CameraJob) {
-        guard state == .idle else { return }
-        if let id {
-            guard let camera = jobCamera(id), job.works(camera, first: selectedVideoID) else { return }
-        }
+        guard canSelectSecond(id, for: job) else { return }
         setSecond(id, job)
     }
 

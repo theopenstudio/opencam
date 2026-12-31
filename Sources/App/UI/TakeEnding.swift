@@ -77,6 +77,7 @@ struct EndQuestion: Equatable {
     /// Goes away by itself after this long, and the recording goes on.
     var seconds: Double?
 
+    var inHeader = false
     var soloSession = false
     var closeMovie: URL?
     var closeRoom: String?
@@ -131,6 +132,33 @@ extension AppModel {
         case .askAgain where ending?.why == why: carryOut(why)
         case .ask, .askAgain: ask(why, by: who)
         }
+    }
+
+    /// The first step in ending a take from the window's recording controls.
+    func askToEndFromHeader() {
+        guard isTaking, !isSamePress, !placing, ending == nil, leaving == nil else { return }
+        var question = EndQuestion.about(.stop, inRoom: inRoom, room: rooms.now?.name,
+                                         calls: call.guests.isEmpty ? nil : call.names)
+        question.inHeader = true
+        showQuestion(question)
+    }
+
+    /// Leave the header question and ask for a separate confirmation before discarding.
+    func discardFromHeader() {
+        guard ending?.inHeader == true else { return }
+        end(.cancel)
+    }
+
+    var canRecordFromHeader: Bool {
+        state == .idle && !hasTake && over == nil && !warming && countdown == nil &&
+            !placing && !inLobby && asked == nil && leaving == nil
+    }
+
+    /// Starts a separate take. An open editor uses the usual close path, which flushes its pending edits.
+    func recordFromHeader() {
+        guard canRecordFromHeader, !isSamePress else { return }
+        if present.isOn { present.pressRecord() } else { recordNew() }
+        if !isTaking { pressed(for: Self.afterStart) }
     }
 
     func confirmDiscardClose() {
@@ -347,9 +375,11 @@ struct EndLayer: View {
     @ObservedObject var model: AppModel
     @ObservedObject var controls: FloatingControls
     let targets: EndTargets.Value
+    var headerVisible = false
 
     var body: some View {
-        if let ending = model.ending, !model.present.isAway, !(ending.byControls && controls.showing) {
+        if let ending = model.ending, !model.present.isAway, !(ending.inHeader && headerVisible),
+           !(ending.byControls && controls.showing) {
             GeometryReader { proxy in
                 let target = targets[ending.why] ?? targets[.cancel] ?? targets[.session]
                 EndPlacement(button: target.map { proxy[$0] }) {

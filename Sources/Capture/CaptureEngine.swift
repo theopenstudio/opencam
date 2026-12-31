@@ -66,7 +66,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private var pictureNotes: [PictureNote] = []  // main
     private var chosen: Choice?  // main: the format the person chose, set again when another app changes it
     private var second: SecondCapture?  // main, only once a second camera is chosen
-    private var secondResult: SecondResult?
+    private var recordedSecondName: String?  // main, even if the camera is removed
 
     /// Where takes go. Tests point this elsewhere.
     package var projectFolder: URL?
@@ -980,6 +980,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         writer = take
         currentFiles = files
         lock.withLock { liveWriter = take }
+        recordedSecondName = nil
         beginSecond(for: files, main: take)
         // Until the take ends, through pauses: a call that opens this camera can't change its picture.
         sessionQueue.async { [self] in if let said = hold.take(videoInput?.device) { CameraReport.note(said) } }
@@ -1033,9 +1034,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     }
 
     /// The second camera's file in the take in progress, once it has a picture.
-    package var secondFile: (file: URL, offset: Double)? {
+    package var secondFile: (file: URL, offset: Double, name: String?)? {
         guard let two = lock.withLock({ liveSecond }), let offset = two.offset else { return nil }
-        return (two.url, offset)
+        return (two.url, offset, recordedSecondName)
     }
 
     /// No sound for this long, from a mic that is connected, means something is stuck. The take goes on, and the devices are asked again.
@@ -1057,10 +1058,13 @@ package final class CaptureEngine: NSObject, CaptureControlling {
         let camera = devices?.camera?.name ?? name(videoDevices, selectedVideoID) ?? (standIn != nil ? "No picture" : videoInput?.device.localizedName ?? "Camera")
         let mic = devices?.mic?.name ?? name(audioDevices, selectedAudioID) ?? audioInput?.device.localizedName ?? "Mic"
         let (began, codec, fps) = (startedAt, takeCodec, activeFormat?.fps ?? 30)
+        let secondName = recordedSecondName
         // Give samples already in flight time to arrive, then close the files.
         work.asyncAfter(deadline: .now() + 0.4) { [self] in
-            lock.withLock { (liveWriter, secondTime) = (nil, nil) }
-            let two = lock.withLock { () -> SecondWriter? in defer { liveSecond = nil }; return liveSecond }
+            let two = lock.withLock {
+                defer { (liveWriter, secondTime, liveSecond) = (nil, nil, nil) }
+                return liveSecond
+            }
             take.finish { s in
                 let deliver = { (other: SecondResult?) in
                     DispatchQueue.main.async {
@@ -1085,7 +1089,9 @@ package final class CaptureEngine: NSObject, CaptureControlling {
                     // The take never waits long for the second camera's file.
                     let once = Once()
                     two.finish { t in
-                        if once.first { deliver(SecondResult(file: two.url, offset: t.offset, duration: t.duration, width: t.width, height: t.height, problem: t.problem)) }
+                        guard once.first else { return }
+                        guard t.duration > 0 || !two.isDetached else { return deliver(nil) }
+                        deliver(SecondResult(file: two.url, offset: t.offset, duration: t.duration, width: t.width, height: t.height, problem: t.problem, cameraName: secondName))
                     }
                     DispatchQueue.global().asyncAfter(deadline: .now() + 10) {
                         if once.first { deliver(SecondResult(file: two.url, offset: 0, duration: 0, width: 0, height: 0, problem: "Its file did not close in time. It's beside the take.")) }
@@ -1187,16 +1193,30 @@ private final class Once {
 }
 
 extension CaptureEngine {
+    /// A take has one file for camera 2. Removing the camera ends that file's coverage.
+    package func canSelectSecond(_ id: String?, for job: CameraJob? = nil) -> Bool {
+        let job = job ?? (isTaking ? .angle : secondJob)
+        if let id {
+            guard let camera = jobCamera(id), job.works(camera, first: selectedVideoID) else { return false }
+        }
+        if state == .idle { return true }
+        guard isTaking, !ownCard, job == .angle else { return false }
+        if id == nil { return secondID != nil && secondJob == .angle }
+        return withoutCamera == nil && secondID == nil && lock.withLock { liveSecond == nil }
+    }
+
     /// Another camera than the first, to record at the same time. nil: none.
     package func selectSecond(_ id: String?) {
-        guard state == .idle, id == nil || id != selectedVideoID && videoDevices.contains(where: { $0.id == id }) else { return }
-        setSecond(id, secondJob)
+        if state == .idle, let id, id == selectedVideoID { return }
+        selectSecond(id, for: isTaking ? .angle : secondJob)
     }
 
     func setSecond(_ id: String?, _ job: CameraJob) {
+        if isTaking, id == nil { lock.withLock { liveSecond }?.detach() }
         secondID = id
         UserDefaults.standard.set(id, forKey: "secondID")
         setJob(job)
+        if isTaking, id != nil, let files = currentFiles, let take = writer { beginSecond(for: files, main: take, from: now) }
         delegate?.engineDevicesChanged()
     }
 
@@ -1266,18 +1286,21 @@ extension CaptureEngine {
         onSecondProblem?(why + (isTaking ? " The take goes on without it." : ""))
     }
 
-    /// At the start of a take. With no second camera this does nothing.
-    func beginSecond(for files: TakeFiles, main take: TakeWriter) {
+    /// Creates the writer at take start or when an angle joins the take.
+    func beginSecond(for files: TakeFiles, main take: TakeWriter, from first: CMTime? = nil) {
         guard !ownCard else { return }
         // Each session has a clock of its own, often its mic's or camera's. The take's times are on the first one's.
         let time: (CMTime) -> CMTime? = { [weak take, weak self, takeClock] t in
-            take?.map(takeClock.take(t, from: self?.second?.clock ?? CMClockGetHostTimeClock()))
+            let onTakeClock = takeClock.take(t, from: self?.second?.clock ?? CMClockGetHostTimeClock())
+            if let first, onTakeClock < first { return nil }
+            return take?.map(onTakeClock)
         }
         // Also with none there yet: a phone can come in the middle of a take.
         if secondJob.kind != nil { return lock.withLock { secondTime = time } }
         guard let second, second.isRunning else { return }
         let w = SecondWriter(url: SecondResult.url(beside: files), fps: second.fps, map: time)
         w.onProblem = { [weak self] why in DispatchQueue.main.async { self?.secondFailed(why + " What it recorded is kept.") } }
+        recordedSecondName = jobCamera(secondID)?.name
         lock.withLock { liveSecond = w }
     }
 }

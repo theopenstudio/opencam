@@ -4,7 +4,7 @@ import SwiftUI
 /// It opens by itself once for each edition, after the tour, and again from Help, Settings and the How to card.
 enum WhatsNewGuide {
     /// Change this when the guide gets new pages, and it opens by itself once more.
-    static let edition = "1.155"
+    static let edition = "1.156"
     static let seenKey = "whatsNewSeen"
 
     struct Page: Identifiable {
@@ -27,7 +27,14 @@ enum WhatsNewGuide {
     static func markSeen(_ defaults: UserDefaults = .standard) { defaults.set(edition, forKey: seenKey) }
 
     static let pages: [Page] = [
-        .init(title: "New in 1.155", symbol: "bubble.left.and.bubble.right",
+        .init(title: "New in 1.156", symbol: "video.badge.plus",
+              lead: "Start a recording at the top and add an angle as you go.",
+              steps: [
+                  "Click Add camera beside the mic. Open Picture to manage each camera.",
+                  "Pause or resume at the top. Click End to confirm or cancel.",
+                  "When the take is saved, open Project and choose New Project… to create a folder."
+              ], picture: .folders, more: "Second camera while recording"),
+        .init(title: "Plan overlays beside the cut", symbol: "bubble.left.and.bubble.right",
               lead: "Keep your transcript in view while you plan overlays.",
               steps: [
                   "Click AI Overlays in the editor header. Click again to close it.",

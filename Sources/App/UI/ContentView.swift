@@ -121,7 +121,7 @@ struct MainView: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .overlay { guides }
         .overlayPreferenceValue(EndTargets.self) { targets in
-            EndLayer(model: model, controls: model.floatingControls, targets: targets)
+            EndLayer(model: model, controls: model.floatingControls, targets: targets, headerVisible: !filled)
         }
         .tourLayer(model.tour, hidden: model.showHelp || model.showWhatsNew) { model.explain($0) }
         .onChange(of: model.edit?.take.id) { _, now in if now != nil { model.offerTour(.editor) } }

@@ -141,7 +141,7 @@ private struct TakeProjectMenu: View {
         PillMenu {
             Picker("Project", selection: Binding(get: { project }, set: { to in Task { await model.fileTake(movie, in: to) } })) {
                 Text(TakeLibrary.unsorted).tag(String?.none)
-                ForEach(library.projects, id: \.self) { Text($0).tag(String?.some($0)) }
+                ForEach(model.filingProjects, id: \.self) { Text($0).tag(String?.some($0)) }
             }
             .pickerStyle(.inline).labelsHidden()
             Divider()
@@ -179,7 +179,7 @@ private struct SavedTakeBar: View {
             RoughButton(rough: model.rough, take: edit.take.name) { model.roughTake(edit.take) }
             Button(short ? "Continue" : "Continue recording") { model.recordMore() }.disabled(edit.media == nil)
                 .focusable(false).howTo("After you stop", "Records more at the end of this take. Or press E.")
-            Button("New recording") { model.newRecording() }
+            Button("Studio") { model.newRecording() }
                 .focusable(false).howTo("After you stop", "Goes back to the Studio for a new take. Or press R.")
             TakeProjectMenu(model: model, library: model.library, movie: saved.movie, most: short ? 10 : 18, new: newProject)
             Button("Trash") { model.trashSaved() }
@@ -206,14 +206,26 @@ private struct SavedTakeRow<Buttons: View>: View {
     }
 }
 
+enum FinishProject: Hashable {
+    case existing(String?)
+    case create
+
+    func canSave(title: String, folder: String) -> Bool {
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            (self != .create || !folder.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+}
+
 /// The recording is already safe. Each successful step advances the draft so a retry
 /// never recreates a project or writes a second version.
 struct FinishTake: View {
     @ObservedObject var model: AppModel
+    @ObservedObject private var rooms: RoomsModel
+    @ObservedObject private var library: TakeLibrary
     @State private var take: TakeItem
     @State private var title: String
-    @State private var project: String?
-    @State private var creating = false
+    @State private var project: FinishProject
+    @FocusState private var namingFolder: Bool
     @State private var folder = ""
     @State private var keep = false
     @State private var version = ""
@@ -222,23 +234,35 @@ struct FinishTake: View {
 
     init(model: AppModel, take: TakeItem) {
         self.model = model
+        rooms = model.rooms
+        library = model.library
         _take = State(initialValue: take)
         _title = State(initialValue: take.title)
-        _project = State(initialValue: take.project)
+        _project = State(initialValue: .existing(take.project ?? model.suggestedProject(for: take)))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Recording saved · \(Home.time(take.length))", systemImage: "checkmark.circle").font(.title2)
             TextField("Take name", text: $title).kitField()
-            HStack {
-                Picker("Project", selection: $project) {
-                    Text(TakeLibrary.unsorted).tag(String?.none)
-                    ForEach(model.library.projects, id: \.self) { Text($0).tag(Optional($0)) }
-                }.disabled(creating)
-                Toggle("New project", isOn: $creating)
+            Picker("Project", selection: $project) {
+                Label("New Project…", systemImage: "folder.badge.plus").tag(FinishProject.create)
+                Divider()
+                Text(TakeLibrary.unsorted).tag(FinishProject.existing(nil))
+                ForEach(model.filingProjects, id: \.self) { Text($0).tag(FinishProject.existing($0)) }
             }
-            if creating { TextField("Project name", text: $folder).kitField() }
+            .howTo("After you stop")
+            .onChange(of: project) { _, _ in errorText = nil }
+            .onChange(of: model.filingProjects) { _, choices in
+                if case .existing(let name?) = project, name != take.project, !choices.contains(name) {
+                    project = .existing(take.project)
+                }
+            }
+            if project == .create {
+                TextField("New project name", text: $folder)
+                    .focused($namingFolder).kitField()
+                    .onAppear { namingFolder = true }
+            }
             Toggle("Save version", isOn: $keep)
             if keep { TextField("Version name (optional)", text: $version).kitField() }
             if let errorText { Text(errorText).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
@@ -247,7 +271,7 @@ struct FinishTake: View {
                 Spacer()
                 Text(model.afterStop.label).font(.callout).foregroundStyle(.secondary)
                 Button("Done") { working = true; Task { await finish() } }
-                    .keyboardShortcut(.defaultAction).disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .keyboardShortcut(.defaultAction).disabled(!project.canSave(title: title, folder: folder))
             }
         }.padding(24).frame(width: 460).disabled(working)
     }
@@ -256,14 +280,18 @@ struct FinishTake: View {
         defer { working = false }
         do {
             try model.checkFinish(take)
-            if creating || project != take.project {
-                guard let moved = await model.file(take.movie, in: project, new: creating ? folder : nil) else {
+            if project != .existing(take.project) {
+                let moved: TakeItem?
+                switch project {
+                case .create: moved = await model.file(take.movie, new: folder.trimmingCharacters(in: .whitespacesAndNewlines))
+                case .existing(let name): moved = await model.file(take.movie, in: name)
+                }
+                guard let moved else {
                     errorText = model.problem ?? "Could not file the take. Try again."
                     return
                 }
                 take = moved
-                project = moved.project
-                creating = false
+                project = .existing(moved.project)
                 try model.checkFinish(take)
             }
             if title != take.title {
