@@ -637,6 +637,7 @@ Everything the app does, by area. Click a row to read how.
 - **Keys and passwords covered**: Keys, codes and passwords in a screen recording are covered in the videos you share.
 - **Import a video you filmed separately**: Bring in a video from another camera and line it up with the mic recorded here.
 - **Editing: insert, record over, masking**: Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.
+- **Overlay ideas**: Review ideas from your transcript as they arrive and choose which overlays to make.
 - **Notes**: Write on the picture for whoever edits the video next. A note is never in the exported picture.
 - **Tags**: Mark what each note should become, such as a photo, a logo or b-roll, and where it goes.
 - **Cleaning up (Items)**: Items lists every cut and everything left to check. Clean up finds repeats, long pauses and fillers for you.
@@ -1090,6 +1091,11 @@ Look before you post. An ordinary password in plain text can be missed.
 
 Write on the picture for whoever edits the video later. A note is never in the exported picture, but every export comes with a list of them.
 
+- **Suggest Notes, step by step**: 1. In the Cutting room, open Overlays. Give a direction if you like, such as “Show a logo when I name a company.”
+2. Click Suggest Notes. Your connected AI reads the transcript of the parts you kept.
+3. As ideas for logos, graphics, headlines and B-roll appear, click a timestamp to jump to that moment.
+4. Edit the wording if you like, then approve or reject each suggestion.
+5. Click Make Approved Overlays to review only the suggestions you approved. Click Start when you're ready to make them.
 - **Add a note, step by step**: 1. Open the take and go to where the note should show.
 2. Press W, or double-click the picture.
 3. Type what should go there, then press Enter.
@@ -1209,7 +1215,7 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Let agents start recordings**: In Settings, AI, Overlays. It's off until you turn it on. On, you can ask Claude to record while OpenCam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop.
 - **Ask Claude to import**: Ask Claude to import a video and say where the file is. It's copied into a project, and the original stays. Claude can also attach a camera file to a take. You check it before anything changes, unless agents may edit directly and every part matched.
 - **Cuts by Claude**: What Claude cut by itself says Claude, and why. Click Don't cut to keep one, or Undo Claude's cuts to keep all of them.
-- **Overlays**: The Overlays tab is always at the right of the editor. Add Captions there whenever you like. To have Claude make overlays, add a note first with W on the picture, then click Make Overlays. First you see what Claude will get: every note with its time, tag, link and place, and your notes for the whole video. A note it can't use is marked. Exact Message shows the words that are sent. Click Start, and Claude works in the background. Follow it in Jobs. Each overlay lands on the take as a layer you can move, change or take back, and the note it was made for goes away. A note Claude couldn't do stays, and the job says why. Claude can't finish before it has looked at your video with the overlays on it. The job's page then plays your take with them, with Open in Cutting room beside it. Undo, or Take back all, brings the notes back. It never makes a finished video. If Let Claude work in the background is off, Start turns it on. It needs Claude Code on this Mac.
+- **Overlays**: The Overlays tab is always at the right of the editor. Add Captions there whenever you like. Use Suggest Notes for ideas from your transcript, then Make Approved Overlays for the ones you approve. For your own notes, press W on the picture and click Make Overlays. First you see what Claude will get: every note with its time, tag, link and place, and your notes for the whole video. A note it can't use is marked. Exact Message shows the words that are sent. Click Start, and Claude works in the background. Follow it in Jobs. Each overlay lands on the take as a layer you can move, change or take back, and the note it was made for goes away. A note Claude couldn't do stays, and the job says why. Claude can't finish before it has looked at your video with the overlays on it. The job's page then plays your take with them, with Open in Cutting room beside it. Undo, or Take back all, brings the notes back. It never makes a finished video. If Let Claude work in the background is off, Start turns it on. It needs Claude Code on this Mac.
 - **Copy finished video for Claude**: Under Export. For when you want to work with Claude yourself, outside OpenCam. It saves your finished video in a new folder in the exports folder, with your notes, what is said and a picture at each note, and copies a message to paste into Claude. It isn't in Jobs. What Claude makes shows as Overlays in the take's Exports. It uses the folder it made before if you haven't changed the take.
 - **Sounds from the internet**: Write a note where you want the sound, like: Shia LaBeouf saying "just do it". Or paste a link to a video or a sound. Then Make Overlays. OpenCam finds the real one, keeps only those words, and lays it on your take as a sound you can move, trim or make quieter. Sounds out of videos need yt-dlp: brew install yt-dlp.
 - **Anything from the internet**: A job can open any public web page, and download pictures, videos and sounds for your video. Say what you want in a note, or paste a link. It can only download. It can't upload, post, send a form or sign in, so a page behind a login can't be had. OpenCam does the downloading, without your cookies, and the job's steps show where things came from. Check that you may use what it finds.
@@ -1371,6 +1377,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.150**: In Overlays, click Suggest Notes to get ideas from the words you kept. Review each idea as it arrives. Only the ones you approve go into Make Approved Overlays.
 - **Version 1.149**: Studio reuses its room. Only occupied rooms and your current room appear under Studio. Discard a take when closing a room or ending a solo session, with a second confirmation and a way back from Trash.
 - **Version 1.148**: In Settings, Storage, back up your whole recording library to a disk, Drive or a folder of your choice. Each copy is checked and kept separately.
 - **Version 1.147**: Arrange six faces, preview guest screens and edit each shared picture separately.

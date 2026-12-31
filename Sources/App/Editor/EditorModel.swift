@@ -47,6 +47,7 @@ final class EditorModel: ObservableObject {
     let tiling = TileDrag()
     /// Layers being opened, and the real files for the next export. See EditorModel+Layers.
     let laying = Laying()
+    let overlaySuggestions = OverlaySuggestions()
     /// How far looking for the person's face is, to place captions by it. nil: not looking.
     @Published var placing: Double?
     /// What the panel beside the words shows.
@@ -74,6 +75,9 @@ final class EditorModel: ObservableObject {
     @Published private(set) var timeline = Timeline() {
         didSet {
             layout = Layout()
+            if oldValue.cuts != timeline.cuts, oldValue.cuts.filter(\.on) != timeline.cuts.filter(\.on) {
+                overlaySuggestions.invalidate(kept: timeline.kept(in: length))
+            }
             findVersion &+= 1
             // Undo and redo too: the room is made ready again, matched to its frame.
             if oldValue.room != timeline.room, media != nil { prepareRoomSoon() }
@@ -315,6 +319,7 @@ final class EditorModel: ObservableObject {
     }
 
     func close() {
+        overlaySuggestions.invalidate()
         endNudge()
         endGeneral()
         stopPlacing()
