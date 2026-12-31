@@ -53,10 +53,12 @@ struct TranscriptPanel: View {
 
     private var hasWords: Bool { if case let .ready(words) = edit.words { !words.isEmpty } else { false } }
 
+    private var showsChat: Bool { edit.inspector == .chat && !edit.showOverlays }
+
     /// As above the script in Record. It opens in the side panel, so the words stay in view.
     private var chat: some View {
-        Button("Chat") { model.toggleEditorChat() }.buttonStyle(.pill(on: edit.inspector == .chat)).fixedSize().focusable(false)
-            .howTo(EditorChat.help, "Ask an AI about this take's script, or for a better line.").accessibilityAddTraits(edit.inspector == .chat ? .isSelected : [])
+        Button("Chat") { model.toggleEditorChat() }.buttonStyle(.pill(on: showsChat)).fixedSize().focusable(false)
+            .howTo(EditorChat.help, "Ask an AI about this take's script, or for a better line.").accessibilityAddTraits(showsChat ? .isSelected : [])
     }
 
     private var cleanUp: some View { Button("Clean up...") { panel = "cuts" }.howTo("Clean up").fixedSize() }
@@ -112,7 +114,7 @@ struct TranscriptPanel: View {
             if low {
                 if flat { Button("Search") { finding = true } }
                 Button("Clean Up...") { panel = "cuts" }
-                Toggle("Chat", isOn: Binding(get: { edit.inspector == .chat }, set: { _ in model.toggleEditorChat() }))
+                Toggle("Chat", isOn: Binding(get: { showsChat }, set: { _ in model.toggleEditorChat() }))
             }
             if low || tight {
                 Button("Larger Text") { resize(1) }

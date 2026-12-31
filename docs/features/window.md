@@ -59,6 +59,7 @@ Click the x at the right of a notification banner to put it away. Its other butt
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-31 | The opening guide did not show the new overlay workflow. | Point to the inspector, timing controls and review actions. |
 | 2026-12-31 | The opening guide still showed edition 1.97. | Show model choice, skill editing, overlay review and versions once on upgrade. |
 | 2026-12-30 | Closing a throwaway take required saving it and old project numbers looked like live calls. | Studio reuses its own project. Only the current room and confirmed occupants count as live. |
 | 2026-12-30 | Clicking the last take’s trash can could appear to do nothing during a copy check. | Use the saved movie while the library refreshes. Give it a separate target and ask beside it. Show busy reasons there and check again before moving anything (ARI-1412). |

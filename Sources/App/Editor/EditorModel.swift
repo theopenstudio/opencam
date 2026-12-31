@@ -52,6 +52,7 @@ final class EditorModel: ObservableObject {
     @Published var placing: Double?
     /// What the panel beside the words shows.
     @Published var inspector: Inspector? = EditorModel.stays ?? .layers
+    @Published var showOverlays = false
     /// What the person added to the project, newest first, and how many files are being copied in. See EditorModel+Assets.
     @Published var assets: [EditorAsset] = []
     @Published var copying = 0
@@ -1683,7 +1684,10 @@ final class EditorModel: ObservableObject {
         if !card, cropping { cropping = false }
         guard !picking else { return }
         pickedTries = []
-        if case .layer? = selection { inspector = .layers } else if selection == nil || card, inspector == .layers, let stays = Self.stays { inspector = stays }
+        if case .layer? = selection {
+            if showOverlays { showOverlays = false }
+            inspector = .layers
+        } else if selection == nil || card, inspector == .layers, let stays = Self.stays { inspector = stays }
         switch selection {
         case let .cut(id)?:
             guard let cut = timeline.cuts.first(where: { $0.id == id }) ?? finds?.cuts?.first(where: { $0.id == id }) else { return picked = [] }

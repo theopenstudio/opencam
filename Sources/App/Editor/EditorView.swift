@@ -9,6 +9,7 @@ struct EditorView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var edit: EditorModel
     @Environment(\.fit) private var fit
+    @AppStorage("editTab") private var panel = "transcript"
 
     var body: some View {
         VStack(spacing: gap) {
@@ -16,6 +17,10 @@ struct EditorView: View {
             GeometryReader { geo in EditorTilesView(model: model, edit: edit, size: geo.size, gap: gap) }
         }
         .foregroundStyle(.white)
+        .onChange(of: panel, initial: true) { _, next in
+            // Builds before the dock remembered Overlays as one of the left tabs.
+            if next == "overlays" { panel = "transcript"; edit.showOverlays = true }
+        }
     }
 
     private var gap: Double { Kit.gap * max(fit, 0.7) }
@@ -209,15 +214,16 @@ struct EditorHeader: View {
                     kept; footage; send
                     Button("Edit with skill", action: chooseSkill).buttonStyle(.pill).fixedSize().focusable(false)
                         .howTo("Edit with skill, step by step")
-                    overlays; versions; export
+                    makeOverlays; versions; export; overlays
                 }
-                HStack(spacing: 10) { kept; footage; send; overlays; versions; export }
-                HStack(spacing: 10) { kept; footage; send; versions; export }
-                HStack(spacing: 10) { footage; send; versions; export }
+                HStack(spacing: 10) { kept; footage; send; makeOverlays; versions; export; overlays }
+                HStack(spacing: 10) { kept; footage; send; versions; export; overlays }
+                HStack(spacing: 10) { footage; send; versions; export; overlays }
                 // An export's progress, its Cancel and what went wrong always show.
-                HStack(spacing: 10) { status; footage; versionsMenu; export }
-                HStack(spacing: 10) { status; versionsMenu; export }
-                HStack(spacing: 10) { status; export }
+                HStack(spacing: 10) { status; footage; versionsMenu; export; overlays }
+                HStack(spacing: 10) { status; versionsMenu; export; overlays }
+                HStack(spacing: 10) { status; versionsMenu; export; overlaysButton(compact: true) }
+                HStack(spacing: 10) { status; export; overlaysButton(compact: true) }
             }
         }
         .padding(.leading, 8).padding(.trailing, 11)
@@ -244,16 +250,31 @@ struct EditorHeader: View {
             .help("How long the video is after your cuts, and how long you recorded.")
     }
 
-    @ViewBuilder private var overlays: some View {
+    @ViewBuilder private var makeOverlays: some View {
         if edit.timeline.notes?.isEmpty == false {
             Button("Make Overlays") { model.makeOverlays() }
                 .buttonStyle(.pill).fixedSize().focusable(false).disabled(model.exporting).help(HelpCatalog.tip("Overlays"))
         }
     }
 
+    private var overlays: some View { overlaysButton(compact: false) }
+
+    private func overlaysButton(compact: Bool) -> some View {
+        Button { edit.showOverlays.toggle() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "text.bubble")
+                if !compact { Text("AI Overlays") }
+            }
+        }
+        .buttonStyle(.pill(on: edit.showOverlays)).fixedSize().focusable(false)
+        .howTo("Overlays", "Open the AI Overlays chat for this take.")
+        .accessibilityLabel("AI Overlays")
+        .accessibilityAddTraits(edit.showOverlays ? .isSelected : [])
+    }
+
     private var footage: some View {
         Button { edit.toggleFootage() } label: { HStack(spacing: 6) { Image(systemName: "sidebar.right"); Text("Footage") } }
-            .buttonStyle(.pill(on: edit.inspector == .footage)).fixedSize().focusable(false).disabled(edit.original).howTo("Footage beside the editor")
+            .buttonStyle(.pill(on: edit.inspector == .footage && !edit.showOverlays)).fixedSize().focusable(false).disabled(edit.original).howTo("Footage beside the editor")
     }
 
     private var export: some View {
@@ -1630,7 +1651,7 @@ struct EditorBar: View {
                     .disabled(edit.frameSize == .zero)
                     .tourStop(.note)
                     .contextMenu {
-                        Button("Overlays...") { UserDefaults.standard.set("overlays", forKey: "editTab") }.howTo("Overlays")
+                        Button("AI Overlays...") { edit.showOverlays = true }.howTo("Overlays")
                         Button("Notes for the Whole Video...") { edit.openGeneral() }.howTo("Notes for the whole video")
                         Button("Notes Settings...") {
                             SettingsTab.notes.pick()

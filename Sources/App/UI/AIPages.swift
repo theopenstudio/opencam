@@ -148,7 +148,7 @@ struct AIPageView: View {
             WordsSettings(defaults: stubbed ?? WordsToGetRight.home)
         case .frame: FramePage(connections: connections)
         case .overlays:
-            Text("Claude adds overlays on top of your finished cut: captions, logos, graphics, b-roll and sound effects. Your notes say what goes where. Start it from the Overlays tab in the editor.")
+            Text("Open AI Overlays in the editor to review suggestions or add notes manually. ChatGPT can make captions and zooms. Choose Claude for graphics, B-roll, sound and live edits.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             section("Claude")
             AgentSettings()

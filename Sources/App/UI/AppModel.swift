@@ -376,6 +376,7 @@ final class AppModel: ObservableObject {
     private var helpAfterTour = false
     private var tourAfterStudio = false
     private var panelBeforeTour: String?
+    private var overlaysBeforeTour: Bool?
     /// The entry the How to card opens at.
     @Published var helpEntry: String?
     @Published var helpOnOpen = UserDefaults.standard.object(forKey: "helpOnOpen") as? Bool ?? true {
@@ -3373,7 +3374,7 @@ final class AppModel: ObservableObject {
     /// Opens or closes the chat about the open take's script.
     func toggleEditorChat() {
         guard let edit else { return }
-        editorChat.model.wantsTyping = edit.inspector != .chat
+        editorChat.model.wantsTyping = edit.showOverlays || edit.inspector != .chat
         edit.toggleChat()
     }
 
@@ -3611,15 +3612,19 @@ final class AppModel: ObservableObject {
         tour.start(kind)
     }
 
-    /// A stop about one of the tabs at the right shows that tab. When the tour ends, the tab you had comes back.
+    /// Shows the editor panel for this stop, then restores the previous panel.
     private func tourPanel(_ panel: String?) {
         let defaults = UserDefaults.standard
         if let panel {
             if panelBeforeTour == nil { panelBeforeTour = defaults.string(forKey: "editTab") ?? "transcript" }
-            defaults.set(panel, forKey: "editTab")
+            if overlaysBeforeTour == nil { overlaysBeforeTour = edit?.showOverlays }
+            edit?.showOverlays = panel == "overlays"
+            if panel != "overlays" { defaults.set(panel, forKey: "editTab") }
         } else if let before = panelBeforeTour {
             defaults.set(before, forKey: "editTab")
+            if let overlaysBeforeTour { edit?.showOverlays = overlaysBeforeTour }
             panelBeforeTour = nil
+            overlaysBeforeTour = nil
         }
     }
 

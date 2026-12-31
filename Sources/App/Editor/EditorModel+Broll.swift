@@ -57,8 +57,9 @@ extension EditorModel {
 
     /// Beside the words: the library, or what was there before.
     func toggleFootage() {
-        Self.footageStays = inspector != .footage
+        Self.footageStays = showOverlays || inspector != .footage
         Self.chatStays = false
+        showOverlays = false
         inspector = Self.footageStays ? .footage : .layers
     }
 
@@ -66,6 +67,7 @@ extension EditorModel {
     func openFootage() {
         Self.footageStays = true
         Self.chatStays = false
+        showOverlays = false
         inspector = .footage
     }
 
@@ -78,6 +80,7 @@ extension EditorModel {
     /// The next clip takes the selected one's place, also when words were selected before.
     func swapClip() {
         wordPick = nil
+        showOverlays = false
         inspector = .footage
     }
 

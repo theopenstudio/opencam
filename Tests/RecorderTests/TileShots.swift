@@ -132,13 +132,27 @@ final class TileShots: XCTestCase {
         let caption = try XCTUnwrap(edit.timeline.layers?.first { $0.kind == .caption })
         let thirds = EditorTiles(rows: [Row(tiles: [.words, .picture, .inspector], even: true), Row(tiles: [.timeline, .tools], even: true)])
         let small = EditorTiles(rows: [Row(tiles: [.picture, .timeline], even: true), Row(tiles: [.words, .inspector], even: true), Row(tiles: [.tools])], sizes: [.words: .small, .inspector: .small])
-        for (name, tiles) in [("thirds", thirds), ("small", small)] { for tab in ["cuts", "color", "sound", "overlays", "room"] {
+        for (name, tiles) in [("thirds", thirds), ("small", small)] { for tab in ["cuts", "color", "sound", "room"] {
             UserDefaults.standard.set(tab, forKey: "editTab")
             try await with(tiles) {
                 try await shoot("tab-\(tab)-\(name)", "wide", tab == "cuts" ? CGSize(width: 1400, height: 880) : Fit.smallest, wait: 0.4) { edit.selectLayer(caption.id) }
             }
         } }
         UserDefaults.standard.set("transcript", forKey: "editTab")
+    }
+
+    func testAIOverlaysDock() async throws {
+        let edit = try XCTUnwrap(edits["wide"])
+        let tall = try XCTUnwrap(edits["tall"])
+        defer { edit.showOverlays = false; tall.showOverlays = false }
+        for take in [edit, tall] {
+            take.change("Add note") { $0.addNote(.new(at: 2, x: 0.3, y: 0.3, beside: [])) }
+            take.showOverlays = true
+        }
+        try await shoot("ai-overlays-dock", "wide", Self.sizes[0], footage: true)
+        try await shoot("ai-overlays-tall-dock", "tall", Self.sizes[0], footage: true)
+        try await shoot("ai-overlays-compact", "wide", Fit.smallest, footage: true)
+        try await shoot("ai-overlays-tall-compact", "tall", Fit.smallest, footage: true)
     }
 
     /// A new take's bar is over the parts, and they share what is left.
