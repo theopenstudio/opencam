@@ -62,8 +62,9 @@ Every way a recording could end:
 
 | What happens | Before | Now |
 |---|---|---|
-| Stop, alone, by the button, `Cmd+.`, or the menus | Ends and saves | The same: one click, no question |
-| End, in a room, by the button, `Cmd+.`, or the menus | Stop, one click | Asks **End this recording?** |
+| End Session, alone or in a room | Small Stop or End | Asks before saving |
+| Stop, alone, by `Cmd+.`, or the menus | Ends and saves | The same: one click, no question |
+| End, in a room, by `Cmd+.`, or the menus | Stop, one click | Asks **End this recording?** |
 | Stop and save on a warning | Ends and saves | Alone the same, in a room it asks |
 | Edit, or `E` | Ended it at once | The button is one click alone. The key asks, and `E` again is yes. In a room both ask |
 | `Control+Option+R` | Ended it from any app | Alone it asks, and the same key again is yes. In a room it pauses and continues, and never ends |
@@ -105,6 +106,8 @@ Every way a recording could end:
 
 ## How to
 
+Click the small window beside the timer for floating controls. Drag the grip, pause or resume, mute, mark, add a screen or open Presenter. The camera copies a screenshot of the display under the pointer. The return arrow restores Studio. End Session asks before saving.
+
 1. On Home, turn on a camera and pick mic and screen in the row at the top, and click Record now there, or Enter studio to set up first. In the Studio, hover over the camera preview to pick camera, mic, Picture, screen and Frame within one row. The preview waits for a camera choice and sleeps after inactivity. If the preview is off or unavailable, choose an available camera, Both, or Don't use camera. If none is there it says No camera connected, and names the one you chose. A camera you plug in, or an iPhone, shows up by itself. The top-right Camera and Mic controls show each connected device and let you turn off the preview, select a mic, or mute it. Hide a camera you never use in Settings, Cameras. A closed Mac notebook camera is treated as unavailable. A camera that stops sending is retried automatically while the preview is visible and idle. Click Picture for draggable settings inside the frame; click outside to close them. Name the next take in the bar above the video and choose a Project.
 2. Press `R`. The camera and mic turn on if they were off, and recording starts when picture and sound arrive.
 3. Press `Space` to pause and again to carry on. Press `M` to mute.
@@ -126,6 +129,7 @@ Every way a recording could end:
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | The recording controls disappeared behind other apps. | Click the small window beside the timer for floating controls. Drag the grip, pause or resume, mute, mark, add a screen or open Presenter. The camera copies a screenshot of the display under the pointer. The return arrow restores Studio. End Session asks before saving. |
 | 2026-12-29 | "A recording should never end accidentally ever. By default, the recording should continue, and it should just be prompted to cancel." A key, a closed window, quitting, a loose cable, another page or leaving a room ended it. | [How a recording ends](#how-a-recording-ends): only you do. This replaces "Cancel doesn't ask, as nothing is lost" and "it never carries on by itself after waking". |
 | 2026-12-29 | Three takes began within three seconds, two of them under a second long. Record and Stop are in the same place, and Record was pressed several times. | What is pressed in the second after a start is the same press. It shows at once that it records. |
 | 2026-12-29 | A paused take stayed open for more than 20 minutes after everybody had left, and nobody saw it. | Paused, in orange, in every place that shows the recording. It is not ended by itself: that would be an accident too. |

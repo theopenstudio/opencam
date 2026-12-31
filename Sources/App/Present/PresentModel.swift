@@ -201,7 +201,10 @@ final class PresentModel: ObservableObject {
 
     var isOn: Bool { phase == .on }
     /// The one your face is on: the one the mouse is on, of those recorded.
-    var monitor: Monitor? { monitors.first { $0.id == mainID } ?? monitors.first }
+    // A place for the controls is independent of permission to capture a display.
+    private var controlDisplay: Monitor?
+    var usesStudioSources: Bool { controlDisplay != nil }
+    var monitor: Monitor? { controlDisplay ?? monitors.first { $0.id == mainID } ?? monitors.first }
     var isWatchingMouse: Bool { timer != nil }
     private func number(_ one: Monitor) -> Int { numbers[one.id] ?? 0 }
     private func source(_ one: Monitor) -> CardSource { .screen(number(one)) }
@@ -233,7 +236,11 @@ final class PresentModel: ObservableObject {
     /// The Stream button was pressed: once the monitors are picked, people can join by a link.
     @Published var streams = false
     /// The monitor you are on, which is what guests see. nil: not presenting.
-    var liveSource: CardSource? { isOn ? monitor.map(source) : nil }
+    var liveSource: CardSource? {
+        guard isOn else { return nil }
+        if usesStudioSources { return app.scene.shared.first { app.scene.scene.shows($0) } }
+        return monitor.map(source)
+    }
     /// The call's page is in a small window of Present's, not in OpenCam's own.
     var holdsCall: Bool { isAway }
 
@@ -253,7 +260,7 @@ final class PresentModel: ObservableObject {
     /// Everything there is to lay out, with everybody who has a place.
     private var inTake: [CardSource] {
         // Screens added beside are recorded, and not shown in presenter mode.
-        let screens = monitors.map(source), rest = app.scene.others.filter { if case .guest = $0 { false } else { true } }
+        let screens = usesStudioSources ? app.scene.shared : monitors.map(source), rest = app.scene.others.filter { if case .guest = $0 { false } else { true } }
         return [.me] + guestCards + rest + screens
     }
 
@@ -404,6 +411,7 @@ final class PresentModel: ObservableObject {
 
     /// Also in the middle of a take.
     func setView(_ new: PresentView) {
+        guard !usesStudioSources else { return }
         objectWillChange.send()
         store.set(new.rawValue, forKey: "presentView")
         guard isOn, let monitor else { return }
@@ -418,6 +426,7 @@ final class PresentModel: ObservableObject {
         // Whoever left and comes back is seen again.
         hiddenGuests.formIntersection(guestIDs)
         row = guestRow(on: monitor)
+        if usesStudioSources { windows.sync(); return }
         let want = hid ? view == .screen ? .over : view : faceless ? view : last ?? view
         app.scene.arrange(shown(want, on: monitor))
         windows.sync()
@@ -452,8 +461,33 @@ final class PresentModel: ObservableObject {
     func toggle() {
         switch phase {
         case .on: back()
-        case .off: press()
+        case .off:
+            if let why = inTheWay { app.problem = why; return }
+            streams = false
+            offer()
+            choosing = true
         case .starting: break
+        }
+    }
+
+    /// Keep existing captures by identity. Never capture the display just to host the pill.
+    func useStudioSources(_ selected: Set<CardSource>) {
+        guard phase == .off, let host = there().first else { return }
+        if let why = inTheWay { app.problem = why; return }
+        choosing = false
+        phase = .starting
+        work = Task {
+            await returning?.value
+            // A display retained from a camera-less take now belongs to Studio.
+            if holds { (before, numbers, took, holds, takeEnds) = (nil, [:], false, false, nil) }
+            for source in app.scene.shared where !selected.contains(source) { app.scene.remove(source) }
+            controlDisplay = host
+            circle = spot(on: host)
+            row = guestRow(on: host)
+            app.scene.presenting = true
+            if !app.isTaking { app.wakeToPresent() }
+            leave([])
+            begin()
         }
     }
 
@@ -492,7 +526,8 @@ final class PresentModel: ObservableObject {
         // The same ones as the last time, so it's two clicks.
         ticked = lastUsed.intersection(choices.map(\.id))
         if ticked.isEmpty, let first = choices.first { ticked = [first.id] }
-        guard choices.count > 1 else { return }
+        pictures.removeAll()
+        guard isAllowed() else { return }
         for one in choices { Task { if let picture = await still(one) { pictures[one.id] = picture } } }
     }
 
@@ -778,7 +813,7 @@ final class PresentModel: ObservableObject {
             guard let self, let on = under(mouse()) else { return nil }
             return source(on)
         }
-        if let monitor {
+        if !usesStudioSources, let monitor {
             row = guestRow(on: monitor)
             // Somebody came while it was starting.
             // Also a camera that came, or one that isn't there, since the layout was made.
@@ -820,12 +855,14 @@ final class PresentModel: ObservableObject {
 
     private func end() {
         phase = .off
+        app.scene.closePicker()
         isAway = false
         pillDropped()
         // The menu bar's Present sets nothing, so it must not find the last stream's wish.
         streams = false
         watching = []
         monitors = []
+        controlDisplay = nil
         noticeEnds?.cancel()
         (notice, last, hid, hiddenGuests, balls, dragged) = (nil, nil, false, [], [], nil)
         closeMail()
@@ -927,6 +964,14 @@ final class PresentModel: ObservableObject {
             choices = now
             ticked.formIntersection(now.map(\.id))
         }
+        if isOn, let host = controlDisplay {
+            guard let next = now.first(where: { $0.id == host.id }) ?? now.first else { return back() }
+            controlDisplay = next
+            circle = spot(on: next)
+            row = guestRow(on: next)
+            windows.sync()
+            return
+        }
         guard isOn, !moving, let first = monitors.first else { return }
         let gone = monitors.filter { one in !now.contains { $0.id == one.id } }
         guard gone.count < monitors.count else { return back(Self.lost(monitor ?? first, now, faceless: faceless, taking: app.isTaking)) }
@@ -952,7 +997,7 @@ final class PresentModel: ObservableObject {
 
     /// One monitor into the take that is going on, or out of it, in the same files. The last one stays.
     func turn(_ one: Monitor, on: Bool) {
-        guard isOn, !moving, adding == nil else { return }
+        guard isOn, !usesStudioSources, !moving, adding == nil else { return }
         if on { add(one) } else { remove(one) }
     }
 

@@ -121,34 +121,83 @@ struct PresenterModeButton: View {
 struct PresentChoices: View {
     @ObservedObject var present: PresentModel
     private static let width = 190.0
+    @State private var existing: String?
+    @State private var selected = Set<CardSource>()
+
+    private func enter(keeping sources: Set<CardSource> = [], _ action: () -> Void) {
+        let app = present.app
+        if let existing, app.rooms.here != existing {
+            guard !app.isTaking, !app.inRoom else { return }
+            // An existing room can already have people waiting. Stop unwanted shares before joining.
+            for source in app.scene.shared where !sources.contains(source) { app.scene.remove(source) }
+            guard app.openRoom(existing) else { return }
+        }
+        action()
+    }
+
+    @ViewBuilder private var session: some View {
+        let app = present.app
+        if app.inRoom || app.isTaking {
+            Text(app.rooms.now?.name ?? "Current session").font(.kit(.title))
+            Text(app.state == .paused ? "This recording stays paused." : app.isTaking ? "Keep recording in this session." : "Keep this room open.").foregroundStyle(.quiet)
+        } else {
+            Picker("Session", selection: $existing) {
+                Text("New session").tag(String?.none)
+                ForEach(app.rooms.active) { room in Text(room.name).tag(Optional(room.id)) }
+            }
+            if app.rooms.active.isEmpty { Text("New session here. Open a room to invite people.").foregroundStyle(.quiet) }
+        }
+        HStack {
+            Button("Just me") { enter { present.useStudioSources([]) } }.buttonStyle(.pill)
+            Text(app.scene.shared.isEmpty ? "No screen shared" : "Stops sharing all current screens").font(.kit(.small))
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Which monitors?").font(.kit(.title))
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.width), spacing: 12, alignment: .top), count: min(3, max(1, present.choices.count))), alignment: .leading, spacing: 12) {
-                ForEach(present.choices) { one in
-                    let on = present.ticked.contains(one.id)
-                    Button { present.tick(one) } label: { MonitorTile(monitor: one, picture: present.pictures[one.id], width: Self.width, on: on) }
-                        .buttonStyle(.plain).accessibilityLabel(one.name).accessibilityAddTraits(on ? .isSelected : [])
-                        .accessibilityHint(on ? "Takes it out" : "Adds it")
+            session
+            Divider()
+            if !present.app.scene.shared.isEmpty {
+                Text("Current screens").font(.kit(.title))
+                ForEach(present.app.scene.shared, id: \.self) { source in
+                    Toggle(present.app.scene.screenName(source), isOn: Binding(get: { selected.contains(source) }, set: { _ in selected.formSymmetricDifference([source]) }))
                 }
-            }
-            if present.ticked.count > 1 {
+                Text("Unchecked screens stop sharing.").font(.kit(.small))
+                HStack {
+                    Button("Use selected") { enter(keeping: selected) { present.useStudioSources(selected) } }.buttonStyle(.pillMain).disabled(selected.isEmpty)
+                    Button("Add screen…") { enter(keeping: selected) {
+                        present.useStudioSources(selected)
+                        present.app.scene.pickScreens()
+                    } }.buttonStyle(.pill)
+                }
+            } else {
+                Text("Which monitors?").font(.kit(.title))
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.width), spacing: 12, alignment: .top), count: min(3, max(1, present.choices.count))), alignment: .leading, spacing: 12) {
+                    ForEach(present.choices) { one in
+                        let on = present.ticked.contains(one.id)
+                        Button { present.tick(one) } label: { MonitorTile(monitor: one, picture: present.pictures[one.id], width: Self.width, on: on) }
+                            .buttonStyle(.plain).accessibilityLabel(one.name).accessibilityAddTraits(on ? .isSelected : [])
+                            .accessibilityHint(on ? "Takes it out" : "Adds it")
+                    }
+                }
+                if present.ticked.count > 1 {
+                    HStack(spacing: 8) {
+                        KitLabel("Show")
+                        KitTabs(tabs: MonitorWay.allCases.map { (tag: $0, name: $0.label, icon: Self.icon($0)) }, picked: Binding(get: { present.way }, set: { present.setWay($0) }))
+                            .accessibilityElement(children: .contain).accessibilityLabel("How the monitors show")
+                    }
+                }
                 HStack(spacing: 8) {
-                    KitLabel("Show")
-                    KitTabs(tabs: MonitorWay.allCases.map { (tag: $0, name: $0.label, icon: Self.icon($0)) }, picked: Binding(get: { present.way }, set: { present.setWay($0) }))
-                        .accessibilityElement(children: .contain).accessibilityLabel("How the monitors show")
+                    Button("All monitors") { present.tickAll() }.buttonStyle(.pill(on: present.allTicked)).accessibilityAddTraits(present.allTicked ? .isSelected : [])
+                    Spacer(minLength: 12)
+                    Button("Turn On") { enter { present.startTicked() } }.buttonStyle(.pillMain).keyboardShortcut(.defaultAction)
+                        .disabled(present.ticked.isEmpty)
                 }
-            }
-            HStack(spacing: 8) {
-                Button("All monitors") { present.tickAll() }.buttonStyle(.pill(on: present.allTicked)).accessibilityAddTraits(present.allTicked ? .isSelected : [])
-                Spacer(minLength: 12)
-                Button("Turn On") { present.startTicked() }.buttonStyle(.pillMain).keyboardShortcut(.defaultAction)
-                    .disabled(present.ticked.isEmpty)
             }
         }
+        .onAppear { selected = Set(present.app.scene.shared) }
         .padding(16).fixedSize(horizontal: false, vertical: true)
-        .frame(width: CGFloat(min(3, max(1, present.choices.count))) * (Self.width + 12) + 20)
+        .frame(width: CGFloat(min(3, max(2, present.choices.count))) * (Self.width + 12) + 20)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
     }

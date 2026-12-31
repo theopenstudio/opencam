@@ -127,9 +127,97 @@ final class TakeEndingTests: XCTestCase {
 
     // MARK: The gate
 
+    func testSessionQuestionAndGuestDeparturePreserveTake() async throws {
+        try await room(["Ana"])
+        let files = try take()
+        try await arrive([])
+        goesOn(files)
+        model.roll()
+        try await arrive(["Ana"])
+        try await arrive([])
+        goesOn(files, .paused)
+        present.isAllowed = { false }
+        present.toggle()
+        XCTAssertTrue(present.choosing)
+        present.useStudioSources([])
+        try await wait("camera only") { self.present.isOn }
+        XCTAssertNil(present.liveSource)
+        XCTAssertTrue(present.recorded.isEmpty)
+        XCTAssertEqual(model.scene.screenCount, 0)
+        model.end(.session)
+        XCTAssertEqual(model.ending?.why, .session)
+        model.keepRecording()
+        present.back()
+        goesOn(files, .paused)
+        model.roll()
+        goesOn(files)
+    }
+
+    func testAddDisplaysDuringTakeAndReuseThem() async throws {
+        let files = try take()
+        var seen: [CGDirectDisplayID] = []
+        await model.scene.addDisplays([91, 92]) { capture, id in
+            seen.append(id)
+            capture.onChange?(CGSize(width: 1920, height: 1080), nil)
+        }
+        XCTAssertEqual(seen, [91, 92])
+        XCTAssertEqual(model.scene.screenCount, 2)
+        let sources = Set(model.scene.shared)
+        present.useStudioSources(sources)
+        try await wait("reuse screens") { self.present.isOn }
+        XCTAssertEqual(Set(model.scene.shared), sources)
+        present.back()
+        goesOn(files)
+        model.end(.session)
+        XCTAssertEqual(model.ending?.why, .session)
+        model.keepRecording()
+        goesOn(files)
+    }
+
+    func testSessionFilm() throws {
+        guard let folder = ProcessInfo.processInfo.environment["SESSION_FILM"] else { throw XCTSkip("no SESSION_FILM") }
+        let files = try take()
+        func frame(_ number: Int, _ words: String) throws {
+            let backdrop = try XCTUnwrap(ImageRenderer(content: Color(white: 0.24).frame(width: 1280, height: 720)).cgImage)
+            let view = VStack(spacing: 32) {
+                Text("Floating controls").font(.system(size: 25, weight: .semibold))
+                Spacer()
+                MiniTransport(app: model)
+                if let question = model.ending {
+                    EndCard(question: question, keep: model.keepRecording, yes: model.endAnyway)
+                }
+                Spacer()
+                Text(words).font(.system(size: 17, weight: .medium)).foregroundStyle(.yellow)
+            }
+            .padding(24).frame(width: 640, height: 360).foregroundStyle(.white)
+            .background(Color(white: 0.12)).environment(\.colorScheme, .dark)
+            .environment(\.icyStandIn, backdrop).coordinateSpace(name: Icy.desk)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 2
+            let image = try XCTUnwrap(renderer.cgImage)
+            let data = try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+            try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("frame-\(number).png"))
+        }
+        try frame(0, "Drag the grip beside the timer. Click Pause to take a break.")
+        model.togglePause()
+        goesOn(files, .paused)
+        try frame(1, "Click Resume to continue the same take.")
+        model.togglePause()
+        model.toggleMute()
+        XCTAssertTrue(model.muted)
+        try frame(2, "Click the mic to mute. Click it again to unmute.")
+        model.toggleMute()
+        model.end(.session)
+        XCTAssertEqual(model.ending?.why, .session)
+        try frame(3, "End Session asks first. Choose Keep Recording to continue.")
+        model.keepRecording()
+        goesOn(files)
+        try frame(4, "Use the return arrow to go back to Studio.")
+    }
+
     func testEveryReasonHasItsRule() {
         let table: [TakeEnd: (alone: TakeEnd.Rule, room: TakeEnd.Rule)] = [
-            .stop: (.now, .ask), .menu: (.now, .ask), .warning: (.now, .ask), .editButton: (.now, .ask),
+            .session: (.ask, .ask), .stop: (.now, .ask), .menu: (.now, .ask), .warning: (.now, .ask), .editButton: (.now, .ask),
             .cancel: (.ask, .ask), .restart: (.ask, .ask), .part: (.ask, .ask),
             .recordKey: (.askAgain, .pause), .editKey: (.askAgain, .ask),
             .quit: (.ask, .ask), .agent: (.ask, .ask),

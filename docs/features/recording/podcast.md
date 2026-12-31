@@ -95,7 +95,7 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 ## One button in a room
 
 - **Pausing and going on is the ordinary thing. Ending is not.** The one big button is **Record**, then **Pause**, then **Continue**, always in the same place, with `R`, or `Control+Option+R` from any app. `Space` and `Control+Option+P` pause and continue too. It never ends the recording.
-- **End** is small and apart, at the other end of the row. It asks **End this recording?** The recording goes on while it asks, and Return, Esc and no answer keep it. **End and Save** saves it, and you stay in the room with everybody. `Cmd+.` opens the same question. No single click and no single key ends a recording in a room.
+- **End Session** is red beside the timer. It asks **End this session?** The recording goes on while it asks, and Return, Esc and no answer keep it. **End and Save** saves it, and you stay in the room with everybody. `Cmd+.` opens the same question. No single click and no single key ends a recording in a room.
 - **Marker** is right beside the big button, with `D`, or `Control+Option+M` from any app, also while paused.
 - **Cancel Recording** is in More and in the menus, and asks. It is no button.
 - They are the same, in the same order, in the Studio, on the pill in presenter mode, in the bar on other pages, in the menu bar and in the Dock.
@@ -144,10 +144,12 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 
 ## How to
 
+End Session by the timer asks before saving. Leave Room is separate. Back to Studio keeps the same session. A guest leaving never resumes or stops your take.
+
 1. Click **Open a room**, on Home or in the Studio. Give it a name if you like, then **Open room**. Bring somebody in with Copy link or an email, or record a call you are already on with Share a call's window in the Side panel. To share your own screen, pick it with the same tile.
 2. Click a small picture under Layout in the Side panel, or press its number, 1 to 9. The dots beside it have Swap sides, Fill and Margins. Right-click a picture for the rest. It works while recording.
 3. While recording, press D, or click Marker, to mark a moment. It shows on the bar, and later above the editor's timeline.
-4. To invite guests: in the card, click Copy link and send it, or type their emails and click Email it. Whoever you emailed comes straight in, and whoever has the copied link waits for your **Let in**. If the link gets around, New Link in the room's menu stops the old one. Record before or after: `R`, or the big button, records, then pauses and continues for all of you. **End** asks before it saves. **Leave**, at the bottom of the Side panel, keeps the room for next time, and **Close room** ends it. The first time, [set up guest calls](../../CALLS.md). **Remove** on a guest's card takes only that guest out. To see later who came and when, open the room's menu, then Session Log.
+4. To invite guests: in the card, click Copy link and send it, or type their emails and click Email it. Whoever you emailed comes straight in, and whoever has the copied link waits for your **Let in**. If the link gets around, New Link in the room's menu stops the old one. Record before or after: `R`, or the big button, records, then pauses and continues for all of you. **End Session** asks before it saves. **Leave**, at the bottom of the Side panel, keeps the room for next time, and **Close room** ends it. The first time, [set up guest calls](../../CALLS.md). **Remove** on a guest's card takes only that guest out. To see later who came and when, open the room's menu, then Session Log.
 5. To record a call you are already on: click Share a call's window in the Side panel, and pick its window. Wear headphones. Afterwards, Guest under the editor's picture changes their voice, and Add Guest there takes a video they recorded themselves.
 6. To take one away, right-click it and choose Hide. Right-click any other to show it again.
 7. While you share a screen, hover over the picture and click Screen to change it, pick a layout, swap sides or fill its place.
@@ -175,6 +177,7 @@ Not checked yet: a real call.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | End was hard to find and easy to confuse with Leave. | End Session by the timer asks before saving. Leave Room is separate. Back to Studio keeps the same session. A guest leaving never resumes or stops your take. |
 | 2026-12-29 | "Even if you leave a room that's active, you should continue to be recording in that room." Leaving a room stopped and saved the recording. | Leave asks, and Keep Recording takes you out with the room, the call and the recording going on. |
 | 2026-12-29 | "Ending a recording should be actually a hard thing to do. Playing and pausing should be the generic, and ending it should be the one. Always, being able to add a marker." Record and Stop were one button, with Cancel beside Pause. | [One button in a room](#one-button-in-a-room), End apart and with a question, Marker beside it everywhere, Cancel in the menus. Alone, Stop stays one click. |
 | 2026-12-29 | "I should be able to move the cameras of both me and the participant, or hide the participant, and they can become little balls." In the Studio's picture nobody could be dragged while it was live, a circle was only for faces over a screen, and Hide didn't say who was hidden | A ball and a crossed-out eye on each person under the mouse, dragging on the picture itself, and a sign with the name of who is hidden. Saved in the layout as a mark on the card, so preview, editor and export draw the same |

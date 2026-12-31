@@ -190,7 +190,7 @@ struct MainView: View {
         return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: fullRecorder ? max(230, 400 * fit) : EditorView.column(kind, fit),
                            picked: fullRecorder || filled ? panelPicked : EditorColumns.picked(EditorColumns.key(kind))) {
             if let edit, !fullRecorder, !filled { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else {
-                RecordBar(model: model)
+                RecordBar(model: model).tourStop(.sessionHeader)
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { nameHeight = $0 }
                     .overPicture(full, "name").stage(.top)
             }
@@ -311,6 +311,11 @@ private struct RecordBar: View {
                 ProjectPill(model: model, library: library, words: words)
             }
             TopTime(state: model.state, clock: model.clock, base: model.before, not: model.notRecording)
+            if model.isTaking, model.over == nil {
+                SessionEnd { model.end(.session) }
+                Button { model.floatingControls.show() } label: { Image(systemName: "pip.enter") }
+                    .buttonStyle(.pill).accessibilityLabel("Floating controls").howTo("Floating controls")
+            }
             // Last, at the panel's own side.
             if model.over == nil, model.inPodcast { PanelButton(floating: model.floating, rooms: model.rooms, words: words) }
         }
@@ -689,7 +694,7 @@ struct ControlBar: View {
             StartButton(title: model.placing ? "Saving" : model.count != nil ? "Starting" : "Record", line: lines ? StartWay.record.line : nil,
                         key: stacked ? "" : "R", icon: "record.circle", filled: true, help: "Record", shows: .record, stacked: stacked) { model.pressRecord() }
                 .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil || starting)
-            StartButton(title: "Add screen", line: lines ? StartWay.screen.line : nil, icon: "plus.rectangle.on.rectangle", help: "Add screen", shows: .screen, stacked: stacked) { scene.addScreen() }
+            StartButton(title: "Add screen", line: lines ? StartWay.screen.line : nil, icon: "plus.rectangle.on.rectangle", help: "Add screen", shows: .screen, stacked: stacked) { scene.pickScreens() }
                 .disabled(present.phase != .off).tourStop(.addScreen)
             StreamButton(present: present, title: starting && present.streams ? "Starting" : "Open a room", line: lines ? StartWay.room.line : nil, stacked: stacked).tourStop(.room)
         }
@@ -706,7 +711,7 @@ struct ControlBar: View {
 
     /// The same Add screen as over the picture, for while a take runs.
     private func addScreen(iconOnly: Bool) -> some View {
-        ControlButton(iconOnly ? "" : "Add screen", "", "plus.rectangle.on.rectangle", help: "Add screen") { scene.addScreen() }
+        ControlButton(iconOnly ? "" : "Add screen", "", "plus.rectangle.on.rectangle", help: "Add screen") { scene.pickScreens() }
             .disabled(model.state == .finishing || present.phase != .off)
             .accessibilityLabel("Add screen")
             .environment(\.keylessControls, true)
@@ -738,11 +743,6 @@ struct ControlBar: View {
                 StudioMore(model: model, prompter: prompter, call: model.call)
             }
             .frame(maxWidth: most)
-            // Apart from the big one, and smaller: it asks first.
-            if model.isTaking {
-                ControlButton("End", "Cmd .", "stop.fill", help: "End a room's recording") { model.end(.stop) }
-                    .frame(width: 58 * max(fit, 0.8)).padding(.horizontal, 6 * fit)
-            }
             // Its name fits next to its picture. In a tight row it and Presenter mode have set widths, which are taken first: a range is
             // offered only an even share, and the row ran off the window.
             FullPictureButton(model: model, full: model.full).frame(minWidth: 172 * fit * fit, maxWidth: tight ? 172 * fit * fit : 190)
@@ -824,7 +824,9 @@ struct ControlBar: View {
     @ViewBuilder private var ownTransport: some View {
         let paused = model.state == .paused
         if model.isTaking {
-            ControlButton("Stop", "Cmd .", "stop.fill", help: "Stop", tint: .red, filled: true) { model.end(.stop) }
+            if model.over != nil || model.filmsAtHome {
+                SessionEnd { model.end(.session) }
+            }
         } else {
             let continuing = model.over?.kind == .more || model.canRecoverTake
             ControlButton(model.state == .finishing || model.placing ? "Saving" : model.warming || model.startingContinuation || model.count != nil ? "Starting" : continuing ? "Continue Recording" : "Record",

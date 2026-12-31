@@ -89,7 +89,7 @@ final class PresenterModeTests: XCTestCase {
     }
 
     private func on(_ chosen: [Monitor]? = nil) async throws {
-        if let chosen { present.start(on: chosen) } else { present.toggle() }
+        if let chosen { present.start(on: chosen) } else { present.toggle(); present.startTicked() }
         try await wait("presenting") { self.present.isOn }
     }
 
@@ -111,7 +111,9 @@ final class PresenterModeTests: XCTestCase {
         try await wait("presenting") { self.present.isOn }
         try await off()
         present.toggle()
-        XCTAssertFalse(present.choosing, "It asks once")
+        XCTAssertTrue(present.choosing)
+        XCTAssertEqual(present.ticked, [91, 92])
+        present.startTicked()
         try await wait("again") { self.present.isOn }
         XCTAssertEqual(present.monitors, [one, two])
         try await off()

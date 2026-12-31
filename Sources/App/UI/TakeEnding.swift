@@ -9,6 +9,7 @@ import SwiftUI
 enum TakeEnd: String, CaseIterable {
     /// The Stop button. In a room it is End.
     case stop
+    case session
     /// Stop in the Take menu, the menu bar and the Dock, and Cmd .
     case menu
     /// Stop and save, on a warning.
@@ -51,7 +52,7 @@ enum TakeEnd: String, CaseIterable {
     func rule(inRoom: Bool) -> Rule {
         switch self {
         case .stop, .menu, .warning, .editButton: inRoom ? .ask : .now
-        case .cancel, .restart, .part, .quit, .agent: .ask
+        case .session, .cancel, .restart, .part, .quit, .agent: .ask
         case .recordKey: inRoom ? .pause : .askAgain
         case .editKey: inRoom ? .ask : .askAgain
         case .answered, .sleep, .fullDisk: .now
@@ -59,7 +60,7 @@ enum TakeEnd: String, CaseIterable {
     }
 
     /// Where a second click or press lands right after the first one started the recording. That one is not meant.
-    var canBeTheSamePress: Bool { [.stop, .menu, .editButton, .recordKey, .editKey].contains(self) }
+    var canBeTheSamePress: Bool { [.session, .stop, .menu, .editButton, .recordKey, .editKey].contains(self) }
 
     /// The recording goes to the Trash.
     var throwsAway: Bool { [.cancel, .restart, .part].contains(self) }
@@ -88,6 +89,8 @@ struct EndQuestion: Equatable {
         case .part: q = .init(why: why, title: "Throw this recording away?", text: "The new part goes to the Trash. The older take stays as it was.", yes: "Throw Away")
         case .quit:
             q = .init(why: why, title: "Quit and end this recording?", text: "It is saved first." + (calls.map { " The call ends for \($0)." } ?? ""), yes: "Stop, Save and Quit")
+        case .session:
+            q = .init(why: why, title: "End this session?", text: inRoom ? "Save this recording and stay in the room. Leave Room is separate." : "Save this recording and return to OpenCam.", yes: "End and Save")
         case .agent:
             q = .init(why: why, title: "\(who ?? "A program") wants to end this recording", text: "Only you can end it. It is saved.", yes: "Stop and Save")
         case .editButton, .editKey:
