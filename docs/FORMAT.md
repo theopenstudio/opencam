@@ -23,7 +23,7 @@ Course.ftc/
     REC_20261206_171430.chat.json    what was written in the call's chat during the take, if anything was
   takes/
     REC_20261206_171430.json         the take's document
-    REC_20261206_171430.progress.json  posting status, when set
+    REC_20261206_171430.progress.json  posting status, review plan, rating and local tags
   exports/                finished videos, numbered, never replaced
   guests/                 what guests on a call sent, by take and guest (1.100)
   cache/                  safe to delete
@@ -240,7 +240,7 @@ Times are seconds in that screen file's own time, and boxes are fractions of its
 
 ## Take progress
 
-`<take>.progress.json` in `takes/` (or beside a legacy recording) has an optional `postedAt` date, encoded as seconds since the Apple reference date (2001-01-01 UTC). If absent, a take is Edited when it has a finished video export and Editing otherwise. A posted take and its finished exports are Done until reopened. Reopening saves the file with no `postedAt`. The progress file moves and goes to Trash with the take. A take without this file loads as usual. New in 1.99.15.
+`<take>.progress.json` in `takes/` (or beside a legacy recording) has an optional `postedAt` date, encoded as seconds since the Apple reference date (2001-01-01 UTC). Since 1.153 the same object can hold optional `plan` ("editing" or "noEdit"), `rating` ("pick" or "pass") and `tags` (strings). Missing fields mean automatic status, unrated and no local tags. Posted takes remain Done. Otherwise the plan takes precedence over automatic status, which is Edited for a finished video, Editing for saved undo or redo history and Recorded otherwise. A posted take and its finished exports are Done until reopened. Reopening saves the file with no `postedAt`. The progress file moves and goes to Trash with the take. A take without this file loads as usual. New in 1.99.15.
 
 `roughAt` is when the person said that this is a rough draft, a date like `postedAt`: with Rough take, or, since 1.118, with New project from this... right after stopping. It does not say that takes to record were looked for in it. New in 1.111.
 

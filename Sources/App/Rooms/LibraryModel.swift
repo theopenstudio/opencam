@@ -391,6 +391,11 @@ final class LibraryModel: ObservableObject {
     }
 
     /// The video a clip is, when it is one of your own takes.
+    func matchesWorkflow(_ clip: LibraryClip) -> Bool {
+        let item = take(clip)
+        return workflow.keeps(item?.stage, rating: item?.progress.rating)
+    }
+
     func take(_ clip: LibraryClip) -> TakeItem? { clip.take.flatMap { name in takes.first { $0.name == name } } }
 
     /// Multiple filed copies of one recording refer to the same take.
@@ -593,7 +598,7 @@ final class LibraryModel: ObservableObject {
     /// The clips a room shows, in order.
     func rows(_ place: LibraryPlace, asSources: Bool = false) -> [LibrarySearch.Hit] {
         var rows = inRoom(place).filter { filter.keeps($0.clip) }
-        if place == .all, !asSources { rows = rows.filter { workflow.keeps(take($0.clip)?.stage) } }
+        if place == .all, !asSources { rows = rows.filter { matchesWorkflow($0.clip) } }
         if !asSources {
             rows = rows.map { hit in
                 guard let take = originalTake(hit.clip), !take.more.isEmpty else { return hit }

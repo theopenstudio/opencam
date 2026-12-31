@@ -3,6 +3,19 @@ import SwiftUI
 
 /// What the person decided about the whole take, separate from editing and exporting it.
 struct TakeProgress: Codable, Equatable {
+    enum Plan: String, Codable { case editing, noEdit }
+    enum Rating: String, Codable { case pick, pass }
+    var plan: Plan?
+    var rating: Rating?
+    var tags: [String]?
+
+    mutating func toggleTag(_ tag: String, add: Bool) {
+        var values = tags ?? []
+        values.removeAll { $0.localizedCaseInsensitiveCompare(tag) == .orderedSame }
+        if add { values.append(tag) }
+        tags = values.isEmpty ? nil : values
+    }
+
     var postedAt: Date?
     /// The person said that this is a rough take: an idea talked through, to find takes in.
     var roughAt: Date?
@@ -34,14 +47,21 @@ struct TakeProgress: Codable, Equatable {
 }
 
 enum TakeStage: String {
+    case recorded = "Recorded", noEdit = "No edit planned"
     case editing = "Editing", edited = "Edited", done = "Done"
 }
 
 enum WorkflowScope: String, CaseIterable {
-    case current = "Current", editing = "Editing", edited = "Edited", done = "Done", all = "All stages"
+    case current = "Current", recorded = "Recorded", noEdit = "No edit planned"
+    case picks = "Picks", passes = "Pass"
+    case editing = "Editing", edited = "Edited", done = "Done", all = "All stages"
 
     var icon: String {
         switch self {
+        case .recorded: "record.circle"
+        case .noEdit: "archivebox"
+        case .picks: "hand.thumbsup"
+        case .passes: "hand.thumbsdown"
         case .current: "tray"
         case .editing: "scissors"
         case .edited: "film"
@@ -51,8 +71,12 @@ enum WorkflowScope: String, CaseIterable {
     }
 
     /// Unassociated camera footage remains available in Current and All.
-    func keeps(_ stage: TakeStage?) -> Bool {
+    func keeps(_ stage: TakeStage?, rating: TakeProgress.Rating? = nil) -> Bool {
         switch self {
+        case .recorded: return stage == .recorded
+        case .noEdit: return stage == .noEdit
+        case .picks: return rating == .pick
+        case .passes: return rating == .pass
         case .current: return stage != .done
         case .editing: return stage == .editing
         case .edited: return stage == .edited
@@ -67,7 +91,7 @@ struct WorkflowTabs: View {
     var finishedOnly = false
 
     var body: some View {
-        let scopes: [WorkflowScope] = finishedOnly ? [.current, .done, .all] : WorkflowScope.allCases
+        let scopes: [WorkflowScope] = finishedOnly ? [.current, .done, .all] : [.current, .recorded, .editing, .noEdit, .edited, .done, .picks, .passes, .all]
         KitTabs(tabs: scopes.map { ($0, $0.rawValue, $0.icon) }, picked: $scope)
             .fixedSize(horizontal: false, vertical: true)
             .howTo("Track posted videos")

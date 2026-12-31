@@ -254,13 +254,15 @@ final class LibraryRoomTests: XCTestCase {
         try Edit(title: "My edit").save(for: edited)
         let library = TakeLibrary(root: dir)
         let open = await TakeLibrary.item(raw), ready = await TakeLibrary.item(edited), old = await TakeLibrary.item(legacy)
-        XCTAssertEqual(open.stage, .editing)
+        XCTAssertEqual(open.stage, .recorded)
         XCTAssertEqual(ready.stage, .edited)
-        XCTAssertEqual(old.stage, .editing)
+        XCTAssertEqual(old.stage, .recorded)
         let model = await room(nil)
         model.use([open, ready, old])
         await model.settle()
         model.workflow = .editing
+        XCTAssertTrue(model.rows(.all).isEmpty)
+        model.workflow = .recorded
         XCTAssertEqual(Set(model.rows(.all).map(\.clip.take)), [open.name, old.name])
         model.workflow = .edited
         XCTAssertEqual(model.rows(.all).map(\.clip.take), [ready.name])
@@ -316,7 +318,7 @@ final class LibraryRoomTests: XCTestCase {
         try library.setPosted(false, for: [reopened, postedOld])
         let returned = await TakeLibrary.item(moved), returnedOld = await TakeLibrary.item(legacy)
         XCTAssertEqual(returned.stage, .edited)
-        XCTAssertEqual(returnedOld.stage, .editing)
+        XCTAssertEqual(returnedOld.stage, .recorded)
         XCTAssertTrue(try TakeLibrary.files(of: moved).contains { $0.standardizedFileURL.path == TakeProgress.url(for: moved).standardizedFileURL.path })
         model.use([open, returned, returnedOld])
         await model.settle()

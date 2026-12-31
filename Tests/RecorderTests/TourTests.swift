@@ -91,8 +91,9 @@ final class TourTests: XCTestCase {
         // On Home.
         XCTAssertTrue(old.startIfDue(.recording))
         old.update(shown: [.start, .pickers, .takes])
-        XCTAssertEqual(old.steps.map(\.id), ["start"], "Not the old ones again")
+        XCTAssertEqual(old.steps.map(\.id), ["start", "takes"], "The updated take review appears once")
         XCTAssertTrue(old.onlyNew)
+        old.next()
         old.next()
         XCTAssertFalse(old.isOpen)
         // In the Studio, after a restart.

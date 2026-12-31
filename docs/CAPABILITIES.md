@@ -624,6 +624,7 @@ The same words as the How to card in the app.
 
 Everything the app does, by area. Click a row to read how.
 
+- **Review a shoot**: Find similar takes by date and words, preview silently, mark picks and return to a cut.
 - **Library backups**: Keep a verified copy of your recordings, projects and edits on a disk or in a synced folder.
 - **Meeting notes**: Keep each recording with its files, named transcript, summary and your own notes.
 - **Recording and fixing as you go**: Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.
@@ -1266,8 +1267,13 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 #### Takes
 
 - **What a take is**: One recording, with its edits. The video file is never changed, so you can always go back.
+- **Review takes, step by step**: 1. In the Cutting room or All footage, use Newest first to browse by day. Compare times, cuts and a line from saved meeting notes or speech. No new transcription or AI request runs.
+2. Rest on a picture to play the source silently. Move across it to skim. Leave to stop.
+3. Open the status to choose Editing or No edit planned. Automatic status follows your edits and exports. Click thumbs up for Pick or thumbs down for Pass. Click again to clear. Pass keeps the recording.
+4. Click the circles to select or deselect takes. Use Mark for the group or type in Tag takes and press Return. Remove a tag in the status menu.
+5. Choose Editing and Resume edit to reopen the saved cut. For a separate recording, choose New shoot and record in Studio. Continue recording adds to the old take.
 - **Open a take**: Takes are in the Cutting room, on the left. Click one to play and edit it. Each one shows its length and size, and which version of the finished video it is at, like v2. The arrow keys move between them, and Return opens one. The arrow at the top left goes back.
-- **Track posted videos**: Current shows takes you are still editing or have exported. Editing shows takes with no finished video, and Edited shows ones with a video ready to post. When you have posted a take, right-click it in the Cutting room or All footage and choose Mark as Posted (Done), or click Mark Take as Posted in Finished videos. The take and its exports move to Done across the three rooms. Choose All stages to see everything, or Move Back to Current to reopen a take.
+- **Track posted videos**: Current shows all unposted takes. Automatic status shows Recorded until you edit, Editing with saved edit history and Edited with a finished video. Your manual choice lasts until you choose Automatic status. When you have posted a take, right-click it in the Cutting room or All footage and choose Mark as Posted (Done), or click Mark Take as Posted in Finished videos. The take and its exports move to Done across the three rooms. Choose All stages to see everything, or Move Back to Current to reopen a take.
 - **Rename a take**: Click its name at the top, or double-click its name in the Cutting room. Return saves it.
 - **Take menu**: Right-click a take, or click its three dots. Show it in Finder, see its exports, save the finished video to a folder, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
 - **Select several takes** (`Cmd A`): Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
@@ -1386,6 +1392,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.153**: Preview takes silently, mark Picks and Pass, and choose which edits to resume.
 - **Version 1.151**: Choose a plan and model in AI Connections. Start an edit with a skill, refine overlay drafts in conversation and compare saved cuts. The updated guide opens once.
 - **Version 1.150**: In Overlays, click Suggest Notes to get ideas from the words you kept. Review each idea as it arrives. Only the ones you approve go into Make Approved Overlays.
 - **Version 1.149**: Studio reuses its room. Only occupied rooms and your current room appear under Studio. Discard a take when closing a room or ending a solo session, with a second confirmation and a way back from Trash.

@@ -4,7 +4,7 @@ import SwiftUI
 /// It opens by itself once for each edition, after the tour, and again from Help, Settings and the How to card.
 enum WhatsNewGuide {
     /// Change this when the guide gets new pages, and it opens by itself once more.
-    static let edition = "1.151"
+    static let edition = "1.153"
     static let seenKey = "whatsNewSeen"
 
     struct Page: Identifiable {
@@ -27,7 +27,14 @@ enum WhatsNewGuide {
     static func markSeen(_ defaults: UserDefaults = .standard) { defaults.set(edition, forKey: seenKey) }
 
     static let pages: [Page] = [
-        .init(title: "New in 1.151", symbol: "sparkles",
+        .init(title: "New in 1.153", symbol: "sparkles",
+              lead: "Find the right take and leave your edit ready to resume.",
+              steps: [
+                  "Browse by day. Rest on a picture for a silent preview and move across it to skim.",
+                  "Choose Editing or No edit planned. Use the thumbs to pick or pass.",
+                  "Resume edit opens the saved cut. New shoot takes you to Studio for a separate recording."
+              ], picture: .footage, more: "Review takes, step by step"),
+        .init(title: "Editing tools", symbol: "scissors",
               lead: "Choose the AI for your edit, then try a different cut without losing the first.",
               steps: [
                   "In Settings, open AI and choose Connections to set your plan and model.",

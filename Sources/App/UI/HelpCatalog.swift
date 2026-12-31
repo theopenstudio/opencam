@@ -22,6 +22,7 @@ struct HelpSection {
 enum HelpCatalog {
     static let sections: [HelpSection] = [
         .init(title: "What you can do", group: "What you can do", note: "Everything the app does, by area. Click a row to read how.", entries: [
+            .init(name: "Review a shoot", text: "Find similar takes by date and words, preview silently, mark picks and return to a cut.", go: "Review takes, step by step"),
             .init(name: "Library backups", text: "Keep a verified copy of your recordings, projects and edits on a disk or in a synced folder.", go: "Back up your library, step by step"),
             .init(name: "Meeting notes", text: "Keep each recording with its files, named transcript, summary and your own notes.", go: "Meetings, step by step"),
             .init(name: "Recording and fixing as you go", text: "Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.", go: "Scrap"),
@@ -500,8 +501,9 @@ enum HelpCatalog {
         ]),
         .init(title: "Takes", group: "Saving", entries: [
             .init(name: "What a take is", text: "One recording, with its edits. The video file is never changed, so you can always go back."),
+            .init(name: "Review takes, step by step", text: "1. In the Cutting room or All footage, use Newest first to browse by day. Compare times, cuts and a line from saved meeting notes or speech. No new transcription or AI request runs.\n2. Rest on a picture to play the source silently. Move across it to skim. Leave to stop.\n3. Open the status to choose Editing or No edit planned. Automatic status follows your edits and exports. Click thumbs up for Pick or thumbs down for Pass. Click again to clear. Pass keeps the recording.\n4. Click the circles to select or deselect takes. Use Mark for the group or type in Tag takes and press Return. Remove a tag in the status menu.\n5. Choose Editing and Resume edit to reopen the saved cut. For a separate recording, choose New shoot and record in Studio. Continue recording adds to the old take."),
             .init(name: "Open a take", text: "Takes are in the Cutting room, on the left. Click one to play and edit it. Each one shows its length and size, and which version of the finished video it is at, like v2. The arrow keys move between them, and Return opens one. The arrow at the top left goes back."),
-            .init(name: "Track posted videos", text: "Current shows takes you are still editing or have exported. Editing shows takes with no finished video, and Edited shows ones with a video ready to post. When you have posted a take, right-click it in the Cutting room or All footage and choose Mark as Posted (Done), or click Mark Take as Posted in Finished videos. The take and its exports move to Done across the three rooms. Choose All stages to see everything, or Move Back to Current to reopen a take."),
+            .init(name: "Track posted videos", text: "Current shows all unposted takes. Automatic status shows Recorded until you edit, Editing with saved edit history and Edited with a finished video. Your manual choice lasts until you choose Automatic status. When you have posted a take, right-click it in the Cutting room or All footage and choose Mark as Posted (Done), or click Mark Take as Posted in Finished videos. The take and its exports move to Done across the three rooms. Choose All stages to see everything, or Move Back to Current to reopen a take."),
             .init(name: "Rename a take", text: "Click its name at the top, or double-click its name in the Cutting room. Return saves it."),
             .init(name: "Take menu", text: "Right-click a take, or click its three dots. Show it in Finder, see its exports, save the finished video to a folder, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them."),
             .init(name: "Select several takes", keys: ["Cmd A"], text: "Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together."),
@@ -583,6 +585,7 @@ enum HelpCatalog {
             .init(name: "Export without an add-on", text: "When a take asks for Clear voice and it isn't added, the export asks first. Add it and the export goes on by itself, or export with plain Remove noise. A take that had its voice made before still has it."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.153", text: "Preview takes silently, mark Picks and Pass, and choose which edits to resume.", go: "Review takes, step by step"),
             .init(name: "Version 1.151", text: "Choose a plan and model in AI Connections. Start an edit with a skill, refine overlay drafts in conversation and compare saved cuts. The updated guide opens once.", go: "What's new guide"),
             .init(name: "Version 1.150", text: "In Overlays, click Suggest Notes to get ideas from the words you kept. Review each idea as it arrives. Only the ones you approve go into Make Approved Overlays.", go: "Suggest Notes, step by step"),
             .init(name: "Version 1.149", text: "Studio reuses its room. Only occupied rooms and your current room appear under Studio. Discard a take when closing a room or ending a solo session, with a second confirmation and a way back from Trash.", go: "Leave a room"),
@@ -794,8 +797,8 @@ enum HelpCatalog {
               text: "Your recording is safe. Name it, choose a project and optionally save a version before clicking Done.", learn: "After you stop", since: "1.151"),
         .init(id: "last-take", tour: .recording, areas: [.lastTake], title: "Your last take",
               text: "Click the card to edit, or its trash can to review before deleting. If the take is busy, the card says why.", learn: "Last take", since: "1.149"),
-        .init(id: "takes", tour: .recording, areas: [.takes], title: "The Cutting room",
-              text: "Every recording is in here. Click one to edit it. Import brings in a video you filmed somewhere else.", learn: "Open a take"),
+        .init(id: "takes", tour: .recording, areas: [.takes], title: "Find your cut",
+              text: "Hover to preview silently, then mark picks or choose Editing. Resume edit reopens your cut and New shoot starts a separate take.", learn: "Review takes, step by step", since: "1.153"),
 
         .init(id: "version-history", tour: .editor, areas: [.versions], title: "Compare edits",
               text: "Save a version, then click its name and choose Version history to compare pictures before switching.", learn: "Compare versions, step by step", since: "1.151"),

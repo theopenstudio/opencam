@@ -17,7 +17,7 @@ Find, name, sort and trash what you recorded.
 - If Footage has copies of takes that are being deleted, the person picks: only from OpenCam, which is the default, or everywhere. The question lists what goes and how much space it takes, with a warning in red.
 - Everywhere runs Footage's own `footage trash`, which checks that each copy is byte for byte the same, and moves it to the Trash. Footage's copies go first. If one can't, nothing is deleted. Put it back brings back both.
 - Nothing on a camera's card is touched. Only the person's click does this, never an agent. A Footage that can't do it isn't asked, and then this isn't offered.
-- Takes are cards in the Cutting room: the picture fills the card, the length is in a corner, the version of the finished video (v2) in another once there is one, and how many [versions](../editing/versions.md) you saved in a third. Nothing else lies on the picture until the mouse is on it.
+- Takes are cards in the Cutting room: the picture fills the card, the length is in a corner, the version of the finished video (v2) in another once there is one, and how many [versions](../editing/versions.md) you saved in a third. A selection circle stays visible and the menu appears on hover.
 - Parts recorded into a take are not takes of their own.
 - Right-clicking a take and its "..." button show the same menu. With several selected, it applies to all of them. A project has one too.
 - Moving takes to another project moves their parts, edits and exports, also what another program exported from them, like a reel from Claude. Files are renamed, never copied, all or nothing. If the Mac stops halfway, the next start puts them back. Move back undoes it.
@@ -30,7 +30,7 @@ Find, name, sort and trash what you recorded.
 - Deleting a project asks first. It is refused while a take in another project plays something in it.
 - Projects are folders in a row at the top of the Cutting room: All Takes, Unsorted, each project, then New Project. Each says how many takes it has. The one shown is filled.
 - A take is in exactly one project, because a project is a real folder on disk. Overlap, like a series that is also motivational, is what tags are for.
-- All Takes lists takes from every project, newest first, and each card says its project. Current shows takes still being worked on, Editing shows takes without a finished video, Edited shows takes with one, Done shows takes marked as posted, and All stages shows every take. It only changes what is listed: new takes and imports still go to the project picked last, which Record's button shows.
+- All Takes lists takes from every project, newest first, and each card says its project. Current shows unposted takes, Editing shows active edits, Edited shows automatic takes with a finished video, Done shows takes marked as posted, and All stages shows every take. It only changes what is listed: new takes and imports still go to the project picked last, which Record's button shows.
 - Dropping a take on a folder moves it there. If it is one of the selected takes, all selected takes move. All Takes takes no drops.
 - Right-clicking a folder renames it, shows it in Finder or moves it to the Trash, with the same questions as the project menu.
 - Takes with no project are called Unsorted. Their folder is still `Inbox.ftc`, so nothing that points to it breaks.
@@ -39,6 +39,15 @@ Find, name, sort and trash what you recorded.
 - A take is copied to Footage only with Copy every take to Footage on (off at first), or when it is filed on a drive from Footage's own page. There is no Send to Footage in the menus: Footage is one person's archive, not something every person has. Takes that Footage has say so. Without Footage installed, none of this shows.
 
 ## How to
+
+### Review takes
+
+1. Browse newest first. Today and Yesterday come first, then the previous five days by weekday, then Older. Compare the time, active cut count, time removed and a short excerpt from a saved meeting or local transcript. No transcription or remote job starts.
+2. Rest on the picture for a silent preview of the source file. Move sideways to skim and leave to stop. Open the take to see all continuations and the actual edit.
+3. Click the stage for Editing or No edit planned. Automatic status restores Recorded, Editing with saved history or Edited after export. Posted takes stay Done until moved back to Current.
+4. Click thumbs up to Pick or thumbs down to Pass. Repeat to clear. Use Picks or Pass to find them again. Neither deletes a recording.
+5. Select circles, then Mark a group or enter a local tag in Tag takes and press Return. Remove it in the status menu. Select none clears the selection.
+6. Choose Editing and Resume edit to reopen a cut. New shoot opens Studio for a separate recording. Continue recording adds to the previous take.
 
 Click the trash can beside the last take above How to. Check its name, then click Move to Trash or Cancel. If the take is busy, wait for the work shown there to finish and click Try Again. A separate folder copy stays. Put it back restores the original.
 
@@ -54,6 +63,8 @@ In Record, edit the suggested next take name before recording. Click the folder 
 7. Right after you stop, click **Project** in the bar at the top (or in the line in Record). Pick a project, or **New project from this...** and name it. Click Move back to undo.
 
 ## Decisions
+
+- 1.153. Keep edit plans, ratings and local tags separate from posted status and the media. Use one delayed, silent source preview across both grids and read only existing words on demand.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

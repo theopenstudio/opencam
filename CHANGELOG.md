@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.153 (2026-12-31)
+
+- The Cutting room and All footage group takes by day. Compare saved words and cuts, hover to skim silently, mark Editing or No edit planned, pick, pass and tag groups. Resume an edit or start a separate shoot.
+
 ## 1.151 (2026-12-31)
 
 - The new What's New guide opens once and can be replayed from Help.
