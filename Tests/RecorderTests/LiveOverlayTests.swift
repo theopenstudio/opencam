@@ -32,6 +32,10 @@ final class LiveOverlayTests: XCTestCase {
         let saved = try XCTUnwrap(original.first?.asset?.file)
         XCTAssertEqual(try Data(contentsOf: assets.appendingPathComponent(saved)), Data("original".utf8))
         XCTAssertTrue(JobStore.kept.contains("assets/live-revisions"))
+        let linked = assets.appendingPathComponent("linked.png")
+        try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: file)
+        logo.asset = .init(job: folder.lastPathComponent, file: "linked.png")
+        XCTAssertThrowsError(try LiveAssets.snapshot([logo], in: folder))
     }
 
     func testProgressiveEdits() async throws {

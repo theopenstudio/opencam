@@ -26,15 +26,25 @@ enum LiveAssets {
         let issue = JobTrouble("Cannot preserve this overlay asset. Check the file and available disk space.")
         guard let source = Layer.file(file, in: assets) else { throw issue }
         if file.hasPrefix("live-revisions/") { return file }
-        let input = open(assets.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent("assets/" + file).path, O_RDONLY | O_NOFOLLOW_ANY | O_CLOEXEC | O_NONBLOCK)
+        // Foundation may abbreviate /private/var back to the /var link.
+        // Resolve only the trusted project, then pin the job and assets directories.
+        let job = assets.deletingLastPathComponent()
+        guard let real = realpath(job.deletingLastPathComponent().path, nil) else { throw issue }
+        defer { free(real) }
+        let root = open(real, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC)
+        guard root >= 0 else { throw issue }
+        defer { close(root) }
+        let base = openat(root, job.lastPathComponent + "/assets", O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC)
+        guard base >= 0 else { throw issue }
+        defer { close(base) }
+        let input = openat(base, file, O_RDONLY | O_NOFOLLOW_ANY | O_CLOEXEC | O_NONBLOCK)
         guard input >= 0 else { throw issue }
         let reader = FileHandle(fileDescriptor: input, closeOnDealloc: true)
         var info = stat()
         guard fstat(input, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw issue }
 
-        let revisions = assets.appendingPathComponent("live-revisions")
-        guard mkdir(revisions.path, 0o755) == 0 || errno == EEXIST else { throw issue }
-        let dir = open(revisions.path, O_RDONLY | O_NOFOLLOW | O_DIRECTORY | O_CLOEXEC)
+        guard mkdirat(base, "live-revisions", 0o755) == 0 || errno == EEXIST else { throw issue }
+        let dir = openat(base, "live-revisions", O_RDONLY | O_NOFOLLOW | O_DIRECTORY | O_CLOEXEC)
         guard dir >= 0 else { throw issue }
         defer { close(dir) }
         let temp = UUID().uuidString
