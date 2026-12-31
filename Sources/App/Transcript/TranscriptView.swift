@@ -57,7 +57,7 @@ struct TranscriptPanel: View {
 
     /// As above the script in Record. It opens in the side panel, so the words stay in view.
     private var chat: some View {
-        Button("Chat") { model.toggleEditorChat() }.buttonStyle(.pill(on: showsChat)).fixedSize().focusable(false)
+        Button("Script chat") { model.toggleEditorChat() }.buttonStyle(.pill(on: showsChat)).fixedSize().focusable(false)
             .howTo(EditorChat.help, "Ask an AI about this take's script, or for a better line.").accessibilityAddTraits(showsChat ? .isSelected : [])
     }
 
@@ -211,7 +211,7 @@ struct TranscriptText: NSViewRepresentable {
         text.setAccessibilityLabel("Transcript")
         text.updateDragTypeRegistration()
         scroll.documentView = text
-        scroll.hasVerticalScroller = true
+        scroll.hasVerticalScroller = false
         scroll.drawsBackground = false
         context.coordinator.view = text
         return scroll

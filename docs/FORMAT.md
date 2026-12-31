@@ -293,6 +293,10 @@ In `<take>.versions/`, a folder beside the take's document (`takes/`), or beside
 
 Opening a version copies its edit into the take's document. `title`, `partOf` and `waiting` stay as the take has them now. Media is never copied. A program that removes recordings must also keep the ones in `files`, and remove none if `versions.json` is there and can't be read.
 
+### Edit history
+
+`edit-history.json` in the same `<take>.versions/` folder is the whole take's editing activity, including changes made after opening an earlier version. Its `schema` is `opencam.edit-history/1`. Its `entries` array is in save order. Each entry has a UUID `id`, an ISO 8601 date `at`, the action `name`, and its `kind` (`edit`, `ai`, `undo`, `redo` or `version`). Entries are added after the edit saves. The file has action labels and dates, no edit snapshots or media. The app reads the existing entries before appending and writes the result atomically. A take without this file starts with an empty activity list. Unreadable files and unknown schemas stay in place. The compact view combines consecutive entries with the same action and kind for display. Full history still shows each one separately.
+
 ## Journals
 
 A `.journal` file beside a take's document or `.edit.json` is a save that did not finish. If it is whole, and the file itself is broken or older, it is used instead. The next save removes it.
@@ -624,3 +628,5 @@ The host records incoming display video on its own clock. Each part uses the gue
 ## Library backups (1.148)
 
 Each selected parent has an OpenCam Backups folder. A published `Library <UTC timestamp> <UUID>` directory contains the recordings root contents directly, including hidden entries, empty directories, project packages, originals and version files. No paths in these files are rewritten. Verification covers names and file bytes, not filesystem attributes or provider uploads. A hidden `.incomplete-<UUID>` is unpublished staging, never a restore source. Links, special files, nested volumes and read errors fail the copy. The app stores target paths and identities, automatic preference and last 50 log entries in local defaults.
+
+The universal editor chat keeps its own local `Edit chats/<take folder>/chat.json` beside Script chats. The key uses the recording name, which stays the same when a take is retitled. The JSON array retains requests, replies, proposed actions with transcript targets and approval decisions. Context selection sends bounded excerpts of recent and relevant earlier exchanges. It never truncates the local conversation.

@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.158 (2026-12-31)
+
+- Combined editor tools in one centered tab strip. Added Edit with AI approvals, overlay styles, AI Re-cut previews and per-take history.
+
 ## 1.157 (2026-12-31)
 
 - Fixed layout buttons that ignored clicks on takes with a desk camera and multiple displays. Rapid clicks keep the last choice.

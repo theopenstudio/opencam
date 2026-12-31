@@ -1031,6 +1031,7 @@ Cut your video by deleting words. Open a take: the words are beside the picture,
 
 Everything you did to a take is listed at the right: finds, cuts, masking, stars and more.
 
+- **Editor panel, step by step**: 1. Open a take in Cutting room. Hover over a tab for its name or click the current tool name for the full list. Transcript, Items, Overlays, B-roll, Captions, Color and Sound share one panel.\n2. Pick Overlays, AI Review and Edit style. Try Speech rhythm, Captions or B-roll. Adjust the prompt and click Suggest Notes. Review each idea before making overlays.\n3. Choose Edit with AI from any tool. Describe a change and review the proposed action in chat. Approve it to change the take or reject it. Older messages are condensed for the AI.\n4. Choose AI Re-cut and Suggest Storylines. Compare the proposed orders, preview one, then apply it or keep your current cut. Save a version first to keep both edits.\n5. Open History for this take’s saved changes. Turn off Group repeated edits for individual actions. Cmd Z undoes the last edit.
 - **Pick a type**: Repeats, Pauses, Fillers and Slips list what was found to cut, with a number for how many are still left. Under each is Already cut. Masking and stars are next to them. Click one to see its list. My cuts, the ones you made, is a button by the picture, next to Show cuts.
 - **Pick several** (`Cmd click`, `Shift click`): Click one to go there. Hold Cmd or Shift and click more, then press Delete.
 - **Cut it or not**: A part with a dashed edge was found and is not cut yet. Click Cut to take it out of the video, or Don't cut to keep it. It is not found again, also after Check again or Clean up. Show declined, in the gear, brings it back. Click a row to hear it play from a second before.
@@ -1405,6 +1406,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.158**: Switch tools in one editor panel, approve AI edits in chat, preview alternate cuts and inspect edit history.
 - **Version 1.157**: Switch cameras and screens in Studio, Presenter and the editor. Check each recording, resize two screens or drag a selection past the edge.
 - **Version 1.156**: Add a second angle beside the mic, manage it in Picture and create a project when you finish.
 - **Version 1.155**: Choose Edit for task-specific skills, approve suggestions in bulk and build conversation graphics with ChatGPT.

@@ -195,6 +195,9 @@ final class HowToLibraryTests: XCTestCase {
         try await shot(storage(), storageSize, "storage-backups", out)
         help.set("Cut", forKey: "helpSection")
         try await shot(card(), size, "howto-edit-with-skill", out)
+        help.set("Items", forKey: "helpSection")
+        model.helpSearch.query = "Editor panel, step by step"
+        try await shot(card(), size, "howto-editor-panel", out)
         help.set("Notes", forKey: "helpSection")
         model.helpSearch.query = "Suggest Notes, step by step"
         try await shot(card(), size, "howto-suggest-notes", out)

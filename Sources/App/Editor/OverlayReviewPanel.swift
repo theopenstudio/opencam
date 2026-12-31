@@ -39,13 +39,18 @@ struct SuggestionReview: View {
         GeometryReader { space in
             ScrollViewReader { scroll in
                 Group {
-                    if space.size.height < 240 {
+                    if space.size.height < (review.drafts.isEmpty ? 265 : 360) {
                         // In a short tile, keep every control reachable in one scroll.
                         ScrollView {
                             VStack(alignment: .leading, spacing: 8) {
                                 OverlayReviewProvider()
-                                reviewContent
-                                footer
+                                if review.drafts.isEmpty && review.turns.isEmpty {
+                                    composer
+                                    reviewContent
+                                } else {
+                                    reviewContent
+                                    footer
+                                }
                             }
                         }
                     } else {
@@ -147,6 +152,7 @@ struct SuggestionReview: View {
                     .disabled(busy)
                     .accessibilityLabel("Review mode")
                 }
+                if review.drafts.isEmpty && review.turns.isEmpty { prompts }
                 Spacer(minLength: 0)
                 if revising {
                     Text(review.selection.isEmpty ? "Keep note timing" : "\(review.selection.count) selected")
@@ -169,7 +175,7 @@ struct SuggestionReview: View {
                     .help("Near playhead uses speech within five seconds on either side, in the current kept section.")
                 }
             }.controlSize(.small)
-            prompts
+            if !review.drafts.isEmpty || !review.turns.isEmpty { prompts }
             TextField(revising ? "Ask for a change…" : "Describe what to look for…", text: revising ? $review.request : $review.direction, axis: .vertical)
                 .lineLimit(2...4).textFieldStyle(.kitBox).focused($typing).disabled(busy)
             HStack(spacing: 6) {
@@ -217,18 +223,19 @@ struct SuggestionReview: View {
         let choices = revising
             ? [("Shorter", "Shorten the selected overlay instructions."), ("Simpler", "Simplify the overlays and leave more breathing room.")]
             : [("Logos", "Suggest official logos at named brand mentions."), ("Headlines", "Suggest short headlines for the main points."),
-               ("B-roll", "Suggest specific B-roll that illustrates what I am saying.")]
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(choices, id: \.0) { title, prompt in
-                    Button(title) {
-                        if revising { review.request = prompt } else { review.direction = prompt }
-                        typing = true
-                    }
-                    .help(prompt)
-                }
-            }.controlSize(.small)
-        }.disabled(busy)
+               ("B-roll", "Suggest specific B-roll that illustrates what I am saying."),
+               ("Captions", "Use concise captions on the most important spoken phrases. Keep the exact wording."),
+               ("Speech rhythm", "Use the speaker’s pauses, repeated phrases and shifts of emphasis to time graphics and highlights."),
+               ("Minimal", "Suggest sparse, understated text only at major turning points.")]
+        return PillMenu {
+            ForEach(choices, id: \.0) { title, prompt in
+                Button(title) {
+                    if revising { review.request = prompt } else { review.direction = prompt }
+                    typing = true
+                }.help(prompt)
+            }
+        } face: { Text(revising ? "Refine" : "Edit style").lineLimit(1) }
+        .disabled(busy)
     }
 
     private func prepare() {

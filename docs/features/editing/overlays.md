@@ -40,6 +40,8 @@ Live edit with Claude takes a direct request instead of a note list. It requires
 
 ## How to
 
+Choose Overlays → AI Review → Edit style. Try Speech rhythm, B-roll or Captions. Review the brief and timing before Suggest Notes. Edit with AI can also prepare a brief or place a headline after approval.
+
 Choose **AI settings** at the top of Overlays or in Jobs. Set **Default AI** and the model. A job keeps its provider. If a previous job used a different provider, start a new review from the take instead of clicking Continue.
 
 Under Live edit with Claude, describe timing and content, check the take and click Start live edit. Start enables background work if needed. Keep that take and version open. Watch the reported steps and editable layers. Stop halts the job. Undo names the most recent editor action, including your manual edits. Live edits use the selected take only. To search your footage library for B-roll, use Make Overlays with Claude. Send change after Stop or completion to revise that same job. Answer ordinary questions here and handle approvals in Jobs.
@@ -75,6 +77,8 @@ Review the model beside **Make with**. Choose a Skill to supply its instructions
 Caption rules Claude follows (they are in `LayerReader.about`, which it reads with `set_layers`): Editorial unless you picked a style; one word at a time, or rows for a hook or the key claim, and at most five words in one caption; sentence case, stars only on the power word or the main idea; one thought per caption, held until the next, no gaps; `place_captions` with smart after laying them, so the app puts the text just under the chin, on the chest, and off the face; fixed for the phrase, clear of gestures; no on-screen text that repeats a caption; captions keep running over B-roll; real logos and screenshots, never rebuilt fakes.
 
 ## Decisions
+
+- 2026-12-31. Overlay review shares the editor panel with the transcript. It keeps its own drafts while you switch tools.
 
 - 1.155. Keep revision selection separate from approval. Restrict changes in overlay-only jobs to layers. The skill picker lists overlay recipes first.
 

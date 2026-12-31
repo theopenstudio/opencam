@@ -209,6 +209,7 @@
 {"id":"transcript-text-size","section":"Transcript","entry":"Transcript text size","features":["transcript"],"added":"1.4.2","updated":"1.4.2","words":"061acf02"},
 {"id":"make-it-again","section":"Transcript","entry":"Make it again","features":["speech-models","transcript"],"added":"1.18","updated":"1.18","words":"34fb3ddc"},
 {"id":"words-to-get-right","section":"Transcript","entry":"Words to get right","features":["words-to-get-right"],"added":"1.33","updated":"1.51","words":"9accc8da"},
+{"id":"editor-panel-step-by-step","section":"Items","entry":"Editor panel, step by step","features":["editor-panel"],"added":"1.158","updated":"1.158","words":"f3375e44","film":"editor-panel"},
 {"id":"pick-a-type","section":"Items","entry":"Pick a type","features":["items"],"added":"1.2","updated":"1.65","words":"ae1a0691"},
 {"id":"pick-several","section":"Items","entry":"Pick several","features":["items"],"added":"1.23","updated":"1.23","words":"01a6288b"},
 {"id":"cut-it-or-not","section":"Items","entry":"Cut it or not","features":["items"],"added":"1.23","updated":"1.35","words":"26a923e4"},

@@ -210,6 +210,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
+| [Editor panel](features/editing/layout.md) | One tool at a time, with contextual Edit with AI, reviewable changes, style prompts, AI Re-cut story previews and a per-take change history | Built |
 | [Items](features/editing/items.md) | One list for every cut, by type: Repeats, Pauses, Fillers and Slips, with masking and stars. My cuts is a button next to Show cuts. Don't cut holds, and nothing already cut is listed. Change several at once | Built |
 | [Clean up](features/editing/items.md) | One click cuts repeats, slips, fillers and long pauses, in that order. The gear has a switch for each kind, with the settings it already has. `Cmd+Z` brings it all back | Built |
 | [Cut repeats](features/editing/items.md) | Finds what you said twice, also in other words or half way through a sentence. All tries at one line are one row: click one to hear it, and Keep this one to keep another, before or after cutting | Built |

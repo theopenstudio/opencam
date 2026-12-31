@@ -64,6 +64,8 @@ Where faces float over a screen (Round me in the corner, and several monitors si
 
 ### How to
 
+Choose a tool by name or icon above the transcript. AI Overlays and Footage open in this same tile. Choose Overlays → Edit style to set the direction before Suggest Notes. Use Edit with AI from any tool to review a proposed action in chat. AI Re-cut uses kept speech to suggest alternate stories. Preview the order, then apply or keep the current cut. Open History to inspect changes and expand grouped edits.
+
 Open a take with a screen and your face over it. Click This part under the video, or right-click the picture, and pick Faces.
 
 ## A row for each person and screen
@@ -96,6 +98,8 @@ Or right-click the grip and pick where it goes and how wide it is. Small makes i
 To start over, pick Reset Layout there, or Reset Editor Layout in the View menu.
 
 ## Decisions
+
+- 2026-12-31. One editor panel replaces simultaneous transcript and inspector columns. The tab strip stays on one line and collapses to a named menu in narrow tiles. The older inspector slot remains readable in saved layouts.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

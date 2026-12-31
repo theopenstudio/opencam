@@ -36,7 +36,7 @@ struct EditorLayoutBar: View {
                           screen: stage.sizes[.screen(0)].map { stage.scene.visible($0).size } ?? CGSize(width: 16, height: 9), keys: edit.podcast || !edit.hasSecondCamera,
                           ofScreen: edit.take.ofScreen, offered: choices, pick: edit.pickLayout)
                 .environment(\.screenShapes, edit.screenShapes(at: head.recorded)).environment(\.filmedKinds, edit.filmedKinds)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
                 SourceFocusPill(edit: edit, time: head.recorded)
                 PillMenu { LayoutPartMenu(edit: edit, time: head.recorded, scene: stage.scene) } face: { Text("This part") }
                     .fixedSize().focusable(false).howTo("Layout for a part or the whole take")

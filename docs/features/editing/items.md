@@ -1,6 +1,6 @@
 # Items
 
-The panel at the right. Everything done to a take, one type at a time.
+The Items tab in the editor panel. Everything done to a take, one type at a time.
 
 ## Rules
 
@@ -48,6 +48,8 @@ The panel at the right. Everything done to a take, one type at a time.
 
 ## Decisions
 
+- 2026-12-31. One centered row keeps the preview wide and the labels available in the menu.
+
 | Date | What was wrong or missing | What changed |
 |---|---|---|
 | 2026-12-31 | Each task needed a separate model choice. | Follow the plan model until a task overrides it. Show the effective model in Connections. |
@@ -77,6 +79,8 @@ The panel at the right. Everything done to a take, one type at a time.
 | 2026-12-29 | A hidden layer looked like any other in the list of layers. | It is faded, with a crossed eye (1.142). |
 
 ## How to
+
+Open the tool menu above the transcript and choose Items to review cuts, markers and layers. Hover over an icon for its name.
 
 In Settings, AI, Connections, choose Default AI and set a model for each plan. Expand **Which model does each task use?** to check the result. Click **Use this plan and model for all text features** to reset individual choices for Clean up, Fillers and Scripts. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan.
 

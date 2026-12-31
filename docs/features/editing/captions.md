@@ -167,6 +167,8 @@ A caption's own panel also has the older styles: Glow serif, Clean and Big.
 
 ## How to
 
+Choose Captions in the editor panel for manual controls, or Edit with AI to propose placement. Approve the action to apply it.
+
 1. Open a take and make its transcript.
 2. Choose AI Overlays, then Manual. Pick Show, Size, Style, Color and Place, and click Add Captions.
 3. To change them all, pick again and click Change All.
@@ -217,6 +219,8 @@ Before it starts, the take needs a transcript, and step 9 needs a picture over a
 Which layer is over which is on the [Layers](layers.md#order) page.
 
 ## Decisions
+
+- 2026-12-31. Captions has a direct tab as well as the existing manual controls.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
