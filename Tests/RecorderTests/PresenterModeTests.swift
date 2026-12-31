@@ -215,6 +215,13 @@ final class PresenterModeTests: XCTestCase {
         for turn in 0..<2 {
             let from = try await pass()
             try await on(turn == 0 ? monitors : nil)
+            XCTAssertEqual(present.monitors, monitors)
+            // Presenter mode can be on before the synthetic feed reaches the writer.
+            // Start the measured hold only after this turn's second monitor is writing.
+            let second = SceneFile.monitorURL(for: files.movie, turn + 1)
+            try await wait("monitor file for turn \(turn + 1)") {
+                FileManager.default.fileExists(atPath: second.path)
+            }
             let to = try await pass()
             try await off()
             marks.append(.init(start: from, end: to))
