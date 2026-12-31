@@ -8,6 +8,12 @@ struct TakeProgress: Codable, Equatable {
     var plan: Plan?
     var rating: Rating?
     var tags: [String]?
+    struct Stack: Codable, Equatable {
+        let id: UUID
+        let title: String
+    }
+    var stack: Stack?
+    var pinned: Bool?
 
     mutating func toggleTag(_ tag: String, add: Bool) {
         var values = tags ?? []

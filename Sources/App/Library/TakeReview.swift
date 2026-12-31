@@ -5,15 +5,36 @@ import Transcription
 struct ShootGroup<Item>: Identifiable {
     let id: String
     var items: [Item]
+    var title: String?
+
+    /// Pinned takes appear once. Named stacks keep the original cards side by side.
+    static func organized(_ items: [Item], by progress: (Item) -> TakeProgress?, date: (Item) -> Date?) -> [Self] {
+        var special: [Self] = [], rest: [Item] = [], positions: [String: Int] = [:]
+        var pins: [Item] = []
+        for item in items {
+            let review = progress(item)
+            if review?.pinned == true { pins.append(item); continue }
+            guard let stack = review?.stack else { rest.append(item); continue }
+            let key = stack.id.uuidString
+            if let position = positions[key] { special[position].items.append(item) }
+            else {
+                positions[key] = special.count
+                special.append(Self(id: key, items: [item], title: stack.title))
+            }
+        }
+        if !pins.isEmpty { special.insert(Self(id: "Pinned", items: pins), at: 0) }
+        return special + sections(rest, date: date)
+    }
 
     /// Input is already sorted, so range selection and the keyboard keep their order.
     static func sections(_ items: [Item], now: Date = Date(), calendar: Calendar = .current,
                          date: (Item) -> Date?) -> [Self] {
         let today = calendar.startOfDay(for: now)
+        let week = calendar.date(byAdding: .day, value: -6, to: today) ?? today
         var groups: [Self] = []
         for item in items {
             let stamp = date(item) ?? .distantPast
-            let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: stamp), to: today).day ?? 8
+            let days = stamp < week ? 7 : calendar.dateComponents([.day], from: calendar.startOfDay(for: stamp), to: today).day ?? 8
             let name: String
             switch days {
             case 0: name = "Today"
@@ -30,7 +51,9 @@ struct ShootGroup<Item>: Identifiable {
 
     var heading: some View {
         HStack {
-            Text(id).font(.kit(.row))
+            if title != nil { Image(systemName: "square.stack") }
+            if id == "Pinned" { Image(systemName: "pin.fill") }
+            Text(title ?? id).font(.kit(.row)).lineLimit(1)
             CountPill(items.count)
             KitLine()
         }.padding(.top, 6)
@@ -79,6 +102,15 @@ struct ReviewMenu: View {
             Button("No edit planned") { model.review(takes) { $0.plan = .noEdit } }
             Button("Automatic status") { model.review(takes) { $0.plan = nil } }
         }
+        if takes.contains(where: { $0.progress.stack != nil }) {
+            Button("Remove from stack") { model.review(takes) { $0.stack = nil } }
+        }
+        if takes.contains(where: { $0.progress.pinned == true }) {
+            Button("Unpin") { model.review(takes) { $0.pinned = nil } }
+        }
+        if takes.contains(where: { $0.progress.pinned != true }) {
+            Button("Pin") { model.review(takes) { $0.pinned = true } }
+        }
         Button("Pick") { model.review(takes) { $0.rating = .pick } }
         Button("Pass") { model.review(takes) { $0.rating = .pass } }
         Button("Clear rating") { model.review(takes) { $0.rating = nil } }
@@ -91,9 +123,16 @@ struct ReviewMenu: View {
 struct ReviewSelection: View {
     let model: AppModel
     let takes: [TakeItem]
+    @EnvironmentObject private var organizer: TakeOrganizer
     @State private var tag = ""
 
     var body: some View {
+        PillMenu { GridProjectMenu(model: model, takes: takes) } face: { Text("Add to project") }
+            .howTo("Organize takes, step by step")
+        if takes.count > 1 {
+            Button("Group") { organizer.ask(.project, takes) }.buttonStyle(.pill).help("Group in a new project")
+            Button("Stack") { organizer.ask(.stack, takes) }.buttonStyle(.pill).help("Keep alternate recordings under one title")
+        }
         PillMenu { ReviewMenu(model: model, takes: takes) } face: { Text("Mark") }
         TextField("Tag takes", text: $tag)
             .textFieldStyle(.roundedBorder).frame(width: 112)
@@ -134,6 +173,9 @@ struct TakeReview: View {
             let line = excerpt ?? fallback ?? "No saved transcript yet"
             Text(line).foregroundStyle(excerpt == nil && fallback == nil ? Kit.quiet : .white)
                 .lineLimit(2, reservesSpace: true).help(line)
+            if let stack = take.progress.stack {
+                Label(stack.title, systemImage: "square.stack").lineLimit(1).help(stack.title)
+            }
             if let tags = take.progress.tags, !tags.isEmpty {
                 Text(tags.map { "#" + $0 }.joined(separator: "  ")).foregroundStyle(Kit.amber).lineLimit(1)
             }

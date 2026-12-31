@@ -6,6 +6,7 @@ import SwiftUI
 struct ClipsRoom: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: LibraryModel
+    @StateObject var organizer = TakeOrganizer()
     let place: LibraryPlace
 
     var body: some View {
@@ -17,7 +18,7 @@ struct ClipsRoom: View {
             }
             if place == .all {
                 Flow {
-                    WorkflowTabs(scope: $library.workflow)
+                    WorkflowTabs(scope: $library.workflow).tourStop(.takes)
                     Button("New shoot") { model.newRecording() }.buttonStyle(.pill).howTo("Review takes, step by step")
                 }
             }
@@ -25,11 +26,13 @@ struct ClipsRoom: View {
             ArchiveBar(library: library)
             LibraryNotes(library: library)
             if !library.picked.isEmpty { PickedBar(model: model, library: library) }
+            TakeDropTray(organizer: organizer, model: model, library: model.library)
             if rows.isEmpty {
                 ApartDrives(library: library, place: place)
                 LibraryEmpty(library: library, place: place)
             } else { grid(rows) }
         }
+        .modifier(OrganizeGrid(organizer: organizer, model: model))
     }
 
     private func caption(_ shown: Int) -> String {
@@ -40,7 +43,11 @@ struct ClipsRoom: View {
     private func cards(_ rows: [LibrarySearch.Hit]) -> some View {
         ForEach(rows, id: \.clip.id) { hit in
             VStack(alignment: .leading, spacing: 4) {
-                ClipCard(library: library, hit: hit)
+                if place == .all, let take = library.originalTake(hit.clip) {
+                    ClipCard(model: model, library: library, hit: hit)
+                        .onDrag { organizer.begin(take, selection: library.pickedClips.compactMap(library.originalTake)) }
+                        .modifier(TakeTarget(organizer: organizer) { organizer.pair(with: take) })
+                } else { ClipCard(model: model, library: library, hit: hit) }
                 if place == .all, let take = library.take(hit.clip) {
                     TakeReview(model: model, take: take, fallback: hit.clip.summary ?? library.said[hit.clip.id]?.first?.text)
                 }
@@ -53,7 +60,7 @@ struct ClipsRoom: View {
             ApartDrives(library: library, place: place).padding(.bottom, 8)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 190, maximum: 320), spacing: Kit.gap, alignment: .top)], spacing: 16) {
                 if place == .all && library.sort == .newest {
-                    ForEach(ShootGroup.sections(rows, date: { $0.clip.filmed })) { group in
+                    ForEach(library.groups(rows)) { group in
                         Section { cards(group.items) } header: { group.heading }
                     }
                 } else { cards(rows) }
@@ -301,6 +308,7 @@ struct LibraryEmpty: View {
 // MARK: A clip in the grid
 
 struct ClipCard: View {
+    let model: AppModel
     @ObservedObject var library: LibraryModel
     let hit: LibrarySearch.Hit
     @State private var over = false
@@ -331,7 +339,16 @@ struct ClipCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusable(false)
-        .overlay(alignment: .topTrailing) { if library.shown == .all || over || !library.picked.isEmpty { PickMark(on: on) { library.pick(clip.id, range: false) }.padding(6) } }
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 4) {
+                if library.shown == .all, let take = library.originalTake(clip) {
+                    TakeCorners(model: model, take: take, hover: over)
+                }
+                if library.shown == .all || over || !library.picked.isEmpty {
+                    PickMark(on: on) { library.pick(clip.id, range: false) }
+                }
+            }.padding(6)
+        }
         .onHover { over = $0 }
         .contextMenu { ClipMenu(library: library, clips: on ? library.pickedClips : [clip]) }
         .accessibilityLabel("\(clip.label), \(clockText(clip.length))")
@@ -455,8 +472,10 @@ private struct PickedBar: View {
         Flow {
             Text("\(clips.count) selected").font(.kit(.row))
             Button("Select all") { library.pickAll(library.rows(library.shown ?? .all).map(\.clip.id)) }.buttonStyle(.pill)
-            if !takes.isEmpty { ReviewSelection(model: model, takes: takes) }
-            if library.hasFootage, !library.isOld {
+            if !takes.isEmpty && clips.allSatisfy({ library.originalTake($0) != nil }) {
+                ReviewSelection(model: model, takes: takes)
+            }
+            if library.hasFootage, !library.isOld, !clips.allSatisfy({ library.originalTake($0) != nil }) {
                 TextField("", text: $tag, prompt: Text("Add a tag").foregroundColor(Kit.quiet)).textFieldStyle(.plain).font(.kit(.small))
                     .padding(.horizontal, 12).frame(width: 110, height: 28)
                     .background(Kit.fill, in: Capsule()).overlay(Capsule().strokeBorder(Kit.line).allowsHitTesting(false))
@@ -471,7 +490,7 @@ private struct PickedBar: View {
                 PillMenu { ClipMenu(library: library, clips: clips) } face: { Text("Change") }.fixedSize()
             }
             if library.hasFootage && !library.isOld || clips.allSatisfy(\.isTake) {
-                Button("Delete...") { library.askDelete(clips) }.buttonStyle(.pill(tint: Kit.stop))
+                Button(clips.allSatisfy({ library.originalTake($0) != nil }) ? "Trash…" : "Delete...") { library.askDelete(clips) }.buttonStyle(.pill(tint: Kit.stop))
             }
             Button("Select none") { library.pickNone() }.buttonStyle(.pill)
         }

@@ -1267,6 +1267,10 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 #### Takes
 
 - **What a take is**: One recording, with its edits. The video file is never changed, so you can always go back.
+- **Organize takes, step by step**: 1. In the Cutting room or All footage, hover over an original take. Click the pin to keep it above the dates in Newest first. Click again to unpin. The folder moves it to a project.
+2. Click corner circles to select, then click more takes. Click again to deselect. Add to project moves the selection. Group creates a project. Trash asks before moving anything.
+3. Choose Stack and type a shared title for alternate recordings. Open each separately. Select them and choose Mark, Remove from stack to undo. Original titles, edits and versions stay with each recording.
+4. Drag one take onto another to name a new project for both. Or drop on a folder at the top. Drop on Trash to review the names before confirming. Press Esc to cancel a drag.
 - **Review takes, step by step**: 1. In the Cutting room or All footage, use Newest first to browse by day. Compare times, cuts and a line from saved meeting notes or speech. No new transcription or AI request runs.
 2. Rest on a picture to play the source silently. Move across it to skim. Leave to stop.
 3. Open the status to choose Editing or No edit planned. Automatic status follows your edits and exports. Click thumbs up for Pick or thumbs down for Pass. Click again to clear. Pass keeps the recording.
@@ -1276,7 +1280,7 @@ Your ideas, what Claude knows how to do, and looks you liked, read from folders 
 - **Track posted videos**: Current shows all unposted takes. Automatic status shows Recorded until you edit, Editing with saved edit history and Edited with a finished video. Your manual choice lasts until you choose Automatic status. When you have posted a take, right-click it in the Cutting room or All footage and choose Mark as Posted (Done), or click Mark Take as Posted in Finished videos. The take and its exports move to Done across the three rooms. Choose All stages to see everything, or Move Back to Current to reopen a take.
 - **Rename a take**: Click its name at the top, or double-click its name in the Cutting room. Return saves it.
 - **Take menu**: Right-click a take, or click its three dots. Show it in Finder, see its exports, save the finished video to a folder, send it to Footage, move it to another project or put it in the Trash. With several takes selected, it does it to all of them.
-- **Select several takes** (`Cmd A`): Cmd-click takes to select them, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
+- **Select several takes** (`Cmd A`): Click a corner circle, then click more takes to select or deselect. Cmd-click also works, or Shift-click to select everything in between. Cmd A selects all of them, and Esc none. Then delete them together.
 - **Delete what you just recorded**: Recorded something by accident? In a room, click Delete on the line that says it is saved, or next to Take 1, saved under the recording bar (or right-click the bar). On your own, Delete is beside Open it, or Trash in the bar above the editor. Those move it to the Mac's Trash at once, and Put it back gets it out. The trash can at the bottom left asks beside the card. Click Cancel to keep the take or Move to Trash to confirm. A finished copy in another folder stays. While somebody's part of the take is still coming in, OpenCam says so and keeps it.
 - **Delete the take you are editing**: Click the trash can beside its name, at the top of the editor. Or right-click the name, or use the Take menu. The whole recording goes to the Trash, with its parts and exports. You're asked first, and you can put it back. To delete only a piece, click it on the timeline and press Delete.
 - **Trash a take** (`Delete`): Click the trash can on it in the Cutting room, right-click an original take in All footage and choose Delete, or select takes and press Delete. You're asked first. The take, its parts, exports and edits go to the Mac's Trash, and the space is free once you empty it. You can put it back. Copies on another drive stay. So do copies in Footage, unless you pick Delete Everywhere.
@@ -1392,7 +1396,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.153**: Preview takes silently, mark Picks and Pass, and choose which edits to resume.
+- **Version 1.153**: Pin, group and stack recordings. Preview silently, mark Picks and Pass, and choose which edits to resume.
 - **Version 1.151**: Choose a plan and model in AI Connections. Start an edit with a skill, refine overlay drafts in conversation and compare saved cuts. The updated guide opens once.
 - **Version 1.150**: In Overlays, click Suggest Notes to get ideas from the words you kept. Review each idea as it arrives. Only the ones you approve go into Make Approved Overlays.
 - **Version 1.149**: Studio reuses its room. Only occupied rooms and your current room appear under Studio. Discard a take when closing a room or ending a solo session, with a second confirmation and a way back from Trash.

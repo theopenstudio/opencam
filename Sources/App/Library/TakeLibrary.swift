@@ -125,7 +125,15 @@ final class TakeLibrary: ObservableObject {
 
     /// Parts recorded into another take belong to that take.
     var projectTakes: [TakeItem] { all ? everyTake : shown(in: current) }
-    var shown: [TakeItem] { projectTakes.filter { workflow.keeps($0.stage, rating: $0.progress.rating) } }
+    var groups: [ShootGroup<TakeItem>] {
+        let filtered = projectTakes.filter { workflow.keeps($0.stage, rating: $0.progress.rating) }
+        return ShootGroup.organized(filtered, by: { $0.progress }, date: { $0.date })
+    }
+    var shown: [TakeItem] {
+        let filtered = projectTakes.filter { workflow.keeps($0.stage, rating: $0.progress.rating) }
+        guard filtered.contains(where: { $0.progress.pinned == true || $0.progress.stack != nil }) else { return filtered }
+        return ShootGroup.organized(filtered, by: { $0.progress }, date: { $0.date }).flatMap(\.items)
+    }
 
     func shown(in project: String?) -> [TakeItem] { listed { $0.project == project } }
 

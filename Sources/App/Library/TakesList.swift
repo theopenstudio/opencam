@@ -8,6 +8,7 @@ struct TakesList: View {
     @ObservedObject var library: TakeLibrary
     @Environment(\.fit) private var fit
     @Environment(\.windowSize) private var window
+    @StateObject var organizer = TakeOrganizer()
     @State private var asking: Ask?
     @State private var text = ""
     /// The newest finished video of each take, by its name.
@@ -18,6 +19,7 @@ struct TakesList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Kit.gap) {
             head
+            TakeDropTray(organizer: organizer, model: model, library: library)
             ScrollViewReader { scroll in
                 ScrollView {
                     if library.shown.isEmpty { empty } else { grid }
@@ -27,6 +29,7 @@ struct TakesList: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(OrganizeGrid(organizer: organizer, model: model))
         .task(id: library.shown.map(\.id)) {
             let takes = library.shown.map { ($0.name, $0.movie) }
             let found = await Task.detached(priority: .utility) { Exports.versions(of: takes.map(\.1)) }.value
@@ -55,6 +58,7 @@ struct TakesList: View {
             }
             ProjectFolders(model: model, library: library, newProject: { ask(.newProject, "") }, rename: { ask(.renameProject($0), $0) })
             WorkflowTabs(scope: Binding(get: { library.workflow }, set: { model.pickNone(); library.workflow = $0 }))
+                .tourStop(.takes)
             if !model.pickedTakes.isEmpty { pickedBar }
         }
         .disabled(model.state != .idle)
@@ -69,7 +73,7 @@ struct TakesList: View {
 
     private var grid: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: least, maximum: 320), spacing: Self.space, alignment: .top)], alignment: .leading, spacing: Self.space) {
-            ForEach(ShootGroup.sections(library.shown, date: { $0.date })) { group in
+            ForEach(library.groups) { group in
                 Section { ForEach(group.items) { take in card(take).id(take.id) } } header: { group.heading }
             }
         }
@@ -85,7 +89,7 @@ struct TakesList: View {
             if !library.projectTakes.isEmpty {
                 Button("Show all stages") { model.pickNone(); library.workflow = .all }.buttonStyle(.pill)
             } else {
-            Text(library.workflow == .done ? "Mark a take as posted to see it here." : "Record one and it shows up here, ready to cut. Or drag a video in.").font(.kit(.body)).foregroundStyle(.quiet)
+                Text(library.workflow == .done ? "Mark a take as posted to see it here." : "Record one and it shows up here, ready to cut. Or drag a video in.").font(.kit(.body)).foregroundStyle(.quiet)
             }
             HStack(spacing: 8) {
                 Button { model.go(.record) } label: { Label("Go to Studio", systemImage: "record.circle") }.buttonStyle(.pill(on: true))
@@ -112,7 +116,7 @@ struct TakesList: View {
     /// Like in Finder: Cmd adds one, Shift adds everything up to it.
     private func click(_ take: TakeItem) {
         let keys = NSEvent.modifierFlags
-        if keys.contains(.shift) || keys.contains(.command) { return model.pick(take, range: keys.contains(.shift)) }
+        if !model.pickedTakes.isEmpty || keys.contains(.shift) || keys.contains(.command) { return model.pick(take, range: keys.contains(.shift)) }
         model.pickNone()
         model.openEditor(take)
     }
@@ -152,7 +156,7 @@ struct TakesList: View {
 
     private func card(_ take: TakeItem) -> some View {
         let picked = model.picked.contains(take.id)
-        return Card(take: take, picture: library.pictures[take.id], version: versions[take.name], picked: picked, select: { model.pick(take) }, open: { click(take) }) {
+        return Card(model: model, take: take, picture: library.pictures[take.id], version: versions[take.name], picked: picked, select: { model.pick(take) }, open: { click(take) }) {
             Menu { takeMenu(model.withPicked(take)) } label: { Image(systemName: "ellipsis").foregroundStyle(.white) }
                 .menuStyle(.button).buttonStyle(DarkRound()).menuIndicator(.hidden).fixedSize().focusable(false)
                 .howTo("Take menu").accessibilityLabel("More for \(take.title)")
@@ -188,11 +192,8 @@ struct TakesList: View {
         .accessibilityElement(children: .contain).accessibilityAddTraits(picked ? .isSelected : [])
         .howTo("Open a take", "Click to play and edit. Cmd-click to select several. Right-click for more.")
         .contextMenu { takeMenu(model.withPicked(take)) }
-        .onDrag {
-            let item = NSItemProvider()
-            item.registerDataRepresentation(forTypeIdentifier: Self.dragged, visibility: .ownProcess) { $0(Data(take.movie.path.utf8), nil); return nil }
-            return item
-        }
+        .onDrag { organizer.begin(take, selection: model.pickedTakes) }
+        .modifier(TakeTarget(organizer: organizer) { organizer.pair(with: take) })
         .modifier(CameraDrop(on: !take.waiting.isEmpty) { model.attach($0, to: take) })
     }
 
@@ -206,6 +207,7 @@ struct TakesList: View {
 
     /// A tall picture with its words under it.
     private struct Card<Corner: View, Words: View>: View {
+        let model: AppModel
         let take: TakeItem, picture: NSImage?, version: Int?, picked: Bool
         let select: () -> Void, open: () -> Void
         @ViewBuilder let corner: Corner
@@ -231,7 +233,12 @@ struct TakesList: View {
                     .overlay(alignment: .bottomLeading) { if take.versions > 0 { CornerPill(FilmVersions.label(take.versions)).help("Versions you saved. Open the take to go from one to another.").padding(6) } }
                     .overlay(alignment: .bottomTrailing) { CornerPill(clockText(take.length)).padding(6) }
                     // Always there for VoiceOver and for a click, seen when the mouse is on the card.
-                    .overlay(alignment: .topTrailing) { corner.padding(6).opacity(over || picked ? 1 : 0) }
+                    .overlay(alignment: .topTrailing) {
+                        HStack(spacing: 4) {
+                            TakeCorners(model: model, take: take, hover: over)
+                            corner.opacity(over || picked ? 1 : 0)
+                        }.padding(6)
+                    }
                 VStack(alignment: .leading, spacing: 3) { words }
                     .padding(.horizontal, 10).padding(.vertical, 9)
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)

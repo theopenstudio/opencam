@@ -9,7 +9,7 @@ Find, name, sort and trash what you recorded.
 - The video file keeps its own name, so nothing that points to it breaks.
 - The take that is open in the editor has a trash can beside its name, for all of it. It is also in the Take menu, and when you right-click the name. The editor closes after it, and Put it back works.
 - Trashing from the Cutting room or All footage always asks first. It names the takes, and says how much space they use and whether Footage has copies.
-- Cmd-click selects one more take, Shift-click everything up to it, Cmd A all in the project. A plain click opens a take and selects none.
+- Cmd-click selects one more take, Shift-click everything up to it, Cmd A all in the project. With a selection, a plain click toggles another take. With no selection it opens one.
 - Delete trashes the selected takes, unless something is selected in the editor. Put it back brings all of them back.
 - Trash means the macOS Trash. Put it back works.
 - Trashing a take takes everything the app made for it: video, sound, screens, parts, exports, edits and saved transcripts. A part another take plays stays.
@@ -40,6 +40,13 @@ Find, name, sort and trash what you recorded.
 
 ## How to
 
+### Organize takes
+
+1. Hover over an original recording. Click the pin to keep it in Pinned, or the folder to move it to a project. Click the pin again to undo. Use Newest first in All footage to see the groups.
+2. Click a corner circle, then click more cards to select or deselect them. Choose Add to project for an existing folder, Group for a new one, or Trash to review before confirming.
+3. Drag to a folder at the top, to Trash for confirmation, or onto another take to name a new project for both. Escape cancels the drag. A take waiting for its camera file keeps its attachment target.
+4. For alternate recordings choose Stack and enter a shared title. Browse and edit each separately. Select the members and choose Mark, Remove from stack to undo. A pinned member appears in Pinned with its stack title.
+
 ### Review takes
 
 1. Browse newest first. Today and Yesterday come first, then the previous five days by weekday, then Older. Compare the time, active cut count, time removed and a short excerpt from a saved meeting or local transcript. No transcription or remote job starts.
@@ -63,6 +70,8 @@ In Record, edit the suggested next take name before recording. Click the folder 
 7. Right after you stop, click **Project** in the bar at the top (or in the line in Record). Pick a project, or **New project from this...** and name it. Click Move back to undo.
 
 ## Decisions
+
+- 1.153. Stacks are named sections of separate recordings. Membership never combines media or replaces an edit or a saved version. Project moves and Trash continue through the existing checks.
 
 - 1.153. Keep edit plans, ratings and local tags separate from posted status and the media. Use one delayed, silent source preview across both grids and read only existing words on demand.
 

@@ -607,7 +607,13 @@ final class LibraryModel: ObservableObject {
                 return .init(clip: clip, moment: hit.moment)
             }
         }
-        return LibraryFilter.sorted(rows, sort)
+        let sorted = LibraryFilter.sorted(rows, sort)
+        if place == .all && !asSources && sort == .newest { return groups(sorted).flatMap(\.items) }
+        return sorted
+    }
+
+    func groups(_ rows: [LibrarySearch.Hit]) -> [ShootGroup<LibrarySearch.Hit>] {
+        ShootGroup.organized(rows, by: { take($0.clip)?.progress }, date: { $0.clip.filmed })
     }
 
     private func inRoom(_ place: LibraryPlace) -> [LibrarySearch.Hit] { place == .broll ? hits.filter { $0.clip.sections.contains(Self.broll) } : hits }

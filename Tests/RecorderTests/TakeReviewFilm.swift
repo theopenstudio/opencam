@@ -41,7 +41,7 @@ final class TakeReviewFilm: XCTestCase {
         await room.settle()
         func grid() -> some View { ClipsRoom(model: model, library: room, place: .all).frame(width: 1020, height: 550) }
         @MainActor func shot(_ index: Int, _ caption: String, _ content: some View) async throws {
-            let size = CGSize(width: 1152, height: index < 5 ? 648 : 820)
+            let size = CGSize(width: 1152, height: [5, 6, 12].contains(index) ? 820 : 648)
             let view = VStack(spacing: 0) {
                 content.padding(16).background(.black.opacity(0.26), in: RoundedRectangle(cornerRadius: 18))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -84,14 +84,53 @@ final class TakeReviewFilm: XCTestCase {
         room.workflow = .current
         room.pickAll(samples.prefix(2).map(\.id))
         try await shot(4, "Select the circles, then use Mark or type a tag and press Return.", grid())
-        let wasAll = library.all
-        defer { library.all = wasAll }
+        let wasAll = library.all, project = library.current
+        defer { library.all = wasAll; library.current = project }
         library.all = true
         library.reload()
         for _ in 0..<100 where library.pictures.count < 3 { try await Task.sleep(for: .milliseconds(35)) }
         XCTAssertEqual(library.shown.count, 3)
         try await shot(5, "Cutting room", TakesList(model: model, library: library).frame(width: 900, height: 700))
         try await shot(6, "Narrow width", TakesList(model: model, library: library).frame(width: 490, height: 700))
-        XCTAssertEqual(try samples.map { try Data(contentsOf: $0.movie) }, originals)
+        try await shot(7, "Click circles to select. Group makes a project. Stack keeps separate edits.", grid())
+        room.pickNone()
+        let stack = TakeProgress.Stack(id: UUID(), title: "Lighting alternatives")
+        try library.review(Array(samples.prefix(2))) { $0.stack = stack }
+        func refresh() async {
+            for i in samples.indices { samples[i] = await TakeLibrary.item(samples[i].movie) }
+            room.use(samples)
+        }
+        await refresh()
+        XCTAssertEqual(room.groups(room.rows(.all)).first?.title, stack.title)
+        try await shot(8, "Name the stack. Each recording still opens with its own title and edits.", grid())
+        try library.review([samples[2]]) { $0.pinned = true }
+        await refresh()
+        XCTAssertEqual(room.groups(room.rows(.all)).first?.id, "Pinned")
+        try await shot(9, "Hover and click the pin to keep a take at the top. Click again to unpin.", grid())
+        try library.review(samples) { $0.pinned = nil; $0.stack = nil }
+        await refresh()
+        _ = try library.addProject("Short films", open: false)
+        _ = try library.addProject("Camera notes", open: false)
+        for _ in 0..<100 where library.groups.count != 1 { try await Task.sleep(for: .milliseconds(25)) }
+        let drag = TakeOrganizer()
+        drag.capture(samples[0], selection: [])
+        func tray(_ w: CGFloat, _ h: CGFloat) -> some View {
+            TakesList(model: model, library: library, organizer: drag).frame(width: w, height: h)
+        }
+        try await shot(10, "Drag to a folder at the top. Trash always asks before moving a take.", tray(1040, 550))
+        XCTAssertTrue(drag.dragging.isEmpty)
+        drag.capture(samples[0], selection: [])
+        try await shot(12, "Narrow drag targets", tray(485, 700))
+        drag.capture(samples[0], selection: [])
+        drag.pair(with: samples[1])
+        XCTAssertEqual(drag.pending.map(\.id), samples.prefix(2).map(\.id))
+        XCTAssertEqual(drag.naming, .project)
+        XCTAssertTrue(drag.dragging.isEmpty)
+        let projectName = try library.addProject("Light study", open: false)
+        try library.move(drag.pending, to: projectName)
+        for _ in 0..<150 where library.counts[projectName] != 2 { try await Task.sleep(for: .milliseconds(30)) }
+        XCTAssertEqual(library.counts[projectName], 2)
+        try await shot(11, "Drop on another take and name a project for both. Light study now has two.", TakesList(model: model, library: library).frame(width: 1040, height: 550))
+        XCTAssertEqual(try samples.map { try Data(contentsOf: library.now($0.movie)) }, originals)
     }
 }

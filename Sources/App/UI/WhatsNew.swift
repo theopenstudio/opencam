@@ -20,7 +20,7 @@ enum WhatsNewGuide {
     }
 
     enum Picture {
-        case models, map, folders, editor, footage, between, archive, versions, recordNote, plan, overlays, review, captions, again
+        case models, map, folders, editor, takeGrid, footage, between, archive, versions, recordNote, plan, overlays, review, captions, again
     }
 
     static func isDue(_ defaults: UserDefaults = .standard) -> Bool { defaults.string(forKey: seenKey) != edition }
@@ -32,8 +32,9 @@ enum WhatsNewGuide {
               steps: [
                   "Browse by day. Rest on a picture for a silent preview and move across it to skim.",
                   "Choose Editing or No edit planned. Use the thumbs to pick or pass.",
+                  "Pin a take or select several to group them in a project or stack alternate recordings.",
                   "Resume edit opens the saved cut. New shoot takes you to Studio for a separate recording."
-              ], picture: .footage, more: "Review takes, step by step"),
+              ], picture: .takeGrid, more: "Review takes, step by step"),
         .init(title: "Editing tools", symbol: "scissors",
               lead: "Choose the AI for your edit, then try a different cut without losing the first.",
               steps: [
@@ -223,6 +224,28 @@ private struct GuidePicture: View {
         case .map: map
         case .folders: folders
         case .editor: editor(footage: false)
+        case .takeGrid:
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    box("Today", symbol: "calendar")
+                    Spacer()
+                    box("New shoot", symbol: "record.circle")
+                }
+                HStack(spacing: 12) {
+                    ForEach(["Editing", "Recorded", "No edit planned"], id: \.self) { stage in
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Image(systemName: stage == "Editing" ? "pin.fill" : "circle")
+                                Spacer()
+                                Image(systemName: stage == "Editing" ? "hand.thumbsup.fill" : "hand.thumbsup")
+                                Image(systemName: "hand.thumbsdown")
+                            }
+                            Text(stage).font(.kit(.row))
+                            Text(stage == "Editing" ? "3 cuts · Resume edit" : "0 cuts").foregroundStyle(.quiet)
+                        }.font(.kit(.small)).padding(12).frame(maxWidth: .infinity, alignment: .leading).plate()
+                    }
+                }
+            }
         case .footage: editor(footage: true)
         case .between: between
         case .archive: archive

@@ -34,6 +34,13 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 
 ## How to
 
+### Organize takes
+
+1. Hover over an original recording. Click the pin to keep it in Pinned, or the folder to move it to a project. Click the pin again to undo. Use Newest first in All footage to see the groups.
+2. Click a corner circle, then click more cards to select or deselect them. Choose Add to project for an existing folder, Group for a new one, or Trash to review before confirming.
+3. Drag to a folder at the top, to Trash for confirmation, or onto another take to name a new project for both. Escape cancels the drag. A take waiting for its camera file keeps its attachment target.
+4. For alternate recordings choose Stack and enter a shared title. Browse and edit each separately. Select the members and choose Mark, Remove from stack to undo. A pinned member appears in Pinned with its stack title.
+
 ### Review takes
 
 1. Browse newest first. Today and Yesterday come first, then the previous five days by weekday, then Older. Compare the time, active cut count, time removed and a short excerpt from a saved meeting or local transcript. No transcription or remote job starts.
@@ -68,6 +75,8 @@ In Jobs, choose Footage transcript, Footage description or Footage sections to r
 9. Click the x on a Library notice to dismiss it. Try Again and Show Library are still available while their notice is open.
 
 ## Decisions
+
+- 1.153. Stacks are named sections of separate recordings. Membership never combines media or replaces an edit or a saved version. Project moves and Trash continue through the existing checks.
 
 - 1.153. Keep edit plans, ratings and local tags separate from posted status and the media. Use one delayed, silent source preview across both grids and read only existing words on demand.
 

@@ -18,6 +18,55 @@ final class TakeReviewTests: XCTestCase {
         XCTAssertEqual(sections.flatMap(\.items), dates)
     }
 
+    func testOrganizeSeparateRecordings() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let library = TakeLibrary(root: dir)
+        var originals: [TakeItem] = []
+        for n in 0...2 {
+            let movie = dir.appendingPathComponent("REC_\(n).mov")
+            try Data("Recording \(n)".utf8).write(to: movie)
+            let edit = Edit(title: "Original \(n)")
+            try edit.save(for: movie)
+            _ = try FilmVersions.save(edit, name: "First cut", for: movie)
+            originals.append(await TakeLibrary.item(movie))
+        }
+        let drag = TakeOrganizer()
+        drag.capture(originals[0], selection: Array(originals.prefix(2)))
+        XCTAssertEqual(drag.dragging.count, 2)
+        drag.cancel()
+        XCTAssertTrue(drag.dragging.isEmpty)
+        drag.capture(originals[0], selection: [])
+        drag.pair(with: originals[0])
+        XCTAssertNil(drag.naming)
+        drag.capture(originals[0], selection: [])
+        drag.pair(with: originals[1])
+        XCTAssertEqual(drag.naming, .project)
+        XCTAssertEqual(drag.pending.map(\.id), originals.prefix(2).map(\.id))
+        let stack = TakeProgress.Stack(id: UUID(), title: "Alternates")
+        try library.review(drag.pending) { $0.stack = stack }
+        try library.review([originals[2]]) { $0.pinned = true }
+        var after: [TakeItem] = []
+        for (i, item) in originals.enumerated() {
+            let reopened = await TakeLibrary.item(item.movie)
+            XCTAssertEqual(reopened.title, item.title)
+            XCTAssertEqual(reopened.versions, 1)
+            XCTAssertEqual(try Data(contentsOf: item.movie), Data("Recording \(i)".utf8))
+            after.append(reopened)
+        }
+        let groups = ShootGroup.organized(after, by: { $0.progress }, date: { $0.date })
+        XCTAssertEqual(groups.count, 2)
+        XCTAssertEqual(groups.first?.id, "Pinned")
+        XCTAssertEqual(groups.last?.title, "Alternates")
+        XCTAssertEqual(groups.last?.items.map(\.id), drag.pending.map(\.id))
+        try library.review(after) { $0.pinned = nil; $0.stack = nil }
+        for item in originals {
+            let restored = await TakeLibrary.item(item.movie)
+            XCTAssertEqual(restored, item)
+        }
+    }
+
     func testReviewAndPreview() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

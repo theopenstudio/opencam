@@ -23,7 +23,7 @@ final class TourTests: XCTestCase {
             let n = stops.filter { $0.tour == kind }.count
             switch kind {
             // One of them only shows with an iPhone there, and three only with people in the room.
-            case .recording: XCTAssertTrue((5...17).contains(n), "\(n)")
+            case .recording: XCTAssertTrue((5...18).contains(n), "\(n)")
             case .editor: XCTAssertTrue((7...15).contains(n), "\(n)")
             case .jobHistory, .storage, .meetings: XCTAssertEqual(n, 1)
             case .notes: XCTAssertTrue((4...6).contains(n), "\(n)")
@@ -91,8 +91,9 @@ final class TourTests: XCTestCase {
         // On Home.
         XCTAssertTrue(old.startIfDue(.recording))
         old.update(shown: [.start, .pickers, .takes])
-        XCTAssertEqual(old.steps.map(\.id), ["start", "takes"], "The updated take review appears once")
+        XCTAssertEqual(old.steps.map(\.id), ["start", "takes", "organize-takes"], "The updated take review appears once")
         XCTAssertTrue(old.onlyNew)
+        old.next()
         old.next()
         old.next()
         XCTAssertFalse(old.isOpen)
@@ -151,7 +152,7 @@ final class TourTests: XCTestCase {
 
     func testNewStopsSayTheirVersion() {
         let new = HelpCatalog.tourStops.filter { $0.since != nil }
-        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "finish-take", "last-take", "version-history", "view", "split", "keys", "suggest-notes", "take-skill"])
+        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "finish-take", "last-take", "takes", "organize-takes", "version-history", "view", "split", "keys", "suggest-notes", "take-skill"])
         for stop in new { XCTAssertNotNil(stop.since?.range(of: #"^1\.\d+$"#, options: .regularExpression), stop.id) }
     }
 
@@ -161,11 +162,14 @@ final class TourTests: XCTestCase {
         t.start(.recording)
         XCTAssertEqual(t.steps.count, 0, "Nothing until the window has said what is on screen")
         t.update(shown: [.pickers, .controls, .takes])
-        XCTAssertEqual(t.steps.map(\.id), ["pickers", "record", "finish-take", "takes"])
-        XCTAssertEqual([t.number, t.count], [1, 4])
+        XCTAssertEqual(t.steps.map(\.id), ["pickers", "record", "finish-take", "takes", "organize-takes"])
+        XCTAssertEqual([t.number, t.count], [1, 5])
         t.next(); t.next(); t.next()
         XCTAssertEqual(t.current?.id, "takes")
+        t.next()
+        XCTAssertEqual(t.current?.id, "organize-takes")
         XCTAssertTrue(t.isLast)
+        t.back()
         t.back()
         XCTAssertEqual(t.current?.id, "finish-take")
         t.back()

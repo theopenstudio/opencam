@@ -4,6 +4,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.153 (2026-12-31)
 
+- Pin takes, click to select several, drag to projects or confirmed Trash, or stack alternate recordings under a shared name. Each keeps its files, title, history and versions.
 - The Cutting room and All footage group takes by day. Compare saved words and cuts, hover to skim silently, mark Editing or No edit planned, pick, pass and tag groups. Resume an edit or start a separate shoot.
 
 ## 1.151 (2026-12-31)
