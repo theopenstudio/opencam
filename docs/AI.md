@@ -4,6 +4,8 @@ Every AI the app can use, what it does, where it runs and how to get it. You can
 
 [Meetings](features/meetings.md) reuses the installed transcript model and the Clean up choice for summaries (Ollama, Claude or ChatGPT). Online summaries require separate permission for the destination, including a configured gateway. Only timestamped speaker turns are sent. There is no automatic retry through another provider. Summaries of long recordings are written in sections.
 
+In [Overlays](features/editing/overlays.md), Suggest Notes asks your connected AI for ideas using the transcript of the parts you kept and any direction you give. You can review suggestions as they arrive. Making overlays is a separate job that starts when you click Start.
+
 ## Set it up
 
 ```bash

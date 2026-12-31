@@ -24,7 +24,7 @@ final class TourTests: XCTestCase {
             switch kind {
             // One of them only shows with an iPhone there, and three only with people in the room.
             case .recording: XCTAssertTrue((5...16).contains(n), "\(n)")
-            case .editor: XCTAssertTrue((7...12).contains(n), "\(n)")
+            case .editor: XCTAssertTrue((7...13).contains(n), "\(n)")
             case .jobHistory, .storage, .meetings: XCTAssertEqual(n, 1)
             case .notes: XCTAssertTrue((4...6).contains(n), "\(n)")
             }
@@ -130,11 +130,13 @@ final class TourTests: XCTestCase {
         defaults.set(true, forKey: "tour.editor.seen")
         XCTAssertTrue(later.startIfDue(.editor))
         later.update(shown: [.view, .panel])
-        XCTAssertEqual(later.steps.map(\.id), ["view", "keys"])
+        XCTAssertEqual(later.steps.map(\.id), ["view", "keys", "suggest-notes"])
         later.cancel()
         XCTAssertTrue(later.startIfDue(.editor))
         // A take without a View row: that stop waits for one that has it.
         later.update(shown: [.panel])
+        later.next()
+        XCTAssertEqual(later.current?.id, "suggest-notes")
         later.next()
         XCTAssertTrue(later.startIfDue(.editor))
         later.update(shown: [.panel])
@@ -148,7 +150,7 @@ final class TourTests: XCTestCase {
 
     func testNewStopsSayTheirVersion() {
         let new = HelpCatalog.tourStops.filter { $0.since != nil }
-        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "last-take", "view", "split", "keys"])
+        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "last-take", "view", "split", "keys", "suggest-notes"])
         for stop in new { XCTAssertNotNil(stop.since?.range(of: #"^1\.\d+$"#, options: .regularExpression), stop.id) }
     }
 
@@ -189,12 +191,12 @@ final class TourTests: XCTestCase {
         t.panelWanted = { wanted.append($0) }
         t.start(.editor)
         t.update(shown: [.panel, .export])
-        XCTAssertEqual(t.steps.map(\.id), ["keys", "items", "transcript", "color", "sound", "export"])
-        t.next()
+        XCTAssertEqual(t.steps.map(\.id), ["keys", "items", "transcript", "color", "sound", "suggest-notes", "export"])
+        t.next(); t.next()
         t.next(); t.next()
         t.next(); t.next()
         t.end()
-        XCTAssertEqual(wanted, ["cuts", "cuts", "transcript", "color", "sound", nil, nil])
+        XCTAssertEqual(wanted, ["cuts", "cuts", "transcript", "color", "sound", "overlays", nil, nil])
     }
 
     /// A take with no voice of its own shows Items in place of Sound, so the Sound stop is passed over.
@@ -206,8 +208,8 @@ final class TourTests: XCTestCase {
         t.skipped = { ["sound"] }
         t.start(.editor)
         t.update(shown: [.panel, .export])
-        XCTAssertEqual(t.steps.map(\.id), ["keys", "items", "transcript", "color", "export"])
-        t.next(); t.next(); t.next(); t.next()
+        XCTAssertEqual(t.steps.map(\.id), ["keys", "items", "transcript", "color", "suggest-notes", "export"])
+        t.next(); t.next(); t.next(); t.next(); t.next()
         XCTAssertEqual(t.current?.id, "export")
         XCTAssertFalse(wanted.contains("sound"))
     }

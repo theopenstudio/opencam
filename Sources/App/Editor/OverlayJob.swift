@@ -29,17 +29,26 @@ extension AppModel {
     }
 
     /// From the Overlays tab, the button over the picture and the Export menu. It shows what Claude will get, or says why not.
-    func makeOverlays() {
+    func makeOverlays(approvedOnly: Bool = false) {
         guard let edit else { return }
         UserDefaults.standard.set("overlays", forKey: "editTab")
-        let brief = OverlayBrief(edit.timeline, take: edit.take.movie, kit: edit.kits.kit, length: edit.length, files: Set(edit.media?.fills.keys.map { $0 } ?? []))
+        let suggestions = edit.overlaySuggestions
+        func current() -> OverlayBrief {
+            OverlayBrief(edit.timeline, take: edit.take.movie, kit: edit.kits.kit, length: edit.length,
+                         files: Set(edit.media?.fills.keys.map { $0 } ?? []),
+                         suggestions: approvedOnly ? (suggestions.session, suggestions.approved) : nil)
+        }
+        let brief = current()
+        if approvedOnly && (brief.isEmpty || brief.sent.count != brief.items.count) {
+            return tell(.init(text: "Check your approved notes. A note is outside the kept video."))
+        }
         switch Self.overlayStep(wait: edit.notReady, noClaude: jobs.answerBlock != nil, ownOnly: brief.isOwnOnly) {
         case let .wait(why): tell(.init(text: why))
         case .noClaude: tell(.init(text: Self.noClaudeHere))
         case .check:
             edit.pause()
             edit.endGeneral()
-            overlayBrief = OverlayBrief(edit.timeline, take: edit.take.movie, kit: edit.kits.kit, length: edit.length, files: Set(edit.media?.fills.keys.map { $0 } ?? []))
+            overlayBrief = current()
         }
     }
 
@@ -58,6 +67,14 @@ extension AppModel {
     func startOverlays(_ brief: OverlayBrief) {
         overlayBrief = nil
         guard !brief.isEmpty else { return }
+        if let session = brief.suggestionSession {
+            guard let edit, !edit.closed, edit.take.movie == brief.take, edit.overlaySuggestions.session == session,
+                  OverlayBrief(edit.timeline, take: brief.take, kit: edit.kits.kit, length: edit.length,
+                               files: Set(edit.media?.fills.keys.map { $0 } ?? []),
+                               suggestions: (session, edit.overlaySuggestions.approved)).items == brief.items else {
+                return tell(.init(text: "The edit changed. Check your approved notes again."))
+            }
+        }
         if let edit, edit.take.movie == brief.take { edit.useTransitions(brief.own.map(\.id)) }
         guard !brief.isOwnOnly else { return tell(.init(text: brief.own.count == 1 ? "Your transition is on the film. Play it from the start of its note." : "Your transitions are on the film.")) }
         let wasOff = !jobs.isOn
@@ -66,6 +83,7 @@ extension AppModel {
         let read = training.ensureOverlays() ? [training.overlayLessons, training.overlayInstructions].map { Job.Input(kind: .file, path: $0.path) } : []
         do {
             let id = try jobs.start(brief.sentence, takes: [brief.take], more: read, overlays: brief.overlays)
+            if brief.suggestionSession != nil { edit?.overlaySuggestions.remove(Set(brief.sent.map(\.id))) }
             tell(.init(text: "Claude started on your overlays. Follow it in Jobs.\(wasOff ? " Let Claude work in the background is now on." : "")", job: id))
         } catch {
             tell(nil)

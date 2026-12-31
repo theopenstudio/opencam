@@ -6,11 +6,12 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 
 - Overlays only ever add on top. The cuts, color and timing are the person's and stay as they are.
 - The notes are the instructions. A note on the picture says what goes where (a logo, a photo, a headline); the notes for the whole video say the style.
-- The Overlays tab is always at the right of the editor. Captions can be added there at any time. Claude-made overlays need a note; with no notes, the tab says to add one (press W on the picture) before asking Claude.
+- The Overlays tab is always at the right of the editor. Captions can be added there at any time. Press W on the picture to write a note or use Suggest Notes to ask your connected AI for ideas based on the transcript of the parts you kept.
 - The tab has: one line on what overlays are; the Make Overlays button; the take's jobs, each a click from its page; the notes in time order, each a click away from its place; Whole Video... for the notes for the whole video; what Claude made, each to play with Copy Caption beside it; and How Claude makes them..., which opens Settings, AI, Overlays.
 - Make Overlays has one way. It shows What Claude will get, and Start starts a job on this take ([Let Claude work in the background](../jobs.md)). Claude makes only what the notes ask for, and lays each piece on the take as a [layer](layers.md). It makes no video. Cuts and timing stay. Who added a layer links to its job.
 - A click always says what it did. When the job starts, a line at the top of the room says so, with Open in Jobs. While the take is opening or its voice is being cleaned, it says what it waits for.
-- What Claude will get lists every note with its time, tag, words, link, placement and place, then the notes for the whole video, with Your Instructions and Lessons to open. A note with nothing on it, or in a part that is cut, is marked and not sent. A note with only a tag or a link is marked and sent. With nothing to make, Start is off.
+- Make Approved Overlays opens the same brief with only the approved suggestions. Unreviewed and rejected ideas and manual notes stay out of that brief. Approving a suggestion never starts a job.
+- What Claude will get lists every included note with its time, tag, words, link, placement and place, then the notes for the whole video, with Your Instructions and Lessons to open. A note with nothing on it, or in a part that is cut, is marked and not sent. A note with only a tag or a link is marked and sent. With nothing to make, Start is off.
 - A note that is done goes away as its overlay lands, in the same Undo. Notes are drawn over the picture, so one that stayed would cover its overlay. Claude says which note each layer is for, by its id. A note no layer names stays, and the app never guesses by time or place.
 - Take back all brings back the notes those layers were made for. Deleting one layer doesn't: that is the person's choice, and Undo is there.
 - The tab stays while the take has overlays a job made, also with no notes left.
@@ -36,6 +37,16 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 
 ## How to
 
+### Review suggestions as they arrive
+
+1. In the Cutting room, open Overlays. Optionally give a direction, such as “Show a logo when I name a company.”
+2. Click Suggest Notes. Your connected AI reads the transcript of the parts you kept.
+3. As ideas for logos, graphics, headlines and B-roll arrive, click a timestamp to see that moment in the cut.
+4. Edit the wording as needed and approve or reject each suggestion.
+5. Click Make Approved Overlays. Check the approved suggestions in What Claude will get, then click Start when you're ready to make them.
+
+### Add captions or write your own notes
+
 1. Open the Overlays tab at the right whenever you want to add captions. Pick Show, Size, Style and Place, then click Add Captions.
 2. To have Claude make overlays, press `W` on the picture wherever something should go and write what: a logo, a photo, a headline. Tag it if you like. Right-click Note for notes about the whole video, such as the caption style.
 3. Open the Overlays tab and click Make Overlays. Check the notes it shows, then click Start. Claude works in the background, and each overlay lands on the take in place of its note. Click one to change it. A note that stays wasn't done: the job says why.
@@ -50,6 +61,7 @@ Caption rules Claude follows (they are in `LayerReader.about`, which it reads wi
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | Finding every place for an overlay meant writing each note by hand. | Review AI suggestions as they arrive, with a timestamp for each. Approval selects ideas for the brief. Start remains a separate choice, and W still adds a manual note. |
 | 2026-12-17 | Captions were available only in the Overlays tab, but that tab disappeared until a note or Claude-made overlay existed. | Keep Overlays visible at all times. Captions are optional and independent; when there are no notes, explain that a note is needed for Claude-made overlays. |
 | 2026-12-13 | "Edit with Claude" sounded like all of editing, which also means cutting, cleaning up, masking, color and sound. Starting it was hidden in the Export menu, apart from the notes it acts on, and nothing kept the person's notes on a result for the next video. | Named Overlays. Its own tab with the notes, the button and the results. Settings, AI, Overlays has the person's instructions and the lessons Claude adds, both in the Training folder. |
 | 2026-12-15 | What Claude made was one finished video, so a small change meant another round. | The tab is the way to start a job. Claude can lay what it makes over the take as [layers](layers.md), each changed or deleted on its own. Finished videos still show in Exports. |
