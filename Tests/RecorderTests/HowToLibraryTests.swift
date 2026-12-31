@@ -163,6 +163,11 @@ final class HowToLibraryTests: XCTestCase {
         func card(_ tab: HowToTab = .howTo, _ area: String? = nil) -> some View {
             HowToOverlay(model: model, library: library, tab: tab, area: area).defaultAppStorage(help)
         }
+        try await shot(WhatsNewOverlay(model: model), size, "whats-new", out)
+        try await shot(WhatsNewOverlay(model: model).environment(\.fit, 0.6), CGSize(width: 800, height: 600), "whats-new-small", out)
+        help.set("Set up AI", forKey: "helpSection")
+        try await shot(card(), size, "howto-models", out)
+        help.set("Hide apps and windows", forKey: "helpSection")
         try await shot(card(), size, "howto-section", out)
         help.set("Presenter mode", forKey: "helpSection")
         try await shot(card(), size, "howto-presenter", out)

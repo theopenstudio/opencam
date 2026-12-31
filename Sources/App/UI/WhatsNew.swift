@@ -4,7 +4,7 @@ import SwiftUI
 /// It opens by itself once for each edition, after the tour, and again from Help, Settings and the How to card.
 enum WhatsNewGuide {
     /// Change this when the guide gets new pages, and it opens by itself once more.
-    static let edition = "1.97"
+    static let edition = "1.151"
     static let seenKey = "whatsNewSeen"
 
     struct Page: Identifiable {
@@ -20,133 +20,60 @@ enum WhatsNewGuide {
     }
 
     enum Picture {
-        case map, folders, editor, footage, between, archive, versions, recordNote, plan, overlays, review, captions, again
+        case models, map, folders, editor, footage, between, archive, versions, recordNote, plan, overlays, review, captions, again
     }
 
     static func isDue(_ defaults: UserDefaults = .standard) -> Bool { defaults.string(forKey: seenKey) != edition }
     static func markSeen(_ defaults: UserDefaults = .standard) { defaults.set(edition, forKey: seenKey) }
 
     static let pages: [Page] = [
-        .init(title: "What changed", symbol: "sparkles",
-              lead: "A lot moved in the last few versions. This is the short tour of the new shape of OpenCam, and of how to plan and finish a video with it.",
+        .init(title: "New in 1.151", symbol: "sparkles",
+              lead: "Choose the AI for your edit, then try a different cut without losing the first.",
               steps: [
-                  "Takes live in projects, shown as folders at the top of the Cutting room.",
-                  "The editor has three parts you can resize: the words, the video and Footage.",
-                  "Footage you drag in either goes in between two parts or lies on top.",
-                  "Notes are how you plan. Write them while you record or after.",
-                  "Make Overlays turns your notes into layers on the take. Then you review and say what to change.",
-                  "Captions come one word at a time, in five styles, in your colors, or one you design.",
-              ],
-              picture: .map),
-        .init(title: "Projects are folders", symbol: "folder",
-              lead: "Each take belongs to one project. The projects are folders across the top of the Cutting room.",
+                  "In Settings, open AI and choose Connections to set your plan and model.",
+                  "In the Cutting room, start a skill on the open take or ask for overlay ideas.",
+                  "Save versions as you go. Compare them before you export."
+              ], picture: .editor, more: "What's new guide"),
+        .init(title: "Choose a model", symbol: "slider.horizontal.3",
+              lead: "Set a model for each plan in Settings, AI, Connections.",
               steps: [
-                  "All Takes shows every take you filmed, newest first. Each card says its project.",
-                  "Click a folder to see only its takes. New Project is at the end of the row.",
-                  "Drag a take onto a folder to move it. Select several and drag one to move them all.",
-                  "A video that fits two ideas, like a series and a motivational piece, stays in one project. Use tags for the rest.",
-                  "Right-click a folder to rename it, show it in Finder or move it to the Trash.",
-              ],
-              picture: .folders, more: "Projects"),
-        .init(title: "The editor, resized", symbol: "rectangle.split.3x1",
-              lead: "Open a take and the editor has the words on the left, the video in the middle and Footage on the right.",
+                  "Choose your default AI and the model to use with it.",
+                  "To give one task a different model, open its AI settings and change Model.",
+                  "Check Automatic plan fallback before sending private text. A retry can share it with the other connected provider."
+              ], picture: .models, more: "Pick the AI for a feature"),
+        .init(title: "Use a skill", symbol: "star",
+              lead: "Give the editor a recipe and a specific result to aim for.",
               steps: [
-                  "Drag the white handles between them to give one more room. The handle above the timeline changes its height.",
-                  "Double-click a handle for the usual size. Every take keeps the sizes you picked.",
-                  "Fold the side panel to icons with the button beside the name OpenCam, or Ctrl Cmd S. Your video gets more room.",
-              ],
-              picture: .editor, more: "Resize the editor's parts"),
-        .init(title: "Footage and drag and drop", symbol: "film.stack",
-              lead: "Click Footage at the top of an open take. Your Library opens beside the video, and stays open from take to take.",
+                  "Pick your skills folder in Settings, Content. Each skill lives in a folder with a SKILL.md file.",
+                  "Choose Edit with skill on the open take and pick a skill.",
+                  "Try “Keep the strongest opening and trim repeated lines.” Follow the work in Jobs."
+              ], picture: .review, more: "Skills folder"),
+        .init(title: "Refine the ideas", symbol: "bubble.left.and.bubble.right",
+              lead: "In Overlays, choose My overlay style to describe your logos, colors, type and motion.",
               steps: [
-                  "All footage is everything you filmed. Assets is what you added to this project.",
-                  "Drag a clip or a picture onto the video. It lies on top, where you dropped it. A picture shows for 10 seconds.",
-                  "Drag it onto the timeline to start it at that moment.",
-                  "Files from Finder work too. Each one is copied once into the project's assets.",
-                  "Nothing fits? The sparkles beside the search makes a clip with AI.",
-              ],
-              picture: .footage, more: "Footage beside the editor"),
-        .init(title: "In between, or on top", symbol: "square.split.2x1",
-              lead: "Where you drop on the timeline decides what happens. The timeline tells you before you let go.",
+                  "Click Suggest Notes to see ideas from the words you kept.",
+                  "Use Edit with AI to refine a selection. Try “Keep the logo and shorten the headline.”",
+                  "Review the changed notes. Your drafts stay with the edit when you close it."
+              ], picture: .plan, more: "Suggest Notes, step by step"),
+        .init(title: "Approve before making", symbol: "checkmark.circle",
+              lead: "A suggestion is a draft. You decide what goes into the job.",
               steps: [
-                  "To put a clip in between, press S to split the take where it goes, then drop it on the split.",
-                  "A yellow line and Goes in between: the clip plays with its own sound, and everything after it plays later.",
-                  "The start and the end of the take work the same way.",
-                  "Anywhere else, a dashed outline and Lies on top: the clip covers the picture and your voice goes on.",
-                  "Undo takes either one out.",
-              ],
-              picture: .between, more: "Drop between two parts"),
-        .init(title: "The archive stays apart", symbol: "archivebox",
-              lead: "Your archive drive is never mixed in with your footage.",
+                  "Click a time to see the moment. Edit, approve or reject the idea.",
+                  "Make Approved Overlays shows the brief. Check it before clicking Start.",
+                  "Open Jobs for progress and the result."
+              ], picture: .overlays, more: "Suggest Notes, step by step"),
+        .init(title: "Save your take", symbol: "folder",
+              lead: "Give a finished recording a name and a project.",
               steps: [
-                  "It has its own line above the clips, in All footage, the Footage panel and Import. Click it to see what is in it.",
-                  "Unplugged, it says Not connected and can't be opened. Nothing on it shows, also not in search or in the counts.",
-                  "Plug it in and it comes back by itself. Your main library drive still mixes in as before.",
-              ],
-              picture: .archive, more: "Archives"),
-        .init(title: "Versions of a film", symbol: "square.stack.3d.up",
-              lead: "Keep the film as it is, try something else, and go back whenever you want.",
+                  "Choose an existing project or create one.",
+                  "Save the first version before trying another edit."
+              ], picture: .folders, more: "Save a version"),
+        .init(title: "Compare edits", symbol: "square.stack.3d.up",
+              lead: "Press Command S to save an edit with a name you will recognize.",
               steps: [
-                  "Press Cmd S, or click Save version at the top of an open take, and name it if you like.",
-                  "It keeps everything: cuts, notes, layers, color, sound, the frame and added parts.",
-                  "The menu beside it lists your versions. Click one to switch. What you changed since is saved first, so nothing is lost.",
-                  "A take with versions says how many, like 3 versions, on its card.",
-              ],
-              picture: .versions, more: "Save a version"),
-        .init(title: "Notes while you record", symbol: "pencil.and.scribble",
-              lead: "Had an idea in the middle of a take? Write it on the picture right then. Recording goes on.",
-              steps: [
-                  "Double-click the picture where the note should go, type, and press Enter.",
-                  "The note starts at the moment you double-clicked, however long you type.",
-                  "Click End now on its small label when the moment is over. Or leave it and end it later.",
-                  "A long note stops growing at under half the picture. Drag its corner or side to make it smaller, and scroll inside it. Drag it by its edge or the white grip at its top, even while you type.",
-                  "In the editor, End here is on the note's card. Play to where it should stop and click it.",
-              ],
-              picture: .recordNote, more: "Add a note while recording"),
-        .init(title: "Plan an edit with notes", symbol: "list.bullet.rectangle",
-              lead: "Notes are your plan. Each note asks for one thing, at one moment. Claude makes only what your notes ask for.",
-              steps: [
-                  "1. Cut first: retakes, pauses, color and sound. Overlays come last.",
-                  "2. Go to a moment, press W, and say what should be there, like \u{201C}the tweet where Sam says this\u{201D}.",
-                  "3. Pick a tag: Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound, Zoom or Transition.",
-                  "4. Pick where it goes: Full screen, Beside me or On me. Add a link for a real post or article.",
-                  "5. Play to where it should stop and click End here. The note's length is the overlay's length.",
-                  "6. Right-click Note, Notes for the Whole Video: the style, the captions and the music, once for the film.",
-              ],
-              picture: .plan, more: "Add a note, step by step"),
-        .init(title: "Make Overlays", symbol: "wand.and.stars",
-              lead: "Open the Overlays tab and click Make Overlays. Before anything starts, you see exactly what Claude will get.",
-              steps: [
-                  "What Claude will get lists every note with its time, tag, words, link and place. Empty notes, and notes in a part you cut, are marked and not sent.",
-                  "Click Start. Claude works in the background, and a line at the top opens the job in Jobs.",
-                  "Transition notes become Bar door, Fade, Blur or Push in, drawn by OpenCam to the frame.",
-                  "Ask for a tweet or a post and Claude takes a sharp picture of the real one. Ask for a GIF and you get the real, moving one.",
-                  "Ask for a sound in a note, like \u{201C}Shia LaBeouf saying just do it\u{201D}, or tag it Sound. Claude finds the real clip, checks the words, evens out the volume and lays it at the note's time.",
-                  "Jobs can open any public page and download pictures, videos and sounds with your Claude. Uploads, posts, forms and logins are refused, and your recordings can't be changed.",
-                  "A job can't finish before it looks at your video with the overlays on it, at its real size.",
-              ],
-              picture: .overlays, more: "Overlays"),
-        .init(title: "Review and change", symbol: "eye",
-              lead: "Each overlay lands on your take as a layer, and the note it was made for goes away. A note Claude couldn't do stays, with the reason.",
-              steps: [
-                  "The job's page plays your take with the overlays on it. Open in Cutting room goes to the take.",
-                  "Click any layer to move it, trim it, resize it or delete it.",
-                  "Not right? Type it in Say what to change at the bottom of the job's page. Claude changes that, on your take, and leaves the rest.",
-                  "Take back all, in Items, removes everything one job added in one step.",
-              ],
-              picture: .review, more: "Change what a job made"),
-        .init(title: "Captions, one word at a time", symbol: "captions.bubble",
-              lead: "Captions never show a sentence. One word at a time, as you say it, or up to five rows of one word each.",
-              steps: [
-                  "In the Overlays tab, pick Show, Size and Style, then click Add Captions. It captions everything you say.",
-                  "Styles: Editorial, Magazine, Soft pill, Warm serif and Fun, each with its own fonts. Color changes the colors of any of them.",
-                  "Numbers and power words come out larger by themselves. Put stars around a word, like *this*, to pick it.",
-                  "Change All gives every caption another look in one click.",
-                  "Place puts every caption in one spot: Smart, Bottom, Middle, Top, Left of me or Right of me. Smart finds your face and keeps the words under your chin or beside your head.",
-                  "Or drag one caption where you want it, right-click it and choose Put All Captions Here.",
-                  "Your own style: design it on your caption designer page, click Copy my design, and paste it to Claude. It comes back as a style in the app.",
-              ],
-              picture: .captions, more: "Captions"),
+                  "Try “First cut” and “Short opening” for two versions.",
+                  "Open the versions menu to compare your edits and choose which to continue."
+              ], picture: .versions, more: "Save a version"),
         .init(title: "Find this again", symbol: "questionmark.circle",
               lead: "This guide opens once after an update. It is always here when you want it.",
               steps: [
@@ -278,6 +205,13 @@ private struct GuidePicture: View {
 
     var body: some View {
         switch kind {
+        case .models:
+            VStack(spacing: 10) {
+                box("Default AI", symbol: "slider.horizontal.3")
+                HStack { box("Claude model"); box("ChatGPT model") }
+                Image(systemName: "arrow.down")
+                HStack { box("Clean up"); box("Fillers"); box("Scripts") }
+            }
         case .map: map
         case .folders: folders
         case .editor: editor(footage: false)

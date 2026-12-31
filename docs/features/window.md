@@ -40,6 +40,8 @@ Everything fits, at any size. One wallpaper, with glass on it.
 
 ## How to
 
+Open Help → What's New in OpenCam to replay the 1.151 guide. Choose any topic on the left, then open its How to for the steps.
+
 Choose **Open a room** to reuse Studio, enter a separate name, or find saved and closed rooms. Leave keeps a link working for returning guests. Close room ends that link.
 Click the trash can beside the last take above How to. Check its name, then click Move to Trash or Cancel. If the take is busy, wait for the work shown there to finish and click Try Again. A separate folder copy stays. Put it back restores the original.
 
@@ -57,6 +59,7 @@ Click the x at the right of a notification banner to put it away. Its other butt
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-31 | The opening guide still showed edition 1.97. | Show model choice, skill editing, overlay review and versions once on upgrade. |
 | 2026-12-30 | Closing a throwaway take required saving it and old project numbers looked like live calls. | Studio reuses its own project. Only the current room and confirmed occupants count as live. |
 | 2026-12-30 | Clicking the last take’s trash can could appear to do nothing during a copy check. | Use the saved movie while the library refreshes. Give it a separate target and ask beside it. Show busy reasons there and check again before moving anything (ARI-1412). |
 | 2026-12-30 | A plan limit blocked Clean up and choices were hard to change. | Show live choices, offer one plan for all three pages and retry on the other plan (ARI-1400). |

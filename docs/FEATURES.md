@@ -346,4 +346,4 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Wallpaper](features/window.md) | Dusk, Dune, Night or your own picture behind the window, in Settings, Look. Never in a recording | Built |
 | [The window and the How to card](features/window.md) | Fits down to 800 by 600. A How to card, tooltips on everything, and `?` to read more | Built |
 | [How to library](features/window.md) | Every how-to is tagged by feature and says since which version. Short films play in the card, without sound. The Features tab lists every feature with its how-tos, and the search finds both | The data, the films and the search tested, the card looked at in pictures. Clicking not tried yet |
-| [What's new guide](features/window.md) | Pages with a picture each: what changed, the app's new shape, and how to plan and finish a video. Opens once per edition, then from Help, Settings and the How to card | Built |
+| [What's new guide](features/window.md) | An illustrated guide to models, skills, overlay review and comparing versions. Opens once per edition, then from Help, Settings and the How to card | Built |
