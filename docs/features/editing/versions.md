@@ -18,12 +18,16 @@ Keep the film as it is now, try something else, and go back and forth.
 
 ## How to
 
+Choose History in the editor panel to review saved changes across versions. Turn off Group repeated edits to see every recorded action. Save version keeps a cut you want to revisit.
+
 1. Open a take and click Save version, or press `Cmd+S`. Type a name, or leave it for Version 1, 2, 3.
 2. Go on editing.
 3. Click the current name. Changed means the working edit differs from that version. Choose Version history, pick a version and drag the slider to compare playback time side by side. Open version switches. Close leaves the working edit alone.
 4. Rename and Delete are in the same menu.
 
 ## Decisions
+
+- 2026-12-31. History starts when this release records an action. The compact view groups repeated labels without removing events.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

@@ -32,6 +32,7 @@ final class Playhead: ObservableObject {
 final class EditorModel: ObservableObject {
     enum Selection: Equatable { case clip(Timeline.Range), voice(Timeline.Range), picture(Timeline.Range), cut(UUID), blur(UUID), note(UUID), layer(String), card(CardSource) }
 
+    lazy var assistantConversation = EditAssistant.shared(for: take.name)
     @Published private(set) var take: TakeItem
     /// The only thing in the app that makes sound. Tests must never be heard.
     let player: AVPlayer = {
@@ -240,6 +241,10 @@ final class EditorModel: ObservableObject {
     private(set) var notedAt = Date.distantPast
 
     @Published private(set) var history = History()
+    @Published private(set) var editHistory = EditHistory()
+    @Published private(set) var editHistoryProblem: String?
+    /// Keep entries around for a retry if the edit or its activity log cannot be written yet.
+    private var pendingEditEvents: [EditHistory.Entry] = []
     /// The versions of this take the person saved.
     @Published var versions = FilmVersions() {
         didSet {
@@ -309,6 +314,7 @@ final class EditorModel: ObservableObject {
             canSave = false
             problem = "The saved edits for this take could not be read, so changes here will not be saved."
         }
+        reloadEditHistory()
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.played(to: time.seconds) }
         }
@@ -1122,6 +1128,7 @@ final class EditorModel: ObservableObject {
             timeline = edit.timeline ?? timeline
             more = edit.more ?? []
             history = edit.history ?? history
+            reloadEditHistory()
             syncGuests()
             hearTurns()
         } catch {
@@ -1344,11 +1351,11 @@ final class EditorModel: ObservableObject {
     // MARK: Editing
 
     /// Every edit comes through here. `name` is what undo calls it.
-    func change(_ name: String, _ body: (inout Timeline) -> Void) {
+    func change(_ name: String, kind: EditHistory.Kind = .edit, _ body: (inout Timeline) -> Void) {
         endNudge()
         var new = timeline
         body(&new)
-        commit(name, from: timeline, to: new)
+        commit(name, from: timeline, to: new, kind: kind)
     }
 
     /// What was found, kept with the take. It is not a step to undo, and the picture and sound stay as they are.
@@ -1357,7 +1364,7 @@ final class EditorModel: ObservableObject {
         changed(onlyNotes: true)
     }
 
-    private func commit(_ name: String, from old: Timeline, to new: Timeline) {
+    private func commit(_ name: String, from old: Timeline, to new: Timeline, kind: EditHistory.Kind = .edit) {
         guard new != old else { return }
         endPreview()
         var edit = Edit(timeline: old, more: more, history: history)
@@ -1374,6 +1381,7 @@ final class EditorModel: ObservableObject {
             a.clearColor()
             b.clearColor()
         }
+        pendingEditEvents.append(.init(name: name, kind: kind))
         changed(onlyNotes: a == b, onlyVoice: Self.onlyVoice(a, b))
         if color, a == b { colorChanged(now: true) }
         // Another layout right where the playhead is: see it, not the first moment of the way there.
@@ -1462,6 +1470,7 @@ final class EditorModel: ObservableObject {
             endPreview()
             history = next.history ?? history
             timeline = next.timeline ?? timeline
+            recordEditEvent("Live overlays", kind: .ai)
             changed(alreadySaved: true)
         }
     }
@@ -1470,11 +1479,38 @@ final class EditorModel: ObservableObject {
         guard canSave else { return false }
         do {
             try editForSaving().save(for: take.movie)
+            flushEditEvents()
             onSaved?()
             return true
         } catch {
             problem = "Could not save the edit: \(error.localizedDescription)"
             return false
+        }
+    }
+
+    private func reloadEditHistory() {
+        do {
+            editHistory = try EditHistory.load(for: take.movie)
+            editHistoryProblem = nil
+        } catch {
+            editHistoryProblem = "Could not read edit history: \(error.localizedDescription)"
+        }
+    }
+
+    /// Records a change after its own save succeeded.
+    func recordEditEvent(_ name: String, kind: EditHistory.Kind) {
+        pendingEditEvents.append(.init(name: name, kind: kind))
+        flushEditEvents()
+    }
+
+    private func flushEditEvents() {
+        guard !pendingEditEvents.isEmpty else { return }
+        do {
+            editHistory = try EditHistory.append(pendingEditEvents, for: take.movie)
+            pendingEditEvents.removeAll()
+            editHistoryProblem = nil
+        } catch {
+            editHistoryProblem = "Could not save edit history: \(error.localizedDescription)"
         }
     }
 
@@ -1490,11 +1526,11 @@ final class EditorModel: ObservableObject {
 
     /// What was undone.
     @discardableResult func undo() -> String? {
-        let name = travel { $0.undo() }
+        let name = travel(.undo) { $0.undo() }
         if let name { learning.undone(step: name) }
         return name
     }
-    @discardableResult func redo() -> String? { travel { $0.redo() } }
+    @discardableResult func redo() -> String? { travel(.redo) { $0.redo() } }
 
     func keep(turns new: [String: [Turn]]?) {
         guard !closed, turns != new else { return }
@@ -1517,7 +1553,7 @@ final class EditorModel: ObservableObject {
         keyWatch = keyFinder.$progress.map { [path = take.movie.path] in $0[path] }.removeDuplicates().dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
-    private func travel(_ body: (inout Edit) -> String?) -> String? {
+    private func travel(_ kind: EditHistory.Kind, _ body: (inout Edit) -> String?) -> String? {
         endNudge()
         guard dragStart == nil else { return nil }
         endGeneral()
@@ -1542,6 +1578,7 @@ final class EditorModel: ObservableObject {
         b.clearColor()
         let color = !before.sameColor(timeline), general = before.generalNotes != timeline.generalNotes, quiet = (color || general) && a == b && !moreChanged
         defer { syncGeneral() }
+        pendingEditEvents.append(.init(name: name, kind: kind))
         changed(onlyNotes: quiet, onlyVoice: !moreChanged && Self.onlyVoice(a, b))
         if quiet, color { colorChanged(now: true) }
         return name
@@ -1931,6 +1968,7 @@ final class EditorModel: ObservableObject {
         edit.more = after
         if waiting { edit.waiting = (edit.waiting ?? []) + [.init(file: movie.lastPathComponent, length: new.length)] }
         try edit.save(for: take.movie)
+        _ = try? EditHistory.append([.init(name: over.kind.name, kind: .edit)], for: take.movie)
         var own = (try? Edit.load(for: movie)) ?? Edit()
         own.partOf = take.name
         try own.save(for: movie)
@@ -2162,7 +2200,7 @@ final class EditorModel: ObservableObject {
     func cut(_ found: Found, _ name: String) -> [ItemKind: Int] {
         var n: [ItemKind: Int] = [:], found = found
         if name == "Clean Up", found.joins { found.parts = Tidy.join(found.parts, joinParts()) }
-        change(name) { t in
+        change(name, kind: name == "Clean Up" ? .ai : .edit) { t in
             for (kind, all) in [(ItemKind.repeats, found.parts.filter(Self.isRepeat)), (.slips, found.parts.filter { !Self.isRepeat($0) }), (.fillers, found.fillers)] {
                 let why = kind == .slips ? "Clean up" : kind.why
                 // Not what was declined, and never over a cut that is made already, one made by hand included.
@@ -2196,7 +2234,7 @@ final class EditorModel: ObservableObject {
     func take(_ note: AgentNote, cut: Bool) -> Int {
         var n = 0
         if cut, let title = note.name { renamed(title) }
-        change(note.step(cut: cut)) { n = note.put(in: &$0, length: length, cut: cut) }
+        change(note.step(cut: cut), kind: .ai) { n = note.put(in: &$0, length: length, cut: cut) }
         return n
     }
 

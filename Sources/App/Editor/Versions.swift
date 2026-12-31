@@ -43,10 +43,17 @@ extension AppModel {
         library.reload()
     }
 
+    private func logVersion(_ name: String, for take: TakeItem) {
+        if let edit, edit.take.id == take.id { edit.recordEditEvent(name, kind: .version) }
+        else { _ = try? EditHistory.append([.init(name: name, kind: .version)], for: take.movie) }
+    }
+
     @discardableResult func saveVersion(_ take: TakeItem, name: String? = nil) throws -> FilmVersions.Version {
         if let why = versionsWait(take) { throw TakeLibrary.Problem(why) }
         defer { versionsChanged(take) }
-        return try FilmVersions.save(versionSnapshot(take), name: name, for: take.movie)
+        let version = try FilmVersions.save(versionSnapshot(take), name: name, for: take.movie)
+        logVersion("Save " + version.name, for: take)
+        return version
     }
 
     /// Returns the version that was saved first, so nothing is lost.
@@ -63,17 +70,22 @@ extension AppModel {
             new.start(at: at)
             use(new)
         }
+        if let version = try? FilmVersions.load(for: take.movie).versions.first(where: { $0.id == id }) {
+            logVersion("Open " + version.name, for: take)
+        }
         return kept
     }
 
     func renameVersion(_ id: UUID, of take: TakeItem, to name: String) throws {
         defer { versionsChanged(take) }
         try FilmVersions.rename(id, to: name, for: take.movie)
+        logVersion("Rename version to " + name, for: take)
     }
 
     func deleteVersion(_ id: UUID, of take: TakeItem) throws {
         defer { versionsChanged(take) }
         try FilmVersions.delete(id, for: take.movie)
+        logVersion("Delete version", for: take)
     }
 }
 

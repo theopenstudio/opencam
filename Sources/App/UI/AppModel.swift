@@ -861,6 +861,7 @@ final class AppModel: ObservableObject {
                         edit.step(note.step(cut: cut))
                         edit.timeline = new
                         try edit.save(for: take.movie)
+                        _ = try? EditHistory.append([.init(name: note.step(cut: cut), kind: .ai)], for: take.movie)
                         changed(take, new)
                     }
                 } catch { continue }
@@ -1022,6 +1023,7 @@ final class AppModel: ObservableObject {
             edit.step("Flip Picture")
             edit.timeline = new
             try edit.save(for: take.movie)
+            _ = try? EditHistory.append([.init(name: "Flip Picture", kind: .edit)], for: take.movie)
             library.reload()
             if screen, !(new.blurs ?? []).isEmpty { problem = "The picture is flipped. Check that your blurs still hide what they should." }
             else { show(new.flipped == true ? "Picture flipped" : "Picture flipped back") }

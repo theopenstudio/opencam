@@ -4,7 +4,7 @@ import SwiftUI
 /// It opens by itself once for each edition, after the tour, and again from Help, Settings and the How to card.
 enum WhatsNewGuide {
     /// Change this when the guide gets new pages, and it opens by itself once more.
-    static let edition = "1.157"
+    static let edition = "1.158"
     static let seenKey = "whatsNewSeen"
 
     struct Page: Identifiable {
@@ -27,6 +27,14 @@ enum WhatsNewGuide {
     static func markSeen(_ defaults: UserDefaults = .standard) { defaults.set(edition, forKey: seenKey) }
 
     static let pages: [Page] = [
+        .init(title: "New in 1.158", symbol: "wand.and.stars",
+              lead: "One editor panel, with AI help for the tool you choose.",
+              steps: [
+                  "Use the tab icons or open the tool name to switch tools.",
+                  "Choose Overlays, then Edit style to guide suggestions.",
+                  "Ask Edit with AI for a change and review it before approving.",
+                  "Preview a new storyline in AI Re-cut. History keeps your changes."
+              ], picture: .editor, more: "Editor panel, step by step"),
         .init(title: "New in 1.157", symbol: "rectangle.on.rectangle",
               lead: "Choose what to show, then fine-tune the cut.",
               steps: [
@@ -51,7 +59,7 @@ enum WhatsNewGuide {
                   "When the take is saved, open Project and choose New Project… to create a folder."
               ], picture: .folders, more: "Second camera while recording"),
         .init(title: "Plan overlays beside the cut", symbol: "bubble.left.and.bubble.right",
-              lead: "Keep your transcript in view while you plan overlays.",
+              lead: "Switch between your transcript and overlays beside the video.",
               steps: [
                   "Click AI Overlays in the editor header. Click again to close it.",
                   "Choose when to add something, then type your request or edit a quick prompt.",
@@ -366,7 +374,17 @@ private struct GuidePicture: View {
     private func editor(footage: Bool) -> some View {
         VStack(spacing: 6) {
             HStack(spacing: 0) {
-                pane("Words", lines: true).frame(width: 110)
+                if footage {
+                    VStack(spacing: 4) {
+                        Text("Footage").font(.system(size: 10, weight: .semibold))
+                        HStack(spacing: 4) { tile(on: footage); tile(on: false) }
+                        HStack(spacing: 4) { tile(on: false); tile(on: false) }
+                    }
+                    .padding(6).frame(width: 110).frame(maxHeight: .infinity, alignment: .top)
+                    .background(Kit.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                } else {
+                    pane("Editor panel", lines: true).frame(width: 110)
+                }
                 handle
                 pane(footage ? "" : "Video", lines: false)
                     .overlay {
@@ -376,14 +394,6 @@ private struct GuidePicture: View {
                                 .offset(x: 30, y: -14)
                         }
                     }
-                handle
-                VStack(spacing: 4) {
-                    Text("Footage").font(.system(size: 10, weight: .semibold))
-                    HStack(spacing: 4) { tile(on: footage); tile(on: false) }
-                    HStack(spacing: 4) { tile(on: false); tile(on: false) }
-                }
-                .padding(6).frame(width: 110).frame(maxHeight: .infinity, alignment: .top)
-                .background(Kit.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             Capsule().fill(.white.opacity(0.85)).frame(width: 40, height: 4)
             RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Kit.fill).frame(height: 30)

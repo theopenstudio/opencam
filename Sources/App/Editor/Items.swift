@@ -84,6 +84,18 @@ extension EditorModel {
     }
 }
 
+extension EditorModel {
+    func openEditorTool(_ tool: String) {
+        if tool == "overlays" { reviewOverlayRequest += 1; showOverlays = true; return }
+        if tool == "footage" { openFootage(); return }
+        showOverlays = false
+        inspector = nil
+        Self.chatStays = false
+        Self.footageStays = false
+        UserDefaults.standard.set(tool, forKey: "editTab")
+    }
+}
+
 /// The editing tabs beside the picture.
 struct ItemsPanel: View {
     let model: AppModel
@@ -93,20 +105,90 @@ struct ItemsPanel: View {
     @AppStorage("editTab") private var panel = "transcript"
     @Environment(\.fit) private var fit
 
-    /// Sound is offered only for a take with its own voice. Asked for on one without, Items shows.
+    @State private var context = "Transcript"
+
     private var shown: String {
-        if panel == "overlays" { return "transcript" }
-        return panel == "sound" && edit.take.wav == nil ? "cuts" : panel
+        if edit.showOverlays { return "overlays" }
+        if edit.showsInspector {
+            if edit.inspector == .chat { return "script" }
+            if edit.inspector == .footage { return "footage" }
+            if edit.selectedLayer != nil { return "layer" }
+        }
+        if panel == "sound" && edit.take.wav == nil { return "cuts" }
+        return panel
+    }
+
+    private func select(_ tool: String) {
+        if tool == shown { return }
+        if tool == "assistant" { context = title }
+        edit.openEditorTool(tool)
+    }
+
+    private var title: String {
+        tabs.first { $0.tag == shown }?.name ?? (shown == "script" ? "Script chat" : "Layer")
+    }
+
+    private var navigation: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                PillMenu {
+                    ForEach(tabs, id: \.tag) { tab in
+                        Button { select(tab.tag) } label: { Label(tab.name, systemImage: tab.icon) }
+                    }
+                } face: { Text(title).lineLimit(1) }
+                .accessibilityLabel("Editor panel, " + title)
+                if shown != "assistant" {
+                    Button { select("assistant") } label: {
+                        ViewThatFits(in: .horizontal) {
+                            Label("Edit with AI", systemImage: "sparkles").fixedSize()
+                            Image(systemName: "sparkles")
+                        }
+                    }.accessibilityLabel("Edit with AI").help("Suggest an edit for " + title)
+                }
+            }.frame(maxWidth: .infinity)
+            ViewThatFits(in: .horizontal) {
+                strip(30)
+                strip(24)
+                strip(20)
+                Text("Choose a tool above").font(.caption)
+            }.frame(maxWidth: .infinity)
+        }.howTo("Editor panel, step by step")
+    }
+
+    private func strip(_ width: CGFloat) -> some View {
+        HStack(spacing: 1) {
+            ForEach(tabs, id: \.tag) { tab in
+                Button { select(tab.tag) } label: {
+                    Image(systemName: tab.icon).font(.system(size: 12, weight: .medium))
+                        .frame(width: width, height: 26).plate(Kit.Corner.small, on: tab.tag == shown)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).focusable(false).help(tab.name).accessibilityLabel(tab.name)
+                    .accessibilityAddTraits(tab.tag == shown ? .isSelected : [])
+            }
+        }.fixedSize()
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            KitTabs(tabs: tabs, picked: Binding(get: { shown }, set: { panel = $0 }))
-            .howTo("Pick a type", "Transcript lets you cut by deleting words. Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, by the picture. Color changes how the picture looks."
-                + (edit.take.wav != nil ? " Sound changes how your voice sounds." : "")
-                + (showsRoom ? " Expansion widens your frame with a bigger scene made by AI." : ""))
+        VStack(alignment: .leading, spacing: 8) {
+            navigation
             if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(Kit.amber) }
-            if shown == "transcript" {
+            if shown == "assistant" {
+                AssistantChat(edit: edit, library: model.footageRoom, context: context)
+            } else if shown == "recut" {
+                StoryRecutView(edit: edit)
+            } else if shown == "history" {
+                EditHistoryView(edit: edit)
+            } else if shown == "captions" {
+                ScrollView { CaptionMaker(edit: edit) }
+            } else if shown == "overlays" {
+                OverlaysPanel(model: model, edit: edit, jobs: model.jobs)
+            } else if shown == "footage" {
+                FootagePanel(model: model, edit: edit, library: model.footageRoom, jobs: model.jobs)
+            } else if shown == "layer" {
+                LayerPanel(model: model, edit: edit)
+            } else if shown == "script" {
+                ScriptChatView(chat: model.editorChat.model, pause: { if model.state == .recording { model.togglePause() } }) { edit.toggleChat() }
+            } else if shown == "transcript" {
                 TranscriptPanel(model: model, edit: edit)
             } else if shown == "color" {
                 ColorPanel(edit: edit, color: edit.color)
@@ -129,7 +211,8 @@ struct ItemsPanel: View {
                 }
             }
         }
-        .padding(14)
+        .scrollIndicators(.hidden)
+        .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .buttonStyle(.pill)
         .glass()
@@ -142,8 +225,9 @@ struct ItemsPanel: View {
     /// Room is there only while the take has a room, or once Frame: room opened it.
     private var showsRoom: Bool { edit.timeline.room != nil || panel == "room" }
     private var tabs: [(tag: String, name: String, icon: String)] {
-        var all = [("transcript", "Transcript", "text.alignleft"), ("cuts", "Items", "list.bullet"), ("color", "Color", "paintpalette")]
+        var all = [("transcript", "Transcript", "text.alignleft"), ("cuts", "Items", "list.bullet"), ("overlays", "Overlays", "square.3.layers.3d"), ("footage", "B-roll", "film"), ("captions", "Captions", "captions.bubble"), ("color", "Color", "paintpalette")]
         if edit.take.wav != nil { all.append(("sound", "Sound", "waveform")) }
+        all += [("recut", "AI Re-cut", "scissors"), ("assistant", "Edit with AI", "sparkles"), ("history", "History", "clock.arrow.circlepath")]
         if showsRoom { all.append(("room", "Expansion", "arrow.up.left.and.arrow.down.right")) }
         return all.map { (tag: $0.0, name: $0.1, icon: $0.2) }
     }

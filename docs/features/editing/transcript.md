@@ -27,6 +27,8 @@ Cut the video by deleting words.
 
 ## How to
 
+Choose Transcript for word edits. Choose Script chat to discuss the script, or Edit with AI to approve changes. In AI Re-cut, describe a new direction, click Suggest Storylines and preview an option before applying it.
+
 Open Meetings to read the named transcript after a recording. If a speech model was missing, set it up and click Refresh.
 
 Choose Transcript in Jobs to see the speech tool and rate the pass. Live words has its own session record.
@@ -37,6 +39,8 @@ Choose Transcript in Jobs to see the speech tool and rate the pass. Live words h
 4. To take the words with you, right-click a take and choose Copy Transcript, or Save Transcript... for a file. Paste it into an AI or a note.
 
 ## Decisions
+
+- 2026-12-31. Chat proposals are validated against the transcript. Re-cut operates on kept excerpts and can be undone as one change.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

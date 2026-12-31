@@ -215,6 +215,10 @@ struct EditorHeader: View {
                 .howTo("Delete the take you are editing", "Moves this whole recording to the Trash. Asks first.").accessibilityLabel("Move this take to the Trash")
             Spacer(minLength: 8)
             PillMenu {
+                Button("Edit with AI") { edit.openEditorTool("assistant") }
+                Button("AI Re-cut") { edit.openEditorTool("recut") }
+                Button("Change history") { edit.openEditorTool("history") }
+                Divider()
                 Button("Tighten the cut") { choose(.tighten) }
                 Button("Make a short") { choose(.short) }
                 Button("Add overlays") { edit.pause(); edit.reviewOverlayRequest += 1; edit.showOverlays = true }
@@ -1631,7 +1635,7 @@ struct EditorBar: View {
     var body: some View {
         let icons = onlyIcons
         HStack(spacing: 12 * fit * fit) {
-            ButtonRow(spacing: 6 * fit, least: icons ? 34 : 60, most: icons || tile.slim ? 6 : 2) {
+            ButtonRow(spacing: 6 * fit, least: icons ? 34 : 60, most: tile.slim ? 6 : 1) {
                 Group {
                     ControlButton("Cut in", "I", "arrow.right.to.line", help: "Cut in and Cut out", tint: .orange, filled: edit.cutIn != nil) { edit.markIn() }
                     ControlButton("Cut out", "O", "arrow.left.to.line", help: "Cut in and Cut out") { edit.markOut() }.disabled(edit.cutIn == nil)
@@ -1694,6 +1698,7 @@ struct EditorBar: View {
 
     /// Small, or narrow without the height for the names.
     private var onlyIcons: Bool {
+        if !tile.slim && tile.width < 20 + (edit.showAllScreens == nil ? 11.0 : 12.0) * (60 + 6 * fit) { return true }
         guard tile.slim, !tile.small, tile.height.isFinite else { return tile.small || tile.slim }
         let gap = 6 * fit, rows = ((edit.showAllScreens == nil ? 11 : 12) / max(1, ((tile.width - 20 + gap) / (60 + gap)).rounded(.down))).rounded(.up)
         return rows * (ControlButton.height(fit) + gap) + 20 > tile.height

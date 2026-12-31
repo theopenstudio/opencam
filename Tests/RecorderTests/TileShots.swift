@@ -141,6 +141,29 @@ final class TileShots: XCTestCase {
         UserDefaults.standard.set("transcript", forKey: "editTab")
     }
 
+    func testEditorPanelGuide() async throws {
+        let edit = try XCTUnwrap(edits["wide"])
+        let size = CGSize(width: 1280, height: 720)
+        for (i, tab) in ["transcript", "overlays", "assistant", "recut", "history"].enumerated() {
+            edit.openEditorTool(tab)
+            try await shoot("panel-\(i)", "wide", size, wait: 0.35)
+            let tips = ["Choose an editor tool by name or icon.", "Pick Edit style and timing, then Suggest Notes.", "Describe an edit and approve each action in chat.", "Preview another storyline before applying it.", "Open History to review changes or ungroup repeated edits."]
+            let file = out.appendingPathComponent("panel-\(i).png")
+            let image = try XCTUnwrap(NSImage(contentsOf: file))
+            let canvas = NSImage(size: size)
+            canvas.lockFocus()
+            image.draw(in: NSRect(x: 50, y: 56, width: 1180, height: 664), from: .zero, operation: .copy, fraction: 1, respectFlipped: false, hints: nil)
+            NSColor.black.setFill()
+            NSRect(x: 0, y: 0, width: 1280, height: 56).fill()
+            let text = NSAttributedString(string: tips[i], attributes: [.font: NSFont.boldSystemFont(ofSize: 24), .foregroundColor: NSColor.white])
+            text.draw(at: NSPoint(x: (1280 - text.size().width) / 2, y: 14))
+            canvas.unlockFocus()
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(data: XCTUnwrap(canvas.tiffRepresentation)))
+            try bitmap.representation(using: .png, properties: [:])?.write(to: file)
+            try await shoot("small-\(i)", "wide", Fit.smallest, wait: 0.25)
+        }
+    }
+
     func testAIOverlaysDock() async throws {
         let edit = try XCTUnwrap(edits["wide"])
         let tall = try XCTUnwrap(edits["tall"])

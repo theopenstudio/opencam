@@ -17,18 +17,15 @@ final class EditorTilesTests: XCTestCase {
 
     // MARK: As it was
 
-    func testOverlayDockReservesSpaceBesideTheSavedLayout() throws {
-        let gap = 12.0, width = 1_200.0, height = 660.0
-        XCTAssertNil(EditorTilesView.overlayDockWidth(in: width, gap: gap, open: false))
-        XCTAssertNil(EditorTilesView.overlayDockWidth(in: smallest.width, gap: gap, open: true))
-        let dock = try XCTUnwrap(EditorTilesView.overlayDockWidth(in: width, gap: gap, open: true))
-        let tilesWidth = width - gap - dock
-        for layout in [wide, tall] {
-            let plan = layout.plan(in: room(tilesWidth, height, gap: gap), natural: natural)
-            XCTAssertNil(plan.frames[.inspector])
-            XCTAssertNil(plan.covered)
-            XCTAssertEqual(Set(plan.frames.keys), closed)
-            for frame in plan.frames.values { XCTAssertLessThanOrEqual(frame.maxX, width - dock) }
+    func testOneEditorPanelAtEveryWidth() {
+        XCTAssertEqual(EditorTilesView.panelParts, closed)
+        for width in [smallest.width, 800, 1200] {
+            for layout in [wide, tall] {
+                let plan = layout.plan(in: room(width, 660, gap: 12), natural: natural)
+                XCTAssertNil(plan.frames[.inspector])
+                XCTAssertNotNil(plan.frames[.words])
+                for frame in plan.frames.values { XCTAssertLessThanOrEqual(frame.maxX, width + 0.01) }
+            }
         }
     }
 
