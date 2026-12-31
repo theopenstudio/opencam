@@ -22,6 +22,9 @@ It aims to replace the apps you'd pay for to record yourself or your screen, lik
 
 ## What's new
 
+- **Choose a model for each plan.** Open Settings → AI → Connections. Check which tasks follow each plan and override individual choices.
+- **Refine your overlays.** Save your style, select ideas and ask for revisions. Your drafts and conversation stay with that version. Review the changes before starting the job.
+
 - **A new look.** Record in one room, cut in the other, with every take as a card. Pick a wallpaper, or use your own picture.
 - **You don't lose a take.** If the app crashes, the camera freezes or the Mac goes to sleep, it's saved up to that moment.
 - **Frame expansion for vertical videos.** Your take stays vertical, with the bigger scene painted above and below you.

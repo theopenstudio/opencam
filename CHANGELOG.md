@@ -4,6 +4,9 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.151 (2026-12-31)
 
+- The new What's New guide opens once and can be replayed from Help.
+- In Settings → AI → Connections, choose the Claude and ChatGPT models, see which tasks use each, and override individual choices.
+- Overlays saves drafts and chat by version. Set your style, ask for revisions and approve each change. Choose Claude for full overlay work or ChatGPT for captions and zooms.
 - Edit with skill in the Cutting room attaches the open take. Choose a skill, review your instructions and start the edit, then follow it in Jobs.
 
 ## 1.150 (2026-12-30)
