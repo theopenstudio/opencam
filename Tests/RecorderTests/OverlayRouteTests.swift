@@ -5,6 +5,24 @@
 import XCTest
 
 final class OverlayRouteTests: XCTestCase {
+    @MainActor func testCodexStatusHasNoPromptOrInheritedPlanKeys() async throws {
+        let keys = ["OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"]
+        let sanitized = ClaudeCode.environment(Dictionary(uniqueKeysWithValues: keys.map { ($0, "fake") }))
+        for key in keys { XCTAssertNil(sanitized[key]) }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let script = """
+        #!/bin/sh
+        test "$*" = "login status" && ! read -r line
+        """
+        try Data(script.utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        let connected = await AIConnections.signed(file, ["login", "status"])
+        let disconnected = await AIConnections.signed(file, ["auth", "status"])
+        XCTAssertEqual(connected, .ready)
+        XCTAssertEqual(disconnected, .out)
+    }
+
     func testChatGPTWinsOverAnInstalledClaudeAndReviewExpires() {
         let suite = UUID().uuidString, d = UserDefaults(suiteName: suite)!
         defer { d.removePersistentDomain(forName: suite) }
