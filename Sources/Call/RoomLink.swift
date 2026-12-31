@@ -14,8 +14,10 @@ package enum RoomLink {
         package var expires: UInt32
         /// Shown to the guest. Can be empty.
         package var host: String
+        package let scheduled: Bool
 
-        package init(room: String, link: String, expires: UInt32, host: String) {
+        package init(room: String, link: String, expires: UInt32, host: String, scheduled: Bool = false) {
+            self.scheduled = scheduled
             (self.room, self.link, self.expires, self.host) = (room, link, expires, host)
         }
 
@@ -23,12 +25,13 @@ package enum RoomLink {
 
         package func code(secret: String) throws -> String {
             guard let id = CallNames.linkBytes(link) else { throw InviteCode.Problem.guest }
-            return try InviteCode.seal(Self.version, room: room, id: id, expires: expires, host: host, mark: [], secret: secret)
+            return try InviteCode.seal(scheduled ? 4 : Self.version, room: room, id: id, expires: expires, host: host, mark: [], secret: secret)
         }
 
         /// nil unless it is whole, for a room, and signed with this secret. Whether it has expired is for the caller.
         package init?(code: String, secret: String) {
-            guard let said = InviteCode.open(code, secret: secret), said.version == Self.version, said.mark.isEmpty else { return nil }
+            guard let said = InviteCode.open(code, secret: secret), said.version == Self.version || said.version == 4, said.mark.isEmpty else { return nil }
+            scheduled = said.version == 4
             (room, link, expires, host) = (said.room, Base64URL.encode(said.id), said.expires, said.host)
         }
     }

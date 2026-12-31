@@ -119,3 +119,13 @@ Everybody who uses OpenCam has their own of each of these. There is no OpenCam a
 | Resend, if you set it up | The invite mails it sends for you, kept as its own terms say |
 
 Without a page of your own, your guests open OpenCam's page. It is only a web page: the pass is in the part of the link that the page's site never gets.
+
+## Private calls trial
+
+Use a private test LiveKit project and the matching Web build for both pages. In Web run `npm ci`, `npm run check`, `npm run test:unit` and `npm run build -- --check`. The generated dist/vercel site needs the three LiveKit settings above and access to RoomService GetParticipant. A static page cannot authorize client links. No production guest site changes are needed for offline tests.
+
+1. From Open a room use New client room. Set today's weekday, local hours spanning now and a future expiry. Copy the link. Without the host, check that the page says Client room closed. Go in, reload the link and check that normal admission works. Use synthetic participants only. Guest auto-recording can be turned off in Settings, Calls.
+2. Share a whole display. In each desktop guest page click Point, move and click. Check simultaneous labels alongside the host cursor, bars, click-through, a second monitor, Hide pointer, Guest pointers and the saved monitor picture. Touch and window shares have no Point control.
+3. Leave and change Client hours from the saved room’s context menu. Try the old link, the new link outside hours and after expiry. Close the room and retry. All should refuse entry. Existing calls may finish after hours.
+
+A signed version 4 code names the room and rotating link. The site checks the active host’s LiveKit participant metadata on each request, including returns. The host publishes the link ID and hours in the host token. This schedule is visible to participants. Missing or invalid policy, lookup failure and link mismatch deny a door pass. Both site and Mac limit new passes to the current minute or earlier expiry. A repeated clock hour counts twice and a skipped minute never occurs. Normal room links are unchanged.

@@ -63,3 +63,20 @@ function sign(payload: object, secret: string): string {
   const data = `${part(header)}.${part(payload)}`;
   return `${data}.${createHmac('sha256', secret).update(data).digest('base64url')}`;
 }
+
+/** Only the authenticated host in this call supplies hours. Never trust guest attributes or a cached policy. */
+export async function hostPolicy(url: string, key: string, secret: string, room: string): Promise<unknown> {
+  const endpoint = new URL('/twirp/livekit.RoomService/GetParticipant', url);
+  endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
+  const now = Math.floor(Date.now() / 1000);
+  const token = sign({ iss: key, sub: 'host', nbf: now - 10, exp: now + 30, video: { room, roomAdmin: true } }, secret);
+  const response = await fetch(endpoint, {
+    method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(4000),
+    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    body: JSON.stringify({ room, identity: 'host' }),
+  });
+  if (!response.ok) return null;
+  const host = await response.json();
+  if (host.identity !== 'host' || !['ACTIVE', 2].includes(host.state) || typeof host.metadata !== 'string') return null;
+  return JSON.parse(host.metadata);
+}

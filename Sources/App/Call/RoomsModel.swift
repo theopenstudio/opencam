@@ -138,7 +138,7 @@ final class RoomsModel: ObservableObject {
     }
 
     private func openCall(_ room: CallRoom) {
-        call.enter(room.id, chat: room.chat.map { ChatLine(at: $0.at, from: $0.from, to: $0.to, name: $0.name, text: $0.text, only: $0.only) })
+        call.enter(room.id, metadata: room.link.flatMap { room.hours?.metadata(link: $0.id) }, chat: room.chat.map { ChatLine(at: $0.at, from: $0.from, to: $0.to, name: $0.name, text: $0.text, only: $0.only) })
     }
 
     // MARK: The list
@@ -237,15 +237,19 @@ final class RoomsModel: ObservableObject {
     /// The room's link, in words. It is made the first time, and stays the same until New Link. nil: why was said.
     func roomLink(_ id: String) -> String? {
         guard let room = find(id)?.room, room.state == .active else { return nil }
+        if let hours = room.hours, !hours.valid || Double(hours.expires) <= Date().timeIntervalSince1970 {
+            onProblem("Set new client hours before copying this link.")
+            return nil
+        }
         if room.link?.works() != true { attempt { try change(id) { $0.replaceLink(with: .init()) } } }
         guard let link = find(id)?.room.link, link.works() else { return nil }
-        return call.link(link, in: id)
+        return call.link(link, in: id, scheduled: room.hours != nil)
     }
 
     /// The link a room will have, for showing it before the room is made.
     func link(of draft: CallRoom) -> String? {
         guard call.missing == nil, let link = draft.link else { return nil }
-        return call.link(link, in: draft.id)
+        return call.link(link, in: draft.id, scheduled: draft.hours != nil)
     }
 
     /// Guest calls are off, or not set up: what to do about it is shown instead.
@@ -363,9 +367,30 @@ final class RoomsModel: ObservableObject {
         return true
     }
 
+    /// A separate project prevents earlier, unrestricted links from addressing a client room.
+    func saveHours(_ hours: ClientHours, name: String, editing id: String?) throws -> String {
+        guard hours.valid, Double(hours.expires) > Date().timeIntervalSince1970, !call.place().site.isEmpty else {
+            throw TakeLibrary.Problem("Choose valid hours, a future expiry and a guest site in Settings, Calls.")
+        }
+        if let id {
+            guard let room = find(id)?.room, room.hours != nil, room.state == .active, here != id, call.room != id else {
+                throw TakeLibrary.Problem("Leave this client room before changing hours.")
+            }
+            try change(id) { $0.hours = hours; $0.replaceLink(with: .init()) }
+            if let old = room.link { call.closeDoor(CallNames.door(id, old.id)) }
+            return id
+        }
+        var draft = CallRoom()
+        draft.schema = CallRoom.clientSchema
+        draft.hours = hours
+        draft.replaceLink(with: .init())
+        return try create(name, draft: draft)
+    }
+
     /// The old link stops working now, and whoever waits with it is told. People in the call stay.
     func newLink(in id: String) {
         guard let was = find(id)?.room, was.state == .active else { return }
+        if was.hours != nil && (here == id || call.room == id) { return onProblem("Leave the client room before replacing its link.") }
         do { try change(id) { $0.replaceLink(with: .init()) } } catch { return onProblem(error.localizedDescription) }
         if let old = was.link { call.closeDoor(CallNames.door(id, old.id)) }
         if id == here { noOneAtTheDoor() }
@@ -385,6 +410,7 @@ final class RoomsModel: ObservableObject {
 
     /// Puts somebody on the room's list. The same person keeps the link they have.
     func add(email: String, name: String, to id: String) throws -> CallRoom.Invite {
+        guard find(id)?.room.hours == nil else { throw TakeLibrary.Problem("Use the client room link.") }
         guard let clean = GuestEmail.clean(email) else { throw TakeLibrary.Problem("Type your guest's whole email address.") }
         if let known = find(id)?.room.invites.last(where: { $0.email == clean && $0.works() }) { return known }
         let one = CallRoom.Invite(email: clean, name: name)
@@ -394,7 +420,7 @@ final class RoomsModel: ObservableObject {
 
     /// Their own link. It is always the same one. nil: it couldn't be made, and why was said.
     func link(_ guest: String, in id: String) -> String? {
-        guard let room = find(id)?.room, let one = room.invite(guest) else { return nil }
+        guard let room = find(id)?.room, room.hours == nil, let one = room.invite(guest) else { return nil }
         return call.link(for: one, in: room.id)
     }
 
@@ -525,7 +551,7 @@ final class RoomsModel: ObservableObject {
 
     /// Asks who waits at the door of the link of the room you are in.
     func lookAtDoor() async {
-        guard let id = here, let room = now?.room, let link = room.link, link.works(), call.phase == .on, call.missing == nil, let secret = call.secret() else {
+        guard let id = here, let room = now?.room, let link = room.link, link.works(), room.hours == nil || room.hours?.deadline() != nil, call.phase == .on, call.missing == nil, let secret = call.secret() else {
             if !door.isEmpty { noOneAtTheDoor() }
             return
         }
@@ -629,7 +655,8 @@ final class RoomsModel: ObservableObject {
 
     /// `clicked`: you did. Without a click only an invite says whose address it is, and it is written down before they get a pass.
     private func letInByLink(_ guest: String, _ visit: String, clicked: Bool = true) {
-        guard call.hasSeat(for: guest), let id = here, let link = now?.room.link, !turned.contains(guest), !out.contains(guest),
+        let hours = now?.room.hours, deadline = hours?.deadline()
+        guard hours == nil || deadline != nil, call.hasSeat(for: guest), let id = here, let link = now?.room.link, link.works(), !turned.contains(guest), !out.contains(guest),
               let one = door.first(where: { $0.id == guest && $0.visit == visit }) else { return }
         let name = label(one), mail = mails[visit], invited = invitedName(one)
         do {
@@ -645,7 +672,7 @@ final class RoomsModel: ObservableObject {
             onProblem(error.localizedDescription)
             guard clicked else { return }
         }
-        guard call.pass(guest, visit: visit, name: name, door: CallNames.door(id, link.id)) else { return }
+        guard call.pass(guest, visit: visit, name: name, door: CallNames.door(id, link.id), until: deadline) else { return }
         if letting[guest] != visit { note(.letIn, who: guest, name: name) }
         letting[guest] = visit
         offerAgain(guest, visit)

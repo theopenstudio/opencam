@@ -4,14 +4,14 @@ import { makeCode, makeDoorCode, readCode, readDoorCode, type DoorCode } from '.
 import { makeKeep, newIdentity, readKeep } from '../../src/server/keep.ts';
 
 const room = 'oc-0123456789abcdef', identity = 'guest-AQIDBAUGBwgJ';
-const link: DoorCode = { room, link: 'AQIDBAUG', expires: 1_893_456_000, host: 'Ariel' };
+const link: DoorCode = { scheduled: false, room, link: 'AQIDBAUG', expires: 1_893_456_000, host: 'Ariel' };
 // OpenCam's Swift tests check these same two.
 const code = 'AwEjRWeJq83vAQIDBAUGcNvYgAVBcmllbLdluriHaIVNRUUXug', keep = 'guest-AQIDBAUGBwgJ.4tJ_NoTu1DPqwfL4t9hDSg';
 
 test('the one link of a room is fixed for fixed input, and reads back', () => {
   assert.equal(makeDoorCode(link, 'secret'), code);
   assert.deepEqual(readDoorCode(code, 'secret'), link);
-  const other = { room: 'oc-ffffffffffffffff', link: '________', expires: 0xffff_ffff, host: 'Zoë' };
+  const other = { scheduled: false, room: 'oc-ffffffffffffffff', link: '________', expires: 0xffff_ffff, host: 'Zoë' };
   assert.deepEqual(readDoorCode(makeDoorCode(other, 's3'), 's3'), other);
   assert.deepEqual(readDoorCode(makeDoorCode({ ...link, host: '' }, 's3'), 's3'), { ...link, host: '' });
 });

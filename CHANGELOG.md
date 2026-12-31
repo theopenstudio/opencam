@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.152 (private calls trial)
+
+- Guests can point on the host’s shared monitor while the host keeps working. Marks are visible in monitor recordings.
+- Client rooms accept new arrivals only during weekly hours in the chosen time zone while the host is present. Replacing or closing a link revokes it.
+
 ## 1.151 (2026-12-31)
 
 - The new What's New guide opens once and can be replayed from Help.

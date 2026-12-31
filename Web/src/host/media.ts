@@ -161,7 +161,7 @@ export function openScreen(source: ScreenSource): ScreenFeed {
   return {
     track,
     next: () => void next(),
-    is: (other) => !!other && other.url === source.url && other.width === source.width && other.height === source.height && other.fps === source.fps,
+    is: (other) => !!other && other.share === source.share && other.url === source.url && other.width === source.width && other.height === source.height && other.fps === source.fps,
     close() {
       closed = true;
       track.stop();

@@ -1699,6 +1699,7 @@ final class AppModel: ObservableObject {
     private var presentWatch: AnyCancellable?
     /// What the guests see now. Only this one is watched.
     private(set) var watched: ScreenCapture?
+    private var watchedDisplay: CGDirectDisplayID?
     private var watchedSize: CGSize?, watchedCrop: CGRect?
 
     private func wireCall() {
@@ -1801,18 +1802,20 @@ final class AppModel: ObservableObject {
         guard let source, let capture = scene.capture(of: source), let size = scene.size(of: source) else {
             watched?.watch(nil)
             (watched, watchedSize, watchedCrop) = (nil, nil, nil)
+            watchedDisplay = nil
             return call.share(nil, crop: nil)
         }
         // Only a window or app has a part with something in it. A monitor is all picture.
         let crop = capture === scene.screen ? scene.crop : nil
-        guard capture !== watched || size != watchedSize || crop != watchedCrop else { return }
+        guard capture !== watched || size != watchedSize || crop != watchedCrop || watchedDisplay != capture.monitorID else { return }
         if capture !== watched {
             watched?.watch(nil)
             let live = call.live
             capture.watch { live.got($0, crop: $1) }
         }
         (watched, watchedSize, watchedCrop) = (capture, size, crop)
-        call.share(size, crop: crop)
+        watchedDisplay = capture.monitorID
+        call.share(size, crop: crop, display: watchedDisplay)
     }
 
     /// A take of the stream may have begun before the stream did, so it lives in that project: the room's own is looked in first, then the others.

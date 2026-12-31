@@ -101,6 +101,8 @@
 {"id":"while-you-present","section":"Presenter mode","entry":"In presenter mode","features":["presenter-mode"],"added":"1.115","updated":"1.146","words":"3e46e522"},
 {"id":"cancel-while-you-present","section":"Presenter mode","entry":"Cancel in presenter mode","features":["presenter-mode","presenting-with-people","the-pill-by-your-face"],"added":"1.127.1","updated":"1.146","words":"a7355cf1"},
 {"id":"back-to-opencam","section":"Presenter mode","entry":"Turn off presenter mode","features":["presenter-mode"],"added":"1.115","updated":"1.148","words":"11d0fb16"},
+{"id":"client-hours-step-by-step","section":"Presenting with people","entry":"Client hours, step by step","features":["client-hours"],"added":"1.152","updated":"1.152","words":"a31629da"},
+{"id":"point-together-step-by-step","section":"Presenting with people","entry":"Point together, step by step","features":["guest-pointers","presenting-with-people"],"added":"1.152","updated":"1.152","words":"9593d632"},
 {"id":"stream-step-by-step","section":"Presenting with people","entry":"Open a room, step by step","features":["presenting-with-people","open-a-room","ways-to-start"],"added":"1.120","updated":"1.149","words":"763a595e"},
 {"id":"stream","section":"Presenting with people","entry":"Open a room","features":["presenting-with-people","open-a-room"],"added":"1.120","updated":"1.149","words":"06d338de"},
 {"id":"recording-with-a-guest","section":"Presenting with people","entry":"Recording with a guest","features":["recording-with-a-guest","recording-rooms","presenter-mode"],"added":"1.138.1","updated":"1.138.1","words":"2915c3bd","tour":"The Open a room stop says it. The first time, the line itself says that it records, with Pause."},

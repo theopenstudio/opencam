@@ -42,6 +42,44 @@ import XCTest
         CallKnock(id: one.guest, name: "Sam", proof: GuestEmail.proof(email ?? one.email, guest: one.guest), visit: visit)
     }
 
+    func testClientHoursRoundTripAndRotateWithoutAnUnrestrictedFallback() throws {
+        let (rooms, call, _, _, _) = try made()
+        call.isAdded = { true }
+        let hours = ClientHours(weekday: 2, start: 540, end: 600, zone: "America/New_York", expires: Int(Date().timeIntervalSince1970) + 86400)
+        let id = try rooms.saveHours(hours, name: "Demo", editing: nil)
+        let first = try XCTUnwrap(rooms.roomLink(id))
+        XCTAssertTrue(first.contains("/j/B"))
+        rooms.reload()
+        XCTAssertEqual(rooms.find(id)?.room.hours, hours)
+        XCTAssertEqual(rooms.roomLink(id), first)
+        XCTAssertThrowsError(try rooms.add(email: "sam@example.com", name: "Sam", to: id))
+        _ = try rooms.saveHours(hours, name: "Demo", editing: id)
+        XCTAssertNotEqual(rooms.roomLink(id), first)
+        call.place = { CallPlace(server: "wss://calls.example.com", key: "k", site: "") }
+        XCTAssertNil(rooms.roomLink(id))
+        rooms.close(id)
+        XCTAssertNil(rooms.roomLink(id))
+    }
+
+    func testClientTimeAndPointerValidation() throws {
+        let hours = ClientHours(weekday: 2, start: 540, end: 600, zone: "America/New_York", expires: 1900000000)
+        let code = RoomLink.Code(room: "oc-00112233445566ff", link: "AQIDBAUG", expires: 1827619200, host: "Sam", scheduled: true)
+        let signed = try code.code(secret: "demo")
+        XCTAssertEqual(try RoomLink.Code(code: signed, secret: "demo")?.code(secret: "demo"), signed)
+        XCTAssertEqual(signed, "BAARIjNEVWb_AQIDBAUGbO9BgANTYW3iNEJCXISgndR49Ms")
+        let formatter = ISO8601DateFormatter()
+        func date(_ time: String) -> Date { formatter.date(from: time)! }
+        XCTAssertNil(hours.deadline(date("2027-01-04T13:59:59Z")))
+        XCTAssertEqual(hours.deadline(date("2027-01-04T14:59:10Z")), date("2027-01-04T15:00:00Z"))
+        XCTAssertNil(hours.deadline(date("2027-01-04T15:00:00Z")))
+        XCTAssertNotNil(hours.deadline(date("2027-07-05T13:00:00Z")))
+        var point: [String: Any] = ["type": "point", "guest": "guest-demo", "visit": "abc", "share": "screen", "x": 0.5, "y": 0, "click": true]
+        XCTAssertEqual(ToApp.read(point), .point(guest: "guest-demo", visit: "abc", share: "screen", x: 0.5, y: 0, click: true))
+        XCTAssertEqual(GuestPointers.location(0.25, 0.75, in: CGSize(width: 1600, height: 900)), CGPoint(x: 400, y: 225))
+        point["x"] = 1.1
+        XCTAssertNil(ToApp.read(point))
+    }
+
     func testTheStudioWakesTheCameraYouUse() {
         XCTAssertTrue(AppModel.shouldWake(chosen: "a", there: ["a", "b"], on: false, declined: false))
         XCTAssertFalse(AppModel.shouldWake(chosen: "a", there: ["a"], on: false, declined: true), "You turned it off")

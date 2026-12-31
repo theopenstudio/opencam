@@ -35,6 +35,11 @@ package enum CallServer {
         ] as [String: Any]], server: server, token: CallToken.admin(key: key, secret: secret, room: room, now: now))
     }
 
+    package static func endHours(room: String, server: String, key: String, secret: String) -> URLRequest? {
+        ask("UpdateParticipant", ["room": room, "identity": CallNames.host, "metadata": "{}"],
+            server: server, token: CallToken.admin(key: key, secret: secret, room: room))
+    }
+
     /// Whoever is in the room, or comes before it goes, is told that it's closed for good and not only empty.
     package static func markClosed(room: String, server: String, key: String, secret: String, now: Date = Date()) -> URLRequest? {
         ask("UpdateRoomMetadata", ["room": room, "metadata": #"{"closed":true}"#], server: server, token: CallToken.admin(key: key, secret: secret, room: room, now: now))

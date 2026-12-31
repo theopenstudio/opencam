@@ -65,10 +65,18 @@ package final class HideBoard: @unchecked Sendable {
     /// Safe from any thread.
     package func hides(app id: String?) -> Bool { list.hides(app: id) }
 
+    private var pointers: Set<CGWindowID> = []
+    package var pointerWindows: Set<CGWindowID> {
+        get { lock.withLock { pointers } }
+        set {
+            let old = lock.withLock { let old = pointers; pointers = newValue; return old }
+            if newValue != old { tell(.ink) }
+        }
+    }
     private var drawn: Set<CGWindowID> = []
     /// The pen's windows, which are in every picture of a monitor. Not part of `list`, which is filled anew by what is hidden.
     package var ink: Set<CGWindowID> {
-        get { lock.withLock { drawn } }
+        get { lock.withLock { drawn.union(pointers) } }
         set {
             let old = lock.withLock { let old = drawn; drawn = newValue; return old }
             if newValue != old { tell(.ink) }

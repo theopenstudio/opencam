@@ -121,6 +121,27 @@ import XCTest
 
     // MARK: The rules both sides build to
 
+    func testClientDoorOutsideHoursCannotBeOpenedByAnAlreadyWaitingBrowser() async throws {
+        let (rooms, call, server, page) = try made()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let day = calendar.component(.weekday, from: Date())
+        let hours = ClientHours(weekday: (day + 2) % 7 + 1, start: 0, end: 1440, zone: "UTC", expires: Int(Date().timeIntervalSince1970) + 604800)
+        let id = try rooms.saveHours(hours, name: "Example", editing: nil)
+        let door = CallNames.door(id, try XCTUnwrap(rooms.find(id)?.room.link?.id))
+        server.doors[door] = [at(a, "PA_old", "Sam")]
+        rooms.enter(id)
+        page().onMessage?(.ready(version: ToApp.version))
+        page().onMessage?(.state(.init(room: .connected)))
+        await rooms.lookAtDoor()
+        XCTAssertTrue(rooms.waiting.isEmpty)
+        rooms.letIn(a, visit: "PA_old")
+        await call.settled()
+        XCTAssertTrue(server.told.isEmpty)
+        XCTAssertThrowsError(try rooms.saveHours(hours, name: "Example", editing: id))
+        await leave(rooms, call)
+    }
+
     func testTheFixedExamples() throws {
         let code = RoomLink.Code(room: "oc-0123456789abcdef", link: "AQIDBAUG", expires: 1_893_456_000, host: "Ariel"), text = "AwEjRWeJq83vAQIDBAUGcNvYgAVBcmllbLdluriHaIVNRUUXug"
         XCTAssertEqual(try code.code(secret: "secret"), text)

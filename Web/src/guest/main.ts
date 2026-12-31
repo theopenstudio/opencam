@@ -1,3 +1,4 @@
+import { POINT, position } from '../core/pointer.ts';
 // The guest page: what someone opens from a link to be on a call with an OpenCam user.
 //
 // The guest sees and hears the host. While the host records, this page records the guest's own camera
@@ -215,6 +216,7 @@ Object.defineProperty(window, '__guest', {
 // ---------------------------------------------------------------- Start
 
 const problems: Record<InviteProblem | 'busy', [string, string]> = {
+  closed: ['Client room closed', 'Check the agreed hours and time zone with your host. They must be in the room with the current link.'],
   missing: ['This link is not complete', 'Part of the link is missing. Ask for it again, and open all of it.'],
   version: ['This link is newer than this page', 'Reload the page. If you still see this, ask for a new link.'],
   server: ['This link does not look right', 'Ask for a new link.'],
@@ -277,7 +279,7 @@ async function askSite(code: string): Promise<(Invite & { room: string }) | { pr
     return good.invite;
   }
   const why = reply?.problem;
-  return { problem: why === 'expired' || why === 'setup' || why === 'busy' ? why : 'token' };
+  return { problem: why === 'closed' || why === 'expired' || why === 'setup' || why === 'busy' ? why : 'token' };
 }
 
 /** What gives this browser the same name at the door again. It says nothing about the person, and lets nobody in. */
@@ -308,7 +310,7 @@ async function start(): Promise<void> {
   const invite = await readInvite();
   if ('problem' in invite) {
     const [title, text] = problems[invite.problem];
-    tell(title, text, invite.problem === 'offline' || invite.problem === 'busy' ? { label: 'Try again', run: () => location.reload() } : undefined);
+    tell(title, text, invite.problem === 'closed' || invite.problem === 'offline' || invite.problem === 'busy' ? { label: 'Try again', run: () => location.reload() } : undefined);
     return;
   }
   page.invite = invite;
@@ -2081,6 +2083,27 @@ const look = { view: 'stage' as View, side: 'left' as 'left' | 'right', share: 0
 
 const stage = (): HTMLElement => $('stage');
 
+let pointing = false, lastPoint = -Infinity, pointingTrack = '';
+function setPointing(active: boolean) {
+  pointing = active;
+  $('point').textContent = active ? 'Stop pointing' : 'Point';
+  $('point').setAttribute('aria-pressed', String(active));
+  $('screen-video').style.cursor = active ? 'crosshair' : '';
+}
+
+function sendPoint(event: PointerEvent) {
+  const room = page.room, video = $<HTMLVideoElement>('screen-video');
+  if (!pointing || !room || !page.inside || over() || event.pointerType === 'touch' || !pointingTrack) return;
+  const click = event.type === 'pointerdown', at = performance.now();
+  if (!click && at - lastPoint < 35) return;
+  const box = video.getBoundingClientRect();
+  const point = position(box.width, box.height, video.videoWidth, video.videoHeight, event.clientX - box.left, event.clientY - box.top);
+  if (!point) return;
+  lastPoint = at;
+  const data = new TextEncoder().encode(JSON.stringify({ ...point, click, share: pointingTrack.slice(6) }));
+  void room.localParticipant.publishData(data, { topic: POINT, reliable: false, destinationIdentities: [HOST_IDENTITY] }).catch(() => undefined);
+}
+
 function showScreen(): void {
   const pub = hostParticipant()?.getTrackPublication(Track.Source.ScreenShare);
   const phone = isPhone(), was = stage().classList.contains('sharing');
@@ -2089,6 +2112,9 @@ function showScreen(): void {
   if (!there && !phone) views(false);
   stage().classList.toggle('sharing', on);
   $('shared').hidden = !on;
+  const track = on && !phone && pub?.trackName.startsWith('point-') ? pub.trackName : '';
+  if (track !== pointingTrack) { pointingTrack = track; setPointing(false); }
+  $('point').hidden = !track;
   $('grip').hidden = !on || phone;
   // The host is the call itself while no screen is shared, so then only your own picture can go.
   stage().classList.toggle('no-host', phone && on && !seen.host);
@@ -2120,6 +2146,9 @@ function wireView(): void {
     remember('oc.share', String(look.share));
     showScreen();
   };
+  $('point').onclick = () => setPointing(!pointing);
+  $('screen-video').onpointermove = sendPoint;
+  $('screen-video').onpointerdown = sendPoint;
   $('view-toggle').onclick = () => views(!!$('views').hidden);
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
     button.onclick = () => {

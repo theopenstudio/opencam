@@ -32,7 +32,7 @@ struct LinkItems: View {
     var body: some View {
         Button("Copy Link") { model.copyLink(one.id) }
         Button("Invite by Email...") { model.copyLink(one.id, mail: true) }
-        if one.room.link != nil { Button("New Link...") { model.askNewLink(one) } }
+        if one.room.link != nil && (one.room.hours == nil || rooms.here != one.id) { Button("New Link...") { model.askNewLink(one) } }
         let old = one.room.invites.filter { $0.works() }
         if !old.isEmpty {
             Menu("Personal Links") { ForEach(old) { i in Button("End \(i.label)'s Link") { rooms.end(i.guest, in: one.id) } } }
@@ -143,6 +143,7 @@ struct RoomPill: View {
                 }
             }
             LinkItems(model: model, rooms: rooms, one: now)
+            Toggle("Guest pointers", isOn: $call.allowsPointers).howTo("Point together, step by step")
             Divider()
             Button("Session Log...") { rooms.logOf = now.id }
             Divider()

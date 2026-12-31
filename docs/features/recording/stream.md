@@ -2,6 +2,12 @@
 
 Show your screen and your face while the people of a [room](podcast.md) watch, talk and write, and record it when you want. It is [Present](present.md) with people in it: all that Present does holds here too. It was called Stream, and there is no special room for it any more.
 
+## Guest pointers
+
+### How to
+
+Share a whole monitor. On the desktop guest page click Point and move over the picture. Click to highlight and click Stop pointing to finish. A mark fades after a short pause. The host can switch Guest pointers off in the room menu or choose Hide pointer in one guest’s People menu. The marks are part of the captured monitor video. They cannot control an app or move the real mouse.
+
 ## Rules
 
 - **Open a room** opens its [card](#the-invite) first. It starts no take and no presenting. Present is turned on inside the room, or alone. Guest calls have to be on and set up for a room with people. Present always works.
@@ -111,6 +117,7 @@ The pill is tested with made-up monitors and people, and its pictures were drawn
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-31 | Guests needed to indicate a place while the host kept working. | Use separate click-through marks in the monitor capture with each guest’s name. |
 | 2026-12-30 | Closing a throwaway take required saving it and old project numbers looked like live calls. | Studio reuses its own project. Only the current room and confirmed occupants count as live. |
 | 2026-12-30 | Moving one face could displace others and only the host could share. | Stack six faces and keep each guest share as an independent picture after browser consent. |
 | 2026-12-29 | Pause, stop and the trash were side by side on the pill, one click each, in the middle of a call. | One big button that never ends it, Marker beside it, and End apart with a question. The trash is only there when you are alone. |

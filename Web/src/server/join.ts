@@ -19,7 +19,8 @@ import { serverAllowed } from '../core/protocol.ts';
 import { readRaw } from './body.ts';
 import { readCode, readDoorCode } from './invite.ts';
 import { makeKeep, newIdentity, readKeep } from './keep.ts';
-import { doorPass, guestToken } from './livekit.ts';
+import { deadline } from './hours.ts';
+import { doorPass, guestToken, hostPolicy } from './livekit.ts';
 import { doorMail, readInvite } from './seal.ts';
 
 export interface JoinSettings {
@@ -35,7 +36,7 @@ export type JoinReply = { url: string; token: string; host: string; check?: stri
  * The same for the one link of a room. `token` is only for the door, `room` is the call's. `mail`: what the page puts at
  * the door for the host. `invited`: the invite's code is good, so the page asks for no email.
  */
-export type DoorReply = { url: string; token: string; host: string; room: string; keep: string; mail?: string; invited?: true } | { problem: 'setup' | 'link' | 'expired' | 'busy' };
+export type DoorReply = { url: string; token: string; host: string; room: string; keep: string; mail?: string; invited?: true } | { problem: 'setup' | 'link' | 'expired' | 'busy' | 'closed' };
 
 function read(settings: JoinSettings): { url: string; key: string; secret: string } | null {
   const url = (settings.LIVEKIT_URL ?? '').trim(), key = (settings.LIVEKIT_API_KEY ?? '').trim(), secret = (settings.LIVEKIT_API_SECRET ?? '').trim();
@@ -57,7 +58,15 @@ export function join(code: string, settings: JoinSettings, now = Date.now()): { 
 /** How long a door pass is good for, in seconds. The page asks for a new one each time it goes to the door. */
 const DOOR_PASS = 3600;
 
-export function knock(body: unknown, settings: JoinSettings, now = Date.now()): { status: number; reply: DoorReply } {
+export async function checkDoor(body: unknown, settings: JoinSettings, lookup = hostPolicy, clock = Date.now) {
+  const set = read(settings);
+  const code = set && readDoorCode((body as { c?: unknown } | null)?.c, set.secret);
+  if (!set || !code || code.scheduled === false || code.expires <= clock() / 1000) return knock(body, settings, clock());
+  const policy = await lookup(set.url, set.key, set.secret, code.room).catch(() => null);
+  return knock(body, settings, clock(), policy);
+}
+
+export function knock(body: unknown, settings: JoinSettings, now = Date.now(), policy?: unknown): { status: number; reply: DoorReply } {
   const set = read(settings);
   if (!set) return { status: 503, reply: { problem: 'setup' } };
   const { url, key, secret } = set, { c, keep, email, invite } = (body && typeof body === 'object' ? body : {}) as { c?: unknown; keep?: unknown; email?: unknown; invite?: unknown };
@@ -65,8 +74,10 @@ export function knock(body: unknown, settings: JoinSettings, now = Date.now()): 
   if (!code) return { status: 404, reply: { problem: 'link' } };
   const seconds = Math.floor(now / 1000);
   if (code.expires <= seconds) return { status: 410, reply: { problem: 'expired' } };
+  const until = code.scheduled === false ? Math.min(code.expires, seconds + DOOR_PASS) : deadline(policy, code, now);
+  if (!until) return { status: 403, reply: { problem: 'closed' } };
   const identity = readKeep(keep, code.room, secret) ?? newIdentity();
-  const token = doorPass({ key, secret, door: `${code.room}-${code.link}`, identity, expires: Math.min(code.expires, seconds + DOOR_PASS), now: seconds });
+  const token = doorPass({ key, secret, door: `${code.room}-${code.link}`, identity, expires: until, now: seconds });
   // An invite says whose email it was sent to, whatever else was typed.
   const invited = readInvite(invite, code.room, code.link, secret);
   const typed = typeof email === 'string' && email.length <= 320 ? cleanEmail(email) : null, address = invited?.email ?? typed;
@@ -126,7 +137,7 @@ export default {
   async fetch(request: Request): Promise<Response> {
     if (request.method === 'POST') {
       if (!limit.ok(address(request), Date.now())) return answer(429, { problem: 'busy' });
-      const { status, reply } = knock(await readBody(request), process.env as JoinSettings);
+      const { status, reply } = await checkDoor(await readBody(request), process.env as JoinSettings);
       return answer(status, reply);
     }
     if (request.method !== 'GET') return new Response(null, { status: 405, headers: { allow: 'GET, POST' } });

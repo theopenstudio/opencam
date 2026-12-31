@@ -188,6 +188,9 @@ package struct CallRoom: Codable, Equatable, Identifiable {
     package var last: Date?
     /// Links for one email each, from before a room had its own. They work until they end.
     package var invites: [Invite] = []
+    /// Client rooms have their own schema so older hosts cannot reopen them without hours.
+    package static let clientSchema = "freethecam.client-room/1"
+    package var hours: ClientHours?
     /// nil until it is copied the first time.
     package var link: Link?
     /// The ids of links that New Link replaced. Whoever still comes with one is told.
@@ -219,6 +222,7 @@ package struct CallRoom: Codable, Equatable, Identifiable {
             for i in (people ?? []).indices { people?[i].turn += 1; people?[i].opened = nil }
         }
         link = new
+        if let hours { link?.until = min(new.until, Date(timeIntervalSince1970: Double(hours.expires))) }
     }
 
     // MARK: Who may come in
@@ -333,7 +337,7 @@ package struct CallRoom: Codable, Equatable, Identifiable {
 
     /// Whether this guest may ask to come in: a link that still works, and the email it was sent to.
     package func knows(_ guest: String, proof: String, now: Date = Date()) -> Bool {
-        guard state == .active, let one = invite(guest), one.works(now) else { return false }
+        guard hours == nil, state == .active, let one = invite(guest), one.works(now) else { return false }
         return GuestEmail.proof(one.email, guest: guest) == proof
     }
 
@@ -346,7 +350,8 @@ package struct CallRoom: Codable, Equatable, Identifiable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let room = try decoder.decode(CallRoom.self, from: Data(contentsOf: file))
-        guard room.schema == schemaName, CallNames.isRoom(room.id) else { throw CocoaError(.fileReadCorruptFile) }
+        let client = room.schema == clientSchema && room.hours?.valid == true && room.link != nil && room.studioName == nil && room.invites.isEmpty
+        guard client || (room.schema == schemaName && room.hours == nil), CallNames.isRoom(room.id) else { throw CocoaError(.fileReadCorruptFile) }
         return room
     }
 

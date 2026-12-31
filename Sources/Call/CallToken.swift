@@ -5,10 +5,10 @@ import Foundation
 /// The claims are the ones in `Web/README.md`, Tokens. The secret never goes in a token, a link or a log.
 package enum CallToken {
     /// The host page's: it joins as `host`, and lasts the length of a long recording day.
-    package static func host(key: String, secret: String, room: String, name: String, now: Date = Date(), lasts: TimeInterval = 6 * 3600) -> String {
+    package static func host(key: String, secret: String, room: String, name: String, now: Date = Date(), lasts: TimeInterval = 6 * 3600, metadata: String? = nil) -> String {
         let at = Int(now.timeIntervalSince1970)
         return sign(Claims(iss: key, sub: CallNames.host, name: name.isEmpty ? nil : name, nbf: at - 10, exp: at + Int(lasts),
-                           video: .init(room: room)), secret: secret)
+                           video: .init(room: room), metadata: metadata), secret: secret)
     }
 
     /// A guest's, for a long link: they set their own name, and can share video without system audio.
@@ -34,9 +34,9 @@ package enum CallToken {
     }
 
     /// Let in: into the call, once, in the next two minutes, under the name you saw.
-    package static func letIn(key: String, secret: String, room: String, identity: String, name: String, now: Date = Date()) -> String {
+    package static func letIn(key: String, secret: String, room: String, identity: String, name: String, now: Date = Date(), until: Date? = nil) -> String {
         let at = Int(now.timeIntervalSince1970)
-        return sign(Claims(iss: key, sub: identity, name: name, nbf: at - 10, exp: at + Int(letInLasts),
+        return sign(Claims(iss: key, sub: identity, name: name, nbf: at - 10, exp: min(at + Int(letInLasts), until.map { Int($0.timeIntervalSince1970) } ?? Int.max),
                            video: .init(room: room, canUpdateOwnMetadata: true, canPublishSources: ["camera", "microphone", "screen_share"])), secret: secret)
     }
 
@@ -63,6 +63,7 @@ package enum CallToken {
         var exp: Int
         var video: Video
         var roomConfig: RoomConfig?
+        var metadata: String?
     }
 
     /// The waiting room, as the call server makes it when the first one comes.
