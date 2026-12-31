@@ -166,6 +166,7 @@
 {"id":"add-a-guest","section":"Studio","entry":"Add a guest","features":["add-a-guest-s-video"],"added":"1.100","updated":"1.100","words":"95073b6e"},
 {"id":"layout-row","section":"Studio","entry":"View row","features":["view-row"],"added":"1.100","updated":"1.132","words":"22d2cbee"},
 {"id":"timeline-rows","section":"Studio","entry":"Timeline rows","features":["timeline-rows"],"added":"1.121","updated":"1.132","words":"efc2d1ea"},
+{"id":"edit-with-skill-step-by-step","section":"Cut","entry":"Edit with skill, step by step","features":["edit-with-skill","skills"],"added":"1.151","updated":"1.151","words":"f85f731d","film":"edit-with-skill"},
 {"id":"cut-in-and-cut-out","section":"Cut","entry":"Cut in and Cut out","features":["cut-split-and-delete"],"added":"1.0","updated":"1.23","words":"c54edee6"},
 {"id":"split","section":"Cut","entry":"Split","features":["cut-split-and-delete","split-one-thing"],"added":"1.0","updated":"1.134","words":"9c00eb05"},
 {"id":"split-one-thing-step-by-step","section":"Cut","entry":"Split one thing, step by step","features":["split-one-thing","cut-split-and-delete"],"added":"1.134","updated":"1.134","words":"82bfb66a","film":"split"},

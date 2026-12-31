@@ -180,18 +180,30 @@ struct EditorHeader: View {
     @Environment(\.fit) private var fit
     /// The new name, while it is typed.
     @State private var naming: String?
+    @State private var choosingSkill = false
+
+    private func chooseSkill() {
+        edit.pause()
+        choosingSkill = true
+    }
 
     var body: some View {
         HStack(spacing: 12) {
             Button { model.closeEditor() } label: { Image(systemName: "chevron.left") }
                 .buttonStyle(.round(34)).focusable(false)
                 .help("Back to your takes.").accessibilityLabel("Back to the Cutting room")
-            title
+            title.tourStop(.takeSkill)
             Button { model.trashOpenTake() } label: { Image(systemName: "trash") }
                 .buttonStyle(.round(30)).focusable(false)
                 .howTo("Delete the take you are editing", "Moves this whole recording to the Trash. Asks first.").accessibilityLabel("Move this take to the Trash")
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    kept; footage; send
+                    Button("Edit with skill", action: chooseSkill).buttonStyle(.pill).fixedSize().focusable(false)
+                        .howTo("Edit with skill, step by step")
+                    overlays; versions; export
+                }
                 HStack(spacing: 10) { kept; footage; send; overlays; versions; export }
                 HStack(spacing: 10) { kept; footage; send; versions; export }
                 HStack(spacing: 10) { footage; send; versions; export }
@@ -205,6 +217,12 @@ struct EditorHeader: View {
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
         .glass(25)
         .modifier(VersionQuestions(model: model))
+        .sheet(isPresented: $choosingSkill) {
+            TakeSkillSheet(content: model.content, take: edit.take) {
+                choosingSkill = false
+                model.go(.jobs)
+            }.id(edit.take.id).kitSheet()
+        }
     }
 
     @ViewBuilder private var versions: some View {
@@ -254,6 +272,7 @@ struct EditorHeader: View {
             .howTo("Rename a take", "\(edit.take.title). Click to rename it.")
             .contextMenu {
                 Button("Rename...") { naming = edit.take.title }
+                Button("Edit with skill...", action: chooseSkill)
                 TranscriptMenuItems(model: model, take: edit.take)
                 Divider()
                 Button("Move to Trash...") { model.trashOpenTake() }

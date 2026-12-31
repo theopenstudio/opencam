@@ -637,6 +637,7 @@ Everything the app does, by area. Click a row to read how.
 - **Keys and passwords covered**: Keys, codes and passwords in a screen recording are covered in the videos you share.
 - **Import a video you filmed separately**: Bring in a video from another camera and line it up with the mic recorded here.
 - **Editing: insert, record over, masking**: Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.
+- **Edit with skill**: Choose a skill for the open take and review the job before it starts.
 - **Overlay ideas**: Review ideas from your transcript as they arrive and choose which overlays to make.
 - **Notes**: Write on the picture for whoever edits the video next. A note is never in the exported picture.
 - **Tags**: Mark what each note should become, such as a photo, a logo or b-roll, and where it goes.
@@ -957,6 +958,10 @@ One meeting per saved take, alone or with guests.
 
 Open a take to edit it. Edits save themselves, and your recording is never changed.
 
+- **Edit with skill, step by step**: 1. Open a take in the Cutting room. Right-click its name and choose Edit with skill. The take is already attached.
+2. Choose a skill and describe the edit. If the list is empty, pick your Skills folder in Settings, Content.
+3. Click Review. Check the take, skill and instructions. Back lets you change them.
+4. Click Start job to let Claude edit this take. Click Open Jobs to follow its progress.
 - **Cut in and Cut out** (`I`, `O`): Cuts from one point to another. Drag the red edges to adjust a cut. To keep that part after all, click Don't cut in the Items panel.
 - **Split** (`C`, `S`): Splits everything at the white line: the picture, the voice, the view, and every layer, caption, mask and note that is there. Then click a side to change, move or delete only that. A split changes nothing in the video by itself, and one Undo takes all of it back. A caption is split only between two words. To split one thing and leave the rest, right-click it.
 - **Split one thing, step by step**: 1. Right-click what you want to split, at the spot where you want it: the Picture row, the Voice row, a bar in the View row, or the bar of a layer, a caption, a mask or a note. 2. Click Split Voice Here, Split Picture Here, Split View Here or Split Here. The rest stays in one piece. 3. The second half is selected. Press Delete on a piece of the voice to silence it, or on a piece of the picture to hide it. 4. To put two halves of a row together again, right-click the second one and click Join with the Part Before.
@@ -1377,6 +1382,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.151**: Right-click the open take’s name and choose Edit with skill. Review the instructions before starting a job.
 - **Version 1.150**: In Overlays, click Suggest Notes to get ideas from the words you kept. Review each idea as it arrives. Only the ones you approve go into Make Approved Overlays.
 - **Version 1.149**: Studio reuses its room. Only occupied rooms and your current room appear under Studio. Discard a take when closing a room or ending a solo session, with a second confirmation and a way back from Trash.
 - **Version 1.148**: In Settings, Storage, back up your whole recording library to a disk, Drive or a folder of your choice. Each copy is checked and kept separately.

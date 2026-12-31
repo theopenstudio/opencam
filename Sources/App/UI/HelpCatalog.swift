@@ -35,6 +35,7 @@ enum HelpCatalog {
             .init(name: "Keys and passwords covered", text: "Keys, codes and passwords in a screen recording are covered in the videos you share.", go: "Cover keys and passwords, step by step"),
             .init(name: "Import a video you filmed separately", text: "Bring in a video from another camera and line it up with the mic recorded here.", go: "Line up a video you filmed separately"),
             .init(name: "Editing: insert, record over, masking", text: "Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.", go: "Record over"),
+            .init(name: "Edit with skill", text: "Choose a skill for the open take and review the job before it starts.", go: "Edit with skill, step by step"),
             .init(name: "Overlay ideas", text: "Review ideas from your transcript as they arrive and choose which overlays to make.", go: "Suggest Notes, step by step"),
             .init(name: "Notes", text: "Write on the picture for whoever edits the video next. A note is never in the exported picture.", go: "Add a note, step by step"),
             .init(name: "Tags", text: "Mark what each note should become, such as a photo, a logo or b-roll, and where it goes.", go: "Tag a note"),
@@ -258,6 +259,7 @@ enum HelpCatalog {
             .init(name: "Timeline rows", text: "Under the View row there is a row for each person and each screen. A bar means it is in the video there, an empty stretch means it is hidden, and stripes mean there is no recording of it there. Click a bar to select it, and Hide or the Delete key hides exactly that bar. Point at an empty stretch and an outline says what a click does: switch to that screen, show it, or add that person. With a screen selected, Show both puts the other one there too. The arrow beside View folds the rows away. Each change can be undone."),
         ]),
         .init(title: "Cut", group: "Editing", note: "Open a take to edit it. Edits save themselves, and your recording is never changed.", entries: [
+            .init(name: "Edit with skill, step by step", text: "1. Open a take in the Cutting room. Right-click its name and choose Edit with skill. The take is already attached.\n2. Choose a skill and describe the edit. If the list is empty, pick your Skills folder in Settings, Content.\n3. Click Review. Check the take, skill and instructions. Back lets you change them.\n4. Click Start job to let Claude edit this take. Click Open Jobs to follow its progress."),
             .init(name: "Cut in and Cut out", keys: ["I", "O"],
                   text: "Cuts from one point to another. Drag the red edges to adjust a cut. To keep that part after all, click Don't cut in the Items panel."),
             .init(name: "Split", keys: ["C", "S"], text: "Splits everything at the white line: the picture, the voice, the view, and every layer, caption, mask and note that is there. Then click a side to change, move or delete only that. A split changes nothing in the video by itself, and one Undo takes all of it back. A caption is split only between two words. To split one thing and leave the rest, right-click it."),
@@ -579,6 +581,7 @@ enum HelpCatalog {
             .init(name: "Export without an add-on", text: "When a take asks for Clear voice and it isn't added, the export asks first. Add it and the export goes on by itself, or export with plain Remove noise. A take that had its voice made before still has it."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.151", text: "Right-click the open take’s name and choose Edit with skill. Review the instructions before starting a job.", go: "Edit with skill, step by step"),
             .init(name: "Version 1.150", text: "In Overlays, click Suggest Notes to get ideas from the words you kept. Review each idea as it arrives. Only the ones you approve go into Make Approved Overlays.", go: "Suggest Notes, step by step"),
             .init(name: "Version 1.149", text: "Studio reuses its room. Only occupied rooms and your current room appear under Studio. Discard a take when closing a room or ending a solo session, with a second confirmation and a way back from Trash.", go: "Leave a room"),
             .init(name: "Version 1.148", text: "In Settings, Storage, back up your whole recording library to a disk, Drive or a folder of your choice. Each copy is checked and kept separately.", go: "Back up your library, step by step"),
@@ -815,6 +818,8 @@ enum HelpCatalog {
               text: "Pick a sound and you are done. Make your own from a recording of a voice you like.", learn: "Sound", panel: "sound"),
         .init(id: "suggest-notes", tour: .editor, areas: [.panel], title: "Suggest Notes",
               text: "In Overlays, click Suggest Notes to get ideas from the words you kept. Review them as they arrive, then click Make Approved Overlays to check your choices before you click Start.", learn: "Suggest Notes, step by step", panel: "overlays", since: "1.150"),
+        .init(id: "take-skill", tour: .editor, areas: [.takeSkill], title: "Edit with skill",
+              text: "Right-click the take’s name and choose Edit with skill. Pick a skill and review what Claude will do before you start the job.", learn: "Edit with skill, step by step", since: "1.151"),
         .init(id: "export", tour: .editor, areas: [.export], title: "Export",
               text: "Final video is ready to post. Raw package is the uncropped camera files, for editing software. You can also copy your video to Claude from here.", learn: "Export"),
 

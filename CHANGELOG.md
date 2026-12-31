@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.151 (2026-12-31)
+
+- Edit with skill in the Cutting room attaches the open take. Choose a skill, review your instructions and start the edit, then follow it in Jobs.
+
 ## 1.150 (2026-12-30)
 
 - In Cutting room → Overlays, Suggest Notes uses your connected AI to propose logos, graphics, headlines and B-roll from the transcript you kept. Jump to each moment, edit the suggestion and approve or reject it as it arrives. Make Approved Overlays opens a brief with only your picks. Nothing is made until you click Start.
