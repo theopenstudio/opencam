@@ -2,13 +2,13 @@ import SwiftUI
 
 /// Which walk around the window. The words are in `HelpCatalog.tourStops`.
 enum TourKind: String, CaseIterable {
-    case recording, editor, notes, jobHistory
+    case recording, editor, notes, jobHistory, storage
 }
 
 /// A part of the window a stop can light up. A part that is not on screen is skipped.
 enum TourArea: String, CaseIterable {
     // Recording.
-    case jobList, start, pickers, jobs, picture, controls, recordingBar, script, screen, addScreen, presenter, room, chat, people, takes
+    case backup, jobList, start, pickers, jobs, picture, controls, recordingBar, script, screen, addScreen, presenter, room, chat, people, takes
     // Editing.
     case editorPicture, timeline, view, editTools, masking, note, panel, export
 }

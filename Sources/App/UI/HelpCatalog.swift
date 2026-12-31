@@ -22,6 +22,7 @@ struct HelpSection {
 enum HelpCatalog {
     static let sections: [HelpSection] = [
         .init(title: "What you can do", group: "What you can do", note: "Everything the app does, by area. Click a row to read how.", entries: [
+            .init(name: "Library backups", text: "Keep a verified copy of your recordings, projects and edits on a disk or in a synced folder.", go: "Back up your library, step by step"),
             .init(name: "Recording and fixing as you go", text: "Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.", go: "Scrap"),
             .init(name: "Screen sharing", text: "Show a window or app while you talk, over you, under you or side by side. Switch any time, even while recording.", go: "Share your screen, step by step"),
             .init(name: "Your desk or a whiteboard, with your iPhone", text: "Your iPhone films your desk from above, or a whiteboard, and it fills the picture with your face over it, as a screen does.", go: "Your iPhone as a second camera, step by step"),
@@ -546,6 +547,10 @@ enum HelpCatalog {
             .init(name: "Separate tracks", text: "Get the camera, the screen, the mic and the transcript of a take as files of their own.\n1. Right-click the take and choose Separate Tracks. In the editor, it's under Export.\n2. You see everything the take is made of, with its length and size.\n3. Click Save on one, or Save All for all of them in a new folder, and pick where.\nEach file is an exact copy of what was recorded, before any cuts. If you added to the take, its pieces are numbered files in a folder. Everyone together is the finished video, with your cuts. If a take has no sound file of its own, you get the sound that is inside the video. Nothing is replaced: a name that is taken gets a number."),
             .init(name: "Most of it left out", text: "If more than half of what you recorded wouldn't be in an export, you're asked first and shown what's missing."),
         ]),
+        .init(title: "Library backups", group: "More", note: "A snapshot includes every file in your current recordings folder. Media stored elsewhere needs its own backup.", entries: [
+            .init(name: "Back up your library, step by step", text: "1. Open Settings, Storage. Click Choose beside External disk, Google Drive or Custom. For Drive, pick a synced folder. For R2, use a mounted folder.\n2. Click Back up for one folder or Back up all. After each saved recording makes a new full copy automatically. Allow space for each copy.\n3. Check Backup log for Verified. This checks local files. Confirm uploads in your sync tool. If a take starts, the copy stops. Retry failed or cancelled copies."),
+            .init(name: "Restore your library, step by step", text: "1. Find a verified Library folder in OpenCam Backups. Download it fully. Ignore incomplete folders.\n2. Copy the whole folder to a new empty location on your Mac. Name the copy OpenCam. Never merge it with existing recordings.\n3. In Settings, General, click Choose beside Recordings go in and select that OpenCam folder. Open a project, play an original and check its versions. Choose your previous folder to switch back."),
+        ]),
         .init(title: "Settings", group: "More", note: "Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.", entries: [
             .init(name: "Where takes go", text: "The folder your recordings are saved in. Takes you already have stay where they are."),
             .init(name: "When you stop a take", text: "In General. Open it in the editor shows the take you just recorded. Stay in the Studio is for many takes in a row: the Studio says that the take is saved, with a button to open it.", go: "After you stop"),
@@ -565,6 +570,7 @@ enum HelpCatalog {
             .init(name: "Export without an add-on", text: "When a take asks for Clear voice and it isn't added, the export asks first. Add it and the export goes on by itself, or export with plain Remove noise. A take that had its voice made before still has it."),
         ]),
         .init(title: "What's new", group: "More", note: "The last few versions. The full list is in the changelog on GitHub.", entries: [
+            .init(name: "Version 1.148", text: "In Settings, Storage, back up your whole recording library to a disk, Drive or a folder of your choice. Each copy is checked and kept separately.", go: "Back up your library, step by step"),
             .init(name: "Version 1.142", text: "Hide a row of the timeline, or one piece: the captions, banners and names shown live, pictures and graphics. Click the eye by the row's name, or right-click and pick Hide This. It stays on the timeline, faded, and nothing is deleted.", go: "Hide on the timeline, step by step"),
             .init(name: "Version 1.141", text: "A recording never ends by accident. In a room one big button records, pauses and continues, and End is small and asks first. Go to any other page, or close the window, and the recording goes on, with the time and a way back always in sight. An unplugged camera or mic no longer ends it. Throwing away, leaving and quitting ask, with Keep Recording first.", go: "End a room's recording"),
             .init(name: "Version 1.140", text: "Take a call's words with you: right-click a take, then Copy Transcript or Save Transcript. Each line says who spoke, by name, with the chat at the end.", go: "Copy the transcript"),
@@ -745,6 +751,8 @@ enum HelpCatalog {
               text: "Add a screen, window or app to show while you talk. Keys 1, 2 and 3 switch how it shows, also while recording.", learn: "Share your screen, step by step"),
         .init(id: "add-screen", tour: .recording, areas: [.addScreen], title: "The plus adds a screen",
               text: "Click it again for another, as many as four. Each screen, window or app is saved as its own file.", learn: "Add screen", since: "1.132"),
+        .init(id: "storage-backups", tour: .storage, areas: [.backup], title: "Keep a second copy",
+              text: "Choose a folder for each destination and click Back up all. Check the backup log before restoring.", learn: "Back up your library, step by step", since: "1.148"),
         .init(id: "job-history", tour: .jobHistory, areas: [.jobList], title: "Jobs by video",
               text: "Open a video, then a Clean up run to see its parts. Pick a job for its log and open Related jobs to compare attempts.", learn: "Jobs", since: "1.144"),
         .init(id: "jobs", tour: .recording, areas: [.jobs], title: "Your iPhone can film your desk",

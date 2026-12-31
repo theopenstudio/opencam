@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.148 (2026-12-30)
+
+- Settings, Storage makes separate, verified copies of the full recording library on demand or after saving a recording. The backup log and restore guide explain how to check and reopen a copy (ARI-1406).
+
 ## 1.144 (2026-12-30)
 
 - Jobs groups work by video. Open a Clean up request to see its parts and compare expanded logs on the right. Search gateway work by ChatGPT or Claude. Stopped cleanup attempts now leave a summary.

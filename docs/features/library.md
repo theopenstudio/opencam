@@ -34,6 +34,15 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 
 ## How to
 
+### Library backups
+
+1. In Settings, Storage, choose an existing parent folder for each destination. Use a synced Google Drive folder or a mounted R2 folder under Custom. No account keys go into OpenCam.
+2. Click Back up beside one folder or Back up all. After each saved recording is off initially. Turning it on makes full snapshots, so plan space accordingly. Cancel stops the batch. Starting a recording also interrupts it. Retry after changes to the library settle.
+3. Look for Verified in Backup log. Wait for your provider to confirm any cloud upload separately. Only the current recordings folder is included. Back up external assets separately.
+4. To restore, download a verified Library folder from OpenCam Backups. Copy the entire folder to a new, empty location and name the copy OpenCam. In Settings, General, choose this folder under Recordings go in. Check project names, play a take and inspect versions. Select the previous folder to go back. Never merge folders or restore an incomplete copy.
+
+### Registered storage
+
 Hover over Storage in the upper right to see the tracked drives and their connection state. Click it to open Settings, Storage, where Register drive adds an external disk and Forget removes its registration.
 
 In Jobs, choose Footage transcript, Footage description or Footage sections to review a pass and leave feedback.
@@ -50,6 +59,8 @@ In Jobs, choose Footage transcript, Footage description or Footage sections to r
 9. Click the x on a Library notice to dismiss it. Try Again and Show Library are still available while their notice is open.
 
 ## Decisions
+
+- 1.148. Keep each backup independent of the per-take handoff. Publish only after reading every file back. Restore by choosing a separate library so the current one stays intact.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

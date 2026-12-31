@@ -147,6 +147,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Finished videos](features/library.md) | Every finished video from your takes. Current and Done, Mark Take as Posted, Play, Copy Caption, Show in Finder | Built, filter logic tested |
 | [Photos](features/library.md) | By day, large, save to Downloads, delete | Built |
 | [Drives and cards](features/library.md) | What is plugged in, how much is free, and which takes on a card to keep. Storage counts configured and registered storage destinations | Built, tested |
+| [Library backups](features/library.md) | Keep verified copies of the recordings folder on disk, in Drive or in a custom folder and restore a copy separately | Built |
 | [Registered storage](features/library.md) | Settings, Storage monitors configured and explicitly registered external disks. The window shows the connected/total count | Filtering and layout tested |
 | [A card opens the app](features/library.md) | Plug in a camera's card and the Library shows what is copied. Waits while you record | Built, not tried with a real card |
 

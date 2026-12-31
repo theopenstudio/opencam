@@ -603,3 +603,7 @@ At every launch, early, and cheap when there is nothing to move, what older vers
 
 Settings, AI, Learning, under Training data has three buttons. Show in Finder opens the folder. Export... copies the whole folder to a place the person picks, as `opencam-training-yyyy-MM-dd/` (` 2`, ` 3` when that is there), and adds `scripts/runs.jsonl` inside the copy: one run on each line, the same fields as a run file, compact with sorted keys, oldest first so the newest is last. The folder itself is only read. Clear... asks first, then moves everything in the folder except `README.md` to the macOS Trash; the app goes on, and every writer makes its folder again when it next writes.
 
+
+## Library backups (1.148)
+
+Each selected parent has an OpenCam Backups folder. A published `Library <UTC timestamp> <UUID>` directory contains the recordings root contents directly, including hidden entries, empty directories, project packages, originals and version files. No paths in these files are rewritten. Verification covers names and file bytes, not filesystem attributes or provider uploads. A hidden `.incomplete-<UUID>` is unpublished staging, never a restore source. Links, special files, nested volumes and read errors fail the copy. The app stores target paths and identities, automatic preference and last 50 log entries in local defaults.

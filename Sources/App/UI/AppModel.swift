@@ -128,6 +128,15 @@ final class AppModel: ObservableObject {
     /// Watches for a click away from the script being edited.
     private var clicks: Any?
     let library = TakeLibrary()
+    lazy var backups: BackupModel = {
+        let store = NSClassFromString("XCTestCase") == nil ? UserDefaults.standard : UserDefaults(suiteName: "backup-tests-" + UUID().uuidString)!
+        let model = BackupModel(defaults: store)
+        model.busy = { [weak self] in
+            guard let self else { return true }
+            return self.mustFinish || self.state != .idle || SnippetModel.shared.isOn
+        }
+        return model
+    }()
     /// Home, Ideas, Skills and Styles.
     let content = ContentModel()
     /// What Home gets from Jobs and the Library. `content` holds them weakly.
@@ -206,6 +215,7 @@ final class AppModel: ObservableObject {
 
     @Published private(set) var state: EngineState = .idle {
         didSet {
+            if state != .idle { backups.cancel() }
             jobs.recording(state != .idle)
             scriptChat.engine(state)
             editorChat.model.engine(state)
@@ -1605,6 +1615,7 @@ final class AppModel: ObservableObject {
 
     /// Does what Settings says happens after each take.
     func sendAfter(_ movie: URL, json: URL?) {
+        backups.saved(library.root)
         let fm = FileManager.default, id = movie.deletingPathExtension().lastPathComponent, wav = movie.deletingPathExtension().appendingPathExtension("WAV")
         let sound = fm.fileExists(atPath: wav.path) ? wav : nil
         // A screen in it is looked at for keys right away, so an export doesn't have to wait.

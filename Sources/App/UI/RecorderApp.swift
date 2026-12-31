@@ -228,7 +228,7 @@ struct SettingsView: View {
                 case .cameras: CameraSettings(model: model).settingsPanel()
                 case .sound: SoundSettings().settingsPanel()
                 case .storage:
-                    StorageSettings(recordings: library, library: model.footageRoom) {
+                    StorageSettings(recordings: library, library: model.footageRoom, backup: model.backups) {
                         if model.page.place == nil || model.edit != nil && model.looking == nil { model.go(.all) }
                         if model.footageRoom.shown != nil {
                             model.footageRoom.showsDrives = true

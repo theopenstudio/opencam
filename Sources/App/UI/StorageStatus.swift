@@ -134,10 +134,26 @@ struct StorageSettings: View {
     @ObservedObject var recordings: TakeLibrary
     @ObservedObject var library: LibraryModel
     @ObservedObject var registry = StorageRegistry.shared
+    let backup: BackupModel
+    @StateObject var tour = TourModel()
     var showLibrary: () -> Void = {}
     @State private var error: String?
 
     var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                BackupSettings(backup: backup, root: recordings.root)
+                KitLine()
+                drivesForm
+            }.padding(24)
+        }
+        .frame(width: 640).frame(idealHeight: 600)
+        .tourLayer(tour, hidden: false) { AppModel.shared.openHowTo($0) }
+        .onAppear { if !backup.busy() { tour.startIfDue(.storage) } }
+        .onDisappear { tour.cancel() }
+    }
+
+    private var drivesForm: some View {
         Form {
             Text("Storage").font(.headline).accessibilityAddTraits(.isHeader)
             Text("Recording destinations and the Footage library and archive are tracked automatically. Register other drives you use with OpenCam.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -161,7 +177,6 @@ struct StorageSettings: View {
             if library.hasFootage { Button("Library drives and cards", action: showLibrary).buttonStyle(.link) }
             if let error { Text(error).foregroundStyle(Kit.amber) }
         }
-        .padding(24).frame(width: 640)
     }
 
     private func choose() {

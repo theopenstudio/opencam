@@ -624,6 +624,7 @@ The same words as the How to card in the app.
 
 Everything the app does, by area. Click a row to read how.
 
+- **Library backups**: Keep a verified copy of your recordings, projects and edits on a disk or in a synced folder.
 - **Recording and fixing as you go**: Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.
 - **Screen sharing**: Show a window or app while you talk, over you, under you or side by side. Switch any time, even while recording.
 - **Your desk or a whiteboard, with your iPhone**: Your iPhone films your desk from above, or a whiteboard, and it fills the picture with your face over it, as a screen does.
@@ -1319,6 +1320,17 @@ Each file is an exact copy of what was recorded, before any cuts. If you added t
 
 ### More
 
+#### Library backups
+
+A snapshot includes every file in your current recordings folder. Media stored elsewhere needs its own backup.
+
+- **Back up your library, step by step**: 1. Open Settings, Storage. Click Choose beside External disk, Google Drive or Custom. For Drive, pick a synced folder. For R2, use a mounted folder.
+2. Click Back up for one folder or Back up all. After each saved recording makes a new full copy automatically. Allow space for each copy.
+3. Check Backup log for Verified. This checks local files. Confirm uploads in your sync tool. If a take starts, the copy stops. Retry failed or cancelled copies.
+- **Restore your library, step by step**: 1. Find a verified Library folder in OpenCam Backups. Download it fully. Ignore incomplete folders.
+2. Copy the whole folder to a new empty location on your Mac. Name the copy OpenCam. Never merge it with existing recordings.
+3. In Settings, General, click Choose beside Recordings go in and select that OpenCam folder. Open a project, play an original and check its versions. Choose your previous folder to switch back.
+
 #### Settings
 
 Click Settings at the bottom left, or press Cmd comma. For AI, see Set up AI. For note tags, the template and the shortest note, see the Notes tab or Notes settings under Notes.
@@ -1347,6 +1359,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.148**: In Settings, Storage, back up your whole recording library to a disk, Drive or a folder of your choice. Each copy is checked and kept separately.
 - **Version 1.142**: Hide a row of the timeline, or one piece: the captions, banners and names shown live, pictures and graphics. Click the eye by the row's name, or right-click and pick Hide This. It stays on the timeline, faded, and nothing is deleted.
 - **Version 1.141**: A recording never ends by accident. In a room one big button records, pauses and continues, and End is small and asks first. Go to any other page, or close the window, and the recording goes on, with the time and a way back always in sight. An unplugged camera or mic no longer ends it. Throwing away, leaving and quitting ask, with Keep Recording first.
 - **Version 1.140**: Take a call's words with you: right-click a take, then Copy Transcript or Save Transcript. Each line says who spoke, by name, with the chat at the end.
