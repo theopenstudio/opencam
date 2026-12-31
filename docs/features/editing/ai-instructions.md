@@ -29,6 +29,8 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 
 ## How to
 
+Under Clean up, Open Meetings leads to summary permission and notes. Summaries use the chosen model with only named speech, without personal instructions or examples.
+
 In Jobs, choose Clean up, Custom cut, Fillers or Repeats to review and rate each AI pass.
 
 1. Open Settings, then AI, then About you, and write a few lines: what you say on purpose, what to never cut, words the transcript gets wrong.
@@ -51,6 +53,7 @@ In Jobs, choose Clean up, Custom cut, Fillers or Repeats to review and rate each
 | 2026-12-15 | Ariel: the prompt for footage must be editable in the settings, and the app must be in charge of every automated AI step. It was fixed in Footage's code, with the model, and neither step could be turned off. | Settings, AI, Footage, and By itself with every automatic step (ARI-653). Footage still does the work, so it goes on with the app closed. |
 | 2026-12-15 | Ariel: describe footage with Sonnet, not Haiku, since Claude is already connected. | Sonnet unless another is picked. It is the same Claude Code, signed in with the person's own plan, that the rest of the app uses. |
 | 2026-12-17 | The run log was separate from Jobs. | AI passes appear in Jobs, including automatic checks. |
+| 2026-12-30 | Summary settings needed a way back to the take. | Open Meetings links the Clean up AI choice to meeting consent. |
 
 ## Code
 

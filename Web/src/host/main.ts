@@ -54,7 +54,8 @@ import {
 } from '../core/protocol.ts';
 import { readFace } from '../core/door.ts';
 import { HELLOS_MOST, Intake, LATER_MOST, NOTES_MOST, Rate, readUpTo } from '../core/limits.ts';
-import type { Piece } from '../core/recorder.ts';
+import { drawFit } from './draw.ts';
+import { PieceRecorder, type Piece } from '../core/recorder.ts';
 import { listen, toApp } from './bridge.ts';
 import { CallCopy } from './callcopy.ts';
 import { openCamera, openMic, openScreen, type Feed, type ScreenFeed } from './media.ts';
@@ -89,6 +90,7 @@ interface Guest {
   copy: CallCopy;
   /** What each segment of the call copy belongs to. */
   copyRuns: Map<number, CopyRun>;
+  screen?: { track: RemoteTrack; video: HTMLVideoElement; timer: ReturnType<typeof setInterval>; recorder?: PieceRecorder };
   /** The part the call copy is recording now. */
   copyPart: { take: string; part: number } | null;
   /** Keys to answer, sent together. */
@@ -350,6 +352,7 @@ function wire(room: Room): void {
   room.on(RoomEvent.TrackUnsubscribed, (track, _pub, p) => {
     track.detach().forEach((el) => el.tagName === 'AUDIO' && el.remove());
     const guest = page.guests.get(p.identity);
+    if (guest?.screen?.track === track) void dropScreen(guest);
     if (guest && track.kind === Track.Kind.Audio && guest.audioTrack === track.mediaStreamTrack) guest.audioTrack = null;
     if (guest) showGuest(guest);
     report();
@@ -419,6 +422,7 @@ function came(participant: RemoteParticipant): Guest | null {
   // What they sent while they waited is here already.
   for (const pub of participant.trackPublications.values()) {
     if (pub.track) onTrack(pub.track as RemoteTrack, pub as RemoteTrackPublication, participant);
+    else if (pub.source === Track.Source.ScreenShare) (pub as RemoteTrackPublication).setSubscribed(true);
   }
   layout();
   return guest;
@@ -560,6 +564,7 @@ async function removeGuest(identity: string): Promise<void> {
   page.guests.delete(identity);
   if (guest.pingTimer) clearTimeout(guest.pingTimer);
   flushAcks(guest);
+  await dropScreen(guest);
   await guest.copy.stop();
   guest.copyPart = null;
   guest.video.srcObject = null;
@@ -572,6 +577,16 @@ function onTrack(track: RemoteTrack, pub: RemoteTrackPublication, participant: R
   if (!guestAllowed(participant.identity)) return;
   sameVisits();
   if (page.strangers.has(participant.identity)) return pub.setSubscribed(false);
+  if (pub.source === Track.Source.ScreenShare) {
+    const owner = page.guests.get(participant.identity);
+    if (!owner || owner.removed || owner.visit !== participant.sid || page.allowed.get(owner.identity) !== owner.visit || track.kind !== Track.Kind.Video) return pub.setSubscribed(false);
+    if (owner.screen?.track !== track) {
+      pub.setVideoQuality(VideoQuality.HIGH);
+      watchScreen(owner, track);
+    }
+    return;
+  }
+  if (pub.source !== Track.Source.Camera && pub.source !== Track.Source.Microphone) return pub.setSubscribed(false);
   if (!page.guests.has(participant.identity)) {
     if (track.kind !== Track.Kind.Video) return void came(participant);
     knock(participant);
@@ -745,6 +760,7 @@ async function record(order: RecordOrder): Promise<void> {
   for (const guest of page.guests.values()) {
     void orderRecord(guest, order);
     startCopy(guest);
+    recordScreen(guest);
   }
 }
 
@@ -771,14 +787,74 @@ async function stop(take: string, part: number): Promise<void> {
   const room = page.room;
   await Promise.all(
     [...page.guests.values()].map(async (guest) => {
+      const screenStopped = stopScreenRecording(guest);
       if (room) {
         await room.localParticipant
           .performRpc({ destinationIdentity: guest.identity, method: RPC.stop, payload: JSON.stringify({ take, part }) })
           .catch(() => undefined);
       }
-      await stopCopy(guest);
+      await Promise.all([stopCopy(guest), screenStopped]);
     }),
   );
+}
+
+// Screen video never attaches to the camera tile or enters the microphone stream.
+function watchScreen(guest: Guest, track: RemoteTrack): void {
+  void dropScreen(guest);
+  const video = document.createElement('video');
+  video.muted = video.autoplay = video.playsInline = true;
+  track.attach(video);
+  const canvas = document.createElement('canvas');
+  canvas.width = 480;
+  canvas.height = 270;
+  const timer = setInterval(() => {
+    if (!video.videoWidth || video.readyState < 2 || guest.screen?.track !== track) return;
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawFit(ctx, video, video.videoWidth, video.videoHeight, canvas.width, canvas.height, 'contain');
+    toApp({ type: 'screenPreview', guest: guest.identity, picture: canvas.toDataURL('image/jpeg', 0.75).split(',')[1]! });
+  }, 500);
+  guest.screen = { video, track, timer };
+  recordScreen(guest);
+}
+
+async function stopScreenRecording(guest: Guest): Promise<void> {
+  const screen = guest.screen;
+  if (!screen) return;
+  const recorder = screen.recorder;
+  delete screen.recorder;
+  await recorder?.stop();
+  await guest.queue;
+}
+
+async function dropScreen(guest: Guest): Promise<void> {
+  const screen = guest.screen;
+  if (!screen) return;
+  const stopped = stopScreenRecording(guest);
+  delete guest.screen;
+  clearInterval(screen.timer);
+  screen.track.detach(screen.video);
+  toApp({ type: 'screenPreview', guest: guest.identity, picture: '' });
+  await stopped;
+}
+
+function recordScreen(guest: Guest): void {
+  const screen = guest.screen, order = page.recording;
+  if (!order || !screen || guest.removed || screen.recorder) return;
+  const segment = nextCopySegment('screen:' + guest.identity);
+  const run = { take: order.take, part: order.part, at: 0, mime: 'video/mp4', width: screen.video.videoWidth, height: screen.video.videoHeight };
+  const failed = () => toApp({ type: 'error', code: 'record', guest: guest.identity, message: 'Could not record the shared screen.' });
+  try {
+    screen.recorder = new PieceRecorder(new MediaStream([screen.track.mediaStreamTrack]), { mime: 'video/mp4', videoBitsPerSecond: 6000000 }, {
+      started(at, mime) { Object.assign(run, { at, mime }); },
+      piece(piece) { sendBackup(guest, segment, run, piece, 'screenPiece'); },
+      stopped(why) { if (why) failed(); },
+    });
+    screen.recorder.start();
+  } catch {
+    delete screen.recorder;
+    failed();
+  }
 }
 
 function nextCopySegment(identity: string): number {
@@ -799,10 +875,10 @@ async function stopCopy(guest: Guest): Promise<void> {
   guest.copyPart = null;
 }
 
-function sendBackup(guest: Guest, segment: number, run: CopyRun, piece: Piece): void {
+function sendBackup(guest: Guest, segment: number, run: CopyRun, piece: Piece, type: 'backup' | 'screenPiece' = 'backup'): void {
   send(guest, async () => {
     toApp({
-      type: 'backup',
+      type,
       guest: guest.identity,
       take: run.take,
       part: run.part,
@@ -1070,6 +1146,9 @@ function letSee(): void {
 
 function allow(guests: Visit[]): void {
   page.allowed = readVisits(guests);
+  for (const guest of page.guests.values()) {
+    if (guest.screen && page.allowed.get(guest.identity) !== guest.visit) void dropScreen(guest);
+  }
   letSee();
   // Let in while they were here already.
   for (const [identity, { participant }] of [...page.strangers]) if (page.allowed.get(identity) === participant.sid) came(participant);
@@ -1082,6 +1161,7 @@ async function remove(identity: string): Promise<void> {
   letSee();
   if (!guest) return;
   guest.removed = true;
+  await dropScreen(guest);
   await tellGuest(identity, { t: 'removed' });
   for (const pub of guest.participant.trackPublications.values()) (pub as RemoteTrackPublication).setSubscribed(false);
   await stopCopy(guest);

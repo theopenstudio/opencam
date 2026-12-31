@@ -153,7 +153,7 @@ A LiveKit token is a JWT signed with HS256 by the API secret. `test/token.ts` ma
 | `video.room` | the room | the same room |
 | `video.roomJoin`, `canPublish`, `canSubscribe`, `canPublishData` | `true` | `true` |
 | `video.canUpdateOwnMetadata` | | `true`, to set their own name |
-| `video.canPublishSources` | | `["camera", "microphone"]` |
+| `video.canPublishSources` | | `["camera", "microphone", "screen_share"]` |
 
 Room names are `oc-` and 16 random hex digits, one room per link. The host must be `host`: guest pages only take orders from that name, and the host page only counts `guest-…` names as guests, because OpenCam makes folders from them.
 

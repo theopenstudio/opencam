@@ -19,9 +19,9 @@ extension AppModel {
         }
         if rooms.here != nil { return !copies || copyRoomLink() }
         let id: String
-        // A new one, never one from before: whoever was let in there could walk into this.
+        // The same default as the invitation card. Named rooms require an explicit choice.
         rooms.reload()
-        do { id = try rooms.create() } catch {
+        do { id = try rooms.openStudioRoom() } catch {
             problem = error.localizedDescription
             return false
         }

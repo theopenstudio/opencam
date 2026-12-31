@@ -144,6 +144,11 @@ final class RoomsModel: ObservableObject {
     // MARK: The list
 
     var active: [Listed] { all.filter { $0.room.state == .active }.sorted { ($0.room.last ?? $0.room.made) > ($1.room.last ?? $1.room.made) } }
+    // Active is the on-disk link state. Only current occupancy belongs in the sidebar.
+    func isLive(_ one: Listed) -> Bool { one.id == here || (inside(one) ?? 0) > 0 }
+    var live: [Listed] { active.filter(isLive) }
+    var studioRoom: Listed? { (active + closed).first { $0.room.studioName == $0.name } }
+
     var closed: [Listed] { all.filter { $0.room.state == .closed }.sorted { ($0.room.closed ?? .distantPast) > ($1.room.closed ?? .distantPast) } }
     var isFull: Bool { active.count >= CallRoom.most }
     var now: Listed? { here.flatMap(find) }
@@ -184,17 +189,33 @@ final class RoomsModel: ObservableObject {
 
     static let fullWords = "Five rooms are open. Close one first. Closing keeps everything in it."
 
-    /// The name a room gets when none is typed.
-    var nextName: String { (1...99).lazy.map { "Room \($0)" }.first { !FileManager.default.fileExists(atPath: Package.url($0, in: library.root).path) } ?? "Room" }
+    var nextName: String {
+        if let studioRoom { return studioRoom.name }
+        let options = ["Studio", "My Studio", "Recording Studio"] + (2...99).map { "Studio \($0)" }
+        return options.first { !FileManager.default.fileExists(atPath: Package.url($0, in: library.root).path) } ?? "Studio"
+    }
 
-    /// A new room, with a project of its own. `name` empty: Room 1, 2 and so on. `draft`: a room whose link was already shown.
+    /// Only the marked default is reusable. Never adopt a project by name or change a different room's link.
+    func openStudioRoom(draft: CallRoom = CallRoom()) throws -> String {
+        if let one = studioRoom {
+            if one.room.state == .closed {
+                guard reopen(one.id, link: draft.link ?? .init()) else { throw TakeLibrary.Problem(isFull ? Self.fullWords : "Studio could not reopen.") }
+            }
+            return one.id
+        }
+        var new = draft
+        new.studioName = nextName
+        return try create(nextName, draft: new)
+    }
+
+    /// Create a separate project even if another room has the same name.
     @discardableResult func create(_ name: String = "", draft: CallRoom = CallRoom()) throws -> String {
         guard !isFull else { throw TakeLibrary.Problem(Self.fullWords) }
-        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines), base = typed.isEmpty ? "Room" : typed
+        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines), base = typed.isEmpty ? nextName : typed
         // A guest you met before gets a room with a number, never the old one's folder.
         var made: String?, first: Error?
         for n in 1...99 {
-            do { made = try library.addProject(typed.isEmpty ? "\(base) \(n)" : n == 1 ? base : "\(base) \(n)", open: false); break } catch { if first == nil { first = error } }
+            do { made = try library.addProject(n == 1 ? base : "\(base) \(n)", open: false); break } catch { if first == nil { first = error } }
         }
         guard let made else { throw first ?? TakeLibrary.Problem("The room could not be made.") }
         let room = draft
@@ -325,13 +346,13 @@ final class RoomsModel: ObservableObject {
     }
 
     /// A closed room, open again: a new link, and the same people, takes and name. Everybody has to be let in or invited again.
-    @discardableResult func reopen(_ id: String) -> Bool {
+    @discardableResult func reopen(_ id: String, link: CallRoom.Link = .init()) -> Bool {
         guard find(id)?.room.state == .closed else { return false }
         guard !isFull else { onProblem(Self.fullWords); return false }
         do {
             try change(id) { r in
                 (r.state, r.closed, r.last) = (.active, nil, Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down)))
-                r.replaceLink(with: .init())
+                r.replaceLink(with: link)
                 // A link of their own from before stays ended. They are on the list by their email.
                 for i in r.invites.indices where r.invites[i].ended == nil {
                     r.ask(r.invites[i].email, name: r.invites[i].name)
@@ -590,6 +611,7 @@ final class RoomsModel: ObservableObject {
 
     /// Lets in the one who is asking now. `visit`: which time they came. A click that comes late never lets in a newer one, who has to be asked about again.
     func letIn(_ guest: String, visit: String) {
+        guard call.hasSeat(for: guest) else { return onProblem("Six people are in the room. Wait for someone to leave.") }
         if CallNames.isVisitor(guest) { return letInByLink(guest, visit) }
         guard let id = here, let room = now?.room, let one = call.state.waiting.first(where: { $0.id == guest && $0.visit == visit }), room.knows(guest, proof: one.proof) else { return }
         if letting[guest] != visit { note(.letIn, who: guest, name: one.name) }
@@ -607,7 +629,7 @@ final class RoomsModel: ObservableObject {
 
     /// `clicked`: you did. Without a click only an invite says whose address it is, and it is written down before they get a pass.
     private func letInByLink(_ guest: String, _ visit: String, clicked: Bool = true) {
-        guard let id = here, let link = now?.room.link, !turned.contains(guest), !out.contains(guest),
+        guard call.hasSeat(for: guest), let id = here, let link = now?.room.link, !turned.contains(guest), !out.contains(guest),
               let one = door.first(where: { $0.id == guest && $0.visit == visit }) else { return }
         let name = label(one), mail = mails[visit], invited = invitedName(one)
         do {

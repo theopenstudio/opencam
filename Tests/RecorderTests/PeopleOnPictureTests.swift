@@ -216,6 +216,23 @@ final class PeopleLiveTests: XCTestCase {
         (model, engine) = (nil, nil)
     }
 
+    func testSixStackedFacesStayWhereTheyWere() throws {
+        scene.linkedChanged(["guest-a", "guest-b", "guest-c", "guest-d", "guest-e"])
+        scene.stackFaces()
+        let boxes = scene.roomFaces.compactMap { scene.scene.card($0)?.box }
+        XCTAssertEqual(boxes.count, 6)
+        XCTAssertEqual(Set(boxes.map(\.x)).count, 1)
+        scene.place(a, at: .init(x: 0.23, y: 0.5, width: 0.1))
+        let kept = scene.scene.card(b)?.box
+        scene.hide(.me)
+        XCTAssertEqual(scene.scene.card(b)?.box, kept)
+        scene.showFaces(only: b)
+        XCTAssertEqual(scene.scene.shownCards, [b])
+        scene.showFaces(only: nil)
+        XCTAssertEqual(scene.scene.card(a)?.box?.x, 0.23)
+        XCTAssertEqual(scene.scene.card(b)?.box, kept)
+    }
+
     func testHidingAndBringingBackWithTwoAndThree() {
         for all in [["guest-a"], ["guest-a", "guest-b"]] {
             scene.linkedChanged(all)

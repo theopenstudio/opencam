@@ -154,6 +154,7 @@ final class AppModel: ObservableObject {
     let pointer = PointerRecorder()
     let chatLog = ChatRecorder()
     /// The take goes on with a whole monitor in it, and OpenCam out of the way.
+    private(set) lazy var floatingControls = FloatingControls(self)
     private(set) lazy var present = PresentModel(self)
     /// Somebody is in the room and nothing is recorded.
     private(set) lazy var notRecording = NotRecording(self)
@@ -170,8 +171,10 @@ final class AppModel: ObservableObject {
         maker.coming = { [weak self] in self?.call.coming($0) != nil }
         maker.now = { [weak self] in self?.library.now($0) ?? $0 }
         maker.host = { Speaker.host() }
+        if NSClassFromString("XCTestCase") != nil { maker.ready = { .no } }
         return maker
     }()
+    lazy var meetings = MeetingBook(transcripts)
     /// Takes whose transcript was asked for and isn't there yet.
     var transcribing: Set<String> = []
     /// Tests copy to a board of their own, and pick the file themselves.
@@ -190,8 +193,10 @@ final class AppModel: ObservableObject {
     private var callMute: AnyCancellable?
     /// The take is stopping, and the call ends when it's closed.
     var leaving: Leaving?
+    // Set only after confirming discard for this take. nil room means solo Studio.
+    var closingDiscard: (movie: URL, room: String?)?
     /// The question about ending the take that runs. The take goes on meanwhile.
-    @Published var ending: EndQuestion? { didSet { if ending != oldValue { present.windows.sync() } } }
+    @Published var ending: EndQuestion? { didSet { if ending != oldValue { present.windows.sync(); floatingControls.updateQuestion() } } }
     var endingGoes: Task<Void, Never>?
     /// For tests, so a question goes away sooner.
     var endingPace = 1.0
@@ -228,6 +233,7 @@ final class AppModel: ObservableObject {
             if state != .idle { transcripts.stop() }
             // A run on a rough take waits, and goes on after it.
             rough.taking(state != .idle)
+            floatingControls.sync()
         }
     }
     @Published var cameras: [DeviceInfo] = []
@@ -415,6 +421,7 @@ final class AppModel: ObservableObject {
     @Published var looking: AppRoom? {
         didSet {
             guard looking != oldValue else { return }
+            floatingControls.sync()
             footageRoom.player.quiet = looking != nil
             if let place = page.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() }
         }
@@ -525,11 +532,17 @@ final class AppModel: ObservableObject {
     /// The one camera picture. Only its parent view changes, so the camera is never disturbed.
     lazy var preview = PreviewNSView(model: self)
 
-    weak var window: NSWindow? { didSet { full.use(window); if let window { hadWindow = true; windowKeeper.keep(window) } } }
+    weak var window: NSWindow? {
+        didSet {
+            full.use(window)
+            if let window { hadWindow = true; windowKeeper.keep(window) }
+            if window !== oldValue, isTaking { floatingControls.sync() }
+        }
+    }
     /// While a take runs, closing the window only hides it.
     private(set) lazy var windowKeeper = WindowKeeper(self)
     /// It is hidden like that now.
-    @Published var windowAway = false
+    @Published var windowAway = false { didSet { floatingControls.sync() } }
     /// The app can go on without its window, for screen recordings. Then nobody sees the camera's picture.
     private var hadWindow = false
     /// The live picture filling the display.
@@ -732,7 +745,15 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkCameraFiles(); self?.finishCutShort() }
         }
-        watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.checkCameraFiles(); self?.listTakes(); if let self { self.footageRoom.use(self.library.takes) } } }
+        watching = library.$takes.receive(on: RunLoop.main).sink { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.checkCameraFiles()
+                self.listTakes()
+                self.footageRoom.use(self.library.takes)
+                self.meetings.load(self.library.everyTake.filter(\.hasMeeting).map(\.movie))
+            }
+        }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) == true } ? nil : event
         }
@@ -1430,7 +1451,7 @@ final class AppModel: ObservableObject {
         let missing = problem
         takeProblems[one.name] = "Cut short. Saved up to here."
         hearTurns(one.movie)
-        if take.podcast { transcripts.later(one.movie) }
+        meetings.start(one.movie)
         sendAfter(one.movie, json: one.json)
         one.note.done()
         return missing
@@ -1516,6 +1537,8 @@ final class AppModel: ObservableObject {
         let dropped = dropOver && over != nil
         let thrown = throwAway, again = recordAfter && whenFinished == nil
         call.takeFinished(result.files.baseName, length: result.durationSeconds, thrown: thrown || result.durationSeconds <= 0)
+        let discard = closingDiscard
+        closingDiscard = nil
         let out = leaving
         leaving = nil
         throwAway = false
@@ -1543,8 +1566,7 @@ final class AppModel: ObservableObject {
         } else if fm.fileExists(atPath: result.files.movie.path), result.durationSeconds > 0 {
             sendAfter(result.files.movie, json: json)
             if over == nil, inPodcast { (studioTake, barTake) = (result.files.movie, result.files.movie) }
-            // With people in it: its transcript is made once their recordings are in.
-            if over == nil, inStudio { transcripts.later(result.files.movie) }
+            if over == nil { meetings.start(result.files.movie) }
         } else {
             handoffChanged(id, .failed("No video was recorded."))
         }
@@ -1572,13 +1594,14 @@ final class AppModel: ObservableObject {
                     guard self.over == over else { return }
                     if let edit, edit.take.id == over.take.id { await edit.landed(movie.lastPathComponent, after: length) { if self.over == over { self.over = nil } } }
                     if self.over == over { self.over = nil }
-                    if inStudio { transcripts.later(over.take.movie) }
+                    meetings.start(over.take.movie)
                     if over.kind == .more {
                         takeProblems[over.take.name] = result.problem
                         if result.problem != nil || cutShort != nil { showInterruptedTake(over.take.movie) }
                     }
                 } catch {
                     self.over = nil
+                    meetings.start(movie)
                     problem = "Could not add the new part: \(error.localizedDescription) Your new recording is in the Takes list."
                     attempt { try Edit.keep(notes, in: movie, of: take); try Guest.attach(to: movie, length: length, marks: marks) }
                     if let second { attempt { try second.keep(partOf: id, startedAt: result.startedAt, camera: "Second camera"); try second.attach(to: movie, marks: marks) } }
@@ -1606,7 +1629,9 @@ final class AppModel: ObservableObject {
         if !placing { tellFinished() }
         // The engine is still telling everyone it is done.
         DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated {
-            if let out { self?.carryOut(out) }
+            if thrown, let discard, discard.movie == result.files.movie {
+                self?.finishDiscardClose(discard.room)
+            } else if let out { self?.carryOut(out) }
             if !again { self?.stayHere() }
             // On Home the camera stays on, as it was.
             if again, out == nil { self?.record() } else if self?.previewAtHome != true { self?.restCamera() }
@@ -1818,7 +1843,7 @@ final class AppModel: ObservableObject {
     private func addLinkGuest(_ movie: URL, _ id: String, _ name: String, _ shots: [Timeline.Picture]) -> Bool {
         if let edit, edit.take.movie.standardizedFileURL == movie.standardizedFileURL {
             edit.addLinkGuest(id, name: name, in: movie, shots, color: call.chat.tints[id])
-            transcripts.later(movie)
+            meetings.start(movie)
             return true
         }
         do {
@@ -1828,7 +1853,7 @@ final class AppModel: ObservableObject {
             return false
         }
         hearTurns(movie)
-        transcripts.later(movie)
+        meetings.start(movie)
         return true
     }
 
@@ -2074,7 +2099,7 @@ final class AppModel: ObservableObject {
         if new == .podcast { wakeForStudio() }
         if new != .cutting { pickNone() }
         if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
-        if new == .cutting || new == .all || new == .finished { library.reload() }
+        if new == .meetings || new == .cutting || new == .all || new == .finished { library.reload() }
     }
 
     func showAround() {
@@ -2538,13 +2563,47 @@ final class AppModel: ObservableObject {
         askTrash([edit.take])
     }
 
+    func answerLastTake(_ take: TakeItem, _ choice: EverywhereSheet.Choice) -> String? {
+        if choice == .cancel { return nil }
+        if let why = lastTakeBlock(take) { return why }
+        if choice == .everywhere {
+            guard FootageHandoff.findTool() != nil else { return "Footage is unavailable. Try again when it is connected." }
+            trashEverywhere([take])
+        } else {
+            trash([take])
+        }
+        return nil
+    }
+
+    func lastTakeBlock(_ take: TakeItem) -> String? {
+        guard state == .idle else { return "Stop recording first." }
+        guard library.takes.contains(where: { $0.id == take.id }), FileManager.default.fileExists(atPath: take.movie.path) else {
+            return "This take moved or is no longer available. Check the Cutting room."
+        }
+        if erasing { return "Footage is moving copies to the Trash. Try again when it finishes." }
+        if backups.status != nil { return "A library backup is running. Try again when it finishes." }
+        let all = allOf([take])
+        if let why = busy(all) { return why }
+        if all.contains(where: { transcribing.contains($0.name) }) { return "OpenCam is making a transcript. Try again when it finishes." }
+        if all.contains(where: { isBusy($0.name) }) { return "This take is still being copied or sent. Try again when it finishes." }
+        if let edit, all.contains(where: { $0.id == edit.take.id }) {
+            if edit.rooming.busy { return "A frame expansion is in progress. Try again when it finishes." }
+            if edit.copying > 0 { return "Files are still being copied into this take. Try again when they finish." }
+        }
+        return nil
+    }
+
+    func trashPrompt(_ takes: [TakeItem], all: [TakeItem]) -> Trashing {
+        let bytes = all.reduce(Int64(0)) { $0 + TakeLibrary.size((try? TakeLibrary.files(of: $1.movie)) ?? []) }
+        return Trashing(takes: takes, question: TakeLibrary.trashQuestion(takes), details: TakeLibrary.trashDetails(takes, size: sizeText(bytes)) + footageNote(all), bytes: bytes)
+    }
+
     /// Asks first.
     func askTrash(_ takes: [TakeItem]) {
         guard !takes.isEmpty else { return }
         let all = allOf(takes)
         if let why = busy(all) { return show(why) }
-        let bytes = all.reduce(Int64(0)) { $0 + TakeLibrary.size((try? TakeLibrary.files(of: $1.movie)) ?? []) }
-        var ask = Trashing(takes: takes, question: TakeLibrary.trashQuestion(takes), details: TakeLibrary.trashDetails(takes, size: sizeText(bytes)) + footageNote(all), bytes: bytes)
+        var ask = trashPrompt(takes, all: all)
         guard hasFootage, !erasing else { return trashing = ask }
         Task {
             ask.copies = await Everywhere.copies(of: all.map(\.movie), tool: FootageHandoff.findTool())
@@ -3524,11 +3583,11 @@ final class AppModel: ObservableObject {
     }
 
     /// Show Tour in the Help menu: the one for what is on screen.
-    func showTour() { runTour(edit != nil && over == nil ? .editor : (room == .jobs ? .jobHistory : .recording)) }
+    func showTour() { runTour(edit != nil && over == nil ? .editor : (room == .meetings ? .meetings : room == .jobs ? .jobHistory : .recording)) }
 
     func runTour(_ kind: TourKind) {
         guard canTour else { return show(state == .idle ? "Finish what you are doing first" : "The tour is not shown while you record") }
-        if kind != .recording, kind != .jobHistory, edit == nil { return show("Open a take first, then the tour has something to show") }
+        if kind != .recording, kind != .jobHistory, kind != .meetings, edit == nil { return show("Open a take first, then the tour has something to show") }
         if kind == .recording, edit != nil { return show("Close the take first, to see the recording tour") }
         full.leave()
         showHelp = false

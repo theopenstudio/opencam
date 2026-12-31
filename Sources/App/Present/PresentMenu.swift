@@ -72,13 +72,13 @@ extension PresentModel {
         menu.items.last?.toolTip = app.isTaking ? "A take keeps its camera from start to end. Stop recording to change it." : "Turn off presenter mode to change it."
         faceItems(menu, kit, shapes: true)
         // With no camera and no guest every view is just the screen.
-        if !faceless || hasGuest {
+        if !usesStudioSources && (!faceless || hasGuest) {
             sub(menu, "View", "rectangle.3.group") { list in
                 let picked = shownView, guest = hasGuest
                 for one in PresentView.allCases { kit.add(list, one.label(guest: guest), one.icon, checked: one == picked) { [weak self] in self?.setView(one) } }
             }
         }
-        let all = there()
+        let all = usesStudioSources ? [] : there()
         if all.count > 1 {
             sub(menu, "Screens", "rectangle.on.rectangle") { list in
                 for one in all {
@@ -118,7 +118,7 @@ extension PresentModel {
         sub(menu, "Move the Pill", "arrow.up.and.down.and.arrow.left.and.right") { fillPill($0, with: kit) }
         kit.add(menu, "Show Controls", "slider.horizontal.3") { [weak self] in self?.setOpen(.all) }
         menu.addItem(.separator())
-        kit.add(menu, "Turn Off Presenter Mode", PresenterModeButton.icon, key: .presenter) { [weak self] in self?.back() }
+        kit.add(menu, "Back to Studio", PresenterModeButton.icon, key: .presenter) { [weak self] in self?.back() }
     }
 
     /// With presenter mode off and several monitors: which to turn it on for, and how they show. From a right-click on the button, the menu bar and the Dock.

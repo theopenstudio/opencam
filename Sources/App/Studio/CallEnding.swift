@@ -66,7 +66,10 @@ extension AppModel {
         alert.messageText = title
         alert.informativeText = text
         for one in answers { alert.addButton(withTitle: one) }
-        alert.buttons.last?.keyEquivalent = "\u{1b}"
+        if answers.last == "Discard Recording and Close Room" {
+            alert.buttons.last?.hasDestructiveAction = true
+            // Esc cancels the sheet. Never bind it to Discard.
+        } else { alert.buttons.last?.keyEquivalent = "\u{1b}" }
         return alert
     }
 

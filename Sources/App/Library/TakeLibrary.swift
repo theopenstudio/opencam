@@ -52,6 +52,7 @@ struct TakeItem: Identifiable, Equatable {
     var editedAt: Date?
 
     var progress = TakeProgress()
+    var hasMeeting = false
     var hasFinishedVideo = false
     var stage: TakeStage { progress.postedAt != nil ? .done : hasFinishedVideo ? .edited : .editing }
 
@@ -235,6 +236,7 @@ final class TakeLibrary: ObservableObject {
             item.editedAt = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         }
         item.progress = (try? TakeProgress.load(for: movie)) ?? .init()
+        item.hasMeeting = files.contains { $0.lastPathComponent == name + ".meeting.json" || $0.lastPathComponent == name + ".meeting.json.journal" }
         item.hasFinishedVideo = Exports.of(movie).contains { $0.isFinishedVideo }
         item.versions = versions?.versions.count ?? 0
         item.more = edit?.more ?? []
@@ -417,7 +419,7 @@ final class TakeLibrary: ObservableObject {
     /// Where the moves since the app opened left each video, by where it was. Kept at once, so whoever holds an old place can ask.
     private var places: [String: URL] = [:]
 
-    private nonisolated static func key(_ url: URL) -> String {
+    nonisolated static func key(_ url: URL) -> String {
         let path = url.standardizedFileURL.path
         return path.hasPrefix("/private/") ? String(path.dropFirst(8)) : path
     }

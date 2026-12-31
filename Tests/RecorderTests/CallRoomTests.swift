@@ -257,7 +257,7 @@ import XCTest
         // As the next start finds them.
         let again = try made().0
         again.reload()
-        XCTAssertEqual(Set(again.active.map(\.name)), ["Dana 2", "Room 1", "Room 2", "Room 3", "Lee"])
+        XCTAssertEqual(Set(again.active.map(\.name)), ["Dana 2", "Studio", "My Studio", "Recording Studio", "Lee"])
         XCTAssertEqual(again.closed.map(\.name), ["Dana"])
     }
 
@@ -482,9 +482,11 @@ import XCTest
         }
         await rooms.look()
         XCTAssertEqual(rooms.inside(other), 1)
+        XCTAssertEqual(rooms.live.map(\.id), [id])
         rooms.read = { _ in nil }
         await rooms.look()
         XCTAssertNil(rooms.inside(other), "No answer, so an old number isn't shown")
+        XCTAssertTrue(rooms.live.isEmpty)
     }
 
     func testWhoIsAtTheDoorOrInIsNotListedAsInvited() throws {

@@ -95,7 +95,7 @@ struct MainView: View {
                     WindowStatus(model: model, library: model.footageRoom, recordings: model.library, jobs: model.jobs)
                         .zIndex(1)
                 }
-                if model.looking != nil { RecordingLine(model: model).padding(.bottom, Kit.gap) }
+                if model.looking != nil, !model.isTaking { RecordingLine(model: model).padding(.bottom, Kit.gap) }
                 // On a full display they lie above the picture, and only what went wrong stays when the buttons go.
                 Notices(model: model)
                     .onHover { full.pointer("notices", over: $0) }
@@ -120,6 +120,9 @@ struct MainView: View {
         .coordinateSpace(name: WindowSpace.name)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .overlay { guides }
+        .overlayPreferenceValue(EndTargets.self) { targets in
+            EndLayer(model: model, controls: model.floatingControls, targets: targets)
+        }
         .tourLayer(model.tour, hidden: model.showHelp || model.showWhatsNew) { model.explain($0) }
         .onChange(of: model.edit?.take.id) { _, now in if now != nil { model.offerTour(.editor) } }
         // What is new in the Studio, the first time you come in. A room that is opening shows its card first.
@@ -163,6 +166,8 @@ struct MainView: View {
         } else if let room = model.looking == nil && model.filmsAtHome ? .home : model.recording ? nil : model.page.content {
             // One branch for Home with a take and without, so the camera's picture stays the same view.
             ContentRoomView(model: model, room: room, go: { model.go(AppRoom($0)) }, toRecord: { model.go(.record) }, toTake: { model.openEditor($0) })
+        } else if model.page == .meetings, !model.recording {
+            MeetingsRoom(model: model, library: model.library, book: model.meetings)
         } else if model.page == .jobs, !model.recording {
             JobsRoom(model: model)
                 .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }
@@ -175,7 +180,6 @@ struct MainView: View {
     /// The How to card and the What's new guide. On their own, or the body is too much for the compiler.
     @ViewBuilder private var guides: some View {
         if model.showHelp { HowToOverlay(model: model).environment(\.windowSize, size) }
-        EndLayer(model: model)
         if model.closingCall { ClosingCall(model: model, call: model.call) }
         // Over the whole window: in a small one the picture has no room for corners to drag.
         if model.recording || model.previewAtHome { LiveCorners(scene: model.scene) } else if model.looking == nil, let edit = model.edit { EditorCorners(edit: edit) }
@@ -190,7 +194,7 @@ struct MainView: View {
         return StageLayout(kind: kind, gap: Kit.gap * max(fit, 0.7), column: fullRecorder ? max(230, 400 * fit) : EditorView.column(kind, fit),
                            picked: fullRecorder || filled ? panelPicked : EditorColumns.picked(EditorColumns.key(kind))) {
             if let edit, !fullRecorder, !filled { EditorHeader(model: model, edit: edit).disabled(true).stage(.top) } else {
-                RecordBar(model: model)
+                RecordBar(model: model).tourStop(.sessionHeader)
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { nameHeight = $0 }
                     .overPicture(full, "name").stage(.top)
             }
@@ -311,6 +315,11 @@ private struct RecordBar: View {
                 ProjectPill(model: model, library: library, words: words)
             }
             TopTime(state: model.state, clock: model.clock, base: model.before, not: model.notRecording)
+            if model.isTaking, model.over == nil {
+                SessionEnd { model.end(.session) }
+                Button { model.floatingControls.show() } label: { Image(systemName: "pip.enter") }
+                    .buttonStyle(.pill).accessibilityLabel("Floating controls").howTo("Floating controls")
+            }
             // Last, at the panel's own side.
             if model.over == nil, model.inPodcast { PanelButton(floating: model.floating, rooms: model.rooms, words: words) }
         }
@@ -689,7 +698,7 @@ struct ControlBar: View {
             StartButton(title: model.placing ? "Saving" : model.count != nil ? "Starting" : "Record", line: lines ? StartWay.record.line : nil,
                         key: stacked ? "" : "R", icon: "record.circle", filled: true, help: "Record", shows: .record, stacked: stacked) { model.pressRecord() }
                 .disabled(!model.prepared || model.placing || model.startingContinuation || model.count != nil || starting)
-            StartButton(title: "Add screen", line: lines ? StartWay.screen.line : nil, icon: "plus.rectangle.on.rectangle", help: "Add screen", shows: .screen, stacked: stacked) { scene.addScreen() }
+            StartButton(title: "Add screen", line: lines ? StartWay.screen.line : nil, icon: "plus.rectangle.on.rectangle", help: "Add screen", shows: .screen, stacked: stacked) { scene.pickScreens() }
                 .disabled(present.phase != .off).tourStop(.addScreen)
             StreamButton(present: present, title: starting && present.streams ? "Starting" : "Open a room", line: lines ? StartWay.room.line : nil, stacked: stacked).tourStop(.room)
         }
@@ -706,7 +715,7 @@ struct ControlBar: View {
 
     /// The same Add screen as over the picture, for while a take runs.
     private func addScreen(iconOnly: Bool) -> some View {
-        ControlButton(iconOnly ? "" : "Add screen", "", "plus.rectangle.on.rectangle", help: "Add screen") { scene.addScreen() }
+        ControlButton(iconOnly ? "" : "Add screen", "", "plus.rectangle.on.rectangle", help: "Add screen") { scene.pickScreens() }
             .disabled(model.state == .finishing || present.phase != .off)
             .accessibilityLabel("Add screen")
             .environment(\.keylessControls, true)
@@ -738,11 +747,6 @@ struct ControlBar: View {
                 StudioMore(model: model, prompter: prompter, call: model.call)
             }
             .frame(maxWidth: most)
-            // Apart from the big one, and smaller: it asks first.
-            if model.isTaking {
-                ControlButton("End", "Cmd .", "stop.fill", help: "End a room's recording") { model.end(.stop) }
-                    .frame(width: 58 * max(fit, 0.8)).padding(.horizontal, 6 * fit)
-            }
             // Its name fits next to its picture. In a tight row it and Presenter mode have set widths, which are taken first: a range is
             // offered only an even share, and the row ran off the window.
             FullPictureButton(model: model, full: model.full).frame(minWidth: 172 * fit * fit, maxWidth: tight ? 172 * fit * fit : 190)
@@ -765,7 +769,7 @@ struct ControlBar: View {
     @ViewBuilder private var extras: some View {
         if model.over != nil {
             small(model.over?.kind == .more && !model.isTaking ? "Go to Cut" : "Cancel", "Esc", model.over?.kind == .more && !model.isTaking ? "scissors" : "xmark",
-                  help: model.over?.kind == .more ? "Continue recording" : "Record over") { model.cancelOver() }.disabled(model.placing || model.state == .finishing)
+                  help: model.over?.kind == .more ? "Continue recording" : "Record over") { model.cancelOver() }.endTarget(.part).disabled(model.placing || model.state == .finishing)
         } else if model.canRecoverTake {
             HStack(spacing: 8) {
                 small("Go to Cut", "", "scissors", help: "If something goes wrong") { model.recoverTake(continueRecording: false) }
@@ -775,8 +779,8 @@ struct ControlBar: View {
             // The Studio has these in More.
             HStack(spacing: 8) {
                 if model.isTaking {
-                    small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.end(.restart) }
-                    small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.end(.cancel) }
+                    small("Restart", "Cmd R", "arrow.counterclockwise", help: "Restart") { model.end(.restart) }.endTarget(.restart)
+                    small("Cancel recording", "Cmd Delete", "trash", help: "Cancel recording") { model.end(.cancel) }.endTarget(.cancel)
                 }
                 if model.filmsAtHome {
                     Button { model.openInRecord() } label: {
@@ -824,7 +828,9 @@ struct ControlBar: View {
     @ViewBuilder private var ownTransport: some View {
         let paused = model.state == .paused
         if model.isTaking {
-            ControlButton("Stop", "Cmd .", "stop.fill", help: "Stop", tint: .red, filled: true) { model.end(.stop) }
+            if model.over != nil || model.filmsAtHome {
+                SessionEnd { model.end(.session) }
+            }
         } else {
             let continuing = model.over?.kind == .more || model.canRecoverTake
             ControlButton(model.state == .finishing || model.placing ? "Saving" : model.warming || model.startingContinuation || model.count != nil ? "Starting" : continuing ? "Continue Recording" : "Record",

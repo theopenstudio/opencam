@@ -5,10 +5,10 @@ Show your screen and your face while the people of a [room](podcast.md) watch, t
 ## Rules
 
 - **Open a room** opens its [card](#the-invite) first. It starts no take and no presenting. Present is turned on inside the room, or alone. Guest calls have to be on and set up for a room with people. Present always works.
-- People can be brought in in the middle of a take, and while you present alone: **Copy link** under the arrow on the pill, or **Let Someone Join** in the menu. A new room is made for it, and the take goes on in the same file.
+- People can be brought in in the middle of a take, and while you present alone: **Copy link** under the arrow on the pill, or **Let Someone Join** in the menu. The current room or reusable Studio room supplies the link, and the take goes on in the same file.
 - A room's link has no mark at its end. One from before that ends in `#stream` still works, and its page says call like any other.
 - Whoever has the copied link waits. Their picture and name show at the pill by your face: **Let in** or **Not now**. Only a browser you let in before and the first browser to open an emailed invite come in by themselves, while you are in the room: see [Who may come in](podcast.md#who-may-come-in).
-- People can join at any time, also in the middle of a take, with the same link. Each floats beside the others, has a place of their own in the video and a recording of their own from when they came. Up to four are in the picture at once. Anyone after that is heard and recorded, and is not in the picture. With three or four their faces are smaller, also when yours is large.
+- People can join at any time, also in the middle of a take, with the same link. Each floats beside the others, has a place of their own in the video and a recording of their own from when they came. The host and up to five guests fit. Guests start in a column beside the host.
 - They see the monitor you are on, live, and never one that isn't ticked.
 - **Hide from Screen**, under the arrow on the pill, and in the menu bar and the Dock, keeps [apps and windows](hide-from-screen.md) out of the picture.
 - **View**, switched while recording: Faces Over the Screen, Faces Beside the Screen, Faces Above the Screen, Just Us (Just Me with nobody there) and Only the Screen.
@@ -20,7 +20,7 @@ Show your screen and your face while the people of a [room](podcast.md) watch, t
 
 - **Open a room** opens a dark card in the middle of the window. Nothing is recorded, no call is open and nobody can come in before you are in the room.
 - The name, the link with **Copy link**, and a line for one or more email addresses with **Email it**, which [sends the invite](#email-it). An address that isn't one is said under the line, and then nothing is sent. Copying or mailing makes the room, so the link is its own from then on.
-- **Your rooms** are under it: **Go in** for an active one, **Open again** for a closed one. With five active, the card says so and each has **Close room**.
+- **Your rooms** are under it: **Go in** for a live or saved one, **Open again** for a closed one. With five active, the card says so and each has **Close room**.
 - **Invite by Email** for a room there is opens the same card for it, with **Go in** when you aren't in it.
 - Return opens the room, and in the email line it mails, so going in is never a slip there. Esc cancels.
 - With guest calls off or not set up, the card says what is missing, with the button to that place in Settings, and shows no link.
@@ -83,6 +83,12 @@ Show your screen and your face while the people of a [room](podcast.md) watch, t
 
 ## How to
 
+Choose **Open a room** to reuse Studio, enter a separate name, or find saved and closed rooms. Leave keeps a link working for returning guests. Close room ends that link.
+
+In People or under the Presenter arrow, choose **Faces** and **Stack vertically**. Drag one face, choose **Only** with a name, **Show both** or **Show all**. Use each person’s menu to hide or restore just them.
+
+A guest clicks **Share screen** in a supported desktop browser, reads the recording notice and picks a source. **Stop sharing** or the browser’s stop button ends the share. Hover over **Screens** to compare their screen and yours. During recording the Mac keeps the incoming picture without screen audio. In the editor add the named screen from its own row, then drag or resize it.
+
 1. Set up guest calls once, in Settings, Calls. See [Studio rooms](podcast.md).
 2. Click **Open a room**, on Home or in the Studio.
 3. Click Copy link and send it, or type email addresses and click [Email it](#email-it). Then click Open room.
@@ -105,6 +111,8 @@ The pill is tested with made-up monitors and people, and its pictures were drawn
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | Closing a throwaway take required saving it and old project numbers looked like live calls. | Studio reuses its own project. Only the current room and confirmed occupants count as live. |
+| 2026-12-30 | Moving one face could displace others and only the host could share. | Stack six faces and keep each guest share as an independent picture after browser consent. |
 | 2026-12-29 | Pause, stop and the trash were side by side on the pill, one click each, in the middle of a call. | One big button that never ends it, Marker beside it, and End apart with a question. The trash is only there when you are alone. |
 | 2026-12-29 | "While I'm doing live recording, I need to be able to move the chat around, and also it shouldn't be a pop-up window. It should be a pop-up window that goes above our heads, and you can minimize it or just peek into it." The chat hung on the pill, at one size and place, and in the Studio it was a tab of the Side panel | One floating chat for both, to drag, resize, minimize and peek into. The block on the pill and the tab are gone, so there is one chat and not three. New messages are still said by the pill: that notice was asked for the day before, and only the chat moved out of it |
 | 2026-12-29 | "And make this chat persistent." It went with presenter mode, with the panel and with another page | It stays as long as the call, and its place, size and form are remembered for each set of monitors. Only Hide Chat puts it away |

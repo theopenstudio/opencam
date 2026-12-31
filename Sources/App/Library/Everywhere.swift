@@ -69,6 +69,10 @@ struct EverywhereSheet: View {
     let model: AppModel
     let what: AppModel.Trashing
 
+    /// The sidebar owns its popover and rechecks the take before accepting either choice.
+    enum Choice { case cancel, local, everywhere }
+    var choose: ((Choice) -> Void)?
+
     /// Drives to plug in.
     private var away: [String] { Set(what.copies.filter { !$0.plugged }.compactMap(\.drive)).sorted() }
 
@@ -90,18 +94,20 @@ struct EverywhereSheet: View {
             Text(away.isEmpty ? "Deleting everywhere may leave no full-quality copy. Once you empty the Trash, it's gone." : "To delete everywhere, plug in \(away.formatted(.list(type: .and))) first.")
                 .font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.warn).fixedSize(horizontal: false, vertical: true)
             HStack {
-                Button("Cancel", role: .cancel) { model.trashing = nil }.keyboardShortcut(.cancelAction).help("Deletes nothing.")
+                Button("Cancel", role: .cancel) { if let choose { choose(.cancel) } else { model.trashing = nil } }.keyboardShortcut(.cancelAction).help("Deletes nothing.")
                 Spacer()
                 Button("Delete Everywhere", role: .destructive) {
+                    if let choose { return choose(.everywhere) }
                     model.trashing = nil
                     model.trashEverywhere(what.takes)
                 }
                 .tint(.red).disabled(!away.isEmpty).howTo("Delete everywhere")
                 Button("Only from OpenCam") {
+                    if let choose { return choose(.local) }
                     model.trashing = nil
                     model.trash(what.takes)
                 }
-                .buttonStyle(.pillMain).keyboardShortcut(.defaultAction).help("Moves it to the Trash here. Footage keeps its copy.")
+                .buttonStyle(.pillMain).keyboardShortcut(choose == nil ? .defaultAction : nil).help("Moves it to the Trash here. Footage keeps its copy.")
             }
         }
         .padding(20).frame(width: 480)

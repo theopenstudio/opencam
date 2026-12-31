@@ -65,6 +65,20 @@ final class StreamGuestsTests: XCTestCase {
         return call
     }
 
+    func testSeparateScreenIsEditableAndSilent() throws {
+        let movie = dir.appendingPathComponent("REC_1.mov"), id = Guest.screenPrefix + "a"
+        var t = Timeline(marks: [], splits: [], removed: [])
+        let shot = Timeline.Picture(file: "share.mov", offset: -2, length: 3, start: 2, end: 5)
+        t.addLinkGuest(id, name: "A’s screen", in: movie.lastPathComponent, [shot], layouts: SceneFile(), has: [.me])
+        XCTAssertTrue(try XCTUnwrap(t.guest(id)).voices.isEmpty)
+        XCTAssertTrue(t.cards(for: movie).contains(.guest(id)))
+        XCTAssertNil(t.scenes)
+        let scene = SceneLayout().showing(.guest(id), has: t.cards(for: movie), .wide)
+        let moved = scene.with(.guest(id)) { $0.box = .init(x: 0.4, y: 0.3, width: 0.3) }
+        XCTAssertEqual(moved.card(.guest(id))?.box?.x, 0.4)
+        XCTAssertEqual(moved.card(.me), scene.card(.me))
+    }
+
     func testPlacesGoByWhoCameFirst() async throws {
         let page = try echo(), call = madeUpCall(page)
         var told: [[String]] = []
@@ -79,16 +93,17 @@ final class StreamGuestsTests: XCTestCase {
         XCTAssertEqual(call.cards, ["guest-2", "guest-1"])
         here(page, [1, 2])
         XCTAssertEqual(told, [["guest-2"], ["guest-2", "guest-1"]])
-        // Five: the last has no card, and is in the call all the same.
+        // Five guests and the host fit. No seventh person is admitted.
         here(page, [2, 1, 3, 4, 5])
-        XCTAssertEqual(call.cards, ["guest-2", "guest-1", "guest-3", "guest-4"])
+        XCTAssertEqual(call.cards, ["guest-2", "guest-1", "guest-3", "guest-4", "guest-5"])
         XCTAssertEqual(call.guests.count, 5)
-        XCTAssertNil(call.size(of: "guest-5"))
-        // Gone while somebody has no place: that one gets it, until they are back.
+        XCTAssertNotNil(call.size(of: "guest-5"))
+        XCTAssertFalse(call.hasSeat(for: "guest-6"))
+        // A dropped connection keeps its place.
         here(page, [2, 3, 4, 5])
-        XCTAssertEqual(call.cards, ["guest-2", "guest-3", "guest-4", "guest-5"])
+        XCTAssertEqual(call.cards, ["guest-2", "guest-1", "guest-3", "guest-4", "guest-5"])
         here(page, [2, 1, 3, 4, 5])
-        XCTAssertEqual(call.cards, ["guest-2", "guest-1", "guest-3", "guest-4"])
+        XCTAssertEqual(call.cards, ["guest-2", "guest-1", "guest-3", "guest-4", "guest-5"])
         call.remove("guest-2")
         XCTAssertEqual(call.cards, ["guest-1", "guest-3", "guest-4", "guest-5"])
         XCTAssertEqual(call.shown, "guest-1")

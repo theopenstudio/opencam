@@ -105,20 +105,20 @@ final class StudioOneTests: XCTestCase {
         XCTAssertTrue(model.canRecoverTake)
     }
 
-    func testEveryActiveRoomIsARow() throws {
+    func testOnlyLiveRoomsAddRows() throws {
         func height(_ small: Bool) -> Double {
             NSHostingController(rootView: Sidebar(model: model, library: model.library, footage: model.footageRoom, jobs: model.jobs, content: model.content, tight: small).fixedSize(horizontal: false, vertical: true))
                 .sizeThatFits(in: NSSize(width: Sidebar.width(small: small), height: 2000)).height
         }
         XCTAssertEqual(rooms.active.count, 0)
         let none = height(false), narrow = height(true)
-        _ = try rooms.create("Show")
-        let one = height(false)
+        let show = try rooms.create("Show")
         _ = try rooms.create("Another")
         _ = try rooms.create()
-        let three = height(false)
-        XCTAssertGreaterThan(one, none + 20)
-        XCTAssertGreaterThan(three, one + 40)
+        XCTAssertEqual(height(false), none, accuracy: 1)
+        model.enterRoom(show)
+        XCTAssertGreaterThan(height(false), none + 20)
+        XCTAssertEqual(rooms.live.map(\.id), [show])
         XCTAssertEqual(height(true), narrow, accuracy: 1, "Narrow, the rooms are the count under the mouse")
     }
 

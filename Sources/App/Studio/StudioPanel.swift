@@ -252,6 +252,7 @@ private struct PeopleView: View {
                 HStack(spacing: 8) { heading; Spacer(minLength: 8); status }
                 VStack(alignment: .leading, spacing: 3) { heading; status }
             }
+            if !call.guests.isEmpty { RoomPictures(call: call, scene: scene) }
             YouCard(model: model, call: call, scene: model.scene)
             ForEach(call.guests) { guest($0) }
             if scene.recordsSound { callWindow }
@@ -457,7 +458,7 @@ private struct RoomFooter: View {
                 if let now = rooms.now {
                     HStack(spacing: 8) {
                         Button("Leave") { model.askLeave() }.buttonStyle(.pill).howTo("Leave a room", "Leave. It asks whether the room stays active or is closed.")
-                        Button("Close room") { model.askClose(now) }.buttonStyle(.pill(tint: Kit.stop)).howTo("Leave a room", "Close room. Its link stops and nobody can come in. Everything recorded stays.")
+                        Button("Close room") { model.askClose(now) }.buttonStyle(.pill(tint: Kit.stop)).howTo("Leave a room", "Close room. Its link stops and nobody can come in. Choose whether to save or discard the current recording.")
                     }
                     .disabled(busy)
                     .tourStop(.room)

@@ -40,6 +40,8 @@ Find, name, sort and trash what you recorded.
 
 ## How to
 
+Click the trash can beside the last take above How to. Check its name, then click Move to Trash or Cancel. If the take is busy, wait for the work shown there to finish and click Try Again. A separate folder copy stays. Put it back restores the original.
+
 In Record, edit the suggested next take name before recording. Click the folder pill labeled Project if no folder is selected; after selecting one it displays that folder name. New unassigned takes still go to Unsorted.
 
 1. Open the Cutting room, on the left. Click a take to edit it, or use the arrow keys and Return. Right-click a take, or click its three dots, to show it in Finder, see its exports, save the finished video to a folder, move it or trash it.
@@ -55,6 +57,7 @@ In Record, edit the suggested next take name before recording. Click the folder 
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | Clicking the last take’s trash can could appear to do nothing during a copy check. | Use the saved movie while the library refreshes. Give it a separate target and ask beside it. Show busy reasons there and check again before moving anything (ARI-1412). |
 | 2026-12-29 | The four pictures of a take that go to Claude could show a password. | They are covered on the Mac first (ARI-1336). |
 | 2026-12-28 | A new take could only be filed by going to the Cutting room and dragging it onto a folder, and a new project had to be made first, apart from the take. | A Project menu right after Stop, with New project from this... (ARI-1264). The project picked there is also where the next takes go. |
 | 2026-12-27 | The take that was open in the editor could not be deleted there. You had to go back and find it. | A trash can beside its name, with the same question. |

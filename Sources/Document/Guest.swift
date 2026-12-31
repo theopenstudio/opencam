@@ -6,6 +6,8 @@ package struct Guest: Codable, Equatable, Identifiable {
     /// Also in the layouts: the card `guest:<id>`, for a guest with a picture of their own.
     package var id: String
     package var name: String
+    /// Reserved for host-recorded display video. Never an identity admitted at the door.
+    package static let screenPrefix = "guest-screen-"
     /// The files with their voice, for each recording. Their time is the recording's time plus `offset`.
     package var voices: [String: [Timeline.Picture]]
     /// The files with their picture, the same way. nil: they are on the shared screen.
@@ -147,9 +149,11 @@ extension Timeline {
         guests = all
         guard !new.isEmpty else { return }
         all[i].pictures = (all[i].pictures ?? [:]).merging([movie: (all[i].pictures?[movie] ?? []) + new]) { $1 }
-        all[i].voices[movie] = (all[i].voices[movie] ?? []) + new
+        if !id.hasPrefix(Guest.screenPrefix) { all[i].voices[movie] = (all[i].voices[movie] ?? []) + new }
         guests = all
 
+        // A share is available in the editor without changing the recorded composition.
+        guard !id.hasPrefix(Guest.screenPrefix) else { return }
         let card = CardSource.guest(id)
         var changes = scenes?[movie] ?? layouts.changes
         if changes.isEmpty { changes = [.init(at: 0, scene: SceneLayout())] }

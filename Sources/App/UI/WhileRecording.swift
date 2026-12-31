@@ -15,7 +15,7 @@ extension AppModel {
         showCamera = false
         looking = new
         if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
-        if new == .cutting || new == .all || new == .finished { library.reload() }
+        if new == .meetings || new == .cutting || new == .all || new == .finished { library.reload() }
     }
 
     /// The page the take, or your room, is on.
@@ -143,7 +143,7 @@ struct RecordingLine: View {
                 Button { model.marker() } label: { face("Marker", "bookmark.fill", words) }
                     .buttonStyle(.pill).howTo("Marker", "Marks this moment.\(key(.marker))").accessibilityLabel("Marker")
             }
-            if model.isTaking { EndButton(model: model, words: words) }
+            if model.isTaking { SessionEnd { model.end(.session) } }
             Button { model.backToTake() } label: { face(model.inRoom ? "Back to the room" : "Back to it", "arrow.uturn.backward", words) }
                 .buttonStyle(.pillMain).howTo("Keep recording on another page", "Shows the recording again. It never stopped.").accessibilityLabel("Back to the recording")
         }
@@ -207,23 +207,5 @@ struct RollButton: View {
         .disabled(model.state == .finishing || model.placing || model.warming || model.count != nil || model.state == .idle && !model.prepared)
         .howTo("Pause, Resume", "Records, pauses and continues." + (SnippetMenu.hasKey ? " Or press \(SnippetKey.record.shown), from any app." : ""))
         .accessibilityLabel(face.name)
-    }
-}
-
-/// Small, and apart from the big one. In a room it asks. By yourself it is Stop.
-struct EndButton: View {
-    @ObservedObject var model: AppModel
-    var words = true
-
-    var body: some View {
-        Button { model.end(.stop) } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "stop.fill")
-                if words { Text(model.inRoom ? "End" : "Stop").fixedSize() }
-            }
-        }
-        .buttonStyle(.pill)
-        .howTo(model.inRoom ? "End a room's recording" : "Stop", model.inRoom ? "Asks first, and saves the recording. The recording goes on while it asks." : nil)
-        .accessibilityLabel(model.inRoom ? "End the recording" : "Stop and save")
     }
 }

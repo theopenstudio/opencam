@@ -471,6 +471,31 @@ final class StopOpensTakeTests: XCTestCase {
         isClear()
     }
 
+    func testDiscardContinuedRecordingClosesOnlyNewPart() async throws { try await discardPart(more: true) }
+    func testDiscardOverdubClosesOnlyNewPart() async throws { try await discardPart(more: false) }
+
+    private func discardPart(more: Bool) async throws {
+        model.askFirst = false
+        let original = try await take()
+        try await wait("open") { self.model.edit?.media != nil }
+        let before = try Data(contentsOf: original)
+        if more { model.recordMore() } else { model.recordOver() }
+        engine.turnOn()
+        if more { model.record() }
+        try await wait("part") { self.model.state == .recording }
+        let part = try XCTUnwrap(model.liveMovie)
+        model.end(.session)
+        model.discardSession()
+        XCTAssertEqual(model.ending?.why, .part)
+        model.endAnyway()
+        try await wait("closed") { self.model.over == nil && !self.model.hasTake && self.model.page == self.model.outside }
+        XCTAssertEqual(try Data(contentsOf: original), before)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: part.path))
+        XCTAssertNil(model.meetings[part])
+        model.putBack()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: part.path))
+    }
+
     func testAContinuedTakeOpensAsItDid() async throws {
         try await take()
         try await wait("open") { self.model.edit?.media != nil }

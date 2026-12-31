@@ -3,11 +3,7 @@ import AVFoundation
 import Document
 import SwiftUI
 
-// The pill in presenter mode: your camera, small, the time, the take's buttons, the pen, the chat, turning it off, and the rest.
-// In a room the first is one big button: Record, then Pause, then Continue. Marker is beside it, and End is apart, after the line.
-// By yourself it is pause, marker, stop and cancel, and Record while nothing records. With a guest in the room it says Not recording then, in amber.
-// It is under your face until it is dragged somewhere else. It and what opens from it are windows of OpenCam's, so they are in no recording.
-
+// Record or confirm End Session by the timer. Drag the camera or clock to move the pill.
 /// What is open from the pill. The notices are there whatever is open. The chat is a window of its own.
 enum PillOpen: Equatable { case none, all }
 
@@ -32,11 +28,11 @@ enum PillPlaces {
     /// The pen's colors, widths, undo, clear and key.
     static let strip = CGSize(width: 300, height: 34)
 
-    /// Your camera, the dot and the time, the take's four, the pen, off and more, the chat with people there, and the line.
-    /// `ends`: End, in a room. Its place is there before a take too, so the pill never changes size. `hidden`: somebody is, so there is a sign for it.
-    static func size(chat: Bool, ends: Bool? = nil, hidden: Bool = false) -> CGSize {
-        let buttons = 7.0 + (chat ? 1 : 0) + (ends ?? chat ? 1 : 0) + (hidden ? 1 : 0)
-        return CGSize(width: inset + camera.width + 8 + 8 + 6 + time + 4 + buttons * button + (buttons - 1) * 2 + 9 + 4, height: height)
+    /// Keep the time and return arrow fixed while the transport changes.
+    static func size(chat: Bool, ends _: Bool? = nil, hidden: Bool = false) -> CGSize {
+        let buttons = 8.0 + (chat ? 1 : 0) + (hidden ? 1 : 0)
+        let clock = inset + camera.width + 8 + 8 + 6 + time + 4
+        return CGSize(width: clock + 98 + buttons * button + (buttons - 2) * 2 + 9 + 4, height: height)
     }
 
     /// Under the face, in the middle. Above it when under it is off the room or over a guest. Always inside the room.
@@ -49,12 +45,13 @@ enum PillPlaces {
         let tries = [at(false), at(true)]
         if let one = tries.first(where: { $0.minY >= room.minY && $0.maxY <= room.maxY && free($0) }) { return one }
         let kept = tries.map { SnippetPlaces.kept($0, in: room) }
-        return kept.first(where: free) ?? kept[0]
+        // A tall stack can block both sides. Move the controls, leaving the people where they are.
+        return PresentPlaces.free(kept[0], from: [face] + guests, in: room)
     }
 
     /// The face, moved no more than it takes for the pill to fit under its middle. For the widest pill, so nothing moves when the chat's button comes.
     static func over(_ face: CGRect, in room: CGRect, of frame: CGRect) -> CGRect {
-        let inner = room.insetBy(dx: gap, dy: gap), half = size(chat: true).width / 2
+        let inner = room.insetBy(dx: gap, dy: gap), half = size(chat: true, hidden: true).width / 2
         var at = face
         if inner.width >= half * 2 { at.origin.x = min(max(face.midX, inner.minX + half), inner.maxX - half) - face.width / 2 }
         at.origin.y = max(face.minY, inner.minY + height + gap)
@@ -117,7 +114,11 @@ enum PillPlaces {
         let inner = room.insetBy(dx: margin, dy: margin), far = far(pill, above: above, in: inner)
         if needs.height <= far { return far }
         if beside(needs.width, pill: pill, face: face, in: inner) != nil { return inner.height }
-        return far >= least ? far : inner.height
+        if far >= least { return far }
+        // On compact displays the wider transport can leave more room next to the face.
+        let opposite = Self.far(pill, above: !above, in: inner)
+        if opposite >= least, beside(needs.width, pill: face, face: face, in: inner) != nil { return opposite }
+        return inner.height
     }
 
     /// On the far side of the pill, around its middle. Too high for that, beside the pill and the face.
@@ -128,6 +129,10 @@ enum PillPlaces {
         var at = CGRect(x: pill.midX - size.width / 2, y: above ? pill.maxY + apart : pill.minY - apart - size.height, width: size.width, height: size.height)
         if size.height > far(pill, above: above, in: inner), let x = beside(size.width, pill: pill, face: face, in: inner) {
             at.origin = CGPoint(x: x, y: above ? pill.minY : pill.maxY - size.height)
+        } else if size.height > far(pill, above: above, in: inner),
+                  size.height <= far(pill, above: !above, in: inner),
+                  let x = beside(size.width, pill: face, face: face, in: inner) {
+            at.origin = CGPoint(x: x, y: above ? pill.minY - apart - size.height : pill.maxY + apart)
         }
         return SnippetPlaces.kept(at, in: inner)
     }
@@ -254,16 +259,21 @@ struct PresentPill: View {
                 }
             }
             .padding(.leading, 8).padding(.trailing, 4).allowsHitTesting(false)
+            if taking {
+                SessionEnd { model?.app.end(.session) }.padding(.trailing, 6)
+            } else {
+                big.padding(.trailing, 6)
+                Spacer(minLength: 0)
+            }
             HStack(spacing: 2) {
-                if taking, !room {
+                if taking {
                     button(paused ? "play.fill" : "pause.fill", paused ? "Go on recording" : "Pause", tint: paused ? .orange : nil) { model?.togglePause() }
                     marker
-                    button("stop.fill", "Stop and save", tint: Color(hex: 0xff6b81)) { model?.stop() }
-                    button("trash", "Cancel Recording", says: "Cancel. It asks first, and the recording goes on meanwhile.") { model?.cancel() }
-                } else {
-                    big
-                    marker.disabled(!taking).opacity(taking ? 1 : 0.4)
                 }
+                let muted = model?.app.muted == true
+                button(muted ? "mic.slash.fill" : "mic.fill", muted ? "Unmute" : "Mute", tint: muted ? Kit.amber : nil) { model?.app.toggleMute() }
+                button("plus.rectangle.on.rectangle", "Add screen") { model?.app.scene.pickScreens() }
+                button("camera", "Copy screenshot") { model?.app.copyDisplay() }
                 penButton
                 if !hidden.isEmpty { hiddenSign }
                 if chat {
@@ -273,11 +283,7 @@ struct PresentPill: View {
                 }
             }
             Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 16).padding(.horizontal, 4).allowsHitTesting(false)
-            if room {
-                button("stop.fill", "End the recording", says: "End the recording. It asks first, and the recording goes on meanwhile.") { model?.stop() }
-                    .disabled(!taking).opacity(taking ? 1 : 0.4).padding(.trailing, 2)
-            }
-            button(PresenterModeButton.icon, "Turn Off Presenter Mode", says: SnippetMenu.hasKey ? "Turn Off Presenter Mode (\(SnippetKey.presenter.shown))" : nil, on: true) { model?.back() }
+            button("arrow.uturn.backward", "Back to Studio", says: "Back to Studio. Keep the session and recording.") { model?.back() }
                 .padding(.trailing, 2)
             button(open == .all ? "chevron.up" : "chevron.down", open == .all ? "Hide Controls" : "Show Controls", on: open == .all) { model?.toggleControls() }
         }

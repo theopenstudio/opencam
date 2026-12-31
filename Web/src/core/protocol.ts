@@ -436,7 +436,8 @@ export type ToApp =
   /** One chunk of a guest's own recording. Write it, then answer `ack` with its key. */
   | ({ type: 'full'; guest: string; key: string; data: string } & ChunkInfo)
   /** One chunk of the call quality copy this page records of a guest. `at` is on this page's clock. */
-  | { type: 'backup'; guest: string; take: string; part: number; segment: number; seq: number; final: boolean; mime: string; at: number; width: number; height: number; data: string }
+  | { type: 'screenPreview'; guest: string; picture: string }
+  | { type: 'backup' | 'screenPiece'; guest: string; take: string; part: number; segment: number; seq: number; final: boolean; mime: string; at: number; width: number; height: number; data: string }
   /** What a guest still has to send. */
   | { type: 'upload'; guest: string; chunks: number; bytes: number; sent: number }
   /** A guest wrote something. */

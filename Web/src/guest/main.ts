@@ -4,6 +4,7 @@
 // and mic here, at full quality, and sends the pieces to the host as they talk. Pieces wait on this
 // device until the host has them, so a reload or a dropped call loses nothing.
 
+import { DisplayShare } from './display.ts';
 import {
   ConnectionError,
   ConnectionErrorReason,
@@ -369,6 +370,7 @@ async function start(): Promise<void> {
   });
   // Really going, so the host sees it at once.
   window.addEventListener('pagehide', () => {
+    stopDisplay();
     for (const room of [page.room, page.door]) void room?.disconnect().catch(() => undefined);
   });
   // The Back button can bring this page back as it was, with a call and a camera that are gone.
@@ -829,8 +831,46 @@ async function arrive(room: Room): Promise<void> {
   if (!page.waiting) here(room);
 }
 
+const display = new DisplayShare();
+
+function displayButton(): void {
+  const button = $<HTMLButtonElement>('share-display');
+  button.disabled = false;
+  button.textContent = display.active ? 'Stop sharing' : 'Share screen';
+  button.classList.toggle('danger', display.active);
+}
+
+function stopDisplay(): void {
+  display.stop();
+  displayButton();
+}
+
+async function shareDisplay(room: Room): Promise<void> {
+  if (display.active) return stopDisplay();
+  const allowed = () => page.room === room && page.inside && !page.waiting && !over() && room.remoteParticipants.has(HOST_IDENTITY);
+  if (!allowed()) return banner('Wait for the host before sharing.');
+  try {
+    await display.start(
+      allowed,
+      () => confirm('Everyone in the room may see what you choose. The host can record it separately, including notifications. No screen audio is shared. Choose a tab or window to limit what you show.'),
+      options => {
+        $<HTMLButtonElement>('share-display').disabled = true;
+        return navigator.mediaDevices.getDisplayMedia(options);
+      },
+      track => room.localParticipant.publishTrack(track, { source: Track.Source.ScreenShare, name: 'screen' }),
+      track => room.localParticipant.unpublishTrack(track),
+      displayButton,
+    );
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === 'NotAllowedError')) banner('Could not share your screen. Check browser permissions and try again.');
+  }
+}
+
 /** In the call, for the first time or again. */
 function here(room: Room): void {
+  const button = $('share-display');
+  button.hidden = !navigator.mediaDevices?.getDisplayMedia;
+  button.onclick = () => void shareDisplay(room);
   if (!page.inside) {
     page.inside = true;
     stopMeter();
@@ -847,6 +887,7 @@ function here(room: Room): void {
 function putBack(room: Room): void {
   const now = room.localParticipant.permissions;
   if (page.room !== room || !page.inside || page.waiting || over() || !now || now.canSubscribe || now.canPublishData) return;
+  stopDisplay();
   // With the one link the door is a room of its own.
   if (page.invite?.room) {
     page.room = null;
@@ -993,6 +1034,7 @@ function makeRoom(): Room {
   room.on(RoomEvent.ParticipantNameChanged, () => showHost());
   room.on(RoomEvent.AudioPlaybackStatusChanged, () => soundBanner());
   room.on(RoomEvent.Reconnecting, () => {
+    if (page.room === room) stopDisplay();
     // LiveKit says that everybody left when it joins again. It's this page that is away, and the host may be there.
     waitForHost(false);
     banner('Connection lost. Trying again.');
@@ -1123,6 +1165,7 @@ async function hostArrived(sure = false): Promise<void> {
 }
 
 function hostAway(left: boolean): void {
+  stopDisplay();
   page.uploader?.hostHere(false);
   showHost();
   showScreen();
@@ -1166,6 +1209,7 @@ async function takenOut(): Promise<void> {
 }
 
 async function onDisconnected(room: Room, reason?: DisconnectReason): Promise<void> {
+  if (page.room === room) stopDisplay();
   if (page.room !== room) return;
   page.uploader?.hostHere(false);
   waitForHost(false);
@@ -2150,6 +2194,7 @@ async function setMuted(source: Track.Source, muted: boolean): Promise<void> {
 
 /** Camera and mic off, and out of the call. What is left to send keeps going. */
 async function hangUp(): Promise<void> {
+  stopDisplay();
   waitForHost(false);
   settings(false);
   views(false);

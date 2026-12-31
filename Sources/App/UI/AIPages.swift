@@ -121,6 +121,12 @@ struct AIPageView: View {
             InstructionsView([.cleanUp, .cutAsked])
             section("By itself")
             AutoFindSettings()
+            section("Meetings")
+            Text("Meeting summaries use this AI. Online summaries need separate permission in Meetings.").font(.callout).foregroundStyle(.quiet)
+            Button("Open Meetings") {
+                AppModel.shared.go(.meetings)
+                AppModel.shared.window?.makeKeyAndOrderFront(nil)
+            }.howTo("Meetings, step by step")
             RunLogRow().padding(.top, 14)
         case .fillers:
             AIUsesRow(feature: .fillers, connections: connections)

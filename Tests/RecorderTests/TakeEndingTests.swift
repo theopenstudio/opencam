@@ -122,14 +122,150 @@ final class TakeEndingTests: XCTestCase {
     private func saved(_ files: TakeFiles, line: UInt = #line) async throws {
         try await wait("saved", line) { !self.model.hasTake && self.model.state == .idle }
         XCTAssertNotNil(Take.load(for: files.movie), "The take is there", line: line)
+        XCTAssertNotNil(try Meeting.read(files.movie), "A saved take is a meeting", line: line)
         XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path), line: line)
     }
 
     // MARK: The gate
 
+    func testStudioFacesWithoutACapturedMonitor() async throws {
+        try await room(["A", "B", "C", "D"])
+        let files = try take()
+        let scene = model.scene
+        var shown: [CardSource] { scene.scene.shownCards }
+        XCTAssertTrue(scene.podcast)
+        scene.stackFaces()
+        XCTAssertTrue(scene.canHide(.guest("guest-b")))
+        scene.hide(.guest("guest-b"))
+        present.useStudioSources([])
+        try await wait("camera only") { self.present.isOn }
+        XCTAssertFalse(present.seenGuests.contains("guest-b"))
+        present.stackFaces()
+        let places = present.row.circles
+        XCTAssertEqual(places.count, 4)
+        present.showFaces(only: .guest("guest-c"))
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(shown, [.guest("guest-c")])
+        XCTAssertEqual(present.seenGuests, ["guest-c"])
+        present.showFaces(only: nil)
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(Set(shown), Set(scene.roomFaces))
+        XCTAssertEqual(present.row.circles, places)
+        present.hide(.guest("guest-a"))
+        present.showFace(false)
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertFalse(shown.contains(.me))
+        XCTAssertFalse(shown.contains(.guest("guest-a")))
+        XCTAssertFalse(shown.contains(where: \.isScreen))
+        XCTAssertNil(present.liveSource)
+        present.back()
+        goesOn(files)
+    }
+
+    func testSessionQuestionAndGuestDeparturePreserveTake() async throws {
+        try await room(["Ana"])
+        let files = try take()
+        try await arrive([])
+        goesOn(files)
+        model.roll()
+        try await arrive(["Ana"])
+        try await arrive([])
+        goesOn(files, .paused)
+        present.isAllowed = { false }
+        present.toggle()
+        XCTAssertTrue(present.choosing)
+        present.useStudioSources([])
+        try await wait("camera only") { self.present.isOn }
+        XCTAssertNil(present.liveSource)
+        XCTAssertTrue(present.recorded.isEmpty)
+        XCTAssertEqual(model.scene.screenCount, 0)
+        model.end(.session)
+        XCTAssertEqual(model.ending?.why, .session)
+        model.keepRecording()
+        present.back()
+        goesOn(files, .paused)
+        model.roll()
+        goesOn(files)
+    }
+
+    func testAddDisplaysDuringTakeAndReuseThem() async throws {
+        let files = try take()
+        var seen: [CGDirectDisplayID] = []
+        await model.scene.addDisplays([91, 92]) { capture, id in
+            seen.append(id)
+            capture.onChange?(CGSize(width: 1920, height: 1080), nil)
+        }
+        XCTAssertEqual(seen, [91, 92])
+        XCTAssertEqual(model.scene.screenCount, 2)
+        let sources = Set(model.scene.shared)
+        let captures = try sources.map { ($0, try XCTUnwrap(model.scene.capture(of: $0))) }
+        for _ in 0..<3 {
+            present.toggle()
+            XCTAssertTrue(present.choosing)
+            present.useStudioSources(sources)
+            try await wait("reuse screens") { self.present.isOn }
+            XCTAssertEqual(Set(model.scene.shared), sources)
+            XCTAssertNotNil(present.liveSource)
+            present.back()
+            for (source, capture) in captures {
+                XCTAssertTrue(model.scene.capture(of: source) === capture)
+                XCTAssertNotNil(model.scene.size(of: source))
+            }
+        }
+        goesOn(files)
+        model.end(.session)
+        XCTAssertEqual(model.ending?.why, .session)
+        model.keepRecording()
+        goesOn(files)
+    }
+
+    func testSessionFilm() throws {
+        guard let folder = ProcessInfo.processInfo.environment["SESSION_FILM"] else { throw XCTSkip("no SESSION_FILM") }
+        let files = try take()
+        func frame(_ number: Int, _ words: String) throws {
+            let backdrop = try XCTUnwrap(ImageRenderer(content: Color(white: 0.24).frame(width: 1280, height: 720)).cgImage)
+            let view = VStack(spacing: 12) {
+                Text("Floating controls").font(.system(size: 25, weight: .semibold))
+                Spacer()
+                MiniTransport(app: model)
+                if let question = model.ending {
+                    EndCard(question: question, keep: model.keepRecording, yes: model.endAnyway, discard: model.discardSession)
+                }
+                Spacer()
+                Text(words).font(.system(size: 17, weight: .medium)).foregroundStyle(.yellow)
+            }
+            .padding(24).frame(width: 640, height: 360).foregroundStyle(.white)
+            .background(Color(white: 0.12)).environment(\.colorScheme, .dark)
+            .environment(\.icyStandIn, backdrop).coordinateSpace(name: Icy.desk)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 2
+            let image = try XCTUnwrap(renderer.cgImage)
+            let data = try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+            try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("frame-\(number).png"))
+        }
+        try frame(0, "Drag the grip beside the timer. Click Pause to take a break.")
+        model.togglePause()
+        goesOn(files, .paused)
+        try frame(1, "Click Resume to continue the same take.")
+        model.togglePause()
+        model.toggleMute()
+        XCTAssertTrue(model.muted)
+        try frame(2, "Click the mic to mute. Click it again to unmute.")
+        model.toggleMute()
+        model.end(.session)
+        XCTAssertEqual(model.ending?.why, .session)
+        try frame(3, "End Session asks first. Choose Discard to leave without saving.")
+        model.discardSession()
+        XCTAssertEqual(model.ending?.closeMovie, files.movie)
+        try frame(4, "Confirm to move it to Trash, or choose Keep Recording.")
+        model.keepRecording()
+        goesOn(files)
+        try frame(5, "Use the return arrow to go back to Studio.")
+    }
+
     func testEveryReasonHasItsRule() {
         let table: [TakeEnd: (alone: TakeEnd.Rule, room: TakeEnd.Rule)] = [
-            .stop: (.now, .ask), .menu: (.now, .ask), .warning: (.now, .ask), .editButton: (.now, .ask),
+            .session: (.ask, .ask), .stop: (.now, .ask), .menu: (.now, .ask), .warning: (.now, .ask), .editButton: (.now, .ask),
             .cancel: (.ask, .ask), .restart: (.ask, .ask), .part: (.ask, .ask),
             .recordKey: (.askAgain, .pause), .editKey: (.askAgain, .ask),
             .quit: (.ask, .ask), .agent: (.ask, .ask),
@@ -213,6 +349,7 @@ final class TakeEndingTests: XCTestCase {
         try await wait("thrown away") { !self.model.hasTake }
         XCTAssertFalse(FileManager.default.fileExists(atPath: files.movie.path))
         XCTAssertNotNil(model.trashed)
+        XCTAssertNil(model.meetings[files.movie])
         model.putBack()
         XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
     }
@@ -285,6 +422,67 @@ final class TakeEndingTests: XCTestCase {
         XCTAssertNotNil(Take.load(for: files.movie))
     }
 
+    func testFloatingControlsFollowTheTakeWithoutHidingStudio() async throws {
+        let window = NSWindow(contentRect: CGRect(x: 70, y: 90, width: 700, height: 500),
+                              styleMask: [.titled, .miniaturizable], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        model.window = window
+        defer { model.window = nil; window.close() }
+        let frame = window.frame, controls = model.floatingControls
+        func needed(_ active: Bool = true, minimized: Bool = false) -> Bool {
+            controls.needed(active: active, minimized: minimized)
+        }
+        XCTAssertFalse(needed(false))
+        let files = try take()
+        XCTAssertFalse(needed())
+        XCTAssertTrue(needed(false))
+        XCTAssertTrue(needed(minimized: true))
+        model.pressPause()
+        XCTAssertTrue(needed(false))
+        XCTAssertTrue(needed(minimized: true))
+        model.go(.cutting)
+        XCTAssertTrue(needed())
+        model.backToTake()
+        XCTAssertFalse(needed())
+        present.useStudioSources([])
+        XCTAssertFalse(needed(false), "Presenter is starting")
+        try await wait("presenting") { self.present.isOn }
+        XCTAssertFalse(needed(false, minimized: true))
+        present.back()
+        XCTAssertTrue(needed(false))
+        XCTAssertFalse(model.windowAway)
+        XCTAssertEqual(window.frame, frame)
+        goesOn(files, .paused)
+        var panels: [SnippetPanel] = []
+        controls.orderFront = { panels.append($0) }
+        defer { controls.orderFront = nil }
+        model.go(.cutting)
+        controls.sync()
+        XCTAssertTrue(controls.showing)
+        XCTAssertEqual(panels.count, 1, "Changing pages or switching apps reuses one panel")
+        model.end(.session)
+        XCTAssertEqual(model.ending?.why, .session)
+        XCTAssertEqual(panels.count, 2, "Confirm beside the controls")
+        model.keepRecording()
+        model.end(.cancel)
+        XCTAssertEqual(panels.count, 3, "Discard stays with the floating controls")
+        model.keepRecording()
+        model.end(.session)
+        for panel in panels {
+            XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+            XCTAssertFalse(panel.canBecomeKey)
+            XCTAssertFalse(panel.canBecomeMain)
+            XCTAssertFalse(panel.hidesOnDeactivate)
+            XCTAssertFalse(panel.isVisible)
+        }
+        model.endAnyway()
+        XCTAssertFalse(controls.showing)
+        XCTAssertFalse(needed(false, minimized: true))
+        try await saved(files)
+        XCTAssertFalse(window.isVisible)
+        XCTAssertEqual(window.frame, frame)
+    }
+
     func testClosingTheWindowHidesItWhileItRecords() async throws {
         // Never shown.
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.titled, .closable], backing: .buffered, defer: true)
@@ -295,6 +493,7 @@ final class TakeEndingTests: XCTestCase {
         let files = try take()
         XCTAssertFalse(model.windowKeeper.windowShouldClose(window))
         XCTAssertTrue(model.windowAway)
+        XCTAssertTrue(model.floatingControls.needed(active: true, minimized: false))
         XCTAssertNil(model.ending, "Nothing to ask")
         goesOn(files)
         model.window = nil
@@ -419,6 +618,82 @@ final class TakeEndingTests: XCTestCase {
         try await wait("left") { self.rooms.here == nil }
     }
 
+    func testDiscardCardStaysBesideItsButtonAndInsideWindow() {
+        let window = CGSize(width: 640, height: 480), card = CGSize(width: 332, height: 150)
+        for x in [0.0, 300, 600] {
+            for y in [4.0, 410] {
+                let button = CGRect(x: x, y: y, width: 40, height: 32)
+                let rect = CGRect(origin: EndPlacement.origin(button: button, card: card, window: window), size: card)
+                XCTAssertTrue(CGRect(origin: .zero, size: window).contains(rect))
+                XCTAssertEqual(y > 100 ? button.minY - rect.maxY : rect.minY - button.maxY, 8)
+                XCTAssertTrue(rect.minX <= button.midX && rect.maxX >= button.midX)
+            }
+        }
+    }
+
+    func testDiscardClosePausedRoomKeepsProjectAndOtherLink() async throws {
+        try await room()
+        let files = try take(), current = try XCTUnwrap(rooms.now), other = try rooms.create("Other")
+        let destination = URL(fileURLWithPath: "/private/tmp", isDirectory: true).appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        defer { model.backups.cancel(); try? FileManager.default.removeItem(at: destination) }
+        model.backups.set(.custom, destination)
+        model.backups.automatic = true
+        XCTAssertNotNil(model.backups.targets[.custom])
+        let link = try XCTUnwrap(rooms.roomLink(other))
+        model.roll()
+        picks = 2
+        model.askClose(current)
+        XCTAssertEqual(asked.first?.answers, ["Keep Recording", "Stop, Save and Close Room", "Discard Recording and Close Room"])
+        XCTAssertEqual(model.ending?.closeMovie, files.movie)
+        model.keepRecording()
+        goesOn(files, .paused)
+        model.askClose(current)
+        model.endAnyway()
+        try await wait("closed") { self.rooms.here == nil && self.model.page == self.model.outside }
+        XCTAssertEqual(rooms.find(current.id)?.room.state, .closed)
+        XCTAssertEqual(rooms.roomLink(other), link)
+        XCTAssertNil(model.meetings[files.movie])
+        XCTAssertFalse(model.meetings.running(files.movie))
+        XCTAssertNil(model.backups.pending)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: files.movie.path))
+        XCTAssertNotNil(model.trashed)
+        model.putBack()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
+    }
+
+    func testSoloDiscardCloseRequiresConfirmation() async throws {
+        let files = try take()
+        model.end(.session)
+        XCTAssertEqual(model.ending?.soloSession, true)
+        model.discardSession()
+        XCTAssertEqual(model.ending?.closeMovie, files.movie)
+        model.keepRecording()
+        goesOn(files)
+        model.end(.session)
+        model.discardSession()
+        model.endAnyway()
+        try await wait("home") { !self.model.hasTake && self.model.page == self.model.outside }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: files.movie.path))
+        model.putBack()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
+    }
+
+    func testStaleDiscardCannotEndTheNextTake() async throws {
+        let files = try take()
+        model.end(.session)
+        model.discardSession()
+        let stale = try XCTUnwrap(model.ending)
+        model.end(.stop)
+        try await saved(files)
+        let next = try take()
+        model.ending = stale
+        model.endAnyway()
+        XCTAssertEqual(model.liveMovie, next.movie)
+        XCTAssertTrue(model.isTaking)
+        XCTAssertNil(model.closingDiscard)
+    }
+
     func testAnotherRoomClosingAndDeletingAskAndKeepingIsFirst() async throws {
         try await room(["Ana"])
         let files = try take(), id = try XCTUnwrap(rooms.here), other = try rooms.create("Weekly show")
@@ -426,7 +701,7 @@ final class TakeEndingTests: XCTestCase {
         model.askClose(try XCTUnwrap(rooms.now))
         model.askDelete(try XCTUnwrap(rooms.now))
         XCTAssertEqual(asked.map { $0.answers.first }, ["Keep Recording", "Keep Recording", "Keep Recording"])
-        XCTAssertEqual(asked.map { $0.answers.last }, ["Stop, Save and Go", "Stop, Save and Close Room", "Stop, Save and Delete Room"])
+        XCTAssertEqual(asked.map { $0.answers[1] }, ["Stop, Save and Go", "Stop, Save and Close Room", "Stop, Save and Delete Room"])
         XCTAssertEqual(rooms.here, id)
         goesOn(files)
         // Yes: saved first, and never two rooms at once.
@@ -661,6 +936,9 @@ final class TakeEndingTests: XCTestCase {
         engine.currentTime = 754
         try await window("08-room-recording")
         try await window("09-room-recording-smallest", Fit.smallest)
+        model.end(.cancel)
+        try await window("room-discard", Fit.smallest)
+        model.keepRecording()
         model.end(.stop)
         try await window("10-room-end-question")
         model.keepRecording()

@@ -181,6 +181,8 @@ package struct CallRoom: Codable, Equatable, Identifiable {
     package var state = State.active
     /// The one OpenCam makes for Stream. It doesn't count toward the open rooms. Missing in every other one.
     package var stream: Bool?
+    /// The automatically chosen project name. Renaming leaves the room as a named room.
+    package var studioName: String?
     package var closed: Date?
     /// When you were in it last.
     package var last: Date?

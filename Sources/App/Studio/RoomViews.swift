@@ -138,7 +138,7 @@ struct RoomPill: View {
                 Section("Go to") {
                     ForEach(others) { one in
                         let n = rooms.others[one.id]?.waiting.count ?? 0
-                        Button(n > 0 ? "\(one.name) (\(n) waiting)" : one.name) { model.openRoom(one.id) }
+                        Button(n > 0 ? "\(one.name) (\(n) waiting)" : rooms.isLive(one) ? one.name : "\(one.name) (saved)") { model.openRoom(one.id) }
                     }
                 }
             }

@@ -2,6 +2,8 @@
 
 Everything is plain files: JSON, QuickTime video and WAV sound. Other programs are welcome to read them.
 
+The optional `<take>.meeting.json` beside a movie contains strings `notes`, `transcript` (timestamped speaker turns), `summary`, `provider` and `status`, an array of participant names `participants` and a Boolean `pending`. Files resolve from the take and its edit. SafeFile journals updates. Permission to send speech is local to the app and never travels with a project.
+
 ## A project
 
 ```
@@ -10,6 +12,7 @@ Course.ftc/
   room.json               only for a room in the Studio: its links, guests and chat
   media/                  recordings, never changed
     REC_20261206_171430.mov          camera
+    REC_20261206_171430.meeting.json meeting notes and processing state
     REC_20261206_171430.WAV          mic, 48 kHz, 24-bit
     REC_20261206_171430.screen.mov   screen, if there was one
     REC_20261206_171430.2.screen.mov a screen of another size, later in the same take
@@ -87,6 +90,7 @@ A project with this file is a room in the Studio. `schema` is `freethecam.room/1
 | `id` | The call server's name for the room, `oc-` and 16 hex digits |
 | `made`, `last`, `closed` | When it was made, when you were last in it, and when you closed it |
 | `state` | `active`, `closed`, or `deleted`: off the list, with its recordings still in the project |
+| `studioName` | Optional since 1.149. Reuse this Studio room while its project still has this name. Older and explicitly named rooms have no marker. |
 | `stream` | `true` on the room OpenCam made for Stream, before 1.132. It is an ordinary room now and counts toward the five. Nothing writes it any more |
 | `link` | The room's one link: `id` (8 letters, a part of the link), `made` and `until`. The link itself isn't saved: it is made again from this and the secret in the keychain. Missing until the first Copy Link |
 | `oldLinks` | The `id` of each link that New Link replaced, so whoever still comes with one is told |
@@ -603,6 +607,10 @@ At every launch, early, and cheap when there is nothing to move, what older vers
 
 Settings, AI, Learning, under Training data has three buttons. Show in Finder opens the folder. Export... copies the whole folder to a place the person picks, as `opencam-training-yyyy-MM-dd/` (` 2`, ` 3` when that is there), and adds `scripts/runs.jsonl` inside the copy: one run on each line, the same fields as a run file, compact with sorted keys, oldest first so the newest is last. The folder itself is only read. Clear... asks first, then moves everything in the folder except `README.md` to the macOS Trash; the app goes on, and every writer makes its folder again when it next writes.
 
+
+### Guest screen video in 1.147
+
+The host records incoming display video on its own clock. Each part uses the guest store’s full segment format with the identity `guest-screen-<guest suffix>`. The timeline has a separate picture card with that ID and no voice files. Adding the card in the editor leaves the original camera and screen recordings intact.
 
 ## Library backups (1.148)
 

@@ -81,16 +81,16 @@ final class StreamTests: XCTestCase {
         XCTAssertTrue(until(), "Never: \(what)")
     }
 
-    /// A new room every time: whoever was let into one from before would walk into this.
+    /// Leaving keeps the default link. Closing it requires a new one.
     func testFromRecordItOpensARoomOfItsOwn() throws {
         XCTAssertTrue(model.openStream())
         let first = try XCTUnwrap(rooms.now)
-        XCTAssertEqual(first.name, "Room 1")
+        XCTAssertEqual(first.name, "Studio")
         XCTAssertNil(first.room.stream)
         XCTAssertTrue(model.inPodcast)
         XCTAssertFalse(model.inLobby)
         XCTAssertTrue(model.isStreaming)
-        XCTAssertEqual(model.library.current, "Room 1")
+        XCTAssertEqual(model.library.current, "Studio")
         XCTAssertEqual(copied.count, 1)
         // Again, while in it: only the link.
         XCTAssertTrue(model.openStream())
@@ -100,8 +100,9 @@ final class StreamTests: XCTestCase {
         XCTAssertNil(model.library.current)
         model.room = .record
         XCTAssertTrue(model.openStream())
-        XCTAssertNotEqual(rooms.here, first.id)
-        XCTAssertEqual(rooms.all.count, 2)
+        XCTAssertEqual(rooms.here, first.id)
+        XCTAssertEqual(copied.last, copied.first)
+        XCTAssertEqual(rooms.all.count, 1)
     }
 
     func testPresenterModeWithNoTakeSharesInTheRoomAndEndsWithTheCall() async throws {
@@ -131,7 +132,7 @@ final class StreamTests: XCTestCase {
         XCTAssertEqual(model.room, .podcast)
         XCTAssertTrue(model.inPodcast)
         XCTAssertFalse(model.inLobby)
-        XCTAssertEqual(rooms.now?.name, "Room 1")
+        XCTAssertEqual(rooms.now?.name, "Studio")
         XCTAssertEqual(model.library.current, "Mine", "The take stays where it began")
         // The call joined it, from where it is now.
         XCTAssertEqual(model.call.parts(of: files.baseName).map(\.start), [2])
@@ -168,7 +169,7 @@ final class StreamTests: XCTestCase {
         XCTAssertFalse(model.inPodcast)
         XCTAssertNil(rooms.here)
         XCTAssertTrue(copied.isEmpty)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: Package.url("Room 1", in: dir).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: Package.url("Studio", in: dir).path))
     }
 
     func testNotDuringAQuickRecording() {
@@ -234,7 +235,7 @@ final class StreamTests: XCTestCase {
         XCTAssertEqual(model.call.findTake("REC_20261228_120000")?.standardizedFileURL, movie.standardizedFileURL)
         XCTAssertNil(model.call.findTake("REC_20261228_120001"))
         // The room's own comes first.
-        let own = Package.url("Room 1", in: dir).appendingPathComponent("media/REC_20261228_120000.mov")
+        let own = Package.url("Studio", in: dir).appendingPathComponent("media/REC_20261228_120000.mov")
         try FileManager.default.createDirectory(at: own.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data([2]).write(to: own)
         XCTAssertEqual(model.call.findTake("REC_20261228_120000")?.standardizedFileURL, own.standardizedFileURL)

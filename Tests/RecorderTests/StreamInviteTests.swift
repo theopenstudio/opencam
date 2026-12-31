@@ -101,7 +101,7 @@ final class StreamInviteTests: XCTestCase {
     func testTheCardStartsNothingAndCancelMakesNoRoom() {
         invite.open()
         XCTAssertTrue(invite.isOpen)
-        XCTAssertEqual(invite.name, "Room 1")
+        XCTAssertEqual(invite.name, "Studio")
         XCTAssertTrue(invite.link?.hasPrefix("https://guests.example.com/j/") == true, invite.link ?? "no link")
         XCTAssertFalse(invite.link?.contains("#") == true, "Not marked as a stream")
         XCTAssertTrue(invite.canOpen)
@@ -112,6 +112,35 @@ final class StreamInviteTests: XCTestCase {
         rooms.reload()
         XCTAssertTrue(rooms.all.isEmpty)
         XCTAssertNil(model.problem)
+    }
+
+    func testDefaultStudioReusesItsProjectAndShowsTheRightLink() throws {
+        let old = try rooms.create("Room 5")
+        let oldLink = try XCTUnwrap(rooms.roomLink(old))
+        invite.open()
+        XCTAssertEqual(invite.name, "Studio")
+        invite.copy()
+        let first = try XCTUnwrap(invite.written), link = try XCTUnwrap(invite.link)
+        invite.cancel()
+        XCTAssertTrue(rooms.live.isEmpty)
+        invite.open()
+        XCTAssertEqual(invite.link, link)
+        invite.name = "Interview"
+        XCTAssertNotEqual(invite.link, link)
+        invite.name = "Studio"
+        invite.openRoom()
+        XCTAssertEqual(rooms.here, first)
+        XCTAssertEqual(rooms.live.map(\.id), [first])
+        rooms.close(first)
+        invite.open()
+        let renewed = try XCTUnwrap(invite.link)
+        XCTAssertNotEqual(renewed, link)
+        XCTAssertEqual(rooms.find(first)?.room.state, .closed)
+        invite.copy()
+        XCTAssertEqual(copied.last, renewed)
+        XCTAssertEqual(invite.written, first)
+        XCTAssertEqual(rooms.roomLink(old), oldLink)
+        XCTAssertEqual(rooms.all.count, 2)
     }
 
     func testOpenRoomMakesItAndGoesIn() throws {
@@ -134,7 +163,7 @@ final class StreamInviteTests: XCTestCase {
         invite.copy()
         XCTAssertEqual(copied, [link])
         XCTAssertTrue(invite.copied)
-        XCTAssertEqual(rooms.all.map(\.name), ["Room 1"])
+        XCTAssertEqual(rooms.all.map(\.name), ["Studio"])
         nothingStarted()
         // Renamed after: the same room, the same link.
         invite.name = "Weekly show"

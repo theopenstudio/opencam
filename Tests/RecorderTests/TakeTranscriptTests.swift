@@ -1,4 +1,5 @@
 import AppKit
+import Assist
 @testable import Agents
 @testable import Interop
 @testable import Document
@@ -228,6 +229,94 @@ final class TakeTranscriptTests: XCTestCase {
     private func room() async throws {
         _ = try await theirs("sam", seconds: 20)
         try save(guests: [sam([.init(file: "sam.mov", offset: 0, length: 20)])])
+    }
+
+    @MainActor func testMeetingWaitsForGuestsAndConsentAndKeepsNotes() async throws {
+        try await room()
+        let suite = UUID().uuidString, d = UserDefaults(suiteName: suite)!
+        defer { d.removePersistentDomain(forName: suite) }
+        let heard = Heard(), maker = maker(heard), book = MeetingBook(maker)
+        maker.host = { "Casey" }
+        book.source.defaults = d
+        book.source.connected = { [.chatgpt] }
+        var coming = true, requests: [String] = []
+        maker.coming = { _ in coming }
+        book.summarize = { _, speech in requests.append(speech); return "Two greetings" }
+        book.start(movie)
+        book.update(movie) { $0.notes = "Keep this" }
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(heard.files.isEmpty)
+        coming = false
+        await book.tasks[movie]?.value
+        let first = try XCTUnwrap(Meeting.read(movie))
+        XCTAssertEqual(first.participants, ["Casey", "Sam"])
+        XCTAssertTrue(first.transcript.contains("Sam: Hi."), first.transcript)
+        XCTAssertTrue(first.transcript.contains("Casey: Hi."))
+        XCTAssertTrue(requests.isEmpty)
+        d.set(try XCTUnwrap(book.route).destination, forKey: MeetingRoute.key)
+        book.start(movie)
+        await book.tasks[movie]?.value
+        XCTAssertEqual(requests, [first.transcript])
+        XCTAssertEqual(try Meeting.read(movie)?.summary, "Two greetings")
+        XCTAssertEqual(try Meeting.read(movie)?.notes, "Keep this")
+        XCTAssertFalse(MeetingRoute(.plan, defaults: d).allowed(d))
+        d.set(true, forKey: Gateway.onKey)
+        XCTAssertFalse(MeetingRoute(.chatgpt, defaults: d).allowed(d))
+        XCTAssertTrue(Meeting.assets(movie).contains { $0.lastPathComponent == "sam.WAV" })
+    }
+
+    @MainActor func testMeetingResumesAfterRestartAndMovesWithTake() async throws {
+        try save(guests: [], podcast: false)
+        Transcript.save(words("Project update.", from: 2), for: mine)
+        try Meeting.change(movie) { $0.notes = "Written before quitting" }
+        let item = await TakeLibrary.item(movie)
+        XCTAssertTrue(item.hasMeeting)
+        let book = MeetingBook(TranscriptMaker())
+        book.source.connected = { [] }
+        book.load([movie])
+        await book.tasks[movie]?.value
+        let saved = try XCTUnwrap(Meeting.read(movie))
+        XCTAssertFalse(saved.pending)
+        XCTAssertTrue(saved.transcript.contains("Project update."))
+        XCTAssertEqual(saved.notes, "Written before quitting")
+        let files = try TakeLibrary.files(of: movie)
+        XCTAssertTrue(files.contains { TakeLibrary.same($0, Meeting.url(movie)) })
+        let scanned = try XCTUnwrap(files.first { $0.lastPathComponent == movie.lastPathComponent })
+        XCTAssertEqual(book[scanned], saved)
+        let moved = dir.appendingPathComponent("New project")
+        try fm.moveItem(at: movie.deletingLastPathComponent(), to: moved)
+        let newMovie = moved.appendingPathComponent(movie.lastPathComponent)
+        XCTAssertEqual(try Meeting.read(newMovie), saved)
+        XCTAssertTrue(Meeting.assets(newMovie).contains(newMovie))
+    }
+
+    @MainActor func testMeetingSummaryChecksPermissionBetweenSections() async throws {
+        let speech = String(repeating: "a", count: 12000) + "End"
+        let run: ClaudeCode.Run = { _, text, _ in
+            try JSONEncoder().encode(["summary": text == "End" ? "Second" : "First"])
+        }
+        let summary = try await MeetingBook.summary(speech, run: run) { true }
+        XCTAssertEqual(summary, "First\n\nSecond")
+        var checks = 0
+        do {
+            _ = try await MeetingBook.summary(speech, run: run) { checks += 1; return checks == 1 }
+            XCTFail("The second section needs permission too")
+        } catch { XCTAssertEqual(checks, 2) }
+    }
+
+    @MainActor func testSoloMeetingReusesWordsWithoutDownload() async throws {
+        try save(guests: [], podcast: false)
+        Transcript.save(words("Just me today.", from: 2), for: mine)
+        let maker = TranscriptMaker(), book = MeetingBook(maker)
+        maker.ready = { XCTFail("Cached transcript"); return .no }
+        book.source.connected = { [] }
+        book.start(movie)
+        await book.tasks[movie]?.value
+        XCTAssertEqual(try Meeting.read(movie)?.transcript, "[00:02] You: Just me today.")
+        let original = Data("damaged".utf8)
+        try original.write(to: Meeting.url(movie))
+        XCTAssertThrowsError(try Meeting.change(movie) { $0.notes = "Replacement" })
+        XCTAssertEqual(try Data(contentsOf: Meeting.url(movie)), original)
     }
 
     @MainActor func testAfterACallEachVoiceIsHeardByItself() async throws {

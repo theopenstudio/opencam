@@ -60,9 +60,9 @@ extension PresentModel {
         if showsFace || hasGuest { s.size = faceSize }
         s.faceShown = showsFace
         s.noFace = faceless
-        s.view = shownView
+        s.view = usesStudioSources ? nil : shownView
         s.guest = hasGuest
-        s.screens = there().map { one in
+        s.screens = usesStudioSources ? [] : there().map { one in
             let on = monitors.contains { $0.id == one.id }
             return .init(monitor: one, on: on, adding: adding == one.id, fixed: adding != nil || on && monitors.count == 1)
         }
@@ -230,7 +230,7 @@ struct PresentDrop: View {
                         letIn: { if case let .knock(one, _, _) = door { model?.app.rooms.letIn(one.id, visit: one.visit) } },
                         deny: { if case let .knock(one, _, _) = door { model?.app.rooms.deny(one.id) } },
                         read: { model?.showChat(true) },
-                        keep: { model?.app.keepRecording() }, end: { model?.app.endAnyway() },
+                        keep: { model?.app.keepRecording() }, end: { model?.app.endAnyway() }, discard: { model?.app.discardSession() },
                         record: { model?.app.notRecording.record() }, pause: { model?.app.notRecording.pause() }, close: { model?.app.notRecording.close() })
         }
     }
@@ -266,13 +266,14 @@ struct PresentControlsList: View {
             invite
             if !state.people.isEmpty {
                 section("People") {
+                    if let model { RoomPictures(call: model.app.call, scene: model.app.scene, presenter: model) }
                     ForEach(state.people) { person($0) }
                 }
             }
             // With no camera and no guest there is no face to set and every view is just the screen.
             if !state.noFace || state.guest {
                 faces
-                section("View") { views }
+                if model?.usesStudioSources != true { section("View") { views } }
             }
             if !state.screens.isEmpty {
                 section("Screens") {
@@ -439,7 +440,7 @@ struct PresentControlsList: View {
                 .buttonStyle(.round).focusable(false).help("Hide from Screen").accessibilityLabel("Hide from Screen")
             Spacer(minLength: 0)
             // Words only: with the icon they are cut off.
-            Button("Turn Off Presenter Mode") { model?.back() }.buttonStyle(.pill).focusable(false)
+            Button("Back to Studio") { model?.back() }.buttonStyle(.pill).focusable(false)
         }
     }
 }
