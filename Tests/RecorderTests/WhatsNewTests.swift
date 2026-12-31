@@ -23,7 +23,7 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertTrue(WhatsNewGuide.isDue(defaults))
         WhatsNewGuide.markSeen(defaults)
         XCTAssertFalse(WhatsNewGuide.isDue(defaults))
-        defaults.set("1.0", forKey: WhatsNewGuide.seenKey)
+        defaults.set("1.97", forKey: WhatsNewGuide.seenKey)
         XCTAssertTrue(WhatsNewGuide.isDue(defaults))
     }
 

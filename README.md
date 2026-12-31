@@ -22,15 +22,24 @@ It aims to replace the apps you'd pay for to record yourself or your screen, lik
 
 ## What's new
 
+- **Choose a model for each plan.** Open Settings → AI → Connections. Check which tasks follow each plan and override individual choices.
+- **Live overlays.** Describe an edit in the Cutting room and click Start live edit. Follow Claude’s reported steps, move layers as they arrive and send changes to the same job.
+- **Refine your overlays.** Save your style, select ideas and ask for revisions. Your drafts and conversation stay with that version. Review the changes before starting the job.
+
 - **A new look.** Record in one room, cut in the other, with every take as a card. Pick a wallpaper, or use your own picture.
 - **You don't lose a take.** If the app crashes, the camera freezes or the Mac goes to sleep, it's saved up to that moment.
 - **Frame expansion for vertical videos.** Your take stays vertical, with the bigger scene painted above and below you.
 - **Overlays.** Write notes on the picture or ask your connected AI for ideas from the transcript you kept. Review suggestions as they arrive and choose which overlays to make.
+- **Recording and versions.** Name and file a take when you stop. Save versions and compare them side by side before switching.
 - **Scripts in threes.** Say what the video is about, get three versions, pick one and read it.
 
 Every version is in the [changelog](CHANGELOG.md).
 
 ## What it does
+
+In the Cutting room and All footage, compare takes by date, saved words and cut time. Hover to preview silently, mark picks or passes and tag a group. Pin favorites, drag recordings into projects or stack alternate takes under a shared name. Resume an edit or choose New shoot to record separately.
+
+In the Cutting room, [Edit with skill](docs/features/editing/basics.md) attaches the open take to a Claude job. Choose a skill, describe the edit and review it before starting.
 
 Every saved take becomes a [meeting](docs/features/meetings.md) with the original files, a speaker-labeled transcript and editable notes. Online summaries require permission.
 
@@ -70,7 +79,7 @@ Hover over the preview to choose camera, mic, Picture, screen and frame. Name yo
 
 - **Posted videos.** Keep your current takes separate from work you finished. Mark a take as posted from the Cutting room, All footage or Finished videos, then find it in Done.
 - **Projects.** Your takes sit in project folders across the top: a series, a client, a theme. Drag takes onto one to file them, or look at All Takes.
-- **AI settings.** In Settings, AI, Connections, choose a default plan and click Use this plan for Clean up, Fillers and Scripts to clear individual overrides. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan.
+- **AI settings.** In Settings, AI, Connections, choose Default AI and set a model for each plan. Expand **Which model does each task use?** to check the result. Click **Use this plan and model for all text features** to reset individual choices for Clean up, Fillers and Scripts. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan.
 - **Clean up.** One click cuts the pauses, repeats, ums and slips. You can see each one, and put back what you want.
 - **Transcript.** Delete words to cut them from the video. Click a crossed-out word to restore it.
 - **Timeline.** Cut, split, move, trim and duplicate parts. Press C to split everything where you are, or right-click the voice, the picture, a caption or a mask to split only that. Press H to hide cuts and scrub through what stays. Undo anything, even after you quit.
@@ -107,7 +116,7 @@ Your recording is never changed. Every cut can come back.
 - **Export.** A finished video ready to post, at your camera's size, 1080p or 4K, or just the voice.
 - **Separate tracks.** Save the camera, the screen, the mic or the transcript of any take on its own, exactly as recorded.
 - **Raw package.** Everything you recorded with your cuts in place, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
-- **Notes.** Write on the picture what should go there, also while you record. Your editor gets a shot list, and the notes never show in the video.
+- **Notes.** Leave several instructions at the same moment and end each separately. You can also write notes while recording. Your editor gets a shot list, and the notes never show in the video.
 - **Overlays.** Press W to write a note or click Suggest Notes for logo, graphic, headline and B-roll ideas. Click a timestamp to check the moment, then edit, approve or reject the idea. Make Approved Overlays shows only your picks. Click Start to have Claude add layers to your cut.
 - **Layers.** What Claude puts over your take stays in pieces. Click one to move, trim, change or delete it, or take back everything Claude added.
 - **Drop it in.** Drag a picture or a video onto your take and it shows there. Move it, resize it or trim it. Drop it where the take is split and it goes in between instead. Everything you drop is kept with the project.

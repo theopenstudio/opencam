@@ -17,6 +17,8 @@ package final class AgentServer {
     /// Jobs, and the only takes a job the app runs may change. nil: any.
     private let desks: () -> JobDesk?
     var desk: JobDesk? { desks() }
+    package typealias LiveEdit = @MainActor @Sendable (URL, URL, [Layer]) throws -> Int
+    let liveEdit: LiveEdit?
     let onlyTakes: Set<String>?
     /// The person's own footage. nil: it isn't shown.
     let footage: FootageSearching?
@@ -42,7 +44,8 @@ package final class AgentServer {
     /// `patience`: seconds to wait for the app to pick a note up.
     package init(library: @escaping () -> AgentLibrary, folder: URL, mayCut: @escaping () -> Bool, mayRecord: @escaping () -> Bool = { false }, patience: Double = 5, kit: @escaping () -> NoteKit = { .standard }, desk: @escaping () -> JobDesk? = { nil }, onlyTakes: Set<String>? = nil,
                  ideas: @escaping () -> IdeaStore? = { nil }, footage: FootageSearching? = nil, clips: ClipMaker? = nil, posts: PostCamera? = nil, gifs: GifFinder? = nil, sounds: SoundFinder? = nil, web: JobWeb? = nil, opened: (@Sendable (URL) async throws -> (EditMedia, Timeline))? = nil, answering: QuickAsk.Show? = nil,
-                 host: @escaping () -> String = { Speaker.you }) {
+                 liveEdit: LiveEdit? = nil, host: @escaping () -> String = { Speaker.you }) {
+        self.liveEdit = liveEdit
         self.host = host
         self.posts = posts
         self.gifs = gifs
@@ -249,6 +252,15 @@ package final class AgentServer {
                 note.title = given["title"] as? String
                 guard note.name != nil else { throw Wrong(text: "Give a title.") }
             }
+            if let change = note.layers, let desk, let folder = desk.mine, try desk.find(nil).job.overlays?.liveRequest != nil {
+                guard let raw = given["layers"] as? [[String: Any]], raw.allSatisfy({
+                    ($0["id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+                }) else { throw Wrong(text: "Every live layer needs an explicit stable id. Reuse the same id on retries.") }
+                guard let liveEdit, desk.isOn() else { throw Wrong(text: "Live editing is unavailable.") }
+                let frozen = try LiveAssets.snapshot(change.layers, in: folder)
+                let count = try await liveEdit(take.movie, folder, frozen)
+                return "Now on the timeline: \(count) layers from this job. Check get_layers for protected edits, then check_layers."
+            }
             let sent = try await send(note)
             if name == "set_layers" {
                 do { try desk?.laid(Self.names(note.layers?.layers), on: take.id) } catch let t as JobTrouble { throw Wrong(text: t.text) }
@@ -407,7 +419,9 @@ package final class AgentServer {
 
     /// Suggestion jobs have their own brief. Don't expose picture notes, including those stored on earlier layers.
     func visibleNotes(in timeline: Timeline) throws -> Timeline {
-        guard let desk, desk.mine != nil, try desk.find(nil).job.approvedOnly else { return timeline }
+        guard let desk, desk.mine != nil else { return timeline }
+        let job = try desk.find(nil).job
+        guard job.approvedOnly || job.overlays?.liveRequest != nil else { return timeline }
         var copy = timeline
         copy.notes = nil
         copy.generalNotes = ""

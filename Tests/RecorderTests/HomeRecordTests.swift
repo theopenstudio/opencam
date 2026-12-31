@@ -167,7 +167,13 @@ final class HomeRecordTests: XCTestCase {
         XCTAssertTrue(holder === before, "The picture never moved to another view")
         XCTAssertGreaterThan(model.preview.bounds.height, small + 50, "It grew into the room that was freed")
         model.stop()
-        try await wait("saved") { !self.model.hasTake && self.model.savedTake != nil }
+        try await wait("saved for review") { !self.model.hasTake && self.model.finishTake != nil }
+        let saved = try XCTUnwrap(model.finishTake)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: saved.movie.path))
+        XCTAssertNil(model.edit)
+        model.completeTake(saved)
+        XCTAssertNil(model.finishTake)
+        XCTAssertEqual(model.savedTake?.movie, saved.movie)
         backHome("after Stop")
         model.savedTake = nil  // its line takes room of its own
         try await settle()

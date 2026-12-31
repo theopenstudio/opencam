@@ -20,6 +20,8 @@ Play a take, cut it, undo.
 
 ## How to
 
+Right-click the open take’s name and choose **Edit with skill**. Pick a skill from Settings → Content, describe the change and click **Review**. Check the attached take, skill and prompt. Click **Back** to revise or **Start job** to confirm. **Open Jobs** shows progress.
+
 1. Click a take to open it. Press `Space` to play. The cuts are skipped.
 2. Press `I` where a cut starts and `O` where it ends. Press `C` (or `S`) to split everything there, then click a side and press `Delete`.
 3. Drag a red edge to adjust a cut. To keep the part after all, click Don't cut.
@@ -29,6 +31,8 @@ Play a take, cut it, undo.
 7. Turn on Remove noise, beside the timeline, for a voice with less room in it. If the noise is under your words too, turn on Clear voice in the [Sound](sound.md) tab.
 
 ## Decisions
+
+- 2026-12-31. Edit with skill uses Home’s skill picker and attaches only the open take. The title menu keeps it available even when the header has no room for the button.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

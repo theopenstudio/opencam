@@ -180,13 +180,18 @@ struct AIConnectionsPage: View {
     @ObservedObject var connections: AIConnections
     @AppStorage(AIRoute.defaultKey) private var defaultPick = ""
     @AppStorage(AIRoute.retryKey) private var retry = true
+    @State private var codexModels: [String] = []
+    @State private var revision = 0
     @AppStorage(Gateway.onKey) private var gateway = false
     @AppStorage(AIPage.key) private var page = AIPage.connections
     @Environment(\.stubbed) private var stubbed
 
     var body: some View {
-        Text("Connect an AI here once. Every feature then lists only what is connected.")
-            .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+        defaultPicker
+        Toggle("Automatic plan fallback (recommended)", isOn: $retry)
+        note("At a plan limit, Clean up, Fillers and repeats and Scripts can send the same words to your other connected plan (Claude or ChatGPT) once. This keeps your gateway setting and never uses an API key.")
+        Divider().padding(.vertical, 6)
+        Text("Connections").font(.headline)
             .howTo("Connect an AI")
         LabeledContent("Claude plan") { state(connections.plan, out: gateway ? "Not through your gateway" : "Not signed in. In Terminal, type claude", missing: "Needs Claude Code") }
         note(gateway ? "Asked through your AI gateway, below." : "Uses Claude Code, which is on this Mac, and the Claude plan it's signed in with. No key needed, and it counts toward your plan's limits. Get Claude Code at claude.com.")
@@ -203,27 +208,66 @@ struct AIConnectionsPage: View {
         Button("Check again") { connections.refresh() }.controlSize(.small).help("Asks each program again whether it is signed in.")
         Button("Claude app and Claude Code access") { page = .overlays }.help("Manage which Claude clients can access OpenCam.")
         Divider().padding(.vertical, 6)
-        defaultPicker
-        Toggle("Automatic plan fallback (recommended)", isOn: $retry)
-        note("At a plan limit, Clean up, Fillers and repeats and Scripts can send the same words to your other connected plan (Claude or ChatGPT) once. This keeps your gateway setting and never uses an API key.")
-        Divider().padding(.vertical, 6)
         GatewaySettings(connections: connections)
     }
 
     @ViewBuilder private var defaultPicker: some View {
         let connected = AIEngine.order.filter { connections.connected?.contains($0) ?? false }
         let d = stubbed ?? .standard, current = AIRoute.pickedDefault(d)
+        let _ = revision
         LabeledContent("Default AI") {
             AIChoice(title: "Default AI", choices: [("", "Automatic")] + AIChoice.providers(AIEngine.order, connected),
                      selected: current?.rawValue ?? "") { defaultPick = $0 }
         }
         .howTo("Connect an AI", "What every feature uses unless its own page picks another.")
+        planMenu(.plan, d)
+        planMenu(.chatgpt, d)
+        if Gateway.isOn(d) {
+            note("Your gateway picks its own ChatGPT model for text features. The ChatGPT model above applies to direct Codex jobs.")
+        }
         if let current, connected.contains(current), current == .chatgpt || current == .plan {
-            Button("Use this plan for Clean up, Fillers and Scripts") {
+            Button("Use this plan and model for all text features") {
                 AIRoute.followPlan(current, d)
+                revision += 1
+            }.help("Reset the provider and this plan’s model overrides for Clean up, Fillers and Scripts.")
+        }
+        DisclosureGroup("Which model does each task use?") {
+            ForEach(AIFeature.allCases, id: \.rawValue) { feature in
+                LabeledContent(feature.title) { Text(route(feature, d)).foregroundStyle(.quiet) }
+            }
+            note("Meeting summaries follow Clean up with separate consent and no fallback. Suggest Notes and Rough take follow Scripts.")
+            note("Home and skill jobs use the Claude model. Make Overlays uses the default plan. ChatGPT can use overlay tools but cannot run shell commands to render assets.")
+            note("Footage, Transcripts and Frame expansion have separate settings.")
+        }
+        note(current == nil ? "Automatic uses the first compatible connection. Pick a default to use one plan across features." : "Each feature follows these choices unless you set its own provider or model.")
+    }
+
+    private func route(_ feature: AIFeature, _ d: UserDefaults) -> String {
+        switch AIRoute.resolve(feature, d, connected: connections.connected) {
+        case .needsConnection: return "Connect an AI"
+        case .notOpen(let engine): return engine.name + " is closed"
+        case .use(let engine):
+            let custom = AIRoute.pick(feature, d) != nil || d.string(forKey: AIRoute.modelKey(feature, engine)) != nil
+            let model = AIChoice.modelName(engine, AIRoute.model(feature, engine, d), d)
+            return engine.label + (model.isEmpty ? "" : " · " + model) + (custom ? " (override)" : "")
+        }
+    }
+
+    private func planMenu(_ engine: AIEngine, _ d: UserDefaults) -> some View {
+        let title = engine == .plan ? "Claude model" : "ChatGPT model"
+        let chosen = AIRoute.planModel(engine, d) ?? (engine == .plan ? "opus" : Codex.best)
+        let models = engine == .plan ? ClaudeCode.models : [Codex.best] + codexModels
+        let options = models.contains(chosen) ? models : models + [chosen]
+        return LabeledContent(title) {
+            AIChoice(title: title, choices: options.map { ($0, engine == .plan ? $0.capitalized : $0) }, selected: chosen) {
+                AIRoute.setPlanModel($0, engine, d)
+                revision += 1
             }
         }
-        note(current == nil && !connected.isEmpty ? "Not picked yet: Clean up uses the first one connected when you click it, and nothing is sent by itself until you pick one or use it once." : "Every feature uses this unless its own page picks another.")
+        .howTo("Pick the AI for a feature", "Applies to this plan when it is the first choice or the fallback. Your gateway chooses its own ChatGPT model.")
+        .task {
+            if engine == .chatgpt && stubbed == nil { codexModels = await Codex.listed().map(\.slug) }
+        }
     }
 
     @ViewBuilder private func state(_ s: AIConnections.State, out: String, missing: String) -> some View {
@@ -290,6 +334,16 @@ private struct AIChoice: NSViewRepresentable {
     let selected: String
     let select: (String) -> Void
 
+    static func modelName(_ engine: AIEngine, _ value: String?, _ d: UserDefaults) -> String {
+        switch engine {
+        case .plan: return (value ?? "opus").capitalized
+        case .chatgpt: return Gateway.isOn(d) ? "Gateway chooses" : value ?? Codex.best
+        case .mac: return ""
+        case .claude: return Claude.keyModels.first(where: { $0.id == value })?.name ?? "Opus"
+        case .ollama: return value ?? "Automatic"
+        }
+    }
+
     static func providers(_ engines: [AIEngine], _ ready: [AIEngine]) -> [(String, String)] {
         engines.map { ($0.rawValue, $0.label + (ready.contains($0) ? "" : " (not connected)")) }
     }
@@ -335,7 +389,7 @@ struct AIUsesRow: View {
     @Environment(\.stubbed) private var stubbed
     @State private var codexModels: [String] = []
     /// Only so the picker redraws when a model is picked.
-    @State private var model = ""
+    @State private var modelRevision = 0
 
     init(feature: AIFeature, connections: AIConnections) {
         self.feature = feature
@@ -384,16 +438,20 @@ struct AIUsesRow: View {
         let names = models(engine, d)
         if !names.isEmpty {
             let key = AIRoute.modelKey(feature, engine)
-            let chosen = AIRoute.model(feature, engine, d) ?? names[0].id
-            let extra = names.contains { $0.id == chosen } ? [] : [(chosen, chosen)]
+            let _ = modelRevision
+            let plan = engine == .plan || engine == .chatgpt
+            let chosen = plan ? (d.string(forKey: key) ?? "") : (AIRoute.model(feature, engine, d) ?? names[0].id)
+            let inherited = AIChoice.modelName(engine, AIRoute.planModel(engine, d), d)
+            let defaults = plan ? [("", "Default (" + inherited + ")")] : []
+            let extra = chosen.isEmpty || names.contains { $0.id == chosen } ? [] : [(chosen, chosen)]
             LabeledContent("Model") {
-                AIChoice(title: "Model", choices: names.map { ($0.id, $0.name) } + extra, selected: chosen) {
-                    d.set($0, forKey: key)
-                    model = $0
+                AIChoice(title: "Model", choices: defaults + names.map { ($0.id, $0.name) } + extra, selected: chosen) {
+                    if $0.isEmpty { d.removeObject(forKey: key) } else { d.set($0, forKey: key) }
+                    modelRevision += 1
                 }
             }
-            .help("Which model this feature uses. Each feature keeps its own.")
-            .task(id: engine) { if engine == .chatgpt { codexModels = await Codex.listed().map(\.slug) } }
+            .help("Pick a model for this feature, or choose Default to follow your plan.")
+            .task(id: engine) { if engine == .chatgpt && stubbed == nil { codexModels = await Codex.listed().map(\.slug) } }
         }
     }
 

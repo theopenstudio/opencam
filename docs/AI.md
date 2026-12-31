@@ -4,7 +4,11 @@ Every AI the app can use, what it does, where it runs and how to get it. You can
 
 [Meetings](features/meetings.md) reuses the installed transcript model and the Clean up choice for summaries (Ollama, Claude or ChatGPT). Online summaries require separate permission for the destination, including a configured gateway. Only timestamped speaker turns are sent. There is no automatic retry through another provider. Summaries of long recordings are written in sections.
 
-In [Overlays](features/editing/overlays.md), Suggest Notes asks your connected AI for ideas using the transcript of the parts you kept and any direction you give. You can review suggestions as they arrive. Making overlays is a separate job that starts when you click Start.
+In [Overlays](features/editing/overlays.md), Suggest Notes asks your connected AI for ideas using the transcript of the parts you kept and any direction you give. You can review suggestions as they arrive. Edit with AI sends the selected draft text, style and recent conversation to the Scripts provider. Making overlays is a separate job that starts when you click Start.
+
+In Make with, choose Claude for assets and skills or ChatGPT for captions and zooms. Codex receives the brief and preview frames directly through your plan. The optional Claude retry shares the brief with Anthropic only if the first request hits a limit before any edits. It needs separate permission on that job.
+
+Live edit with Claude is a separate Claude Code session. It sends your request and the material Claude reads to Anthropic. Keep the take and version open while it works. The editor reports tool activity and accepted layer changes. Live editing does not publish an export. Stop prevents future batches and Undo reverses the last editor action.
 
 ## Set it up
 
@@ -48,7 +52,11 @@ Rough take uses the AI picked for Scripts, in Settings, AI, Scripts. First it ge
 
 ## Plan limits
 
-In Settings, AI, Connections, choose a default plan and click Use this plan for Clean up, Fillers and Scripts to clear individual overrides. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan. The other provider receives the same text. This is on by default and never selects a paid API key for a retry.
+In Settings → AI → Connections, choose Default AI, Claude model and ChatGPT model. Both subscriptions keep a model, including for a retry. Claude offers Opus, Sonnet and Haiku. ChatGPT offers Best available and models listed by the installed Codex. When the gateway is on, it picks its own ChatGPT model for text requests.
+
+Open **Which model does each task use?** for effective settings. Clean up, Fillers and repeats and Scripts each have Uses and Model overrides. Choose Default in either menu to restore inheritance for that choice. **Use this plan and model for all text features** clears the provider overrides and the selected plan's model overrides. Other plans keep their model settings. Scripts also covers Rough take, script chat and Suggest Notes. Online meeting summaries still require destination permission and cannot fall back to another plan. Transcripts, Footage and Frame expansion have their own settings.
+
+Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan. The other provider receives the same text. This is on by default and never selects a paid API key for a retry.
 
 ## Your own AI gateway
 

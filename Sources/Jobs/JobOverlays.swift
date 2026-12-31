@@ -1,4 +1,5 @@
 import Foundation
+import Document
 
 extension Job {
     /// What a job lays over takes, and what the app knows about it by itself. The app keeps it, so a job can't just say it is done. New in 1.85.
@@ -14,6 +15,14 @@ extension Job {
             }
         }
 
+        /// nil on older jobs and Claude jobs. A provider is pinned on Start, including across relaunch.
+        package var codexModel: String?
+        /// Consent only for the first request, consumed before any tools can run.
+        package var allowClaudeRetry: Bool?
+        /// Only an explicit Start live edit creates this. Keep deleted IDs to prevent replay.
+        package var liveRequest: String?
+        package var liveVersion: UUID?
+        package var liveBaseline: [String: Layer]?
         package var notes: [Ask] = []
         /// They also asked for something for the whole video, so a layer may be there without a note.
         package var whole = true

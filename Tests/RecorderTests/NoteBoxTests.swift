@@ -52,6 +52,159 @@ final class NoteBoxTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(40))
     }
 
+    func testNoteBarContextMenus() async throws {
+        let (edit, dir) = try await open()
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        XCTAssertTrue(edit.player.isMuted)
+        edit.addNote()
+        edit.finishNote("Map")
+        let first = try XCTUnwrap(edit.selectedNote)
+        edit.addNote()
+        edit.finishNote("Trail")
+        let second = try XCTUnwrap(edit.selectedNote)
+        let timeline = EditTimeline(edit: edit)
+        let w = try await window(timeline.background(Color.black))
+        defer { w.close() }
+        func surface(_ view: NSView) -> NSView? {
+            if view is MenuSurface.Plane { return view }
+            for child in view.subviews {
+                if let found = surface(child) { return found }
+            }
+            return nil
+        }
+        let host = try XCTUnwrap(w.contentView)
+        let plane = try XCTUnwrap(surface(host))
+        func menu(_ fraction: Double, _ y: CGFloat) async throws -> NSMenu {
+            let at = plane.convert(CGPoint(x: plane.bounds.width * fraction, y: y), to: nil)
+            (w as? KeyWindow)?.simulated = at
+            let event = try XCTUnwrap(NSEvent.mouseEvent(with: .rightMouseDown, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            timeline.hover(CGPoint(x: plane.bounds.width * fraction, y: plane.bounds.height - y), plane.bounds.width, keys: [])
+            try await Task.sleep(for: .milliseconds(100))
+            let m = try XCTUnwrap(host.menu(for: event))
+            return m
+        }
+        try shot(w, "notes-timeline")
+        let empty = try await menu(0.1, 10)
+        XCTAssertNil(empty.item(withTitle: "Edit Text"))
+        try await Task.sleep(for: .milliseconds(250))
+        for (y, n) in [(30.0, first), (10.0, second)] {
+            let m = try await menu(0.7, y)
+            XCTAssertEqual(m.items.first?.title, "Add Another Note Here")
+            let i = try XCTUnwrap(m.items.firstIndex { $0.title == "Edit Text" })
+            m.performActionForItem(at: i)
+            try await Task.sleep(for: .milliseconds(150))
+            XCTAssertEqual(edit.typing?.id, n.id)
+            edit.cancelNote()
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        let add = try await menu(0.7, 30)
+        (w as? KeyWindow)?.simulated = .zero
+        add.performActionForItem(at: 0)
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(try XCTUnwrap(edit.typing).start, edit.length * 0.7, accuracy: 0.01)
+        XCTAssertTrue(edit.typingNew)
+        edit.cancelNote()
+        XCTAssertEqual(edit.timeline.notes, [first, second])
+    }
+
+    func testOverlappingPreviewClicks() async throws {
+        let (edit, dir) = try await open()
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        XCTAssertTrue(edit.player.isMuted)
+        edit.addNote(x: 0.25, y: 0.35)
+        edit.finishNote("Show the map")
+        let first = try XCTUnwrap(edit.selectedNote)
+        let caption = Caption()
+        let location = MenuLocation()
+        let preview = LinearGradient(colors: [Color(hex: 0x183954), Color(hex: 0x573656)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay { NoteClicks(edit: edit) }
+            .overlay { NoteLayer(edit: edit) }
+            .background(MenuSurface(location: location).allowsHitTesting(false))
+            .contextMenu { PictureNoteAction() }
+            .environment(\.pictureNote, (edit, location))
+            .overlay(alignment: .bottom) { CaptionLine(caption: caption).allowsHitTesting(false) }
+        let w = try await window(preview)
+        defer { w.close() }
+        XCTAssertEqual(location.surface?.bounds.size, size)
+        func click(_ p: CGPoint, count: Int = 1) async throws {
+            for i in 1...count {
+                try await mouse(w, .leftMouseDown, p, clicks: i)
+                try await mouse(w, .leftMouseUp, p, clicks: i)
+            }
+            try await Task.sleep(for: .milliseconds(380))
+        }
+        func frame(_ i: Int, _ words: String, _ p: CGPoint) async throws {
+            guard ProcessInfo.processInfo.environment["RECORDER_SHOTS"] != nil else { return }
+            caption.words = words
+            caption.point = p
+            try await Task.sleep(for: .milliseconds(180))
+            try shot(w, "frame\(i)")
+        }
+        let a = CGPoint(x: 240, y: 189), b = CGPoint(x: 720, y: 189)
+        for p in [a, b] {
+            let at = CGPoint(x: p.x, y: size.height - p.y)
+            (w as? KeyWindow)?.simulated = at
+            let event = try XCTUnwrap(NSEvent.mouseEvent(with: .rightMouseDown, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            let menu = try XCTUnwrap(w.contentView?.menu(for: event))
+            XCTAssertEqual(menu.items.first?.title, "Add Another Note Here")
+            XCTAssertEqual(menu.item(withTitle: "Edit Text") != nil, p == a)
+            if p == a {
+                (w as? KeyWindow)?.simulated = .zero
+                menu.performActionForItem(at: 0)
+                try await Task.sleep(for: .milliseconds(200))
+                let draft = try XCTUnwrap(edit.typing)
+                XCTAssertNotEqual(draft.id, first.id)
+                XCTAssertEqual(draft.x, first.x + 0.03, accuracy: 0.001)
+                edit.cancelNote()
+                edit.selection = .note(first.id)
+                try await Task.sleep(for: .milliseconds(200))
+            }
+        }
+        try await frame(0, "Double-click an empty spot to add a second note at the same time.", b)
+        try await click(b, count: 2)
+        XCTAssertTrue(edit.typingNew)
+        let second = try XCTUnwrap(edit.typing)
+        XCTAssertNotEqual(first.id, second.id)
+        XCTAssertEqual(second.start, first.start, accuracy: 0.05)
+        XCTAssertEqual(second.x, 0.6, accuracy: 0.002)
+        XCTAssertEqual(second.y, 0.29, accuracy: 0.002)
+        let field = try XCTUnwrap(w.firstResponder as? NSTextView)
+        field.insertText("Label the trail", replacementRange: NSRange(location: 0, length: 0))
+        try await frame(1, "Type the second instruction, then click outside the box to keep it.", CGPoint(x: 800, y: 410))
+        try await click(CGPoint(x: 800, y: 410))
+        XCTAssertEqual(edit.note(second.id)?.text, "Label the trail")
+        XCTAssertEqual(edit.note(first.id), first)
+        try await click(a)
+        XCTAssertEqual(edit.selectedNote?.id, first.id)
+        try await frame(2, "Click either note to select it. Each has its own End here button.", a)
+        try await click(b)
+        XCTAssertEqual(edit.selectedNote?.id, second.id)
+        try await frame(3, "Right-click a note or its timeline bar and choose Add Another Note Here.", b)
+        try await click(CGPoint(x: 65, y: 430))
+        XCTAssertNil(edit.selectedNote)
+        try await click(a, count: 2)
+        XCTAssertEqual(edit.typing?.id, first.id)
+        edit.cancelNote()
+        XCTAssertEqual(edit.note(first.id), first)
+    }
+
+    private final class Caption: ObservableObject {
+        @Published var words = ""
+        @Published var point = CGPoint.zero
+    }
+
+    private struct CaptionLine: View {
+        @ObservedObject var caption: Caption
+        var body: some View {
+            ZStack(alignment: .bottom) {
+                Image(systemName: "cursorarrow").font(.system(size: 24)).foregroundStyle(.white)
+                    .shadow(radius: 2).position(x: caption.point.x + 7, y: caption.point.y + 10)
+                Text(caption.words).font(.system(size: 21, weight: .semibold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).frame(height: 62).background(.black.opacity(0.55))
+            }
+        }
+    }
+
     private func drag(_ window: NSWindow, _ a: CGPoint, _ b: CGPoint) async throws {
         try await mouse(window, .leftMouseDown, a)
         for i in 1...8 { try await mouse(window, .leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * Double(i) / 8, y: a.y + (b.y - a.y) * Double(i) / 8)) }
@@ -259,7 +412,11 @@ private final class Wheel: NSEvent {
     override var scrollingDeltaY: CGFloat { -60 }
 }
 
-private final class KeyWindow: NSWindow { override var canBecomeKey: Bool { true } }
+private final class KeyWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    var simulated: CGPoint?
+    override var mouseLocationOutsideOfEventStream: NSPoint { simulated ?? super.mouseLocationOutsideOfEventStream }
+}
 
 private func XCTAssertEqual(_ a: [Double], _ b: [Double], accuracy: Double, _ why: String = "", file: StaticString = #filePath, line: UInt = #line) {
     for (x, y) in zip(a, b) { XCTAssertEqual(x, y, accuracy: accuracy, "\(why) \(a) is not \(b)", file: file, line: line) }

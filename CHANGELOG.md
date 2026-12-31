@@ -2,6 +2,23 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.153 (2026-12-31)
+
+- Make Overlays checks the selected plan before Start and links to AI settings from the editor and Jobs.
+- Limit live edits to the open take and version, keep earlier assets for Undo, and protect hidden selections when filtering the library.
+- Pin takes, click to select several, drag to projects or confirmed Trash, or stack alternate recordings under a shared name. Each keeps its files, title, history and versions.
+- The Cutting room and All footage group takes by day. Compare saved words and cuts, hover to skim silently, mark Editing or No edit planned, pick, pass and tag groups. Resume an edit or start a separate shoot.
+- Start a live Claude edit in Overlays without notes. Follow reported steps and timeline batches, stop, undo or request a revision.
+- Right-click the picture or a timeline bar and choose Add Another Note Here. Overlapping notes have separate text and end times (ARI-1440).
+
+## 1.151 (2026-12-31)
+
+- The new What's New guide opens once and can be replayed from Help.
+- In Settings → AI → Connections, choose the Claude and ChatGPT models, see which tasks use each, and override individual choices.
+- Overlays saves drafts and chat by version. Set your style, ask for revisions and approve each change. Choose Claude for full overlay work or ChatGPT for captions and zooms.
+- Edit with skill in the Cutting room attaches the open take. Choose a skill, review your instructions and start the edit, then follow it in Jobs.
+- Name a saved take, choose or create a project and optionally save a version. Done follows the Studio preference. The editor shows which version is open, marks changes and compares frames in Version history.
+
 ## 1.150 (2026-12-30)
 
 - In Cutting room → Overlays, Suggest Notes uses your connected AI to propose logos, graphics, headlines and B-roll from the transcript you kept. Jump to each moment, edit the suggestion and approve or reject it as it arrives. Make Approved Overlays opens a brief with only your picks. Nothing is made until you click Start.

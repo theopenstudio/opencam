@@ -26,13 +26,19 @@ struct SavedTake: Equatable {
 extension AppModel {
     /// After a new take is closed: opens it at `openAt`, or stays, and says that it's saved.
     /// Whatever was started or opened while the take was being read comes first.
-    func saved(_ movie: URL, openAt: Double?, says: Bool = true) {
+    func saved(_ movie: URL, openAt: Double?, says: Bool = true, review: Bool = false) {
         let atHome = previewAtHome, away = looking != nil
         Task {
             // Opened or not, Home is done with a take it started.
             defer { if !hasTake, !warming { endHomeTake() } }
             let item = await TakeLibrary.item(movie)
             guard state == .idle, !hasTake, !warming, !placing, asked == nil, over == nil, edit == nil, away || room == studio || atHome && room == .home else { return }
+            if review {
+                guard finishTake == nil, interruptedMovie == nil, window?.attachedSheet == nil,
+                      looking == nil, rooms.here == nil, FileManager.default.fileExists(atPath: movie.path) else { return }
+                finishTake = item
+                return
+            }
             // A script that is being changed is saved first, as when you go to another room.
             if let openAt, endScriptEdit(keep: true) {
                 openEditor(item)
@@ -74,6 +80,9 @@ struct SavedTakeNotice: View {
 
     var body: some View {
         VStack(spacing: 0) { line }
+            .sheet(item: $model.finishTake) { take in
+                FinishTake(model: model, take: take).interactiveDismissDisabled()
+            }
             .alert("New project from this take", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
                 TextField("Name", text: $name)
                 Button("Save") {
@@ -194,5 +203,96 @@ private struct SavedTakeRow<Buttons: View>: View {
 
     private func row(_ title: String) -> some View {
         NoticeRow(message: SavedTake.words(title, saved.length), kind: .success, identity: saved.movie, compact: true, onDismiss: { model.savedTake = nil }, extra: buttons)
+    }
+}
+
+/// The recording is already safe. Each successful step advances the draft so a retry
+/// never recreates a project or writes a second version.
+struct FinishTake: View {
+    @ObservedObject var model: AppModel
+    @State private var take: TakeItem
+    @State private var title: String
+    @State private var project: String?
+    @State private var creating = false
+    @State private var folder = ""
+    @State private var keep = false
+    @State private var version = ""
+    @State private var working = false
+    @State private var errorText: String?
+
+    init(model: AppModel, take: TakeItem) {
+        self.model = model
+        _take = State(initialValue: take)
+        _title = State(initialValue: take.title)
+        _project = State(initialValue: take.project)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label("Recording saved · \(Home.time(take.length))", systemImage: "checkmark.circle").font(.title2)
+            TextField("Take name", text: $title).kitField()
+            HStack {
+                Picker("Project", selection: $project) {
+                    Text(TakeLibrary.unsorted).tag(String?.none)
+                    ForEach(model.library.projects, id: \.self) { Text($0).tag(Optional($0)) }
+                }.disabled(creating)
+                Toggle("New project", isOn: $creating)
+            }
+            if creating { TextField("Project name", text: $folder).kitField() }
+            Toggle("Save version", isOn: $keep)
+            if keep { TextField("Version name (optional)", text: $version).kitField() }
+            if let errorText { Text(errorText).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            HStack {
+                Button("Close") { model.finishTake = nil }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Text(model.afterStop.label).font(.callout).foregroundStyle(.secondary)
+                Button("Done") { working = true; Task { await finish() } }
+                    .keyboardShortcut(.defaultAction).disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }.padding(24).frame(width: 460).disabled(working)
+    }
+
+    private func finish() async {
+        defer { working = false }
+        do {
+            try model.checkFinish(take)
+            if creating || project != take.project {
+                guard let moved = await model.file(take.movie, in: project, new: creating ? folder : nil) else {
+                    errorText = model.problem ?? "Could not file the take. Try again."
+                    return
+                }
+                take = moved
+                project = moved.project
+                creating = false
+                try model.checkFinish(take)
+            }
+            if title != take.title {
+                try model.rename(take, to: title)
+                take.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            if keep { try model.saveVersion(take, name: version) }
+            model.completeTake(take)
+        } catch { errorText = error.localizedDescription }
+    }
+}
+
+extension AppModel {
+    func checkFinish(_ take: TakeItem) throws {
+        guard let pending = finishTake, library.now(pending.movie).standardizedFileURL == take.movie.standardizedFileURL,
+              state == .idle, !hasTake, !warming, !placing, over == nil, edit == nil, asked == nil,
+              looking == nil, rooms.here == nil, interruptedMovie == nil, room == studio || room == .home,
+              FileManager.default.fileExists(atPath: take.movie.path) else {
+            throw TakeLibrary.Problem("The take or studio has changed. Close this window and find the recording in All footage.")
+        }
+        if let why = busy([take]) { throw TakeLibrary.Problem(why) }
+    }
+
+    func completeTake(_ take: TakeItem) {
+        finishTake = nil
+        if afterStop == .open, endScriptEdit(keep: true) {
+            openEditor(take)
+            if edit?.take.id == take.id { edit?.start(at: 0) }
+        }
+        savedTake = SavedTake(movie: take.movie, title: take.title, length: take.length)
     }
 }

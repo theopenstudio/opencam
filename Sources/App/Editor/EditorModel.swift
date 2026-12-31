@@ -239,7 +239,19 @@ final class EditorModel: ObservableObject {
 
     @Published private(set) var history = History()
     /// The versions of this take the person saved.
-    @Published var versions = FilmVersions()
+    @Published var versions = FilmVersions() {
+        didSet {
+            baseline = versions.current.flatMap { try? FilmVersions.edit($0, for: take.movie) }
+            if !closed && oldValue.current != versions.current {
+                overlaySuggestions.newVersion(movie: take.movie, id: versions.current)
+            }
+        }
+    }
+    private var baseline: Edit?
+    var versionChanged: Bool {
+        guard let baseline else { return false }
+        return !FilmVersions.sameEdit(baseline, Edit(timeline: timeline, more: more))
+    }
     private var dragStart: Timeline?
     private var onPicture = false
     private var canSave = true
@@ -281,6 +293,7 @@ final class EditorModel: ObservableObject {
         self.kits = kits
         self.rooming = rooming ?? RoomJob()
         versions = (try? FilmVersions.load(for: take.movie)) ?? FilmVersions()
+        baseline = versions.current.flatMap { try? FilmVersions.edit($0, for: take.movie) }
         do {
             let edit = try Edit.load(for: take.movie)
             timeline = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
@@ -305,7 +318,7 @@ final class EditorModel: ObservableObject {
             }
         }
         quitting = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.endGeneral() }
+            MainActor.assumeIsolated { self?.overlaySuggestions.flush(); self?.endGeneral() }
         }
         wordList = NotificationCenter.default.addObserver(forName: WordsToGetRight.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.listChanged() }
@@ -319,7 +332,7 @@ final class EditorModel: ObservableObject {
     }
 
     func close() {
-        overlaySuggestions.invalidate()
+        overlaySuggestions.close()
         endNudge()
         endGeneral()
         stopPlacing()
@@ -647,6 +660,7 @@ final class EditorModel: ObservableObject {
             guestsMade = theirs
             media.said = take.wav.flatMap(Transcript.saved) ?? []
             replaceMedia(media)
+            if canSave { overlaySuggestions.open(movie: take.movie, version: versions.current, kept: timeline.kept(in: length), defaults: kits.defaults) }
             rebuild()
             syncGuests()
             if turns == nil, !guests.isEmpty { hearTurns() }
@@ -689,8 +703,8 @@ final class EditorModel: ObservableObject {
     }
 
     /// The same, only to look at: with light copies if that is what is here, and the voice as recorded.
-    nonisolated static func laidOut(_ movie: URL) async throws -> (EditMedia, Timeline) {
-        let take = await TakeLibrary.item(movie), edit = try Edit.load(for: movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
+    nonisolated static func laidOut(_ movie: URL, snapshot: Edit? = nil) async throws -> (EditMedia, Timeline) {
+        let take = await TakeLibrary.item(movie), edit = try snapshot ?? Edit.load(for: movie), t = edit.timeline ?? Timeline(marks: take.marks, splits: take.splits, removed: take.removed)
         var media = try await EditMedia.open(movie: movie, wav: take.wav)
         media.said = take.wav.flatMap(Transcript.saved) ?? []
         let plain = VoiceChoice(clean: false, sound: nil)
@@ -1368,7 +1382,7 @@ final class EditorModel: ObservableObject {
         return a == b
     }
 
-    private func changed(onlyNotes: Bool = false, onlyVoice: Bool = false) {
+    private func changed(onlyNotes: Bool = false, onlyVoice: Bool = false, alreadySaved: Bool = false) {
         // Undo, No Sound, Clean off or Voice off took the sound away: the peek ends with it, key-up or not.
         if soundPeeking, !timeline.voiceOn || timeline.voiceChoice.sound == nil { soundPeeking = false }
         if case let .cut(id)? = selection, !timeline.cuts.contains(where: { $0.id == id }), finds?.cuts?.contains(where: { $0.id == id }) != true { selection = nil }
@@ -1397,22 +1411,54 @@ final class EditorModel: ObservableObject {
             if left != picked { choose(left) }
         }
         refreshWords()
-        save()
+        if alreadySaved { onSaved?() } else { save() }
         rebuild()
         scroll(to: left)
+    }
+
+    private func editForSaving() throws -> Edit {
+        var edit = try Edit.load(for: take.movie)  // the title may have changed
+        edit.timeline = timeline
+        edit.more = more.isEmpty ? nil : more
+        edit.history = history
+        edit.finds = finds
+        edit.turns = turns
+        edit.keys = keys
+        return edit
+    }
+
+    /// Persist the edit before advancing the job's baseline. Commit the UI only
+    /// after the job store releases its lock, or restore the old edit on failure.
+    func stageLiveLayers(_ layers: [Layer]) throws -> (Bool) throws -> Void {
+        if FileManager.default.fileExists(atPath: LayersFile.url(for: take.movie).path),
+           LayersFile.read(for: take.movie) == nil { throw CocoaError(.fileReadCorruptFile) }
+        let previous = try editForSaving()
+        var next = previous
+        next.step("Live overlays")
+        next.timeline?.layers = layers
+        do {
+            try next.save(for: take.movie)
+            guard LayersFile.read(for: take.movie)?.layers == layers else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+        } catch {
+            // Layers are a sidecar written before the edit and history.
+            try previous.save(for: take.movie)
+            throw error
+        }
+        return { [self] commit in
+            guard commit else { return try previous.save(for: take.movie) }
+            endPreview()
+            history = next.history ?? history
+            timeline = next.timeline ?? timeline
+            changed(alreadySaved: true)
+        }
     }
 
     @discardableResult private func save() -> Bool {
         guard canSave else { return false }
         do {
-            var edit = try Edit.load(for: take.movie)  // the title may have changed
-            edit.timeline = timeline
-            edit.more = more.isEmpty ? nil : more
-            edit.history = history
-            edit.finds = finds
-            edit.turns = turns
-            edit.keys = keys
-            try edit.save(for: take.movie)
+            try editForSaving().save(for: take.movie)
             onSaved?()
             return true
         } catch {
@@ -2397,11 +2443,12 @@ final class EditorModel: ObservableObject {
     }
 
     /// Starts a new note, centred here (shares of the frame), from the playhead now. Playback waits while it is typed.
-    func addNote(x: Double = 0.5, y: Double = 0.5, playing was: Bool? = nil) {
+    func addNote(x: Double = 0.5, y: Double = 0.5, playing was: Bool? = nil, view: Double? = nil) {
         guard frameSize != .zero, !original, typing == nil, blurTool == nil else { return }
-        let start = max(0, min(head.recorded, length))
+        let start = max(0, min(view.map { recorded(at: $0) } ?? head.recorded, length))
         resumes = was ?? playing
         pause()
+        if let view { scrub(to: view) }
         typing = Note.new(at: start, x: x, y: y, beside: timeline.notes ?? [])
         typingNew = true
         selection = nil

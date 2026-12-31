@@ -121,7 +121,8 @@ final class MeetingBook: ObservableObject {
             var reader = source
             reader.connected = { [route.engine] }
             let run = try reader.reader(route.engine, .cleanUp)
-            let log = AIActivity("Meeting summary", take: maker.now(movie), tool: route.engine.jobTool, location: route.engine.location)
+            let log = AIActivity("Meeting summary", take: maker.now(movie), tool: route.engine.jobTool, location: route.engine.location,
+                                 model: AIRoute.model(.cleanUp, route.engine, reader.defaults))
             result = try await log.run {
                 try await Self.summary(speech, run: run) { [weak self] in
                     guard let self else { return false }

@@ -131,6 +131,23 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(m.photos.map(\.waiting), [false, true])
     }
 
+    func testBulkActionsOnlyReachVisibleClips() async {
+        let model = await room(.made())
+        let all = model.rows(.all).map(\.clip.id)
+        model.pickAll(all)
+        XCTAssertEqual(model.picked.count, all.count)
+        model.filter.section = "B-roll"
+        XCTAssertTrue(model.pickedClips.isEmpty)
+        model.pickAll(all)
+        XCTAssertEqual(model.picked, ["b", "c"])
+        model.pickAll(["b"])
+        XCTAssertEqual(model.picked, ["b"])
+        model.query = "no such clip"
+        XCTAssertTrue(model.picked.isEmpty)
+        await model.settle()
+        XCTAssertTrue(model.pickedClips.isEmpty)
+    }
+
     func testFiltersAndSorts() async throws {
         let m = await room(.made())
         m.filter.section = "Talking"
@@ -254,13 +271,15 @@ final class LibraryRoomTests: XCTestCase {
         try Edit(title: "My edit").save(for: edited)
         let library = TakeLibrary(root: dir)
         let open = await TakeLibrary.item(raw), ready = await TakeLibrary.item(edited), old = await TakeLibrary.item(legacy)
-        XCTAssertEqual(open.stage, .editing)
+        XCTAssertEqual(open.stage, .recorded)
         XCTAssertEqual(ready.stage, .edited)
-        XCTAssertEqual(old.stage, .editing)
+        XCTAssertEqual(old.stage, .recorded)
         let model = await room(nil)
         model.use([open, ready, old])
         await model.settle()
         model.workflow = .editing
+        XCTAssertTrue(model.rows(.all).isEmpty)
+        model.workflow = .recorded
         XCTAssertEqual(Set(model.rows(.all).map(\.clip.take)), [open.name, old.name])
         model.workflow = .edited
         XCTAssertEqual(model.rows(.all).map(\.clip.take), [ready.name])
@@ -316,7 +335,7 @@ final class LibraryRoomTests: XCTestCase {
         try library.setPosted(false, for: [reopened, postedOld])
         let returned = await TakeLibrary.item(moved), returnedOld = await TakeLibrary.item(legacy)
         XCTAssertEqual(returned.stage, .edited)
-        XCTAssertEqual(returnedOld.stage, .editing)
+        XCTAssertEqual(returnedOld.stage, .recorded)
         XCTAssertTrue(try TakeLibrary.files(of: moved).contains { $0.standardizedFileURL.path == TakeProgress.url(for: moved).standardizedFileURL.path })
         model.use([open, returned, returnedOld])
         await model.settle()
@@ -631,13 +650,29 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(m.driveLine?.text, "Not plugged in. Plug it in to see its clips.")
     }
 
+    func testDisconnectedDriveClearsMissingSectionWithoutRestoringHiddenPicks() async {
+        let f = FakeFootage.made(), m = await room(f)
+        m.pick("c", range: false)
+        m.filter.section = "Talking"
+        XCTAssertTrue(m.picked.isEmpty, "The filter hid the local B-roll clip")
+        m.pick("a", range: false)
+        XCTAssertEqual(m.picked, ["a"])
+        f.answer("drives", FakeFootage.drives(cards: []))
+        await m.checkNow()
+        await m.settle()
+        XCTAssertNil(m.filter.section, "Nothing that is here has that section")
+        XCTAssertTrue(m.rows(.all).contains { $0.clip.id == "c" })
+        XCTAssertTrue(m.picked.isEmpty, "Removing a filter must not silently reselect clips")
+        XCTAssertTrue(m.pickedClips.isEmpty)
+    }
+
     /// A drive that isn't plugged in shows itself, and nothing that is on it.
     func testADriveThatIsOutShowsItselfAndNotItsClips() async throws {
         let f = FakeFootage.made(), m = await room(f)
         XCTAssertEqual(m.apart(.all), [])
         m.pick("a", range: false)
         m.pick("c", range: false)
-        m.filter.section = "Talking"
+        XCTAssertEqual(m.picked, ["a", "c"])
         // Pulled out. The clips go before the list is read again, also those with a small copy here.
         f.answer("drives", FakeFootage.drives(cards: []))
         f.wait = 0.2
@@ -645,7 +680,6 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(m.rows(.broll).map(\.clip.id), ["c"])
         await m.settle()
         f.wait = 0
-        XCTAssertNil(m.filter.section, "Nothing that is here has that section")
         XCTAssertEqual(m.rows(.all).map(\.clip.id), ["t", "c"])
         XCTAssertEqual(m.sections(.all).map { "\($0.name) \($0.count)" }, ["B-roll 1"])
         XCTAssertEqual(m.apart(.all), [.init(name: "CARD01", kind: "Camera card", count: nil), .init(name: "Films", kind: "Library drive", count: nil)])

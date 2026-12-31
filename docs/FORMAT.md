@@ -23,7 +23,7 @@ Course.ftc/
     REC_20261206_171430.chat.json    what was written in the call's chat during the take, if anything was
   takes/
     REC_20261206_171430.json         the take's document
-    REC_20261206_171430.progress.json  posting status, when set
+    REC_20261206_171430.progress.json  posting status, review plan, rating and local tags
   exports/                finished videos, numbered, never replaced
   guests/                 what guests on a call sent, by take and guest (1.100)
   cache/                  safe to delete
@@ -240,7 +240,7 @@ Times are seconds in that screen file's own time, and boxes are fractions of its
 
 ## Take progress
 
-`<take>.progress.json` in `takes/` (or beside a legacy recording) has an optional `postedAt` date, encoded as seconds since the Apple reference date (2001-01-01 UTC). If absent, a take is Edited when it has a finished video export and Editing otherwise. A posted take and its finished exports are Done until reopened. Reopening saves the file with no `postedAt`. The progress file moves and goes to Trash with the take. A take without this file loads as usual. New in 1.99.15.
+`<take>.progress.json` in `takes/` (or beside a legacy recording) has an optional `postedAt` date, encoded as seconds since the Apple reference date (2001-01-01 UTC). Since 1.153 the same object can hold optional `plan` ("editing" or "noEdit"), `rating` ("pick" or "pass") and `tags` (strings). Optional `pinned` (boolean) and `stack` (object with UUID `id` and string `title`) control display only. Absence means unpinned or unstacked. Stack membership follows each take across project moves. Missing fields mean automatic status, unrated and no local tags. Posted takes remain Done. Otherwise the plan takes precedence over automatic status, which is Edited for a finished video, Editing for saved undo or redo history and Recorded otherwise. A posted take and its finished exports are Done until reopened. Reopening saves the file with no `postedAt`. The progress file moves and goes to Trash with the take. A take without this file loads as usual. New in 1.99.15.
 
 `roughAt` is when the person said that this is a rough draft, a date like `postedAt`: with Rough take, or, since 1.118, with New project from this... right after stopping. It does not say that takes to record were looked for in it. New in 1.111.
 
@@ -284,6 +284,8 @@ In `<take>.versions/`, a folder beside the take's document (`takes/`), or beside
 
 - `versions.json`: `schema` (`freethecam.versions/1`), `current` (the `id` of the version that was saved or opened last, missing if it was deleted) and `versions`, oldest first. Each has `id`, `name`, `created_at` (ISO 8601), `auto` (true when the app saved it before opening another one) and `files` (the names of the recordings it needs, its undo steps included).
 - `<id>.json`: the whole **edit** as it was, with `timeline`, `more`, `history` and `finds`, as in the take's document. Its layers are always in it.
+
+- `overlay-working.json` or `overlay-<version UUID>.json` (optional, 1.151) stores a review beside the edit. Schema 1 has the optional version UUID, kept recording ranges, creative direction, numbered draft notes including timing validity and approval, and completed chat turns. The app writes each file atomically. An older take starts empty. Unreadable or unknown review data stays untouched. A changed set of kept ranges clears approvals on load. The review never renders as part of a version. Style fields live separately in the Mac's preferences under `editor.overlayStyle.v1`.
 
 Opening a version copies its edit into the take's document. `title`, `partOf` and `waiting` stay as the take has them now. Media is never copied. A program that removes recordings must also keep the ones in `files`, and remove none if `versions.json` is there and can't be read.
 
@@ -344,6 +346,9 @@ jobs/<id>/
 
 Only the app writes `job.json`, `log.jsonl`, `raw.jsonl`, `summary.md`, `results/` and `.app/`. The sandbox keeps the job from changing them.
 
+- Live layer assets use content-addressed snapshots under `jobs/<id>/assets/live-revisions/`. Earlier revisions remain available for Undo when the working asset changes.
+- Live jobs store the initial instructions in `overlays.liveRequest`, the optional saved version UUID in `liveVersion` and the last app-accepted layer per ID in `liveBaseline`. Baselines survive deletions and restarts so a repeated batch cannot restore a deleted layer.
+- `overlays.codexModel` in job.json pins a Codex caption or zoom run. `overlays.allowClaudeRetry` stores one-run consent for a Claude retry and is consumed before the first request. Older jobs omit both fields and retain their Claude workflow.
 - `job.json`: `schema` (`freethecam.job/1`), `id`, `sentence`, `skill` (`name`, `folder`), `inputs` (each a `kind` of `take`, `clip`, `idea` or `file`, with `id`, `path` and `title`; pointed to, never copied, and looked up again by name when a take was moved), `group`, `state` (`waiting`, `working`, `needs you`, `to review`, `done`, `stopped`, `failed`), `by`, `outside` (a session of the person's own does it), `created_at`, `queued_at`, `started_at`, `ended_at`, `worked` (seconds, all rounds), `doing`, `progress` (0 to 1), `money` (`claude`, `paid`, `promised`, `limit`, in dollars, and `unpriced`: how many clips the person allowed without a known price), `question`, `results` (`version`, `path` in the project, `made`, `note`), `changes` (`text`, `at`), `clips` (made with AI: `file` in `assets/`, `prompt`, `seconds`, `shape`, `tool`, `dollars` if known, `made`), `shown` (the person's own clips and takes it found, with `show_clips`: `id` from Footage or a take's, `start` in seconds if one moment matters, `note`; pointed to, never copied, new in 1.75), `overlays` (only for overlays on a take, kept by the app, new in 1.85: the `notes` that were sent, `whole` if there were notes for the whole video, and by take id what was `laid`, what Claude has `unseen`, the notes it `answered` and the `problems` the app found), `session` (Claude Code's own id, to go on), `owner` (the program that works on it) and `next` (what to say to Claude next). Every change is written to a file beside it first.
 - `log.jsonl`: `step`, `at`, `kind` (`skill`, `file`, `search`, `command`, `tool`, `render`, `question`, `answer`, `note`, `said`, `state`), `title`, `in`, `out`, `seconds`, `dollars`, `source` (`measured` or `reported`), `failed`, `open`, `files`, `from`. A step that takes a while has two lines with the same `step`. A line that was cut off by a crash is skipped.
 - Steps can also carry optional `tool`, `skill` and `location`. A closing step inherits missing values from the opening step. Studio pages summarize the distinct tools and skills, including their source and location.

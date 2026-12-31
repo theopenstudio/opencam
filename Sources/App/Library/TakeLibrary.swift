@@ -54,7 +54,15 @@ struct TakeItem: Identifiable, Equatable {
     var progress = TakeProgress()
     var hasMeeting = false
     var hasFinishedVideo = false
-    var stage: TakeStage { progress.postedAt != nil ? .done : hasFinishedVideo ? .edited : .editing }
+    var hasCoveredPicture = false
+    var removedSeconds = 0.0
+    var stage: TakeStage {
+        if progress.postedAt != nil { return .done }
+        if progress.plan == .noEdit { return .noEdit }
+        if progress.plan == .editing { return .editing }
+        if hasFinishedVideo { return .edited }
+        return editedAt == nil ? .recorded : .editing
+    }
 
     var folder: URL { movie.deletingLastPathComponent() }
 }
@@ -117,7 +125,15 @@ final class TakeLibrary: ObservableObject {
 
     /// Parts recorded into another take belong to that take.
     var projectTakes: [TakeItem] { all ? everyTake : shown(in: current) }
-    var shown: [TakeItem] { projectTakes.filter { workflow.keeps($0.stage) } }
+    var groups: [ShootGroup<TakeItem>] {
+        let filtered = projectTakes.filter { workflow.keeps($0.stage, rating: $0.progress.rating) }
+        return ShootGroup.organized(filtered, by: { $0.progress }, date: { $0.date })
+    }
+    var shown: [TakeItem] {
+        let filtered = projectTakes.filter { workflow.keeps($0.stage, rating: $0.progress.rating) }
+        guard filtered.contains(where: { $0.progress.pinned == true || $0.progress.stack != nil }) else { return filtered }
+        return ShootGroup.organized(filtered, by: { $0.progress }, date: { $0.date }).flatMap(\.items)
+    }
 
     func shown(in project: String?) -> [TakeItem] { listed { $0.project == project } }
 
@@ -235,6 +251,8 @@ final class TakeLibrary: ObservableObject {
             let file = TakeStore.url(for: movie) ?? Edit.url(for: movie)
             item.editedAt = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         }
+        item.hasCoveredPicture = Self.protectedPicture(edit)
+        item.removedSeconds = timeline.removed(in: item.length).reduce(0) { $0 + $1.length }
         item.progress = (try? TakeProgress.load(for: movie)) ?? .init()
         item.hasMeeting = files.contains { $0.lastPathComponent == name + ".meeting.json" || $0.lastPathComponent == name + ".meeting.json.journal" }
         item.hasFinishedVideo = Exports.of(movie).contains { $0.isFinishedVideo }
@@ -248,9 +266,22 @@ final class TakeLibrary: ObservableObject {
         return item
     }
 
+    // Raw previews cannot render masks. A failed read must never enable them.
+    nonisolated static func protectedPicture(_ edit: Edit?) -> Bool {
+        guard let edit else { return true }
+        return edit.timeline?.blurs?.isEmpty == false || edit.timeline?.dark?.isEmpty == false ||
+            edit.keys?.files.values.contains { $0.found.contains(where: \.isCovered) } == true
+    }
+
     /// Keys were found or chosen in it: its picture is read again.
     func pictureAgain(_ movie: URL) {
-        for take in takes where take.movie == movie { asked.remove(take.id) }
+        let blocked = Self.protectedPicture(try? Edit.load(for: movie))
+        for index in takes.indices where takes[index].movie == movie {
+            let id = takes[index].id
+            asked.remove(id)
+            pictures[id] = nil
+            takes[index].hasCoveredPicture = blocked
+        }
         loadPictures()
     }
 
@@ -336,6 +367,17 @@ final class TakeLibrary: ObservableObject {
         edit.title = title.isEmpty ? nil : title
         try edit.save(for: take.movie)
         reload()
+    }
+
+    func review(_ selected: [TakeItem], change: (inout TakeProgress) -> Void) throws {
+        for take in selected {
+            guard FileManager.default.fileExists(atPath: take.movie.path) else { throw CocoaError(.fileNoSuchFile) }
+            var progress = try TakeProgress.load(for: take.movie)
+            let before = progress
+            change(&progress)
+            if before != progress { try progress.save(for: take.movie) }
+            if let i = takes.firstIndex(where: { $0.id == take.id }) { takes[i].progress = progress }
+        }
     }
 
     func setPosted(_ posted: Bool, for selected: [TakeItem]) throws {

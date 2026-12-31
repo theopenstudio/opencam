@@ -11,6 +11,9 @@ package final class JobEngine: @unchecked Sendable {
         package var claude: @Sendable () -> URL?
         package var atOnce: @Sendable () -> Int = { 2 }
         package var model: @Sendable () -> String = { "opus" }
+        /// Structured overlay planner, with no access to the job folder or shell.
+        package var codex: OverlayPlanner.Ask?
+        package var resumeProblem: @Sendable (Job) -> String? = { _ in nil }
         /// More that a job may read, like the folder with the person's skills.
         package var readable: @Sendable () -> [URL] = { [] }
         /// The person's skills, for a job where Claude picks one.
@@ -53,6 +56,7 @@ package final class JobEngine: @unchecked Sendable {
     private final class Run: @unchecked Sendable {
         let folder: URL, id: String, since = Date()
         var process: JobProcess?
+        var planner: Task<Void, Never>?
         /// Why it ends, if it isn't by itself. The first one counts.
         var why: Why?
         let done = DispatchGroup()
@@ -88,7 +92,7 @@ package final class JobEngine: @unchecked Sendable {
     // MARK: What the person does
 
     @discardableResult package func start(_ r: JobRequest, by: String = "You") throws -> JobStore.Found {
-        if let block { throw JobTrouble(block.text) }
+        if let block, !(block == .noClaude && r.overlays?.codexModel != nil && setup.codex != nil) { throw JobTrouble(block.text) }
         let sentence = r.sentence.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sentence.isEmpty else { throw JobTrouble("Say what you want to make.") }
         var job = Job(sentence: sentence, skill: r.skill, inputs: r.inputs, group: r.group, by: by)
@@ -111,6 +115,7 @@ package final class JobEngine: @unchecked Sendable {
             return run
         }
         if let run {
+            lock.withLock { run.planner?.cancel() }
             queue.async { _ = JobProcess.end(run.id) }
             return
         }
@@ -133,8 +138,9 @@ package final class JobEngine: @unchecked Sendable {
     }
 
     private func again(_ id: String, from: Set<Job.State>, _ body: (inout Job) -> Job.Next, log: JobStep) throws {
-        if let block { throw JobTrouble(block.text) }
+        if let block, !(block == .noClaude && store.find(id)?.job.overlays?.codexModel != nil && setup.codex != nil) { throw JobTrouble(block.text) }
         guard let found = store.find(id) else { throw JobTrouble("The job isn't there anymore.") }
+        if let reason = setup.resumeProblem(found.job) { throw JobTrouble(reason) }
         guard !found.job.outside || found.job.state == .needsYou else { throw JobTrouble("This job runs in a session outside the app. Go on there.") }
         try JobStore.change(found.folder) { job in
             guard from.contains(job.state) else { throw JobTrouble("The job isn't waiting for that anymore.") }
@@ -223,10 +229,11 @@ package final class JobEngine: @unchecked Sendable {
     /// Starts what may start. The oldest first. One that waits for the person doesn't hold up the others.
     package func next() {
         lock.withLock {
-            guard !closing, block == nil else { return }
+            guard !closing, setup.isOn() else { return }
+            let canClaude = setup.claude() != nil
             let most = max(1, setup.atOnce())
             guard runs.count < most else { return }
-            let line = store.all().filter { $0.job.state == .waiting && !$0.job.outside && runs[$0.id] == nil }.sorted { ($0.job.queued, $0.id) < ($1.job.queued, $1.id) }
+            let line = store.all().filter { (canClaude || ($0.job.overlays?.codexModel != nil && setup.codex != nil)) && $0.job.state == .waiting && !$0.job.outside && runs[$0.id] == nil }.sorted { ($0.job.queued, $0.id) < ($1.job.queued, $1.id) }
             for found in line.prefix(most - runs.count) {
                 // Another copy of the app could be looking too: only one gets it.
                 var mine = false
@@ -280,12 +287,20 @@ package final class JobEngine: @unchecked Sendable {
     private func end(_ why: String, forGood: Bool) {
         let all = lock.withLock { () -> [Run] in
             closing = true
-            for r in runs.values where r.why == nil { r.why = .stopped(why) }
+            for r in runs.values where r.why == nil { r.why = .stopped(why); r.planner?.cancel() }
             return Array(runs.values)
         }
         DispatchQueue.concurrentPerform(iterations: all.count) { JobProcess.end(all[$0].id, grace: 1) }
         for r in all { _ = r.done.wait(timeout: .now() + 5) }
         if !forGood { lock.withLock { closing = false } }
+    }
+
+    /// Stop closes the editor immediately, even while the Claude process is exiting.
+    package func acceptsLiveEdit(_ folder: URL) -> Bool {
+        lock.withLock {
+            guard let run = runs[folder.lastPathComponent] else { return false }
+            return run.folder == folder && run.why == nil && !closing
+        }
     }
 
     package var working: [String] { lock.withLock { runs.values.sorted { $0.since < $1.since }.map(\.id) } }
@@ -335,6 +350,40 @@ package final class JobEngine: @unchecked Sendable {
     // MARK: One round
 
     private func work(_ found: JobStore.Found, _ run: Run) {
+        if let model = found.job.overlays?.codexModel {
+            let task = Task.detached { [self] in
+                do {
+                    guard let ask = setup.codex, found.job.isFromOverlays,
+                          let input = found.job.inputs.first(where: { $0.kind == .take }),
+                          let take = store.now(input).id, !take.isEmpty else { throw JobTrouble("Open this take and start a new overlay job.") }
+                    let desk = JobDesk(store: store, mine: found.folder, isOn: setup.isOn) { [weak self] s in self?.heard(s, run) }
+                    let canRetry = found.job.overlays?.allowClaudeRetry == true && found.job.next?.kind == .start
+                    try JobStore.change(found.folder) { $0.overlays?.allowClaudeRetry = nil }
+                    try JobLog.add(.init(.state, "ChatGPT via Codex, " + model), to: found.log)
+                    let planner = OverlayPlanner(ask: ask, tools: setup.tools(desk, [take]), active: { [self] in
+                        setup.isOn() && !stoppedEarly(run)
+                    })
+                    try await planner.run(job: found.id, take: take, model: model, brief: found.job.sentence,
+                                          changes: found.job.next?.text, canRetry: canRetry)
+                    complete(found, run, End(heard: true), nil)
+                } catch OverlayPlanner.Failure.retryClaude {
+                    guard !stoppedEarly(run), setup.isOn(), setup.claude() != nil else {
+                        return complete(found, run, nil, "ChatGPT reached its limit. Claude is unavailable.")
+                    }
+                    do {
+                        let next = try JobStore.change(found.folder) { $0.overlays?.codexModel = nil }
+                        try JobLog.add(.init(.state, "ChatGPT reached its limit before editing. Retrying with Claude."), to: found.log)
+                        Thread.detachNewThread { [self] in claudeRound(next, run) }
+                    } catch { complete(found, run, nil, error.localizedDescription) }
+                } catch { complete(found, run, nil, error.localizedDescription) }
+            }
+            lock.withLock { run.planner = task; if run.why != nil { task.cancel() } }
+            return
+        }
+        claudeRound(found, run)
+    }
+
+    private func claudeRound(_ found: JobStore.Found, _ run: Run) {
         var end: End?, trouble: String?
         do {
             end = try round(found, run)
@@ -350,6 +399,10 @@ package final class JobEngine: @unchecked Sendable {
                 end?.dollars += first.dollars
             }
         } catch { trouble = error.localizedDescription }
+        complete(found, run, end, trouble)
+    }
+
+    private func complete(_ found: JobStore.Found, _ run: Run, _ end: End?, _ trouble: String?) {
         // Nothing of it may be left before the app touches what it made.
         let gone = JobProcess.end(run.id)
         settle(found, run, end, gone ? trouble : "A part of the job didn't end. Restart your Mac to be sure.", gone)
@@ -413,6 +466,7 @@ package final class JobEngine: @unchecked Sendable {
         var out = setup.readable() + [setup.config()].compactMap { $0 }
         for i in job.inputs {
             if i.kind == .take {
+                if job.overlays?.liveRequest != nil { out.append(i.url); continue }
                 guard Package.of(i.url) != nil else { continue }
                 out.append(i.url.deletingLastPathComponent())
                 out.append(JobStore.exports(of: i.url))
@@ -481,7 +535,7 @@ package final class JobEngine: @unchecked Sendable {
         defer { front.close(); back.close() }
         let ports = JobDoor.free(4), port = setup.instead?.port ?? front.port
 
-        let box = JobSandbox(folder: folder, kept: JobStore.kept, readable: readable(job), takes: job.inputs.filter { $0.kind == .take && Package.of($0.url) == nil }.map(\.url), claude: claude, socket: phone.socket, claudePort: port, toolPort: back.port, ownPorts: ports, browsers: JobSandbox.browsers(home: setup.home), home: setup.home, mark: job.id)
+        let box = JobSandbox(folder: folder, kept: JobStore.kept, readable: readable(job), takes: job.inputs.filter { job.overlays?.liveRequest == nil && $0.kind == .take && Package.of($0.url) == nil }.map(\.url), claude: claude, socket: phone.socket, claudePort: port, toolPort: back.port, ownPorts: ports, browsers: JobSandbox.browsers(home: setup.home), home: setup.home, mark: job.id)
         // First they're tried, then they're trusted.
         try box.prove(beside: phones.deletingLastPathComponent())
 

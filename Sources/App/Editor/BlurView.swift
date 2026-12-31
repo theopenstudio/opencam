@@ -186,7 +186,7 @@ struct BlurLayer: View {
         .onHover { inside in
             if inside { over = blur.id; edit.prepareLive() } else if over == blur.id { over = nil }
         }
-        .contextMenu { BlurMenu(edit: edit, id: blur.id) }
+        .contextMenu { PictureNoteAction(); BlurMenu(edit: edit, id: blur.id) }
     }
 
     private func outline(_ blur: Blur, _ parts: [MaskPart]?, _ v: CGRect) -> Path {

@@ -24,13 +24,19 @@ package struct Meeting: Codable, Equatable {
         return try decoder.decode(Self.self, from: data)
     }
 
+    package static let excerptChanged = Notification.Name("OpenCam.meetingExcerptChanged")
+
     /// Re-read after each suspension so a late transcript or summary cannot undo typing.
     @MainActor @discardableResult
     package static func change(_ movie: URL, _ update: (inout Meeting) -> Void) throws -> Meeting {
         guard FileManager.default.fileExists(atPath: movie.path) else { throw RecorderError("The recording is unavailable.") }
         var meeting = try read(movie) ?? Meeting()
+        let before = meeting
         update(&meeting)
         try SafeFile.write(JSONEncoder().encode(meeting), to: url(movie))
+        if before.summary != meeting.summary || before.transcript != meeting.transcript {
+            NotificationCenter.default.post(name: excerptChanged, object: movie)
+        }
         return meeting
     }
 

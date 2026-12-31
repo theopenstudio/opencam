@@ -82,9 +82,14 @@ package enum Transcript {
         (try? Data(contentsOf: cache(for: wav))).flatMap { try? JSONDecoder().decode([Word].self, from: $0) }
     }
 
+    package static let didSave = Notification.Name("OpenCam.transcriptSaved")
+
     package static func save(_ words: [Word], for wav: URL) {
         let url = cache(for: wav)
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(words).write(to: url, options: .atomic)
+        do {
+            try JSONEncoder().encode(words).write(to: url, options: .atomic)
+            NotificationCenter.default.post(name: didSave, object: wav)
+        } catch { return }
     }
 }

@@ -29,6 +29,8 @@ What the AI is told besides what the app wrote: a note about the person, the ins
 
 ## How to
 
+In Settings → AI → Connections, choose Default AI and a model for each plan. Open **Which model does each task use?** to see overrides. To start fresh, click **Use this plan and model for all text features**. To change a single feature, go to Clean up, Fillers and repeats or Scripts. Set Uses or Model there, or choose Default to follow Connections again.
+
 Under Clean up, Open Meetings leads to summary permission and notes. Summaries use the chosen model with only named speech, without personal instructions or examples.
 
 In Jobs, choose Clean up, Custom cut, Fillers or Repeats to review and rate each AI pass.
@@ -42,6 +44,7 @@ In Jobs, choose Clean up, Custom cut, Fillers or Repeats to review and rate each
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-31 | A plan choice left model picks hidden on three pages. | Connections shows both subscription models and the effective routes. Model and provider overrides can each return to Default. |
 | 2026-12-29 | A key or password on screen went to Claude in the four pictures Footage sends, though the finished video covered it. | OpenCam covers them in the pictures before they are sent (ARI-1336). Still four pictures. Each is read at full size, because small text can't be read after it is made small. No check means no picture. |
 | 2026-12-09 | The AI knew nothing about the person: it cut a habit that was on purpose, and it kept asking for the same things to be put back. | About you goes with every action, and the person's own decisions teach it their taste once there are enough. |
 | 2026-12-09 | The instructions were only in the code, so a person who disagreed with how Fillers judged a word could do nothing. | Each action's instructions can be edited and reset. Only the instructions: a person who deletes the answer format would make every run fail, so the format is always added after. |

@@ -10,7 +10,7 @@ Write on the picture for whoever edits the video later.
 - The person's size wins: a box can be much smaller than its words, down to 120 by 60 points on the screen, and it keeps that size when the words change. Words that don't fit scroll with the wheel, with a thin bar that shows there is more. The note is still dragged by its words. An older note that was saved taller than 45% because of its words shows at 45%. One with few words in a big box stays big, since the person made it so.
 - A note can also be moved and resized while it is typed: by the band around its edge, with a small grip at its top, and by its dots. The typing goes on, and it is all one undo step. A drag in the words selects words.
 - The box is also what an export and Claude get as where the note is (`x`, `y`, `width`, `height`), as before. So a note parked at the side says the side. Where it goes, such as Full screen, says it more clearly.
-- X on the note, or Delete, ends it at the playhead and keeps it. Right after it starts, X removes it instead, since it was a mistake. Right-click it, on the picture or on its bar, for one menu: End Here, Edit Text, Duplicate, the tags and Delete Note.
+- X on the note, or Delete, ends it at the playhead and keeps it. Right after it starts, X removes it instead, since it was a mistake. Right-click it, on the picture or on its bar, for one menu: Add Another Note Here, End Here, Edit Text, Duplicate, the tags and Delete Note.
 - End Here stops the note at the playhead and keeps it, in one undo step. In the menu it shows only while the playhead is inside the note and not at its very start, so no note of no length is made. End here is also a button on the note's card, after where it goes and Link. There it is always shown, dimmed until the playhead is past the start, and its tooltip says to play or move to where the note should stop.
 - Notes can also be written [while you record](../recording/notes.md).
 - Duplicate makes a copy from the playhead, a little to the side and inside the picture, with the same words, tag, size and length. A note with no end has none. If the playhead is at the end of the take the copy starts early enough to show. The copy is selected, and it is one undo step.
@@ -42,7 +42,8 @@ Write on the picture for whoever edits the video later.
 
 ## How to
 
-1. Press `W`, or double-click the picture, and type what should go there. Press Enter.
+1. Press `W`, click Note or double-click an empty spot on the picture. Type what should go there and press Enter. Repeat for another note at the same time.
+   Right-click the picture, even on a note, and choose Add Another Note Here to place a new box there. On the timeline this starts a note at the clicked time. Click away to deselect. Double-click a box or its bar to edit only that note.
 2. Click a tag under the note, say where it goes, or click Link and paste an address.
 3. To end it, play or move to where it should stop, click the note, and click End here under it. Its X, or right-click and End Here, does the same.
 4. Drag the note to move it, and its dots to resize it, as small as you like. Scroll in it to read the rest. While you type, drag it by its edge or the grip at its top.
@@ -67,6 +68,7 @@ Write on the picture for whoever edits the video later.
 | 2026-12-17 | A transition had to be described in words, and came back as a title. | Its own tag, with the styles on the card (ARI-715). |
 | 2026-12-17 | A long note covered the picture and could not be made smaller than its words. | It stops growing at 45% of the height, can be made any size, and scrolls (ARI-735). |
 | 2026-12-17 | A note just placed could not be dragged: while typing, the words had the mouse and dragging was off. One as tall as the picture had no room to move. | A band and a grip to drag it by while typing. A drag starts from the box as it is seen. A ScrollView was tried for the words and swallowed the drag, so the note scrolls them itself (ARI-735). |
+| 2026-12-31 | A note could take clicks outside its box and its menu had no way to start another. | Limit the target to the box, bring the selected note forward and offer Add Another Note Here on the picture and timeline (ARI-1440). |
 
 ## Code
 

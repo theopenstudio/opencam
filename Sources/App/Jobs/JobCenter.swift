@@ -48,6 +48,8 @@ final class JobCenter: ObservableObject, JobStarter {
     let look = JobLook()
     /// Answers questions from Home.
     fileprivate var quick: QuickAsk?
+    var liveEdit: AgentServer.LiveEdit?
+    var canEditDirectly: Bool { defaults.object(forKey: "agentsCanCut") as? Bool ?? true }
     private let defaults: UserDefaults
     fileprivate let claude: @Sendable () -> URL?
     /// Makes a clip when nothing in the footage fits.
@@ -82,14 +84,17 @@ final class JobCenter: ObservableObject, JobStarter {
         close()
         all = []
         self.training = training
+        let liveEdit = liveEdit
         var setup = JobEngine.Setup(isOn: { defaults.now.bool(forKey: Self.isOnKey) }, claude: claude, tools: { desk, takes in
-            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips, posts: .web(), gifs: .web(), sounds: .web(), web: .live(), opened: { try await EditorModel.laidOut($0) }, host: { Speaker.host(defaults.now) })
+            let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { defaults.now.object(forKey: "agentsCanCut") as? Bool ?? true }, kit: { NoteKit.load(defaults.now) }, desk: { desk }, onlyTakes: takes, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, clips: clips, posts: .web(), gifs: .web(), sounds: .web(), web: .live(), opened: { try await EditorModel.laidOut($0) }, liveEdit: liveEdit, host: { Speaker.host(defaults.now) })
             return { await server.answer($0) }
         })
         setup.web = .live()
         setup.renew = { ClaudeCode.renewed(claude()) }
         setup.atOnce = { Self.atOnce(defaults.now) }
-        setup.model = { ClaudeCode.model }
+        setup.model = { AIRoute.planModel(.plan, defaults.now) ?? "opus" }
+        setup.codex = CodexOverlays.ask
+        setup.resumeProblem = { OverlayRoute(defaults.now).retryProblem($0) }
         setup.skills = { ContentFolders.folder(ContentFolders.skills, defaults.now).map(KnowHow.skills)?.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) } ?? [] }
         setup.config = {
             let url = Studio.folder(defaults.now)?.appendingPathComponent(Studio.config, isDirectory: true)
@@ -104,6 +109,7 @@ final class JobCenter: ObservableObject, JobStarter {
             let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { false }, kit: { NoteKit.load(defaults.now) }, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, answering: show, host: { Speaker.host(defaults.now) })
             return { await server.answer($0) }
         })
+        asking.selectedModel = { AIRoute.planModel(.plan, defaults.now) }
         asking.renew = { ClaudeCode.renewed(claude()) }
         quick = QuickAsk(asking)
         engine.changed = { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.refresh() } } }

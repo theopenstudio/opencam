@@ -100,6 +100,55 @@ final class NoteUITests: XCTestCase {
         XCTAssertEqual(try TakeStore.read(dir.appendingPathComponent("Test.ftc/media/REC_1.mov")).edit?.timeline?.notes?.count, 1)
     }
 
+    func testOverlappingTimelineNotes() async throws {
+        let (edit, dir) = try await open()
+        defer { edit.close(); try? FileManager.default.removeItem(at: dir) }
+        XCTAssertTrue(edit.player.isMuted)
+        edit.seek(1)
+        edit.addNote()
+        edit.finishNote("Map")
+        let first = try XCTUnwrap(edit.selectedNote)
+        edit.addNote(view: 2)
+        XCTAssertEqual(edit.typing?.start, 2)
+        XCTAssertEqual(edit.head.recorded, 2, accuracy: 0.05)
+        edit.finishNote("Trail")
+        let second = try XCTUnwrap(edit.selectedNote)
+        // W and the Note button both call the no-argument action.
+        edit.addNote()
+        XCTAssertTrue(edit.typingNew)
+        edit.cancelNote()
+        XCTAssertEqual(edit.timeline.notes, [first, second])
+        edit.addNote()
+        edit.finishNote("Distance")
+        let third = try XCTUnwrap(edit.selectedNote)
+        let timeline = EditTimeline(edit: edit)
+        for (i, n) in [first, second, third].enumerated() {
+            let p = CGPoint(x: 300, y: timeline.height - (2.5 - Double(i)) * EditTimeline.blurRow)
+            timeline.dragged(p, p, 600, keys: [])
+            timeline.dropped(p, p, 600)
+            XCTAssertEqual(edit.selectedNote?.id, n.id)
+        }
+        edit.editNote(second.id)
+        edit.finishNote("Trail name")
+        XCTAssertEqual(edit.note(second.id)?.text, "Trail name")
+        edit.undo()
+        XCTAssertEqual(edit.note(second.id), second)
+        edit.editNote(second.id)
+        edit.finishNote("Trail name")
+        edit.seek(3)
+        edit.endNoteHere(first.id)
+        edit.seek(4)
+        edit.endNoteHere(second.id)
+        edit.undo()
+        XCTAssertNil(edit.note(second.id)?.end)
+        edit.endNoteHere(second.id)
+        let notes = try XCTUnwrap(TakeStore.read(dir.appendingPathComponent("Test.ftc/media/REC_1.mov")).edit?.timeline?.notes)
+        XCTAssertEqual(notes.map(\.id), [first.id, second.id, third.id])
+        XCTAssertEqual(notes.map(\.text), ["Map", "Trail name", "Distance"])
+        XCTAssertEqual(notes.map(\.end), [3, 4, nil])
+        XCTAssertEqual(notes.filter { $0.shows(at: 2.5) }.count, 3)
+    }
+
     func testDrag() async throws {
         let (edit, dir) = try await open()
         defer { edit.close(); try? FileManager.default.removeItem(at: dir) }

@@ -163,7 +163,21 @@ final class HowToLibraryTests: XCTestCase {
         func card(_ tab: HowToTab = .howTo, _ area: String? = nil) -> some View {
             HowToOverlay(model: model, library: library, tab: tab, area: area).defaultAppStorage(help)
         }
+        try await shot(WhatsNewOverlay(model: model), size, "whats-new", out)
+        try await shot(WhatsNewOverlay(model: model).environment(\.fit, 0.6), CGSize(width: 800, height: 600), "whats-new-small", out)
+        help.set("Takes", forKey: "helpSection")
+        try await shot(card(), size, "howto-takes", out)
+        help.set("Set up AI", forKey: "helpSection")
+        try await shot(card(), size, "howto-models", out)
+        help.set("Hide apps and windows", forKey: "helpSection")
         try await shot(card(), size, "howto-section", out)
+        help.set("Versions", forKey: "helpSection")
+        try await shot(card(), size, "howto-versions", out)
+        model.helpSearch.query = "Live overlays, step by step"
+        try await shot(card(), size, "howto-live-overlays", out)
+        model.helpSearch.query = "After you stop"
+        try await shot(card(), size, "howto-record", out)
+        model.helpSearch.query = ""
         help.set("Presenter mode", forKey: "helpSection")
         try await shot(card(), size, "howto-presenter", out)
         help.set("Presenting with people", forKey: "helpSection")
@@ -179,8 +193,13 @@ final class HowToLibraryTests: XCTestCase {
         try await shot(storage(), storageSize, "storage-tour", out)
         help.set(["storage-backups"], forKey: "tour.new.seen")
         try await shot(storage(), storageSize, "storage-backups", out)
+        help.set("Cut", forKey: "helpSection")
+        try await shot(card(), size, "howto-edit-with-skill", out)
         help.set("Notes", forKey: "helpSection")
         try await shot(card(), size, "howto-suggest-notes", out)
+        model.helpSearch.query = "Add Another Note Here"
+        try await shot(card(), size, "howto-overlapping-notes", out)
+        model.helpSearch.query = ""
         help.set("Meetings", forKey: "helpSection")
         try await shot(card(), size, "howto-meetings", out)
         help.set("Jobs", forKey: "helpSection")

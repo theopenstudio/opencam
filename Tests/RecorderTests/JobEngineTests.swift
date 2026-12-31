@@ -1,3 +1,5 @@
+import Assist
+@testable import Recorder
 @testable import Agents
 import Document
 import Foundation
@@ -75,6 +77,72 @@ final class JobEngineTests: XCTestCase {
     /// It's past the try of the walls, which has the same mark, and its own child runs.
     private func sleeps(_ id: String) -> Bool {
         fm.fileExists(atPath: store.find(id)!.folder.appendingPathComponent("assets/icon.txt").path) && JobSandbox.processes(id).count >= 2
+    }
+
+    func testChatGPTOverlayCLIWithClaudePresentAndNoRetryConsent() throws {
+        let suite = UUID().uuidString, defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        AIRoute.followPlan(.chatgpt, defaults)
+        AIRoute.setPlanModel("chosen", .chatgpt, defaults)
+        let route = OverlayRoute(defaults)
+        let codex = fake.deletingLastPathComponent().appendingPathComponent("codex")
+        let script = """
+        #!/bin/sh
+        echo "$@" >> "$0.args"
+        cat >/dev/null
+        if test -f "$0.limit"; then echo "weekly limit" >&2; exit 1; fi
+        echo '{"action":"finish","summary":"Needs review","missing":"Caption was skipped.","from":0,"layers":""}'
+        """
+        try Data(script.utf8).write(to: codex)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: codex.path)
+        try Data("#!/bin/sh\ntouch \"$0.invoked\"\nexit 1\n".utf8).write(to: fake)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
+        var setup = engine.setup
+        XCTAssertNotNil(setup.claude())
+        setup.codex = CodexOverlays.client { codex }
+        setup.resumeProblem = { route.retryProblem($0) }
+        engine = JobEngine(store: store, setup: setup)
+        var timeline = Timeline()
+        timeline.notes = [Note("Add a caption", start: 1, end: 2, x: 0, y: 0)]
+        let brief = OverlayBrief(timeline, take: movie, length: 3)
+        let payload = route.request(brief, engine: try XCTUnwrap(route.plan), allowRetry: false)
+        let request = JobRequest(sentence: brief.sentence, project: project,
+                                 inputs: [.init(kind: .take, id: "Course/REC_1", path: movie.path)], overlays: payload)
+        let id = try engine.start(request).id
+        XCTAssertEqual(wait(id, .toReview, 8).overlays?.codexModel, "chosen")
+        let args = try String(contentsOf: codex.appendingPathExtension("args"), encoding: .utf8)
+        XCTAssertTrue(args.hasPrefix("exec --ephemeral "))
+        XCTAssertTrue(args.contains("-m chosen "))
+        try Data().write(to: codex.appendingPathExtension("limit"))
+        let limited = try engine.start(request).id
+        XCTAssertEqual(wait(limited, .failed, 8).overlays?.codexModel, "chosen")
+        AIRoute.followPlan(.plan, defaults)
+        let changed = OverlayRoute(defaults)
+        setup.resumeProblem = { changed.retryProblem($0) }
+        engine.quit()
+        engine = JobEngine(store: store, setup: setup)
+        XCTAssertThrowsError(try engine.carryOn(limited))
+        XCTAssertFalse(fm.fileExists(atPath: fake.path + ".invoked"))
+    }
+
+    func testOverlayOnlyRouteWithoutClaudeKeepsSkillJobsBlocked() throws {
+        var setup = engine.setup
+        setup.claude = { nil }
+        setup.codex = { model, _, _ in
+            XCTAssertEqual(model, "chosen")
+            return Data(#"{"action":"finish","summary":"Needs a logo.","missing":"Choose Claude to add the logo.","from":0,"layers":""}"#.utf8)
+        }
+        engine = JobEngine(store: store, setup: setup)
+        XCTAssertThrowsError(try ask("Run a skill"))
+        var overlays = Job.Overlays(notes: [.init(id: "first", text: "Logo")], whole: false)
+        overlays.codexModel = "chosen"
+        let request = JobRequest(sentence: Job.overlaysStart, project: project,
+                                 inputs: [.init(kind: .take, id: "Course/REC_1", path: movie.path)], overlays: overlays)
+        let id = try engine.start(request).id
+        XCTAssertEqual(wait(id, .toReview, 8).overlays?.codexModel, "chosen")
+        XCTAssertThrowsError(try ask("Run a skill"))
+        on.change { $0 = false }
+        XCTAssertThrowsError(try engine.start(request))
     }
 
     func testAJobFromStartToReview() throws {

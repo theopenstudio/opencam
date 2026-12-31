@@ -145,13 +145,15 @@ final class LibraryModel: ObservableObject {
 
     /// The archive that is open. nil: none, and nothing from one is listed.
     @Published private(set) var inside: String?
-    @Published var query = "" { didSet { if query != oldValue { look() } } }
-    @Published var filter = LibraryFilter()
+    @Published var query = "" { didSet { if query != oldValue { pickNone(); look() } } }
+    @Published var filter = LibraryFilter() { didSet { if filter != oldValue { pickNone() } } }
     @Published var workflow = WorkflowScope.current { didSet { if workflow != oldValue { pickNone() } } }
     @Published var finishedWorkflow = WorkflowScope.current
     @Published var sort = LibraryFilter.Sort.newest
     /// Clips that match the words, in no order.
-    @Published private(set) var hits: [LibrarySearch.Hit] = []
+    @Published private(set) var hits: [LibrarySearch.Hit] = [] {
+        didSet { trimSelection() }
+    }
 
     /// The clip that is open, and where to start it.
     @Published private(set) var open: String?
@@ -319,6 +321,7 @@ final class LibraryModel: ObservableObject {
         let new = new.filter { $0.partOf == nil }
         guard new != takes else { return }
         takes = new
+        trimSelection()
         if state == .alone { showTakes() }
         findFinished()
     }
@@ -391,6 +394,11 @@ final class LibraryModel: ObservableObject {
     }
 
     /// The video a clip is, when it is one of your own takes.
+    func matchesWorkflow(_ clip: LibraryClip) -> Bool {
+        let item = take(clip)
+        return workflow.keeps(item?.stage, rating: item?.progress.rating)
+    }
+
     func take(_ clip: LibraryClip) -> TakeItem? { clip.take.flatMap { name in takes.first { $0.name == name } } }
 
     /// Multiple filed copies of one recording refer to the same take.
@@ -593,7 +601,7 @@ final class LibraryModel: ObservableObject {
     /// The clips a room shows, in order.
     func rows(_ place: LibraryPlace, asSources: Bool = false) -> [LibrarySearch.Hit] {
         var rows = inRoom(place).filter { filter.keeps($0.clip) }
-        if place == .all, !asSources { rows = rows.filter { workflow.keeps(take($0.clip)?.stage) } }
+        if place == .all, !asSources { rows = rows.filter { matchesWorkflow($0.clip) } }
         if !asSources {
             rows = rows.map { hit in
                 guard let take = originalTake(hit.clip), !take.more.isEmpty else { return hit }
@@ -602,7 +610,13 @@ final class LibraryModel: ObservableObject {
                 return .init(clip: clip, moment: hit.moment)
             }
         }
-        return LibraryFilter.sorted(rows, sort)
+        let sorted = LibraryFilter.sorted(rows, sort)
+        if place == .all && !asSources && sort == .newest { return groups(sorted).flatMap(\.items) }
+        return sorted
+    }
+
+    func groups(_ rows: [LibrarySearch.Hit]) -> [ShootGroup<LibrarySearch.Hit>] {
+        ShootGroup.organized(rows, by: { take($0.clip)?.progress }, date: { $0.clip.filmed })
     }
 
     private func inRoom(_ place: LibraryPlace) -> [LibrarySearch.Hit] { place == .broll ? hits.filter { $0.clip.sections.contains(Self.broll) } : hits }
@@ -699,8 +713,34 @@ final class LibraryModel: ObservableObject {
     }
 
     func pickNone() { (picked, pickedFrom) = ([], nil) }
-    func pickAll(_ ids: [String]) { picked.formUnion(ids) }
-    var pickedClips: [LibraryClip] { clips.filter { picked.contains($0.id) } }
+    func pickAll(_ ids: [String]) {
+        if shown == .photos { picked.formUnion(ids); return }
+        picked = Set(ids)
+        pickedFrom = nil
+        trimSelection()
+    }
+
+    // A search can complete while a selection is being made. Restrict every bulk
+    // action, including drag, export and Delete, to the clips still on screen.
+    private var visiblePicks: Set<String> {
+        guard !picked.isEmpty, let shown, shown == .all || shown == .broll else { return picked }
+        return Set(inRoom(shown).compactMap { hit in
+            let clip = hit.clip
+            guard picked.contains(clip.id), filter.keeps(clip), shown != .all || matchesWorkflow(clip) else { return nil }
+            return clip.id
+        })
+    }
+
+    private func trimSelection() {
+        let visible = visiblePicks
+        if visible != picked { picked = visible }
+        if let anchor = pickedFrom, !visible.contains(anchor) { pickedFrom = nil }
+    }
+
+    var pickedClips: [LibraryClip] {
+        let ids = visiblePicks
+        return ids.isEmpty ? [] : clips.filter { ids.contains($0.id) }
+    }
 
     /// True when Esc closed something.
     func back() -> Bool {

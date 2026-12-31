@@ -8,6 +8,7 @@ struct TakesList: View {
     @ObservedObject var library: TakeLibrary
     @Environment(\.fit) private var fit
     @Environment(\.windowSize) private var window
+    @StateObject var organizer = TakeOrganizer()
     @State private var asking: Ask?
     @State private var text = ""
     /// The newest finished video of each take, by its name.
@@ -18,6 +19,7 @@ struct TakesList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Kit.gap) {
             head
+            TakeDropTray(organizer: organizer, model: model, library: library)
             ScrollViewReader { scroll in
                 ScrollView {
                     if library.shown.isEmpty { empty } else { grid }
@@ -27,6 +29,7 @@ struct TakesList: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(OrganizeGrid(organizer: organizer, model: model))
         .task(id: library.shown.map(\.id)) {
             let takes = library.shown.map { ($0.name, $0.movie) }
             let found = await Task.detached(priority: .utility) { Exports.versions(of: takes.map(\.1)) }.value
@@ -47,6 +50,7 @@ struct TakesList: View {
                     RoomTitle("Cutting room")
                 }
                 Spacer(minLength: 8)
+                Button("New shoot") { model.newRecording() }.buttonStyle(.pill).howTo("Review takes, step by step")
                 PillMenu { ImportMenu(model: model) } face: { Text("Import") }.fixedSize().focusable(false).howTo("Import a video")
                 Menu { projectMenu } label: { Image(systemName: "ellipsis") }
                     .menuStyle(.button).buttonStyle(.round).menuIndicator(.hidden).fixedSize().focusable(false)
@@ -54,6 +58,7 @@ struct TakesList: View {
             }
             ProjectFolders(model: model, library: library, newProject: { ask(.newProject, "") }, rename: { ask(.renameProject($0), $0) })
             WorkflowTabs(scope: Binding(get: { library.workflow }, set: { model.pickNone(); library.workflow = $0 }))
+                .tourStop(.takes)
             if !model.pickedTakes.isEmpty { pickedBar }
         }
         .disabled(model.state != .idle)
@@ -64,11 +69,13 @@ struct TakesList: View {
     }
 
     private static let space = 12.0
-    private var least: Double { window.width > 1900 ? 240 : max(150, 196 * fit) }
+    private var least: Double { window.width > 1900 ? 240 : max(185, 212 * fit) }
 
     private var grid: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: least, maximum: 320), spacing: Self.space, alignment: .top)], alignment: .leading, spacing: Self.space) {
-            ForEach(library.shown) { take in card(take).id(take.id) }
+            ForEach(library.groups) { group in
+                Section { ForEach(group.items) { take in card(take).id(take.id) } } header: { group.heading }
+            }
         }
         .padding(2).padding(.bottom, 12)
         // The arrow keys go up and down by a row.
@@ -79,7 +86,11 @@ struct TakesList: View {
         VStack(spacing: 12) {
             Image(systemName: "film.stack").font(.system(size: 34, weight: .light)).foregroundStyle(.quiet)
             Text(library.projectTakes.isEmpty ? (library.all ? "No takes yet" : "No takes in \(library.shownName) yet") : "No \(library.workflow.rawValue.lowercased()) takes").font(.system(size: 22, weight: .light))
-            Text(library.workflow == .done ? "Mark a take as posted to see it here." : "Record one and it shows up here, ready to cut. Or drag a video in.").font(.kit(.body)).foregroundStyle(.quiet)
+            if !library.projectTakes.isEmpty {
+                Button("Show all stages") { model.pickNone(); library.workflow = .all }.buttonStyle(.pill)
+            } else {
+                Text(library.workflow == .done ? "Mark a take as posted to see it here." : "Record one and it shows up here, ready to cut. Or drag a video in.").font(.kit(.body)).foregroundStyle(.quiet)
+            }
             HStack(spacing: 8) {
                 Button { model.go(.record) } label: { Label("Go to Studio", systemImage: "record.circle") }.buttonStyle(.pill(on: true))
                 PillMenu { ImportMenu(model: model) } face: { Text("Import a video") }.fixedSize()
@@ -94,7 +105,7 @@ struct TakesList: View {
         Flow {
             Text("\(model.pickedTakes.count) selected").font(.kit(.row)).fixedSize()
             Button("Select all") { model.pickAll() }.howTo("Select several takes", "Selects every take listed here.")
-            Text("Drag onto a project to move them").font(.system(size: 11)).foregroundStyle(.quiet).fixedSize()
+            ReviewSelection(model: model, takes: model.pickedTakes)
             Button { model.askTrash(model.pickedTakes) } label: { Label("Trash", systemImage: "trash") }.howTo("Trash a take", "Moves the selected takes to the Trash. Asks first.")
             PillMenu { takeMenu(model.pickedTakes) } face: { Text("More") }.fixedSize().howTo("Take menu").accessibilityLabel("More for the selected takes")
             Button { model.pickNone() } label: { HStack(spacing: 6) { Text("Select none"); KeyCap("Esc") } }.howTo("Select several takes", "Selects none.")
@@ -105,7 +116,7 @@ struct TakesList: View {
     /// Like in Finder: Cmd adds one, Shift adds everything up to it.
     private func click(_ take: TakeItem) {
         let keys = NSEvent.modifierFlags
-        if keys.contains(.shift) || keys.contains(.command) { return model.pick(take, range: keys.contains(.shift)) }
+        if !model.pickedTakes.isEmpty || keys.contains(.shift) || keys.contains(.command) { return model.pick(take, range: keys.contains(.shift)) }
         model.pickNone()
         model.openEditor(take)
     }
@@ -145,7 +156,7 @@ struct TakesList: View {
 
     private func card(_ take: TakeItem) -> some View {
         let picked = model.picked.contains(take.id)
-        return Card(take: take, picture: library.pictures[take.id], version: versions[take.name], picked: picked) {
+        return Card(model: model, take: take, picture: library.pictures[take.id], version: versions[take.name], picked: picked, select: { model.pick(take) }, open: { click(take) }) {
             Menu { takeMenu(model.withPicked(take)) } label: { Image(systemName: "ellipsis").foregroundStyle(.white) }
                 .menuStyle(.button).buttonStyle(DarkRound()).menuIndicator(.hidden).fixedSize().focusable(false)
                 .howTo("Take menu").accessibilityLabel("More for \(take.title)")
@@ -154,7 +165,7 @@ struct TakesList: View {
                 .onTapGesture(count: 2) { ask(.rename(take), take.title) }
                 .onTapGesture { click(take) }
             Text(facts(take)).font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(1).help(take.movie.path)
-            if take.stage != .editing { Text(take.stage.rawValue).font(.kit(.small)).foregroundStyle(take.stage == .done ? Kit.green : Kit.quiet) }
+            TakeReview(model: model, take: take)
             if take.progress.roughAt != nil {
                 RoughMark(rough: model.rough, take: take.name)
             }
@@ -179,14 +190,10 @@ struct TakesList: View {
             footage(take)
         }
         .accessibilityElement(children: .contain).accessibilityAddTraits(picked ? .isSelected : [])
-        .onTapGesture { click(take) }
         .howTo("Open a take", "Click to play and edit. Cmd-click to select several. Right-click for more.")
         .contextMenu { takeMenu(model.withPicked(take)) }
-        .onDrag {
-            let item = NSItemProvider()
-            item.registerDataRepresentation(forTypeIdentifier: Self.dragged, visibility: .ownProcess) { $0(Data(take.movie.path.utf8), nil); return nil }
-            return item
-        }
+        .onDrag { organizer.begin(take, selection: model.pickedTakes) }
+        .modifier(TakeTarget(organizer: organizer) { organizer.pair(with: take) })
         .modifier(CameraDrop(on: !take.waiting.isEmpty) { model.attach($0, to: take) })
     }
 
@@ -200,7 +207,9 @@ struct TakesList: View {
 
     /// A tall picture with its words under it.
     private struct Card<Corner: View, Words: View>: View {
+        let model: AppModel
         let take: TakeItem, picture: NSImage?, version: Int?, picked: Bool
+        let select: () -> Void, open: () -> Void
         @ViewBuilder let corner: Corner
         @ViewBuilder let words: Words
         @State private var over = false
@@ -209,14 +218,30 @@ struct TakesList: View {
             let shape = RoundedRectangle(cornerRadius: Kit.Corner.card, style: .continuous)
             VStack(alignment: .leading, spacing: 0) {
                 Color.black.opacity(0.35)
-                    .aspectRatio(4 / 5, contentMode: .fit)
-                    .overlay { if let picture { Image(nsImage: picture).resizable().scaledToFill() } }
+                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .overlay {
+                        if take.hasCoveredPicture { Image(systemName: "eye.slash").help("Open the take to see its protected picture.") }
+                        else if let picture { Image(nsImage: picture).resizable().scaledToFill() }
+                    }
                     .clipped()
-                    .overlay(alignment: .topLeading) { if let version { CornerPill("v\(version)").help("The newest video you exported.").padding(6) } }
+                    .overlay { if !take.hasCoveredPicture { HoverPreview(url: take.movie) } }
+                    .onTapGesture(perform: open)
+                    .accessibilityAction(.default, open)
+                    .overlay(alignment: .topLeading) {
+                        HStack {
+                            PickMark(on: picked, go: select)
+                            if let version { CornerPill("v\(version)").help("The newest video you exported.") }
+                        }.padding(6)
+                    }
                     .overlay(alignment: .bottomLeading) { if take.versions > 0 { CornerPill(FilmVersions.label(take.versions)).help("Versions you saved. Open the take to go from one to another.").padding(6) } }
                     .overlay(alignment: .bottomTrailing) { CornerPill(clockText(take.length)).padding(6) }
                     // Always there for VoiceOver and for a click, seen when the mouse is on the card.
-                    .overlay(alignment: .topTrailing) { corner.padding(6).opacity(over || picked ? 1 : 0) }
+                    .overlay(alignment: .topTrailing) {
+                        HStack(spacing: 4) {
+                            TakeCorners(model: model, take: take, hover: over)
+                            corner.opacity(over || picked ? 1 : 0)
+                        }.padding(6)
+                    }
                 VStack(alignment: .leading, spacing: 3) { words }
                     .padding(.horizontal, 10).padding(.vertical, 9)
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
@@ -278,6 +303,7 @@ struct TakesList: View {
             Divider()
         }
         if let take = takes.first, !many { Button("Rough Take") { model.roughTake(take) }.disabled(model.rough.run(on: take.name) != nil).help(HelpCatalog.tip("Rough take")) }
+        ReviewMenu(model: model, takes: takes)
         TakeProgressMenu(takes: takes) { model.setPosted($0, for: takes) }
         Divider()
         Button("Reveal in Finder") { model.reveal(takes) }
@@ -343,7 +369,6 @@ struct TakesList: View {
         var out = library.all ? [take.project ?? TakeLibrary.unsorted] : []
         out.append(sizeText(take.bytes))
         if take.width > 0 { out.append("\(take.width)x\(take.height)") }
-        if take.cuts > 0 { out.append("\(take.cuts) \(take.cuts == 1 ? "cut" : "cuts")") }
         if take.stars > 0 { out.append("\(take.stars) \(take.stars == 1 ? "star" : "stars")") }
         return out.joined(separator: "   ")
     }

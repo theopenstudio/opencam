@@ -29,10 +29,26 @@ Everything you filmed, in one place: all footage, B-roll, finished videos and ph
 - A clip Claude made with AI is in B-roll with the rest, marked Made by AI, with the words it was made from and its job. It belongs to the job, so it can't be edited, moved or deleted from here.
 - Used in is kept by Footage, in the clip's own note. The app only says which take uses a clip and when it stops. Nothing else in the note changes.
 - The [Cutting room's panel](editing/layers.md) shows this same list. There is no second one.
-- Current, Editing, Edited, Done and All stages narrow All footage. Unassociated footage remains in Current and All stages. Marking a take as posted moves it and all of its finished videos into Done. The editor’s footage panel still offers every source clip.
+- Current, Recorded, Editing, No edit planned, Edited, Done, Picks, Pass and All stages narrow All footage. Unassociated footage remains in Current and All stages. Marking a take as posted moves it and all of its finished videos into Done. The editor’s footage panel still offers every source clip.
 - Finished videos are the exports the app already lists on each take. Raw packages are not videos, so they are not there.
 
 ## How to
+
+### Organize takes
+
+1. Hover over an original recording. Click the pin to keep it in Pinned, or the folder to move it to a project. Click the pin again to undo. Use Newest first in All footage to see the groups.
+2. Click a corner circle, then click more cards to select or deselect them. Choose Add to project for an existing folder, Group for a new one, or Trash to review before confirming.
+3. Drag to a folder at the top, to Trash for confirmation, or onto another take to name a new project for both. Escape cancels the drag. A take waiting for its camera file keeps its attachment target.
+4. For alternate recordings choose Stack and enter a shared title. Browse and edit each separately. Select the members and choose Mark, Remove from stack to undo. A pinned member appears in Pinned with its stack title.
+
+### Review takes
+
+1. Browse newest first. Today and Yesterday come first, then the previous five days by weekday, then Older. Compare the time, active cut count, time removed and a short excerpt from a saved meeting or local transcript. No transcription or remote job starts.
+2. Rest on the picture for a silent preview of the source file. Move sideways to skim and leave to stop. Open the take to see all continuations and the actual edit.
+3. Click the stage for Editing or No edit planned. Automatic status restores Recorded, Editing with saved history or Edited after export. Posted takes stay Done until moved back to Current.
+4. Click thumbs up to Pick or thumbs down to Pass. Repeat to clear. Use Picks or Pass to find them again. Neither deletes a recording.
+5. Select circles, then Mark a group or enter a local tag in Tag takes and press Return. Remove it in the status menu. Select none clears the selection.
+6. Choose Editing and Resume edit to reopen a cut. New shoot opens Studio for a separate recording. Continue recording adds to the previous take.
 
 ### Library backups
 
@@ -59,6 +75,12 @@ In Jobs, choose Footage transcript, Footage description or Footage sections to r
 9. Click the x on a Library notice to dismiss it. Try Again and Show Library are still available while their notice is open.
 
 ## Decisions
+
+- 1.153. Hide source pictures and hover playback on protected or unverified linked takes. Clear selection on filter changes and follow day sections with the arrow keys. Prefer a saved meeting summary, otherwise extract sentences locally from up to 60,000 transcript characters and 500 sentences. Refresh after saves.
+
+- 1.153. Stacks are named sections of separate recordings. Membership never combines media or replaces an edit or a saved version. Project moves and Trash continue through the existing checks.
+
+- 1.153. Keep edit plans, ratings and local tags separate from posted status and the media. Use one delayed, silent source preview across both grids and read only existing words on demand.
 
 - 1.148. Keep each backup independent of the per-take handoff. Publish only after reading every file back. Restore by choosing a separate library so the current one stays intact.
 

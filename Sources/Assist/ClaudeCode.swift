@@ -57,7 +57,7 @@ package enum ClaudeCode {
 
     /// A key in the environment would be charged instead of the plan.
     package static func environment(_ now: [String: String]) -> [String: String] {
-        var out = now.filter { !$0.key.hasPrefix("ANTHROPIC_") && !$0.key.hasPrefix("CLAUDE") && !$0.key.hasPrefix("OPENAI_") }
+        var out = now.filter { !$0.key.hasPrefix("ANTHROPIC_") && !$0.key.hasPrefix("CLAUDE") && !$0.key.hasPrefix("OPENAI_") && $0.key != "CODEX_API_KEY" }
         out["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin"
         return out
     }

@@ -43,6 +43,7 @@ struct JobsRoom: View {
                 HStack {
                     RoomTitle("Jobs")
                     Spacer()
+                    AISettingsButton.gear(.connections)
                     Button("All jobs") { jobs.close() }.buttonStyle(.pill)
                 }
             }
@@ -90,6 +91,7 @@ struct JobsRoom: View {
                     RoomTitle("Jobs")
                 }
                 Spacer()
+                AISettingsButton(page: .connections) { Label("AI settings", systemImage: "gearshape") }.buttonStyle(.pill)
                 if jobs.bytes > 0 { Text("\(JobRow.size(jobs.bytes)) in all").font(.kit(.small)).foregroundStyle(.quiet).help("What the jobs' folders take on the disk. Move a job to the Trash to free its part.") }
             }
             HStack(spacing: 8) {
@@ -207,6 +209,9 @@ private struct JobRowView: View {
                 Text(row.video?.lastPathComponent ?? (row.isGroup && job.activity?.requestID != nil ? "Clean up · " + row.created.formatted(date: .abbreviated, time: .standard) : JobRow.short(JobRow.title(row.jobs[0].job, look.laid[row.jobs[0].id]), 200))).font(.system(size: 15.5, weight: .medium)).lineLimit(2)
                 if !row.isGroup {
                     Text(job.created.formatted(date: .abbreviated, time: .standard)).font(.kit(.small)).foregroundStyle(.quiet)
+                }
+                if !row.isGroup && job.isFromOverlays {
+                    Text(job.overlays?.codexModel.map { "ChatGPT · " + $0 } ?? "Claude").font(.caption)
                 }
                 if !row.isGroup, let rating = job.feedback.first {
                     Text((rating.good ? "Good" : "Bad") + " · " + rating.stage.label).font(.kit(.small)).foregroundStyle(.quiet)

@@ -8,6 +8,7 @@ import Combine
 import Document
 import Editing
 import Interop
+import Jobs
 import Render
 import SwiftUI
 import Transcription
@@ -291,6 +292,7 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(afterStop.rawValue, forKey: AfterStop.key) }
     }
     /// The new take that was just saved: the editor and Record say so.
+    @Published var finishTake: TakeItem?
     @Published var savedTake: SavedTake?
     /// Takes being put into a project right now, so two clicks make one.
     var filing: Set<String> = []
@@ -662,6 +664,12 @@ final class AppModel: ObservableObject {
         _ = AIConnections.shared
         engine.delegate = self
         rough.ended = { [weak self] in self?.roughEnded($0, $1) }
+        jobs.liveEdit = { [weak self] movie, folder, layers in
+            guard let self, let edit, edit.take.movie.resolvingSymlinksInPath() == movie.resolvingSymlinksInPath(), active == nil, !exporting,
+                  jobs.engine?.acceptsLiveEdit(folder) == true,
+                  jobs.isOn, jobs.canEditDirectly else { throw JobTrouble("Open the original take and check editing permissions.") }
+            return try edit.applyLive(layers, folder: folder)
+        }
         jobs.stopRun = { [rough] in rough.stop($0) }
         full.holds = { [weak self] in self?.keepsButtons ?? false }
         // Published values are sent just before they change, so look once they have.
@@ -1621,7 +1629,8 @@ final class AppModel: ObservableObject {
             let at = looking != nil ? nil : editAfter ? max(0, result.durationSeconds - 5) : opens ? 0 : nil
             // Staying: back on Home first. Opening: Home stays as it is until the editor is there.
             if at == nil { endHomeTake() } else { opening = true }
-            saved(result.files.movie, openAt: at, says: !inStudio)
+            saved(result.files.movie, openAt: at, says: !inStudio,
+                  review: !editAfter && !inStudio && !waits && looking == nil && out == nil && window != nil)
         }
         editAfter = false
         if !opening, !again { endHomeTake() }
@@ -2524,7 +2533,13 @@ final class AppModel: ObservableObject {
         let shown = library.shown
         guard !shown.isEmpty else { return }
         let at = shown.firstIndex { $0.id == lastPicked } ?? shown.firstIndex { picked.contains($0.id) }
-        let to = at.map { $0 + by } ?? 0
+        let to: Int
+        if let at, gridColumns > 1, abs(by) == gridColumns {
+            guard let next = ShootGroup.adjacentRow(from: at, by: by, columns: gridColumns, groups: library.groups) else { return }
+            to = next
+        } else {
+            to = at.map { $0 + by } ?? 0
+        }
         guard shown.indices.contains(to) else { return }
         picked = [shown[to].id]
         pickedFrom = shown[to].id

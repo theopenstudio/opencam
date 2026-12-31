@@ -57,6 +57,8 @@ struct EditorPicture: View {
         }
     }
 
+    @State private var pictureLocation = MenuLocation()
+
     private var picture: some View {
         ZStack {
             PlayerView(player: edit.player)
@@ -73,7 +75,12 @@ struct EditorPicture: View {
         .overlay { NoteLayer(edit: edit) }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .modifier(DropOnPicture(edit: edit))
-        .contextMenu { PictureMenu(model: model, edit: edit) }
+        .background(MenuSurface(location: pictureLocation).allowsHitTesting(false))
+        .contextMenu {
+            PictureNoteAction()
+            PictureMenu(model: model, edit: edit)
+        }
+        .environment(\.pictureNote, (edit, pictureLocation))
     }
 }
 
@@ -180,18 +187,30 @@ struct EditorHeader: View {
     @Environment(\.fit) private var fit
     /// The new name, while it is typed.
     @State private var naming: String?
+    @State private var choosingSkill = false
+
+    private func chooseSkill() {
+        edit.pause()
+        choosingSkill = true
+    }
 
     var body: some View {
         HStack(spacing: 12) {
             Button { model.closeEditor() } label: { Image(systemName: "chevron.left") }
                 .buttonStyle(.round(34)).focusable(false)
                 .help("Back to your takes.").accessibilityLabel("Back to the Cutting room")
-            title
+            title.tourStop(.takeSkill)
             Button { model.trashOpenTake() } label: { Image(systemName: "trash") }
                 .buttonStyle(.round(30)).focusable(false)
                 .howTo("Delete the take you are editing", "Moves this whole recording to the Trash. Asks first.").accessibilityLabel("Move this take to the Trash")
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    kept; footage; send
+                    Button("Edit with skill", action: chooseSkill).buttonStyle(.pill).fixedSize().focusable(false)
+                        .howTo("Edit with skill, step by step")
+                    overlays; versions; export
+                }
                 HStack(spacing: 10) { kept; footage; send; overlays; versions; export }
                 HStack(spacing: 10) { kept; footage; send; versions; export }
                 HStack(spacing: 10) { footage; send; versions; export }
@@ -205,6 +224,12 @@ struct EditorHeader: View {
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
         .glass(25)
         .modifier(VersionQuestions(model: model))
+        .sheet(isPresented: $choosingSkill) {
+            TakeSkillSheet(content: model.content, take: edit.take) {
+                choosingSkill = false
+                model.go(.jobs)
+            }.id(edit.take.id).kitSheet()
+        }
     }
 
     @ViewBuilder private var versions: some View {
@@ -254,6 +279,7 @@ struct EditorHeader: View {
             .howTo("Rename a take", "\(edit.take.title). Click to rename it.")
             .contextMenu {
                 Button("Rename...") { naming = edit.take.title }
+                Button("Edit with skill...", action: chooseSkill)
                 TranscriptMenuItems(model: model, take: edit.take)
                 Divider()
                 Button("Move to Trash...") { model.trashOpenTake() }
@@ -437,6 +463,7 @@ struct EditTimeline: View {
     @Environment(\.fit) private var fit
     /// Where the Layout row was clicked.
     @State private var laying: LayoutSpot?
+    @State private var menuLocation = MenuLocation()
     @Environment(\.tile) private var tile
     /// The labels' settings, opened from their button.
     @State private var tuning = false
@@ -507,7 +534,7 @@ struct EditTimeline: View {
                 .gesture(gesture(width))
                 // Double-click a note's bar to change its words. Apart from the drags above.
                 .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { g in
-                    switch grab(g.location, perPoint(width)) {
+                    switch grab(g.location, perPoint(width), exactNote: true) {
                     case let .note(id)?, let .noteEnd(id, _)?: edit.editNote(id)
                     default: break
                     }
@@ -519,26 +546,8 @@ struct EditTimeline: View {
                     }
                 }
                 .pointer(pointer)
-                .contextMenu {
-                    if let id = overBlur { BlurMenu(edit: edit, id: id, at: edit.left + mouse.x * perPoint(width)) }
-                    if let id = overNote { NoteMenu(edit: edit, id: id, at: edit.left + mouse.x * perPoint(width)) }
-                    switch over {
-                    case let .layout(part)?, let .layoutEnd(part, _)?:
-                        LayoutChoicesMenu(edit: edit, time: (part.range.start + part.range.end) / 2)
-                        Divider()
-                        splitViewItem(edit.left + mouse.x * perPoint(width))
-                        if edit.canJoinScreen(at: part.range.start) { Button("Join with the Part Before") { edit.joinScreen(at: part.range.start) } }
-                    case let .layoutRow(t)?:
-                        LayoutChoicesMenu(edit: edit, time: t)
-                        Divider()
-                        splitViewItem(edit.left + mouse.x * perPoint(width))
-                        if edit.canJoinScreen(at: t) { Button("Join with the Part Before") { edit.joinScreen(at: t) }.howTo("Split") }
-                    case let .item(source, t)?, let .itemEnd(source, t, _, _)?: itemMenu(source, at: t)
-                    case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
-                    case let .edge(id, _)?: Button("Don't Cut") { edit.restore(id) }
-                    default: Button(edit.hidesCuts ? "Show Cuts" : "Hide Cuts") { edit.toggleCuts() }
-                    }
-                }
+                .background(MenuSurface(location: menuLocation).allowsHitTesting(false))
+                .contextMenu { TimelineMenu(timeline: self, width: width) }
                 .overlay(alignment: .topLeading) {
                     if let text = hint { let half = min(text.count > 40 ? 210.0 : 120, width / 2)
                         DragHint(text: text).position(x: min(max(mouse.x, half), width - half), y: 11) }
@@ -574,6 +583,44 @@ struct EditTimeline: View {
                 .accessibilityLabel(edit.take.ofScreen ? "Continue as a screen recording" : "Continue recording")
                 .padding(.top, Self.ruler).frame(height: height, alignment: .top)
             }
+        }
+    }
+
+    // SwiftUI builds the contextMenu closure during layout. Resolve the point only when opened.
+    private struct TimelineMenu: View {
+        let timeline: EditTimeline
+        let width: Double
+        var body: some View { timeline.menuItems(width) }
+    }
+
+    @ViewBuilder private func menuItems(_ width: Double) -> some View {
+        let point = menuLocation.point ?? mouse
+        let view = edit.left + point.x * perPoint(width)
+        let hit = grab(point, perPoint(width), exactNote: true)
+        if !edit.original, edit.typing == nil, edit.blurTool == nil {
+            Button("Add Another Note Here") { edit.addNote(view: view) }.howTo("Note")
+            Divider()
+        }
+        switch hit {
+        case let .blur(id)?, let .blurEnd(id, _)?: BlurMenu(edit: edit, id: id, at: view)
+        case let .note(id)?, let .noteEnd(id, _)?: NoteMenu(edit: edit, id: id, at: view)
+        default: EmptyView()
+        }
+        switch hit {
+        case let .layout(part)?, let .layoutEnd(part, _)?:
+            LayoutChoicesMenu(edit: edit, time: (part.range.start + part.range.end) / 2)
+            Divider()
+            splitViewItem(edit.left + mouse.x * perPoint(width))
+            if edit.canJoinScreen(at: part.range.start) { Button("Join with the Part Before") { edit.joinScreen(at: part.range.start) } }
+        case let .layoutRow(t)?:
+            LayoutChoicesMenu(edit: edit, time: t)
+            Divider()
+            splitViewItem(edit.left + mouse.x * perPoint(width))
+            if edit.canJoinScreen(at: t) { Button("Join with the Part Before") { edit.joinScreen(at: t) }.howTo("Split") }
+        case let .item(source, t)?, let .itemEnd(source, t, _, _)?: itemMenu(source, at: t)
+        case let .section(s)?, let .trim(s, _)?: sectionMenu(s, width)
+        case let .edge(id, _)?: Button("Don't Cut") { edit.restore(id) }
+        default: Button(edit.hidesCuts ? "Show Cuts" : "Hide Cuts") { edit.toggleCuts() }
         }
     }
 
@@ -740,8 +787,8 @@ struct EditTimeline: View {
         Image(systemName: icon).font(.system(size: 11)).foregroundStyle(.quiet).frame(width: Self.iconsWidth, height: Self.blurRow).howTo(help).accessibilityLabel(name)
     }
 
-    private func grab(_ p: CGPoint, _ per: Double) -> Drag? {
-        if let hit = layout(at: p, per) ?? item(at: p, per) ?? note(at: p, per) ?? key(at: p, per) ?? blur(at: p, per) { return hit }
+    private func grab(_ p: CGPoint, _ per: Double, exactNote: Bool = false) -> Drag? {
+        if let hit = layout(at: p, per) ?? item(at: p, per) ?? note(at: p, per, exact: exactNote) ?? key(at: p, per) ?? blur(at: p, per) { return hit }
         guard p.y >= Self.ruler, p.y < blurTop else { return nil }  // above the blurs
         let v = edit.left + p.x * per, axis = edit.axis
         if let b = edit.section(at: v) {
@@ -767,13 +814,6 @@ struct EditTimeline: View {
     private var overNote: UUID? {
         switch over {
         case let .note(id)?, let .noteEnd(id, _)?: return id
-        default: return nil
-        }
-    }
-
-    private var overBlur: UUID? {
-        switch over {
-        case let .blur(id)?, let .blurEnd(id, _)?: return id
         default: return nil
         }
     }
@@ -814,10 +854,23 @@ struct EditTimeline: View {
     }
 
     /// The note under the mouse, and which end of it.
-    private func note(at p: CGPoint, _ per: Double) -> Drag? {
+    private func note(at p: CGPoint, _ per: Double, exact: Bool = false) -> Drag? {
         guard noteLines > 0, p.y >= notesTop, p.y < notesTop + Double(noteLines) * Self.blurRow else { return nil }
-        let t = edit.recorded(at: edit.left + p.x * per), slack = 6 * per
-        guard let n = noteRows.last(where: { $0.row == Int((p.y - notesTop) / Self.blurRow) && t >= $0.note.start - slack && t <= ($0.note.end ?? edit.length) + slack })?.note
+        let row = Int((p.y - notesTop) / Self.blurRow)
+        let view = edit.left + p.x * per
+        // Only drag handles extend outside a bar. Menus and double-clicks use the painted spans.
+        if exact {
+            guard p.y - notesTop - Double(row) * Self.blurRow < Self.blurRow - 2 else { return nil }
+            let axis = edit.axis
+            return noteRows.first { n, line in
+                line == row && edit.views(.init(start: n.start, end: n.end ?? edit.length), axis)
+                    .contains { view >= $0.start && view < $0.end }
+            }.map { .note($0.note.id) }
+        }
+        let t = edit.recorded(at: view), slack = 6 * per
+        let candidates = noteRows.filter { $0.row == row }
+        guard let n = candidates.first(where: { $0.note.shows(at: t) })?.note
+            ?? candidates.last(where: { t >= $0.note.start - slack && t <= ($0.note.end ?? edit.length) + slack })?.note
         else { return nil }
         if n.end != nil, abs(t - n.end!) <= slack { return .noteEnd(n.id, false) }
         return abs(t - n.start) <= slack ? .noteEnd(n.id, true) : .note(n.id)

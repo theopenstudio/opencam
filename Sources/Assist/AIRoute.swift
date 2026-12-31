@@ -42,10 +42,31 @@ package enum AIFeature: String, CaseIterable, Sendable {
 package enum AIRoute {
     package static let retryKey = "ai.planFallback"
 
+    package static func fallbackEnabled(_ d: UserDefaults) -> Bool {
+        d.object(forKey: retryKey) == nil || d.bool(forKey: retryKey)
+    }
+
+    /// Keep the keys already used by Claude Code and Codex. Jobs and the text features
+    /// read the same values, including when one plan replaces the other after a limit.
+    package static func planModel(_ engine: AIEngine, _ d: UserDefaults) -> String? {
+        guard engine == .plan || engine == .chatgpt, let key = oldModelKey(engine),
+              let value = d.string(forKey: key), !value.isEmpty else { return nil }
+        return engine == .plan && !ClaudeCode.models.contains(value) ? nil : value
+    }
+
+    package static func setPlanModel(_ value: String, _ engine: AIEngine, _ d: UserDefaults) {
+        guard engine == .plan || engine == .chatgpt, let key = oldModelKey(engine),
+              !value.isEmpty, engine != .plan || ClaudeCode.models.contains(value) else { return }
+        d.set(value, forKey: key)
+    }
+
     package static func followPlan(_ plan: AIEngine, _ d: UserDefaults) {
         guard plan == .plan || plan == .chatgpt else { return }
         d.set(plan.rawValue, forKey: defaultKey)
-        for feature in AIFeature.allCases { d.removeObject(forKey: engineKey(feature)) }
+        for feature in AIFeature.allCases {
+            d.removeObject(forKey: engineKey(feature))
+            d.removeObject(forKey: modelKey(feature, plan))
+        }
     }
 
     package static func limited(_ message: String) -> Bool {
@@ -58,7 +79,7 @@ package enum AIRoute {
                                    make: (AIEngine) -> ClaudeCode.Run?) -> ClaudeCode.Run {
         let other: AIEngine = primary == .plan ? .chatgpt : .plan
         guard primary == .plan || primary == .chatgpt, connected?.contains(other) == true,
-              d.object(forKey: retryKey) == nil || d.bool(forKey: retryKey),
+              fallbackEnabled(d),
               let backup = make(other) else { return run }
         return { system, text, schema in
             do { return try await run(system, text, schema) }
@@ -141,6 +162,7 @@ package enum AIRoute {
     /// The model this feature uses with this engine. nil: the engine's own.
     package static func model(_ f: AIFeature, _ e: AIEngine, _ d: UserDefaults) -> String? {
         if let own = d.string(forKey: modelKey(f, e)), !own.isEmpty { return own }
+        if e == .plan || e == .chatgpt { return planModel(e, d) }
         guard let old = oldModelKey(e), let model = d.string(forKey: old), !model.isEmpty else { return nil }
         return model
     }

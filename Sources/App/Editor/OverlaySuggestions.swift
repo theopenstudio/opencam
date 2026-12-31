@@ -103,10 +103,11 @@ struct OverlayPass {
     }
 }
 
-/// Owned by one open editor, independent of the tab and never part of the saved edit.
+/// A saved review is separate from the renderable timeline.
 @MainActor
 final class OverlaySuggestions: ObservableObject {
-    struct Draft: Identifiable {
+    struct Draft: Identifiable, Codable, Equatable {
+        var number: Int
         var note: Note
         var approved = false
         var timingKept = true
@@ -114,8 +115,8 @@ final class OverlaySuggestions: ObservableObject {
         var valid: Bool { timingKept && !note.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && note.text.count <= Timeline.longestNote }
     }
 
-    @Published var direction = ""
-    @Published private(set) var drafts: [Draft] = []
+    @Published var direction = "" { didSet { changed() } }
+    @Published private(set) var drafts: [Draft] = [] { didSet { changed() } }
     @Published private(set) var status = ""
     @Published private(set) var running = false
     @Published private(set) var retry = false
@@ -136,33 +137,46 @@ final class OverlaySuggestions: ObservableObject {
         drafts[i].approved.toggle()
     }
 
-    func remove(_ ids: Set<UUID>) { drafts.removeAll { ids.contains($0.id) } }
+    func remove(_ ids: Set<UUID>) {
+        selection.subtract(ids)
+        drafts.removeAll { ids.contains($0.id) }
+        flush()
+    }
 
     func cancel() {
         task?.cancel()
         task = nil
+        if chatting {
+            chatting = false
+            status = "Stopped."
+            return
+        }
         running = false
         retry = !remaining.isEmpty
         status = "Stopped after \(total - remaining.count) of \(total) sections."
     }
 
     func invalidate(kept: [Timeline.Range] = []) {
-        guard running || retry || !drafts.isEmpty else { return }
+        ranges = kept
+        guard running || chatting || retry || !drafts.isEmpty else { return }
         cancel()
         session = UUID()
         retry = false
         remaining = []
-        for i in drafts.indices {
-            let note = drafts[i].note
-            drafts[i].approved = false
-            drafts[i].timingKept = kept.contains { $0.contains(note.start) && (note.end ?? note.start) <= $0.end }
+        drafts = drafts.map { draft in
+            var updated = draft
+            let note = draft.note
+            updated.approved = false
+            updated.timingKept = kept.contains { $0.contains(note.start) && (note.end ?? note.start) <= $0.end }
+            return updated
         }
         status = "The edit changed. Check the timing before approving again."
     }
 
     func start(_ pass: OverlayPass? = nil, reader: @escaping @MainActor () async throws -> OverlayPass.Reader = OverlayPass.Reader.live) {
-        guard !running else { return }
+        guard !running, !chatting else { return }
         if let pass {
+            if drafts.isEmpty && !turns.isEmpty { clearChat() }
             remaining = pass.batches[...]
             total = remaining.count
         }
@@ -170,17 +184,19 @@ final class OverlaySuggestions: ObservableObject {
         guard !remaining.isEmpty else { status = "No kept speech in the main recording."; return }
         running = true
         status = "Connecting to AI…"
-        task = Task { [weak self, direction] in
+        let prompt = [direction, style.instructions].filter { !$0.isEmpty }.joined(separator: "\n")
+        task = Task { [weak self] in
             do {
                 let source = try await reader()
                 while !Task.isCancelled, let batch = self?.remaining.first {
                     guard let owner = self else { return }
                     let n = owner.total - owner.remaining.count + 1
                     owner.status = "Reading section \(n) of \(owner.total)\(source.skill.isEmpty ? "" : " with overlay-plan")…"
-                    let notes = try await source.suggest(batch, direction: direction)
+                    let notes = try await source.suggest(batch, direction: prompt)
                     try Task.checkCancellation()
                     owner.remaining.removeFirst()
-                    owner.drafts.append(contentsOf: notes.map { Draft(note: $0) })
+                    let first = (owner.drafts.last?.number ?? 0) + 1
+                    owner.drafts.append(contentsOf: notes.enumerated().map { Draft(number: first + $0.offset, note: $0.element) })
                 }
                 guard !Task.isCancelled else { return }
                 self?.status = self?.drafts.isEmpty == true ? "No suggestions for this pass." : "Ready to review."
@@ -190,6 +206,189 @@ final class OverlaySuggestions: ObservableObject {
                 self?.status = "Stopped. \(error.localizedDescription)"
             }
             self?.running = false
+            self?.task = nil
+        }
+    }
+
+    // Each version gets a separate review. Saving a version copies the current review.
+    // Switching versions recreates EditorModel and reads the destination's own file.
+    private struct Saved: Codable {
+        let schema: Int
+        let version: UUID?
+        let kept: [Timeline.Range]
+        let direction: String
+        let drafts: [Draft]
+        let turns: [OverlayConversation.Turn]
+    }
+
+    private var storage: URL?
+    private var existingMovie: URL?
+    private var version: UUID?
+    private var ranges: [Timeline.Range] = []
+    private var dirty = false
+    private var pending: Task<Void, Never>?
+    private var styleDefaults: UserDefaults?
+    private static let styleKey = "editor.overlayStyle.v1"
+    @Published private(set) var saveProblem = ""
+    @Published var style = Style() {
+        didSet { if let data = try? JSONEncoder().encode(style) { styleDefaults?.set(data, forKey: Self.styleKey) } }
+    }
+    @Published var showChat = false
+    @Published var showStyle = false
+    @Published var request = ""
+    @Published var selection: Set<UUID> = []
+    @Published private(set) var turns: [OverlayConversation.Turn] = [] { didSet { changed() } }
+    @Published private(set) var chatting = false
+
+    struct Style: Codable {
+        var logos = ""
+        var type = ""
+        var motion = ""
+        var examples = ""
+        var instructions: String {
+            [("Logos", logos), ("Type and colors", type), ("Motion", motion), ("Examples", examples)]
+                .compactMap { key, value in value.isEmpty ? nil : "\(key): \(value.prefix(1500))" }
+                .joined(separator: "\n")
+        }
+    }
+
+    static func reviewFile(_ movie: URL, version: UUID?) -> URL {
+        FilmVersions.folder(for: movie).appendingPathComponent("overlay-\(version?.uuidString ?? "working").json")
+    }
+
+    func open(movie: URL, version: UUID?, kept: [Timeline.Range], defaults: UserDefaults = .standard) {
+        guard storage == nil else { return }
+        if let data = defaults.data(forKey: Self.styleKey), let saved = try? JSONDecoder().decode(Style.self, from: data) {
+            style = saved
+        }
+        styleDefaults = defaults
+        if FileManager.default.fileExists(atPath: movie.path) { existingMovie = movie }
+        self.version = version
+        ranges = kept
+        let file = Self.reviewFile(movie, version: version)
+        if FileManager.default.fileExists(atPath: file.path) {
+            guard let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.self, from: data),
+                  saved.schema == 1, saved.version == version,
+                  Set(saved.drafts.map(\.id)).count == saved.drafts.count,
+                  Set(saved.drafts.map(\.number)).count == saved.drafts.count,
+                  saved.drafts.allSatisfy({ (1...1_000_000).contains($0.number) }) else {
+                saveProblem = "The saved review could not be opened. This session won't replace it."
+                return
+            }
+            direction = saved.direction
+            turns = saved.turns
+            drafts = saved.drafts.map { draft in
+                var copy = draft
+                copy.timingKept = kept.contains { $0.contains(copy.note.start) && (copy.note.end ?? copy.note.start) <= $0.end }
+                copy.approved = saved.kept == kept && copy.valid && copy.approved
+                return copy
+            }
+            if saved.kept != kept { status = "The cut changed. Check the timing and approve again." }
+        }
+        storage = file
+    }
+
+    func newVersion(movie: URL, id: UUID?) {
+        guard storage != nil, version != id else { return }
+        cancel()
+        session = UUID()
+        retry = false
+        remaining = []
+        flush()
+        version = id
+        let file = Self.reviewFile(movie, version: id)
+        if FileManager.default.fileExists(atPath: file.path) {
+            storage = nil
+            saveProblem = "This version already has a review. Reopen the take to load it."
+            return
+        }
+        storage = file
+        if !drafts.isEmpty || !turns.isEmpty || !direction.isEmpty { changed(); flush() }
+        status = ""
+    }
+
+    private func changed() {
+        guard storage != nil else { return }
+        dirty = true
+        pending?.cancel()
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(320))
+            if !Task.isCancelled { self?.flush() }
+        }
+    }
+
+    func flush() {
+        pending?.cancel()
+        pending = nil
+        guard let storage, dirty else { return }
+        do {
+            if let existingMovie, !FileManager.default.fileExists(atPath: existingMovie.path) {
+                throw Trouble("This take was moved or deleted.")
+            }
+            let content = Saved(schema: 1, version: version, kept: ranges, direction: direction, drafts: drafts, turns: turns)
+            try FileManager.default.createDirectory(at: storage.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(content).write(to: storage, options: .atomic)
+            dirty = false
+            saveProblem = ""
+        } catch {
+            saveProblem = "Could not save the review. \(error.localizedDescription)"
+        }
+    }
+
+    func close() {
+        cancel()
+        flush()
+        storage = nil
+        session = UUID()
+    }
+
+    func clearChat() { if !chatting { turns = []; request = ""; flush() } }
+
+    func send(reader: @escaping @MainActor () async throws -> OverlayPass.Reader = OverlayPass.Reader.live) {
+        let message = request.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !running, !chatting, !message.isEmpty else { return }
+        let snapshot = drafts
+        let targets = drafts.compactMap { draft -> OverlayConversation.Target? in
+            guard draft.valid, selection.isEmpty || selection.contains(draft.id) else { return nil }
+            return .init(number: draft.number, type: draft.note.tag?.rawValue ?? "graphic",
+                         instruction: draft.note.text, seconds: draft.note.start)
+        }
+        guard !targets.isEmpty else { status = "Select a note in the kept video."; return }
+        guard targets.count <= 80 else { status = "Choose up to 80 notes at a time."; return }
+        chatting = true
+        status = "Reading your notes…"
+        let history = turns
+        let guidance = [direction, style.instructions].joined(separator: "\n")
+        task = Task { [weak self] in
+            do {
+                let source = try await reader()
+                try Task.checkCancellation()
+                let reply = try await OverlayConversation.reply(to: message, history: history, style: guidance,
+                                                                targets: targets, using: source)
+                try Task.checkCancellation()
+                guard let self else { return }
+                guard self.drafts == snapshot else { throw Trouble("Notes changed while waiting. Send again to use your edits.") }
+                var updated = snapshot
+                var changed: [Int] = []
+                for change in reply.changes {
+                    guard let i = updated.firstIndex(where: { $0.number == change.number }) else { continue }
+                    let tag = Note.Tag(change.type)
+                    let text = change.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard updated[i].note.text != text || updated[i].note.tag != tag else { continue }
+                    updated[i].note.text = text
+                    updated[i].note.tag = tag
+                    updated[i].approved = false
+                    changed.append(change.number)
+                }
+                self.drafts = updated
+                self.turns.append(.init(request: message, answer: reply.answer))
+                self.request = ""
+                self.status = changed.isEmpty ? "No notes changed." : "Review notes " + changed.map(String.init).joined(separator: ", ") + "."
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.status = error.localizedDescription
+            }
+            self?.chatting = false
             self?.task = nil
         }
     }
