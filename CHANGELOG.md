@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.149 (2026-12-30)
+
+- The sidebar follows the take you just saved and gives it a separate trash button. Confirm beside it or see what needs to finish before trying again (ARI-1412).
+
 ## 1.148 (2026-12-30)
 
 - Settings, Storage makes separate, verified copies of the full recording library on demand or after saving a recording. The backup log and restore guide explain how to check and reopen a copy (ARI-1406).

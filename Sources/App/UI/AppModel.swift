@@ -2538,13 +2538,47 @@ final class AppModel: ObservableObject {
         askTrash([edit.take])
     }
 
+    func answerLastTake(_ take: TakeItem, _ choice: EverywhereSheet.Choice) -> String? {
+        if choice == .cancel { return nil }
+        if let why = lastTakeBlock(take) { return why }
+        if choice == .everywhere {
+            guard FootageHandoff.findTool() != nil else { return "Footage is unavailable. Try again when it is connected." }
+            trashEverywhere([take])
+        } else {
+            trash([take])
+        }
+        return nil
+    }
+
+    func lastTakeBlock(_ take: TakeItem) -> String? {
+        guard state == .idle else { return "Stop recording first." }
+        guard library.takes.contains(where: { $0.id == take.id }), FileManager.default.fileExists(atPath: take.movie.path) else {
+            return "This take moved or is no longer available. Check the Cutting room."
+        }
+        if erasing { return "Footage is moving copies to the Trash. Try again when it finishes." }
+        if backups.status != nil { return "A library backup is running. Try again when it finishes." }
+        let all = allOf([take])
+        if let why = busy(all) { return why }
+        if all.contains(where: { transcribing.contains($0.name) }) { return "OpenCam is making a transcript. Try again when it finishes." }
+        if all.contains(where: { isBusy($0.name) }) { return "This take is still being copied or sent. Try again when it finishes." }
+        if let edit, all.contains(where: { $0.id == edit.take.id }) {
+            if edit.rooming.busy { return "A frame expansion is in progress. Try again when it finishes." }
+            if edit.copying > 0 { return "Files are still being copied into this take. Try again when they finish." }
+        }
+        return nil
+    }
+
+    func trashPrompt(_ takes: [TakeItem], all: [TakeItem]) -> Trashing {
+        let bytes = all.reduce(Int64(0)) { $0 + TakeLibrary.size((try? TakeLibrary.files(of: $1.movie)) ?? []) }
+        return Trashing(takes: takes, question: TakeLibrary.trashQuestion(takes), details: TakeLibrary.trashDetails(takes, size: sizeText(bytes)) + footageNote(all), bytes: bytes)
+    }
+
     /// Asks first.
     func askTrash(_ takes: [TakeItem]) {
         guard !takes.isEmpty else { return }
         let all = allOf(takes)
         if let why = busy(all) { return show(why) }
-        let bytes = all.reduce(Int64(0)) { $0 + TakeLibrary.size((try? TakeLibrary.files(of: $1.movie)) ?? []) }
-        var ask = Trashing(takes: takes, question: TakeLibrary.trashQuestion(takes), details: TakeLibrary.trashDetails(takes, size: sizeText(bytes)) + footageNote(all), bytes: bytes)
+        var ask = trashPrompt(takes, all: all)
         guard hasFootage, !erasing else { return trashing = ask }
         Task {
             ask.copies = await Everywhere.copies(of: all.map(\.movie), tool: FootageHandoff.findTool())

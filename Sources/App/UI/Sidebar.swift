@@ -1,3 +1,4 @@
+import Interop
 import SwiftUI
 
 /// A place in the app, with a row in the sidebar. Only rooms that work have one: nothing says "coming soon".
@@ -366,57 +367,67 @@ private struct SideTipView: View {
 struct LastTake: View {
     @ObservedObject var model: AppModel
     @ObservedObject var library: TakeLibrary
-    /// The mouse is on it.
-    @State var over = false
+    @State private var asking: TakeItem?
+
+    var latest: TakeItem? {
+        // Wait for the saved movie to appear in the scan instead of offering an older take.
+        if let saved = model.barTake ?? model.savedTake?.movie {
+            return library.takes.first { $0.partOf == nil && $0.movie.standardizedFileURL == saved.standardizedFileURL }
+        }
+        return library.takes.filter { $0.partOf == nil }.max(by: { $0.date < $1.date })
+    }
 
     var body: some View {
-        if let take = library.takes.filter({ $0.partOf == nil }).max(by: { $0.date < $1.date }), model.state == .idle {
-            Button { model.openEditor(take) } label: {
-                HStack(spacing: 10) {
-                    ZStack {
-                        Color.black.opacity(0.4)
-                        if let picture = library.pictures[take.id] { Image(nsImage: picture).resizable().scaledToFill() }
+        if let take = latest, model.state == .idle {
+            HStack(spacing: 0) {
+                Button { model.openEditor(take) } label: {
+                    HStack(spacing: 10) {
+                        ZStack {
+                            Color.black.opacity(0.4)
+                            if let picture = library.pictures[take.id] { Image(nsImage: picture).resizable().scaledToFill() }
+                        }
+                        .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(take.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                            Text(status(take)).font(.system(size: 11)).foregroundStyle(failed(take) ? Kit.amber : Kit.quiet).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(take.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
-                        Text(status(take)).font(.system(size: 11)).foregroundStyle(failed(take) ? Kit.amber : Kit.quiet).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
+                    .padding(8).contentShape(Rectangle())
                 }
-                // Room for the trash can, so it covers no words.
-                .padding(.trailing, over ? 28 : 0)
-                .padding(8)
-                .background(.white.opacity(over ? 0.14 : 0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .buttonStyle(.plain).focusable(false)
-            .howTo("Last take", "Your last take: \(take.title). Click to cut it.")
-            .accessibilityLabel("Last take, \(take.title)")
-            .accessibilityAction(named: "Move to Trash...") { model.askTrash([take]) }
-            .overlay(alignment: .trailing) {
-                if over {
-                    Button { model.askTrash([take]) } label: { Image(systemName: "trash") }
-                        .buttonStyle(RoundStyle(size: 26, on: false)).focusable(false)
-                        .howTo("Delete what you just recorded", "Moves it to the Trash. Asks first.")
-                        .accessibilityLabel("Move to Trash...")
-                        .padding(.trailing, 8)
+                .buttonStyle(.plain).focusable(false)
+                .howTo("Last take", "Your last take: \(take.title). Click to cut it.")
+                .accessibilityLabel("Last take, \(take.title)")
+                .accessibilityAction(named: "Move to Trash...") { asking = take }
+
+                Button { asking = take } label: {
+                    Image(systemName: "trash").font(.system(size: 14))
+                        .frame(width: 36, height: 44).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .howTo("Last take", "Move to Trash. Asks first.")
+                .accessibilityLabel("Move to Trash...")
+                .popover(item: $asking, arrowEdge: .top) { selected in
+                    LastTakeQuestion(model: model, take: selected) { asking = nil }
+                }
+                .padding(.trailing, 4)
             }
-            .onHover { over = $0 }
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .tourStop(.lastTake)
+            .onDisappear { asking = nil }
             .contextMenu {
                 Button("Open") { model.openEditor(take) }
                 Button("Reveal in Finder") { model.reveal([take]) }
                 TranscriptMenuItems(model: model, take: take)
                 Divider()
-                Button("Move to Trash...") { model.askTrash([take]) }
+                Button("Move to Trash...") { asking = take }
             }
         }
     }
 
     private func failed(_ take: TakeItem) -> Bool { if case .failed? = model.takeStatus[take.name] { return true } else { return false } }
 
-    private func status(_ take: TakeItem) -> String {
+    func status(_ take: TakeItem) -> String {
         let after = model.takeAfter[take.name] ?? .nothing
         switch model.takeStatus[take.name] {
         case .waiting?, .running?: return after.busy
@@ -480,5 +491,54 @@ struct WindowHandle: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             if event.clickCount == 2 { window?.performZoom(nil) } else { window?.performDrag(with: event) }
         }
+    }
+}
+
+/// The question belongs to the clicked take, even if the library refreshes during the copy check.
+struct LastTakeQuestion: View {
+    @ObservedObject var model: AppModel
+    let take: TakeItem
+    let close: () -> Void
+    @State private var question: AppModel.Trashing?
+    @State private var reason: String?
+    @State private var attempt = 0
+
+    var body: some View {
+        Group {
+            if let question, reason == nil, !question.copies.isEmpty {
+                EverywhereSheet(model: model, what: question, choose: confirm)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(TakeLibrary.trashQuestion([take])).font(.headline)
+                    Text(reason ?? question?.details ?? "Checking the take and its copies…")
+                    HStack {
+                        Button("Cancel", role: .cancel, action: close).keyboardShortcut(.cancelAction)
+                        Spacer()
+                        if reason != nil {
+                            Button("Try Again") { reason = nil; question = nil; attempt += 1 }
+                        } else if question != nil {
+                            Button("Move to Trash", role: .destructive) { confirm(.local) }
+                        }
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true).padding(16).frame(width: 320)
+            }
+        }
+        .task(id: attempt) {
+            if let why = model.lastTakeBlock(take) { reason = why; return }
+            let all = model.allOf([take])
+            var ask = model.trashPrompt([take], all: all)
+            if model.hasFootage {
+                ask.copies = await Everywhere.copies(of: all.map(\.movie), tool: FootageHandoff.findTool())
+            }
+            guard !Task.isCancelled else { return }
+            reason = model.lastTakeBlock(take)
+            question = ask
+        }
+    }
+
+    private func confirm(_ choice: EverywhereSheet.Choice) {
+        reason = model.answerLastTake(take, choice)
+        if reason == nil { close() }
     }
 }

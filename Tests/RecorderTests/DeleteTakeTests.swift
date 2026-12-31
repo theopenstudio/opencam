@@ -16,7 +16,7 @@ final class DeleteTakeTests: XCTestCase {
     override func setUp() async throws {
         _ = NSApplication.shared
         let d = UserDefaults.standard
-        was = ["recordingsFolder", "project", AfterStop.key, "afterTake", "autoFootage", "askFirst"].map { ($0, d.object(forKey: $0)) }
+        was = ["recordingsFolder", "project", AfterStop.key, "afterTake", "backupFolder", "autoFootage", "askFirst"].map { ($0, d.object(forKey: $0)) }
         for (key, _) in was { d.removeObject(forKey: key) }
         dir = FileManager.default.temporaryDirectory.appendingPathComponent("delete-\(UUID().uuidString)")
         engine = PretendEngine()
@@ -84,6 +84,51 @@ final class DeleteTakeTests: XCTestCase {
     func testTheNoticeSaysAGuestsPartOnlyWhileOneIsComing() {
         XCTAssertEqual(StudioTakeNotice.words("Take 1", guestComing: false), "Saved Take 1.")
         XCTAssertEqual(StudioTakeNotice.words("Take 1", guestComing: true), "Saved Take 1. Your guest's part goes on coming in.")
+    }
+
+    func testLastTakeAfterRoomCopyRequiresConfirmationAndKeepsCopy() async throws {
+        try room()
+        let folder = dir.appendingPathComponent("copies")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        model.backupFolder = folder
+        engine.movies.reverse() // The recording bar must win over a different take with a later date.
+        model.nextTakeTitle = "Take 1"
+        model.afterTake = .copy
+        let movie = try await take(), selected = try item(movie)
+        try await wait("copied and checked") { self.model.takeStatus[selected.name] == .saved }
+        let copy = folder.appendingPathComponent("Inbox").appendingPathComponent(movie.lastPathComponent)
+        XCTAssertTrue(there(copy))
+        let card = LastTake(model: model, library: model.library)
+        XCTAssertEqual(card.latest?.id, selected.id)
+        if let out = ProcessInfo.processInfo.environment["LAST_TAKE_SHOTS"] {
+            try await StartShots.save(card.frame(width: 202).padding(12).background(Color(white: 0.14)), nil, "last-take", out)
+        }
+        XCTAssertTrue(card.status(selected).contains("copied and checked"))
+        XCTAssertNil(model.lastTakeBlock(selected))
+        let question = model.trashPrompt([selected], all: model.allOf([selected]))
+        XCTAssertTrue(question.question.contains(selected.title))
+        XCTAssertNil(model.answerLastTake(selected, .cancel))
+        XCTAssertTrue(there(movie))
+        XCTAssertNil(model.trashed)
+
+        // Work can start between the question and a click. Finishing it must never auto-confirm.
+        model.transcribing.insert(selected.name)
+        XCTAssertTrue(model.answerLastTake(selected, .local)?.contains("transcript") == true)
+        model.transcribing.remove(selected.name)
+        model.handoff.onStatus?(selected.name, .running)
+        XCTAssertTrue(model.answerLastTake(selected, .local)?.contains("copied") == true)
+        XCTAssertTrue(there(movie))
+        model.handoff.onStatus?(selected.name, .saved)
+        XCTAssertTrue(there(movie))
+        XCTAssertNil(model.answerLastTake(selected, .local))
+        XCTAssertFalse(there(movie))
+        XCTAssertTrue(there(copy))
+        XCTAssertNil(model.barTake)
+        XCTAssertNil(model.studioTake)
+        XCTAssertNotNil(model.lastTakeBlock(selected))
+        XCTAssertTrue(model.trashed?.message.contains("other folder stays") == true)
+        model.putBack()
+        XCTAssertTrue(there(movie))
     }
 
     func testDeleteEmptiesTheBarAndOffersItBack() async throws {
@@ -174,6 +219,7 @@ final class DeleteTakeTests: XCTestCase {
         model.stop()
         try await wait("saved") { !self.model.hasTake && self.model.state == .idle && !self.model.library.takes.isEmpty }
         XCTAssertEqual(model.call.coming(name), "Sam")
+        XCTAssertTrue(model.answerLastTake(try item(movie), .local)?.contains("Sam") == true)
         model.deleteNow(try item(movie))
         XCTAssertTrue(there(movie), "Kept while theirs is coming")
         XCTAssertNil(model.trashed)
@@ -212,9 +258,7 @@ final class DeleteTakeTests: XCTestCase {
         }
         model.studioTake = nil
         try await StartShots.save(StartShots.window(model, Fit.smallest).environment(\.colorScheme, .dark), Fit.smallest, "room-notice-put-away-smallest", out)
-        for over in [false, true] {
-            try await StartShots.save(LastTake(model: model, library: model.library, over: over).frame(width: 205).padding(12).background(Color(white: 0.14)),
-                                      nil, over ? "last-take-hovered" : "last-take", out)
-        }
+        try await StartShots.save(LastTake(model: model, library: model.library).frame(width: 205).padding(12).background(Color(white: 0.14)),
+                                  nil, "last-take", out)
     }
 }

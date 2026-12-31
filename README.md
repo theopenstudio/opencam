@@ -81,7 +81,7 @@ Your recording is never changed. Every cut can come back.
 
 - **Library backups.** In Settings, Storage, make a verified copy of the whole recordings folder on an external disk, in Google Drive or in a custom folder. Each run keeps earlier copies. [Restore a library](docs/features/library.md#how-to).
 - **The Library.** Everything you filmed is there to play and search by what was said, even with the drive unplugged. Label, Location, Camera, Status and Sort are in one row. Select clips and click Export to copy their original videos to a folder. A take you continued shows and plays its full recorded length. The camera part is done by [Footage](Footage/README.md), which is in this repository. It copies what's on your card and describes it. Without it, you see your takes and finished videos.
-- **Trash a take.** Right-click an original take in All footage or the Cutting room to delete it. OpenCam asks first, and you can put it back from the Trash.
+- **Trash a take.** Click the trash can on the last take in the sidebar, or right-click an original take in All footage or the Cutting room. OpenCam asks first, and you can put it back from the Trash.
 - **Plug in a card.** The Library opens and shows what is being copied. Never during a take.
 
 ### Make it look and sound good
