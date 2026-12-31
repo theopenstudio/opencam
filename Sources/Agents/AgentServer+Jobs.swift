@@ -48,6 +48,7 @@ extension AgentServer {
         let live = job.overlays?.liveRequest != nil
         return all.compactMap { tool in
             guard let name = tool["name"] as? String, let writes = Self.inAJob[name] else { return nil }
+            if job.isFromOverlays && writes && !["set_layers", "place_captions"].contains(name) { return nil }
             if live && !Self.liveTools.contains(name) { return nil }
             guard live, writes else { return tool }
             guard name == "set_layers" else { return nil }
@@ -93,7 +94,11 @@ extension AgentServer {
         guard let desk else { return nil }
         if isInAJob {
             guard let changes = Self.inAJob[name] else { throw Wrong(text: "A background job can't do that.") }
-            if try desk.find(nil).job.overlays?.liveRequest != nil {
+            let job = try desk.find(nil).job
+            if job.isFromOverlays && changes && !["set_layers", "place_captions"].contains(name) {
+                throw Wrong(text: "An overlay job can only add layers. Start a separate skill edit for cuts.")
+            }
+            if job.overlays?.liveRequest != nil {
                 guard Self.liveTools.contains(name) else { throw Wrong(text: "Unavailable during live editing.") }
                 if Self.liveTakeTools.contains(name), onlyTakes?.contains(given["take"] as? String ?? "") != true {
                     throw Wrong(text: "Live editing is limited to the supplied take.")

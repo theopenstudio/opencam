@@ -194,7 +194,12 @@ struct EditorHeader: View {
     @State private var naming: String?
     @State private var choosingSkill = false
 
-    private func chooseSkill() {
+    @State private var stage = EditStage.all
+
+    private func chooseSkill() { choose(.all) }
+
+    private func choose(_ choice: EditStage) {
+        stage = choice
         edit.pause()
         choosingSkill = true
     }
@@ -209,13 +214,18 @@ struct EditorHeader: View {
                 .buttonStyle(.round(30)).focusable(false)
                 .howTo("Delete the take you are editing", "Moves this whole recording to the Trash. Asks first.").accessibilityLabel("Move this take to the Trash")
             Spacer(minLength: 8)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    kept; footage; send
-                    Button("Edit with skill", action: chooseSkill).buttonStyle(.pill).fixedSize().focusable(false)
-                        .howTo("Edit with skill, step by step")
-                    makeOverlays; versions; export; overlays
+            PillMenu {
+                Button("Tighten the cut") { choose(.tighten) }
+                Button("Make a short") { choose(.short) }
+                Button("Add overlays") { edit.pause(); edit.reviewOverlayRequest += 1; edit.showOverlays = true }
+                if edit.timeline.notes?.isEmpty == false {
+                    Button("Make overlays from my notes") { model.makeOverlays() }.disabled(model.exporting)
                 }
+                Divider()
+                Button("All skills…", action: chooseSkill)
+            } face: { Label("Edit", systemImage: "wand.and.stars") }
+            .fixedSize().howTo("Edit with skill, step by step")
+            ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) { kept; footage; send; makeOverlays; versions; export; overlays }
                 HStack(spacing: 10) { kept; footage; send; versions; export; overlays }
                 HStack(spacing: 10) { footage; send; versions; export; overlays }
@@ -231,7 +241,7 @@ struct EditorHeader: View {
         .glass(25)
         .modifier(VersionQuestions(model: model))
         .sheet(isPresented: $choosingSkill) {
-            TakeSkillSheet(content: model.content, take: edit.take) {
+            TakeSkillSheet(content: model.content, take: edit.take, stage: stage) {
                 choosingSkill = false
                 model.go(.jobs)
             }.id(edit.take.id).kitSheet()

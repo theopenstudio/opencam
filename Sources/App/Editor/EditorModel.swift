@@ -53,6 +53,7 @@ final class EditorModel: ObservableObject {
     /// What the panel beside the words shows.
     @Published var inspector: Inspector? = EditorModel.stays ?? .layers
     @Published var showOverlays = false
+    @Published var reviewOverlayRequest = 0
     /// What the person added to the project, newest first, and how many files are being copied in. See EditorModel+Assets.
     @Published var assets: [EditorAsset] = []
     @Published var copying = 0

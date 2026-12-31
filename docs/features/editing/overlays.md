@@ -44,14 +44,14 @@ Choose **AI settings** at the top of Overlays or in Jobs. Set **Default AI** and
 
 Under Live edit with Claude, describe timing and content, check the take and click Start live edit. Start enables background work if needed. Keep that take and version open. Watch the reported steps and editable layers. Stop halts the job. Undo names the most recent editor action, including your manual edits. Live edits use the selected take only. To search your footage library for B-roll, use Make Overlays with Claude. Send change after Stop or completion to revise that same job. Answer ordinary questions here and handle approvals in Jobs.
 
-Review the model beside **Make with** before starting. Choose **Claude** for graphics, logos, B-roll and sound. **ChatGPT** handles captions and zooms and receives preview frames. Its optional Claude retry applies only to a limit on the first request.
+Review the model beside **Make with**. Choose a Skill to supply its instructions. ChatGPT supports editable captions, zooms, web GIF reactions and timed conversation graphics. Ask for black and white bubbles with colored names to keep the dialogue easy to read. Claude can also run scripts for custom assets. **Copy for T3** copies the reviewed instructions locally. Paste them in the intended T3 chat yourself. It does not connect a server or start an edit.
 
 ### Review suggestions as they arrive
 
 1. In the Cutting room, open **AI Overlays**. In **AI Review**, choose **Whole video** or **Near playhead**. The latter uses up to five seconds of kept speech on each side, stopping at cuts. Click a quick prompt to fill the message without sending it, then adjust the wording.
 2. Click Suggest Notes. Your connected AI reads the transcript of the parts you kept.
 3. As ideas for logos, graphics, headlines and B-roll arrive, click a timestamp to see that moment in the cut.
-4. Edit the wording as needed and approve or reject at the right of each suggestion.
+4. Edit the wording as needed and use Approve or Reject at the right. Approve All includes eligible drafts. Checkboxes under Revise notes only select revision targets.
 5. Click Make Approved Overlays. Check the provider, model and approved suggestions, then click Start when you're ready to make them.
 
 ### Refine an idea in the editor
@@ -75,6 +75,8 @@ Review the model beside **Make with** before starting. Choose **Claude** for gra
 Caption rules Claude follows (they are in `LayerReader.about`, which it reads with `set_layers`): Editorial unless you picked a style; one word at a time, or rows for a hook or the key claim, and at most five words in one caption; sentence case, stars only on the power word or the main idea; one thought per caption, held until the next, no gaps; `place_captions` with smart after laying them, so the app puts the text just under the chin, on the chest, and off the face; fixed for the phrase, clear of gestures; no on-screen text that repeats a caption; captions keep running over B-roll; real logos and screenshots, never rebuilt fakes.
 
 ## Decisions
+
+- 1.155. Keep revision selection separate from approval. Restrict changes in overlay-only jobs to layers. The skill picker lists overlay recipes first.
 
 - 1.154. Keep the transcript available during review. Separate timing from the request and place decisions at the right of each draft so they cannot be confused with the next draft.
 

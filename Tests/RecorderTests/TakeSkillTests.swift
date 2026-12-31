@@ -1,4 +1,5 @@
 import AppKit
+import Assist
 import Ideas
 import Jobs
 @testable import Recorder
@@ -32,10 +33,21 @@ final class TakeSkillTests: XCTestCase {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("---\nname: add-captions\ndescription: Adds captions.\n---\n".utf8).write(to: file)
         defaults.set(dir.appendingPathComponent("skills").path, forKey: ContentFolders.skills)
+        defaults.set(AIEngine.plan.rawValue, forKey: AIRoute.defaultKey)
         let content = ContentModel(defaults: defaults), starter = Starter(), draft = TakeSkillDraft()
         content.starter = starter
         await content.read()
         let skill = try XCTUnwrap(content.skills.first)
+        XCTAssertEqual(EditStage.all.matches(content.skills), [skill])
+        XCTAssertTrue(EditStage.short.matches(content.skills).isEmpty)
+        var long = skill, short = skill, overlay = skill
+        long.id = "talking-head-cut"
+        short.id = "short-form-cut"
+        overlay.id = "overlay-plan"
+        let available = [long, short, overlay, skill]
+        XCTAssertEqual(EditStage.tighten.matches(available).first?.id, long.id)
+        XCTAssertEqual(EditStage.short.matches(available).first?.id, short.id)
+        XCTAssertEqual(EditStage.overlays.matches(available).first?.id, overlay.id)
         let sheet = TakeSkillSheet(content: content, take: take, draft: draft, jobs: {}).kitSheet()
         @MainActor func shot(_ index: Int, _ caption: String, _ content: some View) async throws {
             guard let out else { return }
@@ -68,15 +80,15 @@ final class TakeSkillTests: XCTestCase {
         try await shot(0, "Right-click the take’s name and choose Edit with skill.", sheet)
         draft.prompt = "  "
         draft.skill = skill
-        draft.check(take)
+        draft.check(take, route: OverlayRoute(defaults))
         XCTAssertNil(draft.review)
         draft.prompt = "Add captions below my face. Keep the opening pause."
         try await shot(1, "Choose a skill, describe the edit and click Review.", sheet)
-        draft.check(take)
+        draft.check(take, route: OverlayRoute(defaults))
         draft.back()
         draft.start(content, take: take)
         XCTAssertTrue(starter.asks.isEmpty)
-        draft.check(take)
+        draft.check(take, route: OverlayRoute(defaults))
         try await shot(2, "Check the take and instructions before you click Start job.", sheet)
         starter.block = .off
         draft.start(content, take: take)
@@ -96,14 +108,32 @@ final class TakeSkillTests: XCTestCase {
         XCTAssertTrue(draft.started)
         try await shot(3, "Click Open Jobs to follow the edit.", sheet)
 
+        let chatgpt = TakeSkillDraft()
+        chatgpt.skill = skill
+        chatgpt.prompt = "Add red and blue chat bubbles."
+        defaults.set(AIEngine.chatgpt.rawValue, forKey: AIRoute.defaultKey)
+        defaults.set("example-model", forKey: "codexModel")
+        chatgpt.check(take, route: OverlayRoute(defaults))
+        starter.block = .noClaude
+        defaults.set(AIEngine.plan.rawValue, forKey: AIRoute.defaultKey)
+        chatgpt.start(content, take: take)
+        XCTAssertFalse(chatgpt.started)
+        defaults.set(AIEngine.chatgpt.rawValue, forKey: AIRoute.defaultKey)
+        chatgpt.start(content, take: take)
+        XCTAssertTrue(chatgpt.started)
+        XCTAssertEqual(starter.asks.last, JobAsk(sentence: chatgpt.prompt, skill: skill,
+                                               attached: [Attachment(take)], codexModel: "example-model"))
+        defaults.set(AIEngine.plan.rawValue, forKey: AIRoute.defaultKey)
+        starter.block = nil
+
         let stale = TakeSkillDraft()
         stale.skill = skill
         stale.prompt = "Another edit"
-        stale.check(take)
+        stale.check(take, route: OverlayRoute(defaults))
         try FileManager.default.removeItem(at: file)
         await content.read()
         stale.start(content, take: take)
         XCTAssertFalse(stale.started)
-        XCTAssertEqual(starter.asks.count, 1)
+        XCTAssertEqual(starter.asks.count, 2)
     }
 }

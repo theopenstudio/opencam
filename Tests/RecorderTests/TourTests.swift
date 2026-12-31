@@ -154,7 +154,7 @@ final class TourTests: XCTestCase {
 
     func testNewStopsSayTheirVersion() {
         let new = HelpCatalog.tourStops.filter { $0.since != nil }
-        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "finish-take", "last-take", "takes", "organize-takes", "version-history", "view", "split", "keys", "live-overlays", "overlay-review-154", "take-skill"])
+        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "finish-take", "last-take", "takes", "organize-takes", "version-history", "view", "split", "keys", "live-overlays", "overlay-review-154", "edit-stage-155"])
         for stop in new { XCTAssertNotNil(stop.since?.range(of: #"^1\.\d+$"#, options: .regularExpression), stop.id) }
     }
 

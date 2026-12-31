@@ -17,6 +17,8 @@ extension Job {
 
         /// nil on older jobs and Claude jobs. A provider is pinned on Start, including across relaunch.
         package var codexModel: String?
+        /// Explicit Edit with skill only. Overlay briefs cannot authorize cuts.
+        package var skillEdit: Bool?
         /// Consent only for the first request, consumed before any tools can run.
         package var allowClaudeRetry: Bool?
         /// Only an explicit Start live edit creates this. Keep deleted IDs to prevent replay.

@@ -54,22 +54,31 @@ final class OverlayRouteTests: XCTestCase {
         XCTAssertNil(OverlayRoute(d).retryProblem(Job(sentence: "Ordinary skill job")))
     }
 
-    func testFreeformAssetsAreNotSentToCaptionPlanner() {
-        for text in ["Add a meme here", "Animate the conversation with captions", "Use a GIF", "Custom design"] {
-            var t = Timeline()
-            t.notes = [Note(text, start: 1, end: 2, x: 0, y: 0)]
-            XCTAssertTrue(OverlayRoute.unsupported(OverlayBrief(t, take: URL(fileURLWithPath: "/tmp/example.mov"), length: 3)))
-        }
+    func testChatAndReactionNotesKeepTheSelectedModelWithoutGrantingCuts() {
+        let suite = UUID().uuidString, d = UserDefaults(suiteName: suite)!
+        defer { d.removePersistentDomain(forName: suite) }
+        AIRoute.followPlan(.chatgpt, d)
+        AIRoute.setPlanModel("demo", .chatgpt, d)
+        var timeline = Timeline()
+        timeline.notes = [Note("Animate the conversation", start: 1, end: 3, x: 0, y: 0),
+                          Note("Add a reaction meme", start: 2, end: 3, x: 0, y: 0)]
+        let brief = OverlayBrief(timeline, take: URL(fileURLWithPath: "/tmp/example.mov"), length: 4)
+        let plan = OverlayRoute(d).request(brief, engine: .chatgpt, allowRetry: false)
+        XCTAssertEqual(plan.codexModel, "demo")
+        XCTAssertEqual(plan.notes.count, 2)
+        XCTAssertNil(plan.skillEdit)
     }
 
-    func testTaggedAssetsRequireExplicitClaudeChoice() {
-        var t = Timeline()
-        var n = Note("Visual", start: 1, end: 2, x: 0, y: 0)
-        for tag in [Note.Tag.logo, .graphic, .broll, .sound, .headline, .text, .zoom] {
-            n.tag = tag
-            t.notes = [n]
-            let b = OverlayBrief(t, take: URL(fileURLWithPath: "/tmp/example.mov"), length: 3)
-            XCTAssertEqual(OverlayRoute.unsupported(b), ![Note.Tag.headline, .text, .zoom].contains(tag))
-        }
+    func testSkillMustMatchConfiguredRegistry() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let selected = Job.Skill(name: "example", folder: dir.path)
+        let file = dir.appendingPathComponent("SKILL.md")
+        try Data("Keep the hook".utf8).write(to: file)
+        XCTAssertThrowsError(try JobEngine.recipe(selected, in: []))
+        XCTAssertEqual(try JobEngine.recipe(selected, in: [selected]), "Keep the hook")
+        try Data(repeating: 65, count: 65537).write(to: file)
+        XCTAssertThrowsError(try JobEngine.recipe(selected, in: [selected]))
     }
 }

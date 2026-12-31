@@ -52,7 +52,7 @@ struct JobPageView: View {
         HStack(spacing: 10) {
             Button { jobs.close() } label: { Image(systemName: "chevron.left") }.buttonStyle(.round).help("Back to all jobs, or Esc").accessibilityLabel("Back to all jobs")
             Text(title).font(.kit(.title)).lineLimit(1).help(job.sentence)
-            if job.isFromOverlays {
+            if job.isFromOverlays || job.overlays?.codexModel != nil {
                 Text(job.overlays?.codexModel == nil ? "Claude" : "ChatGPT").font(.caption)
             }
             AISettingsButton.gear(.connections)

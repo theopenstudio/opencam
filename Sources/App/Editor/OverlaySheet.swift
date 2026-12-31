@@ -1,5 +1,6 @@
 import AppKit
 import Assist
+import Ideas
 import Document
 import SwiftUI
 
@@ -8,8 +9,18 @@ struct OverlaySheets: View {
 
     var body: some View {
         Color.clear.sheet(item: $model.overlayBrief) { brief in
+            let edit = model.edit
+            let version = edit?.versions.current
+            let kept = edit.map { $0.timeline.kept(in: $0.length) } ?? []
             OverlaySheet(brief: brief, kit: model.edit?.kits.kit ?? .standard, turnsOn: !model.jobs.isOn, start: {}, close: { model.overlayBrief = nil },
-                         submit: { model.startOverlays(brief, reviewed: $0, engine: $1, allowRetry: $2) }).kitSheet()
+                         skills: model.content.skills, submit: { model.startOverlays(brief, reviewed: $0, engine: $1, allowRetry: $2, skill: $3) },
+                         t3Message: { skill in
+                             guard let edit, model.edit === edit, !edit.closed, edit.notReady == nil,
+                                   model.overlayBrief?.id == brief.id, edit.take.movie == brief.take,
+                                   edit.versions.current == version, edit.timeline.kept(in: edit.length) == kept,
+                                   brief.matches(edit), skill.map({ model.content.skills.contains($0) }) ?? true else { return nil }
+                             return OverlayT3Handoff.message(brief, version: version, kept: kept, skill: skill)
+                         }).kitSheet()
         }
     }
 }
@@ -22,7 +33,11 @@ struct OverlaySheet: View {
     let turnsOn: Bool
     let start: () -> Void, close: () -> Void
     var training: TrainingFolder = .standard
-    var submit: ((OverlayRoute, AIEngine, Bool) -> Void)?
+    var skills: [Skill] = []
+    @State private var skill: Skill?
+    var submit: ((OverlayRoute, AIEngine, Bool, Skill?) -> Void)?
+    var t3Message: ((Skill?) -> String?)?
+    @State private var clipboardStatus: String?
     @State private var showsAll = false
     @State private var planChoice: AIEngine?
     @State private var retry = false
@@ -47,9 +62,8 @@ struct OverlaySheet: View {
     private var provider: String { codex ? "ChatGPT" : "Claude" }
     private var canRetry: Bool { codex && reviewed.fallback }
     private var stale: Bool { submit != nil && reviewed != OverlayRoute(.standard) }
-    private var unsupported: Bool { codex && OverlayRoute.unsupported(brief) }
     private var unavailable: Bool {
-        remote && submit != nil && (choice == nil || checked != choice || !ready || stale || unsupported || (retry && !retryReady))
+        remote && submit != nil && (choice == nil || checked != choice || !ready || stale || (retry && !retryReady))
     }
 
     var body: some View {
@@ -89,11 +103,29 @@ struct OverlaySheet: View {
                     if retry && ready && checked == choice && !retryReady {
                         Text("Connect Claude or turn off the retry to continue.").foregroundStyle(Kit.warn)
                     }
-                    if unsupported {
-                        Text("ChatGPT handles only captions and zooms. Tag or reword the notes for those tasks, or choose Claude for graphics, memes and animation.").foregroundStyle(Kit.warn)
+                    if !skills.isEmpty {
+                        Picker("Skill", selection: Binding(get: { skill?.file }, set: { file in
+                            skill = skills.first { $0.file == file }
+                            clipboardStatus = nil
+                        })) {
+                            Text("No skill").tag(Optional<URL>.none)
+                            let recommended = EditStage.overlays.matches(skills)
+                            if !recommended.isEmpty {
+                                Section("Overlay skills") {
+                                    ForEach(recommended, id: \.file) { item in Text(item.name).tag(Optional(item.file)) }
+                                }
+                            }
+                            Section("Other skills") {
+                                ForEach(skills.filter { !recommended.contains($0) }, id: \.file) { item in Text(item.name).tag(Optional(item.file)) }
+                            }
+                        }
+                        if skill != nil {
+                            Text("The selected provider receives the skill instructions. Use Edit with skill for cuts.")
+                                .font(.caption).foregroundStyle(.quiet)
+                        }
                     }
                     if choice != nil {
-                        Text(codex ? "Captions and zooms only. OpenAI receives this brief and preview frames through Codex directly. Choose Claude for logos, graphics, B-roll, sound or custom skills." : "Anthropic receives the brief and any material Claude reads. Each overlay lands on your take as an editable layer.")
+                        Text(codex ? "OpenAI can read this brief, transcript, layers and previews. ChatGPT can create chat graphics, captions and zooms, and search online for GIFs. It cannot run scripts." : "Anthropic receives the brief and any material Claude reads. Each overlay lands on your take as an editable layer.")
                             .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -120,13 +152,23 @@ struct OverlaySheet: View {
                 Text("Start enables background jobs. Turn it off in Settings, AI, Overlays.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
-                Spacer()
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                Button("Start") {
-                    guard !unavailable else { return }
-                    if let submit { submit(reviewed, choice ?? .mac, canRetry && retry) } else { start() }
-                }.buttonStyle(.pillMain).keyboardShortcut(.defaultAction).disabled(brief.isEmpty || unavailable)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    clipboardAction
+                    Spacer()
+                    startActions
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    clipboardAction
+                    HStack {
+                        Spacer()
+                        startActions
+                    }
+                }
+            }
+            if let clipboardStatus {
+                Text(clipboardStatus).font(.callout).foregroundStyle(.quiet)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(20).frame(width: 560)
@@ -143,6 +185,31 @@ struct OverlaySheet: View {
                 retryReady = other
             }
             checked = choice
+        }
+    }
+
+    @ViewBuilder private var clipboardAction: some View {
+        if remote, let t3Message {
+            Button("Copy for T3") {
+                guard let message = t3Message(skill) else {
+                    clipboardStatus = "The edit or skill changed. Reopen the overlay review."
+                    return
+                }
+                NSPasteboard.general.clearContents()
+                clipboardStatus = NSPasteboard.general.setString(message, forType: .string)
+                    ? "Copied to clipboard. Paste into your T3 chat." : "Couldn’t copy the overlay brief."
+            }.buttonStyle(.pill)
+                .help("Copies the reviewed overlay brief to the clipboard for you to paste into T3.")
+        }
+    }
+
+    private var startActions: some View {
+        HStack {
+            Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+            Button("Start") {
+                guard !unavailable else { return }
+                if let submit { submit(reviewed, choice ?? .mac, canRetry && retry, skill) } else { start() }
+            }.buttonStyle(.pillMain).keyboardShortcut(.defaultAction).disabled(brief.isEmpty || unavailable)
         }
     }
 

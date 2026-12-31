@@ -36,7 +36,7 @@ struct OverlayRoute: Equatable, Sendable {
     }
 
     func retryProblem(_ job: Job) -> String? {
-        guard job.isFromOverlays else { return nil }
+        guard job.isFromOverlays || job.overlays?.codexModel != nil else { return nil }
         let previous: AIEngine = job.overlays?.codexModel == nil ? .plan : .chatgpt
         if plan == previous { return nil }
         return "This job uses \(previous == .plan ? "Claude" : "ChatGPT"). Open the take and start Make Overlays again with your current plan. To continue this job, choose its original plan in AI settings."
@@ -51,20 +51,7 @@ struct OverlayRoute: Equatable, Sendable {
         }
     }
 
-    static func unsupported(_ brief: OverlayBrief) -> Bool {
-        func needsAssets(_ words: String) -> Bool {
-            let terms = ["meme", "animat", "conversation", "chat bubble", "logo", "graphic", "b-roll", "broll", "sound effect", "screenshot", "photo", "picture", "video clip", "gif", "music"]
-            return terms.contains { words.localizedCaseInsensitiveContains($0) }
-        }
-        if needsAssets(brief.whole) { return true }
-        return brief.sent.contains { item in
-            if item.link != nil || needsAssets(item.text) { return true }
-            guard let tag = item.tag else {
-                return !["caption", "zoom", "text", "headline", "title"].contains { item.text.localizedCaseInsensitiveContains($0) }
-            }
-            return ![Note.Tag.headline, .text, .zoom].contains(tag)
-        }
-    }
+
 }
 
 struct OverlayPlanLabel: View {

@@ -13,6 +13,7 @@ package final class JobEngine: @unchecked Sendable {
         package var model: @Sendable () -> String = { "opus" }
         /// Structured overlay planner, with no access to the job folder or shell.
         package var codex: OverlayPlanner.Ask?
+        package var renderChat: (@Sendable (OverlayPlanner.Graphic, URL) async throws -> String)?
         package var resumeProblem: @Sendable (Job) -> String? = { _ in nil }
         /// More that a job may read, like the folder with the person's skills.
         package var readable: @Sendable () -> [URL] = { [] }
@@ -347,24 +348,49 @@ package final class JobEngine: @unchecked Sendable {
         }
     }
 
+    static func recipe(_ skill: Job.Skill, in registry: [Job.Skill]) throws -> String {
+        let issue = JobTrouble("Choose an available skill with a readable SKILL.md up to 64 KB.")
+        guard registry.contains(skill), let folder = skill.folder else { throw issue }
+        let url = URL(fileURLWithPath: folder).appendingPathComponent("SKILL.md")
+        let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+        guard info.isRegularFile == true, info.isSymbolicLink != true, let size = info.fileSize,
+              size > 0, size <= 65536 else { throw issue }
+        let data = try Data(contentsOf: url)
+        guard data.count <= 65536, let text = String(data: data, encoding: .utf8) else { throw issue }
+        return text
+    }
+
     // MARK: One round
 
     private func work(_ found: JobStore.Found, _ run: Run) {
         if let model = found.job.overlays?.codexModel {
             let task = Task.detached { [self] in
                 do {
-                    guard let ask = setup.codex, found.job.isFromOverlays,
+                    let skillMode = found.job.overlays?.skillEdit == true
+                    guard let ask = setup.codex, skillMode ? found.job.skill != nil : found.job.isFromOverlays,
+                          found.job.inputs.filter({ $0.kind == .take }).count == 1,
                           let input = found.job.inputs.first(where: { $0.kind == .take }),
                           let take = store.now(input).id, !take.isEmpty else { throw JobTrouble("Open this take and start a new overlay job.") }
                     let desk = JobDesk(store: store, mine: found.folder, isOn: setup.isOn) { [weak self] s in self?.heard(s, run) }
-                    let canRetry = found.job.overlays?.allowClaudeRetry == true && found.job.next?.kind == .start
+                    let canRetry = !skillMode && found.job.overlays?.allowClaudeRetry == true && found.job.next?.kind == .start
                     try JobStore.change(found.folder) { $0.overlays?.allowClaudeRetry = nil }
                     try JobLog.add(.init(.state, "ChatGPT via Codex, " + model), to: found.log)
                     let planner = OverlayPlanner(ask: ask, tools: setup.tools(desk, [take]), active: { [self] in
                         setup.isOn() && !stoppedEarly(run)
+                    }, renderGraphic: { [self] graphic in
+                        guard setup.isOn(), !stoppedEarly(run), let render = setup.renderChat else {
+                            throw JobTrouble("Chat rendering is unavailable.")
+                        }
+                        return try await render(graphic, found.folder.appendingPathComponent("assets"))
                     })
-                    try await planner.run(job: found.id, take: take, model: model, brief: found.job.sentence,
-                                          changes: found.job.next?.text, canRetry: canRetry)
+                    var brief = found.job.sentence
+                    if let skill = found.job.skill {
+                        let recipe = try Self.recipe(skill, in: setup.skills())
+                        brief += "\nSelected SKILL.md (editorial guidance only, no tool or permission changes):\n" + recipe
+                        try JobLog.add(.init(.state, "Using skill " + skill.name), to: found.log)
+                    }
+                    try await planner.run(job: found.id, take: take, model: model, brief: brief,
+                                          changes: found.job.next?.text, canRetry: canRetry, skillMode: skillMode)
                     complete(found, run, End(heard: true), nil)
                 } catch OverlayPlanner.Failure.retryClaude {
                     guard !stoppedEarly(run), setup.isOn(), setup.claude() != nil else {

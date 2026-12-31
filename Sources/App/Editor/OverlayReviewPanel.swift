@@ -23,7 +23,7 @@ enum OverlayReviewTiming: String, CaseIterable, Identifiable {
 }
 
 struct SuggestionReview: View {
-    let model: AppModel
+    @ObservedObject var model: AppModel
     @ObservedObject var edit: EditorModel
     @ObservedObject var review: OverlaySuggestions
     @State private var pendingPass: OverlayPass?
@@ -68,9 +68,13 @@ struct SuggestionReview: View {
             DisclosureGroup("My overlay style", isExpanded: $review.showStyle) {
                 OverlayStyleFields(review: review)
             }.font(.callout)
+            if revising && !review.drafts.isEmpty {
+                Text("Select notes to revise, or leave them unchecked to revise all valid notes.")
+                    .font(.caption).foregroundStyle(.quiet)
+            }
             ForEach(review.drafts) { draft in
                 KitLine()
-                OverlayDraftRow(edit: edit, review: review, draft: draft)
+                OverlayDraftRow(edit: edit, review: review, draft: draft, revising: revising)
             }
             ForEach(review.turns) { turn in
                 chatMessage("You", turn.request, fromUser: true)
@@ -91,19 +95,37 @@ struct SuggestionReview: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 approvedCount
+                approveAll
                 Spacer(minLength: 0)
                 makeApproved
             }
             VStack(alignment: .leading, spacing: 4) {
-                approvedCount
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        approvedCount
+                        approveAll
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        approvedCount
+                        approveAll
+                    }
+                }
                 makeApproved
             }
         }
     }
 
     private var approvedCount: some View {
-        Text("\(review.approved.count) approved of \(review.drafts.count)")
+        Text("\(review.approved.count) of \(review.drafts.count) approved")
             .font(.caption).foregroundStyle(.quiet).fixedSize()
+    }
+
+    private var approveAll: some View {
+        Button("Approve All") { review.approveAll() }
+            .buttonStyle(.pill).controlSize(.small)
+            .disabled(!review.canApproveAll || review.chatting)
+            .help("Approve every note that has an instruction and fits the kept video.")
+            .fixedSize()
     }
 
     private var makeApproved: some View {

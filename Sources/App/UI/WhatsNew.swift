@@ -4,7 +4,7 @@ import SwiftUI
 /// It opens by itself once for each edition, after the tour, and again from Help, Settings and the How to card.
 enum WhatsNewGuide {
     /// Change this when the guide gets new pages, and it opens by itself once more.
-    static let edition = "1.154"
+    static let edition = "1.155"
     static let seenKey = "whatsNewSeen"
 
     struct Page: Identifiable {
@@ -27,7 +27,7 @@ enum WhatsNewGuide {
     static func markSeen(_ defaults: UserDefaults = .standard) { defaults.set(edition, forKey: seenKey) }
 
     static let pages: [Page] = [
-        .init(title: "New in 1.154", symbol: "bubble.left.and.bubble.right",
+        .init(title: "New in 1.155", symbol: "bubble.left.and.bubble.right",
               lead: "Keep your transcript in view while you plan overlays.",
               steps: [
                   "Click AI Overlays in the editor header. Click again to close it.",
@@ -60,7 +60,7 @@ enum WhatsNewGuide {
               lead: "Give the editor a recipe and a specific result to aim for.",
               steps: [
                   "Pick your skills folder in Settings, Content. Each skill lives in a folder with a SKILL.md file.",
-                  "Right-click the open take’s name. Choose Edit with skill, then pick a skill.",
+                  "Click Edit. Choose Tighten the cut, Make a short or All skills, then review the selected plan.",
                   "Try “Keep the strongest opening and trim repeated lines.” Follow the work in Jobs."
               ], picture: .review, more: "Edit with skill, step by step"),
         .init(title: "Refine the ideas", symbol: "bubble.left.and.bubble.right",
@@ -74,7 +74,7 @@ enum WhatsNewGuide {
               lead: "A suggestion is a draft. You decide what goes into the job.",
               steps: [
                   "Click a time to see the moment. Edit, approve or reject the idea.",
-                  "Check Make Approved Overlays before Start. Choose Claude for graphics, or ChatGPT for captions and zooms.",
+                  "Check Make Approved Overlays before Start. Choose a skill. ChatGPT can add GIFs and chat graphics.",
                   "Open Jobs for progress and the result."
               ], picture: .overlays, more: "Suggest Notes, step by step"),
         .init(title: "Add another note", symbol: "note.text.badge.plus",

@@ -1,4 +1,5 @@
 import Assist
+import Ideas
 import Document
 import Foundation
 import Jobs
@@ -65,7 +66,7 @@ extension AppModel {
     }
 
     /// The person saw `brief` and clicked Start. That is what is sent. Transitions aren't: the app puts those on the film itself.
-    func startOverlays(_ brief: OverlayBrief, reviewed: OverlayRoute, engine: AIEngine, allowRetry: Bool) {
+    func startOverlays(_ brief: OverlayBrief, reviewed: OverlayRoute, engine: AIEngine, allowRetry: Bool, skill: Skill?) {
         guard overlayBrief?.id == brief.id else { return }
         overlayBrief = nil
         guard !brief.isEmpty, let edit, !edit.closed, !exporting, edit.notReady == nil,
@@ -79,8 +80,8 @@ extension AppModel {
             guard engine == .chatgpt ? Codex.program != nil : jobs.answerBlock == nil else {
                 return tell(.init(text: Self.noClaudeHere))
             }
-            if engine == .chatgpt && OverlayRoute.unsupported(brief) {
-                return tell(.init(text: "ChatGPT handles captions and zooms only. Review your notes before starting."))
+            if let skill, !content.skills.contains(skill) {
+                return tell(.init(text: "The skill changed. Review the job again."))
             }
         }
         if brief.isOwnOnly {
@@ -93,7 +94,7 @@ extension AppModel {
         let training = TrainingFolder.standard
         let read = request.codexModel == nil && training.ensureOverlays() ? [training.overlayLessons, training.overlayInstructions].map { Job.Input(kind: .file, path: $0.path) } : []
         do {
-            let id = try jobs.start(brief.sentence, takes: [brief.take], more: read, overlays: request)
+            let id = try jobs.start(brief.sentence, takes: [brief.take], more: read, skill: skill.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) }, overlays: request)
             edit.useTransitions(brief.own.map(\.id))
             if brief.suggestionSession != nil { edit.overlaySuggestions.remove(Set(brief.sent.map(\.id))) }
             let provider = request.codexModel == nil ? "Claude" : "ChatGPT"

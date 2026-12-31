@@ -16,7 +16,7 @@ struct ContentSkillPicker: View {
             }
             ForEach(skills, id: \.file) { s in Button(s.name) { skill = s } }
         } face: { Text(skill?.name ?? (automatic ? "Claude picks the skill" : "Choose a skill")).lineLimit(1) }
-            .help("The skill Claude works with.")
+            .help("The skill to use for this job.")
     }
 }
 

@@ -148,7 +148,7 @@ struct AIPageView: View {
             WordsSettings(defaults: stubbed ?? WordsToGetRight.home)
         case .frame: FramePage(connections: connections)
         case .overlays:
-            Text("Open AI Overlays in the editor to review suggestions or add notes manually. ChatGPT can make captions and zooms. Choose Claude for graphics, B-roll, sound and live edits.")
+            Text("Open AI Overlays in the editor to review suggestions or add notes manually. ChatGPT can add captions, zooms, GIFs and timed conversation graphics. Choose Claude for custom scripts and live edits.")
                 .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             section("Claude")
             AgentSettings()
@@ -236,7 +236,7 @@ struct AIConnectionsPage: View {
                 LabeledContent(feature.title) { Text(route(feature, d)).foregroundStyle(.quiet) }
             }
             note("Meeting summaries follow Clean up with separate consent and no fallback. Suggest Notes and Rough take follow Scripts.")
-            note("Home and skill jobs use the Claude model. Make Overlays uses the default plan. ChatGPT can use overlay tools but cannot run shell commands to render assets.")
+            note("Home uses Claude. Editor skill jobs follow the selected plan. Make Overlays uses the default plan. ChatGPT can use overlay tools but cannot run shell commands to render assets.")
             note("Footage, Transcripts and Frame expansion have separate settings.")
         }
         note(current == nil ? "Automatic uses the first compatible connection. Pick a default to use one plan across features." : "Each feature follows these choices unless you set its own provider or model.")

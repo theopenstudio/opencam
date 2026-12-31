@@ -16,7 +16,7 @@ The rules below cover background work.
 
 - Off until the person turns on **Let Claude work in the background**, in Settings, AI, Overlays. Off, nothing can start one: not the app, and not an AI program over MCP. Turning it off stops what is working, and it can be continued later.
 - Skill jobs, Home answers and overlays with external assets use the selected Claude plan model. The Claude model is read when the request starts.
-- Make Overlays also offers ChatGPT for native captions and zooms. OpenAI receives the brief and preview frames directly via Codex. Codex receives no shell, file, browser or library tools. The app binds every action to this job and take and dispatches only set_layers, check_layers and finish_job. No paid API is selected.
+- Make Overlays supports ChatGPT for captions, zooms, timed conversations and reaction GIFs. Codex receives the brief, selected skill instructions, transcript, layers and previews as needed. OpenCam handles GIF searches and local rendering. Skill jobs can additionally request cut marks. No shell tools are enabled for Codex.
 - If plan fallback is enabled and Claude Code is available, a checkbox offers a full Claude retry on a first-request Codex plan limit. It is off until checked for that job. Subsequent limits never switch providers. Claude skill jobs never restart automatically on another provider after acting.
 - Two work at once, and the rest wait for their turn. Settings has 1 to 4. Only one renders at a time, and none renders while a take is being recorded.
 - Jobs are in their own room, across all projects. What needs the person is on top, then what works, then the rest by day. Search looks in what was asked, the changes, the skill and the takes' names. Filters also cover work from outside the queue.
@@ -59,7 +59,7 @@ What stays possible:
 
 ## How to
 
-In Settings, AI, Connections, pick the Claude model for Home and background skill jobs. Open Make Overlays and review the plan and model before Start. Choose Claude for logos, graphics, sound, B-roll and custom skills. For captions and zooms you can choose ChatGPT. Exact Message shows the brief. Follow the job in Jobs.
+Choose a plan and model in Settings, AI, Connections. In the editor, click Edit and choose a task, then a skill. Review the job before starting. Home jobs still use Claude.
 
 1. Open Jobs on the left. Pick a process and a state. Open Filters to choose type, tool, skill, take, latest rating or training stage. Choose Tools and skills summary in Filters for counts by location across matching jobs. Search matches locations and notes. The X clears everything.
 2. Open a video, then a Clean up request to see each part. Older runs have no request ID and appear directly under the video. Select a job to read its log on the right. Expand Related jobs to compare steps. Search ChatGPT or Claude to find gateway work. Click Full job and choose Good or Bad under Leave feedback. Add an optional explanation and click Save. Use the stage menu beside any rating to change its folder or show the file in Finder. The gear opens Learning. For background Claude work, turn on Let Claude work in the background in Settings, AI, Overlays.
@@ -79,6 +79,8 @@ A job can ask the app for a short video clip: what it shows, how many seconds an
 - A render with a browser was not proven. ffmpeg was, without the Mac's video chip.
 
 ## Decisions
+
+- 1.155. Distinguish cut permission in a skill job from overlay-only work. Keep the selected provider during retries.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

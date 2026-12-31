@@ -961,10 +961,10 @@ One meeting per saved take, alone or with guests.
 
 Open a take to edit it. Edits save themselves, and your recording is never changed.
 
-- **Edit with skill, step by step**: 1. Open a take in the Cutting room. Right-click its name and choose Edit with skill. The take is already attached.
-2. Choose a skill and describe the edit. If the list is empty, pick your Skills folder in Settings, Content.
-3. Click Review. Check the take, skill and instructions. Back lets you change them.
-4. Click Start job to let Claude edit this take. Click Open Jobs to follow its progress.
+- **Edit with skill, step by step**: 1. Open a take and click Edit. Choose Tighten the cut or Make a short for matching skills. Add overlays opens AI Review.
+2. All skills shows your library. Pick a folder in Settings, Content if empty.
+3. Describe the change. Click Review and check the take, skill, plan and instructions. ChatGPT can request cuts and layers but cannot run external scripts.
+4. Click Start job, then Open Jobs to follow the edit.
 - **Cut in and Cut out** (`I`, `O`): Cuts from one point to another. Drag the red edges to adjust a cut. To keep that part after all, click Don't cut in the Items panel.
 - **Split** (`C`, `S`): Splits everything at the white line: the picture, the voice, the view, and every layer, caption, mask and note that is there. Then click a side to change, move or delete only that. A split changes nothing in the video by itself, and one Undo takes all of it back. A caption is split only between two words. To split one thing and leave the rest, right-click it.
 - **Split one thing, step by step**: 1. Right-click what you want to split, at the spot where you want it: the Picture row, the Voice row, a bar in the View row, or the bar of a layer, a caption, a mask or a note. 2. Click Split Voice Here, Split Picture Here, Split View Here or Split Here. The rest stays in one piece. 3. The second half is selected. Press Delete on a piece of the voice to silence it, or on a piece of the picture to hide it. 4. To put two halves of a row together again, right-click the second one and click Join with the Part Before.
@@ -1109,8 +1109,8 @@ Write on the picture for whoever edits the video later. A note is never in the e
 - **Suggest Notes, step by step**: 1. Click AI Overlays in the editor header. Choose AI Review. Choose Whole video or Near playhead for up to five seconds of kept speech on either side. Click a quick prompt or type at the bottom.
 2. Click Suggest Notes. Your connected AI reads the transcript of the parts you kept.
 3. As ideas for logos, graphics, headlines and B-roll appear, click a timestamp to jump to that moment.
-4. Choose Revise notes from New suggestions. Check numbers to limit changes, or leave them unchecked to discuss all. Send a change, then use Approve or Reject on the right of each idea. Revised notes need approval again.
-5. Click Make Approved Overlays to review only the suggestions you approved. Under Make with, pick Claude for graphics, logos, B-roll and sound, or ChatGPT for captions and zooms. ChatGPT receives preview frames. Check the model before Start.
+4. Choose Revise notes from New suggestions. Check numbers to limit changes, or leave them unchecked to discuss all. Send a change, then use Approve or Reject on the right of each idea. Approve All includes eligible drafts. Revised notes need approval again.
+5. Click Make Approved Overlays to review only the suggestions you approved. Choose a skill and check the model before Start. Copy for T3 puts the brief on your clipboard without starting a job.
 - **Add a note, step by step**: 1. Open the take and go to where the note should show.
 2. Press W, or double-click the picture.
 3. Type what should go there, then press Enter.
@@ -1231,7 +1231,7 @@ All of this is optional. Use the AI you already have, or a free one on your Mac.
 - **Let agents start recordings**: In Settings, AI, Overlays. It's off until you turn it on. On, you can ask Claude to record while OpenCam is open. The window comes to the front and counts 3, 2, 1, and Esc cancels. Claude can also pause and stop.
 - **Ask Claude to import**: Ask Claude to import a video and say where the file is. It's copied into a project, and the original stays. Claude can also attach a camera file to a take. You check it before anything changes, unless agents may edit directly and every part matched.
 - **Cuts by Claude**: What Claude cut by itself says Claude, and why. Click Don't cut to keep one, or Undo Claude's cuts to keep all of them.
-- **Overlays**: Click AI Overlays in the editor header to open or close the panel. Choose Manual for captions and notes. Use Suggest Notes for ideas from your transcript, then Make Approved Overlays for the ones you approve. For your own notes, press W on the picture and choose Make Overlays in Manual. Review the notes, timing and plan before you click Start. Exact Message shows what will be sent. ChatGPT through Codex supports captions and zooms. For logos, graphics, B-roll, sound or custom skills, choose Claude explicitly. If your plan is unavailable, open AI settings from Overlays and check the connection. Follow progress in Jobs. Move, change or take back the resulting layers in the editor. Unfulfilled notes stay on the take. Undo or Take back all restores notes. Making overlays does not export a finished video.
+- **Overlays**: Click AI Overlays in the editor header to open or close the panel. Choose Manual for captions and notes. Use Suggest Notes for ideas from your transcript, then Make Approved Overlays for the ones you approve. For your own notes, press W on the picture and choose Make Overlays in Manual. Review the notes, timing and plan before you click Start. Exact Message shows what will be sent. ChatGPT can make timed conversation graphics, reaction GIFs, captions and zooms. Choose Claude for custom scripts. A selected skill shares its instructions with that plan. If your plan is unavailable, open AI settings from Overlays and check the connection. Follow progress in Jobs. Move, change or take back the resulting layers in the editor. Unfulfilled notes stay on the take. Undo or Take back all restores notes. Making overlays does not export a finished video.
 - **Copy finished video for Claude**: Under Export. For when you want to work with Claude yourself, outside OpenCam. It saves your finished video in a new folder in the exports folder, with your notes, what is said and a picture at each note, and copies a message to paste into Claude. It isn't in Jobs. What Claude makes shows as Overlays in the take's Exports. It uses the folder it made before if you haven't changed the take.
 - **Sounds from the internet**: Write a note where you want the sound, like: Shia LaBeouf saying "just do it". Or paste a link to a video or a sound. Then Make Overlays. OpenCam finds the real one, keeps only those words, and lays it on your take as a sound you can move, trim or make quieter. Sounds out of videos need yt-dlp: brew install yt-dlp.
 - **Anything from the internet**: A job can open any public web page, and download pictures, videos and sounds for your video. Say what you want in a note, or paste a link. It can only download. It can't upload, post, send a form or sign in, so a page behind a login can't be had. OpenCam does the downloading, without your cookies, and the job's steps show where things came from. Check that you may use what it finds.
@@ -1402,6 +1402,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.155**: Choose Edit for task-specific skills, approve suggestions in bulk and build conversation graphics with ChatGPT.
 - **Version 1.154**: Open AI Overlays beside your cut. Pick when to add something, edit a quick prompt and approve or reject on the right of each idea.
 - **Version 1.153**: Pin, group and stack recordings. Preview silently, mark Picks and Pass, and choose which edits to resume. Start live Claude overlays in the editor.
 - **Version 1.151**: Choose a plan and model in AI Connections. Start an edit with a skill, refine overlay drafts in conversation and compare saved cuts. The updated guide opens once.

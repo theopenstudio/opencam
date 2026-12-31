@@ -1,5 +1,6 @@
 @testable import Agents
 import Assist
+import Combine
 import Document
 import Editing
 import Jobs
@@ -99,6 +100,53 @@ final class OverlaySuggestionTests: XCTestCase {
             XCTAssertEqual(review.retry, !changed)
             XCTAssertEqual(review.session != session, changed)
         }
+    }
+
+    @MainActor func testApprovalPublishesAndBulkApprovalSkipsIneligibleDrafts() async throws {
+        let review = OverlaySuggestions()
+        let words = [Word(text: "Acme", start: 1, end: 2), Word(text: "Sky", start: 12, end: 13),
+                     Word(text: "Sun", start: 24, end: 25)]
+        review.start(OverlayPass(words, in: Timeline(), length: 30)) {
+            .init(run: { _, _, _ in
+                Data("""
+                {"notes":[
+                    {"index":0,"type":"logo","text":"Show Acme","duration":2},
+                    {"index":1,"type":"headline","text":"Show Sky","duration":2},
+                    {"index":2,"type":"graphic","text":"Show the sun","duration":2}
+                ]}
+                """.utf8)
+            }, skill: "")
+        }
+        await review.task?.value
+        let ids = review.drafts.map(\.id)
+        XCTAssertEqual(ids.count, 3)
+        let first = try XCTUnwrap(ids.first), second = try XCTUnwrap(ids.dropFirst().first)
+        review.invalidate(kept: [.init(start: 0, end: 20)])
+        review.change(second, to: " ")
+        review.selection = [second]
+        var publishedApprovals: [[UUID]] = []
+        let updates = review.$drafts.sink { drafts in
+            publishedApprovals.append(drafts.filter(\.approved).map(\.id))
+        }
+        defer { updates.cancel() }
+
+        XCTAssertTrue(review.canApproveAll)
+        review.approve(first)
+        XCTAssertEqual(review.approved.map(\.id), [first])
+        review.approve(first)
+        XCTAssertTrue(review.approved.isEmpty)
+        review.approveAll()
+        XCTAssertEqual(review.approved.map(\.id), [first])
+        XCTAssertFalse(review.canApproveAll)
+        review.approveAll()
+        XCTAssertEqual(publishedApprovals, [[], [first], [], [first]])
+        XCTAssertEqual(review.selection, [second])
+
+        review.change(second, to: "Show Sky")
+        XCTAssertTrue(review.canApproveAll)
+        review.approveAll()
+        XCTAssertEqual(review.approved.map(\.id), [first, second])
+        XCTAssertEqual(publishedApprovals.last, [first, second])
     }
 
     func testApprovedBriefAndJobHideOtherNotesWithoutChangingManualBrief() throws {
