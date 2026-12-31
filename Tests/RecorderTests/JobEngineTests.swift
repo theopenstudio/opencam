@@ -348,7 +348,7 @@ final class JobEngineTests: XCTestCase {
 
     /// A new tool has to be put on one side by someone who thought about it. What a job may use is `AgentServer.inAJob`. What it may not is here.
     func testEveryToolIsAllowedOrRefused() async throws {
-        let refused: Set<String> = ["start_job", "list_jobs", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file", "save_version", "switch_version", "add_idea", "update_idea"]
+        let refused: Set<String> = ["start_job", "list_jobs", "start_recording", "pause_recording", "resume_recording", "stop_recording", "recording_status", "import_video", "attach_camera_file", "save_version", "switch_version", "add_idea", "update_idea", "list_meetings", "get_meeting_notes"]
         let all = Set((AgentServer.tools(.standard) + IdeaTools.list() + AgentServer.jobTools(inside: false) + AgentServer.jobTools(inside: true)).compactMap { $0["name"] as? String }), allowed = Set(AgentServer.inAJob.keys)
         XCTAssertGreaterThan(all.count, 20)
         XCTAssertEqual(all.subtracting(allowed).subtracting(refused), [], "Put these in AgentServer.inAJob, or in the list here of what a job can't use")
