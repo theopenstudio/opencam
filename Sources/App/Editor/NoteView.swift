@@ -138,6 +138,59 @@ func pictureRect(_ frame: CGSize, in size: CGSize) -> CGRect {
     return CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
 }
 
+/// Resolve the click in the hosting view when the menu opens, before moving to a menu item.
+@MainActor final class MenuLocation {
+    weak var surface: NSView?
+
+    var point: CGPoint? {
+        guard let surface, let window = surface.window else { return nil }
+        let at: CGPoint
+        if let event = NSApp.currentEvent, event.window === window,
+           event.type == .rightMouseDown || event.type == .leftMouseDown {
+            at = event.locationInWindow
+        } else {
+            at = window.mouseLocationOutsideOfEventStream
+        }
+        let p = surface.convert(at, from: nil)
+        return surface.bounds.contains(p) ? CGPoint(x: p.x, y: surface.bounds.maxY - p.y) : nil
+    }
+
+    func position(_ frame: CGSize) -> CGPoint? {
+        guard let point, let surface else { return nil }
+        let v = pictureRect(frame, in: surface.bounds.size)
+        guard v.contains(point) else { return nil }
+        return CGPoint(x: (point.x - v.minX) / v.width, y: (point.y - v.minY) / v.height)
+    }
+}
+
+struct MenuSurface: NSViewRepresentable {
+    final class Plane: NSView {}
+    let location: MenuLocation
+    func makeNSView(context: Context) -> NSView {
+        let view = Plane()
+        location.surface = view
+        return view
+    }
+    func updateNSView(_ view: NSView, context: Context) { location.surface = view }
+}
+
+extension EnvironmentValues {
+    @Entry var pictureNote: (EditorModel, MenuLocation)?
+}
+
+/// The editor's picture, camera cards, masks and overlays each own a separate menu.
+struct PictureNoteAction: View {
+    @Environment(\.pictureNote) private var target
+
+    var body: some View {
+        if let (edit, location) = target, !edit.original, edit.blurTool == nil, edit.typing == nil,
+           let p = location.position(edit.frameSize) {
+            Button("Add Another Note Here") { edit.addNote(x: p.x, y: p.y) }.howTo("Note")
+            Divider()
+        }
+    }
+}
+
 /// Under the other layers: a click plays or pauses, a double-click starts a note.
 struct NoteClicks: View {
     @ObservedObject var edit: EditorModel
@@ -158,9 +211,10 @@ struct NoteClicks: View {
                 .simultaneousGesture(TapGesture().onEnded {
                     guard edit.typing == nil else { return }
                     if Date().timeIntervalSince(first.when) > NSEvent.doubleClickInterval { first = (Date(), edit.playing, edit.head.inside == 0 ? edit.head.time : nil) }
+                    if case .note? = edit.selection { edit.clearSelection(); return }
                     guard Date().timeIntervalSince(edit.notedAt) > 0.4 else { return }
                     switch edit.selection {
-                    case .blur?, .note?, .layer?, .card?: edit.clearSelection()
+                    case .blur?, .layer?, .card?: edit.clearSelection()
                     default: edit.togglePlay()
                     }
                 })
@@ -195,9 +249,10 @@ private struct NoteSet: View {
         ZStack(alignment: .topLeading) {
             ForEach(edit.timeline.notes ?? []) { n in
                 if let typing, typing.id == n.id {
-                    NoteBox(edit: edit, note: typing, v: v, typing: true, canEnd: edit.canEndNoteHere(n.id))
+                    NoteBox(edit: edit, note: typing, v: v, typing: true, canEnd: edit.canEndNoteHere(n.id)).zIndex(2)
                 } else if n.shows(at: t) {
                     NoteBox(edit: edit, note: n, v: v, typing: false, canEnd: edit.canEndNoteHere(n.id))
+                        .zIndex(edit.selection == .note(n.id) ? 1 : 0)
                 }
             }
             if let typing, edit.typingNew { NoteBox(edit: edit, note: typing, v: v, typing: true, canEnd: false) }
@@ -349,14 +404,20 @@ private struct NoteBox: View {
                 .offset(x: min(max(r.midX, v.minX + chips.width / 2), max(v.maxX - chips.width / 2, v.midX)) - r.midX, y: above ? -chips.height : chips.height)
             }
         }
-        .position(x: r.midX, y: r.midY)
         .onHover { over = $0 }
         .gesture(typing ? nil : moving)
         .onTapGesture(count: 2) { if !typing { edit.editNote(note.id) } }
         .onTapGesture { if !typing { edit.selection = .note(note.id) } }
         .pointer(typing ? nil : .move)
-        .contextMenu { if !typing { NoteMenu(edit: edit, id: note.id) } }
+        .contextMenu {
+            if !typing {
+                PictureNoteAction()
+                NoteMenu(edit: edit, id: note.id)
+            }
+        }
         .howTo("Note")
+        // Position expands to the whole preview. Only the box owns these gestures and menu.
+        .position(x: r.midX, y: r.midY)
     }
 
     private func handles(_ r: CGRect) -> some View {

@@ -223,6 +223,7 @@ struct CardsOnPicture: View {
     }
 
     @ViewBuilder private func menu(_ p: SceneLayout.Place, count: Int) -> some View {
+        PictureNoteAction()
         Button("Crop \(name(p.source))") { pick(p.source); cropping = true }
         if count > 1 {
             if !ofScreen, scene.canBall(p.source) {
