@@ -61,7 +61,9 @@ final class SnippetModel: ObservableObject {
     /// What the card says when there is no recording to show.
     enum Card { case saved(Saved), permission, message(String), cancelled(String) }
 
-    @Published private(set) var phase = Phase.idle
+    @Published private(set) var phase = Phase.idle {
+        didSet { if phase == .starting { app.backups.cancel() } }
+    }
     @Published var mode = Mode(rawValue: UserDefaults.standard.string(forKey: "snippetMode") ?? "") ?? .area { didSet { UserDefaults.standard.set(mode.rawValue, forKey: "snippetMode") } }
     @Published private(set) var pick: Pick?
     @Published private(set) var seconds = 0.0

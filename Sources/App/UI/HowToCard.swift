@@ -209,6 +209,7 @@ private struct HowToResults: View {
 }
 
 struct HowToSection: View {
+    @Environment(\.openSettings) private var openSettings
     let section: HelpSection
     let marked: String?
     let library: HowToLibrary
@@ -226,6 +227,9 @@ struct HowToSection: View {
             }
             if section.title == "Notes" {
                 Button("Show Notes Tour") { notesTour() }.focusable(false).help("A short walk through notes: adding, tags, links and sending them to Claude.")
+            }
+            if section.title == "Library backups" {
+                Button("Open Storage settings") { SettingsTab.storage.pick(); openSettings() }.buttonStyle(.pill)
             }
             if section.title == "Hide apps and windows" { HideSettingsButton() }
             if section.group == HelpCatalog.ai { AISettingsButton(page: .connections) { Text("Open AI settings") }.focusable(false).help("Opens the AI settings.") }

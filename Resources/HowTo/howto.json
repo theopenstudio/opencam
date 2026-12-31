@@ -415,6 +415,8 @@
 {"id":"raw-package","section":"Export","entry":"Raw package","features":["raw-package"],"added":"1.0","updated":"1.58","words":"a3dae22c"},
 {"id":"separate-tracks","section":"Export","entry":"Separate tracks","features":["separate-tracks"],"added":"1.99.21","updated":"1.99.21","words":"fd5e94ab"},
 {"id":"most-of-it-left-out","section":"Export","entry":"Most of it left out","features":["ask-before-leaving-most-out"],"added":"1.6","updated":"1.6","words":"e1b7f474"},
+{"id":"back-up-your-library-step-by-step","section":"Library backups","entry":"Back up your library, step by step","features":["library-backups"],"added":"1.148","updated":"1.148","words":"8cdee408","film":"library-backups"},
+{"id":"restore-your-library-step-by-step","section":"Library backups","entry":"Restore your library, step by step","features":["library-backups"],"added":"1.148","updated":"1.148","words":"cb7cf01c"},
 {"id":"where-takes-go","section":"Settings","entry":"Where takes go","features":["takes-and-projects"],"added":"1.0","updated":"1.2.1","words":"a28cdfee"},
 {"id":"when-you-stop-a-take","section":"Settings","entry":"When you stop a take","features":["after-you-stop"],"added":"1.110","updated":"1.132","words":"873a66cf"},
 {"id":"after-each-take","section":"Settings","entry":"After each take","features":["after-each-take"],"added":"1.0","updated":"1.6","words":"873783fb"},
