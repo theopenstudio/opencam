@@ -293,6 +293,14 @@ package final class JobEngine: @unchecked Sendable {
         if !forGood { lock.withLock { closing = false } }
     }
 
+    /// Stop closes the editor immediately, even while the Claude process is exiting.
+    package func acceptsLiveEdit(_ folder: URL) -> Bool {
+        lock.withLock {
+            guard let run = runs[folder.lastPathComponent] else { return false }
+            return run.folder == folder && run.why == nil && !closing
+        }
+    }
+
     package var working: [String] { lock.withLock { runs.values.sorted { $0.since < $1.since }.map(\.id) } }
 
     // MARK: Renders

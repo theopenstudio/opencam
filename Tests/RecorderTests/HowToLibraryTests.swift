@@ -171,6 +171,8 @@ final class HowToLibraryTests: XCTestCase {
         try await shot(card(), size, "howto-section", out)
         help.set("Versions", forKey: "helpSection")
         try await shot(card(), size, "howto-versions", out)
+        model.helpSearch.query = "Live overlays, step by step"
+        try await shot(card(), size, "howto-live-overlays", out)
         model.helpSearch.query = "After you stop"
         try await shot(card(), size, "howto-record", out)
         model.helpSearch.query = ""

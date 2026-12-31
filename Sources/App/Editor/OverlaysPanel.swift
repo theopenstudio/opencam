@@ -16,6 +16,8 @@ struct OverlaysPanel: View {
         let made = Exports.of(edit.take.movie).filter { $0.kind == "overlays" }
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
+                LiveOverlays(model: model, edit: edit, jobs: jobs).id(edit.take.movie).id(edit.versions.current)
+                KitLine()
                 Text("Your notes say what goes where: captions, logos, graphics, b-roll and sound effects. Overlays go on top of your finished cut. Your cuts and timing stay as they are.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 SuggestionReview(model: model, edit: edit, review: edit.overlaySuggestions)

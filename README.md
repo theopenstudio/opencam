@@ -23,6 +23,7 @@ It aims to replace the apps you'd pay for to record yourself or your screen, lik
 ## What's new
 
 - **Choose a model for each plan.** Open Settings → AI → Connections. Check which tasks follow each plan and override individual choices.
+- **Live overlays.** Describe an edit in the Cutting room and click Start live edit. Follow Claude’s reported steps, move layers as they arrive and send changes to the same job.
 - **Refine your overlays.** Save your style, select ideas and ask for revisions. Your drafts and conversation stay with that version. Review the changes before starting the job.
 
 - **A new look.** Record in one room, cut in the other, with every take as a card. Pick a wallpaper, or use your own picture.

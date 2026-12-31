@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.153 (2026-12-31)
+
+- Start a live Claude edit in Overlays without notes. Follow reported steps and timeline batches, stop, undo or request a revision.
+
 ## 1.151 (2026-12-31)
 
 - The new What's New guide opens once and can be replayed from Help.

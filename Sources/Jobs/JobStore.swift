@@ -64,6 +64,7 @@ package struct JobStore {
         e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         var job = job
         job.sentence = Secrets.strip(job.sentence)
+        if let request = job.overlays?.liveRequest { job.overlays?.liveRequest = Secrets.strip(request) }
         job.doing = job.doing.map(Secrets.strip)
         if let q = job.question { job.question?.text = Secrets.strip(q.text) }
         job.changes = job.changes.map { var c = $0; c.text = Secrets.strip(c.text); return c }
