@@ -29,7 +29,7 @@ It aims to replace the apps you'd pay for to record yourself or your screen, lik
 - **A new look.** Record in one room, cut in the other, with every take as a card. Pick a wallpaper, or use your own picture.
 - **You don't lose a take.** If the app crashes, the camera freezes or the Mac goes to sleep, it's saved up to that moment.
 - **Frame expansion for vertical videos.** Your take stays vertical, with the bigger scene painted above and below you.
-- **Overlays.** Write notes on the picture or ask your connected AI for ideas from the transcript you kept. Review suggestions as they arrive and choose which overlays to make.
+- **Overlays.** Open AI Overlays beside the picture. Pick a time and a prompt, or write your own instructions. Review suggestions as they arrive and choose which overlays to make.
 - **Recording and versions.** Name and file a take when you stop. Save versions and compare them side by side before switching.
 - **Scripts in threes.** Say what the video is about, get three versions, pick one and read it.
 
@@ -117,7 +117,7 @@ Your recording is never changed. Every cut can come back.
 - **Separate tracks.** Save the camera, the screen, the mic or the transcript of any take on its own, exactly as recorded.
 - **Raw package.** Everything you recorded with your cuts in place, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
 - **Notes.** Leave several instructions at the same moment and end each separately. You can also write notes while recording. Your editor gets a shot list, and the notes never show in the video.
-- **Overlays.** Press W to write a note or click Suggest Notes for logo, graphic, headline and B-roll ideas. Click a timestamp to check the moment, then edit, approve or reject the idea. Make Approved Overlays shows only your picks. Click Start to have Claude add layers to your cut.
+- **Overlays.** Press W to write a note or click Suggest Notes for logo, graphic, headline and B-roll ideas. Click a timestamp to check the moment, then edit, approve or reject the idea. Make Approved Overlays shows only your picks. Check the plan and model before you click Start.
 - **Layers.** What Claude puts over your take stays in pieces. Click one to move, trim, change or delete it, or take back everything Claude added.
 - **Drop it in.** Drag a picture or a video onto your take and it shows there. Move it, resize it or trim it. Drop it where the take is split and it goes in between instead. Everything you drop is kept with the project.
 - **B-roll.** Open your library beside the words and drag a clip onto a sentence to cover it. If nothing fits, have one made with AI. You see the likely cost first, and your own KIE key pays it.

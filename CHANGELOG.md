@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.154 (2026-12-31)
+
+- Open AI Overlays beside the cut. Choose timing separately, start from a quick prompt and review each suggestion with Approve and Reject on its right.
+
 ## 1.153 (2026-12-31)
 
 - Make Overlays checks the selected plan before Start and links to AI settings from the editor and Jobs.

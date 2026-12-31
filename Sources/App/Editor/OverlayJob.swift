@@ -29,10 +29,10 @@ extension AppModel {
         var cards: String?
     }
 
-    /// From the Overlays tab, the button over the picture and the Export menu. It shows what Claude will get, or says why not.
+    /// From AI Overlays, the button over the picture and the Export menu. It shows what Claude will get, or says why not.
     func makeOverlays(approvedOnly: Bool = false) {
         guard let edit else { return }
-        UserDefaults.standard.set("overlays", forKey: "editTab")
+        edit.showOverlays = true
         let suggestions = edit.overlaySuggestions
         func current() -> OverlayBrief {
             OverlayBrief(edit.timeline, take: edit.take.movie, kit: edit.kits.kit, length: edit.length,

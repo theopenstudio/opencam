@@ -196,6 +196,7 @@ final class HowToLibraryTests: XCTestCase {
         help.set("Cut", forKey: "helpSection")
         try await shot(card(), size, "howto-edit-with-skill", out)
         help.set("Notes", forKey: "helpSection")
+        model.helpSearch.query = "Suggest Notes, step by step"
         try await shot(card(), size, "howto-suggest-notes", out)
         model.helpSearch.query = "Add Another Note Here"
         try await shot(card(), size, "howto-overlapping-notes", out)

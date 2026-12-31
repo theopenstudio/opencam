@@ -106,23 +106,35 @@ struct EditorTilesView: View {
     @AppStorage(EditorColumns.tall) private var tallWidth = 0.0
     @AppStorage(EditorColumns.panel) private var panel = 0.0
 
+    /// A separate column leaves enough room for the editor's regular tiles. In a
+    /// narrower window, AI Overlays takes the saved side panel's place instead.
+    nonisolated static func overlayDockWidth(in width: Double, gap: Double, open: Bool) -> Double? {
+        let dock = min(360, max(320, width * 0.30))
+        return open && width - dock - gap >= 650 ? dock : nil
+    }
+
     var body: some View {
         let _ = (wideTiles, tallTiles, words, tallWidth, panel)
-        let tall = EditorView.kind(edit) == .tall, tiles = EditorTileStore.load(tall: tall), inspects = edit.showsInspector
-        let room = EditorTiles.Room(size: size, gap: gap, fit: fit, shown: Set(EditorPart.allCases).subtracting(inspects ? [] : [.inspector]),
-                                    waits: edit.selectedLayer == nil && edit.inspector != .footage && edit.inspector != .chat)
+        let tall = EditorView.kind(edit) == .tall, tiles = EditorTileStore.load(tall: tall)
+        let dock = Self.overlayDockWidth(in: size.width, gap: gap, open: edit.showOverlays)
+        let tileSize = CGSize(width: size.width - (dock.map { $0 + gap } ?? 0), height: size.height)
+        let inspects = edit.showOverlays || edit.showsInspector
+        let inTiles = inspects && dock == nil
+        let room = EditorTiles.Room(size: tileSize, gap: gap, fit: fit, shown: Set(EditorPart.allCases).subtracting(inTiles ? [] : [.inspector]),
+                                    waits: !edit.showOverlays && edit.selectedLayer == nil && edit.inspector != .footage && edit.inspector != .chat)
         // Which handles there are and what is covered doesn't depend on how high anything is.
         let sketch = tiles.plan(in: room) { _, _ in 100 }
         let host = TileHost(drag: edit.tiling, tiles: tiles, room: room, tall: tall, last: last)
         // Always the same parts in the same order, so moving one never makes it anew: the player plays on, and lists stay where they were scrolled to.
-        TileLayout(tiles: tiles, room: room, last: last) {
-            ItemsPanel(model: model, edit: edit).tourStop(.panel, when: sketch.covered != .words)
+        TileLayout(tiles: tiles, room: room, last: last, dock: dock) {
+            ItemsPanel(model: model, edit: edit).tourStop(.panel, when: sketch.covered != .words && !edit.showOverlays)
                 .modifier(FlexibleTile(part: .words, host: host, sketch: sketch))
             EditorPicture(model: model, edit: edit, host: host)
                 .modifier(FlexibleTile(part: .picture, host: host, sketch: sketch))
             if inspects {
                 InspectorPanel(model: model, edit: edit)
-                    .modifier(FlexibleTile(part: .inspector, host: host, sketch: sketch))
+                    .tourStop(.panel, when: edit.showOverlays)
+                    .modifier(FlexibleTile(part: .inspector, host: host, sketch: sketch, grippable: dock == nil))
             }
             EditTimeline(edit: edit) { model.recordMore() }
                 .modifier(HuggingTile(part: .timeline, host: host, sketch: sketch)).tourStop(.timeline)
@@ -146,12 +158,15 @@ private enum TileSlot: LayoutValueKey, Equatable {
 /// Puts the parts where `EditorTiles` says, and the handles in the gaps.
 private struct TileLayout: Layout {
     let tiles: EditorTiles, room: EditorTiles.Room, last: TilePlan
+    let dock: Double?
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions(by: room.size) }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: room.size.width + (dock.map { $0 + room.gap } ?? 0), height: room.size.height))
+    }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var room = room, natural: [EditorPart: Double] = [:]
-        room.size = bounds.size
+        room.size = CGSize(width: bounds.width - (dock.map { $0 + room.gap } ?? 0), height: bounds.height)
         let plan = tiles.plan(in: room) { part, width in
             let height = subviews.first { $0[TileSlot.self] == .part(part) }.map { Double($0.sizeThatFits(.init(width: width, height: nil)).height) } ?? 0
             natural[part] = height
@@ -162,7 +177,12 @@ private struct TileLayout: Layout {
         for view in subviews {
             var frame: CGRect
             switch view[TileSlot.self] {
-            case let .part(part): frame = plan.frames[part] ?? .zero
+            case let .part(part):
+                if part == .inspector, let dock {
+                    frame = CGRect(x: room.size.width + room.gap, y: 0, width: dock, height: bounds.height)
+                } else {
+                    frame = plan.frames[part] ?? .zero
+                }
             case let .handle(h):
                 frame = plan.handles[h] ?? .zero
                 // A little wider than the gap, so it's easy to grab.
@@ -192,11 +212,12 @@ private struct TileFrame: ViewModifier {
 /// A part that takes any height, such as the words. It knows both its sizes.
 private struct FlexibleTile: ViewModifier {
     let part: EditorPart, host: TileHost, sketch: EditorTiles.Plan
+    var grippable = true
 
     func body(content: Content) -> some View {
         GeometryReader { geo in
             content
-                .overlay(alignment: .topLeading) { if part != .picture { TileGrip(part: part, host: host, drag: host.drag).offset(x: 18, y: 1) } }
+                .overlay(alignment: .topLeading) { if grippable && part != .picture { TileGrip(part: part, host: host, drag: host.drag).offset(x: 18, y: 1) } }
                 .frame(width: geo.size.width, height: geo.size.height)
                 .environment(\.tile, TileRoom(width: geo.size.width, height: geo.size.height, small: host.tiles.sizes[part] == .small))
         }

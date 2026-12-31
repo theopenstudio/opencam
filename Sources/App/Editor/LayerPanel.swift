@@ -13,15 +13,19 @@ struct InspectorPanel: View {
 
     var body: some View {
         Group {
-            switch edit.inspector {
-            case .layers?: LayerPanel(model: model, edit: edit)
-            case .footage?: FootagePanel(model: model, edit: edit, library: model.footageRoom, jobs: model.jobs)
-            // It has its own edges, so what was said scrolls right up to them.
-            case .chat?: ScriptChatView(chat: model.editorChat.model, pause: { if model.state == .recording { model.togglePause() } }) { edit.toggleChat() }
-            case nil: EmptyView()
+            if edit.showOverlays {
+                OverlaysPanel(model: model, edit: edit, jobs: model.jobs)
+            } else {
+                switch edit.inspector {
+                case .layers?: LayerPanel(model: model, edit: edit)
+                case .footage?: FootagePanel(model: model, edit: edit, library: model.footageRoom, jobs: model.jobs)
+                // It has its own edges, so what was said scrolls right up to them.
+                case .chat?: ScriptChatView(chat: model.editorChat.model, pause: { if model.state == .recording { model.togglePause() } }) { edit.toggleChat() }
+                case nil: EmptyView()
+                }
             }
         }
-        .padding(edit.inspector == .chat ? 0 : 14)
+        .padding(!edit.showOverlays && edit.inspector == .chat ? 0 : 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .buttonStyle(.pill)
         .glass()

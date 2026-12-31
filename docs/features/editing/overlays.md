@@ -8,7 +8,7 @@ Live edit with Claude takes a direct request instead of a note list. It requires
 
 - Overlays only ever add on top. The cuts, color and timing are the person's and stay as they are.
 - The notes are the instructions. A note on the picture says what goes where (a logo, a photo, a headline); the notes for the whole video say the style.
-- The Overlays tab is always at the right of the editor. Captions can be added there at any time. Press W on the picture to write a note or use Suggest Notes to ask your connected AI for ideas based on the transcript of the parts you kept.
+- AI Overlays opens from the editor header. Choose Manual for caption and note tools. Captions can be added there at any time. Press W on the picture to write a note or use Suggest Notes to ask your connected AI for ideas based on the transcript of the parts you kept.
 - The tab has: one line on what overlays are; the Make Overlays button; the take's jobs, each a click from its page; the notes in time order, each a click away from its place; Whole Video... for the notes for the whole video; what Claude made, each to play with Copy Caption beside it; and How Claude makes them..., which opens Settings, AI, Overlays.
 - Make Overlays shows the chosen provider, model and notes. Start starts a [background job](../jobs.md) with that provider. It makes only what the notes ask for, and lays each piece on the take as a [layer](layers.md). It makes no video. Cuts and timing stay. Who added a layer links to its job.
 - A click always says what it did. When the job starts, a line at the top of the room says so, with Open in Jobs. While the take is opening or its voice is being cleaned, it says what it waits for.
@@ -48,25 +48,25 @@ Review the model beside **Make with** before starting. Choose **Claude** for gra
 
 ### Review suggestions as they arrive
 
-1. In the Cutting room, open Overlays. Optionally give a direction, such as “Show a logo when I name a company.”
+1. In the Cutting room, open **AI Overlays**. In **AI Review**, choose **Whole video** or **Near playhead**. The latter uses up to five seconds of kept speech on each side, stopping at cuts. Click a quick prompt to fill the message without sending it, then adjust the wording.
 2. Click Suggest Notes. Your connected AI reads the transcript of the parts you kept.
 3. As ideas for logos, graphics, headlines and B-roll arrive, click a timestamp to see that moment in the cut.
-4. Edit the wording as needed and approve or reject each suggestion.
+4. Edit the wording as needed and approve or reject at the right of each suggestion.
 5. Click Make Approved Overlays. Check the provider, model and approved suggestions, then click Start when you're ready to make them.
 
 ### Refine an idea in the editor
 
 1. In Overlays, open **My overlay style** to describe logos, type and colors, motion and examples. OpenCam remembers this on this Mac across takes. Suggest Notes and chat use the style.
 2. Click **Suggest Notes** and wait for the pass to finish or cancel it to work on the notes so far. Check the numbers of notes to discuss, or leave them unchecked to include all valid drafts. Up to 80 notes fit in one request.
-3. Open **Edit with AI**. Try “Make #2 a diagram beside me” and click **Send**. The Scripts AI receives those notes, your direction, style, the last six exchanges and overlay-plan if available. **Clear Chat** clears the local thread. A new pass also clears the thread after confirmation.
+3. Open **New suggestions** and choose **Revise notes**. Try “Make #2 a diagram beside me” and click **Send**. The Scripts AI receives those notes, your direction, style, the last six exchanges and overlay-plan if available. **Clear Chat** clears the local thread. A new pass also clears the thread after confirmation.
 4. Review the answer and the revised instructions. Revisions keep the same timing. Only changed notes need approval again. A late response cannot replace changes made while it was working. Chat cannot cut footage, approve a note or start a render.
 5. Reopen this take to resume. Saving a version carries the current review forward. Changing versions opens the review for that version. Cuts reset approvals and block suggestions that no longer fit.
 
 ### Add captions or write your own notes
 
-1. Open the Overlays tab at the right whenever you want to add captions. Pick Show, Size, Style and Place, then click Add Captions.
+1. Open AI Overlays and choose Manual whenever you want to add captions. Pick Show, Size, Style and Place, then click Add Captions.
 2. To have Claude make overlays, press `W` on the picture wherever something should go and write what: a logo, a photo, a headline. Tag it if you like. Right-click Note for notes about the whole video, such as the caption style.
-3. Open the Overlays tab and click Make Overlays. Check the notes it shows, then click Start. The selected plan works in the background, and each overlay lands on the take in place of its note. Click one to change it. A note that stays wasn't done: the job says why.
+3. Choose AI Overlays, then Manual and Make Overlays. Check the notes it shows, then click Start. The selected plan works in the background, and each overlay lands on the take in place of its note. Click one to change it. A note that stays wasn't done: the job says why.
 4. A note marked in the list isn't sent. Click Cancel, write on it or delete it, and click Make Overlays again. Open in Jobs at the top shows progress.
 5. To work with Claude yourself instead, choose Copy Finished Video for Claude under Export and paste the message. That result is in the Overlays tab and in the take's Exports. Click it to play it, and Copy Caption to post.
 6. Tell Claude what to change. It adds each note to your lessons, so the next video starts from them.
@@ -75,6 +75,8 @@ Review the model beside **Make with** before starting. Choose **Claude** for gra
 Caption rules Claude follows (they are in `LayerReader.about`, which it reads with `set_layers`): Editorial unless you picked a style; one word at a time, or rows for a hook or the key claim, and at most five words in one caption; sentence case, stars only on the power word or the main idea; one thought per caption, held until the next, no gaps; `place_captions` with smart after laying them, so the app puts the text just under the chin, on the chest, and off the face; fixed for the phrase, clear of gestures; no on-screen text that repeats a caption; captions keep running over B-roll; real logos and screenshots, never rebuilt fakes.
 
 ## Decisions
+
+- 1.154. Keep the transcript available during review. Separate timing from the request and place decisions at the right of each draft so they cannot be confused with the next draft.
 
 - 2026-12-31. A failed Claude job could continue after the default changed to ChatGPT. Show the actual provider in the take and Jobs, check direct sign-in before Start, block unsupported requests, and require a new review if the plan or notes change.
 

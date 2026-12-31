@@ -84,7 +84,7 @@ extension EditorModel {
     }
 }
 
-/// The right side of the editor.
+/// The editing tabs beside the picture.
 struct ItemsPanel: View {
     let model: AppModel
     @ObservedObject var edit: EditorModel
@@ -94,15 +94,17 @@ struct ItemsPanel: View {
     @Environment(\.fit) private var fit
 
     /// Sound is offered only for a take with its own voice. Asked for on one without, Items shows.
-    private var shown: String { panel == "sound" && edit.take.wav == nil ? "cuts" : panel }
+    private var shown: String {
+        if panel == "overlays" { return "transcript" }
+        return panel == "sound" && edit.take.wav == nil ? "cuts" : panel
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             KitTabs(tabs: tabs, picked: Binding(get: { shown }, set: { panel = $0 }))
             .howTo("Pick a type", "Transcript lets you cut by deleting words. Items lists what was found to cut, what is cut, masking and stars. Your own cuts are under My cuts, by the picture. Color changes how the picture looks."
                 + (edit.take.wav != nil ? " Sound changes how your voice sounds." : "")
-                + (showsRoom ? " Expansion widens your frame with a bigger scene made by AI." : "")
-                + " Overlays adds captions anytime and lists your notes for Claude-made overlays.")
+                + (showsRoom ? " Expansion widens your frame with a bigger scene made by AI." : ""))
             if let problem = edit.problem { Text(problem).font(.system(size: 13)).foregroundStyle(Kit.amber) }
             if shown == "transcript" {
                 TranscriptPanel(model: model, edit: edit)
@@ -112,8 +114,6 @@ struct ItemsPanel: View {
                 SoundPanel(edit: edit)
             } else if shown == "room" {
                 RoomPanel(edit: edit)
-            } else if shown == "overlays" {
-                OverlaysPanel(model: model, edit: edit, jobs: model.jobs)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
@@ -145,7 +145,6 @@ struct ItemsPanel: View {
         var all = [("transcript", "Transcript", "text.alignleft"), ("cuts", "Items", "list.bullet"), ("color", "Color", "paintpalette")]
         if edit.take.wav != nil { all.append(("sound", "Sound", "waveform")) }
         if showsRoom { all.append(("room", "Expansion", "arrow.up.left.and.arrow.down.right")) }
-        all.append(("overlays", "Overlays", "square.3.layers.3d"))
         return all.map { (tag: $0.0, name: $0.1, icon: $0.2) }
     }
 

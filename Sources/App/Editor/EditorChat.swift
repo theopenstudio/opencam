@@ -94,8 +94,9 @@ extension EditorModel {
 
     /// The chat about the take's script, beside the words. Click again to close it.
     func toggleChat() {
-        Self.chatStays = inspector != .chat
+        Self.chatStays = showOverlays || inspector != .chat
         if Self.chatStays { Self.footageStays = false }
+        showOverlays = false
         inspector = Self.chatStays ? .chat : .layers
     }
 

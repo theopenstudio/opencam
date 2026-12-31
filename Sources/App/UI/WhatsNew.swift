@@ -4,7 +4,7 @@ import SwiftUI
 /// It opens by itself once for each edition, after the tour, and again from Help, Settings and the How to card.
 enum WhatsNewGuide {
     /// Change this when the guide gets new pages, and it opens by itself once more.
-    static let edition = "1.153"
+    static let edition = "1.154"
     static let seenKey = "whatsNewSeen"
 
     struct Page: Identifiable {
@@ -27,7 +27,14 @@ enum WhatsNewGuide {
     static func markSeen(_ defaults: UserDefaults = .standard) { defaults.set(edition, forKey: seenKey) }
 
     static let pages: [Page] = [
-        .init(title: "New in 1.153", symbol: "sparkles",
+        .init(title: "New in 1.154", symbol: "bubble.left.and.bubble.right",
+              lead: "Keep your transcript in view while you plan overlays.",
+              steps: [
+                  "Click AI Overlays in the editor header. Click again to close it.",
+                  "Choose when to add something, then type your request or edit a quick prompt.",
+                  "Click a timestamp to preview the moment. Approve or reject on the right of that suggestion."
+              ], picture: .overlays, more: "Suggest Notes, step by step"),
+        .init(title: "Find your take", symbol: "sparkles",
               lead: "Find the right take and leave your edit ready to resume.",
               steps: [
                   "Browse by day. Rest on a picture for a silent preview and move across it to skim.",
@@ -57,10 +64,10 @@ enum WhatsNewGuide {
                   "Try “Keep the strongest opening and trim repeated lines.” Follow the work in Jobs."
               ], picture: .review, more: "Edit with skill, step by step"),
         .init(title: "Refine the ideas", symbol: "bubble.left.and.bubble.right",
-              lead: "In Overlays, choose My overlay style to describe your logos, colors, type and motion.",
+              lead: "In AI Review, choose My overlay style to describe your logos, colors, type and motion.",
               steps: [
                   "Click Suggest Notes to see ideas from the words you kept.",
-                  "Use Edit with AI to refine a selection. Try “Keep the logo and shorten the headline.”",
+                  "Use Revise notes to refine a selection. Try “Keep the logo and shorten the headline.”",
                   "Review the changed notes. Your drafts stay with the edit when you close it."
               ], picture: .plan, more: "Suggest Notes, step by step"),
         .init(title: "Approve before making", symbol: "checkmark.circle",
@@ -80,7 +87,7 @@ enum WhatsNewGuide {
         .init(title: "Watch a live edit", symbol: "play.rectangle",
               lead: "Live edit with Claude is a separate option that uses your Claude plan.",
               steps: [
-                  "Open Overlays and describe the change. Try “Add a small title when I introduce the demo.”",
+                  "Choose AI Overlays, then Live with Claude. Try “Add a small title when I introduce the demo.”",
                   "Check the take and version, then click Start live edit. Watch the timeline as each batch arrives.",
                   "Use Stop to halt new changes. Check the Undo label before undoing the last action."
               ], picture: .overlays, more: "Live overlays, step by step"),

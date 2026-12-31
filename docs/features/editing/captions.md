@@ -8,7 +8,7 @@ It is also the source for a guided tour or a tutorial: each item under [Every co
 
 | Place | What you do there |
 |---|---|
-| The Overlays tab, at the right of the editor | Add captions to the whole video, or change them all |
+| AI Overlays, then Manual | Add captions to the whole video, or change them all |
 | A caption's panel: click a caption anywhere | Change that one |
 | Right-click a caption: on the picture, its bar under the timeline, or its chip in the words | Move, split, take a word out, put it over or under other layers, duplicate, delete |
 | The picture | Pause where it shows, then drag it, or drag a corner |
@@ -18,7 +18,7 @@ Every change is one Undo (`Cmd Z`). Nothing here changes your recording.
 
 ## Every control
 
-### For all captions, in the Overlays tab
+### For all captions, in AI Overlays under Manual
 
 #### Add Captions
 
@@ -168,7 +168,7 @@ A caption's own panel also has the older styles: Glow serif, Clean and Big.
 ## How to
 
 1. Open a take and make its transcript.
-2. Open the Overlays tab, pick Show, Size, Style, Color and Place, and click Add Captions.
+2. Choose AI Overlays, then Manual. Pick Show, Size, Style, Color and Place, and click Add Captions.
 3. To change them all, pick again and click Change All.
 4. To change one, click it, and use its panel.
 5. To take a word out, right-click the caption, choose Delete Word, and pick the word.
@@ -182,7 +182,7 @@ For a guided tour or a tutorial. One thing in each step, and each one can be see
 
 | Step | Say | They do | They see | How to entry |
 |---|---|---|---|---|
-| 1 | Put your words on the video. | Overlays tab, Add Captions | Words come as they speak | Captions |
+| 1 | Put your words on the video. | AI Overlays, Manual, Add Captions | Words come as they speak | Captions |
 | 2 | Make them yours. | Pick another Style, then Change All | Every caption changes | Captions |
 | 3 | Use your own colors. | Click the box beside Words that matter, pick a color, then Change All | The large words change color | Caption colors |
 | 4 | Put them where you like. | Pick a Place, then Change All | The words move | Where captions go |

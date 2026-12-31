@@ -132,7 +132,7 @@ final class TourTests: XCTestCase {
         defaults.set(true, forKey: "tour.editor.seen")
         XCTAssertTrue(later.startIfDue(.editor))
         later.update(shown: [.view, .panel])
-        XCTAssertEqual(later.steps.map(\.id), ["view", "keys", "live-overlays", "suggest-notes"])
+        XCTAssertEqual(later.steps.map(\.id), ["view", "keys", "live-overlays", "overlay-review-154"])
         later.cancel()
         XCTAssertTrue(later.startIfDue(.editor))
         // A take without a View row: that stop waits for one that has it.
@@ -140,7 +140,7 @@ final class TourTests: XCTestCase {
         later.next()
         XCTAssertEqual(later.current?.id, "live-overlays")
         later.next()
-        XCTAssertEqual(later.current?.id, "suggest-notes")
+        XCTAssertEqual(later.current?.id, "overlay-review-154")
         later.next()
         XCTAssertTrue(later.startIfDue(.editor))
         later.update(shown: [.panel])
@@ -154,7 +154,7 @@ final class TourTests: XCTestCase {
 
     func testNewStopsSayTheirVersion() {
         let new = HelpCatalog.tourStops.filter { $0.since != nil }
-        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "finish-take", "last-take", "takes", "organize-takes", "version-history", "view", "split", "keys", "live-overlays", "suggest-notes", "take-skill"])
+        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "finish-take", "last-take", "takes", "organize-takes", "version-history", "view", "split", "keys", "live-overlays", "overlay-review-154", "take-skill"])
         for stop in new { XCTAssertNotNil(stop.since?.range(of: #"^1\.\d+$"#, options: .regularExpression), stop.id) }
     }
 
@@ -200,7 +200,7 @@ final class TourTests: XCTestCase {
         t.panelWanted = { wanted.append($0) }
         t.start(.editor)
         t.update(shown: [.panel, .export])
-        XCTAssertEqual(t.steps.map(\.id), ["keys", "items", "transcript", "color", "sound", "live-overlays", "suggest-notes", "export"])
+        XCTAssertEqual(t.steps.map(\.id), ["keys", "items", "transcript", "color", "sound", "live-overlays", "overlay-review-154", "export"])
         t.next(); t.next()
         t.next(); t.next()
         t.next(); t.next()
@@ -218,7 +218,7 @@ final class TourTests: XCTestCase {
         t.skipped = { ["sound"] }
         t.start(.editor)
         t.update(shown: [.panel, .export])
-        XCTAssertEqual(t.steps.map(\.id), ["keys", "items", "transcript", "color", "live-overlays", "suggest-notes", "export"])
+        XCTAssertEqual(t.steps.map(\.id), ["keys", "items", "transcript", "color", "live-overlays", "overlay-review-154", "export"])
         t.next(); t.next(); t.next(); t.next(); t.next()
         t.next()
         XCTAssertEqual(t.current?.id, "export")

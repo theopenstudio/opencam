@@ -1,4 +1,5 @@
 import AppKit
+import Assist
 import Document
 @testable import Recorder
 import SwiftUI
@@ -14,6 +15,7 @@ final class SuggestNotesFilm: XCTestCase {
         _ = NSApplication.shared
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let suite = UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        AIRoute.followPlan(.plan, defaults)
         defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: dir) }
         let movie = try await DrawnTakes.make(dir, 1, title: "Window light", wide: true, seconds: 80)
         let edit = EditorModel(await TakeLibrary.item(movie), kits: NoteKitStore(defaults: defaults))
@@ -38,7 +40,7 @@ final class SuggestNotesFilm: XCTestCase {
             .frame(width: size.width, height: size.height)
             .background(LinearGradient(colors: [Color(hex: 0x1d3b53), Color(hex: 0x402a4f)], startPoint: .top, endPoint: .bottom))
             .environment(\.fit, Fit.of(size)).foregroundStyle(.white).buttonStyle(.pill)
-            .defaultAppStorage(defaults).preferredColorScheme(.dark)
+            .defaultAppStorage(defaults).environment(\.stubbed, defaults).preferredColorScheme(.dark)
             let host = NSHostingView(rootView: view)
             let window = Sharp(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
@@ -57,13 +59,14 @@ final class SuggestNotesFilm: XCTestCase {
         review.showStyle = true
         review.style.motion = "Soft fades"
         review.style.logos = "One logo at a time"
-        try await shot(0, "In Overlays, set your style. Collapse it and click Suggest Notes.", panel.frame(width: 600, height: 416))
+        try await shot(0, "Under AI Review, set your overlay style.", panel.frame(width: 440, height: 430))
         review.showStyle = false
+        try await shot(1, "Choose timing and write a prompt, then click Suggest Notes.", panel.frame(width: 440, height: 430))
         let pass = OverlayPass(edit.said, in: edit.timeline, length: edit.length)
         XCTAssertEqual(pass.batches.count, 2)
         @MainActor @Sendable func arriving() async throws {
             XCTAssertEqual(review.drafts.count, 1)
-            try await shot(1, "Review each idea as it arrives.", panel.frame(width: 600, height: 328))
+            try await shot(2, "Review each idea as it arrives.", panel.frame(width: 360, height: 380))
         }
         review.start(pass) {
             .init(run: { _, input, _ in
@@ -76,13 +79,13 @@ final class SuggestNotesFilm: XCTestCase {
         }
         await review.task?.value
         XCTAssertEqual(review.drafts.count, 2)
-        let drafts = panel.frame(width: 600, height: 438)
+        let drafts = panel.frame(width: 440, height: 430)
 
         let first = try XCTUnwrap(review.drafts.first)
         review.selection = [first.id]
         review.showChat = true
         review.request = "Make the headline shorter."
-        try await shot(2, "Check a number, open Edit with AI and send a change.", drafts)
+        try await shot(3, "Check a note number, describe the revision, and click Send.", drafts)
         review.send {
             .init(run: { _, _, _ in
                 Data(#"{"answer":"I shortened the headline to two words.","changes":[{"number":1,"type":"headline","text":"Add the headline “Window light”"}]}"#.utf8)
@@ -91,13 +94,13 @@ final class SuggestNotesFilm: XCTestCase {
         await review.task?.value
         XCTAssertEqual(review.turns.count, 1)
         review.showChat = false
-        try await shot(3, "Review the new wording, then click Approve.", drafts)
+        try await shot(4, "Review the new wording, then click its checkmark.", drafts)
         review.approve(first.id)
         XCTAssertEqual(review.approved.map(\.id), [first.id])
-        try await shot(4, "Click Make Approved Overlays.", drafts)
+        try await shot(5, "Click Make Approved Overlays.", drafts)
         let brief = OverlayBrief(edit.timeline, take: movie, length: edit.length, suggestions: (review.session, review.approved))
         XCTAssertEqual(brief.sent.map(\.id), [first.id])
-        try await shot(5, "Check the approved note before you click Start.",
+        try await shot(6, "Check the approved note before you click Start.",
                        OverlaySheet(brief: brief, kit: .standard, turnsOn: false, start: {}, close: {}).fixedSize())
     }
 }
