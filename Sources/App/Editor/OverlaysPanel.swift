@@ -16,7 +16,7 @@ struct OverlaysPanel: View {
         let made = Exports.of(edit.take.movie).filter { $0.kind == "overlays" }
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Your notes say what goes where: captions, logos, graphics, b-roll and sound effects. Claude makes those, on top of your finished cut. Your cuts and timing stay as they are.")
+                Text("Your notes say what goes where: captions, logos, graphics, b-roll and sound effects. Overlays go on top of your finished cut. Your cuts and timing stay as they are.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 SuggestionReview(model: model, edit: edit, review: edit.overlaySuggestions)
                 KitLine()
@@ -24,7 +24,7 @@ struct OverlaysPanel: View {
                     .controlSize(.large).buttonStyle(.pillMain)
                     .disabled(model.exporting || notes.isEmpty)
                     .howTo("Overlays")
-                Text("You see what Claude will get first. Then it works in the background, and each overlay lands on the take, so you can move it, change it or take it back. Its note goes away.")
+                Text("Review the instructions first. Then it works in the background, and each overlay lands on the take, so you can move it, change it or take it back. Its note goes away.")
                     .font(.caption).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
                 TakeJobs(model: model, jobs: jobs, take: edit.take)
                 KitLine()
@@ -53,7 +53,7 @@ struct OverlaysPanel: View {
                 }
                 if !made.isEmpty {
                     KitLine()
-                    Text("Made by Claude").font(.headline)
+                    Text("Completed overlays").font(.headline)
                     ForEach(made, id: \.url) { export in
                         HStack {
                             Button(export.label) { if let video = export.videos.first { NSWorkspace.shared.open(video) } else { NSWorkspace.shared.activateFileViewerSelecting([export.url]) } }
@@ -70,7 +70,7 @@ struct OverlaysPanel: View {
                     }
                 }
                 KitLine()
-                AISettingsButton(page: .overlays) { Text("How Claude makes them...") }
+                AISettingsButton(page: .overlays) { Text("Overlay settings...") }
             }
         }
     }
@@ -89,8 +89,11 @@ private struct SuggestionReview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            DisclosureGroup("My overlay style", isExpanded: $review.showStyle) {
+                OverlayStyleFields(review: review)
+            }.font(.callout)
             TextField("Creative direction (optional)", text: $review.direction, axis: .vertical)
-                .lineLimit(1...4).kitField().disabled(review.running)
+                .lineLimit(1...4).kitField().disabled(review.running || review.chatting)
             if review.running {
                 HStack {
                     ProgressView().controlSize(.small)
@@ -101,11 +104,11 @@ private struct SuggestionReview: View {
             } else {
                 HStack {
                     Button("Suggest Notes") {
-                        if review.drafts.isEmpty { begin() } else { replacing = true }
+                        if review.drafts.isEmpty && review.turns.isEmpty { begin() } else { replacing = true }
                     }
                     .disabled(edit.said.isEmpty || edit.notReady != nil)
                     .howTo("Suggest Notes, step by step")
-                    .confirmationDialog("Replace these suggestions, including edits and approvals?", isPresented: $replacing) {
+                    .confirmationDialog("Replace suggestions and clear this chat, including edits and approvals?", isPresented: $replacing) {
                         Button("Replace Suggestions", role: .destructive) { begin() }
                     }
                     AISettingsButton.gear(.scripts)
@@ -114,24 +117,39 @@ private struct SuggestionReview: View {
                             .help("Continue from the first unfinished section.")
                     }
                 }
+                .disabled(review.chatting)
                 if !review.status.isEmpty { Text(review.status).font(.caption) }
+            }
+            if !review.saveProblem.isEmpty {
+                Text(review.saveProblem).font(.caption).foregroundStyle(Kit.warn)
             }
             if let reason = edit.notReady, !review.running { Text(reason).font(.caption).foregroundStyle(.quiet) }
             if review.drafts.isEmpty && !review.running {
-                Text(edit.said.isEmpty ? "Open the words to make a transcript first." : "Sends kept speech, your direction and overlay-plan if available to the AI selected for Scripts. Drafts last until you close this take.")
+                Text(edit.said.isEmpty ? "Open the words to make a transcript first." : "The AI for Scripts receives kept speech, direction, style and overlay-plan if available. Drafts save with this take.")
                     .font(.caption).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+            if !review.drafts.isEmpty || !review.turns.isEmpty {
+                DisclosureGroup("Edit with AI", isExpanded: $review.showChat) {
+                    OverlayChatPanel(review: review)
+                }.font(.callout)
             }
             if !review.drafts.isEmpty {
                 Text("\(review.approved.count) approved of \(review.drafts.count)").font(.caption).foregroundStyle(.quiet)
                 Button("Make Approved Overlays") { model.makeOverlays(approvedOnly: true) }
-                    .buttonStyle(.pillMain).disabled(review.approved.isEmpty || model.exporting)
+                    .buttonStyle(.pillMain).disabled(review.approved.isEmpty || model.exporting || review.chatting)
                     .howTo("Suggest Notes, step by step")
                 ForEach(review.drafts) { draft in
                     KitLine()
-                    Button { edit.seek(draft.note.start) } label: {
-                        Text(clockText(draft.note.start) + "  " + edit.kits.kit.name(draft.note.tag?.rawValue ?? ""))
-                            .font(.callout.monospacedDigit())
-                    }.buttonStyle(.link).help("Go to this moment.")
+                    HStack {
+                        Toggle("#\(draft.number)", isOn: Binding(get: { review.selection.contains(draft.id) }, set: { selected in
+                            if selected { review.selection.insert(draft.id) } else { review.selection.remove(draft.id) }
+                            review.showChat = true
+                        })).toggleStyle(.checkbox).help("Select for Edit with AI").disabled(review.chatting)
+                        Button { edit.seek(draft.note.start) } label: {
+                            Text(clockText(draft.note.start) + "  " + edit.kits.kit.name(draft.note.tag?.rawValue ?? ""))
+                                .font(.callout.monospacedDigit())
+                        }.buttonStyle(.link).help("Go to this moment.")
+                    }
                     TextField("What to show", text: Binding(get: {
                         review.drafts.first { $0.id == draft.id }?.note.text ?? ""
                     }, set: { review.change(draft.id, to: $0) }), axis: .vertical)
@@ -150,6 +168,70 @@ private struct SuggestionReview: View {
                     }.controlSize(.small)
                 }
             }
+        }
+    }
+}
+
+private struct OverlayStyleFields: View {
+    @ObservedObject var review: OverlaySuggestions
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Used for suggestions and chat across all takes on this Mac.").font(.caption).foregroundStyle(.quiet)
+            field("Logos", "Use the official mark once", $review.style.logos)
+            field("Type and colors", "White type with a blue accent", $review.style.type)
+            field("Motion", "Short fades, no bouncing", $review.style.motion)
+            field("Examples", "Show diagrams beside me", $review.style.examples)
+        }.disabled(review.running || review.chatting)
+    }
+
+    private func field(_ label: String, _ example: String, _ value: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption)
+            TextField(example, text: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = String($0.prefix(1500)) }),
+                      axis: .vertical).lineLimit(1...4).kitField()
+        }
+    }
+}
+
+private struct OverlayChatPanel: View {
+    @ObservedObject var review: OverlaySuggestions
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !review.turns.isEmpty {
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(review.turns) { turn in
+                                Text(turn.request).bold()
+                                Text(turn.answer).textSelection(.enabled).id(turn.id)
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.frame(height: 108)
+                        .onAppear { if let last = review.turns.last { scroll.scrollTo(last.id, anchor: .bottom) } }
+                        .onChange(of: review.turns.count) {
+                            if let last = review.turns.last { scroll.scrollTo(last.id, anchor: .bottom) }
+                        }
+                }
+            }
+            Text(review.selection.isEmpty ? "All valid notes. Check a number below to limit changes." :
+                 "\(review.selection.count) selected for chat.")
+                .font(.caption).foregroundStyle(.quiet)
+            TextField("Try “Make #2 a diagram beside me”", text: $review.request, axis: .vertical)
+                .lineLimit(1...5).kitField().disabled(review.chatting)
+            HStack {
+                if review.chatting {
+                    ProgressView().controlSize(.small)
+                    Button("Cancel") { review.cancel() }
+                } else {
+                    Button("Send") { review.send() }
+                        .disabled(review.running || review.drafts.isEmpty || review.request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if !review.turns.isEmpty { Button("Clear Chat") { review.clearChat() } }
+                }
+            }.controlSize(.small)
+            Text("Sends the chosen notes, recent chat, direction, style and overlay-plan to the AI for Scripts. Changes need approval.")
+                .font(.caption).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

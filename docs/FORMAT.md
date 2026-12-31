@@ -285,6 +285,8 @@ In `<take>.versions/`, a folder beside the take's document (`takes/`), or beside
 - `versions.json`: `schema` (`freethecam.versions/1`), `current` (the `id` of the version that was saved or opened last, missing if it was deleted) and `versions`, oldest first. Each has `id`, `name`, `created_at` (ISO 8601), `auto` (true when the app saved it before opening another one) and `files` (the names of the recordings it needs, its undo steps included).
 - `<id>.json`: the whole **edit** as it was, with `timeline`, `more`, `history` and `finds`, as in the take's document. Its layers are always in it.
 
+- `overlay-working.json` or `overlay-<version UUID>.json` (optional, 1.151) stores a review beside the edit. Schema 1 has the optional version UUID, kept recording ranges, creative direction, numbered draft notes including timing validity and approval, and completed chat turns. The app writes each file atomically. An older take starts empty. Unreadable or unknown review data stays untouched. A changed set of kept ranges clears approvals on load. The review never renders as part of a version. Style fields live separately in the Mac's preferences under `editor.overlayStyle.v1`.
+
 Opening a version copies its edit into the take's document. `title`, `partOf` and `waiting` stay as the take has them now. Media is never copied. A program that removes recordings must also keep the ones in `files`, and remove none if `versions.json` is there and can't be read.
 
 ## Journals

@@ -239,7 +239,9 @@ final class EditorModel: ObservableObject {
 
     @Published private(set) var history = History()
     /// The versions of this take the person saved.
-    @Published var versions = FilmVersions()
+    @Published var versions = FilmVersions() {
+        didSet { if !closed && oldValue.current != versions.current { overlaySuggestions.newVersion(movie: take.movie, id: versions.current) } }
+    }
     private var dragStart: Timeline?
     private var onPicture = false
     private var canSave = true
@@ -305,7 +307,7 @@ final class EditorModel: ObservableObject {
             }
         }
         quitting = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.endGeneral() }
+            MainActor.assumeIsolated { self?.overlaySuggestions.flush(); self?.endGeneral() }
         }
         wordList = NotificationCenter.default.addObserver(forName: WordsToGetRight.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.listChanged() }
@@ -319,7 +321,7 @@ final class EditorModel: ObservableObject {
     }
 
     func close() {
-        overlaySuggestions.invalidate()
+        overlaySuggestions.close()
         endNudge()
         endGeneral()
         stopPlacing()
@@ -647,6 +649,7 @@ final class EditorModel: ObservableObject {
             guestsMade = theirs
             media.said = take.wav.flatMap(Transcript.saved) ?? []
             replaceMedia(media)
+            if canSave { overlaySuggestions.open(movie: take.movie, version: versions.current, kept: timeline.kept(in: length), defaults: kits.defaults) }
             rebuild()
             syncGuests()
             if turns == nil, !guests.isEmpty { hearTurns() }

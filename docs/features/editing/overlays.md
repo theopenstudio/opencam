@@ -45,6 +45,14 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 4. Edit the wording as needed and approve or reject each suggestion.
 5. Click Make Approved Overlays. Check the approved suggestions in What Claude will get, then click Start when you're ready to make them.
 
+### Refine an idea in the editor
+
+1. In Overlays, open **My overlay style** to describe logos, type and colors, motion and examples. OpenCam remembers this on this Mac across takes. Suggest Notes and chat use the style.
+2. Click **Suggest Notes** and wait for the pass to finish or cancel it to work on the notes so far. Check the numbers of notes to discuss, or leave them unchecked to include all valid drafts. Up to 80 notes fit in one request.
+3. Open **Edit with AI**. Try “Make #2 a diagram beside me” and click **Send**. The Scripts AI receives those notes, your direction, style, the last six exchanges and overlay-plan if available. **Clear Chat** clears the local thread. A new pass also clears the thread after confirmation.
+4. Review the answer and the revised instructions. Revisions keep the same timing. Only changed notes need approval again. A late response cannot replace changes made while it was working. Chat cannot cut footage, approve a note or start a render.
+5. Reopen this take to resume. Saving a version carries the current review forward. Changing versions opens the review for that version. Cuts reset approvals and block suggestions that no longer fit.
+
 ### Add captions or write your own notes
 
 1. Open the Overlays tab at the right whenever you want to add captions. Pick Show, Size, Style and Place, then click Add Captions.
@@ -61,6 +69,7 @@ Caption rules Claude follows (they are in `LayerReader.about`, which it reads wi
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-31 | Drafts disappeared on close, visual preferences had to be repeated and refining one suggestion restarted the pass. | Keep a review with each take and version, remember style on this Mac, and let chat revise only the chosen suggestions before approval. |
 | 2026-12-30 | Finding every place for an overlay meant writing each note by hand. | Review AI suggestions as they arrive, with a timestamp for each. Approval selects ideas for the brief. Start remains a separate choice, and W still adds a manual note. |
 | 2026-12-17 | Captions were available only in the Overlays tab, but that tab disappeared until a note or Claude-made overlay existed. | Keep Overlays visible at all times. Captions are optional and independent; when there are no notes, explain that a note is needed for Claude-made overlays. |
 | 2026-12-13 | "Edit with Claude" sounded like all of editing, which also means cutting, cleaning up, masking, color and sound. Starting it was hidden in the Export menu, apart from the notes it acts on, and nothing kept the person's notes on a result for the next video. | Named Overlays. Its own tab with the notes, the button and the results. Settings, AI, Overlays has the person's instructions and the lessons Claude adds, both in the Training folder. |

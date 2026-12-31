@@ -54,12 +54,16 @@ final class SuggestNotesFilm: XCTestCase {
                 .write(to: URL(fileURLWithPath: out).appendingPathComponent("frame\(index).png"))
         }
 
-        try await shot(0, "In Overlays, click Suggest Notes for ideas from your transcript.", panel.frame(width: 560, height: 143))
+        review.showStyle = true
+        review.style.motion = "Soft fades"
+        review.style.logos = "One logo at a time"
+        try await shot(0, "In Overlays, set your style. Collapse it and click Suggest Notes.", panel.frame(width: 600, height: 416))
+        review.showStyle = false
         let pass = OverlayPass(edit.said, in: edit.timeline, length: edit.length)
         XCTAssertEqual(pass.batches.count, 2)
         @MainActor @Sendable func arriving() async throws {
             XCTAssertEqual(review.drafts.count, 1)
-            try await shot(1, "Review each idea as it arrives.", panel.frame(width: 560, height: 270))
+            try await shot(1, "Review each idea as it arrives.", panel.frame(width: 600, height: 328))
         }
         review.start(pass) {
             .init(run: { _, input, _ in
@@ -72,15 +76,28 @@ final class SuggestNotesFilm: XCTestCase {
         }
         await review.task?.value
         XCTAssertEqual(review.drafts.count, 2)
-        let drafts = panel.frame(width: 560, height: 392)
-        try await shot(2, "Click Approve on the idea you want to use.", drafts)
+        let drafts = panel.frame(width: 600, height: 438)
+
         let first = try XCTUnwrap(review.drafts.first)
+        review.selection = [first.id]
+        review.showChat = true
+        review.request = "Make the headline shorter."
+        try await shot(2, "Check a number, open Edit with AI and send a change.", drafts)
+        review.send {
+            .init(run: { _, _, _ in
+                Data(#"{"answer":"I shortened the headline to two words.","changes":[{"number":1,"type":"headline","text":"Add the headline “Window light”"}]}"#.utf8)
+            }, skill: "")
+        }
+        await review.task?.value
+        XCTAssertEqual(review.turns.count, 1)
+        review.showChat = false
+        try await shot(3, "Review the new wording, then click Approve.", drafts)
         review.approve(first.id)
         XCTAssertEqual(review.approved.map(\.id), [first.id])
-        try await shot(3, "Click Make Approved Overlays.", drafts)
+        try await shot(4, "Click Make Approved Overlays.", drafts)
         let brief = OverlayBrief(edit.timeline, take: movie, length: edit.length, suggestions: (review.session, review.approved))
         XCTAssertEqual(brief.sent.map(\.id), [first.id])
-        try await shot(4, "Check the approved note before you click Start.",
+        try await shot(5, "Check the approved note before you click Start.",
                        OverlaySheet(brief: brief, kit: .standard, turnsOn: false, start: {}, close: {}).fixedSize())
     }
 }
