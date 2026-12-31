@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.155 (2026-12-31)
+
+- Choose a task under Edit to see relevant skills. ChatGPT can read the selected skill, mark cuts in a skill job, lay reaction GIFs and render scrolling conversations. Ask for black and white bubbles to color just the speaker names.
+- Approve All includes eligible suggestions. Revision checkboxes appear only when revising. Copy for T3 places the reviewed brief on the clipboard.
+
 ## 1.154 (2026-12-31)
 
 - Open AI Overlays beside the cut. Choose timing separately, start from a quick prompt and review each suggestion with Approve and Reject on its right.

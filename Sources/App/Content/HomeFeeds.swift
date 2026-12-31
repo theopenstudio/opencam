@@ -143,8 +143,16 @@ import Jobs
             more += (idea.linked[.clips] ?? []).filter { !has.contains($0) }.compactMap(clip).compactMap { c in c.plays.map { .init(kind: .clip, id: c.id, path: $0.path, title: c.label) } }
         }
         if let style = ask.style { more.append(.init(kind: .file, path: style.file.path, title: style.name)) }
+        var overlays: Job.Overlays?
+        if let model = ask.codexModel {
+            guard ask.skill != nil, takes.count == 1, more.isEmpty else { throw JobTrouble("Choose one take and a skill for ChatGPT.") }
+            var request = Job.Overlays()
+            request.codexModel = model
+            request.skillEdit = true
+            overlays = request
+        }
         try jobs.start(ask.sentence, takes: takes, more: more,
-                       skill: ask.skill.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) })
+                       skill: ask.skill.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) }, overlays: overlays)
     }
 }
 

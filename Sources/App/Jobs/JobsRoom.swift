@@ -210,7 +210,7 @@ private struct JobRowView: View {
                 if !row.isGroup {
                     Text(job.created.formatted(date: .abbreviated, time: .standard)).font(.kit(.small)).foregroundStyle(.quiet)
                 }
-                if !row.isGroup && job.isFromOverlays {
+                if !row.isGroup && (job.isFromOverlays || job.overlays?.codexModel != nil) {
                     Text(job.overlays?.codexModel.map { "ChatGPT · " + $0 } ?? "Claude").font(.caption)
                 }
                 if !row.isGroup, let rating = job.feedback.first {

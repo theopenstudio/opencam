@@ -60,7 +60,7 @@ extension LibraryFeed {
     func open(_ id: String) { open(id, at: nil) }
 }
 
-/// What the person asks Claude to do.
+/// What the person asks an agent to do.
 struct JobAsk: Equatable {
     var sentence: String
     /// nil: Claude picks.
@@ -69,6 +69,7 @@ struct JobAsk: Equatable {
     var style: Style?
     /// What the person put in the box.
     var attached: [Attachment] = []
+    var codexModel: String?
 
     /// A question with nothing to work on. It gets an answer on the spot, not a job.
     var isQuick: Bool { skill == nil && idea == nil && style == nil && attached.isEmpty && Home.isQuestion(sentence) }

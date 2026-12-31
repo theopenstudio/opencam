@@ -112,7 +112,8 @@ final class OverlaySuggestions: ObservableObject {
         var approved = false
         var timingKept = true
         var id: UUID { note.id }
-        var valid: Bool { timingKept && !note.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && note.text.count <= Timeline.longestNote }
+        var hasInstruction: Bool { !note.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        var valid: Bool { timingKept && hasInstruction && note.text.count <= Timeline.longestNote }
     }
 
     @Published var direction = "" { didSet { changed() } }
@@ -125,16 +126,28 @@ final class OverlaySuggestions: ObservableObject {
     private(set) var task: Task<Void, Never>?
     private(set) var session = UUID()
     var approved: [Note] { drafts.filter { $0.approved && $0.valid }.map(\.note) }
+    var canApproveAll: Bool { drafts.contains { $0.valid && !$0.approved } }
 
     func change(_ id: UUID, to value: String) {
         guard let i = drafts.firstIndex(where: { $0.id == id }), drafts[i].note.text != value else { return }
-        drafts[i].approved = false
-        drafts[i].note.text = value
+        var draft = drafts[i]
+        draft.approved = false
+        draft.note.text = value
+        drafts[i] = draft
     }
 
     func approve(_ id: UUID) {
         guard let i = drafts.firstIndex(where: { $0.id == id }), drafts[i].valid else { return }
         drafts[i].approved.toggle()
+    }
+
+    func approveAll() {
+        guard canApproveAll else { return }
+        drafts = drafts.map { draft in
+            var approved = draft
+            approved.approved = draft.valid
+            return approved
+        }
     }
 
     func remove(_ ids: Set<UUID>) {

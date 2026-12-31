@@ -82,10 +82,10 @@ final class SuggestNotesFilm: XCTestCase {
         let drafts = panel.frame(width: 440, height: 430)
 
         let first = try XCTUnwrap(review.drafts.first)
-        review.selection = [first.id]
         review.showChat = true
+        review.selection = [first.id]
         review.request = "Make the headline shorter."
-        try await shot(3, "Check a note number, describe the revision, and click Send.", drafts)
+        try await shot(3, "Choose Revise notes, check a number, then ask for a change.", drafts)
         review.send {
             .init(run: { _, _, _ in
                 Data(#"{"answer":"I shortened the headline to two words.","changes":[{"number":1,"type":"headline","text":"Add the headline “Window light”"}]}"#.utf8)
@@ -94,13 +94,16 @@ final class SuggestNotesFilm: XCTestCase {
         await review.task?.value
         XCTAssertEqual(review.turns.count, 1)
         review.showChat = false
-        try await shot(4, "Review the new wording, then click its checkmark.", drafts)
         review.approve(first.id)
         XCTAssertEqual(review.approved.map(\.id), [first.id])
+        try await shot(4, "Click Approve on one note or Approve All for every valid note.", drafts)
+        review.approveAll()
+        let approvedIDs = review.drafts.map(\.id)
+        XCTAssertEqual(review.approved.map(\.id), approvedIDs)
         try await shot(5, "Click Make Approved Overlays.", drafts)
         let brief = OverlayBrief(edit.timeline, take: movie, length: edit.length, suggestions: (review.session, review.approved))
-        XCTAssertEqual(brief.sent.map(\.id), [first.id])
-        try await shot(6, "Check the approved note before you click Start.",
+        XCTAssertEqual(Set(brief.sent.map(\.id)), Set(approvedIDs))
+        try await shot(6, "Check the approved notes before you click Start.",
                        OverlaySheet(brief: brief, kit: .standard, turnsOn: false, start: {}, close: {}).fixedSize())
     }
 }

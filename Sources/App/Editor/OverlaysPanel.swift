@@ -54,6 +54,7 @@ struct OverlaysPanel: View {
             if id == "live-overlays", live { section = .live }
             if id == "overlay-review-154" { section = .review }
         }
+        .onChange(of: edit.reviewOverlayRequest) { section = .review }
         .onChange(of: live) {
             if !live && section == .live { section = .review }
             if live && tour.current?.id == "live-overlays" { section = .live }

@@ -39,7 +39,7 @@ Every version is in the [changelog](CHANGELOG.md).
 
 In the Cutting room and All footage, compare takes by date, saved words and cut time. Hover to preview silently, mark picks or passes and tag a group. Pin favorites, drag recordings into projects or stack alternate takes under a shared name. Resume an edit or choose New shoot to record separately.
 
-In the Cutting room, [Edit with skill](docs/features/editing/basics.md) attaches the open take to a Claude job. Choose a skill, describe the edit and review it before starting.
+In the Cutting room, [Edit with skill](docs/features/editing/basics.md) attaches the open take to your selected Claude or ChatGPT plan. Use Edit to tighten a cut, make a short or add overlays. Choose a skill, describe the edit and review it before starting.
 
 Every saved take becomes a [meeting](docs/features/meetings.md) with the original files, a speaker-labeled transcript and editable notes. Online summaries require permission.
 
