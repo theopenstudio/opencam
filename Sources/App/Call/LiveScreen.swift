@@ -85,3 +85,22 @@ final class LiveScreen: @unchecked Sendable {
         return context.jpegRepresentation(of: scaled, colorSpace: space, options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.9])
     }
 }
+
+
+/// Retired callbacks can arrive after the next source was selected.
+final class SharedFrameFeed: @unchecked Sendable {
+    private let live: LiveScreen
+    private let lock = NSLock()
+    private var active = true
+
+    init(_ live: LiveScreen) { self.live = live }
+    func send(_ frame: CVPixelBuffer, crop: CGRect?) {
+        lock.withLock { if active { live.got(frame, crop: crop) } }
+    }
+    func end() {
+        lock.withLock {
+            active = false
+            live.stop()
+        }
+    }
+}

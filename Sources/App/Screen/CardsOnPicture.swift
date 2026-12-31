@@ -23,6 +23,7 @@ struct CardsOnPicture: View {
     var whole: (CardSource) async -> CGImage? = { _ in nil }
     /// A double-click, as fractions of the picture.
     var twice: (CGPoint) -> Void = { _ in }
+    var sourceName: ((CardSource) -> String)? = nil
 
     /// How close an edge snaps, in points.
     static let near = 7.0
@@ -35,7 +36,7 @@ struct CardsOnPicture: View {
     private var k: CGFloat { video.width / max(frame.width, 1) }
     private func places() -> [SceneLayout.Place] { scene.places(in: frame, mirrored: mirrored) { sizes[$0] } }
     private func shown(_ r: CGRect) -> CGRect { CGRect(x: video.minX + r.minX * k, y: video.minY + r.minY * k, width: r.width * k, height: r.height * k) }
-    private func name(_ s: CardSource) -> String { EditorModel.cardName(s, ofScreen: ofScreen) }
+    private func name(_ s: CardSource) -> String { sourceName?(s) ?? EditorModel.cardName(s, ofScreen: ofScreen) }
 
     var body: some View {
         let all = places(), one = all.first { $0.source == picked }
@@ -56,6 +57,10 @@ struct CardsOnPicture: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .mask(alignment: .topLeading) { Rectangle().frame(width: seen.width, height: seen.height).offset(x: seen.minX, y: seen.minY) }
+            if !cropping, scene.arrangement == .monitors, all.filter({ $0.source.isScreen }).count == 2,
+               video.width > 0, video.height > 0 {
+                divider
+            }
             if let one {
                 outline(one)
                 if !cropping { ForEach(0..<4, id: \.self) { corner(one, (Double($0 % 2), Double($0 / 2))) } }
@@ -67,6 +72,31 @@ struct CardsOnPicture: View {
             ghost = nil
             if cropping, let picked { ghost = await whole(picked) }
         }
+    }
+
+    private var divider: some View {
+        let tall = frame.height > frame.width
+        let gap = min(video.width, video.height) * 0.025
+        let length = (tall ? video.height : video.width) - 3 * gap
+        let offset = gap * 1.5 + CGFloat(scene.monitorSplit ?? 0.5) * length
+        let x = tall ? video.midX : video.minX + offset
+        let y = tall ? video.minY + offset : video.midY
+        return Capsule().fill(.white).frame(width: tall ? 34 : 4, height: tall ? 4 : 34)
+            .shadow(radius: 2).frame(width: tall ? 56 : 20, height: tall ? 20 : 56)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("cards"))
+                .onChanged { drag in
+                    let at = tall ? drag.location.y - video.minY : drag.location.x - video.minX
+                    let share = SceneLayout.boundedSplit(Double((at - gap * 1.5) / max(1, length)))
+                    change(nil) { old in var next = old; next.monitorSplit = share; return next }
+                }
+                .onEnded { _ in change("Resize screens", nil) })
+            .onTapGesture(count: 2) {
+                change("Reset screens") { old in var next = old; next.monitorSplit = nil; return next }
+            }
+            .accessibilityLabel("Resize screens")
+            .howTo("Focus a source")
+            .position(x: x, y: y).opacity(seen.contains(CGPoint(x: x, y: y)) ? 1 : 0)
     }
 
     // MARK: One card
@@ -187,6 +217,7 @@ struct CardsOnPicture: View {
                 if !tiny { Image(systemName: "plus.magnifyingglass").accessibilityHidden(true) }
                 Button("Done") { cropping = false }.buttonStyle(.pillMain).focusable(false)
             } else {
+                if !small { Text(name(p.source)).font(.caption.bold()).lineLimit(1).frame(maxWidth: 95) }
                 tool("Crop", "crop", small) { cropping = true }
                 if count > 1 {
                     if !ofScreen, scene.canBall(p.source) {

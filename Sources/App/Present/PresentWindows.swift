@@ -23,6 +23,13 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     private(set) var pill: SnippetPanel?, drop: SnippetPanel?
     private(set) var dropView: DropContent?
     private var pillView: SnippetHost<PresentPill>?
+    private var sourceRail: SnippetPanel?
+    private var sourceRailView: SnippetHost<PresenterSourceRail>?
+    private var sourceRailExpanded = false
+    private let sourceThumbnails = PresenterRailThumbnails()
+    private var thumbnailRefresh: Task<Void, Never>?
+    private var nextGuestThumbnail = 0
+    private var guestThumbnailPending = false
     /// Looks for a click anywhere else, only while everything is open. Tests put their own here.
     var watchClicks: (@escaping @MainActor (NSWindow?) -> Void) -> [Any] = PresentWindows.clickMonitors
     var unwatchClicks: (Any) -> Void = { NSEvent.removeMonitor($0) }
@@ -46,7 +53,10 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     var wanted: (rims: [CGDirectDisplayID: CGRect], face: CGRect?, guest: CGRect?, faces: [String: CGRect], pill: CGRect?, drop: CGRect?, door: PresentModel.Door?) {
         guard model.isAway else { return ([:], nil, nil, [:], nil, nil, nil) }
         let guest = model.hasGuest || model.pageView() != nil ? guestFrame : nil
-        return (Dictionary(model.monitors.map { ($0.id, $0.frame) }) { a, _ in a }, model.showsFace ? model.circle : nil, guest, guest == nil ? [:] : guestFaces, pillRect, dropped?.rect, model.door)
+        // Studio shares have no entry in the presenter's original monitor list.
+        let whole = Set(model.app.scene.shared.compactMap { model.app.scene.capture(of: $0)?.monitorID })
+        let displays = model.monitors + model.there().filter { whole.contains($0.id) }
+        return (Dictionary(displays.map { ($0.id, $0.frame) }) { a, _ in a }, model.showsFace ? model.circle : nil, guest, guest == nil ? [:] : guestFaces, pillRect, dropped?.rect, model.door)
     }
 
     /// Where the pill is: where it was dragged to, else by your face, also while that is hidden.
@@ -158,6 +168,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         guard let at = pillRect else {
             pill?.orderOut(nil)
             drop?.orderOut(nil)
+            hideSourceRail()
             return
         }
         let front = pill ?? makePill()
@@ -170,7 +181,9 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         }
         front.orderFrontRegardless()
         model.pen.placeStrip()
-        guard let (view, rect) = dropped else {
+        let opened = dropped
+        placeSourceRail(by: at, clearOf: opened?.rect)
+        guard let (view, rect) = opened else {
             if let drop { answers(drop) }
             drop?.orderOut(nil)
             return
@@ -184,10 +197,127 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         model.pen.strip?.orderFrontRegardless()
     }
 
+    private func placeSourceRail(by pill: CGRect, clearOf drop: CGRect?) {
+        let sources = model.sourceRail
+        guard !sources.isEmpty, let monitor = model.monitor,
+              let rect = PresenterRailPosition.frame(by: pill, in: monitor.room,
+                                                      clearOf: [model.showsFace ? model.circle : nil, drop, model.pen.stripRect].compactMap { $0 }
+                                                        + Array(guestFaces.values),
+                                                      count: sources.count, expanded: sourceRailExpanded) else {
+            hideSourceRail()
+            return
+        }
+        let view = PresenterSourceRail(sources: sources, focused: model.focusedSource, activeSpeaker: model.showingActiveSpeakerWithScreen,
+                                       canUseActiveSpeaker: model.canShowActiveSpeakerWithScreen, expanded: sourceRailExpanded, size: rect.size,
+                                       focus: { [weak model] in model?.focus($0) }, showAll: { [weak model] in model?.showAllSources() },
+                                       showSpeaker: { [weak model] in model?.showActiveSpeakerWithScreen() },
+                                       toggleExpanded: { [weak self] in
+                                           guard let self else { return }
+                                           sourceRailExpanded.toggle()
+                                           placeControls()
+                                       }, hover: { [weak model] in model?.pen.unpoint() }, thumbnails: sourceThumbnails,
+                                       followingMe: model.followingMe, followed: model.followedSource, pinned: model.pinnedSource,
+                                       followMe: { [weak model] in model?.followMe() },
+                                       pin: { [weak model] in model?.pin($0) })
+        if sourceRail == nil {
+            let host = SnippetHost(rootView: view)
+            host.sizingOptions = []
+            sourceRail = SnippetPanel(host, level: Self.pillLevel)
+            sourceRailView = host
+        } else {
+            sourceRailView?.rootView = view
+        }
+        sourceThumbnails.keep(Set(sources.filter { $0.status.isAvailable }.map(\.source)))
+        if let sourceRail {
+            let frame = rect.insetBy(dx: -Icy.shadow, dy: -Icy.shadow)
+            if sourceRail.frame != frame { sourceRail.setFrame(frame, display: true) }
+            sourceRail.orderFrontRegardless()
+        }
+        startRailThumbnails()
+    }
+
+    private func hideSourceRail() {
+        sourceRail?.orderOut(nil)
+        thumbnailRefresh?.cancel()
+        thumbnailRefresh = nil
+        sourceThumbnails.keep([])
+    }
+
+    private func startRailThumbnails() {
+        guard thumbnailRefresh == nil else { return }
+        thumbnailRefresh = Task { @MainActor [weak self] in
+            while !Task.isCancelled, self != nil {
+                self?.refreshRailThumbnails()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    private var lastStatuses: [CardSource: PresenterSource.Status] = [:]
+
+    private func refreshRailThumbnails() {
+        // The first accepted frame often arrives after the layout and recording callbacks.
+        let statuses = Dictionary(model.sourceRail.map { ($0.source, $0.status) }, uniquingKeysWith: { a, _ in a })
+        if statuses != lastStatuses {
+            lastStatuses = statuses
+            placeControls()
+        }
+        guard sourceRail?.isVisible == true else { return }
+        var guests: [String] = []
+        for item in model.sourceRail where item.status.isAvailable {
+            let source = item.source
+            let got: (CGImage) -> Void = { [weak self] image in
+                DispatchQueue.main.async { [weak self] in self?.putRailThumbnail(image, for: source) }
+            }
+            switch source {
+            case .me:
+                camera?.nextThumbnail(got)
+            case .camera2:
+                if let image = model.app.secondPicture { putRailThumbnail(image, for: source) }
+            case .screen:
+                if source == model.app.scene.filmed?.source, let image = model.app.secondPicture {
+                    putRailThumbnail(image, for: source)
+                } else {
+                    model.app.scene.capture(of: source)?.thumbnail(got)
+                }
+            case let .guest(id):
+                guests.append(id)
+                if sourceThumbnails.images[source] == nil,
+                   let image = model.panelPictures[id] ?? model.knockPictures()[id],
+                   let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                    putRailThumbnail(cg, for: source)
+                }
+            }
+        }
+        let visible = guests.filter { guestFaces[$0] != nil }
+        if !visible.isEmpty {
+            let index = nextGuestThumbnail % visible.count
+            nextGuestThumbnail = index + 1
+            refreshGuestThumbnail(visible[index])
+        }
+    }
+
+    private func putRailThumbnail(_ image: CGImage, for source: CardSource) {
+        guard sourceRail?.isVisible == true,
+              model.sourceRail.contains(where: { $0.source == source && $0.status.isAvailable }) else { return }
+        sourceThumbnails.put(image, for: source)
+    }
+
+    private func refreshGuestThumbnail(_ id: String) {
+        guard !guestThumbnailPending, let guest, let tile = guestFaces[id], let page = model.pageView() else { return }
+        guestThumbnailPending = true
+        PresenterGuestThumbnail.read(page: page, in: guest, tile: tile) { [weak self] image in
+            guard let self else { return }
+            guestThumbnailPending = false
+            guard guestFaces[id] == tile, let image else { return }
+            putRailThumbnail(image, for: .guest(id))
+        }
+    }
+
     /// After a click on End or Cancel, Return and Esc keep the recording, and then the keys are the app's again. Asked by a key that
     /// may have been a slip, or by a program, it leaves them alone: what you type goes where it went.
     private func answers(_ panel: SnippetPanel) {
-        let asks = model.app.ending.map { $0.again == nil && $0.why != .agent } ?? false
+        let asks = model.app.ending.map { $0.why != .session && $0.again == nil && $0.why != .agent } ?? false
         guard asks != (panel.onKey != nil) else { return }
         panel.onKey = asks ? { [weak model] key in
             guard [53, 36, 76].contains(key) else { return false }
@@ -241,7 +371,7 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     /// The window a click landed in. nil: in another app.
     func clicked(in window: NSWindow?) {
-        if let window, window === pill || window === drop || window === model.pen.strip { return }
+        if let window, window === pill || window === drop || window === sourceRail || window === model.pen.strip { return }
         model.clickedAway()
     }
 
@@ -394,11 +524,13 @@ final class PresentWindows: NSObject, NSWindowDelegate {
         if isHidden || back != nil { showMain() }
         for edge in rims.values { remove(edge) }
         releaseKeys()
-        for panel in [face, guest, pill, drop] + grips.values.map(Optional.some) { panel?.orderOut(nil) }
+        for panel in [face, guest, pill, drop, sourceRail] + grips.values.map(Optional.some) { panel?.orderOut(nil) }
         grips = [:]
         watchMoves()
         (pill, pillView, drop, dropView) = (nil, nil, nil, nil)
         (rims, face, guest) = ([:], nil, nil)
+        hideSourceRail()
+        (sourceRail, sourceRailView) = (nil, nil)
     }
 
     /// Over everything on that monitor, and every click goes through it.

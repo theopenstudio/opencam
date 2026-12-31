@@ -228,7 +228,7 @@ final class TakeEndingTests: XCTestCase {
                 Text("Floating controls").font(.system(size: 25, weight: .semibold))
                 Spacer()
                 MiniTransport(app: model)
-                if let question = model.ending {
+                if let question = model.ending, question.why != .session {
                     EndCard(question: question, keep: model.keepRecording, yes: model.endAnyway, discard: model.discardSession)
                 }
                 Spacer()
@@ -254,7 +254,7 @@ final class TakeEndingTests: XCTestCase {
         model.toggleMute()
         model.end(.session)
         XCTAssertEqual(model.ending?.why, .session)
-        try frame(3, "End Session asks first. Choose Discard to leave without saving.")
+        try frame(3, "End and Save finishes. The trash button asks before discarding.")
         model.discardSession()
         XCTAssertEqual(model.ending?.closeMovie, files.movie)
         try frame(4, "Confirm to move it to Trash, or choose Keep Recording.")
@@ -309,6 +309,32 @@ final class TakeEndingTests: XCTestCase {
     }
 
     // MARK: By yourself
+
+    func testFloatingSessionAnswersStayWithTheOriginalRecording() async throws {
+        let files = try take()
+        model.end(.session)
+        let answers = SessionAnswers(app: model, question: try XCTUnwrap(model.ending), movie: files.movie)
+        answers.answer(.keep)
+        XCTAssertNil(model.ending)
+        goesOn(files)
+        answers.answer(.save)
+        goesOn(files)
+        model.roll()
+        model.end(.session)
+        let paused = SessionAnswers(app: model, question: try XCTUnwrap(model.ending), movie: files.movie)
+        paused.answer(.keep)
+        goesOn(files, .paused)
+        model.end(.session)
+        let save = SessionAnswers(app: model, question: try XCTUnwrap(model.ending), movie: files.movie)
+        save.answer(.save)
+        try await saved(files)
+        let next = try take()
+        model.end(.session)
+        save.answer(.save)
+        XCTAssertEqual(model.liveMovie, next.movie)
+        XCTAssertTrue(model.isTaking)
+        model.keepRecording()
+    }
 
     func testHeaderEndCanBeDismissedAndSavesOnlyOnConfirmation() async throws {
         model.clickGrace = 0
@@ -511,10 +537,10 @@ final class TakeEndingTests: XCTestCase {
         XCTAssertEqual(panels.count, 1, "Changing pages or switching apps reuses one panel")
         model.end(.session)
         XCTAssertEqual(model.ending?.why, .session)
-        XCTAssertEqual(panels.count, 2, "Confirm beside the controls")
+        XCTAssertEqual(panels.count, 1, "Confirm inside the same panel")
         model.keepRecording()
         model.end(.cancel)
-        XCTAssertEqual(panels.count, 3, "Discard stays with the floating controls")
+        XCTAssertEqual(panels.count, 2, "Discard stays with the floating controls")
         model.keepRecording()
         model.end(.session)
         for panel in panels {

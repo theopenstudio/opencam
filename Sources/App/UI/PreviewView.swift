@@ -88,6 +88,13 @@ final class PreviewNSView: NSView {
         reframeBorder.isHidden = true
         reframeBorder.zPosition = 3
         frameLayer.addSublayer(reframeBorder)
+        monitorHandle.backgroundColor = NSColor.white.withAlphaComponent(0.9).cgColor
+        monitorHandle.borderColor = NSColor.black.withAlphaComponent(0.7).cgColor
+        monitorHandle.borderWidth = 1
+        monitorHandle.cornerRadius = 3
+        monitorHandle.zPosition = 10
+        monitorHandle.isHidden = true
+        frameLayer.addSublayer(monitorHandle)
         model.scene.onLayout = { [weak self] in self?.needsLayout = true }
         model.scene.pictureSize = { [weak self] in self?.size(of: $0) }
         // The camera's size can change at any time, and a paused take's playback comes and goes.
@@ -103,6 +110,9 @@ final class PreviewNSView: NSView {
     private let frameLayer = CALayer()
     private let cameraClip = CALayer()
     private let reframeBorder = CALayer()
+    private let monitorHandle = CALayer()
+    private var monitorDivider: (hit: CGRect, tall: Bool)?
+    private var monitorGrab: (start: CGFloat, fraction: Double, tall: Bool)?
     private let preview = AVCaptureVideoPreviewLayer()
     /// A paused take playing back, placed, mirrored and zoomed exactly as the camera is, so nothing jumps.
     private let played = AVPlayerLayer()
@@ -218,10 +228,32 @@ final class PreviewNSView: NSView {
         let selected = reframing.flatMap { $0 ? place.screenClip : place.cameraClip }
         reframeBorder.isHidden = selected == nil
         if let selected { reframeBorder.frame = flipped(selected, in: size.height).insetBy(dx: 1, dy: 1) }
+        let screens = places.filter { $0.source.isScreen }
+        if scene.arrangement == .monitors, screens.count == 2 {
+            let tall = size.height > size.width
+            let a = screens[0].box, b = screens[1].box
+            let center = CGPoint(x: tall ? size.width / 2 : (min(a.maxX, b.maxX) + max(a.minX, b.minX)) / 2,
+                                 y: tall ? (min(a.maxY, b.maxY) + max(a.minY, b.minY)) / 2 : size.height / 2)
+            let width: CGFloat = tall ? 32 : 6, height: CGFloat = tall ? 6 : 32
+            let handle = CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+            monitorHandle.frame = flipped(handle, in: size.height)
+            monitorHandle.isHidden = false
+            monitorDivider = (handle.insetBy(dx: -8, dy: -8).offsetBy(dx: shown.minX, dy: shown.minY), tall)
+        } else {
+            monitorHandle.isHidden = true
+            monitorDivider = nil
+            monitorGrab = nil
+        }
         CATransaction.commit()
         (model.engine as? CaptureEngine)?.showsSecond = model.scene.showsSecond
         front = arranged ? nil : place.front(scene.mode)?.offsetBy(dx: shown.minX, dy: shown.minY)
         cards = places.map { ($0.source, $0.box.offsetBy(dx: shown.minX, dy: shown.minY).intersection(shown)) }
+        let sourceTiles = cards.map { LiveSourceTile(source: $0.source, box: $0.box) }
+        if sourceTiles != model.scene.previewSourceTiles {
+            DispatchQueue.main.async { [model] in
+                if model.scene.previewSourceTiles != sourceTiles { model.scene.previewSourceTiles = sourceTiles }
+            }
+        }
         placeCall(places)
         screenArea = cards.last { $0.source.isScreen }?.box
         let corners = Self.corners(cards)
@@ -338,8 +370,23 @@ final class PreviewNSView: NSView {
         return CGPoint(x: p.x, y: bounds.height - p.y)
     }
 
+    private var sourceClickStart: CGPoint?
+    private var pendingFocus: DispatchWorkItem?
+
     override func mouseDown(with event: NSEvent) {
         let p = point(event)
+        pendingFocus?.cancel()
+        pendingFocus = nil
+        sourceClickStart = nil
+        if let divider = monitorDivider, divider.hit.contains(p) {
+            if event.clickCount == 2 { model.scene.resizeMonitors(0.5); return }
+            monitorGrab = (divider.tall ? p.y : p.x, model.scene.monitorSplit, divider.tall)
+            return
+        }
+        if event.clickCount == 1, event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]),
+           model.recording, !model.filmsAtHome, reframing == nil {
+            sourceClickStart = p
+        }
         if stackedPlace != nil {
             if event.clickCount == 2, event.modifierFlags.contains(.option), let at = TakeNoteDraft.place(p, in: shown, floating: nil) {
                 return model.addTakeNote(x: at.x, y: at.y)
@@ -361,6 +408,15 @@ final class PreviewNSView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if let start = sourceClickStart, hypot(point(event).x - start.x, point(event).y - start.y) >= 4 {
+            sourceClickStart = nil
+        }
+        if let monitorGrab {
+            let p = point(event), span = monitorGrab.tall ? shown.height : shown.width
+            let shift = (monitorGrab.tall ? p.y : p.x) - monitorGrab.start
+            if span > 0 { model.scene.resizeMonitors(monitorGrab.fraction + Double(shift / span)) }
+            return
+        }
         if let stackGrab { dragStack(stackGrab, to: point(event)); return }
         if carry != nil { return carry(to: point(event), snaps: !event.modifierFlags.contains(.command)) }
         guard let grab, shown.width > 0 else { return }
@@ -463,6 +519,11 @@ final class PreviewNSView: NSView {
 
     override func resetCursorRects() {
         super.resetCursorRects()
+        if let divider = monitorDivider {
+            let hit = divider.hit
+            addCursorRect(CGRect(x: hit.minX, y: bounds.height - hit.maxY, width: hit.width, height: hit.height),
+                          cursor: divider.tall ? .resizeUpDown : .resizeLeftRight)
+        }
         guard let screen = stackedPlace?.screenClip else { return }
         addCursorRect(shown, cursor: .openHand)
         if reframing == nil {
@@ -476,11 +537,27 @@ final class PreviewNSView: NSView {
     /// nil: nothing to lay out there. With someone else in the room, each card has its own.
     func menu(at p: CGPoint) -> NSMenu? { model.scene.others.isEmpty ? screenMenu(p) : cardMenu(p) }
 
+    private func addSourceFocus(to menu: NSMenu, at p: CGPoint) {
+        let scene = model.scene
+        let choices = LiveSourceChoice.available(in: model)
+        let card = cards.last { $0.box.contains(p) }?.source
+        if let focused = scene.focusedSource {
+            menu.addItem(ActionItem("Show All Sources") { scene.showAllSources() })
+            if card == focused { menu.addItem(.separator()); return }
+        }
+        if choices.count > 1, let choice = choices.first(where: { $0.source == card }) {
+            menu.addItem(ActionItem("Focus \(choice.name)") { scene.focus(choice.source) })
+        }
+        if menu.numberOfItems > 0 { menu.addItem(.separator()) }
+    }
+
     /// You and the shared screen. Where the two share the picture, all of it has the menu.
     private func screenMenu(_ p: CGPoint) -> NSMenu? {
-        guard let screenArea, screenArea.contains(p) || ((stackedPlace != nil || model.scene.arrangement != nil) && shown.contains(p)) else { return nil }
-        let scene = model.scene, menu = NSMenu()
+        let scene = model.scene
+        guard shown.contains(p), screenArea?.contains(p) == true || stackedPlace != nil || scene.arrangement != nil || scene.focusedSource != nil else { return nil }
+        let menu = NSMenu()
         menu.autoenablesItems = false
+        addSourceFocus(to: menu, at: p)
         func add(_ title: String, on: Bool = false, _ action: @escaping () -> Void) {
             let item = ActionItem(title, action)
             item.state = on ? .on : .off
@@ -529,6 +606,7 @@ final class PreviewNSView: NSView {
         guard scene.sources.count > 1, let card = cards.last(where: { $0.box.contains(p) })?.source else { return nil }
         let menu = NSMenu()
         menu.autoenablesItems = false
+        addSourceFocus(to: menu, at: p)
         func add(_ title: String, on: Bool = false, enabled: Bool = true, _ action: @escaping () -> Void) {
             let item = ActionItem(title, action)
             item.state = on ? .on : .off
@@ -613,7 +691,32 @@ final class PreviewNSView: NSView {
         @objc private func go() { run() }
     }
 
-    override func mouseUp(with event: NSEvent) { grab = nil; stackGrab = nil; carry = nil; hover(point(event)) }
+    override func mouseUp(with event: NSEvent) {
+        grab = nil
+        stackGrab = nil
+        carry = nil
+        monitorGrab = nil
+        let p = point(event)
+        if let start = sourceClickStart {
+            let tiles = cards.map { LiveSourceTile(source: $0.source, box: $0.box) }
+            if let source = LiveSourceTile.clicked(tiles, at: p, from: start) {
+                let choices = LiveSourceChoice.available(in: model)
+                if choices.count > 1, choices.contains(where: { $0.source == source }) {
+                    // Wait for a possible second click so the note lands on the original picture.
+                    let look = model.scene.scene.look
+                    let action = DispatchWorkItem { [weak self] in
+                        guard let self, self.window != nil, self.model.recording,
+                              self.model.scene.scene.look == look else { return }
+                        self.model.scene.focus(source)
+                    }
+                    pendingFocus = action
+                    DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: action)
+                }
+            }
+        }
+        sourceClickStart = nil
+        hover(p)
+    }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
@@ -635,6 +738,7 @@ struct PreviewArea: View {
     var home = false
     /// Camera 2 is in the picture itself.
     @State private var second = false
+    @State private var sourceFocused = false
     @AppStorage(SecondCameraRows.previewKey) private var showSecondPreview = true
     /// In full screen, the room it leaves for the bars. nil: anywhere else.
     var clear: StageLayout.Kind.Clear?
@@ -645,10 +749,15 @@ struct PreviewArea: View {
         CameraSurface(model: model, full: model.full, home: home && !films, active: home || model.recording && !films, below: clear?.bottom ?? 0) {
             ZStack {
                 // Home and Record attach the same persistent native preview, never two hosts at once.
-                if home || !model.previewAtHome { PreviewView(model: model, home: home).onReceive(model.scene.objectWillChange.receive(on: RunLoop.main)) { _ in second = model.scene.showsSecond || model.scene.filmed.map { model.scene.filmSize != nil && model.scene.scene.shows($0.source) } == true } }
+                if home || !model.previewAtHome {
+                    PreviewView(model: model, home: home)
+                        .onAppear { updateSourceVisibility() }
+                        .onReceive(model.scene.objectWillChange.receive(on: RunLoop.main)) { _ in updateSourceVisibility() }
+                }
+                if !home, model.recording { StudioSourceLabels(model: model, scene: model.scene) }
                 RemoveScreenButton(scene: model.scene, full: model.full, taking: model.isTaking)
                 emptyMessage
-                if home, !films, model.cameraOn, showSecondPreview, !second, let image = model.secondPicture {
+                if home, !films, model.cameraOn, showSecondPreview, !second, !sourceFocused, let image = model.secondPicture {
                     VStack { Spacer(); HStack { Spacer(); secondPreview(image) } }
                         .padding(.horizontal, 12).padding(.bottom, 62).allowsHitTesting(false)
                 }
@@ -672,7 +781,7 @@ struct PreviewArea: View {
                             Spacer()
                             if clear == nil, model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
                             // Only to look at. It is not recorded here.
-                            if model.cameraOn, showSecondPreview, !second, let image = model.secondPicture {
+                            if model.cameraOn, showSecondPreview, !second, !sourceFocused, let image = model.secondPicture {
                                 secondPreview(image)
                             }
                         }
@@ -699,6 +808,12 @@ struct PreviewArea: View {
             .padding(.top, clear?.top ?? 0).padding(.bottom, clear?.bottom ?? 0)
             .overlay(alignment: .bottom) { if let clear, clear.marks { marks.padding(.bottom, max(clear.bottom - StageLayout.Kind.Clear.strip, 0)) } }
         }
+    }
+
+    private func updateSourceVisibility() {
+        let scene = model.scene
+        second = scene.showsSecond || scene.filmed.map { scene.filmSize != nil && scene.scene.shows($0.source) } == true
+        sourceFocused = scene.focusedSource != nil
     }
 
     private func secondPreview(_ image: CGImage) -> some View {

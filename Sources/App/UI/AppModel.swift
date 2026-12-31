@@ -246,7 +246,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var cameraID: String?
     @Published private(set) var ownCard = false
     /// The second camera, and a small live picture of it while recording.
-    @Published private(set) var secondID: String?
+    @Published private(set) var secondID: String? { didSet { scene.soloAngle = secondID != nil } }
     @Published private(set) var secondPicture: CGImage?
     /// What the second camera is for, as picked. In a room it is another angle whatever this says.
     @Published var secondJob = CameraJob.saved
@@ -702,6 +702,10 @@ final class AppModel: ObservableObject {
         scene.onFine = { [weak self] why in if self?.problem?.contains(why) == true { self?.problem = nil } }
         scene.time = { [weak self] in self.flatMap { $0.isTaking ? $0.engine.currentTime : nil } }
         scene.willChange = { [weak self] in self?.sceneWillChange($0) }
+        scene.keepsPresenterLayout = { [weak self] in
+            guard let self, self.present.isOn else { return false }
+            return self.present.pinnedSource != nil || self.present.followingMe
+        }
         scene.onMoved = { [weak self] in self?.sceneMoved() }
         scene.onArranged = { [weak self] in self?.findFaces() }
         scene.onPauseKey = { [weak self] in self?.pressPause() }
@@ -1312,7 +1316,9 @@ final class AppModel: ObservableObject {
             scene.begin()
             let voice = inPodcast ? (engine as? CaptureEngine)?.voiceWriter(to: Guest.voiceURL(for: files.movie)) : nil
             scene.screen.begin({ SceneFile.screenURL(for: files.movie, $0) }, voice: voice) { [engine] in engine.fileTime }
-            scene.beginMonitors(files.movie) { [engine] in engine.fileTime }
+            scene.beginMonitors(files.movie, pointerTime: { [engine] in
+                engine.state == .recording ? engine.fileTime : nil
+            }) { [engine] in engine.fileTime }
             beginPointer(files.movie)
             beginChat(files.movie)
             let script = prompter.script.map { Take.Script(path: $0.url?.path, title: $0.title, lines: $0.lines) }
@@ -1504,8 +1510,9 @@ final class AppModel: ObservableObject {
 
     private func saveScene(_ movie: URL) {
         // With a screen beside it, also when only you showed: the layouts can come later.
-        guard !scene.file.isPlain || !SceneFile.allScreenURLs(for: movie).isEmpty else { return }
-        do { try scene.file.save(for: movie) } catch { problem = "Could not save the layout: \(error.localizedDescription)" }
+        let layout = scene.recordedFile
+        guard !layout.isPlain || layout.pointerHistory != nil || !SceneFile.allScreenURLs(for: movie).isEmpty else { return }
+        do { try layout.save(for: movie) } catch { problem = "Could not save the layout: \(error.localizedDescription)" }
     }
 
     private func finished(_ result: TakeResult) {
@@ -1735,6 +1742,18 @@ final class AppModel: ObservableObject {
     private var presentWatch: AnyCancellable?
     /// What the guests see now. Only this one is watched.
     private(set) var watched: ScreenCapture?
+    private var watchingAngle = false
+    // Invalidate late callbacks before switching between the independent capture queues.
+    private var currentFeed: SharedFrameFeed?
+
+    private func stopFeed() {
+        currentFeed?.end()
+        currentFeed = nil
+        if watchingAngle { (engine as? CaptureEngine)?.watchAngle(nil) }
+        watchingAngle = false
+        watched?.watch(nil)
+        watched = nil
+    }
     private var watchedSize: CGSize?, watchedCrop: CGRect?
 
     private func wireCall() {
@@ -1833,9 +1852,26 @@ final class AppModel: ObservableObject {
     func shareScreen(_ on: Bool) {
         scene.screen.hidesOwnApp = on
         for one in scene.monitors.values { one.hidesOwnApp = on }
-        let source = on ? [present.liveSource, scene.scene.mainScreen, .screen(0)].compactMap { $0 }.first { scene.capture(of: $0) != nil } : nil
+        // Pinning a camera must never silently share the first display.
+        let pin = present.isOn ? present.pinnedSource : nil
+        if on, pin == .camera2, let camera = engine as? CaptureEngine, let size = scene.secondSize {
+            guard !watchingAngle || size != watchedSize else { return }
+            stopFeed()
+            let feed = SharedFrameFeed(call.live)
+            currentFeed = feed
+            watchingAngle = true
+            (watchedSize, watchedCrop) = (size, nil)
+            camera.watchAngle { feed.send($0, crop: nil) }
+            call.share(size, crop: nil)
+            return
+        }
+        let source: CardSource?
+        if !on { source = nil }
+        else if let pin { source = pin.isScreen ? pin : nil }
+        else if present.followingMe { source = present.liveSource }
+        else { source = [present.liveSource, scene.scene.mainScreen, .screen(0)].compactMap { $0 }.first { scene.capture(of: $0) != nil } }
         guard let source, let capture = scene.capture(of: source), let size = scene.size(of: source) else {
-            watched?.watch(nil)
+            stopFeed()
             (watched, watchedSize, watchedCrop) = (nil, nil, nil)
             return call.share(nil, crop: nil)
         }
@@ -1843,9 +1879,10 @@ final class AppModel: ObservableObject {
         let crop = capture === scene.screen ? scene.crop : nil
         guard capture !== watched || size != watchedSize || crop != watchedCrop else { return }
         if capture !== watched {
-            watched?.watch(nil)
-            let live = call.live
-            capture.watch { live.got($0, crop: $1) }
+            stopFeed()
+            let feed = SharedFrameFeed(call.live)
+            currentFeed = feed
+            capture.watch { feed.send($0, crop: $1) }
         }
         (watched, watchedSize, watchedCrop) = (capture, size, crop)
         call.share(size, crop: crop)

@@ -30,13 +30,17 @@ final class EditorMonitorsTests: XCTestCase {
     }
 
     /// `screens`: how long the file of each monitor is.
-    private func open(_ changes: [SceneFile.Change], screens: [Double] = [8, 8]) async throws -> EditorModel {
+    private func open(_ changes: [SceneFile.Change], screens: [Double] = [8, 8],
+                      mouse: [SceneFile.PointerChange]? = nil, desk: Bool = false) async throws -> EditorModel {
         let movie = try await SizedTakes.make(dir, camera: Self.camera, screen: nil, seconds: 8, codec: .h264)
         for (n, seconds) in screens.enumerated() {
             let size = n == 0 ? Self.first : Self.second, picture = SizedTakes.buffer(SizedTakes.screen(size))
             try await LayerRenderTests.movie(SceneFile.monitorURL(for: movie, n), size: size, codec: .h264, seconds: seconds, fps: 10) { _ in picture }
         }
-        try SceneFile(frame: .wide, changes: changes).save(for: movie)
+        var file = SceneFile(frame: .wide, changes: changes)
+        if desk { file.filmed = [.init(screen: 1, kind: .desk)] }
+        file.pointerHistory = mouse
+        try file.save(for: movie)
         let e = EditorModel(await TakeLibrary.item(movie))
         edit = e
         XCTAssertTrue(e.player.isMuted, "tests make no sound")
@@ -48,6 +52,76 @@ final class EditorMonitorsTests: XCTestCase {
     private func changes(_ e: EditorModel) -> [SceneFile.Change] { e.layout(at: 0)!.media.layouts(e.timeline).changes }
     private func mains(_ e: EditorModel) -> [CardSource?] { [1.0, 3, 5, 7].map { e.layout(at: $0)!.scene.mainScreen } }
     private func place(_ source: CardSource, _ e: EditorModel) -> SceneLayout.Place? { e.cardStage?.places.first { $0.source == source } }
+
+    func testFocusAndRestoreOnlyTheCurrentView() async throws {
+        let e = try await open(follow())
+        let original = changes(e)
+        XCTAssertEqual(Set(e.focusableSources(at: 3)), Set(two))
+        e.focusSource(.screen(0), at: 3)
+        XCTAssertEqual(e.layout(at: 3)?.scene.shownCards, [.screen(0)])
+        XCTAssertEqual(e.layout(at: 1)?.scene, original[0].scene)
+        XCTAssertEqual(e.layout(at: 5)?.scene, original[2].scene)
+        e.focusSource(.me, at: 3)
+        XCTAssertEqual(e.layout(at: 3)?.scene.shownCards, [.me])
+        e.restoreSources(at: 3)
+        XCTAssertEqual(changes(e), original)
+    }
+
+    func testNumberedLayoutsWithDeskAndSeveralScreens() async throws {
+        let sources: [CardSource] = [.me, .screen(0), .screen(1), .screen(2)]
+        let first = SceneLayout().arranged(.round, has: sources, main: .screen(1), .wide)
+        let e = try await open([.init(at: 0, scene: first)], screens: [8, 8, 8], desk: true)
+        XCTAssertEqual(e.names[.screen(1)], "Desk")
+        for (number, expected) in [(3, Arrangement.monitors), (4, .staggered), (5, .beside)] {
+            let choices = e.layoutChoices(at: e.head.recorded)
+            let row = LayoutRow(sources: sources, current: first, shape: .wide, offered: choices, pick: e.pickLayout)
+            let button = try XCTUnwrap(row.offered?[number - 1])
+            XCTAssertEqual(button.scene.arrangement, expected)
+            row.pick(button)
+            await e.layoutRequest?.value
+            XCTAssertEqual(e.layout(at: e.head.recorded)?.scene.arrangement, expected)
+        }
+        let choices = e.layoutChoices(at: e.head.recorded)
+        e.pickLayout(choices[2])
+        e.pickLayout(choices[3])
+        await e.layoutRequest?.value
+        XCTAssertEqual(e.layout(at: e.head.recorded)?.scene.arrangement, .staggered)
+    }
+
+    func testFollowRecordedMouseUsesOnlyAvailableVideoOutsideCuts() async throws {
+        let baseline = SceneLayout().arranged(.monitors, has: two, main: .screen(0), .wide)
+        let initial = [SceneFile.Change(at: 0, scene: baseline, presenter: true),
+                       SceneFile.Change(at: 5, scene: baseline, starts: true)]
+        let e = try await open(initial, screens: [8, 4.5], mouse: [
+            .init(at: 0, screen: 0), .init(at: 2, screen: 1),
+            .init(at: 6, screen: nil), .init(at: 7, screen: 0)
+        ])
+        e.change("Cut") { $0.cuts = [.init(start: 2.5, end: 3.5, why: "Test")] }
+        let before = e.timeline
+        XCTAssertTrue(e.hasRecordedMouse)
+        e.followRecordedMouse()
+        XCTAssertEqual(e.undoName, "Follow Recorded Mouse")
+        XCTAssertEqual(e.layout(at: 1)?.scene.shownCards.filter(\.isScreen), [.screen(0)])
+        XCTAssertEqual(e.layout(at: 2.25)?.scene.shownCards.filter(\.isScreen), [.screen(1)])
+        XCTAssertEqual(e.layout(at: 3)?.scene, baseline, "Cut material keeps its earlier layout")
+        XCTAssertEqual(e.layout(at: 3.75)?.scene.shownCards.filter(\.isScreen), [.screen(1)])
+        XCTAssertEqual(e.layout(at: 4.75)?.scene, baseline, "The second screen is unavailable")
+        XCTAssertEqual(e.layout(at: 6.5)?.scene, baseline, "No pointer target was recorded")
+        XCTAssertEqual(e.layout(at: 7.5)?.scene.shownCards.filter(\.isScreen), [.screen(0)])
+        XCTAssertEqual(changes(e).first(where: { $0.at == 5 })?.starts, true)
+        XCTAssertEqual(changes(e).first(where: { $0.at == 2 })?.presenter, true)
+        XCTAssertEqual(e.timeline.cuts, before.cuts)
+        e.undo()
+        XCTAssertEqual(e.timeline, before)
+    }
+
+    func testFollowRecordedMouseIsUnavailableWithoutHistory() async throws {
+        let e = try await open(follow())
+        let before = e.timeline
+        XCTAssertFalse(e.hasRecordedMouse)
+        e.followRecordedMouse()
+        XCTAssertEqual(e.timeline, before)
+    }
 
     func testTheCardsAtATime() async throws {
         let e = try await open(follow())

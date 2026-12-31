@@ -226,6 +226,22 @@ final class StreamTests: XCTestCase {
         XCTAssertNil(model.watched)
     }
 
+    func testPinningTheCameraDoesNotLeakTheFirstDisplay() async throws {
+        XCTAssertTrue(model.openStream())
+        present.start(on: [one, two])
+        try await wait("presenting") { self.present.isOn }
+        present.pin(.me)
+        model.shareAgain()
+        XCTAssertEqual(present.pinnedSource, .me)
+        XCTAssertNil(model.watched)
+        XCTAssertNotNil(model.scene.capture(of: .screen(0)))
+        XCTAssertNotNil(model.scene.capture(of: .screen(1)))
+        present.pin(.screen(1))
+        model.shareAgain()
+        XCTAssertIdentical(model.watched, model.scene.monitors[1])
+        present.back()
+    }
+
     func testARecordingFromAnotherProjectIsFound() throws {
         XCTAssertTrue(model.openStream())
         try model.library.addProject("Mine", open: false)

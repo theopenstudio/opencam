@@ -19,6 +19,8 @@ Note a mistake while recording, and fix it later.
 
 ## How to
 
+Hover over either edge of the selection. Drag toward the edge of the recording bar and hold to scroll. You can also scroll sideways with the trackpad during the drag.
+
 1. Flubbed a sentence? Press `X` right away and say it again. Press `X` again to take in the sentence before.
 2. For a longer bad part, press `I` where it starts and `O` where it ends.
 3. Press `B` to go back a line of your script and mark the bad try.
@@ -30,6 +32,8 @@ Note a mistake while recording, and fix it later.
 9. While paused, turn off Show cuts, beside the zoom buttons, to see only what stays.
 
 ## Decisions
+
+- 2026-12-31. Keep changing the selection while the pointer rests near an edge. Stop at the beginning and end of the take.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

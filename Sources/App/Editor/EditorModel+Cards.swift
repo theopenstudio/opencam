@@ -29,8 +29,10 @@ extension EditorModel {
         guard let s = layout(at: t) else { return nil }
         let file = s.media.movie.lastPathComponent, local = t - s.offset
         var sizes: [CardSource: CGSize] = [:]
-        sizes[.me] = media.cameraSize(timeline, file: file, at: local, camera: cameraAtHead)
-        if let screen = s.media.file(of: 0, in: s.scene), screen.range.containsTime(EditMedia.time(local)) { sizes[.screen(0)] = screen.size }
+        sizes[.me] = media.cameraSize(timeline, file: file, at: local, camera: s.scene.shows(.camera2) ? 1 : cameraAtHead)
+        if let screen = s.media.file(of: 0, in: s.scene), screen.range.containsTime(EditMedia.time(local)) {
+            sizes[.screen(0)] = s.media.layouts(timeline).filmed(0)?.size(of: screen.size) ?? screen.size
+        }
         sizes.merge(otherSizes(at: t)) { $1 }
         var frame = frameSize, area = CGRect(x: 0, y: 0, width: 1, height: 1), fixed: Set<CardSource> = []
         if blursInRoom, let look = media.room(timeline), let camera = sizes[.me] {
@@ -47,7 +49,8 @@ extension EditorModel {
     /// How big the pictures of camera 2, the guests and the other monitors are at `t`, of those there are.
     func otherSizes(at t: Double) -> [CardSource: CGSize] {
         guard let s = layout(at: t) else { return [:] }
-        let people = podcast ? media?.cardSizes(timeline, file: s.media.movie.lastPathComponent, from: t - s.offset, to: t - s.offset + 0.01) ?? [:] : [:]
+        let people = podcast || cards(s.media).contains(.camera2)
+            ? media?.cardSizes(timeline, file: s.media.movie.lastPathComponent, from: t - s.offset, to: t - s.offset + 0.01) ?? [:] : [:]
         return people.merging(monitorSizes(s.media, s.scene, at: t - s.offset)) { $1 }
     }
 
@@ -86,6 +89,90 @@ extension EditorModel {
     }
 
     // MARK: Changing it
+
+    /// A focus edit can be reversed independently of unrelated edits in the same recording.
+    struct SourceFocus {
+        let file: String
+        let range: Timeline.Range
+        let source: CardSource
+        let before: [SceneFile.Change]
+        let focused: [SceneFile.Change]
+    }
+
+    func sourceName(_ source: CardSource) -> String {
+        source == .me && !take.ofScreen ? "Camera" : source == .camera2 && take.ofScreen ? "Camera" : itemName(source)
+    }
+
+    func focusableSources(at time: Double) -> [CardSource] {
+        guard !original, timeline.pictureOn, !blursInRoom else { return [] }
+        let active = focusedPart(at: time)
+        let layout = layout(at: time)
+        return SceneLayout.ordered(cards(at: time)).filter { source in
+            guard let run = itemData.recorded[source]?.first(where: { $0.contains(time) }) else { return false }
+            guard let active, let layout else { return true }
+            return run.start <= active.range.start + layout.offset && run.end >= active.range.end + layout.offset
+        }
+    }
+
+    func focusedPart(at time: Double) -> SourceFocus? {
+        guard let s = layout(at: time) else { return nil }
+        let file = s.media.movie.lastPathComponent, local = time - s.offset
+        let plan = s.media.layouts(timeline)
+        return sourceFocus.last { saved in
+            saved.file == file && saved.range.contains(local) &&
+                plan.changes.filter { saved.range.contains($0.at) } == saved.focused
+        }
+    }
+
+    /// Fill the chosen stretch in the edited video. If the source starts or ends within that stretch, only use the recorded portion.
+    func focusSource(_ source: CardSource, at time: Double) {
+        guard focusableSources(at: time).contains(source), let s = layout(at: time),
+              let run = itemData.recorded[source]?.first(where: { $0.contains(time) }) else { return }
+        pause()
+        endNudge()
+        let active = focusedPart(at: time)
+        guard active?.source != source else { return }
+        let file = s.media.movie.lastPathComponent, has = cards(s.media), shape = frame
+        var plan = s.media.layouts(timeline)
+        let stretch = plan.stretch(at: time - s.offset, in: s.length).range
+        let range = active?.range ?? Timeline.Range(start: max(stretch.start, run.start - s.offset),
+                                                    end: min(stretch.end, run.end - s.offset))
+        guard range.length > 0.001 else { return }
+        if plan.changes.isEmpty { plan.changes = [.init(at: 0, scene: s.scene)] }
+        plan.changes[0].at = 0
+        plan.cut(at: range.start, in: s.length)
+        plan.cut(at: range.end, in: s.length)
+        let before = active?.before ?? plan.changes.filter { range.contains($0.at) }
+        let focused = before.map { old -> SceneFile.Change in
+            var next = old
+            next.scene = old.scene.arranged(.solo, has: has, main: source, shape)
+            next.scene.monitorSplit = nil
+            next.scene.fill = true
+            return next
+        }
+        guard focused != before else { return }
+        plan.changes.removeAll { range.contains($0.at) }
+        plan.changes.append(contentsOf: focused)
+        plan.changes.sort { $0.at < $1.at }
+        sourceFocus.append(.init(file: file, range: range, source: source, before: before, focused: focused))
+        selection = nil
+        change("Focus \(sourceName(source))") { relayout(&$0, file) { $0.changes = plan.changes } }
+        if hasSecondCamera { Task { await loadPictures() } }
+    }
+
+    func restoreSources(at time: Double) {
+        guard let active = focusedPart(at: time) else { return }
+        pause()
+        selection = nil
+        change("Restore Layout") {
+            relayout(&$0, active.file) { file in
+                file.changes.removeAll { active.range.contains($0.at) }
+                file.changes.append(contentsOf: active.before)
+                file.changes.sort { $0.at < $1.at }
+            }
+        }
+        if hasSecondCamera { Task { await loadPictures() } }
+    }
 
     /// Changes the stretch where the playhead is. `done` nil: while the mouse moves. Otherwise the drag is over, and is one undo step by that name.
     /// Every change starts from how it was before the drag, so the end of one gives no `body`: what is there stays.
@@ -142,7 +229,9 @@ extension EditorModel {
 
     /// A click on the row of layouts. Each has everything in its own place.
     func pickLayout(_ choice: LayoutChoice) {
+        layoutRequest?.cancel()
         guard !choice.on else { return }
+        pause()
         selection = nil
         lay(choice, at: head.recorded, all: true)
     }
@@ -436,7 +525,9 @@ extension EditorModel {
             guard let read = try? await maker.image(at: EditMedia.time(at)) else { return nil }
             return media.covered(read.image, file: other.media.movie, at: [at, read.actualTime.seconds])
         }
-        guard source.isScreen else { return source != .me ? nil : await media.cameraFrame(timeline, file: s.media.movie.lastPathComponent, at: t, camera: cameraAtHead, maxWidth: 1280) }
+        guard source.isScreen else {
+            return source != .me ? nil : await media.cameraFrame(timeline, file: s.media.movie.lastPathComponent, at: t, camera: s.scene.shows(.camera2) ? 1 : cameraAtHead, maxWidth: 1280)
+        }
         guard let n = source.screenNumber, let screen = s.media.file(of: n, in: s.scene) else { return nil }
         let maker = AVAssetImageGenerator(asset: AVURLAsset(url: screen.url))
         maker.maximumSize = CGSize(width: 1600, height: 1600)

@@ -11,6 +11,7 @@ struct CameraSurface<Picture: View>: View {
     var below = 0.0
     @ViewBuilder var picture: Picture
     @State private var hovering = false
+    @State private var compactSources = false
     @State private var inspectorOffset: CGSize = .zero
     @GestureState private var inspectorDrag: CGSize = .zero
 
@@ -27,15 +28,20 @@ struct CameraSurface<Picture: View>: View {
                     .opacity(controlsVisible ? 0 : 1)
             }
             if active {
-                CameraControls(model: model, scene: model.scene, home: home)
-                    .frame(maxWidth: fills ? StageLayout.Kind.over.widest : .infinity)
-                    .padding(.horizontal, margin).padding(.top, margin)
-                    .frame(maxWidth: .infinity)
-                    .onHover { full.pointer("camera", over: $0) }
-                    .opacity(controlsVisible ? 1 : 0)
-                    .allowsHitTesting(controlsVisible)
-                    .accessibilityHidden(!controlsVisible)
-                    .animation(.easeOut(duration: 0.12), value: controlsVisible)
+                HStack(spacing: 6) {
+                    if !home {
+                        LiveSourceControls(model: model, scene: model.scene, compact: compactSources)
+                    }
+                    CameraControls(model: model, scene: model.scene, home: home)
+                        .opacity(controlsVisible ? 1 : 0)
+                        .allowsHitTesting(controlsVisible)
+                        .accessibilityHidden(!controlsVisible)
+                        .animation(.easeOut(duration: 0.12), value: controlsVisible)
+                }
+                .frame(maxWidth: fills ? StageLayout.Kind.over.widest : .infinity)
+                .padding(.horizontal, margin).padding(.top, margin)
+                .frame(maxWidth: .infinity)
+                .onHover { full.pointer("camera", over: $0) }
             }
             if home, controlsVisible {
                 VStack { Spacer(minLength: 0); HomePreviewLevels(model: model) }
@@ -45,6 +51,7 @@ struct CameraSurface<Picture: View>: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: fills ? 0 : Kit.Corner.panel, style: .continuous))
         .onHover { hovering = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 430 } action: { compactSources = $0 }
         .onChange(of: active) { _, visible in if !visible { hovering = false } }
         // A phone that comes while you are here: what it can do, once.
         .onChange(of: model.jobCamera?.id) { _, now in if active, now != nil, !model.invite.isOpen { model.offerNew(.recording) } }
@@ -106,6 +113,7 @@ struct CameraControls: View {
         ViewThatFits(in: .horizontal) {
             row(compact: false)
             row(compact: true)
+            if !home { row(compact: true, devices: false) }
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -113,11 +121,11 @@ struct CameraControls: View {
         .focusable(false)
     }
 
-    private func row(compact: Bool) -> some View {
+    private func row(compact: Bool, devices: Bool = true) -> some View {
         HStack(spacing: compact ? 4 : 7) {
             // On Home the camera and the mic are in the row above the picture.
             HStack(spacing: compact ? 4 : 7) {
-                if !home {
+                if !home, devices {
                     CameraMenu(model: model, words: !compact).howTo("Camera, mic and format", model.held ?? model.cameraName ?? "No camera")
                     if SecondCameraMenu.isAvailable(model) { SecondCameraMenu(model: model, compact: compact) }
                     MicMenu(model: model, name: compact ? String((model.micName ?? "No mic").prefix(11)) : model.micName ?? "No mic")

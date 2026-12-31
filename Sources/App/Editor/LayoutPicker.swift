@@ -18,6 +18,7 @@ struct LayoutChoicesMenu: View {
         let more = edit.moreLayouts(at: time)
         if !more.isEmpty { Divider() }
         ForEach(more) { item($0) }
+        SourceFocusMenu(edit: edit, time: time)
         MonitorItems(edit: edit, time: time)
         let on = edit.fills(at: time), gaps = edit.gaps(at: time), swaps = edit.canSwap(at: time)
         let faces = edit.faces(at: time)
@@ -88,6 +89,7 @@ struct LayoutPicker: View {
                 }
             }
             Flow(spacing: 8) {
+                SourceFocusPill(edit: edit, time: time)
                 if views {
                     PillMenu {
                         ForEach(edit.layoutChoices(at: time) + edit.moreLayouts(at: time)) { choice in

@@ -4,6 +4,10 @@ Everything is plain files: JSON, QuickTime video and WAV sound. Other programs a
 
 The optional `<take>.meeting.json` beside a movie contains strings `notes`, `transcript` (timestamped speaker turns), `summary`, `provider` and `status`, an array of participant names `participants` and a Boolean `pending`. Files resolve from the take and its edit. SafeFile journals updates. Permission to send speech is local to the app and never travels with a project.
 
+The optional scene file array `pointerHistory` stores transitions in source time. Each entry has `at` in seconds and an optional `screen`, the zero based capture number. A missing screen leaves the existing layout in effect. The history is independent of presenter focus and edits. Sampling skips pauses and stores no window identifiers, text or coordinates in this array. Older scene files omit it.
+
+For two screens in the `monitors` layout, the optional scene field `monitorSplit` stores the first screen’s share of available space, clamped to 0.25 through 0.75. Without it the original layout applies. Focus uses existing scene changes. The editor’s Restore Layout shortcut is session-only.
+
 ## A project
 
 ```

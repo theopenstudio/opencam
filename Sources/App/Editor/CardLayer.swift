@@ -14,10 +14,10 @@ struct CardLayer: View {
             if seen.width > 1, !edit.playing, edit.blurTool == nil, edit.typing == nil, let stage = edit.cardStage {
                 CardsOnPicture(scene: stage.scene, frame: stage.frame, video: BlurLayer.inside(stage.area, of: LayerOnPicture.zoomed(seen, edit.timeline, at: edit.head.recorded)), seen: seen,
                                sizes: stage.sizes, mirrored: stage.mirrored, fixed: stage.fixed, ofScreen: edit.take.ofScreen, picked: edit.pickedCard, cropping: $edit.cropping,
-                               pick: { edit.pickCard($0) }, change: { edit.changeCards(done: $0, $1) }, hide: { edit.hideCard($0) }, whole: { await edit.cardPicture($0) }) { p in
+                               pick: { edit.pickCard($0) }, change: { edit.changeCards(done: $0, $1) }, hide: { edit.hideCard($0) }, whole: { await edit.cardPicture($0) }, twice: { p in
                     guard p.x >= 0, p.y >= 0, p.x <= 1, p.y <= 1 else { return }
                     edit.addNote(x: p.x, y: p.y, playing: false)
-                }
+                }, sourceName: { edit.sourceName($0) })
             }
         }
     }
@@ -30,14 +30,14 @@ struct EditorLayoutBar: View {
 
     var body: some View {
         if let stage = edit.cardStage {
+            let choices = edit.layoutChoices(at: head.recorded)
             HStack(spacing: 8) {
                 LayoutRow(sources: edit.cards(at: head.recorded), current: stage.scene, shape: edit.frame, frame: edit.frameSize, camera: stage.sizes[.me] ?? CGSize(width: 16, height: 9),
                           screen: stage.sizes[.screen(0)].map { stage.scene.visible($0).size } ?? CGSize(width: 16, height: 9), keys: edit.podcast || !edit.hasSecondCamera,
-                          own: edit.take.ofScreen ? edit.layoutChoices(at: head.recorded) : nil) { scene in
-                    if let choice = edit.layoutChoices(at: head.recorded).first(where: { $0.scene == scene }) { edit.pickLayout(choice) }
-                }
+                          ofScreen: edit.take.ofScreen, offered: choices, pick: edit.pickLayout)
                 .environment(\.screenShapes, edit.screenShapes(at: head.recorded)).environment(\.filmedKinds, edit.filmedKinds)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                SourceFocusPill(edit: edit, time: head.recorded)
                 PillMenu { LayoutPartMenu(edit: edit, time: head.recorded, scene: stage.scene) } face: { Text("This part") }
                     .fixedSize().focusable(false).howTo("Layout for a part or the whole take")
             }
@@ -71,8 +71,60 @@ struct EditorLayoutItems: View {
             ForEach(edit.layoutChoices(at: head.recorded)) { choice in
                 Toggle(choice.menuTitle, isOn: Binding(get: { choice.on }, set: { _ in edit.pickLayout(choice) }))
             }
+            SourceFocusMenu(edit: edit, time: head.recorded)
             Divider()
             LayoutPartMenu(edit: edit, time: head.recorded, scene: stage.scene)
+        }
+    }
+}
+
+struct SourceFocusPill: View {
+    @ObservedObject var edit: EditorModel
+    let time: Double
+
+    var body: some View {
+        let sources = edit.focusableSources(at: time), active = edit.focusedPart(at: time)
+        if sources.count > 1 || active != nil {
+            PillMenu {
+                SourceFocusItems(edit: edit, time: time, sources: sources, active: active)
+            } face: {
+                Image(systemName: "viewfinder")
+                Text(active.map { edit.sourceName($0.source) } ?? "Sources")
+                    .lineLimit(1).frame(maxWidth: 96)
+            }
+            .fixedSize().focusable(false).howTo("Focus a source")
+            .accessibilityLabel(active.map { "Focused source, \(edit.sourceName($0.source))" } ?? "Focus a source")
+        }
+    }
+}
+
+struct SourceFocusMenu: View {
+    @ObservedObject var edit: EditorModel
+    let time: Double
+
+    var body: some View {
+        let sources = edit.focusableSources(at: time), active = edit.focusedPart(at: time)
+        if sources.count > 1 || active != nil {
+            Menu(active.map { edit.sourceName($0.source) } ?? "Focus Source") {
+                SourceFocusItems(edit: edit, time: time, sources: sources, active: active)
+            }
+        }
+    }
+}
+
+private struct SourceFocusItems: View {
+    @ObservedObject var edit: EditorModel
+    let time: Double, sources: [CardSource], active: EditorModel.SourceFocus?
+
+    var body: some View {
+        ForEach(sources, id: \.self) { source in
+            Toggle(edit.sourceName(source), isOn: Binding(get: { active?.source == source }, set: { on in
+                if on { edit.focusSource(source, at: time) }
+            }))
+        }
+        if active != nil {
+            Divider()
+            Button("Restore Layout") { edit.restoreSources(at: time) }
         }
     }
 }

@@ -30,6 +30,64 @@ import XCTest
 
     private var screens: [CardSource] { scene.sources.filter(\.isScreen) }
 
+    func testSourceFocusPreservesInputsAndRestoresBoundedLayout() throws {
+        scene.addScreen()
+        scene.addScreen()
+        scene.resizeMonitors(9)
+        XCTAssertEqual(scene.monitorSplit, 0.75)
+        let layout = scene.scene
+        scene.focus(.screen(1))
+        XCTAssertEqual(scene.focusedSource, .screen(1))
+        XCTAssertEqual(scene.scene.shownCards, [.screen(1)])
+        scene.focus(.me)
+        XCTAssertEqual(scene.focusedSource, .me)
+        XCTAssertEqual(screens.count, 2)
+        scene.showAllSources()
+        XCTAssertNil(scene.focusedSource)
+        XCTAssertEqual(scene.scene, layout)
+        let decoded = try JSONDecoder().decode(SceneLayout.self, from: JSONEncoder().encode(layout))
+        XCTAssertEqual(decoded.monitorSplit, 0.75)
+        scene.resizeMonitors(-3)
+        XCTAssertEqual(scene.monitorSplit, 0.25)
+        for frame in [CGSize(width: 1200, height: 800), CGSize(width: 800, height: 1200)] {
+            let cells = scene.scene.places(in: frame) { _ in frame }.filter { $0.source.isScreen }
+            XCTAssertEqual(cells.count, 2)
+            guard cells.count == 2 else { return }
+            XCTAssertFalse(cells[0].box.intersects(cells[1].box))
+            XCTAssertLessThan(cells[0].box.width, cells[1].box.width)
+        }
+    }
+
+    func testTileClickUsesTopmostSourceAndLeavesDragsAlone() {
+        let display = LiveSourceTile(source: .screen(0), box: CGRect(x: 0, y: 0, width: 200, height: 100))
+        let camera = LiveSourceTile(source: .me, box: CGRect(x: 0, y: 0, width: 30, height: 30))
+        let tiles = [display, camera]
+        XCTAssertEqual(LiveSourceTile.clicked(tiles, at: CGPoint(x: 12, y: 12), from: CGPoint(x: 11, y: 11)), .me)
+        XCTAssertEqual(LiveSourceTile.clicked(tiles, at: CGPoint(x: 60, y: 50), from: CGPoint(x: 60, y: 50)), .screen(0))
+        XCTAssertNil(LiveSourceTile.clicked(tiles, at: CGPoint(x: 33, y: 12), from: CGPoint(x: 31, y: 7)))
+        XCTAssertNil(LiveSourceTile.clicked(tiles, at: CGPoint(x: 31, y: 12), from: CGPoint(x: 29, y: 12)))
+    }
+
+    func testEqualDisplayNamesGetDistinctLabels() {
+        let choices = LiveSourceChoice.disambiguated([
+            .init(source: .screen(0), name: "DELL", icon: "display"),
+            .init(source: .screen(1), name: "Grok Bot", icon: "macwindow"),
+            .init(source: .screen(2), name: "DELL", icon: "display")
+        ])
+        XCTAssertEqual(choices.map(\.name), ["DELL 1", "Grok Bot", "DELL 2"])
+        XCTAssertEqual(choices.map(\.icon), ["display", "macwindow", "display"])
+    }
+
+    func testDisplayBatchSkipsDuplicateIDs() async {
+        var askedFor: [CGDirectDisplayID] = []
+        await scene.addDisplays([23, 23, 48]) { capture, id in
+            askedFor.append(id)
+            capture.onChange?(self.wide, nil)
+        }
+        XCTAssertEqual(askedFor, [23, 48])
+        XCTAssertEqual(screens, [.screen(0), .screen(1)])
+    }
+
     func testEveryClickAddsOneMoreSideBySideWithYou() {
         scene.addScreen()
         XCTAssertEqual(screens, [.screen(0)])

@@ -30,6 +30,7 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     /// The camera for reference that sends nothing. The Mac's own does that when its lid is closed.
     private var quiet: String?  // main
     private var wantsFrame: ((CVPixelBuffer) -> Void)?  // lock
+    private var wantsThumbnail: ((CGImage) -> Void)?  // lock
     private var lastFrames = Date()  // main
     package var noReference: Bool { ownCard && quiet != nil }
     package private(set) var currentFiles: TakeFiles?
@@ -104,7 +105,17 @@ package final class CaptureEngine: NSObject, CaptureControlling {
     private var face: AVSampleBufferDisplayLayer?, inPill: AVSampleBufferDisplayLayer?
     private let small = SmallPictures()
     private var liveWriter: TakeWriter?
+    package func writingCamera(second: Bool) -> Bool {
+        let signal = lock.withLock { second ? liveSecond?.videoActivity : liveWriter?.videoActivity }
+        return signal?.recent == true
+    }
+
     private var liveSecond: SecondWriter?
+    private var secondPreviewSink: ((CVPixelBuffer) -> Void)?
+    package func watchAngle(_ sink: ((CVPixelBuffer) -> Void)?) {
+        lock.withLock { secondPreviewSink = sink }
+    }
+
     private var _onFilm: ((CVPixelBuffer, CMTime?) -> Void)?
     private var films = CameraJob.saved.kind != nil
     /// A moment on the second camera's clock, in the take. nil: no take.
@@ -125,6 +136,8 @@ package final class CaptureEngine: NSObject, CaptureControlling {
 
     /// The camera's next frame, once, in the background.
     package func nextFrame(_ done: @escaping (CVPixelBuffer) -> Void) { lock.withLock { wantsFrame = done } }
+    /// The next camera frame as a small image. Independent of the callback that finds faces.
+    package func nextThumbnail(_ done: @escaping (CGImage) -> Void) { lock.withLock { wantsThumbnail = done } }
     /// Camera 2's next frame, once, in the background.
     package func nextSecondFrame(_ done: @escaping (CVPixelBuffer) -> Void) { second?.nextFrame(done) }
     /// Shows camera 2, while something asks for it.
@@ -1139,6 +1152,8 @@ extension CaptureEngine: AVCaptureVideoDataOutputSampleBufferDelegate, AVCapture
         let shows = lock.withLock { [face, inPill].compactMap { $0 } }
         if !shows.isEmpty, let pixels = CMSampleBufferGetImageBuffer(sb) { for layer in shows { SecondCapture.show(pixels, in: layer) } }
         if let done = lock.withLock({ defer { wantsFrame = nil }; return wantsFrame }), let pixels = CMSampleBufferGetImageBuffer(sb) { done(pixels) }
+        if let thumbnail = lock.withLock({ defer { wantsThumbnail = nil }; return wantsThumbnail }),
+           let pixels = CMSampleBufferGetImageBuffer(sb) { small.make(pixels, limit: 320, thumbnail) }
         if let take, let pixels = CMSampleBufferGetImageBuffer(sb), let tap = pictureTap,
            let t = take.map(time)?.seconds,
            t >= lastPicture + SmallPictures.every || t < lastPicture {
@@ -1234,8 +1249,9 @@ extension CaptureEngine {
 
     /// A picture of the second camera, on its queue.
     func gotSecond(_ sb: CMSampleBuffer) {
-        let (two, film, time) = lock.withLock { (liveSecond, films ? _onFilm : nil, secondTime) }
+        let (two, film, time, sink) = lock.withLock { (liveSecond, films ? _onFilm : nil, secondTime, films ? nil : secondPreviewSink) }
         two?.appendVideo(sb)
+        if let sink, let pixels = CMSampleBufferGetImageBuffer(sb) { sink(pixels) }
         if let film, let pixels = CMSampleBufferGetImageBuffer(sb) { film(pixels, time?(CMSampleBufferGetPresentationTimeStamp(sb))) }
     }
 

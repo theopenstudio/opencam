@@ -146,6 +146,37 @@ struct BarAxis {
     var closed: Bool { !gone.isEmpty }
 }
 
+/// One edge moves while the other stays at its original take time.
+enum BarSelectionEdge: CaseIterable {
+    case left, right
+
+    func time(in span: ClosedRange<Double>) -> Double { self == .left ? span.lowerBound : span.upperBound }
+    func anchor(in span: ClosedRange<Double>) -> Double { self == .left ? span.upperBound : span.lowerBound }
+
+    static func hit(_ x: Double, left: Double, right: Double, width: Double) -> Self? {
+        let edges: [(Self, Double)] = [(.left, left), (.right, right)]
+        return edges.filter { $0.1 >= -2 && $0.1 <= width + 2 && abs(x - $0.1) <= 7 }
+            .min { abs(x - $0.1) < abs(x - $1.1) }?.0
+    }
+
+    func resized(to t: Double, anchor: Double, duration: Double) -> ClosedRange<Double> {
+        let bound = min(max(anchor, 0), duration)
+        let time = min(max(t, 0), duration)
+        let minimum = min(0.01, duration)
+        return self == .left
+            ? min(time, max(0, bound - minimum))...bound
+            : bound...max(time, min(duration, bound + minimum))
+    }
+
+    /// Points per second near the edge of the viewport. A held pointer can keep extending the range.
+    static func scrollSpeed(at x: Double, width: Double) -> Double {
+        let edge = min(40, width / 4)
+        guard edge > 0 else { return 0 }
+        let pressure = x < edge ? (x - edge) / edge : x > width - edge ? (x - width + edge) / edge : 0
+        return min(max(pressure, -1), 1) * 540
+    }
+}
+
 /// The take as it is recorded. Large: the last part, a block for each sentence with its words. Thin: all of it.
 struct TimelineStrip: View {
     let model: AppModel
@@ -154,8 +185,19 @@ struct TimelineStrip: View {
     /// Where the large part started when a drag began. It stays there until the drag ends.
     @State private var held: Double?
 
-    private enum Pull { case mark, pick, pan(Double), view }
+    private struct EdgeDrag {
+        let edge: BarSelectionEdge, anchor: Double, offset: Double
+        var x: Double
+    }
+
+    private enum Pull { case mark, pick, pan(Double), view, edge(EdgeDrag) }
     @State private var pull: Pull?
+    @State private var hoverPoint: CGPoint?
+
+    private var edgeDrag: EdgeDrag? {
+        if case let .edge(drag)? = pull { return drag }
+        return nil
+    }
     private var duration: Double { clock.take?.duration ?? 0 }
     /// Only while paused, cuts can be closed up. While recording they always show.
     private var axis: BarAxis {
@@ -180,8 +222,22 @@ struct TimelineStrip: View {
             GeometryReader { geo in
                 Canvas { draw($0, $1) }
                     .contentShape(Rectangle())
+                    .pointer(edgeDrag != nil || hoverPoint.flatMap { hit($0, width: geo.size.width) } != nil ? .sideways : nil)
+                    .onContinuousHover { phase in
+                        if case let .active(point) = phase { hoverPoint = point } else { hoverPoint = nil }
+                    }
                     .gesture(drag(geo.size.width))
                     .overlay { Wheel { x, y, pinch, at in wheel(x, y, pinch, at) } }
+                    .task(id: edgeDrag != nil) {
+                        guard edgeDrag != nil else { return }
+                        let tick = 1.0 / 60
+                        while !Task.isCancelled {
+                            try? await Task.sleep(for: .seconds(tick))
+                            guard !Task.isCancelled, model.pausedHere, let edgeDrag else { return }
+                            let speed = BarSelectionEdge.scrollSpeed(at: edgeDrag.x, width: clock.place.width)
+                            if speed != 0 { scrollEdge(by: speed * tick, edgeDrag) }
+                        }
+                    }
                     .onAppear { clock.place.width = geo.size.width }
                     .onChange(of: geo.size.width) { clock.place.width = $1 }
             }
@@ -199,11 +255,35 @@ struct TimelineStrip: View {
 
     private func wheel(_ x: Double, _ y: Double, _ pinch: Double, _ at: Double) {
         guard length > 0 else { return }
-        if pinch != 0 {
+        if let edgeDrag {
+            if pinch == 0 { scrollEdge(by: -x, edgeDrag) }
+        } else if pinch != 0 {
             clock.place.zoom(by: max(0.2, 1 + pinch), length, around: start + at / perSecond)
         } else {
             clock.place.scroll(to: start - (abs(x) > abs(y) ? x : y) / perSecond, length)
         }
+    }
+
+    private func hit(_ point: CGPoint, width: Double) -> BarSelectionEdge? {
+        guard model.pausedHere, point.y >= ruler, point.y < large, let pick = clock.bar.picked else { return nil }
+        return BarSelectionEdge.hit(point.x, left: x(pick.lowerBound), right: x(pick.upperBound), width: width)
+    }
+
+    private func x(_ time: Double) -> Double { (axis.shown(time) - start) * perSecond }
+
+    private func moveEdge(_ drag: EdgeDrag) {
+        guard model.pausedHere else { return }
+        let timeline = axis
+        let pixel = min(max(drag.x + drag.offset, 0), clock.place.width)
+        let barTime = min(timeline.length, start + pixel / perSecond)
+        let new = drag.edge.resized(to: timeline.taken(barTime), anchor: drag.anchor, duration: duration)
+        if new != clock.bar.picked { clock.bar.picked = new }
+    }
+
+    private func scrollEdge(by pixels: Double, _ drag: EdgeDrag) {
+        guard !clock.place.whole, pixels != 0 else { return }
+        clock.place.scroll(to: start + pixels / perSecond, length)
+        moveEdge(drag)
     }
 
     /// Marks move. Anywhere else on the large part picks what can be cut. The times and the thin bar move the view.
@@ -214,9 +294,18 @@ struct TimelineStrip: View {
                 let axis = axis
                 let x = Double(drag.startLocation.x), moved = abs(drag.translation.width) < 2 ? 0 : Double(drag.translation.width)
                 if pull == nil {
-                    if drag.startLocation.y >= large { pull = .view } else if drag.startLocation.y < ruler { pull = .pan(start) } else { held = start }
+                    if let edge = hit(drag.startLocation, width: width), let picked = clock.bar.picked {
+                        pull = .edge(EdgeDrag(edge: edge, anchor: edge.anchor(in: picked),
+                                              offset: self.x(edge.time(in: picked)) - x, x: x))
+                    } else if drag.startLocation.y >= large { pull = .view }
+                    else if drag.startLocation.y < ruler { pull = .pan(start) }
+                    else { held = start }
                 }
                 switch pull {
+                case var .edge(edge)?:
+                    edge.x = x + moved
+                    pull = .edge(edge)
+                    if moved != 0 { moveEdge(edge) }
                 case .view?:
                     if !clock.place.whole { clock.place.scroll(to: (x + moved) * max(length, 30) / width - width / perSecond / 2, length) }
                 case let .pan(from)?: if moved != 0 { clock.place.scroll(to: from - moved / perSecond, length) }
@@ -415,6 +504,18 @@ struct TimelineStrip: View {
             let path = Path(roundedRect: box(picked.lowerBound, picked.upperBound, inset: 1), cornerRadius: 5)
             context.fill(path, with: .color(.white.opacity(0.15)))
             context.stroke(path, with: .color(.white), style: .init(lineWidth: 2, dash: [2, 2]))
+            if model.pausedHere {
+                let hovered = hoverPoint.flatMap { hit($0, width: size.width) }
+                for edge in BarSelectionEdge.allCases {
+                    let px = x(edge.time(in: picked))
+                    if px >= -2, px <= size.width + 2 {
+                        let on = hovered == edge || edgeDrag?.edge == edge
+                        let middle = min(max(px, 3), size.width - 3)
+                        let grip = CGRect(x: middle - 3, y: body.midY - 9, width: 6, height: 18)
+                        context.fill(Path(roundedRect: grip, cornerRadius: 3), with: .color(.white.opacity(on ? 1 : 0.7)))
+                    }
+                }
+            }
         }
         if let span = clock.selected, axis.shown(span.upperBound) >= from {
             let frame = span.lowerBound == span.upperBound

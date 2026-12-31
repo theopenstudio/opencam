@@ -24,13 +24,18 @@ extension SceneModel {
         displayPicker = nil
     }
 
+    func sharesDisplay(_ id: CGDirectDisplayID) -> Bool {
+        screen.monitorID == id || monitors.values.contains { $0.monitorID == id }
+    }
+
     func addDisplays(_ ids: [CGDirectDisplayID], share: (ScreenCapture, CGDirectDisplayID) async throws -> Void = { try await $0.share($1) }) async {
         guard !addingDisplays else { return }
         addingDisplays = true
         defer { addingDisplays = false }
-        for id in ids {
+        var seen = Set<CGDirectDisplayID>()
+        for id in ids where seen.insert(id).inserted {
             guard screenCount < Self.most else { break }
-            if shared.contains(where: { capture(of: $0)?.monitorID == id }) { continue }
+            if sharesDisplay(id) { continue }
             var target: ScreenCapture?
             addScreen { target = $0 }
             guard let target else { break }
@@ -60,7 +65,7 @@ struct DisplayPicker: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 190))], spacing: 12) {
                     ForEach(displays) { display in
-                        let shared = scene.shared.contains { scene.capture(of: $0)?.monitorID == display.id }
+                        let shared = scene.sharesDisplay(display.id)
                         let on = picked.contains(display.id)
                         Button { picked.formSymmetricDifference([display.id]) } label: {
                             MonitorTile(monitor: display, picture: images[display.id], width: 190, on: shared || on)

@@ -108,7 +108,18 @@ extension SceneLayout {
         let screens = there.filter(\.source.isScreen), people = there.filter { !$0.source.isScreen }
         guard let main = screens.first else { return [] }
         var out: [Place]
-        if arrangement == .monitors {
+        if arrangement == .monitors, screens.count == 2, let monitorSplit {
+            let first = CGFloat(Self.boundedSplit(monitorSplit))
+            let room = (tall ? H : W) - 3 * gap
+            let all = screens.sorted { ($0.source.screenNumber ?? 0) < ($1.source.screenNumber ?? 0) }
+            out = all.enumerated().map { index, card in
+                let span = room * (index == 0 ? first : 1 - first)
+                let start = index == 0 ? gap : gap * 2 + room * first
+                let cell = tall ? CGRect(x: gap, y: start, width: W - gap * 2, height: span)
+                                : CGRect(x: start, y: gap, width: span, height: H - gap * 2)
+                return put(card, cell, corner)
+            }
+        } else if arrangement == .monitors {
             // As they are numbered, so nothing changes places when the mouse goes to another one.
             let all = screens.sorted { ($0.source.screenNumber ?? 0) < ($1.source.screenNumber ?? 0) }, n = CGFloat(all.count)
             // As close together as they fit, in the middle.

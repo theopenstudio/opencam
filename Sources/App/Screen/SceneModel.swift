@@ -181,7 +181,15 @@ final class SceneModel: ObservableObject {
     /// When the size last changed, which starts a new file a moment later.
     private var resized: Double?
     private(set) var file = SceneFile()
+    private let pointerHistory = PointerHistory()
+
+    var recordedFile: SceneFile {
+        var out = file
+        if !pointerHistory.changes.isEmpty { out.pointerHistory = pointerHistory.changes }
+        return out
+    }
     /// Presenter mode is on. Noted on every change of the take from then.
+    var keepsPresenterLayout: () -> Bool = { false }
     var presenting = false { didSet { if presenting != oldValue { onMoved?() } } }
 
     /// Presenter mode, a screen or a person changed the layout, not the person's own hand: there is no step to undo for it.
@@ -189,13 +197,15 @@ final class SceneModel: ObservableObject {
     /// Before something changes. true: something is being dragged.
     var willChange: ((Bool) -> Void)?
 
-    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, gaps: Bool, faces: FaceShape, ground: Ground?, screenSide: ScreenSide?, file: SceneFile; var filmed: FilmedScreen? = nil }
-    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, gaps: gaps, faces: faces, ground: ground, screenSide: screenSide, file: file, filmed: filmed) }
+    struct Saved { let mode: SceneLayout.Mode, boxes: [SceneLayout.Mode: SceneLayout.Box], stack: SceneLayout.Stack, arrangement: Arrangement?, cards: [Card]?, fill: Bool, gaps: Bool, faces: FaceShape, ground: Ground?, screenSide: ScreenSide?, file: SceneFile; var filmed: FilmedScreen? = nil; var splitShare: Double? = nil; var beforeFocus: SceneLayout? = nil }
+    var saved: Saved { .init(mode: mode, boxes: boxes, stack: stack, arrangement: arrangement, cards: cards, fill: fill, gaps: gaps, faces: faces, ground: ground, screenSide: screenSide, file: file, filmed: filmed, splitShare: splitShare, beforeFocus: beforeFocus) }
 
     /// Back to how it was, as if it never changed.
     func restore(_ old: Saved) {
         guard old.mode == .camera || hasScreen else { return }
         mode = old.mode
+        splitShare = old.splitShare
+        beforeFocus = old.beforeFocus
         arrangement = old.arrangement
         cards = old.cards
         screenSide = old.screenSide
@@ -246,10 +256,49 @@ final class SceneModel: ObservableObject {
         hides(screen)
     }
 
+    @Published private var splitShare: Double?
+    var monitorSplit: Double { splitShare ?? 0.5 }
+    @Published var previewSourceTiles: [LiveSourceTile] = []
+    @Published private var beforeFocus: SceneLayout?
+    var focusedSource: CardSource? {
+        guard beforeFocus != nil, scene.shownCards.count == 1, let one = scene.shownCards.first, sources.contains(one) else { return nil }
+        return one
+    }
+
+    func focus(_ source: CardSource) {
+        guard sources.contains(source), sources.count > 1, focusedSource != source else { return }
+        let prior = beforeFocus ?? scene
+        let target = scene.arranged(.solo, has: sources, main: source, frame)
+        use(target)
+        beforeFocus = prior
+    }
+
+    func showAllSources() {
+        let saved = beforeFocus
+        beforeFocus = nil
+        if let saved, Set(saved.shownCards) == Set(sources) {
+            use(saved)
+        } else {
+            let screens = sources.filter(\.isScreen).count
+            use(scene.arranged(screens > 1 ? .monitors : frame == .tall ? .stack : sources.count > 2 ? .speaker : .side, has: sources, main: scene.mainScreen, frame))
+        }
+    }
+
+    func resizeMonitors(_ fraction: Double) {
+        guard arrangement == .monitors, scene.shownCards.filter(\.isScreen).count == 2 else { return }
+        let value = SceneLayout.boundedSplit(fraction)
+        guard value != splitShare else { return }
+        willChange?(true)
+        splitShare = value
+        changed()
+    }
+
     var scene: SceneLayout {
-        SceneLayout(mode: mode, box: box, crop: crop, fill: (arrangement != nil || mode == .background) && fill ? true : nil, source: source, files: fileNumbers,
+        var result = SceneLayout(mode: mode, box: box, crop: crop, fill: (arrangement != nil || mode == .background) && fill ? true : nil, source: source, files: fileNumbers,
                     zoom: zoom > 1.0001 ? zoom : nil, panX: zoom > 1.0001 && panX != 0 ? panX : nil, panY: zoom > 1.0001 && panY != 0 ? panY : nil,
                     stack: stacked ? stack : nil, arrangement: arrangement, cards: cards, screenSide: arrangement == nil ? nil : screenSide, gaps: arrangement == nil ? nil : gaps, faces: arrangement == nil || faces == .circle ? nil : faces, behind: podcast ? ground?.file : nil)
+        if arrangement == .monitors { result.monitorSplit = splitShare }
+        return result
     }
     var stacked: Bool { frame == .tall && arrangement == nil && mode != .camera }
     func isMode(_ one: SceneLayout.Mode) -> Bool { arrangement == nil && mode == one }
@@ -281,8 +330,10 @@ final class SceneModel: ObservableObject {
         guard let last = monitorFiles.filter({ $0.value != 0 }).keys.max() else { return nil }
         return (1...last).map { monitorFiles[$0] ?? 0 }
     }
+    var soloAngle = false { didSet { if oldValue != soloAngle { follow() } } }
     private func follow() {
-        let now: [CardSource] = podcast ? (secondSize == nil ? [] : [.camera2]) + linked.map { .guest($0) } : []
+        let camera: [CardSource] = (podcast || soloAngle) && secondSize != nil ? [.camera2] : []
+        let now: [CardSource] = camera + (podcast ? linked.map { .guest($0) } : [])
         if now != others { others = now }
     }
     /// Camera 2 shows in the picture.
@@ -340,6 +391,8 @@ final class SceneModel: ObservableObject {
     }
 
     private func lay(_ new: SceneLayout) {
+        beforeFocus = nil
+        splitShare = new.monitorSplit
         mode = new.mode
         arrangement = new.arrangement
         // Faces are the shape picked here, also in a layout from before it was picked.
@@ -628,7 +681,9 @@ final class SceneModel: ObservableObject {
             // With other monitors still in the take, only this one's card goes.
             if others { soundAndKeysOff() } else if !first { gone(.screen(0), had: had) }
         } else {
-            if let wanted { lay(wanted) } else if first, arrangement != nil { lay(scene.showing(.screen(0), has: sources, frame)) }
+            if !keepsPresenterLayout() {
+                if let wanted { lay(wanted) } else if first, arrangement != nil { lay(scene.showing(.screen(0), has: sources, frame)) }
+            }
             wanted = nil
             callCame()
             keysOn()
@@ -719,7 +774,7 @@ final class SceneModel: ObservableObject {
         let new = monitorSizes[n] == nil
         if monitorSizes[n] != size { monitorResized[n] = time?() }
         monitorSizes[n] = size
-        if new, added.contains(n) { joined() }
+        if new, added.contains(n), !keepsPresenterLayout() { joined() }
         onLayout?()
         onShared?()
     }
@@ -817,13 +872,22 @@ final class SceneModel: ObservableObject {
     }
 
     /// The take has begun: each monitor beside `screen` is written too, on the same clock.
-    func beginMonitors(_ movie: URL, time: @escaping () -> CMTime?) {
+    func beginMonitors(_ movie: URL, pointerTime: (() -> CMTime?)? = nil, time: @escaping () -> CMTime?) {
         taking = (movie, time)
         for (n, capture) in monitors { record(n, capture) }
+        pointerHistory.begin(time: pointerTime ?? time) { [weak self] in
+            guard let self else { return [] }
+            return self.shared.compactMap { source in
+                guard let n = source.screenNumber, let capture = self.capture(of: source) else { return nil }
+                return PointerHistory.Source(screen: n, display: capture.monitorID,
+                                             windows: capture.sharedWindowIDs, processes: capture.sharedProcessIDs)
+            }
+        }
     }
 
     /// Closes the files of every screen. `done` hears on the main thread what went wrong with `screen`, with its sound, and with another monitor.
     func finish(at end: Double, done: @escaping (String?, String?, String?) -> Void) {
+        pointerHistory.finish(at: end)
         let all = monitors.merging(stopped) { a, _ in a }
         taking = nil
         stopped = [:]
@@ -882,15 +946,25 @@ struct ScreenMenu: View {
     /// A take records it now.
     var recording = false
     @ObservedObject var hidden = HiddenFromScreen.shared
+    var focusChoices: [LiveSourceChoice] = []
     /// Home shows its own picture card in place of the words.
     var tip = true
 
     var body: some View {
-        let shared = scene.hideScreen, said = hidden.said(shared)
+        let shared = scene.hideScreen, said = hidden.said(shared).map { "Privacy: " + $0 }
         let fills = LayoutChoices.canFill(scene.scene)
         // Only a desk or a board is there: nothing of the Mac shows, so there is nothing to hide.
         let desk = scene.screenCount == 0 ? scene.filmed?.kind : nil
         PillMenu {
+            if focusChoices.count > 1 {
+                if scene.focusedSource != nil { Button("Show all sources") { scene.showAllSources() } }
+                ForEach(focusChoices) { choice in
+                    Button { scene.focus(choice.source) } label: {
+                        Label("Focus \(choice.name)", systemImage: scene.focusedSource == choice.source ? "checkmark" : choice.icon)
+                    }
+                }
+                Divider()
+            }
             Button("Add screen...") { scene.pickScreens() }
             if scene.screenCount > 0 { Button("Change screen...") { scene.chooseScreen() } }
             if scene.screenCount > 1 {
@@ -1028,7 +1102,12 @@ struct SceneBar: View {
     var body: some View {
         HStack(spacing: compact ? 4 : 7) {
             if screens {
-                if !scene.hasScreen { AddScreenButton(scene: scene, compact: compact) } else { ScreenMenu(scene: scene, compact: compact, recording: model.state == .recording) }
+                if !scene.hasScreen {
+                    AddScreenButton(scene: scene, compact: compact)
+                } else {
+                    ScreenMenu(scene: scene, compact: compact, recording: model.state == .recording,
+                               focusChoices: LiveSourceChoice.available(in: model))
+                }
             }
             PillMenu {
                 Picker("Frame", selection: $scene.frame) { ForEach(FrameShape.allCases) { Text($0.label).tag($0) } }
