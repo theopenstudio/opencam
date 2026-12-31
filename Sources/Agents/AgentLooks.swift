@@ -102,6 +102,7 @@ extension AgentServer {
             if !Set(wanted).isSubset(of: Set((t.layers ?? []).map(\.id))), AgentNote.waiting(in: folder).contains(where: { $0.note?.take == take.id && $0.note?.layers != nil }) {
                 throw JobTrouble("OpenCam hasn't put your layers on the take yet. It does when the person is done recording or moving something. Wait a little, then call check_layers again.")
             }
+            t = try visibleNotes(in: t)
             let mine = (t.layers ?? []).filter { $0.by == job && $0.isUsable }.sorted { ($0.start, $0.end, $0.id) < ($1.start, $1.end, $1.id) }
             // The person may have deleted one meanwhile. That is fine, and it can't be looked at.
             guard !mine.isEmpty else {

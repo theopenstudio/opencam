@@ -41,6 +41,8 @@ package struct JobLaid: Equatable, Sendable {
 package extension Job {
     /// The words every job from Make Overlays starts with.
     static let overlaysStart = "Add overlays to this take"
+    static let approvedOverlaysStart = overlaysStart + " using only these approved suggestions"
+    var approvedOnly: Bool { sentence.hasPrefix(Self.approvedOverlaysStart) }
     /// It was sent by Make Overlays.
     var isFromOverlays: Bool { sentence.hasPrefix(Self.overlaysStart) }
     /// It made no video, and isn't meant to: what it makes is on the take.
