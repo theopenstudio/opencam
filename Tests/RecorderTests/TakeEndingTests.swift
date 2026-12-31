@@ -417,6 +417,62 @@ final class TakeEndingTests: XCTestCase {
         XCTAssertNotNil(Take.load(for: files.movie))
     }
 
+    func testFloatingControlsFollowTheTakeWithoutHidingStudio() async throws {
+        let window = NSWindow(contentRect: CGRect(x: 70, y: 90, width: 700, height: 500),
+                              styleMask: [.titled, .miniaturizable], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        model.window = window
+        defer { model.window = nil; window.close() }
+        let frame = window.frame, controls = model.floatingControls
+        func needed(_ active: Bool = true, minimized: Bool = false) -> Bool {
+            controls.needed(active: active, minimized: minimized)
+        }
+        XCTAssertFalse(needed(false))
+        let files = try take()
+        XCTAssertFalse(needed())
+        XCTAssertTrue(needed(false))
+        XCTAssertTrue(needed(minimized: true))
+        model.pressPause()
+        XCTAssertTrue(needed(false))
+        XCTAssertTrue(needed(minimized: true))
+        model.go(.cutting)
+        XCTAssertTrue(needed())
+        model.backToTake()
+        XCTAssertFalse(needed())
+        present.useStudioSources([])
+        XCTAssertFalse(needed(false), "Presenter is starting")
+        try await wait("presenting") { self.present.isOn }
+        XCTAssertFalse(needed(false, minimized: true))
+        present.back()
+        XCTAssertTrue(needed(false))
+        XCTAssertFalse(model.windowAway)
+        XCTAssertEqual(window.frame, frame)
+        goesOn(files, .paused)
+        var panels: [SnippetPanel] = []
+        controls.orderFront = { panels.append($0) }
+        defer { controls.orderFront = nil }
+        model.go(.cutting)
+        controls.sync()
+        XCTAssertTrue(controls.showing)
+        XCTAssertEqual(panels.count, 1, "Changing pages or switching apps reuses one panel")
+        model.end(.session)
+        XCTAssertEqual(model.ending?.why, .session)
+        XCTAssertEqual(panels.count, 2, "Confirm beside the controls")
+        for panel in panels {
+            XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+            XCTAssertFalse(panel.canBecomeKey)
+            XCTAssertFalse(panel.canBecomeMain)
+            XCTAssertFalse(panel.hidesOnDeactivate)
+            XCTAssertFalse(panel.isVisible)
+        }
+        model.endAnyway()
+        XCTAssertFalse(controls.showing)
+        XCTAssertFalse(needed(false, minimized: true))
+        try await saved(files)
+        XCTAssertFalse(window.isVisible)
+        XCTAssertEqual(window.frame, frame)
+    }
+
     func testClosingTheWindowHidesItWhileItRecords() async throws {
         // Never shown.
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.titled, .closable], backing: .buffered, defer: true)
@@ -427,6 +483,7 @@ final class TakeEndingTests: XCTestCase {
         let files = try take()
         XCTAssertFalse(model.windowKeeper.windowShouldClose(window))
         XCTAssertTrue(model.windowAway)
+        XCTAssertTrue(model.floatingControls.needed(active: true, minimized: false))
         XCTAssertNil(model.ending, "Nothing to ask")
         goesOn(files)
         model.window = nil

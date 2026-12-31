@@ -4,6 +4,7 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 
 ## 1.148 (2026-12-30)
 
+- Recording controls float automatically outside Studio, even while paused. Confirm End Session without switching apps.
 - Presenter keeps selected Studio shares and hidden faces in place. Add screen opens after Studio hides, even with no current share.
 - Settings, Storage makes separate, verified copies of the full recording library on demand or after saving a recording. The backup log and restore guide explain how to check and reopen a copy (ARI-1406).
 

@@ -1,5 +1,6 @@
 import AppKit
 import Capture
+import Combine
 import SwiftUI
 
 struct SessionEnd: View {
@@ -14,29 +15,92 @@ struct SessionEnd: View {
     }
 }
 
-@MainActor final class FloatingControls {
+@MainActor final class FloatingControls: ObservableObject {
     unowned let app: AppModel
     private var panel: SnippetPanel?
+    private var question: SnippetPanel?
+    private var origin: CGPoint?
+    private var watching = Set<AnyCancellable>()
+    // Tests can inspect the real panels without putting them on the desktop.
+    var orderFront: ((SnippetPanel) -> Void)? = SnippetWindows.isOff ? nil : { $0.orderFrontRegardless() }
+    @Published private(set) var showing = false
 
-    init(_ app: AppModel) { self.app = app }
-
-    func show() {
-        guard app.isTaking, !app.present.isAway, !SnippetWindows.isOff else { return }
-        let host = SnippetHost(rootView: MiniTransport(app: app))
-        host.drags = true
-        let new = SnippetPanel(host, level: .floating, moves: true)
-        if let room = app.window?.screen?.visibleFrame {
-            new.setFrameOrigin(CGPoint(x: room.midX - new.frame.width / 2, y: room.maxY - 72))
+    init(_ app: AppModel) {
+        self.app = app
+        let center = NotificationCenter.default
+        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification,
+                     NSApplication.didHideNotification, NSApplication.didUnhideNotification,
+                     NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
+            center.publisher(for: name).receive(on: DispatchQueue.main).sink { [weak self] note in
+                guard let self else { return }
+                if let window = note.object as? NSWindow, window !== self.app.window { return }
+                self.sync()
+            }.store(in: &watching)
         }
-        panel?.close()
-        panel = new
-        new.orderFrontRegardless()
+    }
+
+    // Only the explicit window button changes Studio's visibility.
+    func show() {
+        guard app.isTaking, app.present.phase == .off, !SnippetWindows.isOff else { return }
         app.hideWindow()
     }
 
-    func dismiss() {
-        panel?.close()
-        panel = nil
+    func needed(active: Bool, minimized: Bool) -> Bool {
+        app.isTaking && app.present.phase == .off &&
+            (app.windowAway || app.looking != nil || !active || minimized)
+    }
+
+    func sync() {
+        guard let orderFront, let window = app.window,
+              needed(active: NSApp.isActive && !NSApp.isHidden, minimized: window.isMiniaturized) else {
+            dismiss()
+            if !app.isTaking { origin = nil }
+            return
+        }
+        if panel == nil {
+            let host = SnippetHost(rootView: MiniTransport(app: app))
+            host.drags = true
+            let new = SnippetPanel(host, level: .floating, moves: true)
+            if let room = (window.screen ?? NSScreen.main)?.visibleFrame {
+                let start = origin ?? CGPoint(x: room.midX - new.frame.width / 2, y: room.maxY - 72)
+                let screen = NSScreen.screens.first { $0.visibleFrame.contains(start) }?.visibleFrame ?? room
+                new.setFrameOrigin(SnippetPlaces.kept(CGRect(origin: start, size: new.frame.size), in: screen).origin)
+            }
+            panel = new
+            orderFront(new)
+            showing = true
+        }
+        updateQuestion()
+    }
+
+    // Keep the other app active while confirming End Session. Neither panel takes keys.
+    func updateQuestion() {
+        guard let panel, let end = app.ending, end.why == .session else {
+            question?.close()
+            question = nil
+            return
+        }
+        guard question == nil else { return }
+        let card = EndCard(question: end, keep: app.keepRecording, yes: app.endAnyway)
+            .padding(16).icy(18).environment(\.colorScheme, .dark)
+        let prompt = SnippetPanel(SnippetHost(rootView: card), level: .floating)
+        let room = panel.screen?.visibleFrame ?? panel.frame
+        let below = panel.frame.minY - prompt.frame.height
+        let point = CGPoint(x: panel.frame.midX - prompt.frame.width / 2,
+                            y: below >= room.minY ? below : panel.frame.maxY)
+        prompt.setFrameOrigin(SnippetPlaces.kept(CGRect(origin: point, size: prompt.frame.size), in: room).origin)
+        question = prompt
+        orderFront?(prompt)
+    }
+
+    private func dismiss() {
+        guard let panel else { return }
+        origin = panel.frame.origin
+        question?.close()
+        question = nil
+        panel.close()
+        self.panel = nil
+        showing = false
     }
 }
 
@@ -51,14 +115,13 @@ struct MiniTransport: View {
             item(app.state == .paused ? "play.fill" : "pause.fill", app.state == .paused ? "Resume" : "Pause") { app.pressPause() }
             item(app.muted ? "mic.slash.fill" : "mic.fill", app.muted ? "Unmute" : "Mute") { app.toggleMute() }
             item("bookmark.fill", "Marker") { app.marker() }
-            item(PresenterModeButton.icon, "Presenter mode") { app.showWindow(); app.present.toggle() }
+            item(PresenterModeButton.icon, "Presenter mode") { app.backToTake(); app.showWindow(); app.present.toggle() }
             item("plus.rectangle.on.rectangle", "Add screen") { app.scene.pickScreens() }
             item("camera", "Copy screenshot") { app.copyDisplay() }
             item("arrow.uturn.backward", "Back to Studio") { app.showWindow(); app.backToTake() }
         }
         .padding(.horizontal, 12).frame(height: 44).foregroundStyle(.white).icy(22)
         .environment(\.colorScheme, .dark)
-        .onChange(of: app.isTaking) { _, taking in if !taking { app.showWindow(front: false) } }
     }
 
     private func item(_ icon: String, _ name: String, _ action: @escaping () -> Void) -> some View {

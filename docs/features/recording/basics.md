@@ -74,7 +74,7 @@ Every way a recording could end:
 | A second click or press right after Record | Ended the new take | It is the same press for a second: nothing happens |
 | Quitting, logging out, an update that restarts | Ended and saved without a word | Asks. **Stop, Save and Quit** saves first |
 | Closing the window | Ended and saved, and quit | Only hides it. The menu bar has the time, and a click brings it back |
-| Another page of OpenCam | Refused, or ended a room's | Goes on, with the bar on top. Nothing is asked |
+| Another page of OpenCam | Refused, or ended a room's | Goes on, with floating controls. Nothing is asked |
 | Leave, in a room | Ended and saved | Asks. Keep Recording takes you out, and the room, the call and the recording go on |
 | Close room, Delete Room, or going into another room | Ended and saved | Asks, with staying first. Saves first if you go on |
 | Presenter mode on or off | Went on | The same |
@@ -91,7 +91,7 @@ Every way a recording could end:
 
 - A question that a key opened goes away by itself after 6 seconds, others after 12, one from a program after 20. Only the one about quitting waits.
 - **Alone,** Stop is one click, as a take is short there and Continue Recording brings it back. **In a room** nothing ends a recording with one click or one key: see [One button in a room](podcast.md#one-button-in-a-room).
-- **Going on elsewhere.** While you look at another page a bar at the top has the red dot, the time, the room or the take, Pause, Marker, Stop or End, and the way back. An export, a render and Claude's background jobs wait until the recording is over, and say so. The recording never gives way.
+- **Going on elsewhere.** While you look at another page the floating controls show the time, Pause or Resume, Marker, End Session and the way back. An export, a render and Claude's background jobs wait until the recording is over, and say so. The recording never gives way.
 - **Paused is never missed.** The word Paused and the time in orange are in every place that shows the recording: the picture, the bar on top, the pill and the menu bar. It never ends by itself, however long it takes, and quitting asks as it does while recording. It is saved again every minute, so a power cut after hours loses nothing of it.
 - After waking it goes on by itself in the same take when the Mac slept less than half an hour, is unlocked, and has the same camera and mic. In a room, after a longer sleep, or when it was paused, it asks **Go on recording?** with Continue Recording first. In a room it goes on as the next recording, as everybody's own file starts again there.
 - What can't be prevented: a force quit, a power cut, macOS ending the app, and a closed lid. The recording up to there is safe.
@@ -106,7 +106,7 @@ Every way a recording could end:
 
 ## How to
 
-Click the small window beside the timer for floating controls. Drag the grip, pause or resume, mute, mark, add a screen or open Presenter. The camera copies a screenshot of the display under the pointer. The return arrow restores Studio. End Session asks before saving.
+Switch apps, minimize OpenCam or visit another page during a take, even while paused. The controls float until you return or start Presenter. Studio stays where you left it. Click the small window beside the timer to hide Studio yourself. Drag the grip, pause or resume, mute, mark, add a screen or open Presenter. The camera copies a screenshot of the display under the pointer. The return arrow restores Studio. End Session asks before saving.
 
 1. On Home, turn on a camera and pick mic and screen in the row at the top, and click Record now there, or Enter studio to set up first. In the Studio, hover over the camera preview to pick camera, mic, Picture, screen and Frame within one row. The preview waits for a camera choice and sleeps after inactivity. If the preview is off or unavailable, choose an available camera, Both, or Don't use camera. If none is there it says No camera connected, and names the one you chose. A camera you plug in, or an iPhone, shows up by itself. The top-right Camera and Mic controls show each connected device and let you turn off the preview, select a mic, or mute it. Hide a camera you never use in Settings, Cameras. A closed Mac notebook camera is treated as unavailable. A camera that stops sending is retried automatically while the preview is visible and idle. Click Picture for draggable settings inside the frame; click outside to close them. Name the next take in the bar above the video and choose a Project.
 2. Press `R`. The camera and mic turn on if they were off, and recording starts when picture and sound arrive.
@@ -123,12 +123,13 @@ Click the small window beside the timer for floating controls. Drag the grip, pa
 12. Click the x at the right of a warning to dismiss it. The 4K reminder stays hidden while the same camera and picture size are selected, including when you visit another room.
 13. To see the picture as big as your display, press `F`, or click **Full screen** at the end of the big buttons. Move the mouse for the buttons. Press `F` or `Esc` to go back.
 14. To choose the mic, click Mic at the top right, or hover over the picture and click the mic's name. The Audio line under the picture names the mic that records. If a message says a camera's own mic records your voice, click Use and your mic's name, or plug your mic in.
-15. To look at something else while you record, click any page at the left. The bar at the top has the time, and **Back to it** brings you back. You can close the window too: the menu bar has the time and the buttons.
+15. To look at something else while you record, click any page at the left. The floating controls show the time. Click the return arrow to go back. You can close the window too: the menu bar has the time and the buttons.
 
 ## Decisions
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | Floating controls required a click and hid Studio. | Float automatically outside Studio during recording and pause. Confirm End Session beside the controls without switching apps. Keep the window button for hiding Studio by hand. |
 | 2026-12-30 | The recording controls disappeared behind other apps. | Click the small window beside the timer for floating controls. Drag the grip, pause or resume, mute, mark, add a screen or open Presenter. The camera copies a screenshot of the display under the pointer. The return arrow restores Studio. End Session asks before saving. |
 | 2026-12-29 | "A recording should never end accidentally ever. By default, the recording should continue, and it should just be prompted to cancel." A key, a closed window, quitting, a loose cable, another page or leaving a room ended it. | [How a recording ends](#how-a-recording-ends): only you do. This replaces "Cancel doesn't ask, as nothing is lost" and "it never carries on by itself after waking". |
 | 2026-12-29 | Three takes began within three seconds, two of them under a second long. Record and Stop are in the same place, and Record was pressed several times. | What is pressed in the second after a start is the same press. It shows at once that it records. |

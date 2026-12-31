@@ -37,7 +37,7 @@ final class PresentModel: ObservableObject {
         var scale: Double { switch self { case .small: 0.65; case .medium: 1; case .large: 1.5 } }
     }
 
-    @Published private(set) var phase = Phase.off
+    @Published private(set) var phase = Phase.off { didSet { app.floatingControls.sync() } }
     /// The monitors in the take now, in the order of their numbers.
     @Published private(set) var monitors: [Monitor] = []
     /// Which screen of the take each is: 0 is `screen`, the others are recorded beside it.

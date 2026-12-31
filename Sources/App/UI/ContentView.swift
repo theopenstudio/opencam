@@ -95,7 +95,7 @@ struct MainView: View {
                     WindowStatus(model: model, library: model.footageRoom, recordings: model.library, jobs: model.jobs)
                         .zIndex(1)
                 }
-                if model.looking != nil { RecordingLine(model: model).padding(.bottom, Kit.gap) }
+                if model.looking != nil, !model.isTaking { RecordingLine(model: model).padding(.bottom, Kit.gap) }
                 // On a full display they lie above the picture, and only what went wrong stays when the buttons go.
                 Notices(model: model)
                     .onHover { full.pointer("notices", over: $0) }

@@ -57,7 +57,6 @@ extension AppModel {
 
     /// In sight again, from the menu bar, the Dock, or because something is asked there.
     func showWindow(front: Bool = true) {
-        floatingControls.dismiss()
         if windowAway {
             windowAway = false
             window?.alphaValue = 1

@@ -192,7 +192,7 @@ final class AppModel: ObservableObject {
     /// The take is stopping, and the call ends when it's closed.
     var leaving: Leaving?
     /// The question about ending the take that runs. The take goes on meanwhile.
-    @Published var ending: EndQuestion? { didSet { if ending != oldValue { present.windows.sync() } } }
+    @Published var ending: EndQuestion? { didSet { if ending != oldValue { present.windows.sync(); floatingControls.updateQuestion() } } }
     var endingGoes: Task<Void, Never>?
     /// For tests, so a question goes away sooner.
     var endingPace = 1.0
@@ -229,6 +229,7 @@ final class AppModel: ObservableObject {
             if state != .idle { transcripts.stop() }
             // A run on a rough take waits, and goes on after it.
             rough.taking(state != .idle)
+            floatingControls.sync()
         }
     }
     @Published var cameras: [DeviceInfo] = []
@@ -416,6 +417,7 @@ final class AppModel: ObservableObject {
     @Published var looking: AppRoom? {
         didSet {
             guard looking != oldValue else { return }
+            floatingControls.sync()
             footageRoom.player.quiet = looking != nil
             if let place = page.place { footageRoom.show(place) } else if footageRoom.shown != nil { footageRoom.leave() }
         }
@@ -526,11 +528,17 @@ final class AppModel: ObservableObject {
     /// The one camera picture. Only its parent view changes, so the camera is never disturbed.
     lazy var preview = PreviewNSView(model: self)
 
-    weak var window: NSWindow? { didSet { full.use(window); if let window { hadWindow = true; windowKeeper.keep(window) } } }
+    weak var window: NSWindow? {
+        didSet {
+            full.use(window)
+            if let window { hadWindow = true; windowKeeper.keep(window) }
+            if window !== oldValue, isTaking { floatingControls.sync() }
+        }
+    }
     /// While a take runs, closing the window only hides it.
     private(set) lazy var windowKeeper = WindowKeeper(self)
     /// It is hidden like that now.
-    @Published var windowAway = false
+    @Published var windowAway = false { didSet { floatingControls.sync() } }
     /// The app can go on without its window, for screen recordings. Then nobody sees the camera's picture.
     private var hadWindow = false
     /// The live picture filling the display.

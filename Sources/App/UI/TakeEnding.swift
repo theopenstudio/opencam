@@ -133,7 +133,7 @@ extension AppModel {
         ending = .about(why, inRoom: inRoom, room: rooms.now?.name, who: who, key: key, calls: call.guests.isEmpty ? nil : call.names)
         endingGoes?.cancel()
         // The question is in the window, or by the pill while the window is away for presenter mode.
-        if !present.isAway { showWindow(front: why != .agent) }
+        if !present.isAway, !(why == .session && floatingControls.showing) { showWindow(front: why != .agent) }
         // A key that bounces is not a yes.
         if why.rule(inRoom: inRoom) == .askAgain { pressed(for: Self.shortly) }
         guard let seconds = ending?.seconds else { return }
@@ -279,8 +279,15 @@ struct EndCard: View {
 struct EndLayer: View {
     @ObservedObject var model: AppModel
 
+    @ObservedObject private var controls: FloatingControls
+
+    init(model: AppModel) {
+        self.model = model
+        controls = model.floatingControls
+    }
+
     var body: some View {
-        if let ending = model.ending, !model.present.isAway {
+        if let ending = model.ending, !model.present.isAway, !(ending.why == .session && controls.showing) {
             EndCard(question: ending, keep: model.keepRecording, yes: model.endAnyway)
                 .padding(16).floatingGlass(Kit.Corner.panel)
                 .padding(.top, 64)

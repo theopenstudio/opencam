@@ -98,7 +98,7 @@ A room is how people get into the Studio. It has a name, one link, a list of peo
 - **End Session** is red beside the timer. It asks **End this session?** The recording goes on while it asks, and Return, Esc and no answer keep it. **End and Save** saves it, and you stay in the room with everybody. `Cmd+.` opens the same question. No single click and no single key ends a recording in a room.
 - **Marker** is right beside the big button, with `D`, or `Control+Option+M` from any app, also while paused.
 - **Cancel Recording** is in More and in the menus, and asks. It is no button.
-- They are the same, in the same order, in the Studio, on the pill in presenter mode, in the bar on other pages, in the menu bar and in the Dock.
+- The floating controls follow you to other pages and apps. Use the return arrow to go back to Studio. Presenter has its own pill.
 - **Going out, coming back, letting people in, and presenter mode on or off leave it as it is.** Running stays running, and paused stays paused.
 - A pause is as safe as recording. However long it is, and whoever comes and goes meanwhile, everybody's own recording is lined up afterwards.
 - Every way a recording could end is in [How a recording ends](basics.md#how-a-recording-ends).
@@ -181,6 +181,7 @@ Not checked yet: a real call.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-30 | The room controls were out of reach in other apps. | Keep one floating bar while recording or paused outside Studio. |
 | 2026-12-30 | End was hard to find and easy to confuse with Leave. | End Session by the timer asks before saving. Leave Room is separate. Back to Studio keeps the same session. A guest leaving never resumes or stops your take. |
 | 2026-12-30 | Moving one face could displace others and only the host could share. | Stack six faces and keep each guest share as an independent picture after browser consent. |
 | 2026-12-29 | "Even if you leave a room that's active, you should continue to be recording in that room." Leaving a room stopped and saved the recording. | Leave asks, and Keep Recording takes you out with the room, the call and the recording going on. |
