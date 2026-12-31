@@ -88,6 +88,31 @@ final class AIRouteTests: XCTestCase {
         XCTAssertEqual(AIRoute.resolve(.scripts, d, connected: [.claude, .ollama]), .use(.claude))
     }
 
+    func testSharedModelsApplyAndRestoreInheritanceWithoutErasingOtherPlans() {
+        let d = fresh()
+        AIRoute.setPlanModel("sonnet", .plan, d)
+        AIRoute.setPlanModel("test-codex", .chatgpt, d)
+        AIRoute.setPlanModel("invalid", .plan, d)
+        AIRoute.setPlanModel("unsupported", .claude, d)
+        XCTAssertNil(AIRoute.planModel(.claude, d))
+        for f in AIFeature.allCases {
+            XCTAssertEqual(AIRoute.model(f, .plan, d), "sonnet")
+            XCTAssertEqual(AIRoute.model(f, .chatgpt, d), "test-codex")
+        }
+        d.set("haiku", forKey: AIRoute.modelKey(.scripts, .plan))
+        d.set("special", forKey: AIRoute.modelKey(.scripts, .chatgpt))
+        d.set("chatgpt", forKey: AIRoute.engineKey(.scripts))
+        AIRoute.setPlanModel("opus", .plan, d)
+        XCTAssertEqual(AIRoute.model(.scripts, .plan, d), "haiku")
+        AIRoute.followPlan(.plan, d)
+        XCTAssertNil(AIRoute.pick(.scripts, d))
+        XCTAssertEqual(AIRoute.model(.scripts, .plan, d), "opus")
+        XCTAssertEqual(AIRoute.model(.scripts, .chatgpt, d), "special")
+        XCTAssertTrue(AIRoute.fallbackEnabled(d))
+        d.set(false, forKey: AIRoute.retryKey)
+        XCTAssertFalse(AIRoute.fallbackEnabled(d))
+    }
+
     func testModelPerFeature() {
         let d = fresh()
         XCTAssertNil(AIRoute.model(.cleanUp, .plan, d))
@@ -137,6 +162,31 @@ final class AIRouteTests: XCTestCase {
 import SwiftUI
 
 extension AIRouteTests {
+    @MainActor func testConnectionsSelectsPlanModelForInheritedFeatures() async throws {
+        let d = fresh()
+        d.set("plan", forKey: AIRoute.defaultKey)
+        d.set("haiku", forKey: AIRoute.modelKey(.scripts, .plan))
+        let host = NSHostingView(rootView: Form {
+            AIConnectionsPage(connections: .stub)
+        }.environment(\.stubbed, d).defaultAppStorage(d))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 1400),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        defer { window.contentView = nil }
+        func modelMenu(_ view: NSView) -> NSPopUpButton? {
+            if let button = view as? NSPopUpButton, button.itemTitles.contains("Haiku") { return button }
+            for child in view.subviews { if let found = modelMenu(child) { return found } }
+            return nil
+        }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        let menu = try XCTUnwrap(modelMenu(host))
+        menu.selectItem(withTitle: "Sonnet")
+        XCTAssertTrue(menu.sendAction(menu.action, to: menu.target))
+        XCTAssertEqual(AIRoute.model(.cleanUp, .plan, d), "sonnet")
+        XCTAssertEqual(AIRoute.model(.scripts, .plan, d), "haiku")
+    }
+
     @MainActor func testChangeProviderOnCleanUpPage() async throws {
         let d = fresh()
         d.set("plan", forKey: AIRoute.defaultKey)
@@ -153,6 +203,15 @@ extension AIRouteTests {
         }
         host.layoutSubtreeIfNeeded()
         try await Task.sleep(for: .milliseconds(150))
+        let model = try XCTUnwrap(popups(host).first { $0.itemTitles.contains("Haiku") })
+        XCTAssertEqual(model.titleOfSelectedItem, "Default (Opus)")
+        model.selectItem(withTitle: "Haiku")
+        XCTAssertTrue(model.sendAction(model.action, to: model.target))
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(AIRoute.model(.cleanUp, .plan, d), "haiku")
+        model.selectItem(at: 0)
+        XCTAssertTrue(model.sendAction(model.action, to: model.target))
+        XCTAssertNil(AIRoute.model(.cleanUp, .plan, d))
         let menu = try XCTUnwrap(popups(host).first { $0.itemTitles.contains(AIEngine.chatgpt.label) })
         menu.selectItem(withTitle: AIEngine.chatgpt.label)
         XCTAssertTrue(menu.sendAction(menu.action, to: menu.target))

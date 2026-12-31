@@ -48,7 +48,11 @@ Rough take uses the AI picked for Scripts, in Settings, AI, Scripts. First it ge
 
 ## Plan limits
 
-In Settings, AI, Connections, choose a default plan and click Use this plan for Clean up, Fillers and Scripts to clear individual overrides. Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan. The other provider receives the same text. This is on by default and never selects a paid API key for a retry.
+In Settings → AI → Connections, choose Default AI, Claude model and ChatGPT model. Both subscriptions keep a model, including for a retry. Claude offers Opus, Sonnet and Haiku. ChatGPT offers Best available and models listed by the installed Codex. When the gateway is on, it picks its own ChatGPT model for text requests.
+
+Open **Which model does each task use?** for effective settings. Clean up, Fillers and repeats and Scripts each have Uses and Model overrides. Choose Default in either menu to restore inheritance for that choice. **Use this plan and model for all text features** clears the provider overrides and the selected plan's model overrides. Other plans keep their model settings. Scripts also covers Rough take, script chat and Suggest Notes. Online meeting summaries still require destination permission and cannot fall back to another plan. Transcripts, Footage and Frame expansion have their own settings.
+
+Automatic plan fallback retries a usage limit once with the other connected plan through the same connection. Turn it off to keep requests on one plan. The other provider receives the same text. This is on by default and never selects a paid API key for a retry.
 
 ## Your own AI gateway
 
