@@ -152,6 +152,40 @@ final class StopOpensTakeTests: XCTestCase {
 
     // MARK: Stop
 
+    func testFinishTake() async throws {
+        let movie = engine.movies[0], original = try Data(contentsOf: movie)
+        model.go(.record)
+        model.saved(movie, openAt: 0, review: true)
+        try await wait("review") { self.model.finishTake != nil }
+        let pending = try XCTUnwrap(model.finishTake)
+        XCTAssertNil(model.edit)
+        try model.checkFinish(pending)
+        let result = await model.file(movie, new: "Window light")
+        var filed = try XCTUnwrap(result)
+        try model.checkFinish(filed)
+        try model.rename(filed, to: "Morning")
+        filed.title = "Morning"
+        let first = try model.saveVersion(filed, name: "Original")
+        model.completeTake(filed)
+        XCTAssertNil(model.finishTake)
+        XCTAssertEqual(model.edit?.take.title, "Morning")
+        XCTAssertEqual(model.edit?.versions.current, first.id)
+        XCTAssertEqual(try Data(contentsOf: filed.movie), original)
+        XCTAssertThrowsError(try model.checkFinish(pending))
+    }
+
+    func testFinishAndStay() async throws {
+        model.go(.record)
+        model.afterStop = .stay
+        model.saved(engine.movies[0], openAt: nil, review: true)
+        try await wait("review") { self.model.finishTake != nil }
+        let pending = try XCTUnwrap(model.finishTake)
+        try model.checkFinish(pending)
+        model.completeTake(pending)
+        XCTAssertNil(model.edit)
+        XCTAssertEqual(model.savedTake?.movie, pending.movie)
+    }
+
     func testStopOpensTheTakeAtItsStart() async throws {
         XCTAssertEqual(model.afterStop, .open, "Open it is the default")
         let movie = try await take()

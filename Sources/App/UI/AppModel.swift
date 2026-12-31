@@ -291,6 +291,7 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(afterStop.rawValue, forKey: AfterStop.key) }
     }
     /// The new take that was just saved: the editor and Record say so.
+    @Published var finishTake: TakeItem?
     @Published var savedTake: SavedTake?
     /// Takes being put into a project right now, so two clicks make one.
     var filing: Set<String> = []
@@ -1621,7 +1622,8 @@ final class AppModel: ObservableObject {
             let at = looking != nil ? nil : editAfter ? max(0, result.durationSeconds - 5) : opens ? 0 : nil
             // Staying: back on Home first. Opening: Home stays as it is until the editor is there.
             if at == nil { endHomeTake() } else { opening = true }
-            saved(result.files.movie, openAt: at, says: !inStudio)
+            saved(result.files.movie, openAt: at, says: !inStudio,
+                  review: !editAfter && !inStudio && !waits && looking == nil && out == nil && window != nil)
         }
         editAfter = false
         if !opening, !again { endHomeTake() }

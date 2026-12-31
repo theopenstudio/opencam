@@ -26,6 +26,7 @@ It aims to replace the apps you'd pay for to record yourself or your screen, lik
 - **You don't lose a take.** If the app crashes, the camera freezes or the Mac goes to sleep, it's saved up to that moment.
 - **Frame expansion for vertical videos.** Your take stays vertical, with the bigger scene painted above and below you.
 - **Overlays.** Write notes on the picture or ask your connected AI for ideas from the transcript you kept. Review suggestions as they arrive and choose which overlays to make.
+- **Recording and versions.** Name and file a take when you stop. Save versions and compare them side by side before switching.
 - **Scripts in threes.** Say what the video is about, get three versions, pick one and read it.
 
 Every version is in the [changelog](CHANGELOG.md).

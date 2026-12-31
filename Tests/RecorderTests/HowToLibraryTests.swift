@@ -164,6 +164,11 @@ final class HowToLibraryTests: XCTestCase {
             HowToOverlay(model: model, library: library, tab: tab, area: area).defaultAppStorage(help)
         }
         try await shot(card(), size, "howto-section", out)
+        help.set("Versions", forKey: "helpSection")
+        try await shot(card(), size, "howto-versions", out)
+        model.helpSearch.query = "After you stop"
+        try await shot(card(), size, "howto-record", out)
+        model.helpSearch.query = ""
         help.set("Presenter mode", forKey: "helpSection")
         try await shot(card(), size, "howto-presenter", out)
         help.set("Presenting with people", forKey: "helpSection")

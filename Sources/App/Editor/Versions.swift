@@ -1,4 +1,6 @@
+import AVFoundation
 import Document
+import Render
 import SwiftUI
 
 /// What is asked about a version of the open take.
@@ -9,7 +11,7 @@ enum VersionAsk: Equatable {
 /// Saving a version of a take, and going from one to another.
 extension AppModel {
     /// Why the versions of this take can't be used now.
-    private func versionsWait(_ take: TakeItem) -> String? {
+    fileprivate func versionsWait(_ take: TakeItem) -> String? {
         if state != .idle || placing || over != nil { return "Finish recording first" }
         if let why = busy([take]) { return why }
         guard let edit, edit.take.id == take.id else { return nil }
@@ -25,7 +27,7 @@ extension AppModel {
     }
 
     /// The take's edit as it is this moment, with what the editor still had in hand.
-    private func now(_ take: TakeItem) throws -> Edit {
+    func versionSnapshot(_ take: TakeItem) throws -> Edit {
         if let edit, edit.take.id == take.id {
             guard let now = edit.settled() else { throw TakeLibrary.Problem("The edits of this take can't be saved right now, so nothing was changed.") }
             return now
@@ -44,14 +46,14 @@ extension AppModel {
     @discardableResult func saveVersion(_ take: TakeItem, name: String? = nil) throws -> FilmVersions.Version {
         if let why = versionsWait(take) { throw TakeLibrary.Problem(why) }
         defer { versionsChanged(take) }
-        return try FilmVersions.save(now(take), name: name, for: take.movie)
+        return try FilmVersions.save(versionSnapshot(take), name: name, for: take.movie)
     }
 
     /// Returns the version that was saved first, so nothing is lost.
     @discardableResult func openVersion(_ id: UUID, of take: TakeItem) throws -> FilmVersions.Version? {
         if let why = versionsWait(take) { throw TakeLibrary.Problem(why) }
         defer { versionsChanged(take) }
-        let kept = try FilmVersions.open(id, now: now(take), for: take.movie)
+        let kept = try FilmVersions.open(id, now: versionSnapshot(take), for: take.movie)
         if let open = edit, open.take.id == take.id {
             // Opened again, at the same moment: another version can have other parts, cameras and layers.
             let at = open.head.time
@@ -80,7 +82,7 @@ struct SaveVersionButton: View {
     @ObservedObject var edit: EditorModel
 
     var body: some View {
-        Button("Save version") { model.askToSaveVersion() }.buttonStyle(.pill).fixedSize().focusable(false).howTo("Save a version")
+        Button("Save version") { model.askToSaveVersion() }.buttonStyle(.pill).fixedSize().focusable(false).howTo("Save a version").tourStop(.versions)
     }
 }
 
@@ -89,10 +91,17 @@ struct VersionsMenu: View {
     let model: AppModel
     @ObservedObject var edit: EditorModel
 
+    @State private var comparison: Edit?
+
     var body: some View {
         let all = Array(edit.versions.versions.reversed())
         PillMenu {
             if !all.isEmpty {
+                Button("Version history…") {
+                    if let why = model.versionsWait(edit.take) { return model.say(why) }
+                    edit.pause()
+                    model.attempt { comparison = try model.versionSnapshot(edit.take) }
+                }
                 Section("Open a version") {
                     ForEach(all) { v in Toggle(Self.line(v), isOn: Binding(get: { v.id == edit.versions.current }, set: { _ in open(v) })) }
                 }
@@ -103,8 +112,19 @@ struct VersionsMenu: View {
                 Menu("Rename") { ForEach(all) { v in Button(Self.line(v)) { model.versionAsk = .rename(v) } } }
                 Menu("Delete") { ForEach(all) { v in Button(Self.line(v)) { model.versionAsk = .delete(v) } } }
             }
-        } face: { Text(all.isEmpty ? "Versions" : FilmVersions.label(all.count)) }
-        .fixedSize().focusable(false).howTo("Go to another version")
+        } face: {
+            if let current = all.first(where: { $0.id == edit.versions.current }) {
+                Text(SavedTake.short(current.name) + (edit.versionChanged ? " · Changed" : ""))
+            } else { Text(all.isEmpty ? "Versions" : FilmVersions.label(all.count)) }
+        }
+        .fixedSize().focusable(false).howTo("Go to another version").tourStop(.versions)
+        .sheet(isPresented: Binding(get: { comparison != nil }, set: { if !$0 { comparison = nil } })) {
+            if let comparison { VersionHistory(edit: edit, live: comparison) { v in
+                self.comparison = nil
+                guard model.edit === edit else { return }
+                open(v)
+            } }
+        }
     }
 
     static func line(_ v: FilmVersions.Version) -> String { "\(v.name)  \u{00B7}  \(v.createdAt.formatted(date: .abbreviated, time: .shortened))" }
@@ -149,5 +169,100 @@ struct VersionQuestions: ViewModifier {
             if case let .rename(v) = ask { return try model.renameVersion(v.id, of: take, to: name) }
             model.say("Saved \(try model.saveVersion(take, name: name).name)")
         }
+    }
+}
+
+/// Render each document independently. Never put a preview in the working edit.
+struct VersionFrame {
+    let image: CGImage
+    let length: Double
+
+    nonisolated static func read(_ movie: URL, _ snapshot: Edit, at seconds: Double) async throws -> Self {
+        let (media, timeline) = try await EditorModel.laidOut(movie, snapshot: snapshot)
+        try Task.checkCancellation()
+        let pieces = media.pieces(timeline)
+        let length = pieces.reduce(0.0) { $0 + $1.length }
+        guard length > 0 else { throw TakeLibrary.Problem("No picture left in this edit.") }
+        let built = try media.build(timeline, pieces: pieces, picture: true, voice: false)
+        let maker = AVAssetImageGenerator(asset: built.asset)
+        maker.videoComposition = built.video
+        maker.appliesPreferredTrackTransform = true
+        maker.maximumSize = CGSize(width: 800, height: 800)
+        maker.requestedTimeToleranceBefore = .zero
+        maker.requestedTimeToleranceAfter = .zero
+        let time = CMTime(seconds: min(seconds, max(0, length - 0.05)), preferredTimescale: 600)
+        let image = try await maker.image(at: time).image
+        return Self(image: image, length: length)
+    }
+}
+
+struct VersionHistory: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var edit: EditorModel
+    let live: Edit
+    let open: (FilmVersions.Version) -> Void
+    @State private var choice: UUID?
+    @State private var seconds = 0.0
+    @State private var extent = 0.0
+    @State private var left: VersionFrame?
+    @State private var right: VersionFrame?
+    @State private var issue: String?
+
+    var body: some View {
+        let all = Array(edit.versions.versions.reversed())
+        let selected = all.first { $0.id == choice } ?? all.first { $0.id != edit.versions.current } ?? all.first
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Version history").font(.title2)
+            if let selected {
+                Picker("Compare with", selection: Binding(get: { selected.id }, set: { choice = $0 })) {
+                    ForEach(all) { v in
+                        Text(VersionsMenu.line(v) + (v.id == edit.versions.current ? " · Current" : "")).tag(v.id)
+                    }
+                }
+                HStack(spacing: 14) {
+                    picture("Working edit", left)
+                    picture(selected.name, right)
+                }
+                .task(id: Request(id: selected.id, seconds: seconds)) {
+                    left = nil
+                    right = nil
+                    issue = nil
+                    do {
+                        try await Task.sleep(for: .milliseconds(140))
+                        let movie = edit.take.movie
+                        let saved = try FilmVersions.edit(selected.id, for: movie)
+                        let a = try await VersionFrame.read(movie, live, at: seconds)
+                        let b = try await VersionFrame.read(movie, saved, at: seconds)
+                        try Task.checkCancellation()
+                        extent = max(a.length, b.length)
+                        (left, right) = (a, b)
+                    } catch { if !Task.isCancelled { issue = error.localizedDescription } }
+                }
+                if let issue { Text(issue).foregroundStyle(.secondary) }
+                HStack {
+                    Text(Home.time(seconds)).monospacedDigit()
+                    Slider(value: $seconds, in: 0...max(1, extent, seconds)).accessibilityLabel("Compare at")
+                }
+                Text("Both pictures show the same playback time. Shorter edits hold their last frame.").font(.callout)
+            }
+            HStack {
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                if let selected { Button("Open version") { open(selected) }.buttonStyle(.mainPill) }
+            }
+        }.padding(22).frame(width: 730)
+    }
+
+    private struct Request: Equatable { let id: UUID, seconds: Double }
+
+    private func picture(_ title: String, _ frame: VersionFrame?) -> some View {
+        VStack(alignment: .leading) {
+            Text(title + (frame.map { " · " + Home.time($0.length) } ?? "")).lineLimit(1)
+            ZStack {
+                Color.black
+                if let frame { Image(decorative: frame.image, scale: 1).resizable().scaledToFit() }
+                else if issue == nil { ProgressView() }
+            }.frame(height: 184).clipShape(RoundedRectangle(cornerRadius: 8))
+        }.frame(maxWidth: .infinity)
     }
 }
