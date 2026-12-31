@@ -78,11 +78,14 @@ final class ColumnTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(200))
             try shoot("before")
             if wide {
-                // 380 of words, then the gap. The panel is 320 at the right.
+                // 380 of words, then the gap to the picture.
                 try await drag(386, by: 100)
                 XCTAssertEqual(saved(EditorColumns.words), 480, accuracy: 2)
+                // The words tile is the unified side panel. Its handle still resizes it.
+                // The old inspector edge is gone and must not save a second width.
                 try await drag(size.width - 320 - 6, by: -80)
-                XCTAssertEqual(saved(EditorColumns.panel), 400, accuracy: 2)
+                XCTAssertEqual(saved(EditorColumns.panel), 0, "there is no separate inspector handle")
+                XCTAssertEqual(saved(EditorColumns.words), 480, accuracy: 2, "the unified panel keeps its resized width")
                 try shoot("after")
                 try await drag(486, by: -400)
                 XCTAssertEqual(saved(EditorColumns.words), EditorColumns.least, "not too narrow to use")
@@ -104,6 +107,7 @@ final class ColumnTests: XCTestCase {
                 let usual = 400.0, big = min(max(usual, (size.height - 62 - 56) * 9 / 16), size.width * 0.4)
                 try await drag(size.width - big - 6, by: 100)
                 XCTAssertEqual(saved(EditorColumns.tall), big - 100, accuracy: 3)
+                XCTAssertEqual(saved(EditorColumns.panel), 0, "the tall layout has no separate inspector handle")
                 try shoot("after")
             }
             model.edit = nil
