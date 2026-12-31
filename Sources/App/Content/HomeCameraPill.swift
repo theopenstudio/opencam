@@ -9,6 +9,7 @@ struct HomeCameraPill: View {
         if model.cameraOn {
             HStack(spacing: 4) {
                 CameraMenu(model: model, words: words)
+                if SecondCameraMenu.isAvailable(model) { SecondCameraMenu(model: model, compact: !words) }
                 Button { model.declinePreview() } label: { Image(systemName: "power") }
                     .buttonStyle(.round(28)).focusable(false).accessibilityLabel("Turn off camera").disabled(model.state != .idle)
             }

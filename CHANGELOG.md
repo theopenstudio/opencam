@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.156 (2026-12-31)
+
+- Add an angle between camera and mic, even in a paused solo take. Picture groups controls by camera. Removing Camera 2 keeps its recorded frames.
+- Start a recording from the top bar, pause or resume, and confirm End in place.
+- Create a project in the saved recording’s Project menu. Only live rooms appear as destinations. Screen recordings and Stream are available even when empty.
+
 ## 1.155 (2026-12-31)
 
 - Choose a task under Edit to see relevant skills. ChatGPT can read the selected skill, mark cuts in a skill job, lay reaction GIFs and render scrolling conversations. Ask for black and white bubbles to color just the speaker names.

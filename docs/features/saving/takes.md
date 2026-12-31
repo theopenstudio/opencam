@@ -40,6 +40,8 @@ Find, name, sort and trash what you recorded.
 
 ## How to
 
+In Recording saved, choose **Project > New Project…**, type a folder name and click Done. Switch back to an existing project to cancel creation. A solo screen capture suggests **Screen recordings** unless you already chose a project. **Stream** is an empty destination until you file something there. Duration and private calls never count as broadcasts. Only live rooms are offered. Earlier takes remain in All Takes.
+
 ### Organize takes
 
 1. Hover over an original recording. Click the pin to keep it in Pinned, or the folder to move it to a project. Click the pin again to undo. Use Newest first in All footage to see the groups.
@@ -77,6 +79,7 @@ In Record, edit the suggested next take name before recording. Click the folder 
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-31 | Closed room folders crowded the project list. | Show only occupied rooms, keep ordinary folders and offer two built-in destinations. |
 | 2026-12-30 | Clicking the last take’s trash can could appear to do nothing during a copy check. | Use the saved movie while the library refreshes. Give it a separate target and ask beside it. Show busy reasons there and check again before moving anything (ARI-1412). |
 | 2026-12-29 | The four pictures of a take that go to Claude could show a password. | They are covered on the Mac first (ARI-1336). |
 | 2026-12-28 | A new take could only be filed by going to the Cutting room and dragging it onto a folder, and a new project had to be made first, apart from the take. | A Project menu right after Stop, with New project from this... (ARI-1264). The project picked there is also where the next takes go. |

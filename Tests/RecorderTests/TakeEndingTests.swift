@@ -310,6 +310,55 @@ final class TakeEndingTests: XCTestCase {
 
     // MARK: By yourself
 
+    func testHeaderEndCanBeDismissedAndSavesOnlyOnConfirmation() async throws {
+        model.clickGrace = 0
+        let files = try take()
+        model.pressPause()
+        goesOn(files, .paused)
+        model.askToEndFromHeader()
+        XCTAssertEqual(model.ending?.inHeader, true)
+        goesOn(files, .paused)
+        model.keepRecording()
+        XCTAssertNil(model.ending)
+        goesOn(files, .paused)
+        model.askToEndFromHeader()
+        model.endAnyway()
+        try await saved(files)
+    }
+
+    func testHeaderTrashRequiresSeparateConfirmation() async throws {
+        model.clickGrace = 0
+        let files = try take()
+        model.askToEndFromHeader()
+        model.discardFromHeader()
+        XCTAssertEqual(model.ending?.why, .cancel)
+        XCTAssertEqual(model.ending?.inHeader, false)
+        goesOn(files)
+        model.keepRecording()
+        goesOn(files)
+        model.askToEndFromHeader()
+        model.discardFromHeader()
+        model.endAnyway()
+        try await wait("trashed") { self.model.trashed != nil }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: files.movie.path))
+    }
+
+    func testHeaderRecordFromEditorStartsAnotherTake() async throws {
+        let files = try take()
+        model.end(.stop)
+        try await saved(files)
+        let item = await TakeLibrary.item(files.movie)
+        model.openEditor(item)
+        model.clickGrace = 0
+        try await wait("fresh record is available") { !self.model.isSamePress && self.model.canRecordFromHeader }
+        model.recordFromHeader()
+        try await wait("new recording") { self.model.isTaking }
+        XCTAssertEqual(engine.started, 2)
+        XCTAssertNotEqual(engine.currentFiles?.movie, files.movie)
+        XCTAssertNil(model.edit)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path))
+    }
+
     func testStopIsOneClickByYourself() async throws {
         let files = try take()
         model.end(.stop)

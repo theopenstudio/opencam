@@ -136,6 +136,32 @@ final class SecondCameraTests: XCTestCase {
         XCTAssertEqual(seen, mine, accuracy: 6)
     }
 
+    func testJoiningDuringPauseThenRemovingKeepsOnlyTheAngleCoverage() async throws {
+        let files = try CaptureEngine.newFiles(root: dir, date: Date())
+        let main = TakeWriter(files: files, codec: .hevc, fps: 30, channels: 1)
+        let two = SecondWriter(url: SecondResult.url(beside: files), fps: 25) { [main] in main.map($0) }
+        for i in 0..<240 {
+            let t = Double(i) / 30
+            if i == 90 { main.pause(at: at(3)) }
+            if i == 120 { main.resume(at: at(4)) }
+            if i == 165 { two.detach() }
+            main.appendVideo(frame(t))
+            if t >= 3.5 { two.appendVideo(frame(t, w: 480, h: 270)) }
+            usleep(6000)
+        }
+        main.pause(at: at(8))
+        let a = await finish(main), b = await finish(two)
+        XCTAssertNil(a.problem)
+        XCTAssertNil(b.problem)
+        XCTAssertEqual(a.duration, 7, accuracy: 0.1)
+        XCTAssertEqual(b.offset, -3, accuracy: 0.08)
+        XCTAssertEqual(b.duration, 1.5, accuracy: 0.15)
+        XCTAssertEqual(b.width, 480)
+        XCTAssertEqual(b.height, 270)
+        let mine = try await gray(files.movie, at: 4.3), theirs = try await gray(two.url, at: 4.3 + b.offset)
+        XCTAssertEqual(mine, theirs, accuracy: 6)
+    }
+
     /// The take gets camera 2 with the right offset, and its file is a part of the take.
     func testKeptAsCamera2() async throws {
         let folder = Package.url("P", in: dir).appendingPathComponent("media")

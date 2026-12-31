@@ -1161,11 +1161,27 @@ final class AppModel: ObservableObject {
         if let second, cameras.contains(where: { $0.id == second }) { selectSecond(second) }
     }
 
-    /// nil is none. Not the camera that is already the first.
+    func canSelectSecond(_ id: String?) -> Bool {
+        #if DEBUG
+        if !(engine is CaptureEngine), prepared, state == .idle {
+            return id.map { candidate in candidate != cameraID && cameras.contains { $0.id == candidate } } ?? (secondID != nil)
+        }
+        #endif
+        guard let camera = engine as? CaptureEngine, state == .idle || !inPodcast else { return false }
+        if let id, id == cameraID { return false }
+        return camera.canSelectSecond(id)
+    }
+
+    /// nil is none. The first camera stays selected.
     func selectSecond(_ id: String?) {
+        guard canSelectSecond(id) else { return }
+        if isTaking, id != nil {
+            secondJob = .angle
+            CameraJob.saved = .angle
+        }
         (engine as? CaptureEngine)?.selectSecond(id)
         refreshDevices()
-        if id != nil { turnOn() }
+        if state == .idle, id != nil { turnOn() }
     }
 
     /// In the camera menu: the camera records to its own card.
@@ -1380,8 +1396,7 @@ final class AppModel: ObservableObject {
         updateBar()
         showSelection()
         if let note = active.note, note.facts.second == nil, let second = (engine as? CaptureEngine)?.secondFile {
-            let name = cameras.first { $0.id == secondID }?.name
-            note.change { $0.second = LiveNote.path(second.file, in: library.root); $0.secondOffset = second.offset; $0.secondName = name }
+            note.change { $0.second = LiveNote.path(second.file, in: library.root); $0.secondOffset = second.offset; $0.secondName = second.name }
         }
         if Self.saves(active.lastSave, pausedAt: active.pausedAt) { autosave() }
     }
@@ -1472,6 +1487,19 @@ final class AppModel: ObservableObject {
         let place = one.project ?? TakeLibrary.unsorted
         let text = "Your last recording was cut short. It's saved up to where it stopped, \(clockText(one.length)) long, in \(place)."
         return one.into.map { text + " It was going into \($0), and is a take of its own for now." } ?? text
+    }
+
+    /// The review sheet only suggests a folder for an unassigned recording of its own.
+    func suggestedProject(for take: TakeItem) -> String? {
+        guard take.project == nil, take.partOf == nil, !take.imported, !take.podcast else { return nil }
+        if take.ofScreen { return TakeLibrary.screenFolder }
+        // Screen files are already closed here, including screens removed during the take.
+        // Private room calls are not broadcasts. There is no broadcast source for the Stream folder.
+        let recordedScreen = SceneFile.allScreenURLs(for: take.movie).contains { screen in
+            guard let facts = try? screen.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]) else { return false }
+            return facts.isRegularFile == true && (facts.fileSize ?? 0) > 0
+        }
+        return recordedScreen ? TakeLibrary.screenFolder : nil
     }
 
     private func saveScene(_ movie: URL) {
@@ -1682,7 +1710,7 @@ final class AppModel: ObservableObject {
         if throwAway { try? FileManager.default.trashItem(at: two.file, resultingItemURL: nil); return nil }
         guard result.durationSeconds > 0 else { return nil }  // its file stays, as a take of its own
         if over != nil { return two }
-        let name = cameras.first { $0.id == secondID }?.name ?? "Second camera"
+        let name = two.cameraName ?? "Second camera"
         attempt {
             try two.keep(partOf: result.files.baseName, startedAt: result.startedAt, camera: name)
             try two.attach(to: result.files.movie, marks: marks, splits: splits, removed: removed)

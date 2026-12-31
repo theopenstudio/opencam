@@ -63,6 +63,7 @@ struct WindowStatus: View {
                 .padding(.leading, 16)
             }
             Spacer(minLength: 0)
+            HeaderRecordingControls(model: model)
             icons
         }
         .frame(height: 32)
@@ -289,5 +290,47 @@ struct StatusTipLayout: Layout {
         let size = ideal.width > width ? pill.sizeThatFits(.init(width: width, height: nil)) : ideal
         let x = min(max(icon.midX - size.width / 2, 0), max(0, bounds.width - size.width))
         pill.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + icon.maxY + 6), anchor: .topLeading, proposal: .init(size))
+    }
+}
+
+
+/// The window's recording controls, available from both Studio and the editor.
+struct HeaderRecordingControls: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if model.isTaking, model.ending?.inHeader == true {
+                Text("Are you sure?").font(.kit(.small)).fixedSize()
+                Button("Save") { model.endAnyway() }
+                    .buttonStyle(.pillMain).accessibilityLabel("Save recording")
+                Button("Trash") { model.discardFromHeader() }
+                    .buttonStyle(.pill).foregroundStyle(Kit.warn).accessibilityLabel("Trash recording")
+                Button { model.keepRecording() } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.pill).accessibilityLabel("Keep recording")
+            } else if model.isTaking {
+                let paused = model.state == .paused
+                Button { model.pressPause() } label: {
+                    Label(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill")
+                }
+                .buttonStyle(.pill).disabled(model.placing)
+                .howTo("Pause, Resume")
+                Button("End") { model.askToEndFromHeader() }
+                    .buttonStyle(.pill).accessibilityLabel("End recording").howTo("Stop")
+                    .disabled(model.ending != nil || model.placing)
+            } else if model.state == .finishing {
+                Text("Saving…").font(.kit(.small)).foregroundStyle(.quiet)
+            } else {
+                let title = model.edit == nil ? "Record" : "New recording"
+                Button { model.recordFromHeader() } label: {
+                    Label(title, systemImage: "record.circle")
+                }
+                .buttonStyle(.pill).howTo("Record")
+                .disabled(!model.canRecordFromHeader)
+            }
+        }
+        .controlSize(.small).fixedSize().focusable(false)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("header-recording-controls")
     }
 }

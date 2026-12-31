@@ -19,14 +19,14 @@ struct ProjectFolders: View {
                 .howTo("Projects", "Every take you recorded or imported, in every project.")
             Folder(model: model, name: TakeLibrary.unsorted, icon: "tray", count: counts[""] ?? 0, on: !library.all && library.current == nil, drop: { model.move($0, to: nil) }) { show(all: false, nil) }
                 .howTo("Projects", "Takes that aren't in a project. Drag takes here to take them out of one.")
-            ForEach(library.projects, id: \.self) { name in
+            ForEach(model.filingProjects, id: \.self) { name in
                 Folder(model: model, name: name, icon: "folder", count: counts[name] ?? 0, on: !library.all && library.current == name, drop: { model.move($0, to: name) }) { show(all: false, name) }
                     .howTo("Projects", "Click to see its takes. Drag takes onto it to move them in. Right-click to rename or delete.")
                     .contextMenu {
-                        Button("Rename Project...") { rename(name) }
-                        Button("Reveal in Finder") { model.revealProject(name) }
+                        Button("Rename Project...") { rename(name) }.disabled(!library.projects.contains(name))
+                        Button("Reveal in Finder") { model.revealProject(name) }.disabled(!library.projects.contains(name))
                         Divider()
-                        Button("Move Project to Trash...") { model.askTrash(project: name) }
+                        Button("Move Project to Trash...") { model.askTrash(project: name) }.disabled(!library.projects.contains(name))
                     }
             }
             Button { newProject() } label: { Label("New Project", systemImage: "plus") }

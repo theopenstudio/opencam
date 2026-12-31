@@ -545,8 +545,10 @@ final class PreviewNSView: NSView {
             menu.addItem(.separator())
         }
         if card == .camera2 {
-            add("Remove Camera 2", enabled: model.state == .idle) { [model] in model.selectSecond(nil) }
-            menu.addItem(.separator())
+            if model.canSelectSecond(nil) {
+                add("Remove Camera 2") { [model] in model.selectSecond(nil) }
+                menu.addItem(.separator())
+            }
         }
         if case .guest = card, model.call.isOn {
             let call = model.call
@@ -633,6 +635,7 @@ struct PreviewArea: View {
     var home = false
     /// Camera 2 is in the picture itself.
     @State private var second = false
+    @AppStorage(SecondCameraRows.previewKey) private var showSecondPreview = true
     /// In full screen, the room it leaves for the bars. nil: anywhere else.
     var clear: StageLayout.Kind.Clear?
 
@@ -645,7 +648,7 @@ struct PreviewArea: View {
                 if home || !model.previewAtHome { PreviewView(model: model, home: home).onReceive(model.scene.objectWillChange.receive(on: RunLoop.main)) { _ in second = model.scene.showsSecond || model.scene.filmed.map { model.scene.filmSize != nil && model.scene.scene.shows($0.source) } == true } }
                 RemoveScreenButton(scene: model.scene, full: model.full, taking: model.isTaking)
                 emptyMessage
-                if home, !films, model.cameraOn, !second, let image = model.secondPicture {
+                if home, !films, model.cameraOn, showSecondPreview, !second, let image = model.secondPicture {
                     VStack { Spacer(); HStack { Spacer(); secondPreview(image) } }
                         .padding(.horizontal, 12).padding(.bottom, 62).allowsHitTesting(false)
                 }
@@ -669,7 +672,7 @@ struct PreviewArea: View {
                             Spacer()
                             if clear == nil, model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
                             // Only to look at. It is not recorded here.
-                            if model.cameraOn, !second, let image = model.secondPicture {
+                            if model.cameraOn, showSecondPreview, !second, let image = model.secondPicture {
                                 secondPreview(image)
                             }
                         }
@@ -699,9 +702,15 @@ struct PreviewArea: View {
     }
 
     private func secondPreview(_ image: CGImage) -> some View {
-        Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 90)
-            .clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.6), lineWidth: 1))
-            .accessibilityLabel("\(model.scene.filmed?.kind.name ?? "Camera 2"), live")
+        Image(decorative: image, scale: 1).resizable().scaledToFit().frame(maxWidth: 120, maxHeight: 68)
+            .clipShape(RoundedRectangle(cornerRadius: Kit.Corner.tile))
+            .overlay(RoundedRectangle(cornerRadius: Kit.Corner.tile).strokeBorder(Kit.line))
+            .overlay(alignment: .topLeading) {
+                Text("Camera 2").font(.kit(.small)).foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 3)
+                    .background(.black.opacity(0.65), in: Capsule()).padding(4)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Camera 2, live")
     }
 
     /// Under a full picture, never on it.

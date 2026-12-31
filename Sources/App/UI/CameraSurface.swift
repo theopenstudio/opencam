@@ -119,6 +119,7 @@ struct CameraControls: View {
             HStack(spacing: compact ? 4 : 7) {
                 if !home {
                     CameraMenu(model: model, words: !compact).howTo("Camera, mic and format", model.held ?? model.cameraName ?? "No camera")
+                    if SecondCameraMenu.isAvailable(model) { SecondCameraMenu(model: model, compact: compact) }
                     MicMenu(model: model, name: compact ? String((model.micName ?? "No mic").prefix(11)) : model.micName ?? "No mic")
                         .howTo("Camera, mic and format", model.held ?? model.micName ?? "No mic")
                 }
@@ -150,7 +151,6 @@ struct CameraMenu: View {
                 Divider()
                 Text("Camera records to its own card").tag(AppModel.card)
             }.pickerStyle(.inline).labelsHidden()
-            JobItems(model: model)
         } face: {
             Image(systemName: model.ownCard ? "sdcard" : "video")
             if words { Text(model.ownCard ? "On its own card" : model.cameraName ?? "No camera").lineLimit(1) }

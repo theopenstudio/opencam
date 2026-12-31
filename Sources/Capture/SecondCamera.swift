@@ -11,6 +11,7 @@ package struct SecondResult: Equatable {
     package let duration: Double
     package let width: Int, height: Int
     package let problem: String?
+    package var cameraName: String? = nil
 }
 
 /// The second camera's movie: picture only, on the main take's own timeline.
@@ -22,7 +23,8 @@ package final class SecondWriter {
     package struct Summary { package let duration: Double, width: Int, height: Int, offset: Double, problem: String? }
 
     package let url: URL
-    private let fps: Double
+    private let captureFPS: () -> Double
+    private var fps = 30.0
     private let map: (CMTime) -> CMTime?
     private var writer: AVAssetWriter?
     private var input: AVAssetWriterInput?
@@ -34,26 +36,33 @@ package final class SecondWriter {
     private let io = NSLock()
     private var closed = false
     private var _problem: String?
+    private var detached = false
     /// Called once, on whatever queue broke it.
     package var onProblem: ((String) -> Void)?
     package var problem: String? { lock.withLock { _problem } }
     package var hasFrames: Bool { lock.withLock { last.isValid } }
+    var isDetached: Bool { lock.withLock { detached } }
     private var _offset: Double?
     /// Its time against the take's. nil before its first picture.
     var offset: Double? { lock.withLock { _offset } }
 
-    package init(url: URL, fps: Double, map: @escaping (CMTime) -> CMTime?) {
+    package init(url: URL, fps: @autoclosure @escaping () -> Double, map: @escaping (CMTime) -> CMTime?) {
         self.url = url
-        self.fps = fps > 1 ? fps : 30
+        self.captureFPS = fps
         self.map = map
     }
+
+    /// End this angle's coverage. Keep its file open until the take is finalized.
+    func detach() { lock.withLock { detached = true } }
 
     package func appendVideo(_ sb: CMSampleBuffer) {
         io.lock()
         defer { io.unlock() }
-        guard !closed, problem == nil, CMSampleBufferDataIsReady(sb) else { return }
+        guard !closed, lock.withLock({ !detached && _problem == nil }), CMSampleBufferDataIsReady(sb) else { return }
         guard let t = map(CMSampleBufferGetPresentationTimeStamp(sb)) else { return }
         if writer == nil {
+            let rate = captureFPS()
+            fps = rate > 1 ? rate : 30
             do { try open(first: sb) } catch { return fail(error.localizedDescription) }
             origin = t
             lock.withLock { _offset = -t.seconds }
