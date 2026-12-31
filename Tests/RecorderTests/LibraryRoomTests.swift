@@ -131,6 +131,23 @@ final class LibraryRoomTests: XCTestCase {
         XCTAssertEqual(m.photos.map(\.waiting), [false, true])
     }
 
+    func testBulkActionsOnlyReachVisibleClips() async {
+        let model = await room(.made())
+        let all = model.rows(.all).map(\.clip.id)
+        model.pickAll(all)
+        XCTAssertEqual(model.picked.count, all.count)
+        model.filter.section = "B-roll"
+        XCTAssertTrue(model.pickedClips.isEmpty)
+        model.pickAll(all)
+        XCTAssertEqual(model.picked, ["b", "c"])
+        model.pickAll(["b"])
+        XCTAssertEqual(model.picked, ["b"])
+        model.query = "no such clip"
+        XCTAssertTrue(model.picked.isEmpty)
+        await model.settle()
+        XCTAssertTrue(model.pickedClips.isEmpty)
+    }
+
     func testFiltersAndSorts() async throws {
         let m = await room(.made())
         m.filter.section = "Talking"

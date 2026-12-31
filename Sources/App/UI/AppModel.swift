@@ -2533,7 +2533,13 @@ final class AppModel: ObservableObject {
         let shown = library.shown
         guard !shown.isEmpty else { return }
         let at = shown.firstIndex { $0.id == lastPicked } ?? shown.firstIndex { picked.contains($0.id) }
-        let to = at.map { $0 + by } ?? 0
+        let to: Int
+        if let at, gridColumns > 1, abs(by) == gridColumns {
+            guard let next = ShootGroup.adjacentRow(from: at, by: by, columns: gridColumns, groups: library.groups) else { return }
+            to = next
+        } else {
+            to = at.map { $0 + by } ?? 0
+        }
         guard shown.indices.contains(to) else { return }
         picked = [shown[to].id]
         pickedFrom = shown[to].id

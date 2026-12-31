@@ -33,6 +33,7 @@ struct ClipsRoom: View {
             } else { grid(rows) }
         }
         .modifier(OrganizeGrid(organizer: organizer, model: model))
+        .onChange(of: rows.map(\.clip.id)) { organizer.cancel() }
     }
 
     private func caption(_ shown: Int) -> String {
@@ -317,11 +318,15 @@ struct ClipCard: View {
 
     var body: some View {
         let on = library.picked.contains(clip.id)
+        let protected = clip.isTake && library.take(clip)?.hasCoveredPicture != false
         Button(action: press) {
             VStack(alignment: .leading, spacing: 2) {
                 Color.clear.aspectRatio(16 / 9, contentMode: .fit)
-                    .overlay { Thumb(url: clip.picture ?? clip.plays) }
-                    .overlay { if library.shown == .all { HoverPreview(url: library.take(clip)?.hasCoveredPicture == true ? nil : clip.preview ?? clip.plays) } }
+                    .overlay {
+                        if protected { Image(systemName: "eye.slash").help("Open the take to see its protected picture.") }
+                        else { Thumb(url: clip.picture ?? clip.plays) }
+                    }
+                    .overlay { if !protected && library.shown == .all { HoverPreview(url: clip.preview ?? clip.plays) } }
                     .overlay(alignment: .topLeading) { if clip.isMade { CornerPill("Made by AI").padding(7) } else if library.hasFootage { CornerPill(clip.sections.first ?? (clip.isTake ? "Take" : "Unsorted")).padding(7) } }
                     .overlay(alignment: .bottomLeading) {
                         HStack(spacing: 5) {

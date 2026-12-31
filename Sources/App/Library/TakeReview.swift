@@ -1,4 +1,5 @@
 import Agents
+import Combine
 import SwiftUI
 import Transcription
 
@@ -49,6 +50,26 @@ struct ShootGroup<Item>: Identifiable {
         return groups
     }
 
+    /// Each heading starts a fresh row, even if the previous section ended early.
+    static func adjacentRow(from index: Int, by direction: Int, columns: Int, groups: [Self]) -> Int? {
+        guard columns > 0 else { return nil }
+        var rows: [Range<Int>] = []
+        var offset = 0
+        for group in groups {
+            let end = offset + group.items.count
+            while offset < end {
+                let next = min(end, offset + columns)
+                rows.append(offset..<next)
+                offset = next
+            }
+        }
+        guard let current = rows.firstIndex(where: { $0.contains(index) }) else { return nil }
+        let target = current + direction.signum()
+        guard rows.indices.contains(target) else { return nil }
+        let column = index - rows[current].lowerBound
+        return min(rows[target].lowerBound + column, rows[target].upperBound - 1)
+    }
+
     var heading: some View {
         HStack {
             if title != nil { Image(systemName: "square.stack") }
@@ -74,12 +95,43 @@ actor TakeExcerpt {
         return line.count > 105 ? String(line.prefix(102)) + "…" : line
     }
 
+    /// Prefer sentences that share topic words with other parts of the recording.
+    /// Keep the speaker's words, without adding a network call for every card.
+    static func summary(_ text: String) -> String? {
+        let body = String(text.prefix(60000)).replacingOccurrences(
+            of: #"(?m)^\[\d[\d:]*\]\s*[^:\n]{1,60}:\s*"#, with: "", options: .regularExpression)
+        let ignored = Set("about after again also because before could first from going have hello here just know like more nobody okay really should sound tells test testing that them then there these they thing this those today want welcome were what when where which will with would your".split(separator: " "))
+        var frequency: [Substring: Int] = [:]
+        var choices: [(line: String, words: Set<Substring>)] = []
+        for part in body.split(whereSeparator: { ".!?。！？\n".contains($0) }).prefix(500) {
+            let line = part.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            guard line.count >= 20 else { continue }
+            let words = Set(line.lowercased().split(whereSeparator: { !$0.isLetter })
+                .filter { $0.count >= 4 && !ignored.contains($0) })
+            guard words.count >= 2 else { continue }
+            for word in words { frequency[word, default: 0] += 1 }
+            choices.append((line, words))
+        }
+        let scores = choices.map { choice in
+            choice.words.reduce(0) { $0 + (frequency[$1, default: 1] - 1) }
+        }
+        guard let best = scores.max(), let first = scores.firstIndex(of: best) else { return sentence(body) }
+        let line = choices[first].line
+        if let next = choices.indices.first(where: {
+            $0 != first && scores[$0] > 0 && choices[$0].line.count + line.count <= 103 &&
+                !choices[$0].words.subtracting(choices[first].words).isEmpty
+        }) {
+            return [first, next].sorted().map { choices[$0].line }.joined(separator: ". ")
+        }
+        return line.count > 105 ? String(line.prefix(102)) + "…" : line
+    }
+
     func read(_ movie: URL, wav: URL?) -> String? {
         guard !Task.isCancelled else { return nil }
         if let meeting = try? Meeting.read(movie),
-           let text = Self.sentence(meeting.summary) ?? Self.sentence(meeting.transcript) { return text }
+           let text = Self.sentence(meeting.summary) ?? Self.summary(meeting.transcript) { return text }
         guard let wav, let words = Transcript.saved(for: wav) else { return nil }
-        return Self.sentence(words.prefix(500).map(\.text).joined(separator: " "))
+        return Self.summary(words.prefix(12000).map(\.text).joined(separator: " "))
     }
 }
 
@@ -150,6 +202,7 @@ struct TakeReview: View {
     let take: TakeItem
     var fallback: String? = nil
     @State private var excerpt: String?
+    @State private var revision = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -183,7 +236,14 @@ struct TakeReview: View {
                 Button("Resume edit") { model.pickNone(); model.openEditor(take) }.buttonStyle(.pill)
             }
         }.font(.kit(.small)).frame(maxWidth: .infinity, alignment: .leading)
-        .task(id: take.id) {
+        .onReceive(NotificationCenter.default.publisher(for: Meeting.excerptChanged).receive(on: RunLoop.main)) { note in
+            if note.object as? URL == take.movie { revision &+= 1 }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Transcript.didSave).receive(on: RunLoop.main)) { note in
+            if let wav = take.wav, note.object as? URL == wav { revision &+= 1 }
+        }
+        .task(id: "\(take.movie.path)|\(take.wav?.path ?? "")|\(revision)") {
+            excerpt = nil
             let saved = await TakeExcerpt.shared.read(take.movie, wav: take.wav)
             if !Task.isCancelled { excerpt = saved }
         }

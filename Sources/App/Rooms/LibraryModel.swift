@@ -145,13 +145,15 @@ final class LibraryModel: ObservableObject {
 
     /// The archive that is open. nil: none, and nothing from one is listed.
     @Published private(set) var inside: String?
-    @Published var query = "" { didSet { if query != oldValue { look() } } }
-    @Published var filter = LibraryFilter()
+    @Published var query = "" { didSet { if query != oldValue { pickNone(); look() } } }
+    @Published var filter = LibraryFilter() { didSet { if filter != oldValue { pickNone() } } }
     @Published var workflow = WorkflowScope.current { didSet { if workflow != oldValue { pickNone() } } }
     @Published var finishedWorkflow = WorkflowScope.current
     @Published var sort = LibraryFilter.Sort.newest
     /// Clips that match the words, in no order.
-    @Published private(set) var hits: [LibrarySearch.Hit] = []
+    @Published private(set) var hits: [LibrarySearch.Hit] = [] {
+        didSet { trimSelection() }
+    }
 
     /// The clip that is open, and where to start it.
     @Published private(set) var open: String?
@@ -319,6 +321,7 @@ final class LibraryModel: ObservableObject {
         let new = new.filter { $0.partOf == nil }
         guard new != takes else { return }
         takes = new
+        trimSelection()
         if state == .alone { showTakes() }
         findFinished()
     }
@@ -710,8 +713,34 @@ final class LibraryModel: ObservableObject {
     }
 
     func pickNone() { (picked, pickedFrom) = ([], nil) }
-    func pickAll(_ ids: [String]) { picked.formUnion(ids) }
-    var pickedClips: [LibraryClip] { clips.filter { picked.contains($0.id) } }
+    func pickAll(_ ids: [String]) {
+        if shown == .photos { picked.formUnion(ids); return }
+        picked = Set(ids)
+        pickedFrom = nil
+        trimSelection()
+    }
+
+    // A search can complete while a selection is being made. Restrict every bulk
+    // action, including drag, export and Delete, to the clips still on screen.
+    private var visiblePicks: Set<String> {
+        guard !picked.isEmpty, let shown, shown == .all || shown == .broll else { return picked }
+        return Set(inRoom(shown).compactMap { hit in
+            let clip = hit.clip
+            guard picked.contains(clip.id), filter.keeps(clip), shown != .all || matchesWorkflow(clip) else { return nil }
+            return clip.id
+        })
+    }
+
+    private func trimSelection() {
+        let visible = visiblePicks
+        if visible != picked { picked = visible }
+        if let anchor = pickedFrom, !visible.contains(anchor) { pickedFrom = nil }
+    }
+
+    var pickedClips: [LibraryClip] {
+        let ids = visiblePicks
+        return ids.isEmpty ? [] : clips.filter { ids.contains($0.id) }
+    }
 
     /// True when Esc closed something.
     func back() -> Bool {

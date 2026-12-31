@@ -6,6 +6,41 @@ import XCTest
 
 @MainActor
 final class TakeReviewTests: XCTestCase {
+    func testRowNavigationAcrossShortSections() {
+        let groups = [ShootGroup(id: "Pinned", items: [0]), ShootGroup(id: "Today", items: [1, 2, 3, 4, 5])]
+        func move(_ start: Int, _ delta: Int) -> Int? {
+            ShootGroup.adjacentRow(from: start, by: delta, columns: 4, groups: groups)
+        }
+        XCTAssertNil(move(0, -4))
+        XCTAssertEqual(move(0, 4), 1)
+        XCTAssertEqual(move(3, -4), 0)
+        XCTAssertEqual(move(4, 4), 5)
+        XCTAssertEqual(move(5, -4), 1)
+        XCTAssertNil(move(5, 4))
+    }
+
+    func testTopicSummarySkipsUnrelatedIntro() throws {
+        let text = """
+        [00:00] Ariel: Welcome everyone to another recording in my studio.
+        [00:05] Guest: Battery storage reduces peak demand.
+        [00:12] Ariel: Solar panels charge the battery during daylight.
+        """
+        let excerpt = try XCTUnwrap(TakeExcerpt.summary(text))
+        XCTAssertEqual(excerpt, "Battery storage reduces peak demand. Solar panels charge the battery during daylight")
+        XCTAssertNil(TakeExcerpt.summary("   "))
+    }
+
+    func testRawPreviewRequiresKnownUnmaskedPicture() {
+        XCTAssertTrue(TakeLibrary.protectedPicture(nil))
+        XCTAssertFalse(TakeLibrary.protectedPicture(Edit()))
+        var timeline = Timeline()
+        timeline.blurs = [.init(.box, box: .init(x: 0, y: 0, width: 0.3, height: 0.2), from: 0, to: 3)]
+        XCTAssertTrue(TakeLibrary.protectedPicture(Edit(timeline: timeline)))
+        timeline.blurs = []
+        timeline.dark = [.init(start: 1, end: 2)]
+        XCTAssertTrue(TakeLibrary.protectedPicture(Edit(timeline: timeline)))
+    }
+
     func testGroupsAcrossCalendarBoundaries() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/New_York")!

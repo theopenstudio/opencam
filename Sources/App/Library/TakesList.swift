@@ -219,9 +219,12 @@ struct TakesList: View {
             VStack(alignment: .leading, spacing: 0) {
                 Color.black.opacity(0.35)
                     .aspectRatio(4 / 3, contentMode: .fit)
-                    .overlay { if let picture { Image(nsImage: picture).resizable().scaledToFill() } }
+                    .overlay {
+                        if take.hasCoveredPicture { Image(systemName: "eye.slash").help("Open the take to see its protected picture.") }
+                        else if let picture { Image(nsImage: picture).resizable().scaledToFill() }
+                    }
                     .clipped()
-                    .overlay { HoverPreview(url: take.hasCoveredPicture ? nil : take.movie) }
+                    .overlay { if !take.hasCoveredPicture { HoverPreview(url: take.movie) } }
                     .onTapGesture(perform: open)
                     .accessibilityAction(.default, open)
                     .overlay(alignment: .topLeading) {

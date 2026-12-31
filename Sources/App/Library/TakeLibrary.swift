@@ -251,7 +251,7 @@ final class TakeLibrary: ObservableObject {
             let file = TakeStore.url(for: movie) ?? Edit.url(for: movie)
             item.editedAt = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         }
-        item.hasCoveredPicture = edit?.keys?.files[movie.lastPathComponent]?.found.contains(where: \.isCovered) == true
+        item.hasCoveredPicture = Self.protectedPicture(edit)
         item.removedSeconds = timeline.removed(in: item.length).reduce(0) { $0 + $1.length }
         item.progress = (try? TakeProgress.load(for: movie)) ?? .init()
         item.hasMeeting = files.contains { $0.lastPathComponent == name + ".meeting.json" || $0.lastPathComponent == name + ".meeting.json.journal" }
@@ -266,9 +266,22 @@ final class TakeLibrary: ObservableObject {
         return item
     }
 
+    // Raw previews cannot render masks. A failed read must never enable them.
+    nonisolated static func protectedPicture(_ edit: Edit?) -> Bool {
+        guard let edit else { return true }
+        return edit.timeline?.blurs?.isEmpty == false || edit.timeline?.dark?.isEmpty == false ||
+            edit.keys?.files.values.contains { $0.found.contains(where: \.isCovered) } == true
+    }
+
     /// Keys were found or chosen in it: its picture is read again.
     func pictureAgain(_ movie: URL) {
-        for take in takes where take.movie == movie { asked.remove(take.id) }
+        let blocked = Self.protectedPicture(try? Edit.load(for: movie))
+        for index in takes.indices where takes[index].movie == movie {
+            let id = takes[index].id
+            asked.remove(id)
+            pictures[id] = nil
+            takes[index].hasCoveredPicture = blocked
+        }
         loadPictures()
     }
 
