@@ -139,12 +139,17 @@ package struct JobSandbox {
         ; Writing: only in the job's folder, and not the files the app keeps there.
         (allow file-read* file-write* (subpath \(q(folder))))
         (allow file-write-data (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (literal "/dev/dtracehelper"))
-        (deny file-write* (literal \(q(folder))) (literal \(q(folder + "/assets"))))
+        (deny file-write* (literal \(q(folder))))
 
         """
+        // JobStore creates assets before starting jobs that keep revisions.
+        // Pin the directory itself so it cannot be renamed out from under them.
+        if kept.contains("assets/live-revisions") {
+            out += "(deny file-write* (literal \(q(folder + "/assets"))) (regex #\"^\(Self.plain(folder))/\(Self.anyCase("assets"))$\"))\n"
+        }
         for name in kept {
             let path = folder + "/" + name
-// Disks don't mind about capitals, so neither does this: RAW.JSONL is the same file.
+            // Disks don't mind about capitals, so neither does this: RAW.JSONL is the same file.
             out += "(deny file-write* (subpath \(q(path))) (regex #\"^\(Self.plain(folder))/\(Self.anyCase(name))(/|$)\"))\n"
         }
         // A second name for a recording, inside the job's folder, would be a way to write to it.

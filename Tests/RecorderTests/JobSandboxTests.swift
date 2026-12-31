@@ -46,6 +46,19 @@ final class JobSandboxTests: XCTestCase {
         XCTAssertNoThrow(try walls().prove(beside: root))
     }
 
+    func testRevisionStoreAllowsWorkingAssetsButProtectsPublishedCopies() throws {
+        let versions = job.appendingPathComponent("assets/live-revisions")
+        try fm.createDirectory(at: versions, withIntermediateDirectories: true)
+        let logo = versions.appendingPathComponent("logo.png")
+        try Data("saved".utf8).write(to: logo)
+        var sandbox = walls()
+        sandbox.kept = JobStore.kept
+        XCTAssertEqual(try run("mkdir assets/work && echo draft > assets/work/logo.png", sandbox).0, 0)
+        XCTAssertNotEqual(try run("echo change > assets/live-revisions/logo.png", sandbox).0, 0)
+        XCTAssertNotEqual(try run("mv assets other", sandbox).0, 0)
+        XCTAssertEqual(try Data(contentsOf: logo), Data("saved".utf8))
+    }
+
     /// A take from before projects, on something like Desktop: its own files, and none of what lies beside them.
     func testATakeInAnOrdinaryFolderOpensOnlyItself() throws {
         let desk = root.appendingPathComponent("home/Desktop (1)"), movie = desk.appendingPathComponent("REC_1.mov")
