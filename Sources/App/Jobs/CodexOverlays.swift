@@ -4,8 +4,16 @@ import Jobs
 
 /// A text and optional preview-frame request only. No tools, project rules or user configuration.
 enum CodexOverlays {
-    static let ask: OverlayPlanner.Ask = { model, prompt, pictures in
-        guard let program = Codex.program else { throw JobTrouble("Install Codex and sign in, or choose Claude for overlays.") }
+    static let ask = client { Codex.program }
+
+    static func client(_ executable: @escaping @Sendable () -> URL?) -> OverlayPlanner.Ask {
+        { model, prompt, pictures in
+            try await run(executable(), model, prompt, pictures)
+        }
+    }
+
+    private static func run(_ executable: URL?, _ model: String, _ prompt: String, _ pictures: [Data]) async throws -> Data {
+        guard let program = executable else { throw JobTrouble("Install Codex and sign in, or choose Claude for overlays.") }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("opencam-overlay-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: root) }

@@ -45,11 +45,11 @@ struct OverlaySheet: View {
     private var codex: Bool { choice == .chatgpt }
     private var model: String { codex ? reviewed.chatgpt : reviewed.claude.capitalized }
     private var provider: String { codex ? "ChatGPT" : "Claude" }
-    private var canRetry: Bool { codex && retryReady && reviewed.fallback }
+    private var canRetry: Bool { codex && reviewed.fallback }
     private var stale: Bool { submit != nil && reviewed != OverlayRoute(.standard) }
     private var unsupported: Bool { codex && OverlayRoute.unsupported(brief) }
     private var unavailable: Bool {
-        remote && submit != nil && (choice == nil || checked != choice || !ready || stale || unsupported)
+        remote && submit != nil && (choice == nil || checked != choice || !ready || stale || unsupported || (retry && !retryReady))
     }
 
     var body: some View {
@@ -67,7 +67,7 @@ struct OverlaySheet: View {
                 }
                 if remote {
                     HStack {
-                        Picker("Make with", selection: Binding(get: { choice }, set: { planChoice = $0; retry = false; checked = nil })) {
+                        Picker("Make with", selection: Binding(get: { choice }, set: { guard choice != $0 else { return }; planChoice = $0; retry = false; checked = nil })) {
                             if choice == nil { Text("Choose").tag(nil as AIEngine?) }
                             Text("Claude").tag(Optional(AIEngine.plan))
                             Text("ChatGPT").tag(Optional(AIEngine.chatgpt))
@@ -85,6 +85,9 @@ struct OverlaySheet: View {
                             Text("Connect \(codex ? "Codex with codex login" : "Claude Code with claude") on this Mac.").foregroundStyle(Kit.warn)
                             Button("Check again") { recheck += 1 }
                         }
+                    }
+                    if retry && ready && checked == choice && !retryReady {
+                        Text("Connect Claude or turn off the retry to continue.").foregroundStyle(Kit.warn)
                     }
                     if unsupported {
                         Text("ChatGPT handles only captions and zooms. Tag or reword the notes for those tasks, or choose Claude for graphics, memes and animation.").foregroundStyle(Kit.warn)
@@ -127,18 +130,19 @@ struct OverlaySheet: View {
             }
         }
         .padding(20).frame(width: 560)
-        .task(id: (choice?.rawValue ?? "") + String(recheck)) {
+        .task(id: (choice?.rawValue ?? "") + String(recheck) + String(retry)) {
             guard submit != nil, remote, let choice else { return }
             checked = nil
             retryReady = false
             let connected = await OverlayRoute.signed(choice)
             guard !Task.isCancelled else { return }
             ready = connected
-            checked = choice
-            if choice == .chatgpt && reviewed.fallback && connected {
+            if retry && choice == .chatgpt && reviewed.fallback && connected {
                 let other = await OverlayRoute.signed(.plan)
-                if !Task.isCancelled { retryReady = other }
+                guard !Task.isCancelled else { return }
+                retryReady = other
             }
+            checked = choice
         }
     }
 

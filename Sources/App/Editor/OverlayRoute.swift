@@ -26,6 +26,15 @@ struct OverlayRoute: Equatable, Sendable {
         }
     }
 
+    func request(_ brief: OverlayBrief, engine: AIEngine, allowRetry: Bool) -> Job.Overlays {
+        var request = brief.overlays
+        if engine == .chatgpt {
+            request.codexModel = chatgpt
+            request.allowClaudeRetry = allowRetry && fallback
+        }
+        return request
+    }
+
     func retryProblem(_ job: Job) -> String? {
         guard job.isFromOverlays else { return nil }
         let previous: AIEngine = job.overlays?.codexModel == nil ? .plan : .chatgpt

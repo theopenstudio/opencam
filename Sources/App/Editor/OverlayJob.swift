@@ -72,7 +72,6 @@ extension AppModel {
               edit.take.movie == brief.take, brief.matches(edit) else {
             return tell(.init(text: "The edit changed. Review your notes again."))
         }
-        let codexModel = engine == .chatgpt ? reviewed.chatgpt : nil
         if !brief.isOwnOnly {
             guard reviewed == OverlayRoute(.standard), engine == .plan || engine == .chatgpt else {
                 return tell(.init(text: "Your AI settings changed. Review the selected plan again."))
@@ -88,20 +87,16 @@ extension AppModel {
             edit.useTransitions(brief.own.map(\.id))
             return tell(.init(text: brief.own.count == 1 ? "Your transition is on the film. Play it from the start of its note." : "Your transitions are on the film."))
         }
-        var request = brief.overlays
-        if let codexModel {
-            request.codexModel = codexModel
-            request.allowClaudeRetry = allowRetry && reviewed.fallback && jobs.answerBlock == nil
-        }
+        let request = reviewed.request(brief, engine: engine, allowRetry: allowRetry && jobs.answerBlock == nil)
         let wasOff = !jobs.isOn
         if wasOff { jobs.turn(on: true) }
         let training = TrainingFolder.standard
-        let read = codexModel == nil && training.ensureOverlays() ? [training.overlayLessons, training.overlayInstructions].map { Job.Input(kind: .file, path: $0.path) } : []
+        let read = request.codexModel == nil && training.ensureOverlays() ? [training.overlayLessons, training.overlayInstructions].map { Job.Input(kind: .file, path: $0.path) } : []
         do {
             let id = try jobs.start(brief.sentence, takes: [brief.take], more: read, overlays: request)
             edit.useTransitions(brief.own.map(\.id))
             if brief.suggestionSession != nil { edit.overlaySuggestions.remove(Set(brief.sent.map(\.id))) }
-            let provider = codexModel == nil ? "Claude" : "ChatGPT"
+            let provider = request.codexModel == nil ? "Claude" : "ChatGPT"
             tell(.init(text: "\(provider) started on your overlays. Follow it in Jobs.\(wasOff ? " Background jobs are now on." : "")", job: id))
         } catch {
             tell(nil)
