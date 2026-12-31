@@ -23,9 +23,11 @@ Cut the video by deleting words.
 
 - The whole take can be taken out as one text: Copy Transcript and Save Transcript (a take's menu, the Transcript panel's menu, and the line after a call). It is made in one place, `TakeTranscript`, which AI programs read too: title, date, length, who was there, turns as `[00:12] Name: words` in order of time, then the chat written during the take, private lines marked. It is the whole recording, not the cut video. Words to get right apply. Nothing leaves the Mac.
 - Every voice file is listened to by itself, so who spoke is never guessed from a mix. A speaker is the name a guest came in with or was last renamed to, yours from Settings, Calls (the Mac user's first name until one is typed, You with neither), Guest with no name, and a number after a name two people share.
-- After a take with guests the transcript is made by itself, once the guests' own recordings are in, and only when the speech model is already here. It never downloads by itself. It stops for a recording and goes on after it.
+- After a solo or guest take the transcript is made by itself for [Meetings](../meetings.md), once any guest recordings are in, and only when the speech model is already here. It never downloads by itself. It stops for a recording and goes on after it.
 
 ## How to
+
+Open Meetings to read the named transcript after a recording. If a speech model was missing, set it up and click Refresh.
 
 Choose Transcript in Jobs to see the speech tool and rate the pass. Live words has its own session record.
 
@@ -49,6 +51,7 @@ Choose Transcript in Jobs to see the speech tool and rate the pass. Live words h
 | 2026-12-24 | Make transcript started a big download by itself. | It asks first, with the size, and can be cancelled. The speech model is an [add-on](../add-ons.md). |
 | 2026-12-29 | The owner: "the transcript afterwards should be easily accessible to for like analysis." It was made by hand in the editor and only left in a package or a finished export. | Copy and Save Transcript, made first if need be, and by itself after a call. |
 | 2026-12-29 | The owner: "AI should be able to see the transcript annotated by who said what, especially when a guest comes with a name." | Names at every turn, in the text, the panel, the packages and as a field of their own for AI programs. |
+| 2026-12-30 | Solo takes also need a transcript. | Meetings uses the same speech queue and installation checks for everyone. |
 
 ## Code
 

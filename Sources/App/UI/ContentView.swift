@@ -163,6 +163,8 @@ struct MainView: View {
         } else if let room = model.looking == nil && model.filmsAtHome ? .home : model.recording ? nil : model.page.content {
             // One branch for Home with a take and without, so the camera's picture stays the same view.
             ContentRoomView(model: model, room: room, go: { model.go(AppRoom($0)) }, toRecord: { model.go(.record) }, toTake: { model.openEditor($0) })
+        } else if model.page == .meetings, !model.recording {
+            MeetingsRoom(model: model, library: model.library, book: model.meetings)
         } else if model.page == .jobs, !model.recording {
             JobsRoom(model: model)
                 .overlay(alignment: .bottom) { if let flash = model.flash { FlashWords(flash).padding(24) } }

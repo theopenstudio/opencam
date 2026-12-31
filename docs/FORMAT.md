@@ -2,6 +2,8 @@
 
 Everything is plain files: JSON, QuickTime video and WAV sound. Other programs are welcome to read them.
 
+The optional `<take>.meeting.json` beside a movie contains strings `notes`, `transcript` (timestamped speaker turns), `summary`, `provider` and `status`, an array of participant names `participants` and a Boolean `pending`. Files resolve from the take and its edit. SafeFile journals updates. Permission to send speech is local to the app and never travels with a project.
+
 ## A project
 
 ```
@@ -10,6 +12,7 @@ Course.ftc/
   room.json               only for a room in the Studio: its links, guests and chat
   media/                  recordings, never changed
     REC_20261206_171430.mov          camera
+    REC_20261206_171430.meeting.json meeting notes and processing state
     REC_20261206_171430.WAV          mic, 48 kHz, 24-bit
     REC_20261206_171430.screen.mov   screen, if there was one
     REC_20261206_171430.2.screen.mov a screen of another size, later in the same take

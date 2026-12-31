@@ -2,6 +2,8 @@
 
 Every AI the app can use, what it does, where it runs and how to get it. You can record, cut by hand and export with none of them.
 
+[Meetings](features/meetings.md) reuses the installed transcript model and the Clean up choice for summaries (Ollama, Claude or ChatGPT). Online summaries require separate permission for the destination, including a configured gateway. Only timestamped speaker turns are sent. There is no automatic retry through another provider. Summaries of long recordings are written in sections.
+
 ## Set it up
 
 ```bash

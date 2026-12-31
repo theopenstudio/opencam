@@ -25,7 +25,7 @@ final class TourTests: XCTestCase {
             // One of them only shows with an iPhone there, and two only with people in the room.
             case .recording: XCTAssertTrue((5...13).contains(n), "\(n)")
             case .editor: XCTAssertTrue((7...12).contains(n), "\(n)")
-            case .jobHistory: XCTAssertEqual(n, 1)
+            case .meetings, .jobHistory: XCTAssertEqual(n, 1)
             case .notes: XCTAssertTrue((4...6).contains(n), "\(n)")
             }
         }
@@ -143,7 +143,7 @@ final class TourTests: XCTestCase {
 
     func testNewStopsSayTheirVersion() {
         let new = HelpCatalog.tourStops.filter { $0.since != nil }
-        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "job-history", "jobs", "presenter", "room", "chat", "people", "view", "split", "keys"])
+        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "meeting-list", "job-history", "jobs", "presenter", "room", "chat", "people", "view", "split", "keys"])
         for stop in new { XCTAssertNotNil(stop.since?.range(of: #"^1\.\d+$"#, options: .regularExpression), stop.id) }
     }
 

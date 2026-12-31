@@ -15,7 +15,7 @@ extension AppModel {
         showCamera = false
         looking = new
         if new == .jobs { jobs.close(); jobs.refresh(); jobs.count() }
-        if new == .cutting || new == .all || new == .finished { library.reload() }
+        if new == .meetings || new == .cutting || new == .all || new == .finished { library.reload() }
     }
 
     /// The page the take, or your room, is on.

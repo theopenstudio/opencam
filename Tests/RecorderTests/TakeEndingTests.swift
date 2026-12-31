@@ -122,6 +122,7 @@ final class TakeEndingTests: XCTestCase {
     private func saved(_ files: TakeFiles, line: UInt = #line) async throws {
         try await wait("saved", line) { !self.model.hasTake && self.model.state == .idle }
         XCTAssertNotNil(Take.load(for: files.movie), "The take is there", line: line)
+        XCTAssertNotNil(try Meeting.read(files.movie), "A saved take is a meeting", line: line)
         XCTAssertTrue(FileManager.default.fileExists(atPath: files.movie.path), line: line)
     }
 

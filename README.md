@@ -32,6 +32,8 @@ Every version is in the [changelog](CHANGELOG.md).
 
 ## What it does
 
+Every saved take becomes a [meeting](docs/features/meetings.md) with the original files, a speaker-labeled transcript and editable notes. Online summaries require permission.
+
 ### Record it once
 
 Hover over the preview to choose camera, mic, Picture, screen and frame. Name your take and pick its project in the bar above; script actions are in the script header.

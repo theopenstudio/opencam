@@ -624,6 +624,7 @@ The same words as the How to card in the app.
 
 Everything the app does, by area. Click a row to read how.
 
+- **Meeting notes**: Keep each recording with its files, named transcript, summary and your own notes.
 - **Recording and fixing as you go**: Record, cut a flub with X, scrub back along the recording bar, record over it with E, then carry on. Nothing is deleted.
 - **Screen sharing**: Show a window or app while you talk, over you, under you or side by side. Switch any time, even while recording.
 - **Your desk or a whiteboard, with your iPhone**: Your iPhone films your desk from above, or a whiteboard, and it fills the picture with your face over it, as a screen does.
@@ -937,6 +938,15 @@ Its place, its size and whether it is open are remembered for each set of monito
 - **View row**: Open a take with a screen or a second camera. The View row of the timeline says the view of each stretch, and a colored line under it shows where presenter mode was on. Click a bar for the views, each with a small picture: Recorder view, Presenter view in each corner or with no face, faces beside the screen or above it. Pick This part, Presenter parts or Whole take. Right-click a bar for every other way. Drag the ends of a bar to change when it starts and stops. Each change can be undone.
 - **Timeline rows**: Under the View row there is a row for each person and each screen. A bar means it is in the video there, an empty stretch means it is hidden, and stripes mean there is no recording of it there. Click a bar to select it, and Hide or the Delete key hides exactly that bar. Point at an empty stretch and an outline says what a click does: switch to that screen, show it, or add that person. With a screen selected, Show both puts the other one there too. The arrow beside View folds the rows away. Each change can be undone.
 
+#### Meetings
+
+One meeting per saved take, alone or with guests.
+
+- **Meetings, step by step**: 1. Stop recording and open Meetings in the sidebar. For older recordings, click Add take or select takes in the Cutting room and right click Make Meetings.
+2. Choose a meeting. Transcript shows who spoke and when. Files reveals originals in Finder. Open take goes to the editor.
+3. Use the gear to choose the Clean up AI. For online summaries click Allow summaries only with everyone's permission. This sends names and speech for this and future meetings. Turn off sharing stops future requests.
+4. In Notes, type and click Save notes. Refresh retries missing words or a summary and keeps your notes. Connected agents can read meetings with list_meetings and get_meeting_notes.
+
 ### Editing
 
 #### Cut
@@ -993,7 +1003,7 @@ Cut your video by deleting words. Open a take: the words are beside the picture,
 - **Put words back**: Click a crossed-out word, or select several and press Delete.
 - **Go to a word**: Click it. The word being said is green.
 - **Search**: Type in the box and press Return for the next match. Esc goes back.
-- **Copy the transcript**: Copy Transcript puts the whole take on the clipboard as text: title, date, length, who was there, then each turn as [time] name: words, and the room's chat at the end. It is on a take's right-click menu, in the line after a call that says it's saved, and in the Transcript panel's menu (the three dots). Save Transcript... writes the same text to a file. If there is no transcript yet, it is made first, on this Mac. After a call it is made by itself when the speech model is already here. It is the whole recording, not your cut video, and nothing is sent anywhere.
+- **Copy the transcript**: Copy Transcript puts the whole take on the clipboard as text: title, date, length, who was there, then each turn as [time] name: words, and the room's chat at the end. It is on a take's right-click menu, in the line after a call that says it's saved, and in the Transcript panel's menu (the three dots). Save Transcript... writes the same text to a file. If there is no transcript yet, it is made first, on this Mac. For Meetings it is made automatically after solo and guest recordings when the speech model is installed. Online summaries need separate permission.
 - **Who said what**: In a take with guests, each person's voice is heard by itself, so the transcript never guesses who spoke. Guests have the name they came in with, or the one you gave them since (click Guest under the picture, then Rename). Two with one name are told apart, such as Sam and Sam 2, and with no name it says Guest. Your words have your name from Settings, Calls. The Transcript panel shows each name in that person's chat color, and an AI program you connect gets the name with every line and word.
 - **Transcript text size**: The two letter buttons beside Search make the words smaller or larger. Your size is kept.
 - **Make it again**: Listens to this take again and replaces the transcript. Your cuts stay. Use it for takes you made a transcript of before version 1.18.
@@ -1347,6 +1357,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.145**: Meetings brings each saved take together with the files, a transcript by speaker, your notes and an optional AI summary.
 - **Version 1.142**: Hide a row of the timeline, or one piece: the captions, banners and names shown live, pictures and graphics. Click the eye by the row's name, or right-click and pick Hide This. It stays on the timeline, faded, and nothing is deleted.
 - **Version 1.141**: A recording never ends by accident. In a room one big button records, pauses and continues, and End is small and asks first. Go to any other page, or close the window, and the recording goes on, with the time and a way back always in sight. An unplugged camera or mic no longer ends it. Throwing away, leaving and quitting ask, with Keep Recording first.
 - **Version 1.140**: Take a call's words with you: right-click a take, then Copy Transcript or Save Transcript. Each line says who spoke, by name, with the chat at the end.

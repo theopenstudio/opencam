@@ -33,6 +33,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
+| [Meetings](features/meetings.md) | Keep recordings with named transcripts, optional summaries and editable notes. Add older takes and let connected agents read meeting notes | Built |
 | [Record with your camera](features/recording/basics.md) | Records your camera at its own size, never scaled, with your mic in a separate 48 kHz WAV | Built, checked by hand |
 | [Pause, resume and stop](features/recording/basics.md) | Pause and continue in one video with no gap. Stop saves. A paused take says Paused in orange everywhere, and is safe on disk for hours | Built |
 | [A recording never ends by accident](features/recording/basics.md) | Only you end a recording. Leaving a room, throwing away and quitting ask first, with Keep Recording as the answer Return gives, and the recording goes on while it asks. It goes on while you are elsewhere in OpenCam or its window is closed, with the time and a way back always in sight. An unplugged camera or mic does not end it. In a room one big button records, pauses and continues, and End is apart and asks | Built. Tested with a made-up camera and made-up people, not tried with a real cable, a closed lid or a real call |
