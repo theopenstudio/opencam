@@ -2,6 +2,12 @@
 
 A room is how people get into the Studio. It has a name, one link, a list of people and everything recorded in it, and it is **Active** or **Closed**. With nobody there, the Studio records only you. In the code and in saved files the Studio with a room is `podcast`, its first name.
 
+## Client hours
+
+### How to
+
+In Open a room choose New client room. Enter a name, one weekday, a start and end on that day, a time zone and a link expiry. Create client room opens its invitation. Copy the link and go in during the agreed hours. Leave to keep it. To change hours or renew, right-click the saved client room, choose Client hours and send the replacement link. Close Room ends access. Entry ends at the earlier of expiry, a year or the weekly closing time. Calls in progress continue.
+
 ## Rules
 
 - Everything for more than one person is in a room: the Side panel's People, the chat, and a menu on each picture. The layouts, their row, the Screen menu and the number keys are the same with and without one: see [Screen sharing](screen-sharing.md).
@@ -183,6 +189,7 @@ Not checked yet: a real call.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2026-12-31 | A link for a client needed a weekly limit. | Use a dedicated room with host presence and checks on the site and Mac. |
 | 2026-12-30 | Closing a throwaway take required saving it and old project numbers looked like live calls. | Keep Recording stays first. Discard requires confirmation and uses the existing Trash and recovery flow. |
 | 2026-12-30 | The room controls were out of reach in other apps. | Keep one floating bar while recording or paused outside Studio. |
 | 2026-12-30 | End was hard to find and easy to confuse with Leave. | End Session by the timer asks before saving. Leave Room is separate. Back to Studio keeps the same session. A guest leaving never resumes or stops your take. |

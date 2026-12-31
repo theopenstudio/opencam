@@ -615,3 +615,7 @@ The host records incoming display video on its own clock. Each part uses the gue
 ## Library backups (1.148)
 
 Each selected parent has an OpenCam Backups folder. A published `Library <UTC timestamp> <UUID>` directory contains the recordings root contents directly, including hidden entries, empty directories, project packages, originals and version files. No paths in these files are rewritten. Verification covers names and file bytes, not filesystem attributes or provider uploads. A hidden `.incomplete-<UUID>` is unpublished staging, never a restore source. Links, special files, nested volumes and read errors fail the copy. The app stores target paths and identities, automatic preference and last 50 log entries in local defaults.
+
+### Trial client rooms
+
+A dedicated client project uses `freethecam.client-room/1` in room.json so older apps refuse it. It requires a link and an `hours` object with integer `weekday` (Sunday 1 through Saturday 7), `start` and `end` (minutes after local midnight, end exclusive), IANA `zone` and `expires` (Unix seconds). Replacing the hours rotates the link. Ordinary rooms keep their original schema. Guest marks are pixels of the monitor recording and add no sidecar data.

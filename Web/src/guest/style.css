@@ -356,3 +356,5 @@ body:not(.phone) #fill { display: none; }
 }
 .phone .banner { background: rgba(20, 22, 28, 0.92); border-radius: 20px; }
 @media (orientation: portrait) { .phone .banner { width: calc(100% - 28px); max-width: none; justify-content: space-between; } }
+#point { position: absolute; top: 12px; left: 12px; z-index: 1; background: #253040; }
+#point[aria-pressed="true"] { background: #075b83; }

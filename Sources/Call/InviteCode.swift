@@ -92,7 +92,7 @@ package struct InviteCode: Equatable {
     static func open(_ code: String, secret: String) -> Said? {
         guard (20...200).contains(code.utf8.count), let bytes = Base64URL.decode(code).map(Array.init), bytes.count >= head + macBytes else { return nil }
         let n = Int(bytes[19]), marked = bytes[0] == forEmail, end = head + n + (marked ? 2 : 0)
-        guard marked || bytes[0] == version || bytes[0] == RoomLink.Code.version, n <= nameMax, bytes.count == end + macBytes else { return nil }
+        guard marked || bytes[0] == version || bytes[0] == RoomLink.Code.version || bytes[0] == 4, n <= nameMax, bytes.count == end + macBytes else { return nil }
         let body = Array(bytes[0..<end])
         let mac = Array(HMAC<SHA256>.authenticationCode(for: Data(body), using: key(secret))).prefix(macBytes)
         // Every byte is looked at, so how long this takes says nothing about where a forged code goes wrong.

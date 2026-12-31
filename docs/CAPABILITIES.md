@@ -631,6 +631,8 @@ Everything the app does, by area. Click a row to read how.
 - **Your desk or a whiteboard, with your iPhone**: Your iPhone films your desk from above, or a whiteboard, and it fills the picture with your face over it, as a screen does.
 - **Record outside Studio**: Float the timer and controls while using another app.
 - **Show a whole monitor**: Presenter mode: OpenCam gets out of the way, your face floats on the monitor, and both go into your take. With several monitors, take more than one.
+- **Weekly client rooms**: Set a weekly time for guests to join a dedicated room while you are there.
+- **Point on a monitor**: Guests can point alongside your mouse without controlling it.
 - **People in a room**: Arrange up to six faces and preview a guest’s shared screen. Open a room, and people join by a link. You see each other and talk, in presenter mode too, and everyone is recorded apart.
 - **Quick screen recording**: Record an area, a window or a whole screen from the menu bar, and drag the video into a message.
 - **Hide apps from your screen**: Keep an app or a window out of a shared or recorded screen. Password managers are hidden from the start.
@@ -823,6 +825,13 @@ While the pen is on, Esc and Command Z are the pen's, in every app. You can't dr
 
 A room: people join by one link. In presenter mode they see your monitor.
 
+- **Client hours, step by step**: 1. In Settings, Calls, set up your own updated guest site. Choose Open a room, then New client room.
+2. Name it. Choose a weekday, start, end, time zone and expiry. Click Create client room and copy the link.
+3. Go in at the agreed time. Guests can join only while you are there and within those hours. People already inside can finish.
+4. Leave to reuse it. Right-click the saved room in Open a room and choose Client hours to replace its link. Close Room ends access.
+- **Point together, step by step**: 1. Share a whole monitor in a room. Guest pointers in the room menu lets you turn all pointers off.
+2. On the updated desktop guest page, click Point and move over the monitor. Click to highlight. Everyone sees the name and mark, including in a recording. Only the host controls the Mac.
+3. Click Stop pointing or pause for the mark to fade. In People, open a guest’s menu and choose Hide pointer to silence just that guest.
 - **Open a room, step by step**: 1. Once: set up guest calls, in Settings, Calls. The card says what is missing and takes you there.
 2. Click Open a room, on Home or in the Studio. Use Studio again or type another name for a separate room. Check the link before sharing.
 3. Click Copy link, or type email addresses and click Email it: your site sends the invite, or your mail app opens a ready mail and you send it.
@@ -1377,6 +1386,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.151**: Calls trial. Set weekly client hours or let guests point on your monitor while you keep using your mouse.
 - **Version 1.150**: In Overlays, click Suggest Notes to get ideas from the words you kept. Review each idea as it arrives. Only the ones you approve go into Make Approved Overlays.
 - **Version 1.149**: Studio reuses its room. Only occupied rooms and your current room appear under Studio. Discard a take when closing a room or ending a solo session, with a second confirmation and a way back from Trash.
 - **Version 1.148**: In Settings, Storage, back up your whole recording library to a disk, Drive or a folder of your choice. Each copy is checked and kept separately.

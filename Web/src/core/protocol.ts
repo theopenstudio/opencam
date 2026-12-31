@@ -34,7 +34,7 @@ export interface Invite {
 }
 
 /** `setup`: the site's call settings are missing. `offline`: the site couldn't be asked about a short link. */
-export type InviteProblem = 'missing' | 'version' | 'server' | 'token' | 'expired' | 'setup' | 'offline';
+export type InviteProblem = 'closed' | 'missing' | 'version' | 'server' | 'token' | 'expired' | 'setup' | 'offline';
 
 /** A short link's code: `/j/<code>`, anywhere in the path. */
 export function shortCode(path: string): string | null {
@@ -55,7 +55,7 @@ export function linkOf(door: string, room: string): boolean {
 /** Whether a short link's code is the one link of a room, version 3. The site checks the rest. */
 export function codeForAll(code: string): boolean {
   // Its first byte is 3: six bits of 0, then 11.
-  return /^A[w-z0-9_-]/.test(code);
+  return /^A[w-z0-9_-]/.test(code) || /^B[A-P][A-Za-z0-9_-]{41,}$/.test(code);
 }
 
 /** Reads `#v=1&u=…&t=…&h=…`, `v=2` with `&c=…`, or `v=3` with `&r=…`. */
@@ -310,6 +310,7 @@ export type CameraSource =
 
 /** The screen, window or app the host shares. OpenCam serves its picture at `url`, and answers 204 while it is the same as last time. */
 export interface ScreenSource {
+  share?: string;
   url: string;
   width: number;
   height: number;
@@ -436,6 +437,7 @@ export type ToApp =
   /** One chunk of a guest's own recording. Write it, then answer `ack` with its key. */
   | ({ type: 'full'; guest: string; key: string; data: string } & ChunkInfo)
   /** One chunk of the call quality copy this page records of a guest. `at` is on this page's clock. */
+  | { type: 'point'; guest: string; visit: string; share: string; x: number; y: number; click: boolean }
   | { type: 'screenPreview'; guest: string; picture: string }
   | { type: 'backup' | 'screenPiece'; guest: string; take: string; part: number; segment: number; seq: number; final: boolean; mime: string; at: number; width: number; height: number; data: string }
   /** What a guest still has to send. */

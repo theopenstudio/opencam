@@ -37,6 +37,7 @@ final class StreamInvite: ObservableObject {
     /// The cursor is in a field where Return doesn't mail anybody.
     var elsewhere = false
     /// Goes up when the card closes, so a late answer is for nobody.
+    var editingHours = false
     private var turn = 0
     /// The new room as it will be, so its link can be shown before it is made.
     private var draft = CallRoom()
@@ -237,7 +238,7 @@ final class StreamInvite: ObservableObject {
 
     /// A key while the card is open. false: it goes on, to the field or the menus.
     func key(_ code: UInt16, command: Bool, typing: Bool) -> Bool {
-        if command { return false }
+        if command || editingHours { return false }
         switch code {
         case 53: cancel()
         // In the email field, Return mails what is typed, and going in is never a slip there, also not right after the field
@@ -283,6 +284,8 @@ struct StreamInviteCard: View {
     let app: AppModel
     @ObservedObject var invite: StreamInvite
     @ObservedObject var rooms: RoomsModel
+    @State private var hoursOpen = false
+    @State private var editing: RoomsModel.Listed?
     private enum Field { case name, email, own }
     @FocusState private var typing: Field?
     private static let width = 420.0, row = 34.0
@@ -309,7 +312,13 @@ struct StreamInviteCard: View {
                 }
                 if let why = invite.blocked { warning(why) }
             }
-            if invite.of == nil { before }
+            if invite.of == nil {
+                if invite.missing == nil && !rooms.isFull {
+                    Button("New client room...") { editing = nil; hoursOpen = true }
+                        .buttonStyle(.pill).controlSize(.small).howTo("Client hours, step by step")
+                }
+                before
+            }
             buttons
         }
         .frame(width: Self.width, alignment: .leading)
@@ -319,6 +328,10 @@ struct StreamInviteCard: View {
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .focusable(false)
+        .sheet(isPresented: $hoursOpen) {
+            ClientHoursForm(rooms: rooms, invite: invite, editing: editing)
+        }
+        .onChange(of: hoursOpen) { _, open in invite.editingHours = open }
         .onAppear { typing = nil }
         .onChange(of: typing) { _, now in invite.elsewhere = now == .name || now == .own }
         // A room was closed, renamed or made meanwhile.
@@ -327,6 +340,11 @@ struct StreamInviteCard: View {
 
     /// An emailed invite comes straight in only when your own site sends it.
     private var about: String {
+        if let id = invite.of, let hours = rooms.find(id)?.room.hours {
+            let day = Calendar(identifier: .gregorian).weekdaySymbols[hours.weekday - 1]
+            func time(_ m: Int) -> String { String(format: "%02d:%02d", m / 60, m % 60) }
+            return "Guests can join while you are here every \(day), \(time(hours.start)) to \(time(hours.end)) (\(hours.zone))."
+        }
         if invite.of == nil, let studio = rooms.studioRoom, studio.name == invite.name, studio.room.state == .active {
             return "Reuses this link. Previously admitted guests can return. Type another name for a separate room."
         }
@@ -398,7 +416,7 @@ struct StreamInviteCard: View {
         return HStack(spacing: 8) {
             Circle().fill(live ? Color.green : .clear).overlay(Circle().strokeBorder(live ? .clear : Kit.quiet)).frame(width: 7, height: 7).accessibilityHidden(true)
             Text(one.name).font(.kit(.body)).lineLimit(1).truncationMode(.middle)
-            Text(!open ? "Closed" : here ? "You're in it" : waiting > 0 ? "\(waiting) waiting" : live ? "Live" : "Saved").font(.kit(.small)).foregroundStyle(waiting > 0 && !here ? Kit.amber : Kit.quiet).lineLimit(1).fixedSize()
+            Text(!open ? "Closed" : here ? "You're in it" : one.room.hours != nil && waiting == 0 ? "Client" : waiting > 0 ? "\(waiting) waiting" : live ? "Live" : "Saved").font(.kit(.small)).foregroundStyle(waiting > 0 && !here ? Kit.amber : Kit.quiet).lineLimit(1).fixedSize()
             Spacer(minLength: 8)
             Group {
                 if !open {
@@ -413,6 +431,10 @@ struct StreamInviteCard: View {
         .frame(height: Self.row)
         .contentShape(Rectangle())
         .contextMenu {
+            if open && !here && one.room.hours != nil {
+                Button("Client hours...") { editing = one; hoursOpen = true }
+                Button("Copy client link") { rooms.copyLink(in: one.id) }
+            }
             if open { Button("Close Room...") { app.askClose(one) } }
             Button("Open in Cutting Room") { invite.cancel(); app.openRoomTakes(one) }
             Button("Show in Finder") { app.revealProject(one.name) }

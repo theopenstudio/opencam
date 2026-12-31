@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.151 (private calls trial)
+
+- Guests can point on the host’s shared monitor while the host keeps working. Marks are visible in monitor recordings.
+- Client rooms accept new arrivals only during weekly hours in the chosen time zone while the host is present. Replacing or closing a link revokes it.
+
 ## 1.150 (2026-12-30)
 
 - In Cutting room → Overlays, Suggest Notes uses your connected AI to propose logos, graphics, headlines and B-roll from the transcript you kept. Jump to each moment, edit the suggestion and approve or reject it as it arrives. Make Approved Overlays opens a brief with only your picks. Nothing is made until you click Start.

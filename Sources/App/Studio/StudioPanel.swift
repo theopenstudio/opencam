@@ -298,8 +298,13 @@ private struct PeopleView: View {
                 }
                 Spacer(minLength: 0)
                 let who = CardSource.guest(g.id), seen = scene.sources.contains(who)
-                if seen || member != nil {
+                if seen || member != nil || call.allowsPointers {
                     PillMenu(arrow: false) {
+                        if call.allowsPointers {
+                            Button(call.mutedPointers.contains(g.id) ? "Allow pointer" : "Hide pointer") {
+                                call.mutedPointers.formSymmetricDifference([g.id])
+                            }
+                        }
                         if seen { PersonItems(scene: scene, who: who, name: name) }
                         if let member, let now = rooms.now {
                             if seen { Divider() }

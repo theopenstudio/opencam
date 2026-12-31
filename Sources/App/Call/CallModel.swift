@@ -248,11 +248,13 @@ final class CallModel: ObservableObject {
     var hasSecret: () -> Bool = { CallSecret.there }
 
     /// Goes into a room. With no call server set up it is a room without a call: you can record, and nobody can come in.
-    func enter(_ room: String, chat lines: [ChatLine] = []) {
+    private var roomMetadata: String?
+    func enter(_ room: String, metadata: String? = nil, chat lines: [ChatLine] = []) {
         // Another room is still getting the rest. What isn't here yet stays with that guest, and comes the next time.
         if phase != .off { leave() }
         guard missing == nil else { return chat.show(lines) }
         guard let page = makePage(live) else { return onProblem("This copy of OpenCam has no call page. Build it with Web/build.mjs --app.") }
+        roomMetadata = metadata
         open(page, room: room)
         chat.show(lines)
     }
@@ -302,18 +304,19 @@ final class CallModel: ObservableObject {
     }
 
     /// The room's own link, for everybody. The same every time, until New Link. nil: it couldn't be made, and why was said.
-    func link(_ link: CallRoom.Link, in room: String) -> String? {
+    func link(_ link: CallRoom.Link, in room: String, scheduled: Bool = false) -> String? {
         if let missing { onProblem(missing); return nil }
         guard let secret = secret() else { onProblem("The call's secret isn't in your keychain. Paste it again in Settings, Calls."); return nil }
         let place = place(), host = devices().name
         guard !place.site.isEmpty else {
+            guard !scheduled else { onProblem("Set up your guest site in Settings, Calls for client hours."); return nil }
             // No guest page of their own: everybody is the same one at the door, until OpenCam gives each a pass of their own.
             let token = CallToken.door(key: place.key, secret: secret, door: CallNames.door(room, link.id), identity: CallNames.anybody, now: link.made, until: link.until)
             return RoomLink.long(page: CallLink.publicPage, server: place.server, token: token, host: host, room: room)
         }
         do {
             let expires = UInt32(min(link.until.timeIntervalSince1970, Double(UInt32.max)))
-            return CallLink.short(site: place.site, code: try RoomLink.Code(room: room, link: link.id, expires: expires, host: host).code(secret: secret))
+            return CallLink.short(site: place.site, code: try RoomLink.Code(room: room, link: link.id, expires: expires, host: host).code(secret: secret, scheduled: scheduled))
         } catch {
             onProblem("Could not make the link: \(error.localizedDescription)")
             return nil
@@ -324,10 +327,10 @@ final class CallModel: ObservableObject {
 
     /// Lets in the one who waits there now: they get a pass into the call that works once, for two minutes.
     /// `visit`: which time they came to the door. false: it couldn't be made.
-    func pass(_ guest: String, visit: String, name: String, door: String) -> Bool {
+    func pass(_ guest: String, visit: String, name: String, door: String, until: Date? = nil) -> Bool {
         guard hasSeat(for: guest), phase == .on, let room, CallNames.isVisitor(guest), !removed.contains(guest), let secret = secret() else { return false }
-        let pass = CallToken.letIn(key: place().key, secret: secret, room: room, identity: guest, name: name)
-        expected[guest] = Expected(name: name, until: Date().addingTimeInterval(passLasts), not: present[guest] ?? [], door: visit)
+        let pass = CallToken.letIn(key: place().key, secret: secret, room: room, identity: guest, name: name, until: until)
+        expected[guest] = Expected(name: name, until: min(until ?? .distantFuture, Date().addingTimeInterval(passLasts)), not: present[guest] ?? [], door: visit)
         atDoor(guest, door) { CallServer.tell(guest, ["visit": visit, "pass": pass], door: door, server: $0.server, key: $0.key, secret: $1) }
         return true
     }
@@ -386,7 +389,7 @@ final class CallModel: ObservableObject {
     }
 
     /// They have to be let in again.
-    func forget(_ guest: String) { if letIn.removeValue(forKey: guest) != nil { page?.send(.letIn(letIn)) } }
+    func forget(_ guest: String) { pointers.hide(guest); if letIn.removeValue(forKey: guest) != nil { page?.send(.letIn(letIn)) } }
 
     private func letGo(_ guest: String) { tell(guest) { CallServer.remove(guest: guest, room: $0, server: $1.server, key: $1.key, secret: $2) } }
 
@@ -499,6 +502,11 @@ final class CallModel: ObservableObject {
     /// `open`: the room stays, and their links work again next time.
     func end(open: Bool = true) {
         guard phase == .on else { return }
+        pointers.clear()
+        if roomMetadata != nil {
+            tell(CallNames.host) { CallServer.endHours(room: $0, server: $1.server, key: $1.key, secret: $2) }
+            expected.removeAll()
+        }
         staysOpen = open
         page?.send(.end(open: open))
         phase = .ending
@@ -518,6 +526,7 @@ final class CallModel: ObservableObject {
         guard isOn, CallNames.isGuest(guest), !removed.contains(guest) else { return }
         page?.send(.remove(guest: guest))
         screenPreviews[guest] = nil
+        pointers.hide(guest)
         removed.insert(guest)
         expected[guest] = nil
         onRemoved(guest)
@@ -610,7 +619,18 @@ final class CallModel: ObservableObject {
     // MARK: The shared screen
 
     /// What is shared changed. nil: nothing is. `crop`: the part of it with something in it.
-    func share(_ size: CGSize?, crop: CGRect?) {
+    private let pointers = GuestPointers()
+    private var pointerDisplay: CGDirectDisplayID?
+    private var shareID = ""
+    @Published var allowsPointers = true { didSet { if !allowsPointers { pointers.clear() } } }
+    @Published var mutedPointers: Set<String> = [] {
+        didSet { for id in mutedPointers { pointers.hide(id) } }
+    }
+
+    func share(_ size: CGSize?, crop: CGRect?, display: CGDirectDisplayID? = nil) {
+        pointers.clear()
+        pointerDisplay = display
+        shareID = display == nil ? "" : UUID().uuidString
         resharing?.cancel()
         guard let size else {
             shared = nil
@@ -620,7 +640,7 @@ final class CallModel: ObservableObject {
             return
         }
         let fit = LiveScreen.size(of: size, crop: crop)
-        let new = FromApp.Screen(url: LiveScreen.path, width: Int(fit.width), height: Int(fit.height), fps: LiveScreen.fps)
+        let new = FromApp.Screen(url: LiveScreen.path, width: Int(fit.width), height: Int(fit.height), fps: LiveScreen.fps, share: shareID)
         guard new != shared else { return }
         let first = shared == nil
         sharing = true
@@ -663,6 +683,10 @@ final class CallModel: ObservableObject {
         insisting?.cancel()
         insisting = nil
         shared = nil
+        pointers.clear()
+        pointerDisplay = nil
+        mutedPointers = []
+        allowsPointers = true
         sharing = false
         resharing?.cancel()
         live.stop()
@@ -864,6 +888,10 @@ final class CallModel: ObservableObject {
                 let db = level > 0 ? Float(20 * log10(level)) : -100
                 meter(of: guest).update(peak: db, rms: db)
             }
+        case let .point(guest, visit, share, x, y, click):
+            guard phase == .on, allowsPointers, !mutedPointers.contains(guest), letIn[guest] == visit,
+                  !removed.contains(guest), let display = pointerDisplay, share == shareID, shared?.share == share else { return }
+            pointers.show(guest, name: name(of: guest), display: display, x: x, y: y, click: click)
         case let .react(guest, emoji):
             guard letIn[guest] != nil, !removed.contains(guest), Reaction.all.contains(emoji) else { return }
             page?.send(.react(emoji: emoji, but: guest))
@@ -882,7 +910,7 @@ final class CallModel: ObservableObject {
         guard let page, let room else { return }
         guard let secret = secret() else { return onProblem("The call's secret isn't in your keychain. Paste it again in Settings, Calls.") }
         let place = self.place(), d = devices()
-        let token = CallToken.host(key: place.key, secret: secret, room: room, name: d.name)
+        let token = CallToken.host(key: place.key, secret: secret, room: room, name: d.name, metadata: roomMetadata)
         joined = true
         if muted { page.send(.mute(mic: true, camera: nil)) }
         told = (d.camera, d.mic)

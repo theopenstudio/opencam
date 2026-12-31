@@ -51,7 +51,9 @@ package enum FromApp: Equatable {
 
     package struct Screen: Equatable {
         package var url: String, width: Int, height: Int, fps: Double
-        package init(url: String, width: Int, height: Int, fps: Double) {
+        package var share: String
+        package init(url: String, width: Int, height: Int, fps: Double, share: String = "") {
+            self.share = share
             (self.url, self.width, self.height, self.fps) = (url, width, height, fps)
         }
     }
@@ -96,7 +98,7 @@ package enum FromApp: Equatable {
         case let .places(places, round):
             let rects = places?.mapValues { ["x": Double($0.minX), "y": Double($0.minY), "width": Double($0.width), "height": Double($0.height)] }
             return ["type": "places", "places": rects.map { $0 as Any } ?? NSNull(), "round": round]
-        case let .screen(s): return ["type": "screen", "screen": s.map { ["url": $0.url, "width": $0.width, "height": $0.height, "fps": $0.fps] as [String: Any] } ?? NSNull()]
+        case let .screen(s): return ["type": "screen", "screen": s.map { ["url": $0.url, "width": $0.width, "height": $0.height, "fps": $0.fps, "share": $0.share] as [String: Any] } ?? NSNull()]
         case .picture: return ["type": "picture"]
         case let .chat(to, but, name, text):
             var out: [String: Any] = ["type": "chat", "to": to ?? NSNull(), "name": name, "text": text]
@@ -129,6 +131,7 @@ package enum ToApp: Equatable {
     case guestStopped(guest: String, take: String, part: Int, segment: Int, chunks: Int, bytes: Int, why: String)
     case piece(Piece)
     case screenPiece(Piece)
+    case point(guest: String, visit: String, share: String, x: Double, y: Double, click: Bool)
     case screenPreview(guest: String, picture: Data)
     /// What a guest still has to send.
     case upload(guest: String, chunks: Int, bytes: Int, sent: Int)
@@ -269,6 +272,7 @@ private struct Wire: Decodable {
 
     private enum K: String, CodingKey {
         case type, version, room, guests, mic, camera, why, guest, offset, error, take, part, segment, at, mime, width, height
+        case visit, share, x, y, click
         case chunks, bytes, sent, key, seq, final, data, code, message, to, text, emoji, levels, waiting, picture
     }
 
@@ -339,6 +343,11 @@ private struct Wire: Decodable {
         case "levels":
             let all = (try? c.decode([String: Double].self, forKey: .levels)) ?? [:]
             message = .levels(all.filter { CallNames.isGuest($0.key) && $0.value.isFinite }.mapValues { min(max($0, 0), 1) })
+        case "point":
+            guard let guest = guest(), let visit = text(.visit), !visit.isEmpty, let share = text(.share), !share.isEmpty,
+                  let x = number(.x), let y = number(.y), (0...1).contains(x), (0...1).contains(y),
+                  let click = try? c.decode(Bool.self, forKey: .click) else { message = nil; return }
+            message = .point(guest: guest, visit: visit, share: share, x: x, y: y, click: click)
         case "react":
             guard let guest = guest(), let emoji = text(.emoji, most: 8) else { message = nil; return }
             message = .react(guest: guest, emoji: emoji)

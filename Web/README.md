@@ -43,7 +43,7 @@ While both talk, each guest's browser records the guest at full quality, on thei
 
 ## The link
 
-There are two kinds, short and long. Both open the same page and end in the same call. Each can be for one person (versions 1 and 2), or one link for everybody (version 3, see below).
+There are two kinds, short and long. Both open the same page and end in the same call. Each can be for one person (versions 1 and 2), or one link for everybody (version 3, or version 4 for a scheduled client room).
 
 ### A stream's link
 
@@ -81,6 +81,12 @@ Everything is after `#`, so it never reaches the site's server or any log. Value
 | `h` | The host's first name, shown to the guest. At most 40 characters. Can be left out. |
 
 The page reads the token's room, name and expiry (without checking its signature; LiveKit does that) and says plainly when a link is broken, cut short or too old.
+
+### Client hours and shared pointers (private trial)
+
+Version 4 uses the signed version 3 layout with byte 0 set to 4. Only short links work. The join function reads the active host through LiveKit RoomService GetParticipant for the signed room. The host token carries JSON metadata with the current link ID and the hours defined in [the room format](../docs/FORMAT.md#trial-client-rooms). The API replies with HTTP 403 and `closed` if the lookup fails, the link differs or the current instant falls outside those hours. The site and host cap new passes at the next minute or earlier expiry. A guest already admitted can finish the session.
+
+Whole monitors publish a track named `point-<share UUID>`. Desktop guests send lossy JSON `{share,x,y,click}` to the host on `opencam.point.1`, at most 200 bytes. Coordinates run from 0 to 1 from the top left of the picture. The host uses the LiveKit identity and visit, limits each guest separately and passes only current points to the Mac. Other viewers see the marks in the monitor video. There are no remote input commands.
 
 ### One link for everybody (version 3)
 
@@ -133,7 +139,7 @@ Content-Type: application/json
 {"c":"<the room link's code>","reply":"me@example.com","to":["sam@example.com"],"n":[0]}
 ```
 
-- `c` is a version 3 code, the one link of a room, not expired. `to`: 1 to 10 addresses. `reply` (optional) becomes `reply_to` when it is one address. `n` (optional) says, for each address, which time round that person is on the room's list, and goes into their code. A `w` from an app from before 1.132 is not read. At most 4 KB.
+- `c` is a version 3 or 4 code, the one link of a room, not expired. `to`: 1 to 10 addresses. `reply` (optional) becomes `reply_to` when it is one address. `n` (optional) says, for each address, which time round that person is on the room's list, and goes into their code. A `w` from an app from before 1.132 is not read. At most 4 KB.
 - **The pass** is a JWT signed HS256 with `LIVEKIT_API_SECRET`: `{"iss": <API key>, "oc": "opencam invite mail", "body": <SHA-256 of the exact body, hex>, "exp": <at most 300 s from now>}`. OpenCam makes it good for 120 s. A LiveKit token has no `oc` and no `body`, and one with `video` in it is refused.
 - **The mail** is the site's own words, the host's name from the code, and the link `<site>/j/<c>#i=<code>`, a code of its own for that address, with a Join button and the link as text. Nothing else from the request is in it. Each address gets its own mail.
 - **Answers:** `200 {"sent": n}`, with `failed` (didn't go) and `unsure` (no clear answer from Resend: a timeout, 409 or 5xx) when not all went. When none went: `{"problem": …}` with `setup` (503), `link` (404), `expired` (410), `busy` (429), `refused` (400, 401, 413) or `failed` (502), and the same two lists.

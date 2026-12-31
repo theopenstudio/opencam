@@ -1,3 +1,4 @@
+import { POINT, readPoint } from '../core/pointer.ts';
 // The host page: the call as OpenCam runs it, inside the guest card of its window.
 //
 // It shows and plays the guests, sends the host's camera and mic, tells guests when to record and
@@ -109,6 +110,7 @@ interface Guest {
   /** Pieces of theirs in memory here. */
   intake: Intake;
   /** Word of their recorder. */
+  points: Rate;
   notes: Rate;
   /** What is left to come, as they said last. OpenCam hears it now and then, however often they say it. */
   left: { chunks: number; bytes: number; sent: number } | null;
@@ -320,6 +322,14 @@ function wire(room: Room): void {
   });
 
   room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+    if (topic === POINT && participant && room === page.room && !page.ended) {
+      const guest = page.guests.get(participant.identity);
+      if (!guest || guest.removed || page.removed.has(guest.identity) || guest.visit !== participant.sid ||
+          page.allowed.get(guest.identity) !== participant.sid || !guest.points.ok(now()) || !page.screen?.is(page.sharing)) return;
+      const point = readPoint(payload, page.sharing?.share);
+      if (point) toApp({ type: 'point', guest: guest.identity, visit: guest.visit, ...point });
+      return;
+    }
     if (topic !== TOPIC || !participant || participant.identity === HOST_IDENTITY) return;
     sameVisits();
     const guest = page.guests.get(participant.identity);
@@ -535,6 +545,7 @@ function addGuest(participant: RemoteParticipant): Guest {
     volume: 1,
     line: new Quality(),
     intake: new Intake(),
+    points: new Rate(32, 1000),
     notes: new Rate(NOTES_MOST, 10_000),
     left: null,
     wrote: [],
@@ -1106,7 +1117,7 @@ function share(): Promise<void> {
     try {
       await room.localParticipant.publishTrack(feed.track, {
         source: Track.Source.ScreenShare,
-        name: 'screen',
+        name: want.share ? 'point-' + want.share : 'screen',
         // One size, the sharp one: small text is no use smaller.
         simulcast: false,
         videoEncoding: { maxBitrate: 6_000_000, maxFramerate: want.fps },

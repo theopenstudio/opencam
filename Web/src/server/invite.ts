@@ -99,6 +99,7 @@ export function readCode(code: string, secret: string): InviteCode | null {
 
 /** What the one link of a room says. It names no guest: whoever opens it gets a name of their own at the door. */
 export interface DoorCode {
+  scheduled?: true;
   /** The call's room, `oc-` and 16 hex digits. */
   room: string;
   /** Which link of the room: 8 base64url letters. New Link makes another. */
@@ -118,7 +119,7 @@ export function makeDoorCode(o: DoorCode, secret: string): string {
   if (link.length !== 6 || link.toString('base64url') !== o.link) throw new Error('Not a link: ' + o.link);
   if (!Number.isInteger(o.expires) || o.expires < 0 || o.expires > 0xffff_ffff) throw new Error('Not a time: ' + o.expires);
   const name = nameBytes(o.host), body = Buffer.alloc(HEAD + name.length);
-  body[0] = CODE_FOR_ALL;
+  body[0] = o.scheduled ? 4 : CODE_FOR_ALL;
   Buffer.from(o.room.slice(3), 'hex').copy(body, 1);
   link.copy(body, 9);
   body.writeUInt32BE(o.expires, 15);
@@ -133,11 +134,12 @@ export function readDoorCode(code: unknown, secret: string): DoorCode | null {
   const bytes = Buffer.from(code, 'base64url');
   if (bytes.toString('base64url') !== code || bytes.length < HEAD + MAC_BYTES) return null;
   const n = bytes[19], end = HEAD + n;
-  if (bytes[0] !== CODE_FOR_ALL || n > NAME_MAX || bytes.length !== end + MAC_BYTES) return null;
+  if ((bytes[0] !== CODE_FOR_ALL && bytes[0] !== 4) || n > NAME_MAX || bytes.length !== end + MAC_BYTES) return null;
   const body = bytes.subarray(0, end);
   if (!timingSafeEqual(macOf(body, secret), bytes.subarray(end))) return null;
   return {
     room: 'oc-' + body.subarray(1, 9).toString('hex'),
+    ...(body[0] === 4 ? { scheduled: true as const } : {}),
     link: body.subarray(9, 15).toString('base64url'),
     expires: body.readUInt32BE(15),
     host: new TextDecoder('utf-8', { fatal: false }).decode(body.subarray(HEAD)),

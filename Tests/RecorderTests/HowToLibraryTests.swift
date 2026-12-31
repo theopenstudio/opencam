@@ -187,6 +187,11 @@ final class HowToLibraryTests: XCTestCase {
         try await shot(card(), size, "howto-jobs", out)
         help.set("Hide apps and windows", forKey: "helpSection")
         try await shot(card(.features, "Recording"), size, "howto-features", out)
+        try await shot(ClientHoursForm(rooms: model.rooms, invite: model.invite, editing: nil), CGSize(width: 440, height: 420), "client-form", out)
+        model.helpSearch.query = "Client hours"
+        try await shot(card(), size, "howto-client-hours", out)
+        model.helpSearch.query = "Point together"
+        try await shot(card(), size, "howto-pointers", out)
         model.helpSearch.query = "Arrange faces and screens"
         try await shot(card(), size, "howto-room-faces", out)
         model.helpSearch.query = "Discard Recording and Close"
