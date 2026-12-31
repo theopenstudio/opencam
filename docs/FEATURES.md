@@ -167,6 +167,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
+| [Edit with skill](features/editing/basics.md) | Pick a skill for the open take, review your instructions and follow the edit in Jobs | Built |
 | [Timeline and playing](features/editing/basics.md) | Play with the cuts skipped, show the original, scrub and zoom on long takes, drag the overview strip, and change the timeline height | Built |
 | [Cut, split and delete](features/editing/basics.md) | Cut from here to there, delete a part, or keep a cut with Don't cut. C or S splits everything at the playhead: picture, voice, view, layers, captions, masks and notes | Built |
 | [Split one thing](features/editing/basics.md) | Right-click the picture, the voice, the view, or the bar of a layer, a caption, a mask or a note to split only that. Silence a piece of the voice, or hide a piece of the picture | Built, tested |

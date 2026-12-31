@@ -32,6 +32,8 @@ Every version is in the [changelog](CHANGELOG.md).
 
 ## What it does
 
+In the Cutting room, [Edit with skill](docs/features/editing/basics.md) attaches the open take to a Claude job. Choose a skill, describe the edit and review it before starting.
+
 Every saved take becomes a [meeting](docs/features/meetings.md) with the original files, a speaker-labeled transcript and editable notes. Online summaries require permission.
 
 ### Record it once

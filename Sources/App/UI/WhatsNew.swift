@@ -45,9 +45,9 @@ enum WhatsNewGuide {
               lead: "Give the editor a recipe and a specific result to aim for.",
               steps: [
                   "Pick your skills folder in Settings, Content. Each skill lives in a folder with a SKILL.md file.",
-                  "Choose Edit with skill on the open take and pick a skill.",
+                  "Right-click the open take’s name. Choose Edit with skill, then pick a skill.",
                   "Try “Keep the strongest opening and trim repeated lines.” Follow the work in Jobs."
-              ], picture: .review, more: "Skills folder"),
+              ], picture: .review, more: "Edit with skill, step by step"),
         .init(title: "Refine the ideas", symbol: "bubble.left.and.bubble.right",
               lead: "In Overlays, choose My overlay style to describe your logos, colors, type and motion.",
               steps: [

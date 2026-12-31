@@ -10,7 +10,7 @@ enum TourArea: String, CaseIterable {
     // Recording.
     case backup, meetingList, jobList, start, pickers, jobs, picture, controls, sessionHeader, recordingBar, script, screen, addScreen, presenter, room, chat, people, takes, lastTake
     // Editing.
-    case editorPicture, timeline, view, editTools, masking, note, panel, export
+    case takeSkill, editorPicture, timeline, view, editTools, masking, note, panel, export
 }
 
 private struct TourAnchorKey: PreferenceKey {

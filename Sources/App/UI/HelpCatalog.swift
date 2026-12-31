@@ -35,6 +35,7 @@ enum HelpCatalog {
             .init(name: "Keys and passwords covered", text: "Keys, codes and passwords in a screen recording are covered in the videos you share.", go: "Cover keys and passwords, step by step"),
             .init(name: "Import a video you filmed separately", text: "Bring in a video from another camera and line it up with the mic recorded here.", go: "Line up a video you filmed separately"),
             .init(name: "Editing: insert, record over, masking", text: "Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.", go: "Record over"),
+            .init(name: "Edit with skill", text: "Choose a skill for the open take and review the job before it starts.", go: "Edit with skill, step by step"),
             .init(name: "Overlay ideas", text: "Review ideas from your transcript as they arrive and choose which overlays to make.", go: "Suggest Notes, step by step"),
             .init(name: "Notes", text: "Write on the picture for whoever edits the video next. A note is never in the exported picture.", go: "Add a note, step by step"),
             .init(name: "Tags", text: "Mark what each note should become, such as a photo, a logo or b-roll, and where it goes.", go: "Tag a note"),
@@ -258,6 +259,7 @@ enum HelpCatalog {
             .init(name: "Timeline rows", text: "Under the View row there is a row for each person and each screen. A bar means it is in the video there, an empty stretch means it is hidden, and stripes mean there is no recording of it there. Click a bar to select it, and Hide or the Delete key hides exactly that bar. Point at an empty stretch and an outline says what a click does: switch to that screen, show it, or add that person. With a screen selected, Show both puts the other one there too. The arrow beside View folds the rows away. Each change can be undone."),
         ]),
         .init(title: "Cut", group: "Editing", note: "Open a take to edit it. Edits save themselves, and your recording is never changed.", entries: [
+            .init(name: "Edit with skill, step by step", text: "1. Open a take in the Cutting room. Right-click its name and choose Edit with skill. The take is already attached.\n2. Choose a skill and describe the edit. If the list is empty, pick your Skills folder in Settings, Content.\n3. Click Review. Check the take, skill and instructions. Back lets you change them.\n4. Click Start job to let Claude edit this take. Click Open Jobs to follow its progress."),
             .init(name: "Cut in and Cut out", keys: ["I", "O"],
                   text: "Cuts from one point to another. Drag the red edges to adjust a cut. To keep that part after all, click Don't cut in the Items panel."),
             .init(name: "Split", keys: ["C", "S"], text: "Splits everything at the white line: the picture, the voice, the view, and every layer, caption, mask and note that is there. Then click a side to change, move or delete only that. A split changes nothing in the video by itself, and one Undo takes all of it back. A caption is split only between two words. To split one thing and leave the rest, right-click it."),
@@ -816,6 +818,8 @@ enum HelpCatalog {
               text: "Pick a sound and you are done. Make your own from a recording of a voice you like.", learn: "Sound", panel: "sound"),
         .init(id: "suggest-notes", tour: .editor, areas: [.panel], title: "Suggest Notes",
               text: "Choose My overlay style and Suggest Notes. Refine picks in Edit with AI, then review the approved list before Start.", learn: "Suggest Notes, step by step", panel: "overlays", since: "1.150"),
+        .init(id: "take-skill", tour: .editor, areas: [.takeSkill], title: "Edit with skill",
+              text: "Right-click the take’s name and choose Edit with skill. Pick a skill and review what Claude will do before you start the job.", learn: "Edit with skill, step by step", since: "1.151"),
         .init(id: "export", tour: .editor, areas: [.export], title: "Export",
               text: "Final video is ready to post. Raw package is the uncropped camera files, for editing software. You can also copy your video to Claude from here.", learn: "Export"),
 

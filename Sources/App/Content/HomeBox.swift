@@ -3,6 +3,23 @@ import Ideas
 import Jobs
 import SwiftUI
 
+struct ContentSkillPicker: View {
+    let skills: [Skill]
+    @Binding var skill: Skill?
+    var automatic = false
+
+    var body: some View {
+        PillMenu {
+            if automatic {
+                Button("Claude picks the skill") { skill = nil }
+                Divider()
+            }
+            ForEach(skills, id: \.file) { s in Button(s.name) { skill = s } }
+        } face: { Text(skill?.name ?? (automatic ? "Claude picks the skill" : "Choose a skill")).lineLimit(1) }
+            .help("The skill Claude works with.")
+    }
+}
+
 /// Where the person says what they want: the words, what Claude should work with, and the skill.
 struct HomeBox: View {
     @ObservedObject var content: ContentModel
@@ -22,12 +39,7 @@ struct HomeBox: View {
             }
             HStack(spacing: 8) {
                 if !content.skills.isEmpty {
-                    PillMenu {
-                        Button("Claude picks the skill") { skill = nil }
-                        Divider()
-                        ForEach(content.skills) { s in Button(s.name) { skill = s } }
-                    } face: { Text(skill?.name ?? "Claude picks the skill") }
-                        .fixedSize().help("The skill Claude works with.")
+                    ContentSkillPicker(skills: content.skills, skill: $skill, automatic: true).fixedSize()
                 }
                 PillMenu { choices } face: { Image(systemName: "paperclip").font(.system(size: 11, weight: .semibold)); Text("Attach") }
                     .fixedSize().howTo("Attach a take, clip or file").accessibilityLabel("Attach")
