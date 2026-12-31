@@ -2,7 +2,7 @@
 
 The last stage of editing. Once the cuts, color and sound are done, Claude adds overlays on top of the finished cut: captions, logos, graphics, b-roll and sound effects, as the notes ask. "Edit" means everything in the app, so this stage has its own name.
 
-Live edit with Claude takes a direct request instead of a note list. It requires Claude Code and direct editing permission.
+Live edit with Claude takes a direct request instead of a note list. It requires the Claude plan selected in Connections, Claude Code signed in on this Mac and direct editing permission.
 
 ## Rules
 
@@ -10,10 +10,10 @@ Live edit with Claude takes a direct request instead of a note list. It requires
 - The notes are the instructions. A note on the picture says what goes where (a logo, a photo, a headline); the notes for the whole video say the style.
 - The Overlays tab is always at the right of the editor. Captions can be added there at any time. Press W on the picture to write a note or use Suggest Notes to ask your connected AI for ideas based on the transcript of the parts you kept.
 - The tab has: one line on what overlays are; the Make Overlays button; the take's jobs, each a click from its page; the notes in time order, each a click away from its place; Whole Video... for the notes for the whole video; what Claude made, each to play with Copy Caption beside it; and How Claude makes them..., which opens Settings, AI, Overlays.
-- Make Overlays has one way. It shows What Claude will get, and Start starts a job on this take ([Let Claude work in the background](../jobs.md)). Claude makes only what the notes ask for, and lays each piece on the take as a [layer](layers.md). It makes no video. Cuts and timing stay. Who added a layer links to its job.
+- Make Overlays shows the chosen provider, model and notes. Start starts a [background job](../jobs.md) with that provider. It makes only what the notes ask for, and lays each piece on the take as a [layer](layers.md). It makes no video. Cuts and timing stay. Who added a layer links to its job.
 - A click always says what it did. When the job starts, a line at the top of the room says so, with Open in Jobs. While the take is opening or its voice is being cleaned, it says what it waits for.
 - Make Approved Overlays opens the same brief with only the approved suggestions. Unreviewed and rejected ideas and manual notes stay out of that brief. Approving a suggestion never starts a job.
-- What Claude will get lists every included note with its time, tag, words, link, placement and place, then the notes for the whole video, with Your Instructions and Lessons to open. A note with nothing on it, or in a part that is cut, is marked and not sent. A note with only a tag or a link is marked and sent. With nothing to make, Start is off.
+- The review lists every included note with its time, tag, words, link, placement and place, then the notes for the whole video, with Your Instructions and Lessons to open. A note with nothing on it, or in a part that is cut, is marked and not sent. A note with only a tag or a link is marked and sent. With nothing to make, Start is off.
 - A note that is done goes away as its overlay lands, in the same Undo. Notes are drawn over the picture, so one that stayed would cover its overlay. Claude says which note each layer is for, by its id. A note no layer names stays, and the app never guesses by time or place.
 - Take back all brings back the notes those layers were made for. Deleting one layer doesn't: that is the person's choice, and Undo is there.
 - The tab stays while the take has overlays a job made, also with no notes left.
@@ -26,8 +26,8 @@ Live edit with Claude takes a direct request instead of a note list. It requires
 - A still picture has at least twice the pixels it shows with, counted on a video 1080 pixels on its short side. A moving graphic has at least the pixels it shows with.
 - Claude can't finish before it has looked. `check_layers` sends back the real frames of the finished video, with the start, middle and end of every layer, after the last change to any of them. The app checks by itself for pictures that are too small, graphics for the whole frame that leave the sides open, files that can't be drawn, and notes that lie on top of an overlay. What is still wrong, or not done, goes in the job's summary, whatever Claude wrote.
 - The job's page plays the take with the overlays on it and says how many there are, with Open in Cutting room.
-- With background work off, the page says Start turns it on for all jobs, and that what Claude reads goes to Anthropic.
-- Without Claude Code on the Mac it says so, and nothing starts.
+- When background work is off, the review explains that Start enables it for all jobs.
+- Start waits for the selected local client to confirm sign-in. A text gateway connection alone does not provide access to direct overlay tools.
 - Copy Finished Video for Claude, under Export, is the way outside the app: it saves the finished video in a new `<take>_for-claude_vN` folder in the exports folder, with the notes, what is said and a picture at each note, and copies a message to paste into Claude. It reuses the last folder when the take hasn't changed.
 - That message points Claude at two files in the Training folder, `overlays/instructions.md` (how the person wants overlays made, theirs to edit) and `overlays/lessons.md` (every note on an earlier result, newest first), and tells it to read both first.
 - It tells Claude to save the result in a new folder `<take>_overlays_vN` in the same exports folder, counting up and never replacing one, with the video and `caption.md`. That shows as Overlays vN in the take's Exports and in the tab, with its caption ready to copy.
@@ -40,6 +40,8 @@ Live edit with Claude takes a direct request instead of a note list. It requires
 
 ## How to
 
+Choose **AI settings** at the top of Overlays or in Jobs. Set **Default AI** and the model. A job keeps its provider. If a previous job used a different provider, start a new review from the take instead of clicking Continue.
+
 Under Live edit with Claude, describe timing and content, check the take and click Start live edit. Start enables background work if needed. Keep that take and version open. Watch the reported steps and editable layers. Stop halts the job. Undo names the most recent editor action, including your manual edits. Live edits use the selected take only. To search your footage library for B-roll, use Make Overlays with Claude. Send change after Stop or completion to revise that same job. Answer ordinary questions here and handle approvals in Jobs.
 
 Review the model beside **Make with** before starting. Choose **Claude** for graphics, logos, B-roll and sound. **ChatGPT** handles captions and zooms and receives preview frames. Its optional Claude retry applies only to a limit on the first request.
@@ -50,7 +52,7 @@ Review the model beside **Make with** before starting. Choose **Claude** for gra
 2. Click Suggest Notes. Your connected AI reads the transcript of the parts you kept.
 3. As ideas for logos, graphics, headlines and B-roll arrive, click a timestamp to see that moment in the cut.
 4. Edit the wording as needed and approve or reject each suggestion.
-5. Click Make Approved Overlays. Check the approved suggestions in What Claude will get, then click Start when you're ready to make them.
+5. Click Make Approved Overlays. Check the provider, model and approved suggestions, then click Start when you're ready to make them.
 
 ### Refine an idea in the editor
 
@@ -64,8 +66,8 @@ Review the model beside **Make with** before starting. Choose **Claude** for gra
 
 1. Open the Overlays tab at the right whenever you want to add captions. Pick Show, Size, Style and Place, then click Add Captions.
 2. To have Claude make overlays, press `W` on the picture wherever something should go and write what: a logo, a photo, a headline. Tag it if you like. Right-click Note for notes about the whole video, such as the caption style.
-3. Open the Overlays tab and click Make Overlays. Check the notes it shows, then click Start. Claude works in the background, and each overlay lands on the take in place of its note. Click one to change it. A note that stays wasn't done: the job says why.
-4. A note marked in the list isn't sent. Click Cancel, write on it or delete it, and click Make Overlays again. Open in Jobs at the top shows Claude working.
+3. Open the Overlays tab and click Make Overlays. Check the notes it shows, then click Start. The selected plan works in the background, and each overlay lands on the take in place of its note. Click one to change it. A note that stays wasn't done: the job says why.
+4. A note marked in the list isn't sent. Click Cancel, write on it or delete it, and click Make Overlays again. Open in Jobs at the top shows progress.
 5. To work with Claude yourself instead, choose Copy Finished Video for Claude under Export and paste the message. That result is in the Overlays tab and in the take's Exports. Click it to play it, and Copy Caption to post.
 6. Tell Claude what to change. It adds each note to your lessons, so the next video starts from them.
 7. To change how Claude makes overlays for every video, open Settings, AI, Overlays, then Open beside Your instructions.
@@ -73,6 +75,8 @@ Review the model beside **Make with** before starting. Choose **Claude** for gra
 Caption rules Claude follows (they are in `LayerReader.about`, which it reads with `set_layers`): Editorial unless you picked a style; one word at a time, or rows for a hook or the key claim, and at most five words in one caption; sentence case, stars only on the power word or the main idea; one thought per caption, held until the next, no gaps; `place_captions` with smart after laying them, so the app puts the text just under the chin, on the chest, and off the face; fixed for the phrase, clear of gestures; no on-screen text that repeats a caption; captions keep running over B-roll; real logos and screenshots, never rebuilt fakes.
 
 ## Decisions
+
+- 2026-12-31. A failed Claude job could continue after the default changed to ChatGPT. Show the actual provider in the take and Jobs, check direct sign-in before Start, block unsupported requests, and require a new review if the plan or notes change.
 
 - Live jobs can read the supplied take and its instructions. They cannot browse other takes or publish an export. Each revision of a file gets its own protected copy so Undo brings back the same picture. OpenCam checks that it saved a live edit before it marks the layer as added.
 

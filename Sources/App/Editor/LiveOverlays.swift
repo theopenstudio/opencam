@@ -1,4 +1,5 @@
 import Agents
+import Assist
 import Document
 import Editing
 import Jobs
@@ -60,6 +61,17 @@ struct LiveOverlays: View {
     @ObservedObject var edit: EditorModel
     @ObservedObject var jobs: JobCenter
     @State private var draft = ""
+    @AppStorage(AIRoute.defaultKey) private var selected = ""
+    @State private var signed: Bool?
+    @Environment(\.stubbed) private var stubbed
+
+    private var liveProblem: String? {
+        if OverlayRoute(stubbed ?? .standard).plan != .plan {
+            return "Live editing requires Claude. Choose the Claude plan in AI settings or use Make Overlays for ChatGPT."
+        }
+        guard let signed else { return "Checking Claude sign-in…" }
+        return signed ? nil : "Sign in to Claude Code to edit live."
+    }
 
     private var current: JobStore.Found? {
         for item in jobs.all {
@@ -72,17 +84,23 @@ struct LiveOverlays: View {
     var body: some View {
         let found = current
         LiveOverlayCard(edit: edit, found: found, draft: $draft, turnsOn: !jobs.isOn,
-                        blocked: !jobs.canEditDirectly ? "Enable Let agents edit directly in AI settings." :
-                            jobs.answerBlock?.text ?? (found == nil ? nil : jobs.block?.text),
+                        blocked: liveProblem ?? (!jobs.canEditDirectly ? "Enable Let agents edit directly in AI settings." :
+                            jobs.answerBlock?.text ?? (found == nil ? nil : jobs.block?.text)),
                         stop: { if let found { jobs.stop(found.id) } },
                         open: { if let found { model.openJob(found.id) } },
                         submit: { send($0, to: found) })
+            .task(id: selected) {
+                signed = nil
+                guard OverlayRoute(stubbed ?? .standard).plan == .plan, stubbed == nil, NSClassFromString("XCTestCase") == nil else { return }
+                let available = await OverlayRoute.signed(.plan)
+                if !Task.isCancelled { signed = available }
+            }
             .tourStop(.liveOverlays)
             .howTo("Live overlays, step by step")
     }
 
     private func send(_ text: String, to found: JobStore.Found?) {
-        guard model.edit === edit, !edit.closed, edit.isSettled, !model.exporting, !edit.original,
+        guard liveProblem == nil, model.edit === edit, !edit.closed, edit.isSettled, !model.exporting, !edit.original,
               edit.notReady == nil, jobs.canEditDirectly, jobs.answerBlock == nil else {
             return model.tell(.init(text: "Check the open take and AI settings before editing."))
         }
@@ -156,7 +174,7 @@ struct LiveOverlayCard: View {
                     Text("Anthropic receives your instructions and material Claude reads. Keep this take open. For library B-roll, use Make Overlays with Claude.")
                     if turnsOn { Text("Start enables background Claude jobs for all takes.") }
                 }
-                if let blocked { AISettingsButton(page: .overlays) { Text(blocked) } }
+                if let blocked { Text(blocked).foregroundStyle(.quiet) }
                 Button(job == nil ? "Start live edit" : job?.state == .needsYou ? "Send answer" : "Send change") { submit(text) }
                     .buttonStyle(.pillMain).disabled(working || text.isEmpty || blocked != nil)
                 if working { Text("Send a change when Claude finishes or after Stop.").foregroundStyle(.quiet) }

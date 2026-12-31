@@ -94,6 +94,7 @@ final class JobCenter: ObservableObject, JobStarter {
         setup.atOnce = { Self.atOnce(defaults.now) }
         setup.model = { AIRoute.planModel(.plan, defaults.now) ?? "opus" }
         setup.codex = CodexOverlays.ask
+        setup.resumeProblem = { OverlayRoute(defaults.now).retryProblem($0) }
         setup.skills = { ContentFolders.folder(ContentFolders.skills, defaults.now).map(KnowHow.skills)?.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) } ?? [] }
         setup.config = {
             let url = Studio.folder(defaults.now)?.appendingPathComponent(Studio.config, isDirectory: true)

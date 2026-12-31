@@ -8,8 +8,8 @@ struct OverlaySheets: View {
 
     var body: some View {
         Color.clear.sheet(item: $model.overlayBrief) { brief in
-            OverlaySheet(brief: brief, kit: model.edit?.kits.kit ?? .standard, turnsOn: !model.jobs.isOn, start: { model.startOverlays(brief) }, close: { model.overlayBrief = nil },
-                         submit: { model.startOverlays(brief, codexModel: $0, allowRetry: $1) }).kitSheet()
+            OverlaySheet(brief: brief, kit: model.edit?.kits.kit ?? .standard, turnsOn: !model.jobs.isOn, start: {}, close: { model.overlayBrief = nil },
+                         submit: { model.startOverlays(brief, reviewed: $0, engine: $1, allowRetry: $2) }).kitSheet()
         }
     }
 }
@@ -22,35 +22,78 @@ struct OverlaySheet: View {
     let turnsOn: Bool
     let start: () -> Void, close: () -> Void
     var training: TrainingFolder = .standard
-    var submit: ((String?, Bool) -> Void)?
+    var submit: ((OverlayRoute, AIEngine, Bool) -> Void)?
     @State private var showsAll = false
-    @State private var planChoice: Bool?
+    @State private var planChoice: AIEngine?
     @State private var retry = false
+    @State private var reviewed = OverlayRoute(.standard)
+    @State private var checked: AIEngine?
+    @State private var ready = false
+    @State private var retryReady = false
+    @State private var recheck = 0
+    @AppStorage(AIRoute.defaultKey) private var selected = ""
+    @AppStorage("claudeModel") private var claudeSelection = ""
+    @AppStorage("codexModel") private var codexSelection = ""
+    @Environment(\.openSettings) private var openSettings
 
-    private var codex: Bool {
-        !brief.isOwnOnly && !brief.isEmpty && (planChoice ?? (AIRoute.pickedDefault(.standard) == .chatgpt || ClaudeCode.program == nil))
+    private var remote: Bool { !brief.isOwnOnly && !brief.isEmpty }
+    private var choice: AIEngine? {
+        if let planChoice { return planChoice }
+        if submit == nil { return .plan }
+        return reviewed.plan == .chatgpt || reviewed.plan == .plan ? reviewed.plan : nil
     }
-    private var model: String { AIRoute.planModel(codex ? .chatgpt : .plan, .standard) ?? (codex ? Codex.best : "opus") }
+    private var codex: Bool { choice == .chatgpt }
+    private var model: String { codex ? reviewed.chatgpt : reviewed.claude.capitalized }
     private var provider: String { codex ? "ChatGPT" : "Claude" }
-    private var canRetry: Bool { codex && ClaudeCode.program != nil && AIRoute.fallbackEnabled(.standard) }
-    private var unavailable: Bool { codex ? Codex.program == nil : ClaudeCode.program == nil && !brief.isOwnOnly }
+    private var canRetry: Bool { codex && retryReady && reviewed.fallback }
+    private var stale: Bool { submit != nil && reviewed != OverlayRoute(.standard) }
+    private var unsupported: Bool { codex && OverlayRoute.unsupported(brief) }
+    private var unavailable: Bool {
+        remote && submit != nil && (choice == nil || checked != choice || !ready || stale || unsupported)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("What \(provider) will get").font(.system(size: 17, weight: .bold))
-                if !brief.isOwnOnly && !brief.isEmpty {
-                    HStack {
-                        Picker("Make with", selection: Binding(get: { codex }, set: { planChoice = $0; retry = false })) {
-                            Text("Claude").tag(false)
-                            Text("ChatGPT").tag(true)
-                        }.pickerStyle(.segmented).fixedSize()
-                        Text(model).font(.callout).lineLimit(1)
-                    }
-                    if unavailable { Text("Install \(codex ? "Codex" : "Claude Code") or switch plans above.").foregroundStyle(Kit.warn) }
+                HStack {
+                    Text(!remote || choice == nil ? "Review overlays" : "What \(provider) will get").font(.system(size: 17, weight: .bold))
+                    Spacer()
+                    Button("AI settings") {
+                        close()
+                        SettingsTab.ai.pick()
+                        AIPage.connections.pick()
+                        openSettings()
+                    }.buttonStyle(.pill)
                 }
-                Text(codex ? "Captions and zooms only. OpenAI receives this brief and preview frames through Codex directly. Choose Claude for logos, graphics, B-roll, sound or custom skills." : "Anthropic receives the brief and any material Claude reads. Each overlay lands on your take as an editable layer.")
-                    .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                if remote {
+                    HStack {
+                        Picker("Make with", selection: Binding(get: { choice }, set: { planChoice = $0; retry = false; checked = nil })) {
+                            if choice == nil { Text("Choose").tag(nil as AIEngine?) }
+                            Text("Claude").tag(Optional(AIEngine.plan))
+                            Text("ChatGPT").tag(Optional(AIEngine.chatgpt))
+                        }.pickerStyle(.segmented).fixedSize()
+                        if choice != nil { Text(model).font(.callout).lineLimit(1) }
+                    }
+                    if stale {
+                        Text("Your AI settings changed. Close and reopen this review.").foregroundStyle(Kit.warn)
+                    } else if choice == nil {
+                        Text("Choose Claude or ChatGPT for this job.").foregroundStyle(Kit.warn)
+                    } else if submit != nil && checked != choice {
+                        Text("Checking \(provider) sign-in…")
+                    } else if submit != nil && !ready {
+                        HStack {
+                            Text("Connect \(codex ? "Codex with codex login" : "Claude Code with claude") on this Mac.").foregroundStyle(Kit.warn)
+                            Button("Check again") { recheck += 1 }
+                        }
+                    }
+                    if unsupported {
+                        Text("ChatGPT handles only captions and zooms. Tag or reword the notes for those tasks, or choose Claude for graphics, memes and animation.").foregroundStyle(Kit.warn)
+                    }
+                    if choice != nil {
+                        Text(codex ? "Captions and zooms only. OpenAI receives this brief and preview frames through Codex directly. Choose Claude for logos, graphics, B-roll, sound or custom skills." : "Anthropic receives the brief and any material Claude reads. Each overlay lands on your take as an editable layer.")
+                            .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
             ViewThatFits(in: .vertical) {
                 content
@@ -59,7 +102,7 @@ struct OverlaySheet: View {
             .frame(maxHeight: 380)
             KitLine()
             HStack(spacing: 8) {
-                if !codex {
+                if remote && choice == .plan {
                     Text("It also reads").font(.callout).foregroundStyle(.quiet)
                     Button("Your Instructions") { open(training.overlayInstructions) }.help(HelpCatalog.tip("Overlay instructions"))
                     Button("Lessons") { open(training.overlayLessons) }.help(HelpCatalog.tip("Overlay lessons"))
@@ -70,19 +113,33 @@ struct OverlaySheet: View {
                 Spacer()
                 if !brief.isEmpty { Button(showsAll ? "Show My Notes" : "Exact Message") { showsAll.toggle() }.help("The words that are sent, as they are.") }
             }
-            if turnsOn {
-                Text("Start turns on Let Claude work in the background for all jobs. Turn it off in Settings, AI, Overlays.")
+            if turnsOn && remote {
+                Text("Start enables background jobs. Turn it off in Settings, AI, Overlays.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
                 Button("Start") {
-                    if let submit { submit(codex ? model : nil, canRetry && retry) } else { start() }
+                    guard !unavailable else { return }
+                    if let submit { submit(reviewed, choice ?? .mac, canRetry && retry) } else { start() }
                 }.buttonStyle(.pillMain).keyboardShortcut(.defaultAction).disabled(brief.isEmpty || unavailable)
             }
         }
         .padding(20).frame(width: 560)
+        .task(id: (choice?.rawValue ?? "") + String(recheck)) {
+            guard submit != nil, remote, let choice else { return }
+            checked = nil
+            retryReady = false
+            let connected = await OverlayRoute.signed(choice)
+            guard !Task.isCancelled else { return }
+            ready = connected
+            checked = choice
+            if choice == .chatgpt && reviewed.fallback && connected {
+                let other = await OverlayRoute.signed(.plan)
+                if !Task.isCancelled { retryReady = other }
+            }
+        }
     }
 
     @ViewBuilder private var content: some View {

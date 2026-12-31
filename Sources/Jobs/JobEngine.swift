@@ -13,6 +13,7 @@ package final class JobEngine: @unchecked Sendable {
         package var model: @Sendable () -> String = { "opus" }
         /// Structured overlay planner, with no access to the job folder or shell.
         package var codex: OverlayPlanner.Ask?
+        package var resumeProblem: @Sendable (Job) -> String? = { _ in nil }
         /// More that a job may read, like the folder with the person's skills.
         package var readable: @Sendable () -> [URL] = { [] }
         /// The person's skills, for a job where Claude picks one.
@@ -139,6 +140,7 @@ package final class JobEngine: @unchecked Sendable {
     private func again(_ id: String, from: Set<Job.State>, _ body: (inout Job) -> Job.Next, log: JobStep) throws {
         if let block, !(block == .noClaude && store.find(id)?.job.overlays?.codexModel != nil && setup.codex != nil) { throw JobTrouble(block.text) }
         guard let found = store.find(id) else { throw JobTrouble("The job isn't there anymore.") }
+        if let reason = setup.resumeProblem(found.job) { throw JobTrouble(reason) }
         guard !found.job.outside || found.job.state == .needsYou else { throw JobTrouble("This job runs in a session outside the app. Go on there.") }
         try JobStore.change(found.folder) { job in
             guard from.contains(job.state) else { throw JobTrouble("The job isn't waiting for that anymore.") }

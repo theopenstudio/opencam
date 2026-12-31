@@ -43,7 +43,7 @@ extension AppModel {
         if approvedOnly && (brief.isEmpty || brief.sent.count != brief.items.count) {
             return tell(.init(text: "Check your approved notes. A note is outside the kept video."))
         }
-        switch Self.overlayStep(wait: edit.notReady, noClaude: jobs.answerBlock != nil && Codex.program == nil, ownOnly: brief.isOwnOnly) {
+        switch Self.overlayStep(wait: edit.notReady, noClaude: false, ownOnly: brief.isOwnOnly) {
         case let .wait(why): tell(.init(text: why))
         case .noClaude: tell(.init(text: Self.noClaudeHere))
         case .check:
@@ -65,24 +65,33 @@ extension AppModel {
     }
 
     /// The person saw `brief` and clicked Start. That is what is sent. Transitions aren't: the app puts those on the film itself.
-    func startOverlays(_ brief: OverlayBrief, codexModel: String? = nil, allowRetry: Bool = false) {
+    func startOverlays(_ brief: OverlayBrief, reviewed: OverlayRoute, engine: AIEngine, allowRetry: Bool) {
+        guard overlayBrief?.id == brief.id else { return }
         overlayBrief = nil
-        guard !brief.isEmpty else { return }
-        if let session = brief.suggestionSession {
-            guard let edit, !edit.closed, edit.take.movie == brief.take, edit.overlaySuggestions.session == session,
-                  OverlayBrief(edit.timeline, take: brief.take, kit: edit.kits.kit, length: edit.length,
-                               files: Set(edit.media?.fills.keys.map { $0 } ?? []),
-                               suggestions: (session, edit.overlaySuggestions.approved)).items == brief.items else {
-                return tell(.init(text: "The edit changed. Check your approved notes again."))
+        guard !brief.isEmpty, let edit, !edit.closed, !exporting, edit.notReady == nil,
+              edit.take.movie == brief.take, brief.matches(edit) else {
+            return tell(.init(text: "The edit changed. Review your notes again."))
+        }
+        let codexModel = engine == .chatgpt ? reviewed.chatgpt : nil
+        if !brief.isOwnOnly {
+            guard reviewed == OverlayRoute(.standard), engine == .plan || engine == .chatgpt else {
+                return tell(.init(text: "Your AI settings changed. Review the selected plan again."))
+            }
+            guard engine == .chatgpt ? Codex.program != nil : jobs.answerBlock == nil else {
+                return tell(.init(text: Self.noClaudeHere))
+            }
+            if engine == .chatgpt && OverlayRoute.unsupported(brief) {
+                return tell(.init(text: "ChatGPT handles captions and zooms only. Review your notes before starting."))
             }
         }
-        if let edit, edit.take.movie == brief.take { edit.useTransitions(brief.own.map(\.id)) }
-        guard !brief.isOwnOnly else { return tell(.init(text: brief.own.count == 1 ? "Your transition is on the film. Play it from the start of its note." : "Your transitions are on the film.")) }
+        if brief.isOwnOnly {
+            edit.useTransitions(brief.own.map(\.id))
+            return tell(.init(text: brief.own.count == 1 ? "Your transition is on the film. Play it from the start of its note." : "Your transitions are on the film."))
+        }
         var request = brief.overlays
         if let codexModel {
-            guard Codex.program != nil else { return tell(.init(text: "Codex is unavailable. Install it or choose Claude.")) }
             request.codexModel = codexModel
-            request.allowClaudeRetry = allowRetry && AIRoute.fallbackEnabled(.standard) && jobs.answerBlock == nil
+            request.allowClaudeRetry = allowRetry && reviewed.fallback && jobs.answerBlock == nil
         }
         let wasOff = !jobs.isOn
         if wasOff { jobs.turn(on: true) }
@@ -90,12 +99,23 @@ extension AppModel {
         let read = codexModel == nil && training.ensureOverlays() ? [training.overlayLessons, training.overlayInstructions].map { Job.Input(kind: .file, path: $0.path) } : []
         do {
             let id = try jobs.start(brief.sentence, takes: [brief.take], more: read, overlays: request)
-            if brief.suggestionSession != nil { edit?.overlaySuggestions.remove(Set(brief.sent.map(\.id))) }
+            edit.useTransitions(brief.own.map(\.id))
+            if brief.suggestionSession != nil { edit.overlaySuggestions.remove(Set(brief.sent.map(\.id))) }
             let provider = codexModel == nil ? "Claude" : "ChatGPT"
-            tell(.init(text: "\(provider) started on your overlays. Follow it in Jobs.\(wasOff ? " Let Claude work in the background is now on." : "")", job: id))
+            tell(.init(text: "\(provider) started on your overlays. Follow it in Jobs.\(wasOff ? " Background jobs are now on." : "")", job: id))
         } catch {
             tell(nil)
             problem = "The overlays didn't start. \(error.localizedDescription)"
         }
+    }
+}
+
+extension OverlayBrief {
+    @MainActor func matches(_ edit: EditorModel) -> Bool {
+        if let suggestionSession, suggestionSession != edit.overlaySuggestions.session { return false }
+        let latest = OverlayBrief(edit.timeline, take: edit.take.movie, kit: edit.kits.kit, length: edit.length,
+                                  files: Set(edit.media?.fills.keys.map { $0 } ?? []),
+                                  suggestions: suggestionSession.map { ($0, edit.overlaySuggestions.approved) })
+        return latest.items == items && latest.whole == whole
     }
 }
