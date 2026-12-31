@@ -2,6 +2,8 @@
 
 The last stage of editing. Once the cuts, color and sound are done, Claude adds overlays on top of the finished cut: captions, logos, graphics, b-roll and sound effects, as the notes ask. "Edit" means everything in the app, so this stage has its own name.
 
+Live edit with Claude takes a direct request instead of a note list. It requires Claude Code and direct editing permission.
+
 ## Rules
 
 - Overlays only ever add on top. The cuts, color and timing are the person's and stay as they are.
@@ -35,7 +37,10 @@ The last stage of editing. Once the cuts, color and sound are done, Claude adds 
 
 - Overlays is how a job starts. What a job leaves can also be [layers](layers.md), which the person changes by hand in the editor. A finished video Claude made still shows under Exports and in this tab, as before.
 
+
 ## How to
+
+Under Live edit with Claude, describe timing and content, check the take and click Start live edit. Start enables background work if needed. Keep that take and version open. Watch the reported steps and editable layers. Stop halts the job. Undo reverses the most recent editor action. Send change after Stop or completion to revise that same job. Answer ordinary questions here and handle approvals in Jobs.
 
 Review the model beside **Make with** before starting. Choose **Claude** for graphics, logos, B-roll and sound. **ChatGPT** handles captions and zooms and receives preview frames. Its optional Claude retry applies only to a limit on the first request.
 
@@ -68,6 +73,8 @@ Review the model beside **Make with** before starting. Choose **Claude** for gra
 Caption rules Claude follows (they are in `LayerReader.about`, which it reads with `set_layers`): Editorial unless you picked a style; one word at a time, or rows for a hook or the key claim, and at most five words in one caption; sentence case, stars only on the power word or the main idea; one thought per caption, held until the next, no gaps; `place_captions` with smart after laying them, so the app puts the text just under the chin, on the chest, and off the face; fixed for the phrase, clear of gestures; no on-screen text that repeats a caption; captions keep running over B-roll; real logos and screenshots, never rebuilt fakes.
 
 ## Decisions
+
+- 1.153. A separate live request works without approving suggestions. Apply batches on the editor thread and compare each ID with its last accepted layer to protect manual changes and deletions. Show only public step titles and user replies.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

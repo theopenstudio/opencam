@@ -640,6 +640,7 @@ Everything the app does, by area. Click a row to read how.
 - **Editing: insert, record over, masking**: Cut parts, add something you forgot, replace a part with a better try, and hide faces or names.
 - **Edit with skill**: Choose a skill for the open take and review the job before it starts.
 - **Recording and versions**: Name a take, file it and compare edits before switching.
+- **Edit live with Claude**: Describe overlays for the open take and watch them appear on the timeline.
 - **Overlay ideas**: Review ideas from your transcript as they arrive and choose which overlays to make.
 - **Notes**: Write on the picture for whoever edits the video next. A note is never in the exported picture.
 - **Tags**: Mark what each note should become, such as a photo, a logo or b-roll, and where it goes.
@@ -1101,6 +1102,10 @@ Look before you post. An ordinary password in plain text can be missed.
 
 Write on the picture for whoever edits the video later. A note is never in the exported picture, but every export comes with a list of them.
 
+- **Live overlays, step by step**: 1. Open Overlays in the Cutting room. Under Live edit with Claude, describe what to add and when. No notes are needed.
+2. Check the take name. Anthropic receives your instructions and material Claude reads. Start live edit enables background jobs if off. Direct editing must be enabled separately in AI settings.
+3. Click Start live edit and keep this take and version open. Watch Claude’s updates and the new layers under the timeline. You can move or delete them.
+4. Use Stop to halt the job. Undo reverses the latest editor action, one at a time. After Stop or completion, type a revision and click Send change. Answer questions here or open Jobs for approvals.
 - **Suggest Notes, step by step**: 1. In the Cutting room, open Overlays. Set your preferences in My overlay style. Give a direction if you like, such as “Show a logo when I name a company.”
 2. Click Suggest Notes. Your connected AI reads the transcript of the parts you kept.
 3. As ideas for logos, graphics, headlines and B-roll appear, click a timestamp to jump to that moment.
@@ -1396,7 +1401,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
-- **Version 1.153**: Pin, group and stack recordings. Preview silently, mark Picks and Pass, and choose which edits to resume.
+- **Version 1.153**: Pin, group and stack recordings. Preview silently, mark Picks and Pass, and choose which edits to resume. Start live Claude overlays in the editor.
 - **Version 1.151**: Choose a plan and model in AI Connections. Start an edit with a skill, refine overlay drafts in conversation and compare saved cuts. The updated guide opens once.
 - **Version 1.150**: In Overlays, click Suggest Notes to get ideas from the words you kept. Review each idea as it arrives. Only the ones you approve go into Make Approved Overlays.
 - **Version 1.149**: Studio reuses its room. Only occupied rooms and your current room appear under Studio. Discard a take when closing a room or ending a solo session, with a second confirmation and a way back from Trash.

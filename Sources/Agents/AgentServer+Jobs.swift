@@ -35,7 +35,16 @@ extension AgentServer {
             }
         }
         if answering != nil { return all.filter { QuickAsk.tools.contains($0["name"] as? String ?? "") } }
-        return isInAJob ? all.filter { Self.inAJob[$0["name"] as? String ?? ""] != nil } : all
+        guard isInAJob else { return all }
+        let live = (try? desk?.find(nil).job.overlays?.liveRequest) != nil
+        return all.compactMap { tool in
+            guard let name = tool["name"] as? String, let writes = Self.inAJob[name] else { return nil }
+            guard live, writes else { return tool }
+            guard name == "set_layers" else { return nil }
+            var tool = tool
+            tool["description"] = "Publish the next cumulative batch now. Give every layer a stable id, kind, start and end in recording seconds. Omission does not remove previous layers. Re-read get_layers first. No note references. Use box {x,y,width,height} in frame fractions for captions (text), pictures and graphics (asset {file}). Zoom uses amount 1 to 4 and x,y. B-roll uses kind broll and clip or asset. Sound uses asset and volume 0 to 1. Check with check_layers."
+            return tool
+        }
     }
 
     static func jobTools(inside: Bool) -> [[String: Any]] {
@@ -74,6 +83,9 @@ extension AgentServer {
         guard let desk else { return nil }
         if isInAJob {
             guard let changes = Self.inAJob[name] else { throw Wrong(text: "A background job can't do that.") }
+            if changes, name != "set_layers", try desk.find(nil).job.overlays?.liveRequest != nil {
+                throw Wrong(text: "Live editing can only change layers with set_layers.")
+            }
             if changes, !(onlyTakes ?? []).contains(given["take"] as? String ?? "") { throw Wrong(text: "This job may only change the takes it was given.") }
         }
         func s(_ key: String) -> String? { (given[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }

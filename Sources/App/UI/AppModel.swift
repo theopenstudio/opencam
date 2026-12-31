@@ -8,6 +8,7 @@ import Combine
 import Document
 import Editing
 import Interop
+import Jobs
 import Render
 import SwiftUI
 import Transcription
@@ -663,6 +664,12 @@ final class AppModel: ObservableObject {
         _ = AIConnections.shared
         engine.delegate = self
         rough.ended = { [weak self] in self?.roughEnded($0, $1) }
+        jobs.liveEdit = { [weak self] movie, folder, layers in
+            guard let self, let edit, edit.take.movie.resolvingSymlinksInPath() == movie.resolvingSymlinksInPath(), active == nil, !exporting,
+                  jobs.engine?.acceptsLiveEdit(folder) == true,
+                  jobs.isOn, jobs.canEditDirectly else { throw JobTrouble("Open the original take and check editing permissions.") }
+            return try edit.applyLive(layers, folder: folder)
+        }
         jobs.stopRun = { [rough] in rough.stop($0) }
         full.holds = { [weak self] in self?.keepsButtons ?? false }
         // Published values are sent just before they change, so look once they have.

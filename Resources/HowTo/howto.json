@@ -257,6 +257,7 @@
 {"id":"remove-masking","section":"Masking","entry":"Remove masking","features":["masking"],"added":"1.35","updated":"1.35","words":"5ee56f94"},
 {"id":"cover-keys-and-passwords-step-by-step","section":"Masking","entry":"Cover keys and passwords, step by step","features":["keys-and-passwords"],"added":"1.131","updated":"1.131","words":"133f46d8","film":"cover-keys"},
 {"id":"keys-and-passwords","section":"Masking","entry":"Keys and passwords","features":["keys-and-passwords"],"added":"1.131","updated":"1.131","words":"be0b4c08"},
+{"id":"live-overlays-step-by-step","section":"Notes","entry":"Live overlays, step by step","features":["live-overlays"],"added":"1.151","updated":"1.151","words":"498b11e1","film":"live-overlays"},
 {"id":"suggest-notes-step-by-step","section":"Notes","entry":"Suggest Notes, step by step","features":["overlays"],"added":"1.150","updated":"1.151","words":"af35e2ce","film":"suggest-notes"},
 {"id":"add-a-note-step-by-step","section":"Notes","entry":"Add a note, step by step","features":["write-a-note"],"added":"1.34","updated":"1.94","words":"a61f83b2"},
 {"id":"note","section":"Notes","entry":"Note","features":["write-a-note"],"added":"1.26","updated":"1.94","words":"f4588c13"},
