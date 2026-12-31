@@ -196,7 +196,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
-| [Write a note](features/editing/notes.md) | Write on the picture for whoever edits the video. Never in the picture of an export | Built |
+| [Write a note](features/editing/notes.md) | Write several notes at the same time and edit or end each separately. Notes stay out of the exported picture | Built |
 | [Move, resize, end and duplicate](features/editing/notes.md) | Drag a note, also while typing it, make its box any size and scroll the words in it, end it at the playhead with End here on its card, or duplicate it. Notes have their own row | Built |
 | [Tags](features/editing/notes.md) | Photo, Screenshot, Logo, Graphic, Headline, Text, B-roll, Sound and Zoom, and your own | Built |
 | [Placement](features/editing/notes.md) | Say where a note goes: Full screen, Beside me, On me or You decide | Built |

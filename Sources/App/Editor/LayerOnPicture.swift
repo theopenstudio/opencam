@@ -44,7 +44,7 @@ struct LayerOnPicture: View {
                     }
                     .onEnded { _ in edit.endDrag("Move \(l.kind?.title ?? "Layer")") })
                 .onTapGesture { edit.selectLayer(l.id) }
-                .contextMenu { LayerMenu(edit: edit, id: l.id) }
+                .contextMenu { PictureNoteAction(); LayerMenu(edit: edit, id: l.id) }
                 .pointer(.move)
                 // Over the whole picture it would take every click, so it's picked on the strip or in the words.
                 .allowsHitTesting(!l.isWhole)
@@ -79,7 +79,7 @@ struct LayerOnPicture: View {
                     .onEnded { _ in edit.endDrag("Move Zoom") })
                 .onTapGesture { edit.clearSelection() }
                 .pointer(.move)
-                .contextMenu { LayerMenu(edit: edit, id: l.id) }
+                .contextMenu { PictureNoteAction(); LayerMenu(edit: edit, id: l.id) }
         }
     }
 

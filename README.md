@@ -113,7 +113,7 @@ Your recording is never changed. Every cut can come back.
 - **Export.** A finished video ready to post, at your camera's size, 1080p or 4K, or just the voice.
 - **Separate tracks.** Save the camera, the screen, the mic or the transcript of any take on its own, exactly as recorded.
 - **Raw package.** Everything you recorded with your cuts in place, for Final Cut Pro, DaVinci Resolve and Premiere Pro.
-- **Notes.** Write on the picture what should go there, also while you record. Your editor gets a shot list, and the notes never show in the video.
+- **Notes.** Leave several instructions at the same moment and end each separately. You can also write notes while recording. Your editor gets a shot list, and the notes never show in the video.
 - **Overlays.** Press W to write a note or click Suggest Notes for logo, graphic, headline and B-roll ideas. Click a timestamp to check the moment, then edit, approve or reject the idea. Make Approved Overlays shows only your picks. Click Start to have Claude add layers to your cut.
 - **Layers.** What Claude puts over your take stays in pieces. Click one to move, trim, change or delete it, or take back everything Claude added.
 - **Drop it in.** Drag a picture or a video onto your take and it shows there. Move it, resize it or trim it. Drop it where the take is split and it goes in between instead. Everything you drop is kept with the project.

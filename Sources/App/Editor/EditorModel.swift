@@ -2411,11 +2411,12 @@ final class EditorModel: ObservableObject {
     }
 
     /// Starts a new note, centred here (shares of the frame), from the playhead now. Playback waits while it is typed.
-    func addNote(x: Double = 0.5, y: Double = 0.5, playing was: Bool? = nil) {
+    func addNote(x: Double = 0.5, y: Double = 0.5, playing was: Bool? = nil, view: Double? = nil) {
         guard frameSize != .zero, !original, typing == nil, blurTool == nil else { return }
-        let start = max(0, min(head.recorded, length))
+        let start = max(0, min(view.map { recorded(at: $0) } ?? head.recorded, length))
         resumes = was ?? playing
         pause()
+        if let view { scrub(to: view) }
         typing = Note.new(at: start, x: x, y: y, beside: timeline.notes ?? [])
         typingNew = true
         selection = nil
