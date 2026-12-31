@@ -15,6 +15,7 @@ package final class QuickAsk: @unchecked Sendable {
         package var tools: @Sendable (_ show: @escaping Show) -> JobPhone.Answer
         /// Quick and good at looking things up.
         package var model = "sonnet"
+        package var selectedModel: (@Sendable () -> String?)?
         package var home = FileManager.default.homeDirectoryForCurrentUser
         /// Seconds. Longer isn't quick any more: then it's a job.
         package var longest = 180.0
@@ -42,6 +43,7 @@ package final class QuickAsk: @unchecked Sendable {
     private final class Run: @unchecked Sendable {
         let id = "ASK_" + UUID().uuidString.lowercased(), done = DispatchGroup()
         var why: String?, stopped = false
+        var model = "sonnet"
         var dollars = 0.0
         var activity: AIActivity?
         init() { done.enter() }
@@ -60,7 +62,8 @@ package final class QuickAsk: @unchecked Sendable {
             run?.stopped = true
             return run
         }
-        new.activity = AIActivity("Home answer", tool: "Claude Code", location: "Third party · Anthropic", model: setup.model)
+        new.model = setup.selectedModel?() ?? setup.model
+        new.activity = AIActivity("Home answer", tool: "Claude Code", location: "Third party · Anthropic", model: new.model)
         let tell: @Sendable (Event) -> Void = { [lock] e in if !lock.withLock({ new.stopped }) { heard(e) } }
         Thread.detachNewThread { [self] in
             if let old { JobProcess.end(old.id, grace: 0.5) }
@@ -154,7 +157,7 @@ package final class QuickAsk: @unchecked Sendable {
         defer { close(ends[0]); close(input); close(errors) }
         for e in ends { _ = fcntl(e, F_SETFD, FD_CLOEXEC) }
         do {
-            let command = try box.command([claude.path] + Self.arguments(config: app.appendingPathComponent("mcp.json"), model: setup.model))
+            let command = try box.command([claude.path] + Self.arguments(config: app.appendingPathComponent("mcp.json"), model: run.model))
             try lock.withLock {
                 guard !run.stopped else { throw JobTrouble("Stopped.") }
                 _ = try JobProcess.start(command, in: folder, environment: environment, input: input, output: ends[1], errors: errors)

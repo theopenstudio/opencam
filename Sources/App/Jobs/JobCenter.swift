@@ -89,7 +89,8 @@ final class JobCenter: ObservableObject, JobStarter {
         setup.web = .live()
         setup.renew = { ClaudeCode.renewed(claude()) }
         setup.atOnce = { Self.atOnce(defaults.now) }
-        setup.model = { ClaudeCode.model }
+        setup.model = { AIRoute.planModel(.plan, defaults.now) ?? "opus" }
+        setup.codex = CodexOverlays.ask
         setup.skills = { ContentFolders.folder(ContentFolders.skills, defaults.now).map(KnowHow.skills)?.map { .init(name: $0.id, folder: $0.file.deletingLastPathComponent().path) } ?? [] }
         setup.config = {
             let url = Studio.folder(defaults.now)?.appendingPathComponent(Studio.config, isDirectory: true)
@@ -104,6 +105,7 @@ final class JobCenter: ObservableObject, JobStarter {
             let server = AgentServer(library: { AgentLibrary(root: root) }, folder: notes, mayCut: { false }, kit: { NoteKit.load(defaults.now) }, ideas: { ContentFolders.ideas(defaults.now) }, footage: footage, answering: show, host: { Speaker.host(defaults.now) })
             return { await server.answer($0) }
         })
+        asking.selectedModel = { AIRoute.planModel(.plan, defaults.now) }
         asking.renew = { ClaudeCode.renewed(claude()) }
         quick = QuickAsk(asking)
         engine.changed = { [weak self] _ in DispatchQueue.main.async { MainActor.assumeIsolated { self?.refresh() } } }

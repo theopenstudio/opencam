@@ -1,4 +1,5 @@
 import AppKit
+import Assist
 import Document
 import SwiftUI
 
@@ -7,7 +8,8 @@ struct OverlaySheets: View {
 
     var body: some View {
         Color.clear.sheet(item: $model.overlayBrief) { brief in
-            OverlaySheet(brief: brief, kit: model.edit?.kits.kit ?? .standard, turnsOn: !model.jobs.isOn, start: { model.startOverlays(brief) }, close: { model.overlayBrief = nil }).kitSheet()
+            OverlaySheet(brief: brief, kit: model.edit?.kits.kit ?? .standard, turnsOn: !model.jobs.isOn, start: { model.startOverlays(brief) }, close: { model.overlayBrief = nil },
+                         submit: { model.startOverlays(brief, codexModel: $0, allowRetry: $1) }).kitSheet()
         }
     }
 }
@@ -20,13 +22,34 @@ struct OverlaySheet: View {
     let turnsOn: Bool
     let start: () -> Void, close: () -> Void
     var training: TrainingFolder = .standard
+    var submit: ((String?, Bool) -> Void)?
     @State private var showsAll = false
+    @State private var planChoice: Bool?
+    @State private var retry = false
+
+    private var codex: Bool {
+        !brief.isOwnOnly && !brief.isEmpty && (planChoice ?? (AIRoute.pickedDefault(.standard) == .chatgpt || ClaudeCode.program == nil))
+    }
+    private var model: String { AIRoute.planModel(codex ? .chatgpt : .plan, .standard) ?? (codex ? Codex.best : "opus") }
+    private var provider: String { codex ? "ChatGPT" : "Claude" }
+    private var canRetry: Bool { codex && ClaudeCode.program != nil && AIRoute.fallbackEnabled(.standard) }
+    private var unavailable: Bool { codex ? Codex.program == nil : ClaudeCode.program == nil && !brief.isOwnOnly }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("What Claude will get").font(.system(size: 17, weight: .bold))
-                Text("Claude adds only these to your take. Each one lands as a layer you can move, change or delete, and its note goes away.")
+                Text("What \(provider) will get").font(.system(size: 17, weight: .bold))
+                if !brief.isOwnOnly && !brief.isEmpty {
+                    HStack {
+                        Picker("Make with", selection: Binding(get: { codex }, set: { planChoice = $0; retry = false })) {
+                            Text("Claude").tag(false)
+                            Text("ChatGPT").tag(true)
+                        }.pickerStyle(.segmented).fixedSize()
+                        Text(model).font(.callout).lineLimit(1)
+                    }
+                    if unavailable { Text("Install \(codex ? "Codex" : "Claude Code") or switch plans above.").foregroundStyle(Kit.warn) }
+                }
+                Text(codex ? "Captions and zooms only. OpenAI receives this brief and preview frames through Codex directly. Choose Claude for logos, graphics, B-roll, sound or custom skills." : "Anthropic receives the brief and any material Claude reads. Each overlay lands on your take as an editable layer.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             ViewThatFits(in: .vertical) {
@@ -36,20 +59,27 @@ struct OverlaySheet: View {
             .frame(maxHeight: 380)
             KitLine()
             HStack(spacing: 8) {
-                Text("It also reads").font(.callout).foregroundStyle(.quiet)
-                Button("Your Instructions") { open(training.overlayInstructions) }.help(HelpCatalog.tip("Overlay instructions"))
-                Button("Lessons") { open(training.overlayLessons) }.help(HelpCatalog.tip("Overlay lessons"))
+                if !codex {
+                    Text("It also reads").font(.callout).foregroundStyle(.quiet)
+                    Button("Your Instructions") { open(training.overlayInstructions) }.help(HelpCatalog.tip("Overlay instructions"))
+                    Button("Lessons") { open(training.overlayLessons) }.help(HelpCatalog.tip("Overlay lessons"))
+                } else if canRetry {
+                    Toggle("Allow Claude to retry a plan limit before editing", isOn: $retry).font(.callout)
+                        .help("Sends the brief to Anthropic for a full Claude job only if the first Codex request hits a limit.")
+                }
                 Spacer()
                 if !brief.isEmpty { Button(showsAll ? "Show My Notes" : "Exact Message") { showsAll.toggle() }.help("The words that are sent, as they are.") }
             }
             if turnsOn {
-                Text("Start turns on Let Claude work in the background, for all jobs. What Claude reads goes to Anthropic. You can turn it off in Settings, AI, Overlays.")
+                Text("Start turns on Let Claude work in the background for all jobs. Turn it off in Settings, AI, Overlays.")
                     .font(.callout).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                Button("Start", action: start).buttonStyle(.pillMain).keyboardShortcut(.defaultAction).disabled(brief.isEmpty)
+                Button("Start") {
+                    if let submit { submit(codex ? model : nil, canRetry && retry) } else { start() }
+                }.buttonStyle(.pillMain).keyboardShortcut(.defaultAction).disabled(brief.isEmpty || unavailable)
             }
         }
         .padding(20).frame(width: 560)
@@ -92,11 +122,11 @@ struct OverlaySheet: View {
                 if let link = item.link { Label(link, systemImage: "link").font(.system(size: 11)).foregroundStyle(.quiet).lineLimit(1).truncationMode(.middle).help(link) }
                 if item.look == nil { Text([item.placement?.name, "Note at \(item.shortPlace)"].compactMap { $0 }.joined(separator: ". ")).font(.system(size: 11)).foregroundStyle(.quiet) }
                 if let skip = item.skip {
-                    Label("\(skip.rawValue), so Claude doesn't get it.", systemImage: "exclamationmark.triangle").font(.system(size: 11, weight: .medium)).foregroundStyle(Kit.warn)
+                    Label("\(skip.rawValue), so \(provider) doesn't get it.", systemImage: "exclamationmark.triangle").font(.system(size: 11, weight: .medium)).foregroundStyle(Kit.warn)
                 } else if let look = item.look {
                     Label("\(look.name), over the whole film. OpenCam does this itself, right away.", systemImage: "rectangle.split.1x2").font(.system(size: 11, weight: .medium)).foregroundStyle(.quiet)
                 } else if item.text.isEmpty {
-                    Label("No words. Claude goes by the \(item.tagName == nil ? "link" : "tag") alone.", systemImage: "exclamationmark.triangle").font(.system(size: 11, weight: .medium)).foregroundStyle(Kit.warn)
+                    Label("No words. \(provider) goes by the \(item.tagName == nil ? "link" : "tag") alone.", systemImage: "exclamationmark.triangle").font(.system(size: 11, weight: .medium)).foregroundStyle(Kit.warn)
                 }
             }
             Spacer(minLength: 0)

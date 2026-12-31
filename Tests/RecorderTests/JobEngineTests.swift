@@ -77,6 +77,26 @@ final class JobEngineTests: XCTestCase {
         fm.fileExists(atPath: store.find(id)!.folder.appendingPathComponent("assets/icon.txt").path) && JobSandbox.processes(id).count >= 2
     }
 
+    func testOverlayOnlyRouteWithoutClaudeKeepsSkillJobsBlocked() throws {
+        var setup = engine.setup
+        setup.claude = { nil }
+        setup.codex = { model, _, _ in
+            XCTAssertEqual(model, "chosen")
+            return Data(#"{"action":"finish","summary":"Needs a logo.","missing":"Choose Claude to add the logo.","from":0,"layers":""}"#.utf8)
+        }
+        engine = JobEngine(store: store, setup: setup)
+        XCTAssertThrowsError(try ask("Run a skill"))
+        var overlays = Job.Overlays(notes: [.init(id: "first", text: "Logo")], whole: false)
+        overlays.codexModel = "chosen"
+        let request = JobRequest(sentence: Job.overlaysStart, project: project,
+                                 inputs: [.init(kind: .take, id: "Course/REC_1", path: movie.path)], overlays: overlays)
+        let id = try engine.start(request).id
+        XCTAssertEqual(wait(id, .toReview, 8).overlays?.codexModel, "chosen")
+        XCTAssertThrowsError(try ask("Run a skill"))
+        on.change { $0 = false }
+        XCTAssertThrowsError(try engine.start(request))
+    }
+
     func testAJobFromStartToReview() throws {
         let id = try ask("FINISH")
         let done = wait(id, .toReview)

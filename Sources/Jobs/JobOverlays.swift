@@ -14,6 +14,10 @@ extension Job {
             }
         }
 
+        /// nil on older jobs and Claude jobs. A provider is pinned on Start, including across relaunch.
+        package var codexModel: String?
+        /// Consent only for the first request, consumed before any tools can run.
+        package var allowClaudeRetry: Bool?
         package var notes: [Ask] = []
         /// They also asked for something for the whole video, so a layer may be there without a note.
         package var whole = true
