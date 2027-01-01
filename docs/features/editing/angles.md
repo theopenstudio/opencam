@@ -24,7 +24,13 @@ Filmed with two cameras? Keep the second camera's file, and say which camera sho
 3. With nothing selected, `1` or `2` switches from the playhead until the next switch.
 4. Check the Angle lane under the timeline to see where camera 2 plays.
 
+### Remove Camera 2
+
+Hover over the preview and click ×, or right-click and choose Remove Camera 2. Its menu next to the microphone also offers removal. Hide preview only keeps the camera connected. When removal is locked, the preview can still be hidden.
+
 ## Decisions
+
+- 1.159. Move removal onto the preview because it was hard to reach inside Picture.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

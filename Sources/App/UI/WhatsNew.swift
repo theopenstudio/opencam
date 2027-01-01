@@ -4,7 +4,7 @@ import SwiftUI
 /// It opens by itself once for each edition, after the tour, and again from Help, Settings and the How to card.
 enum WhatsNewGuide {
     /// Change this when the guide gets new pages, and it opens by itself once more.
-    static let edition = "1.158"
+    static let edition = "1.159"
     static let seenKey = "whatsNewSeen"
 
     struct Page: Identifiable {
@@ -20,13 +20,16 @@ enum WhatsNewGuide {
     }
 
     enum Picture {
-        case models, map, folders, editor, takeGrid, footage, between, archive, versions, recordNote, plan, overlays, review, captions, again
+        case feedback, models, map, folders, editor, takeGrid, footage, between, archive, versions, recordNote, plan, overlays, review, captions, again
     }
 
     static func isDue(_ defaults: UserDefaults = .standard) -> Bool { defaults.string(forKey: seenKey) != edition }
     static func markSeen(_ defaults: UserDefaults = .standard) { defaults.set(edition, forKey: seenKey) }
 
     static let pages: [Page] = [
+        .init(title: "New in 1.159", symbol: "lightbulb", lead: "Tell us what would make OpenCam easier to use.",
+              steps: ["Choose Feedback above How to in the sidebar.", "Queue an idea or bug, then check back here to see what shipped."],
+              picture: .feedback, more: "Feedback, step by step"),
         .init(title: "New in 1.158", symbol: "wand.and.stars",
               lead: "One editor panel, with AI help for the tool you choose.",
               steps: [
@@ -230,6 +233,9 @@ private struct WhatsNewPageView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if page.picture == .feedback, let notes = try? ProductFeedback.read(ProductFeedback.folder), !notes.isEmpty {
+                FeedbackHistory(notes: notes, results: ProductFeedback.Results.load(ProductFeedback.folder))
+            }
             Text(page.title).font(.system(size: 24, weight: .light))
             Text(page.lead).font(.system(size: 15)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true)
             // Drawn for the big window, and the whole drawing gets smaller in a small one.
@@ -272,6 +278,14 @@ private struct GuidePicture: View {
                 HStack { box("Claude model"); box("ChatGPT model") }
                 Image(systemName: "arrow.down")
                 HStack { box("Clean up"); box("Fillers"); box("Scripts") }
+            }
+        case .feedback:
+            VStack(spacing: 12) {
+                box("Feedback", symbol: "lightbulb")
+                Image(systemName: "arrow.down")
+                box("Queue feedback")
+                Image(systemName: "arrow.down")
+                box("Your feedback")
             }
         case .map: map
         case .folders: folders

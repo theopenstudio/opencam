@@ -23,7 +23,7 @@ final class TourTests: XCTestCase {
             let n = stops.filter { $0.tour == kind }.count
             switch kind {
             // One of them only shows with an iPhone there, and three only with people in the room.
-            case .recording: XCTAssertTrue((5...18).contains(n), "\(n)")
+            case .recording: XCTAssertTrue((5...19).contains(n), "\(n)")
             case .editor: XCTAssertTrue((7...17).contains(n), "\(n)")
             case .jobHistory, .storage, .meetings: XCTAssertEqual(n, 1)
             case .notes: XCTAssertTrue((4...6).contains(n), "\(n)")
@@ -97,6 +97,10 @@ final class TourTests: XCTestCase {
         old.next()
         old.next()
         XCTAssertFalse(old.isOpen)
+        XCTAssertTrue(old.startIfDue(.recording))
+        old.update(shown: [.productFeedback])
+        XCTAssertEqual(old.steps.map(\.id), ["productFeedback"])
+        old.end()
         // In the Studio, after a restart.
         let later = TourModel(defaults: defaults)
         XCTAssertTrue(later.startIfDue(.recording))
@@ -156,7 +160,7 @@ final class TourTests: XCTestCase {
 
     func testNewStopsSayTheirVersion() {
         let new = HelpCatalog.tourStops.filter { $0.since != nil }
-        XCTAssertEqual(new.map(\.id), ["start", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "finish-take", "last-take", "takes", "organize-takes", "version-history", "view", "split", "keys", "live-overlays", "editor-panel-158", "overlay-review-154", "edit-stage-155"])
+        XCTAssertEqual(new.map(\.id), ["start", "productFeedback", "add-screen", "storage-backups", "meeting-list", "job-history", "jobs", "session-close", "presenter", "studio-room", "chat", "room-faces", "people", "finish-take", "last-take", "takes", "organize-takes", "version-history", "view", "split", "keys", "live-overlays", "editor-panel-158", "overlay-review-154", "edit-stage-155"])
         for stop in new { XCTAssertNotNil(stop.since?.range(of: #"^1\.\d+$"#, options: .regularExpression), stop.id) }
     }
 

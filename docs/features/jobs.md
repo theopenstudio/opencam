@@ -2,6 +2,10 @@
 
 Every AI feature run is a job. Jobs brings the work of OpenCam, Footage, background Claude and connected sessions together. The feature that starts a run keeps control of it. Only a Rough take, which goes on in the background, can be stopped here.
 
+## How to give product feedback
+
+Choose Feedback in the sidebar, pick a type, describe one change and click Queue feedback. Avoid private details. With the nightly service enabled, the note goes to Linear for review and possible automation. Refresh checks local results. What's New shows completed changes with their version.
+
 ## Feature runs
 
 - Frame expansion is one run for the room options from each request. Each script angle, continuation and style request has a record. Clean up, custom cuts, repeats, fillers, transcripts, caption face checks, live words, Follow Voice and Home answers appear as they run. A live speech session gets one record. No speech, images or Home conversations go into these records.
@@ -84,6 +88,7 @@ A job can ask the app for a short video clip: what it shows, how many seconds an
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|
+| 2027-01-01 | Job ratings did not collect product ideas. | Add a separate opt-in feedback queue with version tracking. |
 | 2026-12-31 | Jobs and Home could use a different model than the selected plan. | Use plan models at request time and offer a restricted Codex pass for native overlays with separate consent before any fallback. |
 | 2026-12-17 | The jobs connection notice could not be dismissed. | Uses the shared notification banner. |
 | 2026-12-15 | Claude worked in a Terminal window, and nobody could see what it did, what it fetched or what it cost. | Jobs, each a folder with its whole story. |

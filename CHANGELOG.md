@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.159 (2027-01-01)
+
+- Remove Camera 2 from its thumbnail or menu.
+- Queue feedback from the sidebar and see results from the nightly service in What's New.
+
 ## 1.158 (2026-12-31)
 
 - Combined editor tools in one centered tab strip. Added Edit with AI approvals, overlay styles, AI Re-cut previews and per-take history.
