@@ -80,6 +80,7 @@
     <div class="stage" id="stage">
       <div class="tile shared" id="shared" hidden>
         <video id="screen-video" playsinline muted autoplay></video>
+        <span class="screen-owner" id="screen-owner"></span>
         <button id="whole" class="pill small" type="button" hidden>Whole screen</button>
       </div>
       <div class="grip" id="grip" role="separator" tabindex="0" aria-label="Size of the shared screen" hidden></div>
@@ -105,6 +106,7 @@
     </div>
     <div id="views" class="sheet views glass" role="group" aria-label="How you see the screen" hidden>
       <p class="note">Only changes what you see.</p>
+      <select id="screen-source" aria-label="Shared screen" hidden></select>
       <div class="choices">
         <button class="choice" type="button" data-view="stage"><svg viewBox="0 0 48 30" aria-hidden="true"><rect x="1" y="1" width="33" height="28" rx="3"/><rect x="37" y="1" width="10" height="13" rx="2"/><rect x="37" y="16" width="10" height="13" rx="2"/></svg>Screen big</button>
         <button class="choice" type="button" data-view="side"><svg viewBox="0 0 48 30" aria-hidden="true"><rect x="1" y="1" width="22" height="28" rx="3"/><rect x="25" y="1" width="22" height="28" rx="3"/></svg>Side by side</button>

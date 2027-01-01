@@ -1,5 +1,10 @@
 # Screen sharing
 
+## Choose a display, window, app or area
+
+Click **Add screen** in Studio, **Share screen** in a room, or **Add screen** under the Presenter arrow. Choose a single display and click **Add selected**. To share part of it, click **Choose area…**, drag over the preview and click **Add area**. To share a window, open **Window or app** and click a desktop window, or open the macOS picker. To remove a source, click its x. The chooser and its preview remain private.
+
+
 Show your screen while you talk. Everything about the shared screen is here, also what you can change afterwards in the editor. To show a whole monitor with OpenCam's window out of the way, see [Present](present.md). To keep apps and windows out of it, see [Hide apps and windows](hide-from-screen.md).
 
 ## Rules
@@ -65,6 +70,8 @@ Tick displays and click Add selected, or choose App or window. Add screen works 
 7. The row under the video changes the layout at the playhead. In This part: Use for the Whole Take, Split View Here to change only what comes after, Join with the Part Before, Swap Sides, Fill, Margins, Reset Places, and Layout Changes for the whole take. In a small window, all of it is in the Layout menu next to Original.
 
 ## Decisions
+
+- 2027-01-01. Use one picker for Studio, room sharing and Presenter. Confirm the display or area explicitly, or pick one desktop window.
 
 - 2026-12-31. The row passes the displayed choice directly to the editor. Rebuilding a different list for a desk camera dropped clicks. The latest choice wins if face detection is still running.
 

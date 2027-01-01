@@ -21,4 +21,4 @@ html.placed, .placed body { background: transparent; }
 .empty p { margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.7); }
 
 /* Somebody who waits: OpenCam shows them, not this page. It has a size so the browser keeps decoding it. */
-.knock { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
+.knock, .screen-sampler { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }

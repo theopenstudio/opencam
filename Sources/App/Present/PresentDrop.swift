@@ -275,8 +275,21 @@ struct PresentControlsList: View {
                 faces
                 if model?.usesStudioSources != true { section("View") { views } }
             }
-            if !state.screens.isEmpty {
+            if model != nil || !state.screens.isEmpty {
                 section("Screens") {
+                    if let model {
+                        HStack {
+                            AddScreenButton(scene: model.app.scene).tourStop(.addScreen)
+                            let extra = model.additionalShares
+                            if !extra.isEmpty {
+                                Menu("Stop sharing") {
+                                    ForEach(extra, id: \.self) { source in
+                                        Button(model.app.scene.screenName(source)) { model.app.scene.remove(source) }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     VStack(spacing: 0) { ForEach(state.screens) { screen($0) } }
                     if let way = state.way { ways(way) }
                 }

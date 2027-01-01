@@ -5,6 +5,8 @@ Everything that changed, newest first. Why it changed is in [docs/features](docs
 ## 1.160 (2027-01-01)
 
 - When a guest leaves, a short notice replaces their tile and the remaining picture fills the stage.
+- See the latest incoming share on stage, switch between guests, or hide a preview for yourself.
+- Share a display, app, window or area from Studio or the Presenter controls. Presenter mode requires a selected share.
 
 ## 1.158 (2026-12-31)
 

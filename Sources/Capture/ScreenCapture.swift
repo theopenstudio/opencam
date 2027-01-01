@@ -123,10 +123,12 @@ package final class ScreenCapture: NSObject {
 
     /// Shares a whole display without the picker, with every window of OpenCam left out of it, also ones that open later. macOS has to allow OpenCam to record the screen.
     /// Returns once it is shared. When it can't be, it says why and nothing is shared any more.
-    @MainActor package func share(_ display: CGDirectDisplayID) async throws { try await share(display, own: true) }
+    @MainActor package func share(_ display: CGDirectDisplayID, region: CGRect? = nil) async throws {
+        try await share(display, own: true, region: region)
+    }
 
     /// `own`: OpenCam's windows stay out of it, also with no call.
-    @MainActor private func share(_ display: CGDirectDisplayID, own: Bool) async throws {
+    @MainActor private func share(_ display: CGDirectDisplayID, own: Bool, region: CGRect? = nil) async throws {
         turn += 1
         let mine = turn, watch = watcher(own: own)
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
@@ -134,7 +136,7 @@ package final class ScreenCapture: NSObject {
                 guard mine == turn else { return done.resume(throwing: CancellationError()) }
                 do {
                     let (content, plan) = try result.get()
-                    start(try HideWatch.filter(content, plan, display: display), watch) { error in
+                    start(try HideWatch.filter(content, plan, display: display), watch, region: region) { error in
                         if let error { done.resume(throwing: error) } else { done.resume() }
                     }
                 } catch {
@@ -145,15 +147,32 @@ package final class ScreenCapture: NSObject {
         }
     }
 
+    @MainActor package func share(window id: CGWindowID) async throws {
+        turn += 1
+        let request = turn
+        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        guard request == turn else { throw CancellationError() }
+        guard let window = content.windows.first(where: { $0.windowID == id }),
+              window.owningApplication?.processID != ProcessInfo.processInfo.processIdentifier else {
+            throw RecorderError("The selected window is no longer available.")
+        }
+        let filter = SCContentFilter(desktopIndependentWindow: window)
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            start(filter) { error in
+                if let error { done.resume(throwing: error) } else { done.resume() }
+            }
+        }
+    }
+
     /// What is shared now, to share it again later without asking. nil: nothing is.
-    package var kept: Kept? { picked.map { Kept(filter: $0) } }
-    package struct Kept { fileprivate let filter: SCContentFilter }
+    package var kept: Kept? { picked.map { Kept(filter: $0, region: region) } }
+    package struct Kept { fileprivate let filter: SCContentFilter; fileprivate let region: CGRect? }
 
     /// Puts back what was shared. It throws when that is gone, and then what is shared now is left as it is.
     @MainActor package func share(again kept: Kept) async throws {
         let filter = kept.filter
         // A whole monitor is made anew, as the hidden list may have changed.
-        if filter.style == .display, let id = Self.monitor(filter) { return try await share(id, own: false) }
+        if filter.style == .display, let id = Self.monitor(filter) { return try await share(id, own: kept.region != nil, region: kept.region) }
         guard Self.isThere(filter) else { throw RecorderError("It is closed.") }
         turn += 1
         coming?.end()
@@ -267,8 +286,21 @@ package final class ScreenCapture: NSObject {
         return CGSize(width: (size.width * shrink / 2).rounded(.down) * 2, height: (size.height * shrink / 2).rounded(.down) * 2)
     }
 
-    private static func setup(_ size: CGSize, sound: Bool) -> SCStreamConfiguration {
+    /// Region coordinates are relative to the display and measured from its top left.
+    package private(set) var region: CGRect?
+    private var sourceRect = CGRect.zero
+
+    static func sourceRect(for region: CGRect, in display: CGSize) -> CGRect? {
+        guard region.minX.isFinite, region.minY.isFinite, region.width.isFinite, region.height.isFinite,
+              CGRect(x: 0, y: 0, width: 1, height: 1).contains(region) else { return nil }
+        let rect = CGRect(x: region.minX * display.width, y: region.minY * display.height,
+                          width: region.width * display.width, height: region.height * display.height)
+        return rect.width >= 16 && rect.height >= 16 ? rect : nil
+    }
+
+    private func setup(_ size: CGSize, sound: Bool) -> SCStreamConfiguration {
         let setup = SCStreamConfiguration()
+        setup.sourceRect = sourceRect
         setup.width = Int(size.width)
         setup.height = Int(size.height)
         setup.scalesToFit = true
@@ -287,15 +319,27 @@ package final class ScreenCapture: NSObject {
     }
 
     /// `done` hears how it went. Without it, `onProblem` does.
-    private func start(_ filter: SCContentFilter, _ watch: HideWatch? = nil, done: ((Error?) -> Void)? = nil) {
+    private func start(_ filter: SCContentFilter, _ watch: HideWatch? = nil, region: CGRect? = nil, done: ((Error?) -> Void)? = nil) {
         if coming === watch { coming = nil }
         let scale = CGFloat(filter.pointPixelScale)
-        var size = Self.even(CGSize(width: filter.contentRect.width * scale, height: filter.contentRect.height * scale))
+        var points = filter.contentRect.size
+        if let region {
+            guard filter.style == .display, let rect = Self.sourceRect(for: region, in: points) else {
+                done?(RecorderError("Choose an area inside the display."))
+                return
+            }
+            sourceRect = rect
+            points = rect.size
+        } else {
+            sourceRect = .zero
+        }
+        self.region = region
+        var size = Self.even(CGSize(width: points.width * scale, height: points.height * scale))
         if let fileSize { size = fileSize }
         guard size.width >= 2, size.height >= 2 else { done?(RecorderError("macOS sent no picture of it.")); return }
         pick = Self.picked(filter)
         onPicked?(pick)
-        let sound = sound, setup = Self.setup(size, sound: sound)
+        let sound = sound, setup = self.setup(size, sound: sound)
         running = false
         let style = filter.style
         native = nil
@@ -346,7 +390,7 @@ package final class ScreenCapture: NSObject {
             } catch { done(error) }
         }, ask: { [weak self, weak stream] in
             guard let self, let stream, self.stream === stream else { return }
-            stream.updateConfiguration(HideWatch.nudged(Self.setup(self.asked, sound: self.sound))) { _ in }
+            stream.updateConfiguration(HideWatch.nudged(self.setup(self.asked, sound: self.sound))) { _ in }
         })
     }
 
@@ -405,7 +449,7 @@ package final class ScreenCapture: NSObject {
         guard let stream else { return }
         let on = sound
         if on { listen(to: stream) }
-        stream.updateConfiguration(Self.setup(asked, sound: on)) { [weak self] error in
+        stream.updateConfiguration(setup(asked, sound: on)) { [weak self] error in
             guard let error, on else { return }
             DispatchQueue.main.async { if self?.stream === stream { self?.onProblem?("Could not record its sound: \(error.localizedDescription)") } }
         }
@@ -481,7 +525,7 @@ package final class ScreenCapture: NSObject {
             guard let self, let stream = self.stream else { return }
             let want = self.fileSize ?? want
             self.asked = want
-            stream.updateConfiguration(Self.setup(want, sound: self.sound)) { error in
+            stream.updateConfiguration(self.setup(want, sound: self.sound)) { error in
                 DispatchQueue.main.async { if error == nil, self.stream === stream, self.asked == want { self.size = want } }
             }
         }

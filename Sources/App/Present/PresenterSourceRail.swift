@@ -24,6 +24,9 @@ struct PresenterSourceRail: View {
     var pinned: CardSource? = nil
     var followMe: () -> Void = {}
     var pin: (CardSource) -> Void = { _ in }
+    var removable: Set<CardSource> = []
+    var remove: (CardSource) -> Void = { _ in }
+
 
     static func width(expanded: Bool) -> Double { expanded ? 166 : 106 }
     static func itemHeight(expanded: Bool) -> Double { expanded ? 101 : 82 }
@@ -138,6 +141,13 @@ struct PresenterSourceRail: View {
         .accessibilityLabel("Focus \(item.name)")
         .accessibilityValue("\(status)\(item.shown || unavailable ? "" : ", hidden")\(isPinned ? ", pinned" : selected ? ", focused" : "")")
         .help("\(item.name) · \(status)\(item.shown || unavailable ? "" : " · Hidden")")
+        .overlay(alignment: .topLeading) {
+            if removable.contains(item.source) {
+                control("xmark", "Stop sharing \(item.name)") { remove(item.source) }
+                    .background(.black.opacity(0.72), in: Circle())
+                    .padding(5)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             if !unavailable {
                 control(isPinned ? "pin.fill" : "pin", "\(isPinned ? "Unpin" : "Pin") \(item.name)", on: isPinned) {

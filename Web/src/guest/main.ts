@@ -22,8 +22,6 @@ import {
   type RemoteParticipant,
   type RemoteTrack,
   type RemoteTrackPublication,
-  type TrackPublication,
-  type Participant,
 } from 'livekit-client';
 import {
   HOST_IDENTITY,
@@ -838,6 +836,7 @@ function displayButton(): void {
   button.disabled = false;
   button.textContent = display.active ? 'Stop sharing' : 'Share screen';
   button.classList.toggle('danger', display.active);
+  showScreen();
 }
 
 function stopDisplay(): void {
@@ -1021,6 +1020,7 @@ function makeRoom(): Room {
   room.on(RoomEvent.ParticipantDisconnected, (p) => {
     // Also for somebody who was in the call and waits to come back: a host who is gone for good ends it.
     if (p.identity === HOST_IDENTITY && (!page.waiting || page.inside)) hostAway(true);
+    else showScreen();
   });
   room.on(RoomEvent.TrackSubscribed, onTrack);
   room.on(RoomEvent.TrackUnsubscribed, (track) => {
@@ -1029,9 +1029,12 @@ function makeRoom(): Room {
     setTimeout(() => { showHost(); showScreen(); }, 0);
   });
   room.on(RoomEvent.TrackUnpublished, () => setTimeout(() => { showHost(); showScreen(); }, 0));
-  room.on(RoomEvent.TrackMuted, (_pub: TrackPublication, p: Participant) => p.identity === HOST_IDENTITY && showHost());
-  room.on(RoomEvent.TrackUnmuted, (_pub: TrackPublication, p: Participant) => p.identity === HOST_IDENTITY && showHost());
-  room.on(RoomEvent.ParticipantNameChanged, () => showHost());
+  const refreshMedia = () => { showHost(); showScreen(); };
+  room.on(RoomEvent.TrackMuted, refreshMedia);
+  room.on(RoomEvent.TrackUnmuted, refreshMedia);
+  room.on(RoomEvent.ParticipantNameChanged, refreshMedia);
+  room.on(RoomEvent.LocalTrackPublished, refreshMedia);
+  room.on(RoomEvent.LocalTrackUnpublished, refreshMedia);
   room.on(RoomEvent.AudioPlaybackStatusChanged, () => soundBanner());
   room.on(RoomEvent.Reconnecting, () => {
     if (page.room === room) stopDisplay();
@@ -1082,8 +1085,8 @@ function onTrack(track: RemoteTrack, pub: RemoteTrackPublication, participant: R
     const audio = track.attach();
     audio.hidden = true;
     document.body.append(audio);
-  } else if (track.kind === Track.Kind.Video && participant.identity === HOST_IDENTITY) {
-    track.attach($<HTMLVideoElement>(pub.source === Track.Source.ScreenShare ? 'screen-video' : 'host-video'));
+  } else if (pub.source === Track.Source.Camera && participant.identity === HOST_IDENTITY) {
+    track.attach($<HTMLVideoElement>('host-video'));
   }
   showHost();
   showScreen();
@@ -2081,10 +2084,37 @@ const look = { view: 'stage' as View, side: 'left' as 'left' | 'right', share: 0
 
 const stage = (): HTMLElement => $('stage');
 
+let viewedScreen: Track | undefined;
+let pickedScreen: string | undefined;
+let screenSequence = 0;
+const screenOrder = new WeakMap<Track, number>();
+
 function showScreen(): void {
-  const pub = hostParticipant()?.getTrackPublication(Track.Source.ScreenShare);
+  const room = page.room;
+  const shares = !room || page.waiting || over() ? [] : [room.localParticipant, ...room.remoteParticipants.values()].flatMap(participant => {
+    const publication = participant.getTrackPublication(Track.Source.ScreenShare);
+    const track = publication?.track;
+    if (!publication || publication.isMuted || !track || track.mediaStreamTrack.readyState !== 'live') return [];
+    if (!screenOrder.has(track)) screenOrder.set(track, ++screenSequence);
+    const name = participant.isLocal ? 'Your screen' : `${participant.name || 'Guest'}’s screen`;
+    return [{ id: publication.trackSid, name, track }];
+  });
+  shares.sort((a, b) => screenOrder.get(b.track)! - screenOrder.get(a.track)!);
+  if (!shares.some(share => share.id === pickedScreen)) pickedScreen = undefined;
+  const selected = shares.find(share => share.id === pickedScreen) ?? shares[0];
+  const video = $<HTMLVideoElement>('screen-video');
+  if (viewedScreen !== selected?.track) {
+    viewedScreen?.detach(video);
+    viewedScreen = selected?.track;
+    viewedScreen?.attach(video);
+  }
+  const sourcePicker = $<HTMLSelectElement>('screen-source');
+  sourcePicker.replaceChildren(...shares.map(share => new Option(share.name, share.id)));
+  sourcePicker.value = selected?.id ?? '';
+  sourcePicker.hidden = shares.length < 2;
+  $('screen-owner').textContent = selected?.name ?? '';
   const phone = isPhone(), was = stage().classList.contains('sharing');
-  const there = !!pub?.track && !over(), on = there && (phone || look.view !== 'people');
+  const there = !!selected, on = there && (phone || look.view !== 'people');
   $('view-toggle').hidden = !there && !phone;
   if (!there && !phone) views(false);
   stage().classList.toggle('sharing', on);
@@ -2121,6 +2151,10 @@ function wireView(): void {
     showScreen();
   };
   $('view-toggle').onclick = () => views(!!$('views').hidden);
+  $<HTMLSelectElement>('screen-source').onchange = event => {
+    pickedScreen = (event.currentTarget as HTMLSelectElement).value;
+    showScreen();
+  };
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
     button.onclick = () => {
       look.view = button.dataset.view as View;

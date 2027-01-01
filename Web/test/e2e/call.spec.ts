@@ -436,6 +436,66 @@ test('a guest joins from a short link and is recorded the same way', async ({ br
   await host.context.close();
 });
 
+test('the host gets a guest screen preview only while the guest shares', async ({ browser }) => {
+  const room = roomName();
+  const host = await openHost(browser, room);
+  const guest = await openGuest(browser, room);
+  const viewer = await openGuest(browser, room, 'guest-viewer');
+  try {
+    await expect.poll(async () => (await lastState(host.page))?.guests?.length).toBe(2);
+    await guest.page.evaluate(() => {
+      Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
+        value: async (options: DisplayMediaStreamOptions) => {
+          if (options.audio !== false) throw new Error('Screen audio must stay off');
+          const canvas = document.createElement('canvas');
+          [canvas.width, canvas.height] = [640, 360];
+          const context = canvas.getContext('2d')!;
+          const draw = () => {
+            context.fillStyle = '#1a8cbc';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+          };
+          setInterval(draw, 100);
+          draw();
+          return canvas.captureStream(10);
+        },
+      });
+    });
+    const button = guest.page.locator('#share-display');
+    guest.page.once('dialog', dialog => dialog.dismiss());
+    await button.click();
+    await expect(button).toHaveText('Share screen');
+    expect(await messages(host.page, 'screenPreview')).toEqual([]);
+
+    guest.page.once('dialog', dialog => dialog.accept());
+    await button.click();
+    await expect(button).toHaveText('Stop sharing');
+    await expect(guest.page.locator('#screen-owner')).toHaveText('Your screen');
+    await expect(viewer.page.locator('#screen-owner')).toHaveText('Sam’s screen');
+    const width = () => viewer.page.locator('#screen-video').evaluate((video: HTMLVideoElement) => video.videoWidth);
+    await expect.poll(width).toBe(640);
+
+    await shareScreen(host.page);
+    await expect(viewer.page.locator('#screen-owner')).toHaveText('Ariel’s screen');
+    await viewer.page.locator('#view-toggle').click();
+    await viewer.page.locator('#screen-source').selectOption({ label: 'Sam’s screen' });
+    await expect(viewer.page.locator('#screen-owner')).toHaveText('Sam’s screen');
+    await expect.poll(async () => (await messages(host.page, 'screenPreview')).some(
+      message => message.guest === 'guest-1' && typeof message.picture === 'string' && message.picture.startsWith('/9j/'),
+    )).toBe(true);
+
+    await button.click();
+    await expect.poll(async () => (await messages(host.page, 'screenPreview')).at(-1)).toMatchObject({
+      guest: 'guest-1', picture: '',
+    });
+    await expect(host.page.locator('.screen-sampler')).toHaveCount(0);
+    await expect(viewer.page.locator('#screen-owner')).toHaveText('Ariel’s screen');
+    await toPage(host.page, { type: 'screen', screen: null });
+    await expect(viewer.page.locator('#shared')).toBeHidden();
+  } finally {
+    await Promise.all([host.context.close(), guest.context.close(), viewer.context.close()]);
+  }
+});
+
 test('the guest sees the shared screen, big and sharp, and places it their own way', async ({ browser }) => {
   const room = roomName();
   const host = await openHost(browser, room);

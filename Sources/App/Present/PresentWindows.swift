@@ -218,7 +218,9 @@ final class PresentWindows: NSObject, NSWindowDelegate {
                                        }, hover: { [weak model] in model?.pen.unpoint() }, thumbnails: sourceThumbnails,
                                        followingMe: model.followingMe, followed: model.followedSource, pinned: model.pinnedSource,
                                        followMe: { [weak model] in model?.followMe() },
-                                       pin: { [weak model] in model?.pin($0) })
+                                       pin: { [weak model] in model?.pin($0) },
+                                       removable: Set(model.additionalShares),
+                                       remove: { [weak model] in model?.app.scene.remove($0) })
         if sourceRail == nil {
             let host = SnippetHost(rootView: view)
             host.sizingOptions = []

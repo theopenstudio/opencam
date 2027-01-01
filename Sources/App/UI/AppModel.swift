@@ -1870,8 +1870,8 @@ final class AppModel: ObservableObject {
         let source: CardSource?
         if !on { source = nil }
         else if let pin { source = pin.isScreen ? pin : nil }
-        else if present.followingMe { source = present.liveSource }
-        else { source = [present.liveSource, scene.scene.mainScreen, .screen(0)].compactMap { $0 }.first { scene.capture(of: $0) != nil } }
+        else if present.isOn { source = present.liveSource }
+        else { source = [scene.scene.mainScreen, .screen(0)].compactMap { $0 }.first { scene.capture(of: $0) != nil } }
         guard let source, let capture = scene.capture(of: source), let size = scene.size(of: source) else {
             stopFeed()
             (watched, watchedSize, watchedCrop) = (nil, nil, nil)

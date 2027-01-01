@@ -78,6 +78,14 @@ import XCTest
         XCTAssertEqual(choices.map(\.icon), ["display", "macwindow", "display"])
     }
 
+    func testAreaUsesDisplayLocalPointsAndRejectsInvalidSelections() {
+        let size = CGSize(width: 1920, height: 1080)
+        XCTAssertEqual(ScreenCapture.sourceRect(for: CGRect(x: 0.25, y: 0.5, width: 0.5, height: 0.25), in: size),
+                       CGRect(x: 480, y: 540, width: 960, height: 270))
+        XCTAssertNil(ScreenCapture.sourceRect(for: CGRect(x: 0.75, y: 0, width: 0.5, height: 1), in: size))
+        XCTAssertNil(ScreenCapture.sourceRect(for: CGRect(x: 0, y: 0, width: 0.001, height: 0.001), in: size))
+    }
+
     func testDisplayBatchSkipsDuplicateIDs() async {
         var askedFor: [CGDirectDisplayID] = []
         await scene.addDisplays([23, 23, 48]) { capture, id in

@@ -557,6 +557,7 @@ final class SceneModel: ObservableObject {
 
     /// Add screen: one more screen, window or app beside what is there, with a capture and a file of its own. Before a take and during one.
     var displayPicker: SnippetPanel?
+    var desktopWindowPicker: [SnippetPanel] = []
     var addingDisplays = false
 
     func addScreen() { addScreen(using: ask) }
