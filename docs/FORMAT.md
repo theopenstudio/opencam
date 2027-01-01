@@ -2,6 +2,8 @@
 
 Everything is plain files: JSON, QuickTime video and WAV sound. Other programs are welcome to read them.
 
+Under Application Support/Free the Cam, Feedback.json is an array of notes with string id (UUID), date (ISO 8601 UTC), version, category and text. The optional feedback-results.json contains schema 1, updated and notes with id, state and optional version. Neither file belongs to a take.
+
 The optional `<take>.meeting.json` beside a movie contains strings `notes`, `transcript` (timestamped speaker turns), `summary`, `provider` and `status`, an array of participant names `participants` and a Boolean `pending`. Files resolve from the take and its edit. SafeFile journals updates. Permission to send speech is local to the app and never travels with a project.
 
 The optional scene file array `pointerHistory` stores transitions in source time. Each entry has `at` in seconds and an optional `screen`, the zero based capture number. A missing screen leaves the existing layout in effect. The history is independent of presenter focus and edits. Sampling skips pauses and stores no window identifiers, text or coordinates in this array. Older scene files omit it.

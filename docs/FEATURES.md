@@ -10,6 +10,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 
 | Feature | What it does | Status |
 |---|---|---|
+| [Product feedback](features/jobs.md) | Queue a suggestion for the nightly service and see its status and release version | Built |
 | [Home](features/ideas.md) | The chosen camera is on while Home is open, until you turn it off. A row with the camera, Mic, Add screen, then Record now, Enter studio and Open a room. Record now films right there, with the recording buttons under the picture. Under it the last one or two takes you edited. With the camera off, the takes are big pictures. A prompt below, and jobs, new clips and ideas in a right panel | Tested with a pretend camera, looked at in pictures with made-up takes. Not tried with a real camera |
 | [Start a job from Home](features/ideas.md) | The box on Home, Use it, Use this style and Start an edit. Says why when jobs can't start | Built |
 | [Attach a take, clip or file](features/ideas.md) | Attach under the box, or drag onto it. A job with a take works in its project and may edit it | Built, what a job gets tested |
@@ -53,7 +54,7 @@ Each feature links to its page in [docs/features](features/README.md). The page 
 | [Levels, drops and disk space](features/recording/basics.md) | Mic level with CLIP, dropped frames, file size, and a warning when the disk is nearly full | Built |
 | [Another app takes your camera](features/recording/basics.md) | The take keeps its shape, nothing is stretched, a message says so, and a note marks the spot on the timeline | Built |
 | [No picture, and camera details](features/recording/basics.md) | Says when no picture arrives, automatically retries while idle, and offers available camera choices. Copy Camera Details in the Help menu | Built |
-| [Second camera while recording](features/editing/angles.md) | Add one silent angle at native size before or during a solo take. Remove it without losing what it filmed | Built |
+| [Second camera while recording](features/editing/angles.md) | Add one silent angle at native size before or during a solo take. Remove it from the preview or camera menu without losing what it filmed | Built |
 | [Desk from above](features/recording/desk.md) | A second camera, such as an iPhone with Desk View, films your desk. It fills the picture with your face over it, with the layouts and number keys of a screen, live and afterwards | Tested with made-up cameras. Not tried with a real phone |
 | [Whiteboard](features/recording/desk.md) | A second camera films a whiteboard. Its corners are found by itself and it is shown straight and easier to read. Corners, turning and reading aid can be changed later | Tested with drawn boards. Not tried with a real one |
 | [Camera records to its own card](features/recording/own-card.md) | Records your voice, script and marks here while a camera that is not plugged in films. A small reference picture is saved. Takes wait for the camera file | Built |

@@ -26,6 +26,10 @@ struct SecondCameraMenu: View {
     var body: some View {
         let available = Self.choices(model).filter { $0.id == model.secondID || model.canSelectSecond($0.id) }
         PillMenu {
+            if model.secondID != nil {
+                Button("Remove Camera 2") { model.selectSecond(nil) }.disabled(!model.canSelectSecond(nil))
+                Divider()
+            }
             ForEach(available) { camera in
                 Button {
                     model.selectSecond(camera.id)
