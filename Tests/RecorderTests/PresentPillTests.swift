@@ -169,6 +169,47 @@ final class PresentPillTests: XCTestCase {
         XCTAssertEqual(place(middle, [under], room).minY, middle.maxY + 8)
     }
 
+    func testSourceRailKeepsItsHomeAcrossFocusChanges() throws {
+        let room = CGRect(x: 0, y: 70, width: 1920, height: 985)
+        let home = CGRect(x: 12, y: 280, width: PresenterSourceRail.width(expanded: false),
+                          height: PresenterSourceRail.height(for: 3, expanded: false))
+        let before = try XCTUnwrap(PresenterRailPosition.frame(by: CGRect(x: 700, y: 600, width: 320, height: 44), in: room,
+                                                                clearOf: [], count: 3, expanded: false, preferred: home))
+        let after = try XCTUnwrap(PresenterRailPosition.frame(by: CGRect(x: 1510, y: 180, width: 320, height: 44), in: room,
+                                                               clearOf: [], count: 3, expanded: false, preferred: home))
+        XCTAssertEqual(before, after)
+        XCTAssertEqual(after.minX, 12)
+    }
+
+    func testCollapsedRailCanKeepItsHomeAndMoveAroundAnObstacle() throws {
+        let room = CGRect(x: 0, y: 70, width: 1920, height: 985)
+        let home = CGRect(x: 12, y: 400, width: PresenterSourceRail.width(expanded: false), height: 40)
+        let pill = CGRect(x: 900, y: 500, width: 320, height: 44)
+        let collapsed = try XCTUnwrap(PresenterRailPosition.frame(by: pill, in: room, clearOf: [], count: 3,
+                                                                   expanded: false, collapsed: true, preferred: home))
+        XCTAssertEqual(collapsed.minX, 12)
+        XCTAssertEqual(collapsed.width, 42)
+        XCTAssertEqual(collapsed.height, 40)
+        let blocked = try XCTUnwrap(PresenterRailPosition.frame(by: pill, in: room, clearOf: [collapsed], count: 3,
+                                                                 expanded: false, collapsed: true, preferred: home))
+        XCTAssertFalse(blocked.intersects(collapsed))
+    }
+
+    func testStackedFacesHonorTheirManualFirstPositionAndStayApart() {
+        let monitor = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let face = CGRect(x: 1350, y: 440, width: 180, height: 180)
+        let row = PresentPlaces.row(3, size: 150, at: CGPoint(x: 420, y: 520), beside: face, in: monitor)
+        XCTAssertEqual(row.circles.count, 3)
+        XCTAssertEqual(row.circles[0].midX, 420, accuracy: 0.01)
+        XCTAssertEqual(row.circles[0].midY, 520, accuracy: 0.01)
+        XCTAssertTrue(row.isFree(of: face))
+        for first in row.circles.indices {
+            for second in row.circles.indices where second > first {
+                XCTAssertFalse(row.circles[first].intersects(row.circles[second]))
+            }
+        }
+    }
+
     func testWhatOpensIsOnTheFarSide() {
         let room = CGRect(x: 0, y: 70, width: 1920, height: 985)
         let low = CGRect(x: 800, y: 75, width: 270, height: 270), pill = place(low, [], room)

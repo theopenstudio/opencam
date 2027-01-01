@@ -636,7 +636,9 @@ final class PresentModel: ObservableObject {
         if screens {
             let shared = app.scene.shared
             let added = shared.last { !knownRailScreens.contains($0) }
+            let hadSource = !knownRailScreens.isEmpty
             knownRailScreens = Set(shared)
+            if usesStudioSources, hadSource, shared.isEmpty { back(); return }
             if let added, !moving, adding == nil, (usesStudioSources || !monitors.map(source).contains(added)), pinnedSource == nil, !followingMe {
                 focus(added)
                 return
@@ -858,6 +860,23 @@ final class PresentModel: ObservableObject {
         if app.over != nil { return "You're recording into a take. Finish that first, then turn on presenter mode." }
         if app.state == .finishing || app.hasTake && !app.isTaking { return "Your last take is still being saved. Try again in a moment." }
         return nil
+    }
+
+    /// Open Presenter only for a source already chosen in the screen picker.
+    func requestPresenter() {
+        if isOn { back(); return }
+        guard phase == .off else { return }
+        if let why = inTheWay { app.problem = why; return }
+        guard !app.scene.shared.isEmpty else {
+            app.problem = "Use Add screen to choose a source before turning on Presenter mode."
+            return
+        }
+        choosing = true
+    }
+
+    var additionalShares: [CardSource] {
+        let managed = Set(monitors.map(source))
+        return app.scene.shared.filter { !managed.contains($0) }
     }
 
     /// The button, and the keys from any app.

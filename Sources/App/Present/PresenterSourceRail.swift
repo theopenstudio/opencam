@@ -12,11 +12,13 @@ struct PresenterSourceRail: View {
     let activeSpeaker: Bool
     let canUseActiveSpeaker: Bool
     let expanded: Bool
+    var collapsed = false
     let size: CGSize
     let focus: (CardSource) -> Void
     let showAll: () -> Void
     let showSpeaker: () -> Void
     let toggleExpanded: () -> Void
+    var toggleCollapsed: () -> Void = {}
     let hover: () -> Void
     @ObservedObject var thumbnails: PresenterRailThumbnails
     var followingMe = false
@@ -24,17 +26,34 @@ struct PresenterSourceRail: View {
     var pinned: CardSource? = nil
     var followMe: () -> Void = {}
     var pin: (CardSource) -> Void = { _ in }
+    var stackFaces: (() -> Void)?
+    var removable: Set<CardSource> = []
+    var remove: (CardSource) -> Void = { _ in }
 
-    static func width(expanded: Bool) -> Double { expanded ? 166 : 106 }
+
+    static func width(expanded: Bool, collapsed: Bool = false) -> Double { collapsed ? 42 : expanded ? 166 : 118 }
     static func itemHeight(expanded: Bool) -> Double { expanded ? 101 : 82 }
 
-    static func height(for count: Int, expanded: Bool) -> Double {
-        padding * 2 + header + Double(count) * (itemHeight(expanded: expanded) + spacing)
+    static func height(for count: Int, expanded: Bool, collapsed: Bool = false) -> Double {
+        if collapsed { return 40 }
+        return padding * 2 + header + Double(count) * (itemHeight(expanded: expanded) + spacing)
     }
 
     var body: some View {
-        VStack(spacing: Self.spacing) {
+        Group {
+            if collapsed {
+                Button(action: toggleCollapsed) {
+                    Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
+                        .frame(width: 28, height: 28).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Show presenter sources")
+                .help("Show presenter sources")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                VStack(spacing: Self.spacing) {
             VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 2) {
                 Button(action: followMe) {
                     if expanded {
                         Label("Follow me", systemImage: "person.fill.viewfinder")
@@ -46,6 +65,10 @@ struct PresenterSourceRail: View {
                 .controlSize(.small)
                 .accessibilityValue(followingMe ? "On" : "Off")
                 .help("Follow me")
+                if let stackFaces {
+                    control("rectangle.stack", "Show and stack all faces", action: stackFaces)
+                }
+                }
                 HStack(spacing: 3) {
                     control("rectangle.on.rectangle", "Show all sources",
                             on: focused == nil && !activeSpeaker && !followingMe && pinned == nil, action: showAll)
@@ -55,6 +78,7 @@ struct PresenterSourceRail: View {
                     if expanded { Spacer(minLength: 0) }
                     control(expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                             expanded ? "Use compact thumbnails" : "Enlarge thumbnails", action: toggleExpanded)
+                    control("sidebar.right", "Collapse presenter sources", action: toggleCollapsed)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -68,6 +92,8 @@ struct PresenterSourceRail: View {
                 }
             }
             .scrollIndicators(.automatic)
+                }
+            }
         }
         .padding(Self.padding)
         .frame(width: size.width, height: size.height)
@@ -138,6 +164,13 @@ struct PresenterSourceRail: View {
         .accessibilityLabel("Focus \(item.name)")
         .accessibilityValue("\(status)\(item.shown || unavailable ? "" : ", hidden")\(isPinned ? ", pinned" : selected ? ", focused" : "")")
         .help("\(item.name) · \(status)\(item.shown || unavailable ? "" : " · Hidden")")
+        .overlay(alignment: .topLeading) {
+            if removable.contains(item.source) {
+                control("xmark", "Stop sharing \(item.name)") { remove(item.source) }
+                    .background(.black.opacity(0.72), in: Circle())
+                    .padding(5)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             if !unavailable {
                 control(isPinned ? "pin.fill" : "pin", "\(isPinned ? "Unpin" : "Pin") \(item.name)", on: isPinned) {
@@ -165,11 +198,20 @@ final class PresenterRailThumbnails: ObservableObject {
 
 /// Follow the pill to its display and prefer its nearest edge. Keep the visible rail clear of other controls.
 enum PresenterRailPosition {
-    static func frame(by pill: CGRect, in room: CGRect, clearOf other: [CGRect], count: Int, expanded: Bool) -> CGRect? {
+    static func frame(by pill: CGRect, in room: CGRect, clearOf other: [CGRect], count: Int, expanded: Bool,
+                      collapsed: Bool = false, preferred: CGRect? = nil) -> CGRect? {
         let safe = room.insetBy(dx: 12, dy: 12)
-        let width = PresenterSourceRail.width(expanded: expanded)
+        let width = PresenterSourceRail.width(expanded: expanded, collapsed: collapsed)
         guard safe.width >= width else { return nil }
-        let requested = PresenterSourceRail.height(for: count, expanded: expanded)
+        let requested = PresenterSourceRail.height(for: count, expanded: expanded, collapsed: collapsed)
+        let height = min(requested, safe.height)
+        if let preferred {
+            let x = preferred.midX < safe.midX ? safe.minX : safe.maxX - width
+            let y = min(max(preferred.midY - height / 2, safe.minY), safe.maxY - height)
+            let pinned = CGRect(x: x, y: y, width: width, height: height)
+            let blockers = other + [pill]
+            if blockers.allSatisfy({ !$0.insetBy(dx: -Icy.shadow * 2, dy: -Icy.shadow * 2).intersects(pinned) }) { return pinned }
+        }
         let nearest = pill.midX >= safe.midX ? safe.maxX - width : safe.minX
         let opposite = nearest == safe.minX ? safe.maxX - width : safe.minX
         let placements = [nearest, opposite].compactMap { x -> CGRect? in
@@ -184,7 +226,7 @@ enum PresenterRailPosition {
                 low = max(low, obstacle.maxY)
             }
             if safe.maxY > low { gaps.append(CGRect(x: x, y: low, width: width, height: safe.maxY - low)) }
-            let viable = gaps.filter { $0.height >= min(requested, PresenterSourceRail.header + 48) }
+            let viable = gaps.filter { $0.height >= (collapsed ? requested : min(requested, PresenterSourceRail.header + 48)) }
             let fitted = viable.map { gap -> CGRect in
                 let height = min(gap.height, requested)
                 let y = min(max(pill.midY - height / 2, gap.minY), gap.maxY - height)

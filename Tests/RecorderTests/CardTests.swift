@@ -543,6 +543,20 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(Set(scene.scene.shownCards), [.me, .guest("a"), .screen(0)])
     }
 
+    @MainActor func testDepartureRestoresCameraOrKeepsShare() {
+        let scene = SceneModel()
+        scene.podcast = true
+        scene.linkedChanged(["a"])
+        scene.linkedChanged([])
+        XCTAssertEqual(scene.scene.shownCards, [.me])
+        scene.screen.onChange?(CGSize(width: 1600, height: 1000), nil)
+        defer { scene.screen.onChange?(nil, nil) }
+        scene.set(.overlay)
+        scene.linkedChanged(["a"])
+        scene.linkedChanged([])
+        XCTAssertEqual(Set(scene.scene.shownCards), [.me, .screen(0)])
+    }
+
     @MainActor func testLivePicture() {
         let model = AppModel.shared, scene = model.scene
         let view = PreviewNSView(model: model)

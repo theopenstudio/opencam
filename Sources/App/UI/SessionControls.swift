@@ -122,7 +122,7 @@ struct MiniTransport: View {
             item(app.state == .paused ? "play.fill" : "pause.fill", app.state == .paused ? "Resume" : "Pause") { app.pressPause() }
             item(app.muted ? "mic.slash.fill" : "mic.fill", app.muted ? "Unmute" : "Mute") { app.toggleMute() }
             item("bookmark.fill", "Marker") { app.marker() }
-            item(PresenterModeButton.icon, "Presenter mode") { app.backToTake(); app.showWindow(); app.present.toggle() }
+            item(PresenterModeButton.icon, "Presenter mode") { app.backToTake(); app.showWindow(); app.present.requestPresenter() }
             item("plus.rectangle.on.rectangle", "Add screen") { app.scene.pickScreens() }
             item("camera", "Copy screenshot") { app.copyDisplay() }
             item("arrow.uturn.backward", "Back to Studio") { app.showWindow(); app.backToTake() }

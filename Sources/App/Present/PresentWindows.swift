@@ -26,6 +26,10 @@ final class PresentWindows: NSObject, NSWindowDelegate {
     private var sourceRail: SnippetPanel?
     private var sourceRailView: SnippetHost<PresenterSourceRail>?
     private var sourceRailExpanded = false
+    private var sourceRailCollapsed = false
+    /// The first placement is the rail's home. Temporary collisions may move it until the space is clear again.
+    private var sourceRailAnchor: CGRect?
+    private var sourceRailMonitor: CGDirectDisplayID?
     private let sourceThumbnails = PresenterRailThumbnails()
     private var thumbnailRefresh: Task<Void, Never>?
     private var nextGuestThumbnail = 0
@@ -199,26 +203,43 @@ final class PresentWindows: NSObject, NSWindowDelegate {
 
     private func placeSourceRail(by pill: CGRect, clearOf drop: CGRect?) {
         let sources = model.sourceRail
-        guard !sources.isEmpty, let monitor = model.monitor,
-              let rect = PresenterRailPosition.frame(by: pill, in: monitor.room,
-                                                      clearOf: [model.showsFace ? model.circle : nil, drop, model.pen.stripRect].compactMap { $0 }
-                                                        + Array(guestFaces.values),
-                                                      count: sources.count, expanded: sourceRailExpanded) else {
+        guard !sources.isEmpty, let monitor = model.monitor else {
             hideSourceRail()
             return
         }
+        if sourceRailMonitor != monitor.id {
+            sourceRailMonitor = monitor.id
+            sourceRailAnchor = nil
+        }
+        guard let rect = PresenterRailPosition.frame(by: pill, in: monitor.room,
+                                                      clearOf: [model.showsFace ? model.circle : nil, drop, model.pen.stripRect].compactMap { $0 }
+                                                        + Array(guestFaces.values),
+                                                      count: sources.count, expanded: sourceRailExpanded,
+                                                      collapsed: sourceRailCollapsed, preferred: sourceRailAnchor) else {
+            hideSourceRail()
+            return
+        }
+        if sourceRailAnchor == nil { sourceRailAnchor = rect }
         let view = PresenterSourceRail(sources: sources, focused: model.focusedSource, activeSpeaker: model.showingActiveSpeakerWithScreen,
-                                       canUseActiveSpeaker: model.canShowActiveSpeakerWithScreen, expanded: sourceRailExpanded, size: rect.size,
+                                       canUseActiveSpeaker: model.canShowActiveSpeakerWithScreen, expanded: sourceRailExpanded,
+                                       collapsed: sourceRailCollapsed, size: rect.size,
                                        focus: { [weak model] in model?.focus($0) }, showAll: { [weak model] in model?.showAllSources() },
                                        showSpeaker: { [weak model] in model?.showActiveSpeakerWithScreen() },
                                        toggleExpanded: { [weak self] in
                                            guard let self else { return }
                                            sourceRailExpanded.toggle()
                                            placeControls()
+                                       }, toggleCollapsed: { [weak self] in
+                                           guard let self else { return }
+                                           sourceRailCollapsed.toggle()
+                                           placeControls()
                                        }, hover: { [weak model] in model?.pen.unpoint() }, thumbnails: sourceThumbnails,
                                        followingMe: model.followingMe, followed: model.followedSource, pinned: model.pinnedSource,
                                        followMe: { [weak model] in model?.followMe() },
-                                       pin: { [weak model] in model?.pin($0) })
+                                       pin: { [weak model] in model?.pin($0) },
+                                       stackFaces: model.hasGuest ? { [weak model] in model?.stackFaces() } : nil,
+                                       removable: Set(model.additionalShares),
+                                       remove: { [weak model] in model?.app.scene.remove($0) })
         if sourceRail == nil {
             let host = SnippetHost(rootView: view)
             host.sizingOptions = []

@@ -770,7 +770,7 @@ Record your screen while you talk. There are nine layouts, and you can switch at
 5. Stop. You and every screen are saved as videos of their own.
 To change when one shows, open the take and use the View row of the timeline.
 - **Focus a source**: In Studio, click a picture or choose it by name in Sources. Click a thumbnail above the preview to bring a hidden screen back. Privacy counts excluded apps and windows. Show all brings the pictures back. Each input keeps recording. In the editor, pause over a View section and choose Sources to change that section in the export. Restore Layout is available for unchanged focused sections until you close the editor. You can also undo. With two screens side by side, drag the divider to give one more room. Each keeps at least a quarter. Double-click the divider to reset.
-- **Add screen**: Tick one or more displays and click Add selected, or click App or window to use the Mac picker. Each source has its own file. You can add up to four before or during a take. Remove a source with its x.
+- **Add screen**: Share screen in a room or Add screen in Studio opens the same picker. Choose one display and click Add selected, or drag on its preview with Choose area. In Window or app, click a window on the desktop or open the macOS picker. Each source has its own file. Add up to four. In Presenter mode, Add screen is under the pill’s arrow.
 - **Screen over me** (`2`): You fill the picture, and your screen floats over you in a rounded rectangle. In a vertical frame, Screen above me puts the whole screen across the top and the camera below it.
 - **Me over screen** (`3`): Your screen sits behind you, and you float over it. In a vertical frame, Me above screen puts you on top and the screen below.
 - **Just me** (`1`): Hides the screen. Press 2 or 3 to bring it back.
@@ -807,13 +807,11 @@ A second camera, such as your iPhone, films what you show. It works like a scree
 
 Show a whole monitor, or several, while you talk, without OpenCam's window on them. Your face floats on a monitor, and in the video it is where you put it.
 
-- **Presenter mode, step by step** (`Control Option F`): 1. Click Presenter mode or press Control Option F. Choose New session or an active room. During a take you stay in the current session.
-2. Choose Just me for no screen. This stops current shares. Or tick the current screens to keep and click Use selected. Click Add screen even before sharing to pick displays, an app or a window.
-3. With no screens shared, tick monitors and click Turn On. Click Record on the pill to start recording if needed.
-4. Click a thumbnail to make it large. A new screen comes forward unless pinned. Choose Follow me to switch among shared displays or click a shared window on macOS 15.2 or later. Click the pin on a source to stay there. Dim pictures stay connected. Expand the stack for bigger previews or choose Active speaker and screen. Show all brings everyone back.
-5. Check Recording under each picture. Paused and Waiting mean no new frames are being written. The glowing edge marks a shared display, even before recording.
-6. Back to Studio keeps the recording running or paused. End Session changes the pill to End and Save or Keep Recording.
-- **Presenter mode** (`Control Option F`): Choose a session and what to share. Just me puts the controls and your face on the desktop without capturing a monitor. You can keep selected screens or add more during the same take.
+- **Presenter mode, step by step** (`Control Option F`): 1. In Studio click Add screen, or Share screen in a room. Choose a display, window, app or area.
+2. Click Presenter mode or press Control Option F. Use the sidebar icon to hide sources and the arrow to reveal them. Show and stack all faces resets positions and reveals hidden guests. Select the sources you want and click Use selected.
+3. To add another source, open the pill’s arrow and click Add screen. Click a source thumbnail to show it or pin it to keep it on stage. Use the x on a screen thumbnail to stop sharing that source.
+4. Click Record to start a take. Back to Studio keeps a running or paused take going. End Session asks what to do.
+- **Presenter mode** (`Control Option F`): Choose at least one shared display, window, app or area before turning on Presenter mode. Use the pill’s controls to add or stop sharing a source.
 - **Several monitors**: Each is saved whole in its own file. With two or more ticked, pick Show. Follow my mouse shows the monitor the mouse stayed on for about a second. Side by side shows all of them the same size. Staggered shows the mouse's monitor big and the others over its corner. Change it while recording under Show, in the menu bar or in the Dock. Your face moves with the mouse, and dragging it to another monitor makes that one the main one. If one is unplugged, your take goes on without it, and it isn't added again when you plug it back in. If one can't be recorded at the start, presenter mode doesn't start and says why.
 - **Draw on the screen** (`Control Option D`): 1. In presenter mode, click the pen on the pill by your face, or press Control Option D from any app.
 2. Drag to draw. The line is on the monitor, in the video, and there for the people with you. Hold Shift for a straight line.
@@ -843,7 +841,7 @@ A room: people join by one link. In presenter mode they see your monitor.
 3. Once you stop or cancel a recording, only you start the next one, until you go into the room again.
 4. If it says Not recording in orange, a guest is there and nothing is recorded. Click the red Record. If a recording couldn't start, the line says why.
 
-Somebody still at the door starts nothing. When your last guest leaves, the recording goes on until you end it. Your guest's page says in red that it is recording. To start every recording yourself, turn off Start recording when a guest comes in, in Settings, Calls.
+Somebody still at the door starts nothing. When a guest leaves, a brief notice appears at the bottom. Their tile closes and your camera or shared screen fills the space. Recording continues until you end it. Your guest's page says in red that it is recording. To start every recording yourself, turn off Start recording when a guest comes in, in Settings, Calls.
 - **End a room's recording** (`Cmd .`): 1. Click the red End Session beside the timer in Studio or Presenter.
 2. In Presenter and the floating bar, choose End and Save in the same bar. Keep Recording or Stay Paused cancels. Alone, click the trash button to discard and close Studio. Confirm to move it to Trash and return Home. Put it back restores it. Return, Esc or no answer keeps recording.
 3. You stay in the room. Leave Room is separate. When your guest leaves, recording continues, or stays paused until you resume.
@@ -923,7 +921,7 @@ One place to record, alone or with people.
 - **Arrange faces and screens, step by step**: 1. In People or under the Presenter arrow, choose Faces, then Stack vertically. Drag one face at a time.
 2. Choose Only beside a name, Show both or Show all. Hide one from their own menu. Their recording continues.
 3. A guest clicks Share screen, reads the notice and chooses what to share. Stop sharing ends it. Screen audio stays off.
-4. Hover over Screens to compare shares. In the editor, add the guest’s screen from its own row and drag it into place.
+4. Incoming screens appear in People. Choose Shared screens to switch between guests. In the editor, add the guest’s screen from its own row and drag it into place.
 - **Move, shrink and hide people**: 1. In a room, rest the mouse on yourself or a guest in the picture. Two small buttons show: a ball and a crossed-out eye.
 2. Click the ball, and they are a small circle that you can drag anywhere on the picture. The same button makes them big again. Anybody who doesn't fill the picture can be dragged as they are too, and pulled by a corner to be bigger or smaller.
 3. Click the eye, and they are out of the picture. They are still in the call, you still hear them, and they are still recorded whole. Their name with a crossed-out eye stays at the top left of the picture: click it to bring them back.
@@ -953,7 +951,7 @@ Its place, its size and whether it is open are remembered for each set of monito
 
 One meeting per saved take, alone or with guests.
 
-- **Meetings, step by step**: 1. Stop recording and open Meetings in the sidebar. For older recordings, click Add take or select takes in the Cutting room and right click Make Meetings.
+- **Meetings, step by step**: 1. Click Start meeting in Meetings or Studio. Copy the link or type a name or email. Choose a recent address to add it, then send when ready. Click Open room to enter. In a live room, Invite people opens the same link. Stop recording and open Meetings in the sidebar. For older recordings, click Add take or select takes in the Cutting room and right click Make Meetings.
 2. Choose a meeting. Transcript shows who spoke and when. Files reveals originals in Finder. Open take goes to the editor.
 3. Use the gear to choose the Clean up AI. For online summaries click Allow summaries only with everyone's permission. This sends names and speech for this and future meetings. Turn off sharing stops future requests.
 4. In Notes, type and click Save notes. Refresh retries missing words or a summary and keeps your notes. Connected agents can read meetings with list_meetings and get_meeting_notes.
@@ -1409,6 +1407,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.161**: Start a meeting in Meetings or Studio, copy its link and invite people you have emailed before.
 - **Version 1.159**: Queue product feedback from the sidebar and see which version includes your fix.
 - **Version 1.158**: Switch tools in one editor panel, approve AI edits in chat, preview alternate cuts and inspect edit history.
 - **Version 1.157**: Switch cameras and screens in Studio, Presenter and the editor. Check each recording, resize two screens or drag a selection past the edge.

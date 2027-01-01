@@ -4,7 +4,7 @@ import SwiftUI
 /// It opens by itself once for each edition, after the tour, and again from Help, Settings and the How to card.
 enum WhatsNewGuide {
     /// Change this when the guide gets new pages, and it opens by itself once more.
-    static let edition = "1.159"
+    static let edition = "1.161"
     static let seenKey = "whatsNewSeen"
 
     struct Page: Identifiable {
@@ -27,6 +27,9 @@ enum WhatsNewGuide {
     static func markSeen(_ defaults: UserDefaults = .standard) { defaults.set(edition, forKey: seenKey) }
 
     static let pages: [Page] = [
+        .init(title: "New in 1.161", symbol: "person.2", lead: "Start a meeting from Meetings or Studio.",
+              steps: ["Click Start meeting and copy your link.", "Type a name or email and choose a recent guest. Check the list before sending."],
+              picture: .map, more: "Meetings, step by step"),
         .init(title: "New in 1.159", symbol: "lightbulb", lead: "Tell us what would make OpenCam easier to use.",
               steps: ["Choose Feedback above How to in the sidebar.", "Queue an idea or bug, then check back here to see what shipped."],
               picture: .feedback, more: "Feedback, step by step"),
