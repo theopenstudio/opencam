@@ -180,6 +180,7 @@ final class HideWatch {
     var settled: Bool { version == confirmed }
     /// The list is applied to what this stream shows.
     var applies: Bool { !ended && !anyway && !failing && mac.allowed() }
+    var excludesOpenCam: Bool { applies && settled && plan.exceptions.isEmpty && plan.apps.contains(ProcessInfo.processInfo.processIdentifier) }
 
     /// The one function that makes the filter for a whole monitor.
     static func filter(_ content: HideContent, _ plan: HidePlan, display: CGDirectDisplayID) throws -> SCContentFilter {

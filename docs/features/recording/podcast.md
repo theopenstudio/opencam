@@ -150,7 +150,7 @@ End Session by the timer asks before saving. Leave Room is separate. Back to Stu
 
 In People or under the Presenter arrow, choose **Faces** and **Stack vertically**. Drag one face, choose **Only** with a name, **Show both** or **Show all**. Use each person’s menu to hide or restore just them.
 
-A guest clicks **Share screen** in a supported desktop browser, reads the recording notice and picks a source. **Stop sharing** or the browser’s stop button ends the share. Hover over **Screens** to compare their screen and yours. During recording the Mac keeps the incoming picture without screen audio. In the editor add the named screen from its own row, then drag or resize it.
+A guest clicks **Share screen** in a supported desktop browser, reads the recording notice and picks a source. **Stop sharing** or the browser’s stop button ends the share. The latest share appears on stage with its owner’s name. Use **Shared screens** to choose another source or hide a preview for yourself. This stage choice changes your view only. It does not stop a guest’s share or change which source is recorded or published. During recording the Mac keeps the incoming picture without screen audio. In the editor add the named screen from its own row, then drag or resize it.
 
 1. Click **Open a room**, on Home or in the Studio. Give it a name if you like, then **Open room**. Bring somebody in with Copy link or an email, or record a call you are already on with Share a call's window in the Side panel. To share your own screen, pick it with the same tile.
 2. Click a small picture under Layout in the Side panel, or press its number, 1 to 9. The dots beside it have Swap sides, Fill and Margins. Right-click a picture for the rest. It works while recording.
@@ -180,6 +180,8 @@ A guest clicks **Share screen** in a supported desktop browser, reads the record
 Not checked yet: a real call.
 
 ## Decisions
+
+- 2027-01-01. Show incoming guest shares directly in People so they can be viewed without hovering.
 
 | Date | What was wrong or missing | What changed |
 |---|---|---|

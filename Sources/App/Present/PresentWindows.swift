@@ -237,7 +237,9 @@ final class PresentWindows: NSObject, NSWindowDelegate {
                                        followingMe: model.followingMe, followed: model.followedSource, pinned: model.pinnedSource,
                                        followMe: { [weak model] in model?.followMe() },
                                        pin: { [weak model] in model?.pin($0) },
-                                       stackFaces: model.hasGuest ? { [weak model] in model?.stackFaces() } : nil)
+                                       stackFaces: model.hasGuest ? { [weak model] in model?.stackFaces() } : nil,
+                                       removable: Set(model.additionalShares),
+                                       remove: { [weak model] in model?.app.scene.remove($0) })
         if sourceRail == nil {
             let host = SnippetHost(rootView: view)
             host.sizingOptions = []

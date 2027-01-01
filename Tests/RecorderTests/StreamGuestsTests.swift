@@ -79,6 +79,30 @@ final class StreamGuestsTests: XCTestCase {
         XCTAssertEqual(moved.card(.me), scene.card(.me))
     }
 
+    func testNewShareLeadsUntilPinnedAndDepartureReleasesIt() async throws {
+        let page = try echo(), call = madeUpCall(page)
+        defer { call.leave() }
+        here(page, [1, 2])
+        let data = try XCTUnwrap(NSImage(systemSymbolName: "display", accessibilityDescription: nil)?.tiffRepresentation)
+        func picture(_ id: String, _ bytes: Data) { page.onMessage?(.screenPreview(guest: id, picture: bytes)) }
+        picture("guest-1", data)
+        picture("guest-2", data)
+        picture("guest-1", data)
+        XCTAssertEqual(call.focusedScreen, "guest-2")
+        call.focusScreen("guest-1")
+        picture("guest-2", Data())
+        picture("guest-2", data)
+        XCTAssertEqual(call.focusedScreen, "guest-1")
+        call.hideGuestScreen("guest-1")
+        XCTAssertEqual(call.focusedScreen, "guest-2")
+        XCTAssertNotNil(call.screenPreviews["guest-1"])
+        call.focusScreen("guest-1")
+        here(page, [2])
+        picture("guest-1", data)
+        XCTAssertEqual(call.focusedScreen, "guest-2")
+        XCTAssertNil(call.screenPreviews["guest-1"])
+    }
+
     func testPlacesGoByWhoCameFirst() async throws {
         let page = try echo(), call = madeUpCall(page)
         var told: [[String]] = []
@@ -88,20 +112,23 @@ final class StreamGuestsTests: XCTestCase {
         XCTAssertEqual(call.cards, ["guest-2", "guest-1"])
         XCTAssertEqual(call.shown, "guest-2")
         XCTAssertNotNil(call.size(of: "guest-1"))
-        // One drops out, and keeps their place.
+        var notices: [String] = []
+        call.onShow = { notices.append($0) }
+        // No empty tile while someone is away. Rejoining restores arrival order.
         here(page, [1])
-        XCTAssertEqual(call.cards, ["guest-2", "guest-1"])
+        XCTAssertEqual(call.cards, ["guest-1"])
+        XCTAssertEqual(notices, ["Guest 2 left"])
         here(page, [1, 2])
-        XCTAssertEqual(told, [["guest-2"], ["guest-2", "guest-1"]])
+        XCTAssertEqual(told, [["guest-2"], ["guest-2", "guest-1"], ["guest-1"], ["guest-2", "guest-1"]])
         // Five guests and the host fit. No seventh person is admitted.
         here(page, [2, 1, 3, 4, 5])
         XCTAssertEqual(call.cards, ["guest-2", "guest-1", "guest-3", "guest-4", "guest-5"])
         XCTAssertEqual(call.guests.count, 5)
         XCTAssertNotNil(call.size(of: "guest-5"))
         XCTAssertFalse(call.hasSeat(for: "guest-6"))
-        // A dropped connection keeps its place.
+        // Only connected guests appear.
         here(page, [2, 3, 4, 5])
-        XCTAssertEqual(call.cards, ["guest-2", "guest-1", "guest-3", "guest-4", "guest-5"])
+        XCTAssertEqual(call.cards, ["guest-2", "guest-3", "guest-4", "guest-5"])
         here(page, [2, 1, 3, 4, 5])
         XCTAssertEqual(call.cards, ["guest-2", "guest-1", "guest-3", "guest-4", "guest-5"])
         call.remove("guest-2")

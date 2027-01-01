@@ -38,6 +38,32 @@ final class CallModel: ObservableObject {
         return seats.contains(id) || seats.count < Self.mostCards
     }
     @Published private(set) var screenPreviews: [String: NSImage] = [:]
+    private(set) var screenPreviewOrder: [String] = [] {
+        didSet {
+            hiddenScreens.formIntersection(screenPreviewOrder)
+            if let selectedScreen, selectedScreen != Self.ownScreen, !screenPreviewOrder.contains(selectedScreen) {
+                self.selectedScreen = nil
+            }
+        }
+    }
+    static let ownScreen = "local-screen"
+    @Published private(set) var selectedScreen: String?
+    @Published private(set) var hiddenScreens = Set<String>()
+    var focusedScreen: String? {
+        if let selectedScreen, selectedScreen == Self.ownScreen ? sharing : screenPreviews[selectedScreen] != nil {
+            return selectedScreen
+        }
+        return screenPreviewOrder.first { !hiddenScreens.contains($0) } ?? (sharing ? Self.ownScreen : nil)
+    }
+    func focusScreen(_ id: String?) {
+        if let id { hiddenScreens.remove(id) }
+        selectedScreen = id
+    }
+    func hideGuestScreen(_ id: String) {
+        guard screenPreviews[id] != nil else { return }
+        hiddenScreens.insert(id)
+        if selectedScreen == id { selectedScreen = nil }
+    }
     /// Everybody who was in the call, in the order they came.
     private var came: [String] = []
     /// What the page was told last about where to draw them. Told again when it loads again.
@@ -104,7 +130,9 @@ final class CallModel: ObservableObject {
     private var meters: [String: MeterModel] = [:]
     /// How loud you hear each guest, in this call. 1 when it isn't here.
     @Published private(set) var volumes: [String: Double] = [:]
-    @Published private(set) var sharing = false
+    @Published private(set) var sharing = false {
+        didSet { if !sharing, selectedScreen == Self.ownScreen { selectedScreen = nil } }
+    }
     private var shared: FromApp.Screen?
     private var resharing: Task<Void, Never>?
     /// Asks the call server. Tests put their own here, so none ever goes out.
@@ -218,13 +246,11 @@ final class CallModel: ObservableObject {
     }
     private var tiles: [CallPage.Tile] = []
 
-    /// Places go by who came first. Somebody who dropped out keeps theirs, unless somebody who is here has none.
+    /// Places go by who came first. Remember arrival order for rejoining, but only show people still here.
     private func seat() {
         let here = guests.map(\.id)
         came += here.filter { !came.contains($0) }
-        let may = came.filter { !removed.contains($0) }
-        let seated = Set((may.filter(here.contains) + may.filter { !here.contains($0) }).prefix(Self.mostCards))
-        let new = may.filter(seated.contains)
+        let new = Array(came.filter(here.contains).prefix(Self.mostCards))
         guard new != cards else { return }
         cards = new
         shown = new.first
@@ -517,6 +543,7 @@ final class CallModel: ObservableObject {
     func remove(_ guest: String) {
         guard isOn, CallNames.isGuest(guest), !removed.contains(guest) else { return }
         page?.send(.remove(guest: guest))
+        screenPreviewOrder.removeAll { $0 == guest }
         screenPreviews[guest] = nil
         removed.insert(guest)
         expected[guest] = nil
@@ -652,6 +679,7 @@ final class CallModel: ObservableObject {
         }
         page = nil
         phase = .off
+        screenPreviewOrder.removeAll()
         screenPreviews = [:]
         state = CallState(room: .idle)
         room = nil
@@ -816,11 +844,19 @@ final class CallModel: ObservableObject {
                 if self?.page === page { self?.connect() }
             }
         case let .state(all):
+            let before = guests
             let new = atTheDoor(all)
             state = new
+            screenPreviewOrder.removeAll { id in !guests.contains { $0.id == id } }
             screenPreviews = screenPreviews.filter { id, _ in guests.contains { $0.id == id } }
             for g in new.guests where !g.name.isEmpty { known[g.id] = g.name }
             seat()
+            if phase == .on, new.room == .connected {
+                let departed = before.filter { old in !guests.contains { $0.id == old.id } }
+                if !departed.isEmpty {
+                    onShow(departed.map { name(of: $0.id) }.joined(separator: ", ") + " left")
+                }
+            }
             left = left.filter { $0.value > 0 }
             if let room { onState(room, new) }
             if phase == .on { onKnock(new.waiting) }
@@ -835,8 +871,14 @@ final class CallModel: ObservableObject {
         case .guestStopped:
             break
         case let .screenPreview(guest, picture):
-            guard phase == .on, letIn[guest] != nil, !removed.contains(guest) else { return }
-            screenPreviews[guest] = picture.isEmpty ? nil : NSImage(data: picture)
+            guard phase == .on, guests.contains(where: { $0.id == guest }) else { return }
+            if picture.isEmpty {
+                screenPreviewOrder.removeAll { $0 == guest }
+                screenPreviews[guest] = nil
+            } else if let image = NSImage(data: picture) {
+                if screenPreviews[guest] == nil { screenPreviewOrder.insert(guest, at: 0) }
+                screenPreviews[guest] = image
+            }
         case var .screenPiece(p):
             // Only our host page generates these. Finish queued pieces after departure.
             guard wereIn.contains(p.guest), let take = takes[p.take], !take.thrown,

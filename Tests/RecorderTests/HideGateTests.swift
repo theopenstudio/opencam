@@ -458,6 +458,19 @@ final class HideGateTests: XCTestCase {
         XCTAssertTrue(shows(b, two))
     }
 
+    func testPrivatePickerNeedsTheEntireAppExcluded() {
+        let mac = Mac(), us = ProcessInfo.processInfo.processIdentifier
+        mac.apps = [.init(pid: us, id: "test.us")]
+        mac.windows = [.init(id: 1, pid: us)]
+        let watch = HideWatch(mac: mac.mac, board: board, own: { true })
+        XCTAssertFalse(watch.excludesOpenCam)
+        watch.prepare { _ in }
+        mac.list()
+        XCTAssertTrue(watch.excludesOpenCam)
+        watch.end()
+        XCTAssertFalse(watch.excludesOpenCam)
+    }
+
     func testOurOwnNormalWindowsStillShowInAQuickRecording() {
         let mac = Mac(), us = ProcessInfo.processInfo.processIdentifier
         mac.apps = [.init(pid: us, id: "test.us")]
@@ -468,6 +481,7 @@ final class HideGateTests: XCTestCase {
         watch.prepare { first = try? $0.get().1 }
         mac.list()
         XCTAssertEqual(first, HidePlan(apps: [us], exceptions: [1]))
+        XCTAssertFalse(watch.excludesOpenCam)
         // One that opens later is not let in.
         watch.started(mac.link)
         mac.normal = [1, 2, 3]

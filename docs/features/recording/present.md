@@ -59,11 +59,11 @@ Click **End Session**, then **End and Save** in the same pill. **Keep Recording*
 
 Check the glowing edge around a shared display. Click a thumbnail to feature a face, desk or screen. A new share comes forward automatically unless you pin a view. Choose Follow me to follow shared displays. On macOS 15.2 or later, click a shared window or app to feature that source. Pin a camera or screen to stay on it. Expand the stack or choose Active speaker and screen. Check Recording for each local source. A paused or waiting input is not writing new frames. Show all restores the group.
 
-Choose New session or an active room. A running or paused take keeps its session. Use Just me to stop all screen shares, or tick current sources to keep. Add screen opens the display, app and window picker even before the first share. Use selected keeps those captures live when you return to Studio.
+Use **Add screen** in Studio or **Share screen** in a room to pick one source. Click **Presenter mode**, or press `Control+Option+F`, then click **Use selected** with the sources you want to keep. The current recording or room continues.
 
-1. In the Studio or a room, click the green **Presenter mode**, or press `Control+Option+F` from any app. Nothing is recorded.
-2. Select your monitors and click Turn On, or choose Just me.
-3. The first time, macOS wants its Screen Recording switch turned on. Click Open the list, switch on OpenCam, and click Presenter mode again.
+1. Choose a shared display, window, app or area before turning on Presenter mode.
+2. To add another source, open the pill’s arrow and click **Add screen**. Click the x on a source in the thumbnail rail to stop sharing it.
+3. To pick a window directly on the desktop or capture a display area, allow OpenCam to record the screen in macOS settings.
 4. To record, click **Record** on the pill by your face, or press `Control+Option+R`.
 5. Drag your face to where you want it in the video. For another size, right-click it and choose Face Size. For a square or a wide face, choose Face Shape.
 6. Pause and continue with the button on the pill by your face, or with `Control+Option+P`. The bookmark beside it, or `Control+Option+M`, sets a marker.
@@ -80,8 +80,9 @@ Presenter mode is tested with a made-up camera and made-up monitors, and the pic
 
 ## Decisions
 
-- 1.160. Give the sources an explicit hide and reveal control and offer face stacking beside Follow me.
+- 1.161. Give the sources an explicit hide and reveal control and offer face stacking beside Follow me.
 
+- 2027-01-01. Use the Studio picker from the floating controls so a presenter can add a window, app or selected display.
 
 - 2026-12-31. The pill itself asks for confirmation so the answers stay next to the timer.
 
