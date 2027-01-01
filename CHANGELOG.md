@@ -2,6 +2,10 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.160 (2027-01-01)
+
+- When a guest leaves, a short notice replaces their tile and the remaining picture fills the stage.
+
 ## 1.158 (2026-12-31)
 
 - Combined editor tools in one centered tab strip. Added Edit with AI approvals, overlay styles, AI Re-cut previews and per-take history.

@@ -218,13 +218,11 @@ final class CallModel: ObservableObject {
     }
     private var tiles: [CallPage.Tile] = []
 
-    /// Places go by who came first. Somebody who dropped out keeps theirs, unless somebody who is here has none.
+    /// Places go by who came first. Remember arrival order for rejoining, but only show people still here.
     private func seat() {
         let here = guests.map(\.id)
         came += here.filter { !came.contains($0) }
-        let may = came.filter { !removed.contains($0) }
-        let seated = Set((may.filter(here.contains) + may.filter { !here.contains($0) }).prefix(Self.mostCards))
-        let new = may.filter(seated.contains)
+        let new = Array(came.filter(here.contains).prefix(Self.mostCards))
         guard new != cards else { return }
         cards = new
         shown = new.first
@@ -816,11 +814,18 @@ final class CallModel: ObservableObject {
                 if self?.page === page { self?.connect() }
             }
         case let .state(all):
+            let before = guests
             let new = atTheDoor(all)
             state = new
             screenPreviews = screenPreviews.filter { id, _ in guests.contains { $0.id == id } }
             for g in new.guests where !g.name.isEmpty { known[g.id] = g.name }
             seat()
+            if phase == .on, new.room == .connected {
+                let departed = before.filter { old in !guests.contains { $0.id == old.id } }
+                if !departed.isEmpty {
+                    onShow(departed.map { name(of: $0.id) }.joined(separator: ", ") + " left")
+                }
+            }
             left = left.filter { $0.value > 0 }
             if let room { onState(room, new) }
             if phase == .on { onKnock(new.waiting) }
