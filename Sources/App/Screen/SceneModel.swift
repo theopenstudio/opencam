@@ -269,8 +269,8 @@ final class SceneModel: ObservableObject {
         guard sources.contains(source), sources.count > 1, focusedSource != source else { return }
         let prior = beforeFocus ?? scene
         let target = scene.arranged(.solo, has: sources, main: source, frame)
-        beforeFocus = prior
         use(target)
+        beforeFocus = prior
     }
 
     func showAllSources() {

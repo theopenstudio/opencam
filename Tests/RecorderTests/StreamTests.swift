@@ -250,8 +250,9 @@ final class StreamTests: XCTestCase {
         present.pin(.screen(0))
         model.shareAgain()
         XCTAssertIdentical(model.watched, model.scene.screen)
-        present.focus(.me)
+        present.pin(.me)
         model.shareAgain()
+        XCTAssertEqual(present.pinnedSource, .me)
         XCTAssertNil(model.watched)
         present.back()
     }

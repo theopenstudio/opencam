@@ -1,5 +1,6 @@
 import AppKit
 import Capture
+import Document
 import SwiftUI
 
 extension SceneModel {
