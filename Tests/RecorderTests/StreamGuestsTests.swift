@@ -79,6 +79,30 @@ final class StreamGuestsTests: XCTestCase {
         XCTAssertEqual(moved.card(.me), scene.card(.me))
     }
 
+    func testNewShareLeadsUntilPinnedAndDepartureReleasesIt() async throws {
+        let page = try echo(), call = madeUpCall(page)
+        defer { call.leave() }
+        here(page, [1, 2])
+        let data = try XCTUnwrap(NSImage(systemSymbolName: "display", accessibilityDescription: nil)?.tiffRepresentation)
+        func picture(_ id: String, _ bytes: Data) { page.onMessage?(.screenPreview(guest: id, picture: bytes)) }
+        picture("guest-1", data)
+        picture("guest-2", data)
+        picture("guest-1", data)
+        XCTAssertEqual(call.focusedScreen, "guest-2")
+        call.focusScreen("guest-1")
+        picture("guest-2", Data())
+        picture("guest-2", data)
+        XCTAssertEqual(call.focusedScreen, "guest-1")
+        call.hideGuestScreen("guest-1")
+        XCTAssertEqual(call.focusedScreen, "guest-2")
+        XCTAssertNotNil(call.screenPreviews["guest-1"])
+        call.focusScreen("guest-1")
+        here(page, [2])
+        picture("guest-1", data)
+        XCTAssertEqual(call.focusedScreen, "guest-2")
+        XCTAssertNil(call.screenPreviews["guest-1"])
+    }
+
     func testPlacesGoByWhoCameFirst() async throws {
         let page = try echo(), call = madeUpCall(page)
         var told: [[String]] = []

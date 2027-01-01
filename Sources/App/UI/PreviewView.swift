@@ -757,6 +757,9 @@ struct PreviewArea: View {
                 if !home, model.recording { StudioSourceLabels(model: model, scene: model.scene) }
                 RemoveScreenButton(scene: model.scene, full: model.full, taking: model.isTaking)
                 emptyMessage
+                if !home, model.inPodcast, !model.pausedHere {
+                    SharedStage(call: model.call)
+                }
                 if home, !films, model.cameraOn, showSecondPreview, !second, !sourceFocused, let image = model.secondPicture {
                     VStack { Spacer(); HStack { Spacer(); secondPreview(image) } }
                         .padding(.horizontal, 12).padding(.bottom, 62).allowsHitTesting(false)
@@ -994,4 +997,26 @@ func sizeText(_ bytes: Int64) -> String {
     let gb = Double(bytes) / 1e9
     if gb >= 100 { return String(format: "%.0f GB", gb) }
     return gb >= 1 ? String(format: "%.1f GB", gb) : String(format: "%.0f MB", gb * 1000)
+}
+
+/// A local view of the incoming track. It never publishes the guest's pixels back into the call.
+private struct SharedStage: View {
+    @ObservedObject var call: CallModel
+
+    var body: some View {
+        if let id = call.focusedScreen, let image = call.screenPreviews[id] {
+            ZStack(alignment: .bottom) {
+                Color.black
+                Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
+                HStack {
+                    Image(systemName: "rectangle.on.rectangle")
+                    Text(call.name(of: id) + "’s screen").lineLimit(1)
+                    Button("Hide") { call.hideGuestScreen(id) }
+                }
+                .foregroundStyle(.white).padding(10).background(.black.opacity(0.82), in: Capsule())
+                .padding(.bottom, 44)
+            }
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.purple, lineWidth: 4).allowsHitTesting(false))
+        }
+    }
 }
