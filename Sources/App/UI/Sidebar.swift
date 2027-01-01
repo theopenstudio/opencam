@@ -57,6 +57,7 @@ struct Sidebar: View {
     let tight: Bool
     @AppStorage(Sidebar.foldedKey) private var folded = false
     /// The icon under the mouse, for its name. Pictures of the panel set it.
+    @State private var feedbackOpen = false
     @State var tip: SideTip?
     @Environment(\.openSettings) private var openSettings
 
@@ -91,6 +92,10 @@ struct Sidebar: View {
             }
             .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize).padding(.bottom, 8)
             if !small { LastTake(model: model, library: library).padding(.bottom, 8) }
+            row("Feedback", "lightbulb", on: feedbackOpen) { feedbackOpen = true }
+                .howTo("Feedback, step by step", "Suggest a change or report a problem.")
+                .tourStop(.productFeedback)
+                .sheet(isPresented: $feedbackOpen) { FeedbackSheet() }
             row("How to", "questionmark.circle", on: false) { model.showHelp.toggle() }
                 .help("How to use OpenCam. Or press ? with the mouse on something.")
             row("Settings", "gearshape", on: false) {

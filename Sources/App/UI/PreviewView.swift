@@ -739,6 +739,7 @@ struct PreviewArea: View {
     /// Camera 2 is in the picture itself.
     @State private var second = false
     @State private var sourceFocused = false
+    @State private var hoveringSecond = false
     @AppStorage(SecondCameraRows.previewKey) private var showSecondPreview = true
     /// In full screen, the room it leaves for the bars. nil: anywhere else.
     var clear: StageLayout.Kind.Clear?
@@ -762,7 +763,7 @@ struct PreviewArea: View {
                 }
                 if home, !films, model.cameraOn, showSecondPreview, !second, !sourceFocused, let image = model.secondPicture {
                     VStack { Spacer(); HStack { Spacer(); secondPreview(image) } }
-                        .padding(.horizontal, 12).padding(.bottom, 62).allowsHitTesting(false)
+                        .padding(.horizontal, 12).padding(.bottom, 62)
                 }
                 if home == films {
                     GeometryReader { geo in
@@ -783,10 +784,7 @@ struct PreviewArea: View {
                             if clear == nil, model.cutting { Badge("Cutting...", color: .orange) }
                             Spacer()
                             if clear == nil, model.ownCard, model.cameraID != nil { Badge("Reference only", color: .gray) }
-                            // Only to look at. It is not recorded here.
-                            if model.cameraOn, showSecondPreview, !second, !sourceFocused, let image = model.secondPicture {
-                                secondPreview(image)
-                            }
+
                         }
                         .padding(.horizontal, 16)
                         .padding(.bottom, model.muted && clear == nil ? 0 : 16)
@@ -806,6 +804,12 @@ struct PreviewArea: View {
                         PeopleOnPicture(scene: model.scene, call: model.call, full: model.full)
                     }
                     TakeNoteLayer(model: model, scene: model.scene)
+                    if model.cameraOn, showSecondPreview, !second, !sourceFocused, let image = model.secondPicture {
+                        VStack {
+                            Spacer()
+                            HStack { Spacer(); secondPreview(image) }
+                        }.padding(.horizontal, 16).padding(.bottom, model.muted && clear == nil ? 68 : 16)
+                    }
                 }
             }
             .padding(.top, clear?.top ?? 0).padding(.bottom, clear?.bottom ?? 0)
@@ -827,7 +831,27 @@ struct PreviewArea: View {
                 Text("Camera 2").font(.kit(.small)).foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 3)
                     .background(.black.opacity(0.65), in: Capsule()).padding(4)
             }
-            .accessibilityElement(children: .ignore)
+            .overlay(alignment: .topTrailing) {
+                if hoveringSecond {
+                    Button {
+                        if model.canSelectSecond(nil) { model.selectSecond(nil) }
+                        else { showSecondPreview = false }
+                    } label: {
+                        Image(systemName: model.canSelectSecond(nil) ? "xmark" : "eye.slash").font(.caption.bold()).foregroundStyle(.white)
+                            .frame(width: 24, height: 24).background(.black.opacity(0.8), in: Circle())
+                    }.buttonStyle(.plain).padding(3)
+                        .help(model.canSelectSecond(nil) ? "Remove Camera 2 and keep recorded footage" : "Hide preview only. Camera 2 remains connected.")
+                        .accessibilityLabel(model.canSelectSecond(nil) ? "Remove Camera 2" : "Hide preview")
+                }
+            }
+            .contentShape(Rectangle())
+            .onHover { hoveringSecond = $0 }
+            .contextMenu {
+                Button("Remove Camera 2") { model.selectSecond(nil) }.disabled(!model.canSelectSecond(nil))
+                Button("Hide preview only") { showSecondPreview = false }
+                Button("Camera 2 settings") { model.showCamera = true }
+            }
+            .accessibilityElement(children: .contain)
             .accessibilityLabel("Camera 2, live")
     }
 
