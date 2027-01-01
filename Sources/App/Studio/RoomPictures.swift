@@ -33,8 +33,7 @@ struct RoomPictures: View {
     @ObservedObject var call: CallModel
     @ObservedObject var scene: SceneModel
     var presenter: PresentModel?
-    @State private var peeking = false
-    @State private var mine: NSImage?
+    @State private var ownPreview: NSImage?
 
     var body: some View {
         let people = presenter.map { p in (p.faceless ? [] : [CardSource.me]) + p.guestIDs.map(CardSource.guest) } ?? scene.roomFaces
@@ -50,31 +49,45 @@ struct RoomPictures: View {
                         Button("Only \(name)") { show(who) }
                     }
                 }.fixedSize().howTo("Arrange faces and screens, step by step")
-                if !call.screenPreviews.isEmpty {
-                    Label("Screens", systemImage: "display.2").font(.kit(.small))
-                        .onHover { peeking = $0 }
-                        .help("Hover to see the screens being shared")
+            }
+            incomingScreens
+        }
+    }
+
+    @ViewBuilder private var incomingScreens: some View {
+        let own = CallModel.ownScreen
+        let sharing = call.screenPreviewOrder.filter { call.screenPreviews[$0] != nil } + (call.sharing ? [own] : [])
+        let selected = call.focusedScreen
+        if !sharing.isEmpty {
+            Menu("Shared screens") {
+                Button("Follow newest share") { call.focusScreen(nil) }
+                ForEach(sharing, id: \.self) { source in
+                    let name = source == own ? "Your screen" : call.name(of: source)
+                    Button(call.hiddenScreens.contains(source) ? "Show \(name)" : "View \(name)") {
+                        call.focusScreen(source)
+                    }
+                }
+                if let selected, selected != own {
+                    Button("Hide from stage") { call.hideGuestScreen(selected) }
                 }
             }
-            if peeking && !call.screenPreviews.isEmpty {
-                if call.sharing, let mine { preview(mine, "Your screen") }
-                ForEach(call.guests) { guest in
-                    if let image = call.screenPreviews[guest.id] { preview(image, call.name(of: guest.id)) }
-                }
+            if let selected, let image = selected == own ? ownPreview : call.screenPreviews[selected] {
+                preview(image, selected == own ? "Your screen" : "\(call.name(of: selected))’s screen")
             }
         }
-        .task(id: peeking && call.sharing && !call.screenPreviews.isEmpty) {
-            mine = nil
-            guard peeking, call.sharing, !call.screenPreviews.isEmpty else { return }
-            while !Task.isCancelled {
-                let data = await withCheckedContinuation { continuation in
-                    call.live.preview { continuation.resume(returning: $0) }
+        Color.clear.frame(height: 0)
+            .task(id: selected == own) {
+                ownPreview = nil
+                guard selected == own else { return }
+                while !Task.isCancelled {
+                    let data = await withCheckedContinuation { continuation in
+                        call.live.preview { continuation.resume(returning: $0) }
+                    }
+                    guard !Task.isCancelled else { return }
+                    ownPreview = data.flatMap { NSImage(data: $0) }
+                    try? await Task.sleep(for: .milliseconds(500))
                 }
-                guard !Task.isCancelled else { return }
-                mine = data.flatMap { NSImage(data: $0) }
-                try? await Task.sleep(for: .milliseconds(500))
             }
-        }
     }
 
     private func show(_ only: CardSource?) {
@@ -84,7 +97,8 @@ struct RoomPictures: View {
     private func preview(_ image: NSImage, _ name: String) -> some View {
         VStack(alignment: .leading) {
             Text(name).font(.kit(.small)).lineLimit(1)
-            Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 125)
+            Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 160)
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.purple, lineWidth: 2))
         }
     }
 }

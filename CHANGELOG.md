@@ -2,6 +2,12 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.160 (2027-01-01)
+
+- When a guest leaves, a short notice replaces their tile and the remaining picture fills the stage.
+- See the latest incoming share on stage, switch between guests, or hide a preview for yourself.
+- Share a display, app, window or area from Studio or the Presenter controls. Presenter mode requires a selected share.
+
 ## 1.159 (2027-01-01)
 
 - Remove Camera 2 from its thumbnail or menu.

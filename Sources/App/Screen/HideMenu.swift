@@ -246,7 +246,8 @@ extension SceneModel {
         if let name = names[source] { return name }
         let capture = capture(of: source)
         if let id = capture?.monitorID {
-            return NSScreen.screens.first { $0.displayID == id }?.localizedName ?? "Monitor"
+            let name = NSScreen.screens.first { $0.displayID == id }?.localizedName ?? "Monitor"
+            return capture?.region == nil ? name : "\(name) area"
         }
         let pick = capture === screen ? pick : capture?.pick ?? ScreenPick()
         if let title = pick.title, !title.isEmpty { return title.count > 40 ? title.prefix(39) + "…" : title }

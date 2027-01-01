@@ -803,17 +803,21 @@ function watchScreen(guest: Guest, track: RemoteTrack): void {
   void dropScreen(guest);
   const video = document.createElement('video');
   video.muted = video.autoplay = video.playsInline = true;
+  video.className = 'screen-sampler';
+  document.body.append(video);
   track.attach(video);
   const canvas = document.createElement('canvas');
-  canvas.width = 480;
-  canvas.height = 270;
+  canvas.width = 960;
+  canvas.height = 540;
   const timer = setInterval(() => {
     if (!video.videoWidth || video.readyState < 2 || guest.screen?.track !== track) return;
     const ctx = canvas.getContext('2d')!;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawFit(ctx, video, video.videoWidth, video.videoHeight, canvas.width, canvas.height, 'contain');
-    toApp({ type: 'screenPreview', guest: guest.identity, picture: canvas.toDataURL('image/jpeg', 0.75).split(',')[1]! });
-  }, 500);
+    const picture = canvas.toDataURL('image/jpeg', 0.78).split(',')[1]!;
+    const payload = picture.length < 400_000 ? picture : canvas.toDataURL('image/jpeg', 0.5).split(',')[1]!;
+    if (payload.length < 400_000) toApp({ type: 'screenPreview', guest: guest.identity, picture: payload });
+  }, 250);
   guest.screen = { video, track, timer };
   recordScreen(guest);
 }
@@ -834,6 +838,7 @@ async function dropScreen(guest: Guest): Promise<void> {
   delete guest.screen;
   clearInterval(screen.timer);
   screen.track.detach(screen.video);
+  screen.video.remove();
   toApp({ type: 'screenPreview', guest: guest.identity, picture: '' });
   await stopped;
 }

@@ -226,6 +226,37 @@ final class StreamTests: XCTestCase {
         XCTAssertNil(model.watched)
     }
 
+    func testPresenterUsesOnlySourcesAddedThroughTheStudioPicker() async throws {
+        XCTAssertTrue(model.openStream())
+        present.requestPresenter()
+        XCTAssertFalse(present.choosing)
+        XCTAssertNil(model.watched)
+
+        model.scene.ask = { capture in
+            capture.onChange?(CGSize(width: 800, height: 600), nil)
+            capture.onPicked?(.init(app: "example.window", title: "Window"))
+        }
+        model.scene.addScreen()
+        present.requestPresenter()
+        XCTAssertTrue(present.choosing)
+        present.useStudioSources([.screen(0)])
+        try await wait("presenting the selected window") { self.present.isOn }
+        XCTAssertEqual(present.liveSource, .screen(0))
+
+        await model.scene.addDisplays([two.id]) { capture, _ in
+            capture.onChange?(CGSize(width: 1600, height: 900), nil)
+        }
+        XCTAssertEqual(model.scene.shared, [.screen(0), .screen(1)])
+        present.pin(.screen(0))
+        model.shareAgain()
+        XCTAssertIdentical(model.watched, model.scene.screen)
+        present.pin(.me)
+        model.shareAgain()
+        XCTAssertEqual(present.pinnedSource, .me)
+        XCTAssertNil(model.watched)
+        present.back()
+    }
+
     func testPinningTheCameraDoesNotLeakTheFirstDisplay() async throws {
         XCTAssertTrue(model.openStream())
         present.start(on: [one, two])

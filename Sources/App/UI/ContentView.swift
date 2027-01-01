@@ -716,9 +716,10 @@ struct ControlBar: View {
 
     /// The same Add screen as over the picture, for while a take runs.
     private func addScreen(iconOnly: Bool) -> some View {
-        ControlButton(iconOnly ? "" : "Add screen", "", "plus.rectangle.on.rectangle", help: "Add screen") { scene.pickScreens() }
+        let title = model.inRoom ? "Share screen" : "Add screen"
+        return ControlButton(iconOnly ? "" : title, "", "plus.rectangle.on.rectangle", help: "Add screen") { scene.pickScreens() }
             .disabled(model.state == .finishing || present.phase != .off)
-            .accessibilityLabel("Add screen")
+            .accessibilityLabel(title)
             .environment(\.keylessControls, true)
             .frame(width: iconOnly ? 40 : nil)
     }

@@ -356,3 +356,6 @@ body:not(.phone) #fill { display: none; }
 }
 .phone .banner { background: rgba(20, 22, 28, 0.92); border-radius: 20px; }
 @media (orientation: portrait) { .phone .banner { width: calc(100% - 28px); max-width: none; justify-content: space-between; } }
+
+.shared { outline: 2px solid #ab77ff; outline-offset: -2px; }
+.screen-owner { position: absolute; left: 10px; top: 10px; color: white; background: #191323dd; padding: 4px 8px; border-radius: 6px; pointer-events: none; }

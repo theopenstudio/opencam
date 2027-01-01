@@ -121,22 +121,9 @@ extension PresentModel {
         kit.add(menu, "Back to Studio", PresenterModeButton.icon, key: .presenter) { [weak self] in self?.back() }
     }
 
-    /// With presenter mode off and several monitors: which to turn it on for, and how they show. From a right-click on the button, the menu bar and the Dock.
     func fillStart(_ menu: NSMenu, with kit: SnippetMenu) {
-        let all = there()
         guard phase == .off else { return }
-        // With one monitor there is nothing to pick.
-        guard all.count > 1 else { return kit.add(menu, PresenterModeButton.name, PresenterModeButton.icon, key: .presenter) { [weak kit] in kit?.pressPresenter() } }
-        sub(menu, PresenterModeButton.name, PresenterModeButton.icon) { list in
-            if hasLastUsed(all) {
-                kit.add(list, "Same as Last Time", nil, key: .presenter) { [weak kit] in kit?.pressPresenter() }
-                list.addItem(.separator())
-            }
-            for one in all { kit.add(list, one.name, nil) { [weak self] in self?.start(on: one) } }
-            kit.add(list, "All Monitors", nil) { [weak self] in self?.start(on: all) }
-            list.addItem(.separator())
-            for new in MonitorWay.allCases { kit.add(list, new.menuTitle, nil, checked: new == way) { [weak self] in self?.setWay(new) } }
-        }
+        kit.add(menu, PresenterModeButton.name, PresenterModeButton.icon, key: .presenter) { [weak kit] in kit?.pressPresenter() }
     }
 
     private func sub(_ menu: NSMenu, _ title: String, _ icon: String, _ fill: (NSMenu) -> Void) {

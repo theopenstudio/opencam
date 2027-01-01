@@ -419,18 +419,29 @@ final class SceneModel: ObservableObject {
     }
 
     /// Who has a card from the call changed. The first one is laid out beside you, as a call's window is, and each next one joins
-    /// what is there. Whoever goes keeps their card in the layout and the others take its place, so it's back when they are.
+    /// what is there. Close empty places when guests leave, keeping any active screen.
     func linkedChanged(_ ids: [String]) {
         guard ids != linked else { return }
         let had = linked
+        var remaining = scene
+        if podcast {
+            for id in had where !ids.contains(id) {
+                remaining = remaining.hiding(.guest(id), has: sources, frame)
+            }
+        }
         linked = ids
         follow()
         guard let first = ids.first else {
             laidLink = false
+            if remaining != scene {
+                lay(remaining)
+                changed()
+                onArranged?()
+            } else { onLayout?() }
             return
         }
         guard podcast else { onLayout?(); return }
-        var new = scene, coming = ids.filter { !had.contains($0) }
+        var new = remaining, coming = ids.filter { !had.contains($0) }
         if !laidLink {
             laidLink = true
             // With a screen in the picture they join it. The screen stays, whichever monitor it is.
@@ -541,11 +552,25 @@ final class SceneModel: ObservableObject {
         ask(screen)
     }
 
+    private var shareOrder: [CardSource] = []
+
+    var outgoingScreen: CardSource? {
+        if let focusedSource { return shared.contains(focusedSource) ? focusedSource : nil }
+        return shareOrder.last { shared.contains($0) && scene.shows($0) }
+            ?? shared.last { scene.shows($0) }
+    }
+
+    private func noteShare(_ source: CardSource) {
+        shareOrder.removeAll { $0 == source || !shared.contains($0) }
+        shareOrder.append(source)
+    }
+
     /// The screens in the take, counted. A desk or a board isn't one.
     var screenCount: Int { shared.count }
 
     /// Add screen: one more screen, window or app beside what is there, with a capture and a file of its own. Before a take and during one.
     var displayPicker: SnippetPanel?
+    var desktopWindowPicker: [SnippetPanel] = []
     var addingDisplays = false
 
     func addScreen() { addScreen(using: ask) }
@@ -681,7 +706,8 @@ final class SceneModel: ObservableObject {
             // With other monitors still in the take, only this one's card goes.
             if others { soundAndKeysOff() } else if !first { gone(.screen(0), had: had) }
         } else {
-            if !keepsPresenterLayout() {
+            if first { noteShare(.screen(0)) }
+            if !keepsPresenterLayout(), focusedSource == nil {
                 if let wanted { lay(wanted) } else if first, arrangement != nil { lay(scene.showing(.screen(0), has: sources, frame)) }
             }
             wanted = nil
@@ -774,7 +800,10 @@ final class SceneModel: ObservableObject {
         let new = monitorSizes[n] == nil
         if monitorSizes[n] != size { monitorResized[n] = time?() }
         monitorSizes[n] = size
-        if new, added.contains(n), !keepsPresenterLayout() { joined() }
+        if new {
+            noteShare(.screen(n))
+            if added.contains(n), !keepsPresenterLayout(), focusedSource == nil { joined() }
+        }
         onLayout?()
         onShared?()
     }

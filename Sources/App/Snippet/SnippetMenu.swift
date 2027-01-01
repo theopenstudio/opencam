@@ -74,7 +74,7 @@ final class SnippetMenu: NSObject, NSMenuDelegate {
     func pressPresenter() {
         let app = model.app, present = app.present
         let was = present.phase
-        present.toggle()
+        present.requestPresenter()
         // What it asks, or why it can't be, is in OpenCam's window.
         guard was == .off, present.phase == .off else { return }
         if present.choosing, !app.isTaking, !app.inPodcast, app.room != .record { app.go(.record) }
