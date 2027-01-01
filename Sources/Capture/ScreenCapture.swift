@@ -106,7 +106,12 @@ package final class ScreenCapture: NSObject {
     /// The picker was closed with nothing picked, for this one. Main thread.
     package var onCancel: (() -> Void)?
 
-    package func choose() {
+    /// Whether an OpenCam preview can be drawn without appearing in this capture.
+    package var allowsPrivatePickerPreview: Bool {
+        picked?.style != .display || hiding?.excludesOpenCam == true
+    }
+
+    package func choose(windowOrAppOnly: Bool = false) {
         Self.asking = self
         let picker = SCContentSharingPicker.shared
         if !watching {
@@ -114,7 +119,7 @@ package final class ScreenCapture: NSObject {
             watching = true
         }
         var setup = SCContentSharingPickerConfiguration()
-        setup.allowedPickerModes = [.singleDisplay, .singleWindow, .singleApplication]
+        setup.allowedPickerModes = windowOrAppOnly ? [.singleWindow, .singleApplication] : [.singleDisplay, .singleWindow, .singleApplication]
         if let mine = Bundle.main.bundleIdentifier { setup.excludedBundleIDs = [mine] }
         picker.defaultConfiguration = setup
         picker.isActive = true

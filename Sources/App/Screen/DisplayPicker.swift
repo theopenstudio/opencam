@@ -68,13 +68,17 @@ struct DisplayPicker: View {
     @State private var peek: Peek?
     @State private var peekImage: CGImage?
 
+    private var previewsArePrivate: Bool {
+        scene.shared.allSatisfy { scene.capture(of: $0)?.allowsPrivatePickerPreview == true }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Add screen").font(.kit(.title))
             if scene.screenCount >= SceneModel.most {
                 Text("Four screens are shared. Remove one to add another.").font(.kit(.small))
             }
-            if let id = areaDisplay, let image = images[id] {
+            if previewsArePrivate, let id = areaDisplay, let image = images[id] {
                 regionPicker(image, display: id)
             } else {
                 displayChoices
@@ -83,7 +87,7 @@ struct DisplayPicker: View {
         .padding(18).frame(width: 470, height: 462, alignment: .topLeading)
         .foregroundStyle(.white).icy(18).environment(\.colorScheme, .dark)
         .overlay {
-            if let peekImage {
+            if previewsArePrivate, let peekImage {
                 Image(decorative: peekImage, scale: 1)
                     .resizable().scaledToFit().frame(width: 310, height: 180)
                     .padding(5).background(.black, in: RoundedRectangle(cornerRadius: 9))
@@ -94,7 +98,7 @@ struct DisplayPicker: View {
             peekImage = nil
             let target = peek
             try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, previewsArePrivate else { return }
             switch target {
             case let .display(id):
                 peekImage = images[id]
@@ -118,7 +122,7 @@ struct DisplayPicker: View {
                         let shared = scene.sharesDisplay(display.id)
                         let on = picked == display.id
                         Button { picked = on ? nil : display.id } label: {
-                            MonitorTile(monitor: display, picture: images[display.id], width: 190, on: shared || on)
+                            MonitorTile(monitor: display, picture: previewsArePrivate ? images[display.id] : nil, width: 190, on: shared || on)
                         }
                         .buttonStyle(.plain).accessibilityLabel(display.name)
                         .onHover { hover(.display(display.id), over: $0) }
@@ -151,13 +155,16 @@ struct DisplayPicker: View {
                 Menu("Window or app") {
                     Button("Click a window on the desktop") { scene.pickDesktopWindow() }
                         .disabled(!CGPreflightScreenCaptureAccess())
-                    Button("Open macOS picker…") { scene.closePicker(); scene.addScreen() }
+                    Button("Open macOS picker…") {
+                        scene.closePicker()
+                        scene.addScreen { $0.choose(windowOrAppOnly: true) }
+                    }
                 }.disabled(scene.screenCount >= SceneModel.most)
                 Button("Choose area…") {
                     area = nil
                     peek = nil
                     areaDisplay = picked
-                }.buttonStyle(.pill).disabled(picked.flatMap { images[$0] } == nil)
+                }.buttonStyle(.pill).disabled(!previewsArePrivate || picked.flatMap { images[$0] } == nil)
                 Spacer()
                 Button("Cancel") { scene.closePicker() }.buttonStyle(.pill)
                 Button("Add selected") {
