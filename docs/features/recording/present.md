@@ -2,6 +2,10 @@
 
 Show a whole monitor, or several, while you talk, without OpenCam's window on them. Your face floats on a monitor, and a take has both. It is one button, **Presenter mode**, on or off at any time, and it records nothing by itself. In a room, people join by a link: see [Stream](stream.md). To draw on the monitor as you talk, see [The pen](pen.md). To show one window or app and keep OpenCam's window, see [Screen sharing](screen-sharing.md). To send somebody a piece of your screen, see [Quick screen recording](quick-screen.md).
 
+## How to arrange the sidebar
+
+Use the sidebar icon to collapse the sources. Click the remaining arrow to reveal them. With guests, choose Show and stack all faces to restore a neat column and reveal hidden guests. The sidebar stays anchored except when it must avoid a control or a face.
+
 ## Rules
 
 - **Turning it on never records.** A take starts only with Record: on the pill, with `Control+Option+R`, with Start Recording in the menu, or one that was running already. Turned off with nothing recorded, there is no take and no file.
@@ -75,6 +79,9 @@ The size of your face and where it was are remembered. The keys and the menu bar
 Presenter mode is tested with a made-up camera and made-up monitors, and the pictures were drawn in memory. **Two real monitors with a real camera have not been tried yet.** On a real Mac, still to try: that the recorded monitors have none of OpenCam in them, the window going away and coming back, also from full screen, `Control+Option+F` from another app, a window picked in macOS's picker coming back after presenter mode, your face over an app that fills the display, dragging it, also to another monitor, the video following the mouse, unplugging a monitor, and what the lines and several recordings at once cost.
 
 ## Decisions
+
+- 1.160. Give the sources an explicit hide and reveal control and offer face stacking beside Follow me.
+
 
 - 2026-12-31. The pill itself asks for confirmation so the answers stay next to the timer.
 

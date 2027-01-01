@@ -360,7 +360,7 @@ struct StreamInviteCard: View {
                 Button { invite.copy() } label: { Text(invite.copied ? "Copied" : "Copy link").frame(width: 62) }.buttonStyle(.pill)
             }
             HStack(spacing: 8) {
-                TextField("Emails to invite", text: $invite.address).focused($typing, equals: .email).kitField("envelope").accessibilityLabel("Email addresses to invite")
+                RecentInviteEmailField(text: $invite.address, rooms: rooms, placeholder: "Emails to invite", accessibilityLabel: "Email addresses to invite", focus: $typing, focusValue: .email)
                 Button { invite.email() } label: { Text(invite.mailButton).frame(width: 62) }
                     .buttonStyle(.pill).disabled(invite.sending || invite.address.trimmingCharacters(in: .whitespaces).isEmpty)
             }

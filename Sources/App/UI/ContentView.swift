@@ -304,6 +304,7 @@ private struct RecordBar: View {
                 Text(model.recordingTitle).font(.kit(.body)).fontWeight(.semibold).lineLimit(1)
             }
             Spacer(minLength: 2)
+            if model.state == .idle && model.over == nil { MeetingEntry(model: model, compact: !words) }
             OffstageSources(app: model, scene: model.scene, compact: !words)
             if let over = model.over {
                 Label(over.take.project ?? TakeLibrary.unsorted, systemImage: "folder")

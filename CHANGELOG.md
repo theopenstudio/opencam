@@ -2,6 +2,11 @@
 
 Everything that changed, newest first. Why it changed is in [docs/features](docs/features/README.md), under Decisions. What works today is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
 
+## 1.160 (2027-01-01)
+
+- Hide and restore the Presenter sidebar and stack guest faces from it.
+- Start meetings from Meetings and Studio, copy links and choose previous invitees by name or email.
+
 ## 1.159 (2027-01-01)
 
 - Remove Camera 2 from its thumbnail or menu.

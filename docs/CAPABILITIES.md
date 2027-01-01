@@ -807,7 +807,7 @@ A second camera, such as your iPhone, films what you show. It works like a scree
 
 Show a whole monitor, or several, while you talk, without OpenCam's window on them. Your face floats on a monitor, and in the video it is where you put it.
 
-- **Presenter mode, step by step** (`Control Option F`): 1. Click Presenter mode or press Control Option F. Choose New session or an active room. During a take you stay in the current session.
+- **Presenter mode, step by step** (`Control Option F`): 1. Click Presenter mode or press Control Option F. Use the sidebar icon to hide the sources and the arrow to reveal them. Show and stack all faces resets positions and reveals hidden guests. Choose New session or an active room. During a take you stay in the current session.
 2. Choose Just me for no screen. This stops current shares. Or tick the current screens to keep and click Use selected. Click Add screen even before sharing to pick displays, an app or a window.
 3. With no screens shared, tick monitors and click Turn On. Click Record on the pill to start recording if needed.
 4. Click a thumbnail to make it large. A new screen comes forward unless pinned. Choose Follow me to switch among shared displays or click a shared window on macOS 15.2 or later. Click the pin on a source to stay there. Dim pictures stay connected. Expand the stack for bigger previews or choose Active speaker and screen. Show all brings everyone back.
@@ -953,7 +953,7 @@ Its place, its size and whether it is open are remembered for each set of monito
 
 One meeting per saved take, alone or with guests.
 
-- **Meetings, step by step**: 1. Stop recording and open Meetings in the sidebar. For older recordings, click Add take or select takes in the Cutting room and right click Make Meetings.
+- **Meetings, step by step**: 1. Click Start meeting in Meetings or Studio. Copy the link or type a name or email. Choose a recent address to add it, then send when ready. Click Open room to enter. In a live room, Invite people opens the same link. Stop recording and open Meetings in the sidebar. For older recordings, click Add take or select takes in the Cutting room and right click Make Meetings.
 2. Choose a meeting. Transcript shows who spoke and when. Files reveals originals in Finder. Open take goes to the editor.
 3. Use the gear to choose the Clean up AI. For online summaries click Allow summaries only with everyone's permission. This sends names and speech for this and future meetings. Turn off sharing stops future requests.
 4. In Notes, type and click Save notes. Refresh retries missing words or a summary and keeps your notes. Connected agents can read meetings with list_meetings and get_meeting_notes.
@@ -1409,6 +1409,7 @@ In Settings, Add-ons. Parts of OpenCam you download only if you want them. Nothi
 
 The last few versions. The full list is in the changelog on GitHub.
 
+- **Version 1.160**: Start a meeting in Meetings or Studio, copy its link and invite people you have emailed before.
 - **Version 1.159**: Queue product feedback from the sidebar and see which version includes your fix.
 - **Version 1.158**: Switch tools in one editor panel, approve AI edits in chat, preview alternate cuts and inspect edit history.
 - **Version 1.157**: Switch cameras and screens in Studio, Presenter and the editor. Check each recording, resize two screens or drag a selection past the edge.

@@ -16,6 +16,7 @@ struct MeetingsRoom: View {
             HStack {
                 RoomTitle("Meetings")
                 Spacer()
+                MeetingEntry(model: model)
                 Menu("Add take") {
                     ForEach(takes.filter { book[$0.movie] == nil }) { take in
                         Button(take.title + " · " + take.date.formatted()) {
@@ -164,5 +165,22 @@ struct MeetingPage: View {
             Button("Refresh") { book.start(take.movie) }.buttonStyle(.pill).disabled(record.pending)
             AISettingsButton(page: .transcripts) { Text("Transcript settings") }.buttonStyle(.pill)
         }
+    }
+}
+
+struct MeetingEntry: View {
+    @ObservedObject var model: AppModel
+    var compact = false
+
+    var body: some View {
+        let title = model.inPodcast ? "Invite people" : "Start meeting"
+        Button { model.invite.open() } label: {
+            HStack {
+                Image(systemName: "person.2.badge.plus")
+                if !compact { Text(title) }
+            }
+        }.buttonStyle(.pillMain).fixedSize().accessibilityLabel(title)
+            .disabled(model.present.phase != .off)
+            .howTo("Meetings, step by step", model.present.phase == .off ? "Copy a link or invite people by email." : "Exit Presenter mode to open invitations.")
     }
 }

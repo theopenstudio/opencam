@@ -182,6 +182,8 @@ private struct PeopleView: View {
     @State private var again: [String: String] = [:]
     /// Whose invite is on its way.
     @State private var asking: Set<String> = []
+    private enum InviteField { case email }
+    @FocusState private var inviteFocus: InviteField?
 
     var body: some View {
         ScrollView {
@@ -358,7 +360,7 @@ private struct PeopleView: View {
             if all.isEmpty { Text("Nobody is invited yet. Add an email, or send the link.").font(.kit(.small)).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
             ForEach(people) { member($0, in: now.id) }
             HStack(spacing: 8) {
-                TextField("Add an email", text: $adding).kitField("envelope").onSubmit { add(to: now.id) }.accessibilityLabel("Email of somebody to invite")
+                RecentInviteEmailField(text: $adding, rooms: rooms, placeholder: "Add an email", accessibilityLabel: "Email of somebody to invite", focus: $inviteFocus, focusValue: .email, onSubmit: { add(to: now.id) })
                 Button { add(to: now.id) } label: { Text(sending ? "Sending\u{2026}" : "Invite") }
                     .buttonStyle(.pill).controlSize(.small).focusable(false).disabled(sending || adding.trimmingCharacters(in: .whitespaces).isEmpty)
                     .howTo("Invite with a link", "Puts them on the list and mails them the room's link.")

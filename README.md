@@ -37,6 +37,8 @@ Every version is in the [changelog](CHANGELOG.md).
 
 ## What it does
 
+Start a meeting from Meetings or Studio. Copy the link or pick recent invitees and send an invitation.
+
 Use Feedback to queue a bug or idea for the optional nightly service and track the result in OpenCam.
 
 In the Cutting room and All footage, compare takes by date, saved words and cut time. Hover to preview silently, mark picks or passes and tag a group. Pin favorites, drag recordings into projects or stack alternate takes under a shared name. Resume an edit or choose New shoot to record separately.
