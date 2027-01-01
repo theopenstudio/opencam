@@ -269,8 +269,8 @@ final class SceneModel: ObservableObject {
         guard sources.contains(source), sources.count > 1, focusedSource != source else { return }
         let prior = beforeFocus ?? scene
         let target = scene.arranged(.solo, has: sources, main: source, frame)
-        use(target)
         beforeFocus = prior
+        use(target)
     }
 
     func showAllSources() {
@@ -552,6 +552,19 @@ final class SceneModel: ObservableObject {
         ask(screen)
     }
 
+    private var shareOrder: [CardSource] = []
+
+    var outgoingScreen: CardSource? {
+        if let focusedSource { return shared.contains(focusedSource) ? focusedSource : nil }
+        return shareOrder.last { shared.contains($0) && scene.shows($0) }
+            ?? shared.last { scene.shows($0) }
+    }
+
+    private func noteShare(_ source: CardSource) {
+        shareOrder.removeAll { $0 == source || !shared.contains($0) }
+        shareOrder.append(source)
+    }
+
     /// The screens in the take, counted. A desk or a board isn't one.
     var screenCount: Int { shared.count }
 
@@ -693,7 +706,8 @@ final class SceneModel: ObservableObject {
             // With other monitors still in the take, only this one's card goes.
             if others { soundAndKeysOff() } else if !first { gone(.screen(0), had: had) }
         } else {
-            if !keepsPresenterLayout() {
+            if first { noteShare(.screen(0)) }
+            if !keepsPresenterLayout(), focusedSource == nil {
                 if let wanted { lay(wanted) } else if first, arrangement != nil { lay(scene.showing(.screen(0), has: sources, frame)) }
             }
             wanted = nil
@@ -786,7 +800,10 @@ final class SceneModel: ObservableObject {
         let new = monitorSizes[n] == nil
         if monitorSizes[n] != size { monitorResized[n] = time?() }
         monitorSizes[n] = size
-        if new, added.contains(n), !keepsPresenterLayout() { joined() }
+        if new {
+            noteShare(.screen(n))
+            if added.contains(n), !keepsPresenterLayout(), focusedSource == nil { joined() }
+        }
         onLayout?()
         onShared?()
     }

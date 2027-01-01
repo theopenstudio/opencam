@@ -153,7 +153,7 @@ package final class ScreenCapture: NSObject {
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         guard request == turn else { throw CancellationError() }
         guard let window = content.windows.first(where: { $0.windowID == id }),
-              window.owningApplication?.processID != ProcessInfo.processInfo.processIdentifier else {
+              let owner = window.owningApplication, owner.processID != ProcessInfo.processInfo.processIdentifier else {
             throw RecorderError("The selected window is no longer available.")
         }
         let filter = SCContentFilter(desktopIndependentWindow: window)
@@ -173,6 +173,7 @@ package final class ScreenCapture: NSObject {
         let filter = kept.filter
         // A whole monitor is made anew, as the hidden list may have changed.
         if filter.style == .display, let id = Self.monitor(filter) { return try await share(id, own: kept.region != nil, region: kept.region) }
+        guard kept.region == nil else { throw RecorderError("The display for this area is no longer available.") }
         guard Self.isThere(filter) else { throw RecorderError("It is closed.") }
         turn += 1
         coming?.end()

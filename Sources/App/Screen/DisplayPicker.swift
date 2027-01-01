@@ -60,6 +60,12 @@ struct DisplayPicker: View {
     @State private var areaDisplay: CGDirectDisplayID?
     @State private var area: CGRect?
     @State private var images: [CGDirectDisplayID: CGImage] = [:]
+    private enum Peek: Equatable {
+        case display(CGDirectDisplayID)
+        case source(CardSource)
+    }
+    @State private var peek: Peek?
+    @State private var peekImage: CGImage?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -73,7 +79,34 @@ struct DisplayPicker: View {
                 displayChoices
             }
         }
-        .padding(18).frame(width: 470).foregroundStyle(.white).icy(18).environment(\.colorScheme, .dark)
+        .padding(18).frame(width: 470, height: 462, alignment: .topLeading)
+        .foregroundStyle(.white).icy(18).environment(\.colorScheme, .dark)
+        .overlay {
+            if let peekImage {
+                Image(decorative: peekImage, scale: 1)
+                    .resizable().scaledToFit().frame(width: 310, height: 180)
+                    .padding(5).background(.black, in: RoundedRectangle(cornerRadius: 9))
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+        .task(id: peek) {
+            peekImage = nil
+            let target = peek
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            switch target {
+            case let .display(id):
+                peekImage = images[id]
+            case let .source(source):
+                scene.capture(of: source)?.thumbnail { image in
+                    Task { @MainActor in
+                        guard peek == target else { return }
+                        peekImage = image
+                    }
+                }
+            case nil: break
+            }
+        }
     }
 
     private var displayChoices: some View {
@@ -87,6 +120,7 @@ struct DisplayPicker: View {
                             MonitorTile(monitor: display, picture: images[display.id], width: 190, on: shared || on)
                         }
                         .buttonStyle(.plain).accessibilityLabel(display.name)
+                        .onHover { hover(.display(display.id), over: $0) }
                         .disabled(scene.screenCount >= SceneModel.most)
                         .task {
                             guard !SnippetWindows.isOff, CGPreflightScreenCaptureAccess() else { return }
@@ -94,7 +128,24 @@ struct DisplayPicker: View {
                         }
                     }
                 }
-            }.frame(height: displays.count > 2 ? 320 : 156)
+            }.frame(height: displays.count > 2 ? 218 : 156)
+            if !scene.shared.isEmpty {
+                Text("Currently sharing").font(.kit(.title))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 98))], spacing: 6) {
+                    ForEach(scene.shared, id: \.self) { source in
+                        let name = scene.screenName(source)
+                        HStack(spacing: 4) {
+                            Text(name).lineLimit(1)
+                            Spacer(minLength: 0)
+                            Button { scene.remove(source) } label: { Image(systemName: "xmark") }
+                                .buttonStyle(.plain).accessibilityLabel("Stop sharing \(name)")
+                        }
+                        .font(.kit(.small)).padding(6)
+                        .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                        .onHover { hover(.source(source), over: $0) }
+                    }
+                }
+            }
             HStack {
                 Menu("Window or app") {
                     Button("Click a window on the desktop") { scene.pickDesktopWindow() }
@@ -103,6 +154,7 @@ struct DisplayPicker: View {
                 }.disabled(scene.screenCount >= SceneModel.most)
                 Button("Choose area…") {
                     area = nil
+                    peek = nil
                     areaDisplay = picked
                 }.buttonStyle(.pill).disabled(picked.flatMap { images[$0] } == nil)
                 Spacer()
@@ -116,9 +168,14 @@ struct DisplayPicker: View {
         }
     }
 
+    private func hover(_ target: Peek, over: Bool) {
+        if over { peek = target }
+        else if peek == target { peek = nil }
+    }
+
     private func regionPicker(_ image: CGImage, display: CGDirectDisplayID) -> some View {
         let ratio = Double(image.width) / Double(image.height)
-        let width = min(434.0, 400 * ratio)
+        let width = min(434.0, 338 * ratio)
         let height = width / ratio
         return VStack(alignment: .leading, spacing: 12) {
             Text("Drag over the area you want to share.").font(.kit(.small))

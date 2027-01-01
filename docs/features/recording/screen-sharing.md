@@ -2,7 +2,7 @@
 
 ## Choose a display, window, app or area
 
-Click **Add screen** in Studio, **Share screen** in a room, or **Add screen** under the Presenter arrow. Choose a single display and click **Add selected**. To share part of it, click **Choose area…**, drag over the preview and click **Add area**. To share a window, open **Window or app** and click a desktop window, or open the macOS picker. To remove a source, click its x. The chooser and its preview remain private.
+Click **Add screen** in Studio, **Share screen** in a room, or **Add screen** under the Presenter arrow. Choose a single display and click **Add selected**. To share part of it, click **Choose area…**, drag over the preview and click **Add area**. To share a window, open **Window or app** and click a desktop window, or open the macOS picker. Hover over a display or a source under **Currently sharing** for a private preview. Click its x to stop sharing it.
 
 
 Show your screen while you talk. Everything about the shared screen is here, also what you can change afterwards in the editor. To show a whole monitor with OpenCam's window out of the way, see [Present](present.md). To keep apps and windows out of it, see [Hide apps and windows](hide-from-screen.md).
@@ -44,9 +44,9 @@ In Studio, click **Sources** to choose a camera, desk or screen. **Show all** br
 
 With two screens in **Side by side**, drag the divider to trade space. Each side keeps at least 25% of the available room. Double-click the divider to reset. For free placement, drag a card or its corner in the paused editor.
 
-Tick displays and click Add selected, or choose App or window. Add screen works during a take.
+Add screen works before or during a take.
 
-1. Click Add screen: in the Studio's bar, on Home above the picture, or over the picture. Tick displays and click Add selected. When a screen is selected, the Screen menu holds the layout, change, remove and Fill controls. Frame stays at the right of the shared hover bar.
+1. Open the picker and choose one source. When a screen is selected, the Screen menu holds the layout, change, remove and Fill controls. Frame stays at the right of the shared hover bar.
 2. Click a layout in the row above the recording buttons, or press its number. From another app, hold Control and Option with the number.
    - `1` Just me.
    - `2` Screen over me, `3` Me over screen.

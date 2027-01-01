@@ -1850,7 +1850,7 @@ final class AppModel: ObservableObject {
         rooms.watch(linked && call.missing == nil)
     }
 
-    /// What you share goes to the guests too, while there is a call: the monitor you are on while presenting, else the main screen of the layout.
+    /// What you share goes to the guests too, while there is a call: Presenter’s active source or Studio’s focused or newest visible share.
     func shareScreen(_ on: Bool) {
         scene.screen.hidesOwnApp = on
         for one in scene.monitors.values { one.hidesOwnApp = on }
@@ -1871,7 +1871,7 @@ final class AppModel: ObservableObject {
         if !on { source = nil }
         else if let pin { source = pin.isScreen ? pin : nil }
         else if present.isOn { source = present.liveSource }
-        else { source = [scene.scene.mainScreen, .screen(0)].compactMap { $0 }.first { scene.capture(of: $0) != nil } }
+        else { source = scene.outgoingScreen }
         guard let source, let capture = scene.capture(of: source), let size = scene.size(of: source) else {
             stopFeed()
             (watched, watchedSize, watchedCrop) = (nil, nil, nil)

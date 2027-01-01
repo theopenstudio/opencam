@@ -78,6 +78,21 @@ import XCTest
         XCTAssertEqual(choices.map(\.icon), ["display", "macwindow", "display"])
     }
 
+    func testNewestShareGoesOutUntilViewerFocusesAnotherSource() {
+        scene.addScreen()
+        XCTAssertEqual(scene.outgoingScreen, .screen(0))
+        scene.addScreen()
+        XCTAssertEqual(scene.outgoingScreen, .screen(1))
+        scene.focus(.screen(0))
+        XCTAssertEqual(scene.outgoingScreen, .screen(0))
+        scene.addScreen()
+        XCTAssertEqual(scene.outgoingScreen, .screen(0))
+        scene.showAllSources()
+        XCTAssertEqual(scene.outgoingScreen, .screen(2))
+        scene.focus(.me)
+        XCTAssertNil(scene.outgoingScreen)
+    }
+
     func testAreaUsesDisplayLocalPointsAndRejectsInvalidSelections() {
         let size = CGSize(width: 1920, height: 1080)
         XCTAssertEqual(ScreenCapture.sourceRect(for: CGRect(x: 0.25, y: 0.5, width: 0.5, height: 0.25), in: size),

@@ -438,7 +438,7 @@ test('a guest joins from a short link and is recorded the same way', async ({ br
 
 test('the host gets a guest screen preview only while the guest shares', async ({ browser }) => {
   const room = roomName();
-  const host = await openHost(browser, room);
+  const host = await openHost(browser, room, { lets: ['guest-1', 'guest-viewer'] });
   const guest = await openGuest(browser, room);
   const viewer = await openGuest(browser, room, 'guest-viewer');
   try {
