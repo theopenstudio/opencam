@@ -394,7 +394,11 @@ final class PresentMonitorsTests: XCTestCase {
         func titles(_ menu: NSMenu) -> [String] { menu.items.filter { !$0.isSeparatorItem }.map(\.title) }
         let before = NSMenu()
         present.fillStart(before, with: present.menu)
-        XCTAssertEqual(before.items.first?.submenu.map(titles), ["Desk", "Wall", "All Monitors", "Follow My Mouse", "Side by Side", "Staggered"])
+        // Sources come from Share screen. The menu must not offer a shortcut to an unselected display.
+        XCTAssertEqual(titles(before), [PresenterModeButton.name])
+        let start = try XCTUnwrap(before.items.first)
+        XCTAssertNil(start.submenu)
+        XCTAssertNotNil(start.action)
         try await presenting()
         let menu = NSMenu()
         present.menu.menuNeedsUpdate(menu)
